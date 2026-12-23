@@ -21,6 +21,7 @@ import { SkillEditor } from './SkillEditor'
 import { CookbookTask } from './CookbookTask'
 import { Companies } from './Companies'
 import type { Directory } from '../domain/companies'
+import { ProcessGrouping } from './ProcessGrouping'
 import { ProcessGuide } from './ProcessGuide'
 import type { OutcomeSession } from '../ui/outcome-scorecard-helpers'
 import {InvoiceLab} from './InvoiceLab'
@@ -400,6 +401,7 @@ export function Portfolio() {
               <button onClick={()=>open(process,'Blueprint')}>Return to step</button></div>}
             {tab === 'Workflows' && !flow && <><h2>Linked workflows</h2>{process.workflows.map(w => workflowRow(process,w))}
               {!process.workflows.length && <p>No workflow linked to this process.</p>}
+              {!sample && <ProcessGrouping key={JSON.stringify([process.id,process.version,companyOf(process),blueprint.version])} process={process} companyId={companyOf(process)} companyName={label(process)} blueprintVersion={blueprint.version}/>}
               {!sample && <a href={workbench({ ...scope, view:'workflows' })}>Link an existing workflow or inspect run history <ArrowRight/></a>}</>}
             {tab === 'Workflows' && flow && <><button className="pf-link" onClick={() => open(process,'Workflows')}>← All linked workflows</button>
               <h2>{flow.name}</h2><p>{flow.lifecycle} · Blueprint v{flow.blueprintVersion} {flow.blueprintVersion !== blueprint.version && ' · Earlier version'}</p>

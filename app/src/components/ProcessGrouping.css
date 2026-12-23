@@ -1,0 +1,45 @@
+.process-grouping {
+  margin-block: 16px;
+  padding: 14px;
+  border: 1px solid var(--pbc-border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.process-grouping summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.process-grouping fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 12px 0;
+}
+.process-grouping label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-block: 8px;
+}
+.process-grouping label span {
+  flex: 1;
+  min-width: 0;
+}
+.process-grouping input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+}
+.process-grouping input[type='text'] {
+  max-width: 100%;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.process-grouping small {
+  display: block;
+  color: var(--pbc-text-muted);
+}
+.process-grouping li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pbc-border);
+}

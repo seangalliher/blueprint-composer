@@ -1,0 +1,193 @@
+import { useEffect, useRef, useState } from 'react'
+import { Network } from 'lucide-react'
+import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
+import './ProcessGrouping.css'
+
+type Preview = {
+  draft: {
+    displayName: string
+    definition: {
+      goal: string
+      steps: {
+        id: string
+        label: string
+        mode: 'assisted' | 'manual' | 'automated'
+        assets?: { id: string }[]
+      }[]
+    }
+  }
+  links: { id: string; name: string; revision: string }[]
+}
+
+export function ProcessGrouping({
+  process,
+  companyId,
+  companyName,
+  blueprintVersion,
+}: {
+  process: ManagedProcess
+  companyId: string
+  companyName: string
+  blueprintVersion: number
+}) {
+  const [name, setName] = useState(process.name.slice(0, 30).trim())
+  const [selected, setSelected] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [preview, setPreview] = useState<Preview>()
+  const active = useRef<AbortController | null>(null)
+  useEffect(() => () => active.current?.abort(), [])
+  const choices = process.workflows.map((link) => {
+    const identity = studioWorkflowIdentity(link.url)!
+    const reason =
+      link.blueprintVersion !== blueprintVersion
+        ? 'Earlier blueprint'
+        : link.verification !== 'service-verified' || !link.serviceRevision || !link.ownedFieldsHash
+          ? 'Needs Studio readback'
+          : ''
+    return { link, identity, reason }
+  })
+  const picked = choices.filter((c) => selected.includes(c.link.url))
+  const environment = picked[0]?.identity.environmentId
+  const eligible = choices.some((c) => !c.reason)
+  function reset() {
+    setError('')
+    setPreview(undefined)
+  }
+  async function check() {
+    if (!environment || busy) return
+    reset()
+    const controller = new AbortController()
+    active.current = controller
+    setBusy(true)
+    try {
+      const response = await fetch('/api/studio/mcp/process-preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(180_000)]),
+        body: JSON.stringify({
+          processId: process.id,
+          processVersion: process.version,
+          blueprintVersion,
+          companyId,
+          environment,
+          displayName: name.trim(),
+          workflowIds: picked.map((c) => c.identity.workflowId),
+        }),
+      })
+      if (!response.ok) throw Error()
+      const result: Preview = await response.json()
+      if (!controller.signal.aborted) setPreview(result)
+    } catch {
+      if (!controller.signal.aborted)
+        setError(
+          'Could not verify this group. Check your sandbox and contract in Connections, then refresh the portfolio and check each workflow revision.',
+        )
+    } finally {
+      if (active.current === controller) {
+        active.current = null
+        setBusy(false)
+      }
+    }
+  }
+  if (!choices.length) return null
+  return (
+    <details
+      className="process-grouping"
+      onToggle={(event) => {
+        if (!event.currentTarget.open) {
+          active.current?.abort()
+          reset()
+        }
+      }}
+    >
+      <summary>
+        <Network aria-hidden="true" /> Preview a Studio process
+      </summary>
+      <p>
+        See how workflows contribute to one business goal. Composer reads the selected sandbox. Nothing is
+        created, run or published.
+      </p>
+      <strong>
+        {companyName} · {process.name}
+      </strong>
+      <p>{process.outcome.description}</p>
+      <fieldset disabled={busy}>
+        <legend>Choose up to 10 workflows from one sandbox</legend>
+        {choices.map(({ link, identity, reason }) => {
+          const checked = selected.includes(link.url)
+          const blocked =
+            reason || (environment && identity.environmentId !== environment ? 'Different environment' : '')
+          return (
+            <label key={link.url}>
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={!!blocked || (!checked && picked.length >= 10)}
+                onChange={() => {
+                  reset()
+                  setSelected(checked ? selected.filter((url) => url !== link.url) : [...selected, link.url])
+                }}
+              />
+              <span>
+                {link.name}
+                <small>
+                  {blocked || 'Revision ' + link.serviceRevision} · {identity.environmentId}
+                </small>
+              </span>
+            </label>
+          )
+        })}
+        {eligible && (
+          <label>
+            Studio name
+            <input
+              type="text"
+              maxLength={30}
+              value={name}
+              onChange={(e) => {
+                reset()
+                setName(e.target.value)
+              }}
+            />
+          </label>
+        )}
+      </fieldset>
+      {!eligible ? (
+        <p>
+          Use a workflow created and verified through Composer for this blueprint revision. Pasting a link
+          alone cannot establish step coverage.
+        </p>
+      ) : (
+        <button className="pf-primary" disabled={!name.trim() || !picked.length || busy} onClick={check}>
+          Check workflow coverage
+        </button>
+      )}
+      {busy && <p role="status">Checking the process guide and workflow definitions…</p>}
+      {error && <p role="alert">{error}</p>}
+      {preview && (
+        <section aria-label="Workflow coverage">
+          <h3>{preview.draft.displayName}</h3>
+          <p role="status">
+            Checked {preview.links.length} workflow revisions. This preview describes the design. It cannot
+            confirm execution or results.
+          </p>
+          <ol>
+            {preview.draft.definition.steps.map((s) => (
+              <li key={s.id}>
+                <strong>{s.label}</strong>
+                <small>
+                  {s.assets?.length
+                    ? (s.mode === 'assisted' ? 'Inline agent' : 'Decision rule') +
+                      ' · ' +
+                      s.assets.map((a) => preview.links.find((l) => l.id === a.id)?.name).join(', ')
+                    : 'No verified automation'}
+                </small>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </details>
+  )
+}

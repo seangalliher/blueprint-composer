@@ -6,7 +6,7 @@ status: Proposed
 # AD-0033 · Process agent references
 
 - Human decision owner: Project maintainer
-- Delivery status: Offline contract review for #10
+- Delivery status: Read-only workflow preview for #10
 
 - Dependencies: AD-0014, exact environment and asset identity, read-only service discovery
 
@@ -42,6 +42,22 @@ in-memory review expires after three minutes. Consume it on the first attempt,
 including a refusal or a mismatch. A successful local confirmation returns
 only an unpublished draft. A service adapter still needs fresh server evidence,
 a separate policy grant and durable reconciliation.
+
+## Connected preview
+
+In Portfolio, open Workflows and expand **Preview a Studio process**.
+Choose up to ten Composer-verified workflows for the current blueprint
+in one sandbox. The server checks the company assignment, sign-in,
+process guide and creation schema. It reads each definition afresh
+and requires the returned environment, workflow ID, revision and owned
+fields to match. A pending publication blocks the preview.
+
+The ordered view shows coverage by inline agents and configured decision
+rules. Uncovered steps may still have automation outside the retained
+plans. This view does not certify execution or replace the branching
+blueprint. Standalone agent references and service creation remain pending.
+Changing the selection or name discards the result. Future writes must
+repeat verification and obtain a separate confirmation.
 
 ## Validation
 

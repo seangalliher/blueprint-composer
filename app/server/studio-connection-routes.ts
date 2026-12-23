@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import type { Express } from 'express'
 import { z } from 'zod'
 import { targetScopeSchema } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
 import { studioWorkflowIdentity } from '../src/domain/process-catalog.js'
+import { groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup } from './studio-mcp/grouping.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
 import { createExactScopeApproval, generateEvaluationCasesFromBlueprint } from '../src/domain/service-evaluation.js'
@@ -585,6 +587,58 @@ export function registerStudioConnectionRoutes(
   const linkOf = (process: NonNullable<ReturnType<typeof store.getProcess>>, environmentId: string, workflowId: string) => process.workflows.find(item => {
     const identity = studioWorkflowIdentity(item.url)
     return identity?.environmentId === environmentId && identity.workflowId === workflowId
+  })
+
+  app.post('/api/studio/mcp/process-preview', async (request, response) => {
+    request.socket.setTimeout(180_000)
+    const parsed = groupRequest.safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const input = parsed.data
+    const current = () => {
+      const process = store.getProcess(input.processId)
+      const blueprint = process && store.getBlueprint(process.blueprintId)
+      if (!process || !blueprint) throw new ApiError('NOT_FOUND')
+      const directory = store.directory()
+      const assignment = directory.adoptions.find(a => a.processId === process.id)
+      const company = directory.companies.find(c => c.id === assignment?.companyId)
+      if ((assignment?.companyId ?? 'shared') !== input.companyId || (assignment && (!company || assignment.blueprintId !== blueprint.id))) {
+        throw new ApiError('VERSION_CONFLICT')
+      }
+      const links = linkedWorkflows(process, blueprint, input)
+      const retained = links.map(link => {
+        if (publisher.hasUnresolvedPublish(input.environment, link.id)) groupingRefused()
+        return retainedPlanOf(process.id, input.environment, link.id)
+      })
+      return { process, blueprint, company, links, retained }
+    }
+    const initial = current()
+    const result = await withDisconnectSignal(response, async signal => {
+      const session = async () => {
+        const status = await connection.status(signal)
+        if (!status.ready || !status.signInKey || status.environment?.id.toLowerCase() !== input.environment
+          || status.environment.type?.toLowerCase() !== 'sandbox') groupingRefused()
+        return status.signInKey
+      }
+      const account = await session()
+      await observer.checkProcessGuidance(input.environment, signal)
+      for (const [index, link] of initial.links.entries()) {
+        const { plan, connectionBinding, modelSeriesMap } = initial.retained[index]
+        if (account !== await session()) groupingRefused()
+        const report = await observer.checkWorkflowDrift(link.id, plan, connectionBinding, {
+          expectedEnvironmentId: input.environment, signal, modelSeriesMap, fresh: true, requireIdentity: true,
+        })
+        if (report.status !== 'aligned' || report.revision !== link.revision) groupingRefused()
+      }
+      if (account !== await session()) groupingRefused()
+      const fresh = current()
+      if (initial.company?.version !== fresh.company?.version ||
+          !isDeepStrictEqual(initial.links, fresh.links) || !isDeepStrictEqual(initial.retained, fresh.retained)) {
+        throw new ApiError('VERSION_CONFLICT')
+      }
+      return projectWorkflowGroup(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan))
+    })
+    response.setHeader('Cache-Control', 'no-store')
+    response.json(result)
   })
 
   app.post('/api/studio/mcp/publish', async (request, response) => {

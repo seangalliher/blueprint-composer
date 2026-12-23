@@ -62,9 +62,50 @@ try {
   await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
   await expect(page.getByText(/Find .*1% price review/)).toBeVisible()
   await button('Done').click()
+  // Simulate locally retained workflow links. The HTTP service test covers live-read refusals.
+  const environment = '11111111-1111-4111-8111-111111111111'
+  const id = '22222222-2222-4222-8222-222222222222'
+  const other = '33333333-3333-4333-8333-333333333333'
+  await page.route('**/api/process-catalog', async route => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const json = await response.json()
+    const process = json.find(p => p.id === 'procure-to-pay-invoice-review-strict')
+    const verified = {name:'Invoice brief', url:'https://copilotstudio.microsoft.com/environments/'+environment+'/flows/'+id,
+      blueprintVersion:1, linkedAt:new Date().toISOString(), lifecycle:'draft',verification:'service-verified',serviceRevision:'rev1',ownedFieldsHash:'a'.repeat(64)}
+    process.workflows=[verified,{...verified,name:'Elsewhere',url:verified.url.replace(environment,other)},
+      {...verified,name:'Link only',url:verified.url.replace(id,other),verification:'user-linked'}]
+    await route.fulfill({response,json})
+  })
+  let checks = 0
+  await page.route('**/api/studio/mcp/process-preview', async route=>{
+    const input = route.request().postDataJSON()
+    expect(input.workflowIds).toEqual([id])
+    expect(input.environment).toBe(environment)
+    checks++
+    await route.fulfill({json:{links:[{id,name:'Invoice brief',revision:'rev1'}],
+      draft:{displayName:input.displayName,definition:{steps:[
+        {id:'step-1',label:'Prepare brief',mode:'assisted',assets:[{id}]},
+        {id:'step-2',label:'Human decision',mode:'manual'},
+      ]}}}})
+  })
   await page.goto('http://127.0.0.1:48968/?view=portfolio')
   await expect(page.getByText('Vendor invoice exception resolution (1% price review)', { exact: true }).first()).toBeVisible()
   await expect(button('Edit diagram')).toBeVisible()
+  await page.locator('.lane-card[data-kind=approval]').first().click()
+  await button('View implementation').click()
+  await page.getByText('Preview a Studio process').click()
+  const grouping = page.locator('.process-grouping')
+  await expect(grouping.getByLabel(/Link only/)).toBeDisabled()
+  await grouping.getByLabel(/Invoice brief/).check()
+  await expect(grouping.getByLabel(/Elsewhere/)).toBeDisabled()
+  await button('Check workflow coverage').click()
+  await expect(grouping.getByText(/Inline agent · Invoice brief/)).toBeVisible()
+  await expect(grouping.getByText('No verified automation')).toBeVisible()
+  await checkAccess(page,'Workflow coverage')
+  await grouping.getByLabel('Studio name').fill('Changed')
+  await expect(grouping.getByText('No verified automation')).toHaveCount(0)
+  expect(checks).toBe(1)
   await button('Portfolio').click()
   await library()
   await button('Start with a procedure').click()

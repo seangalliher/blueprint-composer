@@ -7,6 +7,7 @@ import * as domain from '../../src/domain/index.js'
 import { initialProcessCatalog } from '../../src/domain/process-catalog.js'
 import { addReviewAgent } from '../../src/domain/review-agents.js'
 import { getSeedBlueprints } from '../../src/domain/seeds.js'
+import { projectWorkflowGroup } from './grouping.js'
 import { buildStudioDraftPlan } from '../../src/domain/studio-draft.js'
 import { createApp } from '../app.js'
 import { extractAgentNodeConnections, parseValidationFindings, StudioMcpWorkflowAuthor } from './author.js'
@@ -81,7 +82,13 @@ function samplePlan() {
   return { blueprint, process, plan: buildStudioDraftPlan(process, blueprint) }
 }
 
+const groupingTools: ToolDescriptor[] = [
+  { name: 'get_copilot_studio_skills', description: 'Read guidance', inputSchema: { type: 'object', properties: { name: {type:'string'}, path: {type:'string'} } } },
+  { name: 'manage_processes', description: 'Process operations', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['create','get'] } } } },
+]
+
 function makeMcpHarness(options: {
+  grouping?: boolean
   validationValid?: boolean
   tamperReadback?: boolean
   failReadbackOnce?: boolean
@@ -109,6 +116,7 @@ function makeMcpHarness(options: {
   let readbackAttempts = 0
   let tampered = options.tamperReadback ?? false
   /** Reads of the definition fail, as a transient service error would make them. */
+  const identity = { environmentId: SANDBOX_ENV_ID, workflowId: CREATED_FLOW_ID }
   let definitionReadsFail = false
   let activeEnvId = SANDBOX_ENV_ID
   /** Answers a read from the bridge's cache, when the test asks for one, until the cache is cleared. Cached reads never reach the service, so `calls` does not list them. */
@@ -129,7 +137,7 @@ function makeMcpHarness(options: {
       { id: SANDBOX_ENV_ID, displayName: 'Contoso Sandbox A', type: 'Sandbox', location: 'unitedstates' },
       { id: SANDBOX_ENV_B_ID, displayName: 'Contoso Sandbox B', type: 'Sandbox', location: 'unitedstates' },
     ],
-    onlineTools: [options.publishing?.tool ?? manageWorkflowsTool, discoverResourcesTool],
+    onlineTools: [options.publishing?.tool ?? manageWorkflowsTool, discoverResourcesTool, ...(options.grouping ? groupingTools : [])],
     handlers: {
       copilot_studio_clear_read_cache: () => {
         readCache.clear()
@@ -139,8 +147,17 @@ function makeMcpHarness(options: {
         activeEnvId = String(args.environment ?? SANDBOX_ENV_ID)
         return { json: { selected: activeEnvId } }
       },
+      get_copilot_studio_skills: args => {
+        if (!options.grouping || args.name !== 'process-operations' || args.path !== 'SKILL.md') return { isError: true, text: 'Unavailable' }
+        calls.push({action:'guide', parameters:args})
+        return { json: {name:'process-operations/SKILL.md', text:'Reference assets only.'} }
+      },
       discover_resources: (args) => {
         const action = String(args.action ?? '')
+        if (options.grouping && action === 'describe_actions') {
+          calls.push({action, parameters:args})
+          return {json:{actions:[{action:'create',inputSchema:{properties:{definition:{type:'object'},publish:{type:'boolean'}}}}]}}
+        }
         if (action === 'list_connections') {
           if (options.omitAgentNodeConnection) return { json: { connections: [] } }
           return {
@@ -220,7 +237,7 @@ function makeMcpHarness(options: {
           }
           return {
             json: {
-              workflowId,
+              ...(options.grouping ? identity : { workflowId }),
               revision: stored.revision,
               displayName: stored.displayName,
               connectionReferences: stored.connectionReferences,
@@ -240,7 +257,7 @@ function makeMcpHarness(options: {
       return StudioMcpSession.open({ transport: bridge.clientTransport, grants: options.publishing?.grants ?? authoringGrants, negotiation: 'legacy' })
     },
   })
-  return { bridge, connection, calls, persisted, tamper: (on = true) => { tampered = on }, failDefinitionReads: (on = true) => { definitionReadsFail = on } }
+  return { identity, grouping: options.grouping, bridge, connection, calls, persisted, tamper: (on = true) => { tampered = on }, failDefinitionReads: (on = true) => { definitionReadsFail = on } }
 }
 
 /** Serves the real routes over a loopback port, backed by the harness bridge, and returns a JSON poster and a closer. */
@@ -250,7 +267,7 @@ async function startPublishRoutes(harness: ReturnType<typeof makeMcpHarness>, da
     env: { PORT: '4174', COPILOT_STUDIO_TRANSPORT: 'mcp' },
     TEST_ONLY: {
       studioConnection: harness.connection,
-      studioContractBaseline: async () => approvedBaseline([publishableManageWorkflowsTool, discoverResourcesTool]),
+      studioContractBaseline: async () => approvedBaseline([publishableManageWorkflowsTool, discoverResourcesTool, ...(harness.grouping ? groupingTools : [])]),
       ...(publisher ? { studioPublisherOptions: publisher } : {}),
     },
   })
@@ -1028,6 +1045,55 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     } finally {
       await close()
     }
+  })
+
+  it('previews a verified process from fresh workflow reads without invoking or publishing assets', async () => {
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ grouping: true, publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, makeTempDir())
+    const path = '/api/studio/mcp/process-preview'
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id, processVersion: process.version, blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID, confirmDisplayName: plan.name,
+      })
+      expect(created.status, JSON.stringify(created.json.code)).toBe(201)
+      harness.calls.length = 0
+      const input = { processId: process.id, companyId: 'shared', processVersion: created.json.process.version,
+        blueprintVersion: blueprint.version, workflowIds: [CREATED_FLOW_ID], environment: SANDBOX_ENV_ID, displayName: 'Review process' }
+      const verified = created.json.process as typeof process
+      const first = verified.workflows[0]
+      const second = '33333333-3333-4333-8333-333333333333'
+      const pair = { ...verified, workflows: [first, { ...first, url: first.url.replace(CREATED_FLOW_ID, second) }] }
+      const request = { ...input, workflowIds: [CREATED_FLOW_ID, second] }
+      const projection = projectWorkflowGroup(pair, blueprint, request, [plan, plan])
+      expect(projection.draft.definition.steps[projection.sourceIds.indexOf(plan.agents[0].sourceNodeId)])
+        .toMatchObject({ assets: [{ id: CREATED_FLOW_ID }, { id: second }] })
+      expect(() => projectWorkflowGroup(pair, blueprint, request, [plan, { ...plan, agents: [], decisions: [] }])).toThrow()
+      for (const invalid of [{ publish: true }, { companyId: CREATED_FLOW_ID }, { workflowIds: [CREATED_FLOW_ID, CREATED_FLOW_ID] },
+        { environment: SANDBOX_ENV_B_ID }, { processVersion: process.version }, { blueprintVersion: blueprint.version + 1 }]) {
+        expect((await postJson(path, { ...input, ...invalid })).status).toBeGreaterThanOrEqual(400)
+      }
+      expect(harness.calls).toHaveLength(0)
+      const result = await postJson(path, input)
+      expect(result.status, JSON.stringify(result.json)).toBe(200)
+      expect(result.json.draft).toMatchObject({publish:false, definition: {goal:process.outcome.description, assets:[{kind:'Workflow', id:CREATED_FLOW_ID}]}})
+      expect(result.json.sourceIds).toContain(plan.agents[0].sourceNodeId)
+      expect(result.json.draft.definition.steps[result.json.sourceIds.indexOf(plan.agents[0].sourceNodeId)]).toMatchObject({mode:'assisted'})
+      expect(harness.calls.map(c => c.action)).toEqual(['guide','describe_actions','get_definition'])
+      harness.tamper()
+      expect((await postJson(path,input)).json.code).toBe('STUDIO_CALL_REFUSED')
+      harness.tamper(false)
+      for (const key of ['environmentId', 'workflowId'] as const) {
+        const original = harness.identity[key]
+        harness.identity[key] = SANDBOX_ENV_B_ID
+        expect((await postJson(path, input)).json.code).toBe('STUDIO_CALL_REFUSED')
+        harness.identity[key] = original
+      }
+      harness.persisted.get(CREATED_FLOW_ID)!.revision = 'rev-2'
+      expect((await postJson(path,input)).json.code).toBe('STUDIO_CALL_REFUSED')
+    } finally { await close() }
   })
 
   it('publishes a service-verified draft only after the person confirms it, records it as published, and refuses what was not confirmed (#106)', async () => {

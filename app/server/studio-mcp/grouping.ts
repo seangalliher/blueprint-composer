@@ -1,0 +1,121 @@
+import { z } from 'zod'
+import { studioWorkflowIdentity, type ManagedProcess } from '../../src/domain/process-catalog.js'
+import type { Blueprint } from '../../src/domain/contracts.js'
+import type { StudioDraftPlan } from '../../src/domain/studio-draft.js'
+import { ApiError, DetailedApiError } from '../errors.js'
+import { previewGrouping } from './process-preview.js'
+
+export const groupRequest = z.strictObject({
+  processId: z.string().min(1).max(160),
+  companyId: z.union([z.uuid(), z.literal('shared')]),
+  processVersion: z.int().positive(),
+  blueprintVersion: z.int().positive(),
+  environment: z.uuid().toLowerCase(),
+  workflowIds: z.array(z.uuid().toLowerCase()).min(1).max(10),
+  displayName: z.string().trim().min(1).max(30),
+})
+
+export function groupingRefused(): never {
+  throw new DetailedApiError(
+    'STUDIO_CALL_REFUSED',
+    'Check the sandbox, process guidance and verified workflow revisions before previewing this group.',
+  )
+}
+
+export function linkedWorkflows(
+  process: ManagedProcess,
+  blueprint: Blueprint,
+  request: z.infer<typeof groupRequest>,
+) {
+  if (
+    process.id !== request.processId ||
+    process.version !== request.processVersion ||
+    process.blueprintId !== blueprint.id ||
+    blueprint.version !== request.blueprintVersion
+  )
+    throw new ApiError('VERSION_CONFLICT')
+  if (new Set(request.workflowIds).size !== request.workflowIds.length) groupingRefused()
+  return request.workflowIds.map((id) => {
+    const link = process.workflows.find((w) => {
+      const identity = studioWorkflowIdentity(w.url)
+      return identity?.environmentId === request.environment && identity.workflowId === id
+    })
+    if (
+      link?.verification !== 'service-verified' ||
+      !link.ownedFieldsHash ||
+      !link.serviceRevision ||
+      link.blueprintVersion !== blueprint.version
+    )
+      groupingRefused()
+    return { id, revision: link.serviceRevision, name: link.name }
+  })
+}
+
+// A workflow covers only its compiled actions. A link by itself proves no step coverage.
+// The ID in the projected definition is a portable sequence key, never a source node identifier.
+export function projectWorkflowGroup(
+  process: ManagedProcess,
+  blueprint: Blueprint,
+  request: z.infer<typeof groupRequest>,
+  plans: readonly StudioDraftPlan[],
+) {
+  const links = linkedWorkflows(process, blueprint, request)
+  if (plans.length !== links.length) groupingRefused()
+  const remaining = new Map(blueprint.nodes.map((node) => [node.id, node]))
+  const ordered: Blueprint['nodes'][number][] = []
+  while (remaining.size) {
+    const ready = [...remaining.values()].filter(
+      (node) => !blueprint.edges.some((edge) => edge.to === node.id && remaining.has(edge.from)),
+    )
+    if (!ready.length) groupingRefused()
+    for (const node of ready) {
+      remaining.delete(node.id)
+      if (node.kind !== 'trigger' && node.kind !== 'end') ordered.push(node)
+    }
+  }
+  const keys = new Map(ordered.map((n, index) => [n.id, 'step-' + (index + 1)]))
+  const assets = links.map(({ id, revision }, index) => {
+    const plan = plans[index]
+    if (
+      plan.processId !== process.id ||
+      plan.blueprintId !== blueprint.id ||
+      plan.blueprintVersion !== blueprint.version
+    )
+      groupingRefused()
+    const sources = [
+      ...plan.agents.map((a) => a.sourceNodeId),
+      ...(plan.decisions ?? []).filter((d) => d.rule !== undefined).map((d) => d.sourceNodeId),
+    ]
+    return {
+      environment: request.environment,
+      revision,
+      status: 'verified',
+      reference: { kind: 'Workflow', id },
+      steps: sources.map((source) => keys.get(source) ?? groupingRefused()),
+    }
+  })
+  const steps = ordered.map((n) => {
+    const id = keys.get(n.id)!
+    const mapped = assets.some((a) => a.steps.includes(id))
+    return { id, label: n.label, mode: !mapped ? 'manual' : n.kind === 'agent' ? 'assisted' : 'automated' }
+  })
+  try {
+    const { draft } = previewGrouping({
+      environment: request.environment,
+      environmentType: 'Sandbox',
+      companyId: request.companyId,
+      processId: process.id,
+      processRevision: process.version,
+      blueprintId: blueprint.id,
+      blueprintRevision: blueprint.version,
+      name: process.name,
+      displayName: request.displayName,
+      goal: process.outcome.description,
+      steps,
+      assets,
+    })
+    return { draft, links, sourceIds: ordered.map((n) => n.id) }
+  } catch {
+    return groupingRefused()
+  }
+}

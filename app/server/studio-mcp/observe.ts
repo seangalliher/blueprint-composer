@@ -624,11 +624,40 @@ export class StudioMcpObserver {
     }, signal)
   }
 
+  /** Inspect the selected sandbox's authoring contract without invoking manage_processes. */
+  async checkProcessGuidance(environmentId: string, signal?: AbortSignal) {
+    return this.connection.runExclusive(async () => {
+      const environment = await this.requireSignedInEnvironment(signal, environmentId)
+      const refuse = () => new DetailedApiError('STUDIO_CALL_REFUSED', 'The sandbox did not return usable process authoring guidance.')
+      if (environment.type?.toLowerCase() !== 'sandbox') throw refuse()
+      const tools = await this.assertToolsApproved(['discover_resources', 'manage_processes', 'get_copilot_studio_skills'], signal)
+      const schema = tools.find(tool => tool.name === 'manage_processes')?.inputSchema
+      const choices = asRecord(asRecord(schema?.properties)?.action)?.enum
+      if (!Array.isArray(choices) || !choices.includes('create')) throw refuse()
+      await this.connection.clearReadCache(signal)
+      const read = async (name: string, args: Record<string, unknown>) => {
+        const result = await this.connection.callOnlineTool(name, args, { timeoutMs: 45_000, signal })
+        const value = unwrapMcpEnvelope(result.json)
+        if (result.isError || value.failed) throw refuse()
+        return asRecord(value.payload)
+      }
+      const file = await read('get_copilot_studio_skills', { name: 'process-operations', path: 'SKILL.md' })
+      if (file?.name !== 'process-operations/SKILL.md' || typeof file.text !== 'string' || !file.text.trim()) throw refuse()
+      const actions = (await read('discover_resources', {
+        action: 'describe_actions', parameters: { tool: 'manage_processes', actions: ['create'] },
+        ...inlineResponseMode(tools, 'discover_resources'),
+      }))?.actions
+      const create = Array.isArray(actions) && actions.length === 1 ? asRecord(actions[0]) : undefined
+      const props = asRecord(asRecord(create?.inputSchema)?.properties)
+      if (create?.action !== 'create' || !props?.definition || asRecord(props?.publish)?.type !== 'boolean') throw refuse()
+    }, signal)
+  }
+
   async checkWorkflowDrift(
     workflowId: string,
     plan: StudioDraftPlan,
     expectedBinding: AgentNodeConnectionBinding,
-    options: { expectedEnvironmentId?: string; modelSeriesMap?: Readonly<Record<string, string>>; signal?: AbortSignal; fresh?: boolean } = {},
+    options: { expectedEnvironmentId?: string; modelSeriesMap?: Readonly<Record<string, string>>; signal?: AbortSignal; fresh?: boolean; requireIdentity?: boolean } = {},
   ): Promise<WorkflowDriftReport> {
     return this.connection.runExclusive(async () => {
       const environment = await this.requireSignedInEnvironment()
@@ -677,6 +706,10 @@ export class StudioMcpObserver {
         throw new DetailedApiError('STUDIO_CALL_FAILED', 'Copilot Studio returned an unreadable workflow definition envelope.')
       }
       const revision = pickString(root, ['revision', 'etag', 'version'])
+      if (options.requireIdentity && (
+        pickString(root, ['workflowId'])?.toLowerCase() !== workflowId.toLowerCase() ||
+        pickString(root, ['environmentId'])?.toLowerCase() !== environment.id.toLowerCase()
+      )) throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Studio could not confirm the workflow and sandbox identities.')
       const verification = verifyWorkflowDefinitionReadback(plan, expectedBinding, outcome.json, { modelSeriesMap: options.modelSeriesMap })
       return {
         workflowId: workflowId.toLowerCase(),
