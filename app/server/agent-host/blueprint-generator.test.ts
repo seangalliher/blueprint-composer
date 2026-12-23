@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { BlueprintStore } from '../store.js'
 import { describe, expect, it } from 'vitest'
 import { parseRequirementDocument, validateBlueprint } from '../../src/domain/blueprint.js'
 import type { GenerationRequest } from '../../src/domain/contracts.js'
@@ -192,6 +196,64 @@ describe('Copilot agent host prose-to-blueprint generator (#23)', () => {
     output.sources[0].text = passage.replace('\\', '')
     expect(() => verifyHostBlueprintOutput(JSON.stringify(output), request, freshness)).toThrow(
       expect.objectContaining({ check: 'quote-not-in-documents' }))
+  })
+
+  it.each([
+    'Hold the invoice\r\n\t  until the reviewer approves.',
+    'Read A\\|B\u00a0before\tpayment.',
+    'Verify ' + '📦'.repeat(2001) + ' before releasing the hold.',
+    'Review ' + ' '.repeat(4100) + 'only after receipt.',
+  ])('keeps the complete original evidence span for case %#', passage => {
+    const sample = EXTRACTION_SAMPLE_DOCUMENTS.find(d => d.shape === 'narrative-prose')!
+    const request: GenerationRequest = {
+      name: sample.title, domain: sample.domain,
+      documents: [{ id: 'doc-1', title: sample.title, kind: 'requirement', text: '\n ' + sample.text + '\r\n  ' + passage + ' \nEnd.' }],
+    }
+    const output = JSON.parse(makeVerifiedModelJsonForSample(sample, 'original'))
+    output.sources[0].text = passage.replace(/\s+/g, ' ')
+    const verified = verifyHostBlueprintOutput(JSON.stringify(output), request, 'original')
+    const quote = verified.sources.find(s => s.id === 'quote-1')!
+    expect(quote.text === passage).toBe(true)
+    expect(request.documents[0]!.text.includes(quote.text)).toBe(true)
+    const directory = mkdtempSync(join(tmpdir(), 'composer-passage-'))
+    try {
+      const writer = new BlueprintStore(directory, [])
+      try { writer.saveHostGeneratedBlueprint(verified) } finally { writer.close() }
+      const reader = new BlueprintStore(directory, [])
+      try {
+        const saved = reader.getBlueprint(verified.id)
+        expect(saved?.sources.find(s => s.id === 'quote-1')?.text === passage).toBe(true)
+      } finally { reader.close() }
+    } finally { rmSync(directory, { recursive: true, force: true }) }
+  })
+
+  it('takes provenance from the literal match before a whitespace-only match in another document', () => {
+    const sample = EXTRACTION_SAMPLE_DOCUMENTS.find(d => d.shape === 'narrative-prose')!
+    const request: GenerationRequest = {
+      name: sample.title, domain: sample.domain,
+      documents: [
+        { id: 'doc-1', title: 'Example', kind: 'requirement', text: sample.text + '\nHold\tinvoice.', provenance: 'synthetic' },
+        { id: 'doc-2', title: 'Policy', kind: 'policy', text: 'Hold invoice.', provenance: 'user' },
+      ],
+    }
+    const output = JSON.parse(makeVerifiedModelJsonForSample(sample, 'literal'))
+    output.sources[0].text = 'Hold invoice.'
+    const result = verifyHostBlueprintOutput(JSON.stringify(output), request, 'literal')
+    expect(result.sources.find(s => s.id === 'quote-1')).toMatchObject({
+      text: 'Hold invoice.', kind: 'policy', provenance: 'user',
+    })
+  })
+
+  it('rejects repeated expanded evidence that cannot fit in a saved blueprint', () => {
+    const sample = EXTRACTION_SAMPLE_DOCUMENTS.find(d => d.shape === 'narrative-prose')!
+    const request: GenerationRequest = {
+      name: sample.title, domain: sample.domain,
+      documents: [{ id: 'doc-1', title: sample.title, kind: 'requirement', text: sample.text + '\nHold' + ' '.repeat(30000) + 'invoice.' }],
+    }
+    const output = JSON.parse(makeVerifiedModelJsonForSample(sample, 'limit'))
+    for (let i = 0; i < 20; i++) output.sources.push({ id: 'extra-' + i, text: 'Hold invoice.' })
+    expect(() => verifyHostBlueprintOutput(JSON.stringify(output), request, 'limit'))
+      .toThrow(expect.objectContaining({ check: 'schema' }))
   })
 
   it('rejects any step whose cited quote does not appear verbatim in the source (never repairs)', () => {

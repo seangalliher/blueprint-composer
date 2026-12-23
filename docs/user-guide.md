@@ -957,7 +957,13 @@ keeps both strictly separate from **modeled economics**:
   content is sent to GitHub Copilot endpoints under your signed-in account and
   uses its entitlement, requires explicit per-workspace consent, supports
   in-flight cancellation, and rejects any proposed step that lacks a verified
-  verbatim quote from your staged documents. Declining consent sends nothing
+  verbatim quote from your staged documents. For separate excerpts Composer
+  looks for an exact match first. If only the spacing differs, it saves the
+  original passage with its line breaks and tabs. The first matching document
+  within each group supplies the source information. A backslash before a
+  table separator or fence marker counts as part of the staged text. If the
+  complete evidence makes the blueprint too large to save, split the procedure
+  or use shorter passages. Declining consent sends nothing
   and leaves the local parser working. A model does not always draw a blueprint
   that passes: in a run of the 16 sample files, 2 first attempts of 16 were
   rejected, for a step with no way forward and for a decision without distinct

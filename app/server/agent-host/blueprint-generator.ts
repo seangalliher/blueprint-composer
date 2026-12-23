@@ -58,6 +58,24 @@ function collapseWhitespace(value: string): string {
   return value.replace(/\s+/g, ' ').trim()
 }
 
+// Map normalized UTF-16 positions to the staged source once per document.
+// Quotes are trimmed before matching, so neither endpoint is whitespace.
+function indexedPassage(raw: string) {
+  const collapsed = collapseWhitespace(raw)
+  const offsets = new Uint32Array(collapsed.length)
+  let cursor = 0
+  for (const match of raw.matchAll(/\S+/g)) {
+    if (cursor) cursor++ // The single normalized space between runs.
+    for (let i = 0; i < match[0].length; i++) offsets[cursor++] = match.index + i
+  }
+  return {
+    collapsed,
+    passage(start: number, length: number) {
+      return raw.slice(offsets[start], offsets[start + length - 1]! + 1)
+    },
+  }
+}
+
 function stripOptionalJsonFence(raw: string): string {
   const trimmed = raw.trim()
   const fenced = trimmed.match(/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i)
@@ -124,7 +142,7 @@ export function verifyHostBlueprintOutput(
     kind: doc.kind,
     provenance: doc.provenance ?? 'user',
     url: doc.url,
-    collapsed: collapseWhitespace(doc.text),
+    ...indexedPassage(doc.text),
     raw: doc.text,
   }))
   const suppliedDocsById = new Map(suppliedDocs.map(doc => [doc.id, doc]))
@@ -135,6 +153,9 @@ export function verifyHostBlueprintOutput(
   const verifiedQuoteIds = new Set<string>()
   const seenSourceIds = new Set<string>(suppliedIds)
 
+  let evidenceBytes = 0
+  const overBudget = () => new HostGenerationError('AGENT_HOST_OUTPUT_REJECTED', 'schema',
+    'The complete blueprint with source passages exceeds the save limit. Use shorter excerpts or split the procedure.')
   for (const [index, item] of rawSources.entries()) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue
     const rec = item as Record<string, unknown>
@@ -155,7 +176,8 @@ export function verifyHostBlueprintOutput(
     }
 
     // Separate quote source: must appear verbatim in at least one supplied document.
-    const matchingDoc = suppliedDocs.find(doc => doc.collapsed.includes(collapsedQuote))
+    const exact = suppliedDocs.find(doc => doc.raw.includes(quoteText))
+    const matchingDoc = exact ?? suppliedDocs.find(doc => doc.collapsed.includes(collapsedQuote))
     if (!matchingDoc) {
       throw new HostGenerationError(
         'AGENT_HOST_OUTPUT_REJECTED',
@@ -166,10 +188,14 @@ export function verifyHostBlueprintOutput(
     if (seenSourceIds.has(id)) continue
     seenSourceIds.add(id)
     verifiedQuoteIds.add(id)
+    const passage = exact ? quoteText : matchingDoc.passage(matchingDoc.collapsed.indexOf(collapsedQuote), collapsedQuote.length)
+    // A short quote can expand to a long span when the source has whitespace.
+    evidenceBytes += Buffer.byteLength(passage)
+    if (evidenceBytes > MAX_JSON_BYTES) throw overBudget()
     verifiedQuoteSources.push({
       id,
       title: typeof rec.title === 'string' && rec.title.trim() ? rec.title.trim().slice(0, 160) : `Excerpt from ${matchingDoc.title}`.slice(0, 160),
-      text: quoteText.slice(0, 4000),
+      text: passage,
       kind: matchingDoc.kind,
       provenance: matchingDoc.provenance,
       ...(matchingDoc.url ? { url: matchingDoc.url } : {}),
@@ -239,6 +265,7 @@ export function verifyHostBlueprintOutput(
   if (!zodChecked.success) {
     throw new HostGenerationError('AGENT_HOST_OUTPUT_REJECTED', 'schema', schemaProblem(zodChecked.error.issues))
   }
+  if (Buffer.byteLength(JSON.stringify(zodChecked.data)) > MAX_JSON_BYTES) throw overBudget()
   const structural = validateBlueprint(zodChecked.data)
   if (!structural.valid) {
     throw new HostGenerationError(
