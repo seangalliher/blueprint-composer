@@ -13,6 +13,7 @@ import { seedScenario } from '../src/domain/recovery'
 import { getSeedBlueprints } from '../src/domain/seeds'
 import { readRequirementFiles } from '../src/components/SourcesDrawer'
 import { initialPassages, reconcileProcedure } from '../src/domain/procedure-review'
+import { passageContext, replaySet } from '../src/domain/document-set'
 import { extractLocalBlueprint } from '../src/ui/workbench'
 import { createApp } from './app'
 import { DocumentExtractError, extractDocumentText, ListCounters, MAX_DOCX_NAME_LENGTH, sanitizeExtractedText, styleNumberingResolver } from './document-extract'
@@ -451,6 +452,41 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect(doc.segments[1].position).toBe('Paragraphs 5-7')
     expect(steps[1].evidenceIds).toEqual(steps[2].evidenceIds)
     expect(blueprint.sources.find(s => s.id === steps[0].evidenceIds[0])?.text).toBe('1 | Verify the receipt. | AP Clerk')
+  })
+
+  it('preserves nested evidence paths without adding sample actions or overriding the explicit role', async () => {
+    const p = (value:string) => '<w:p><w:r><w:t>'+value+'</w:t></w:r></w:p>'
+    const cell = (value:string) => '<w:tc>'+value+'</w:tc>'
+    const row = (...values:string[]) => '<w:tr>'+values.map(cell).join('')+'</w:tr>'
+    const nested = '<w:tbl>'+row(p('Example'),p('1. Pay now')+wordTable([['Buyer','Manager']]))+
+      '<w:tr><w:trPr><w:del/></w:trPr>'+cell(p('Deleted'))+'</w:tr></w:tbl>'
+    const bodyXml = '<w:tbl>'+row(p('Step'),p('Action'),p('Role'))+
+      row(p('1'),p('Check PO / receipt')+nested,p('AP Clerk')+wordTable([['Controller']])+wordTable([['Director']]))+
+      row(p('2'),p('Record decision'),p('AP Clerk')+nested+p('Buyer'))+
+      row(p('3'),p('Check hold'),nested)+'</w:tbl>'
+    const doc = await extractDocumentText('owners.docx',await buildSyntheticDocx({bodyXml}))
+    expect(doc.text).not.toContain('Deleted')
+    const source = {...requirementDocument('owners.docx', doc.text), structure: doc.structure}
+    const bp = extractLocalBlueprint({ name:'Review',domain:'Finance',documents:[source] })
+    const guided = parseRequirementDocument('Review',doc.text,doc.structure)
+    for (const draft of [bp,guided,replaySet('Review',JSON.parse(JSON.stringify(bp.sources)))]) {
+      const steps = stepNodes(draft)
+      expect(steps.map(n=>[n.label,n.lane])).toEqual([
+        ['Check PO / receipt','AP Clerk'],['Record decision','Unassigned'],['Check hold','Unassigned'],
+      ])
+      const quote = draft.sources.find(s=>s.id===steps[0].evidenceIds[0])!
+      expect(quote.text).toContain('Pay now')
+      const cells = passageContext(draft.sources,quote)?.nested
+      expect(cells?.[0].parts.at(-1)).toEqual({text:'Manager',path:[[1,1,2],[2,1,2]]})
+      expect(cells?.[1].parts.map(part=>part.path)).toEqual([[],[[1,1,1]],[[2,1,1]]])
+    }
+    const record = doc.structure.records[1]
+    if (!('table' in record) || !record.table.nested) throw Error('Expected mixed row')
+    record.table.nested[0].parts[1].path[0][2]++
+    expect(() => parseRequirementDocument('Review',doc.text,doc.structure)).toThrow('Source structure')
+    record.table.nested[0].parts[1].path[0][2]--
+    record.table.nested[0].parts[0].text = 'Check PO / payment'
+    expect(() => parseRequirementDocument('Review',doc.text,doc.structure)).toThrow('Source structure')
   })
 
   it('keeps ambiguous nested cells as evidence beside the outer instructions', async () => {

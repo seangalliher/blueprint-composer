@@ -98,6 +98,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0032](AD-0032-host-correction.md) | One bounded host correction | P2 | Proposed |
 | [AD-0033](AD-0033-process-grouping.md) | Process grouping | P2 | Read-only preview |
 | [AD-0034](AD-0034-record-lists.md) | Record lists in procedures | P2 | Proposed |
+| [AD-0038](AD-0038-nested-word-evidence.md) | Nested Word evidence | P2 | Proposed |
 | [AD-0037](AD-0037-structured-sources.md) | Structured evidence | P2 | Proposed |
 | [AD-0036](AD-0036-word-list-boundaries.md) | Word checklist boundaries | P2 | Proposed |
 | [AD-0035](AD-0035-guided-recovery.md) | Guided invoice recovery | P1 | Proposed |
@@ -196,6 +197,7 @@ future live phases.
 | AD-0032 | Proposed | 16 samples evaluated under #11. No live correction triggered. |
 | AD-0033 | Proposed | Read-only discovery and workflow coverage preview under #10. |
 | AD-0034 | Proposed | Preserve explicit record lists as evidence under #9. |
+| AD-0038 | Proposed | Separate outer actions and roles from nested evidence under #9. |
 | AD-0037 | Proposed | Bind local Word and PDF records to their source text under #9. |
 | AD-0036 | Proposed | Preserve literal slashes within Word checklist items under #9. |
 | AD-0035 | Proposed | Bind recovery confirmation to the interrupted operation under #20. |

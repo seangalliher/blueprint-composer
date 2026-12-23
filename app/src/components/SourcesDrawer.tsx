@@ -252,6 +252,13 @@ export function SourcesDrawer({ mode = 'inspect', blueprint, onStage, request, r
           {(readOnly || !request.documents.some(source => source.id === selectedSource.id)) && <Badge tone="link">Reference only / not a generation input</Badge>}
           {context?.location && <p className="field-hint">{context.location}</p>}
           <pre tabIndex={0}>{selectedSource.text}</pre>
+          {context?.nested?.map(cell => <details key={selectedSource.id + '-' + cell.column} className="source-context">
+            <summary>Inspect nested evidence in column {cell.column + 1}</summary>
+            {cell.parts.map((part,index) => <p key={index}>
+              <strong>{part.path.length ? part.path.map(([t,r,c]) => 'Table ' + t + ', row ' + r + ', cell ' + c).join(' → ') : 'Outer cell'}</strong>
+              {' · '}{part.text}
+            </p>)}
+          </details>)}
           {context && (context.before.length > 0 || context.after.length > 0) && <details key={selectedSource.id} className="source-context">
             <summary>Show surrounding lines in {context.title}</summary>
             {context.before.map(row => <p key={row.line}>Line {row.line} · {row.text}</p>)}

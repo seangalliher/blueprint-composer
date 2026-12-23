@@ -215,7 +215,7 @@ const LOWERCASE_START = /^\p{Ll}/u
 const LABEL_OR_SECTION = /^\s*(?:\p{L}[\p{L} ]{0,19}:(?:\s|$)|\d+(?:\.\d+)+[.:)]?\s)/u
 // A line that starts one of these cannot continue the paragraph above it: a heading, a table row, a quote, a code fence, an HTML
 // block or an anchor of extracted text. A rule line is checked by isRuleLine, and a line with a pipe is a row of a table.
-const BLOCK_START = /^\s*(?:#{1,6}\s|[|>]|`{3,}|~{3,}|<|\[table \d+ offset \d+(?: cells [\dnscxl,]+)?\]|\[(?:page|paragraphs?)\s+\d+(?:-\d+)?\])/i
+const BLOCK_START = /^\s*(?:#{1,6}\s|[|>]|`{3,}|~{3,}|<|\[table \d+ offset \d+(?: cells [\dnscxlp,]+)?\]|\[(?:page|paragraphs?)\s+\d+(?:-\d+)?\])/i
 // A hard wrap leaves a long line. A short line is a complete item even without a full stop.
 const WRAPPED_LINE_LENGTH = 45
 // A line wrapped at a column fills it, so a line that stops well short of the width at which the document wraps ends its paragraph.
@@ -434,7 +434,7 @@ const ACTION_HEADER = /^(?:action|task|activity|procedure|instructions?|descript
 const ROLE_HEADER = /^(?:role|owner|responsible|responsible role|actor|who|performed by|assignee|assigned to)[:.]?$/i
 const SYSTEM_HEADER = /^(?:system|application|app|tool|platform|system of record)[:.]?$/i
 // Every block of text extracted from a Word file starts with an anchor line. PDF text has a page anchor only.
-const WORD_ANCHOR = /^\s*(?:\[table (\d{1,8}) offset (\d{1,2})(?: cells ([\dnscxl,]+))?\] )?\[paragraphs?\s+\d+(?:-\d+)?\]\s*$/i
+const WORD_ANCHOR = /^\s*(?:\[table (\d{1,8}) offset (\d{1,2})(?: cells ([\dnscxlp,]+))?\] )?\[paragraphs?\s+\d+(?:-\d+)?\]\s*$/i
 
 interface StepTable {
   readonly width: number
@@ -558,6 +558,15 @@ function readStepTable(lines: readonly string[], index: number, indent?: number,
       const row = structured?.get(line)
       if (headingRow && (row?.id !== headingRow.id || row.offset !== offset)) break
       const marks = row ? new Set(row.layout) : flags(next)
+      // A nested example must never become a row number or be joined to its owner's instruction.
+      for (const {column,parts} of row?.nested ?? []) {
+        if (![table.action,table.role,table.system].includes(column)) continue
+        if (!parts[0].path.length && parts.slice(1).every(part => part.path.length)) {
+          cells[column] = parts[0].text
+          marks.delete(column+'n')
+        }
+      }
+      if (marks.has('0n')) break
       if (!cells[0] && marks.has('0c')) cells[0] = priorNumber
       if (!STEP_NUMBER.test(cells[0])) break
       priorNumber = marks.has('0s') || marks.has('0c') ? cells[0] : ''

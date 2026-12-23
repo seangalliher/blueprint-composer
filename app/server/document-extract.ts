@@ -749,6 +749,12 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   let layout:string[]=[]
   let vertical:''|'start'|'continue'=''
   const nestedParagraphs = new Set<number>()
+  type MixedCells = NonNullable<SourceRow['nested']>
+  let mixed: MixedCells = []
+  let cellParts: MixedCells[number]['parts'] = []
+  let trackParts = true
+  const nestedPath: [number, number, number][] = []
+  let nestedId = 0
   let cellDepth = 0
   let inNumPr = false
   let inText = false
@@ -850,11 +856,15 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
 
     if (localName === 'tbl') {
       if(inTable===0)tableNumber++
+      else nestedPath.push([++nestedId,0,0])
       inTable += 1
     } else if (localName === 'tr' && inTable >= 1) {
+      const path = nestedPath.at(-1)
+      if (path) { path[1]++; path[2] = 0 }
       rowStack.push({ inTrPr: false, deleted: false })
       if (inTable === 1) {
         currentRowCells = []
+        mixed = []
         currentRowGridBefore = 0
         currentRowGridAfter = 0
         currentRowFirstOrdinal = undefined
@@ -871,12 +881,17 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
       const count = Number.parseInt(attrVal(tag.attributes, 'val') ?? '0', 10)
       if (Number.isInteger(count) && count >= 0 && count <= 64) currentRowGridAfter = count
     } else if (localName === 'tc' && inTable >= 1 && rowStack.length >= 1) {
+      const path = nestedPath.at(-1)
+      if (path) path[2]++
       cellDepth += 1
       if (inTable === 1 && cellDepth === 1) {
         currentCellGridSpan = 1
         currentCellParagraphs = []
         vertical=''
         nestedParagraphs.clear()
+        nestedId = 0
+        cellParts = []
+        trackParts = true
       }
     } else if(localName==='vMerge' && inTable===1 && cellDepth===1){
       const value=attrVal(tag.attributes,'val')??'continue'
@@ -949,6 +964,8 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
       if (inTable >= 1 && cellDepth >= 1) {
         if (formatted) {
           if (inTable > 1) nestedParagraphs.add(currentCellParagraphs.length)
+          if (nestedPath.length > 16 || nestedPath.some(p => !p[1] || !p[2])) trackParts = false
+          if (trackParts) cellParts.push({ text: oneLine(formatted), path: nestedPath.map(([t,r,c]) => [t,r,c]) })
           currentCellParagraphs.push(formatted)
           // The row is written with this paragraph at least as long as `oneLine` makes it, so a row that is over the limit by this count is over it when it closes.
           pendingRowChars += oneLine(formatted).length
@@ -963,7 +980,10 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
         // Retain empty cells and expand w:gridSpan so logical column positions stay aligned with headers.
         const column=currentRowCells.length
         const nested = nestedParagraphs.size > 0
-        if(nested)layout.push(column+'n')
+        if(nested) {
+          layout.push(column+'n')
+          if (trackParts && cellParts.every(p => p.text)) mixed.push({column, parts:cellParts})
+        }
         if(currentCellGridSpan>1)layout.push(column+'x'+currentCellGridSpan)
         if(vertical)layout.push(column+(vertical==='start'?'s':'c'))
         if (!currentRowCells.length) firstCellText = singleCellText(currentCellParagraphs, nestedParagraphs)
@@ -994,7 +1014,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
           const last = currentRowLastOrdinal ?? first
           const position = first === last ? `Paragraph ${first}` : `Paragraphs ${first}-${last}`
           if(fullRow.length===1)pushSegment(position,firstCellText)
-          else pushSegment(position,tableRowText(fullRow),{id:tableNumber,offset:currentRowGridBefore,cells:fullRow.map(oneLine),...(layout.length?{layout}:{})})
+          else pushSegment(position,tableRowText(fullRow),{id:tableNumber,offset:currentRowGridBefore,cells:fullRow.map(oneLine),...(mixed.length?{nested:mixed}:{}),...(layout.length?{layout}:{})})
         }
         currentRowCells = []
         currentRowGridBefore = 0
@@ -1004,6 +1024,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
         pendingRowChars = 0
       }
     } else if (localName === 'tbl') {
+      if (inTable > 1) nestedPath.pop()
       inTable = Math.max(0, inTable - 1)
     }
   })
