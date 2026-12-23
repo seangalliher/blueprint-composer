@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parseRequirementDocument } from '../../src/domain/blueprint.js'
+import { passageContext, replaySet } from '../../src/domain/document-set.js'
+import { extractLocalBlueprint } from '../../src/ui/workbench.js'
+import { BlueprintStore } from '../store.js'
 import { DEFAULT_DATA_DIRECTORY } from '../paths.js'
 import { DEFAULT_HOST_EVAL_API, EvalUsageError, parseEvalArguments } from './eval-arguments.js'
 import {
@@ -81,25 +84,62 @@ describe('sample pack evaluation (#105)', () => {
       for (const { rendition, score } of scores) expect(score.decisionApprovalRecall, `${rendition.slug}.${rendition.format}`).toBe(0)
     })
 
-    it('parses the text that the Sources drawer parses: the file text under a heading with the file name', () => {
+    it('keeps the filename in the display copy without shifting source lines', () => {
       const rendition = renditions[0]
       expect(localParserBlueprint(rendition).sources[0].text).toBe(`# ${renditionId(rendition)}\n\n${rendition.text}`)
     })
 
-    // The score reads a quote with its whitespace collapsed, as the host check does, so it cannot show that a quote is the
-    // document's own text. This does, for the local parser, which quotes the document without a model in between.
-    it('quotes every step of every sample exactly as the document has it, whether its lines end in LF or CRLF', () => {
-      const failures: string[] = []
-      for (const rendition of renditions) {
-        for (const lineBreak of ['\n', '\r\n']) {
-          const text = rendition.text.replace(/\r?\n/g, lineBreak)
-          for (const source of parseRequirementDocument(rendition.expectations.title, text).sources) {
-            if (source.id.startsWith('requirement-line-') && !text.includes(source.text)) failures.push(`${renditionId(rendition)} ${source.id}`)
+    it('matches the workbench and reopens exact line evidence for every LF and CRLF rendition', async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'composer-sample-replay-'))
+      const drafts = []
+      let store = new BlueprintStore(directory, [])
+      try {
+        for (const rendition of renditions) {
+          const title = renditionId(rendition)
+          for (const ending of ['\n', '\r\n']) {
+            const text = rendition.text.replace(/\r?\n/g, ending)
+            const scored = localParserBlueprint({ ...rendition, text })
+            const draft = extractLocalBlueprint({
+              name: rendition.expectations.title, domain: 'Sample evaluation',
+              documents: [{ id: 'sample-file', title, text, kind: 'requirement', provenance: 'user' }],
+            })
+            expect(scored.nodes, title).toEqual(draft.nodes)
+            expect(scored.edges, title).toEqual(draft.edges)
+            expect(scored.sources, title).toEqual(draft.sources)
+            store.saveEditedBlueprint(draft)
+            drafts.push(draft)
           }
         }
+        store.close()
+        store = new BlueprintStore(directory, [])
+        for (const draft of drafts) {
+          const saved = store.getBlueprint(draft.id)!
+          const original = saved.sources.find(s => s.id === 'sample-file')!
+          expect(saved.sources).toEqual(draft.sources)
+          const replay = replaySet(saved.name, saved.sources)
+          expect(replay.nodes).toEqual(draft.nodes)
+          expect(replay.sources).toEqual(draft.sources)
+          const lines = original.text.split(/\r?\n/)
+          const ending = original.text.includes('\r\n') ? '\r\n' : '\n'
+          for (const node of saved.nodes.filter(n => n.id.startsWith('step-') || n.id === 'document-approval')) {
+            for (const id of node.evidenceIds.filter(key => key !== 'local-parser-policy')) {
+              expect(id).toMatch(/^doc-1-line-\d+$/)
+              const first = Number(id.split('-').at(-1)) - 1
+              const quote = saved.sources.find(s => s.id === id)!.text
+              const count = quote.split(/\r?\n/).length
+              expect(passageContext(saved.sources, saved.sources.find(s => s.id === id)!)).toMatchObject({
+                title: original.title, start: first + 1, end: first + count,
+              })
+              expect(quote, original.title + ' ' + id).toBe(lines.slice(first, first + count).join(ending))
+            }
+          }
+        }
+        expect(drafts).toHaveLength(72)
+      } finally {
+        store.close()
+        await rm(directory, { recursive: true, force: true })
       }
-      expect(failures).toEqual([])
-    })
+    }, 30_000)
   })
 
   describe('evaluation harness', () => {

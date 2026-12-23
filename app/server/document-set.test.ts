@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BlueprintStore } from './store.js'
-import { parseDocumentSet, replaySet } from '../src/domain/document-set.js'
+import { parseDocumentSet, passageContext, replaySet } from '../src/domain/document-set.js'
 const input = [
   {
     id: 'first',
@@ -27,6 +27,19 @@ const input = [
     provenance: 'user' as const,
   },
 ]
+it('shows only exact, indexed source context with readable Word positions', () => {
+  const text = '[Table 2 offset 0] [Paragraphs 1-3]\r\n# | Action | Role\r\n\r\n[Table 2 offset 0 cells 0s] [Paragraphs 4-6]\r\n1 | Verify receipt | Clerk'
+  const { sources } = parseDocumentSet('Test', [input[1], { ...input[2], text }])
+  const excerpt = sources.find(s => s.id === 'doc-2-line-5')!
+  expect(passageContext(sources, excerpt)).toEqual({
+    title: input[2].title, start: 5, end: 5, location: 'Table 2 · Paragraphs 4-6',
+    before: [{ line: 2, text: '# | Action | Role' }], after: [],
+  })
+  expect(passageContext(sources, { ...excerpt, text: '1 | Verify receipt' })).toBeUndefined()
+  expect(passageContext(sources, { ...excerpt, id: 'doc-1-line-5' })).toBeUndefined()
+  expect(passageContext(sources.filter(s => s.id !== 'local-document-index'), excerpt)).toBeUndefined()
+})
+
 it('limits an unfinished literal example to one document on save and replay', () => {
   const text = '1. Open case\n<pre>\n\n2. Example only\n</style>\n- Still an example'
   const draft = parseDocumentSet('Review', [{ ...input[0], text }, input[1]])

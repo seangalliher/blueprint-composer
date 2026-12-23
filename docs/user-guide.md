@@ -169,6 +169,13 @@ endorsed by Microsoft.
 
 ## Sources Drawer and Document Extraction
 
+In **Blueprint sources**, select a line citation from a local file import.
+Choose **Show surrounding lines** to check nearby conditions or column
+headings. Line numbers refer to the extracted file, starting at 1 in each
+document. A page, Word paragraph or table label appears when the extracted
+text has a preceding location marker. Context requires an exact match at
+the saved lines in the indexed file. It does not change the citation.
+
 In the **Sources** drawer, you can paste text or upload up to five documents
 totaling at most 50,000 characters (including catalog metadata):
 
@@ -1070,9 +1077,10 @@ cell is the average over the files. The offline figures were updated on 2026-12-
 figures below are the historical 2026-12-18 run. A quote
 counts as the document's own text when it matches the document with its whitespace
 collapsed, the rule that the Copilot host's own check applies, so the score does not
-prove that a quote is the document's text byte for byte. A test checks that for the
-offline parser, which quotes the document without a model in between, on every sample
-with LF and with CRLF line breaks.
+prove that a quote is the document's text byte for byte. The offline benchmark uses the same per-file parser as the Sources drawer.
+The filename heading in the combined display copy does not count toward line
+numbers. Tests save all 36 samples with LF and CRLF line endings, reopen the
+workspace and compare the replayed steps and citations with the originals.
 
 **Local parser (offline), 36 files.** The three formats score the same for every list
 shape. All five sample step tables passed in Markdown, Word and PDF. For PDF, the

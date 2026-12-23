@@ -240,7 +240,7 @@ function wrapWidth(lines: readonly string[], marks: LineMarks): number {
 }
 
 /** Where each of the lines, split at CRLF, CR or LF, starts in the text. */
-function lineStarts(text: string, lines: readonly string[]): number[] {
+export function lineStarts(text: string, lines: readonly string[]): number[] {
   const starts: number[] = []
   let position = 0
   for (const line of lines) {

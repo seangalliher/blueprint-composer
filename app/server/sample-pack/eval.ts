@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { combineRequirementDocuments, parseRequirementDocument } from '../../src/domain/blueprint.js'
+import { parseDocumentSet } from '../../src/domain/document-set.js'
 import type { Blueprint } from '../../src/domain/contracts.js'
 import { scoreExtractedBlueprint, type DocumentEvaluationScore } from '../../src/domain/extraction-eval.js'
 import type { ExtractionSampleDocument } from '../../src/domain/extraction-eval-fixtures.js'
@@ -147,10 +147,11 @@ export async function evaluateRenditions(
   return { generatorName, scores, failures }
 }
 
-/** What the Sources drawer builds with the local parser from one file: its text under a heading with the file name. */
-export const localParserBlueprint = (rendition: PackRendition): Blueprint => parseRequirementDocument(
+/** Score the same independent source and citations as a one-file workbench import.
+ * The filename heading belongs only in the combined display copy. */
+export const localParserBlueprint = (rendition: PackRendition): Blueprint => parseDocumentSet(
   rendition.expectations.title,
-  combineRequirementDocuments([{ title: renditionId(rendition), text: rendition.text }]),
+  [{ id: 'sample-file', title: renditionId(rendition), text: rendition.text, kind: 'requirement', provenance: 'user' }],
 )
 
 export const evaluateLocalParser = (renditions: readonly PackRendition[]): Promise<PackEvaluation> => (

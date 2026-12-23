@@ -1,4 +1,4 @@
-import { combineRequirementDocuments, documentReview, parseRequirementDocument, recordNotice, requireValidBlueprint } from './blueprint.js'
+import { combineRequirementDocuments, documentReview, lineStarts, parseRequirementDocument, recordNotice, requireValidBlueprint } from './blueprint.js'
 import type { Blueprint, EvidenceSource, ProcessNode } from './contracts'
 import { MAX_DOCUMENTS, MAX_DOCUMENT_CHARACTERS } from './generation-limits.js'
 export const documentIndex = 'local-document-index'
@@ -82,6 +82,35 @@ export function parseDocumentSet(title: string, documents: readonly EvidenceSour
   requireValidBlueprint(result)
   return result
 }
+/** Resolve an excerpt only against its indexed file and exact original lines.
+ * Never search another document for a similar passage. */
+export function passageContext(sources: readonly EvidenceSource[], excerpt: EvidenceSource) {
+  const key = /^doc-([1-5])-line-([1-9]\d{0,4})$/.exec(excerpt.id)
+  const order = sources.find(s => s.id === documentIndex)
+  if (!key || !order) return
+  let ids: unknown
+  try { ids = JSON.parse(order.text) } catch { return }
+  if (!Array.isArray(ids) || ids.length > MAX_DOCUMENTS || new Set(ids).size !== ids.length) return
+  const file = sources.find(s => s.id === ids[Number(key[1]) - 1])
+  if (!file || file.text.length > MAX_DOCUMENT_CHARACTERS) return
+  const lines = file.text.split(/\r\n?|\n/)
+  const start = Number(key[2]) - 1
+  const end = start + excerpt.text.split(/\r\n?|\n/).length
+  if (end > lines.length) return
+  const offsets = lineStarts(file.text, lines)
+  if (file.text.slice(offsets[start], offsets[end - 1] + lines[end - 1].length) !== excerpt.text) return
+  const anchor = /^(?:\[(Table \d+) offset \d+(?: cells [\dnscxl,]+)?\] )?\[((?:Page|Paragraphs?) \d+(?:-\d+)?)\]$/
+  const marker = lines.slice(0, start).reverse().find(line => anchor.test(line))
+  const location = marker?.match(anchor)?.slice(1).filter(Boolean).join(' · ')
+  const nearby = (from: number, to: number) => lines.slice(from, to).flatMap((text, i) =>
+    text.trim() && !anchor.test(text) ? [{ line: from + i + 1, text }] : [])
+  return {
+    title: file.title, start: start + 1, end, location,
+    before: nearby(Math.max(0, start - 3), start),
+    after: nearby(end, end + 3),
+  }
+}
+
 export function replaySet(title: string, sources: EvidenceSource[]) {
   const index = sources.find((s) => s.id === documentIndex)
   if (!index) throw Error('Missing local document order')

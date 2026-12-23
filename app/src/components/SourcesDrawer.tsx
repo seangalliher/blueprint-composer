@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { ArrowUpRight, Check, ChevronDown, CircleAlert, FilePlus2, FileText, LoaderCircle, Pause, Play, Plus, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
 import type { Blueprint, BootstrapData, EvidenceSource, GenerationJob, GenerationRequest } from '../domain/contracts'
 import { generationDocumentsError, MAX_DOCUMENTS, MAX_DOCUMENT_BINARY_BYTES, MAX_DOCUMENT_CHARACTERS, MAX_DOCUMENT_UTF8_BYTES } from '../domain/generation-limits'
+import { passageContext } from '../domain/document-set'
 import { Badge, IconButton, Modal } from '../ui/Controls'
 import { dateTime, errorMessage, requestJson, safeHttpUrl } from '../ui/workbench'
 
@@ -123,6 +124,8 @@ export function SourcesDrawer({ mode = 'inspect', blueprint, onStage, request, r
   // oxlint-disable-next-line react/set-state-in-effect, react/exhaustive-deps -- the selection restarts when another source set is shown, not when sources are added to the same one
   useEffect(() => { setSelectedSourceId(initialSourceId ?? documents[0]?.id ?? '') }, [initialSourceId, mode, blueprint?.id, blueprint?.version])
   const selectedSource = documents.find(source => source.id === selectedSourceId) ?? (referenceSource?.id === selectedSourceId ? referenceSource : undefined)
+  const context = readOnly && blueprint?.generator === 'local-parser' && selectedSource
+    ? passageContext(blueprint.sources, selectedSource) : undefined
   const url = safeHttpUrl(selectedSource?.url)
   const running = job?.status === 'queued' || job?.status === 'running'
   const busy = submitting || running || uploading || hostBusy
@@ -246,7 +249,14 @@ export function SourcesDrawer({ mode = 'inspect', blueprint, onStage, request, r
           <header className="section-heading"><h3>{selectedSource.title}</h3>{url && <a href={url} target="_blank" rel="noopener noreferrer" className="icon-button" aria-label={`Open public source: ${selectedSource.title}`} title="Open original source"><ArrowUpRight size={17} /></a>}</header>
           <div className="source-metadata"><Badge>{selectedSource.kind}</Badge><span className="mono">{selectedSource.id}</span></div>
           {(readOnly || !request.documents.some(source => source.id === selectedSource.id)) && <Badge tone="link">Reference only / not a generation input</Badge>}
+          {context?.location && <p className="field-hint">{context.location}</p>}
           <pre tabIndex={0}>{selectedSource.text}</pre>
+          {context && (context.before.length > 0 || context.after.length > 0) && <details key={selectedSource.id} className="source-context">
+            <summary>Show surrounding lines in {context.title}</summary>
+            {context.before.map(row => <p key={row.line}>Line {row.line} · {row.text}</p>)}
+            <p><strong>{context.start === context.end ? 'Line ' + context.start : 'Lines ' + context.start + '–' + context.end} · Cited passage</strong></p>
+            {context.after.map(row => <p key={row.line}>Line {row.line} · {row.text}</p>)}
+          </details>}
         </section>}
         {!readOnly && (job || submitting || requestError) && <section className="generation-job" aria-label="Generation job status" aria-live="polite">
           <div className="section-heading"><h3>{submitting ? 'Submitting generation request' : 'Generation job'}</h3>{job && <Badge tone={job.status === 'succeeded' ? 'success' : job.status === 'failed' ? 'danger' : 'accent'}>{job.status}</Badge>}</div>
