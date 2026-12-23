@@ -297,7 +297,11 @@ export function LaneBoard({
                 onKeyDown={(e) => {
                   if (e.key === 'F2') select(n.id)
                 }}
-                onClick={() => select(n.id)}
+                onClick={(e) => {
+                  // Keep the card under the pointer between clicks. Keyboard selections still auto-reveal.
+                  if (studio && e.detail > 0) previous.current = n.id
+                  select(n.id)
+                }}
               >
                 <span className="lane-kind" title={nodeKinds[n.kind].label}>
                   {n.kind === 'decision' ? (

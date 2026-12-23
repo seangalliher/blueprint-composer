@@ -139,6 +139,7 @@ export function VisualEditor({
     if (!busy && (!(dirty || adding) || confirm('Discard unsaved diagram edits?'))) finish()
   }
   function begin(rename = false) {
+    window.clearTimeout(deferredInfo.current)
     if (busy || resume || adding) return
     if (!editing) set(original)
     editMode(true)
@@ -161,11 +162,18 @@ export function VisualEditor({
         })
       })
   }
+  // A bottom card must keep receiving the second click while its inspector opens.
+  const nearDock = useRef(false)
+  const deferredInfo = useRef<number | undefined>(undefined)
   function pick(id: string) {
     if (busy || adding) return
+    window.clearTimeout(deferredInfo.current)
+    if (nearDock.current && !editing && !panel) {
+      deferredInfo.current = window.setTimeout(() => show(true), 400)
+    } else show(true)
     select(id)
-    show(true)
   }
+  useEffect(() => () => window.clearTimeout(deferredInfo.current), [])
   function hide() {
     if (adding) {
       add(false)
@@ -215,12 +223,18 @@ export function VisualEditor({
   return (
     <div
       ref={root}
+      onClickCapture={(e) => {
+        const bottom = e.currentTarget.getBoundingClientRect().bottom
+        nearDock.current = e.detail > 0 && e.clientY > bottom - Math.min(280, innerHeight * 0.4)
+        window.clearTimeout(deferredInfo.current)
+      }}
       className="process-diagram studio"
       data-flow={flow}
       data-editing={editing}
       onKeyDown={(e) => {
         if (e.defaultPrevented || busy) return
         if (e.key === 'Escape') {
+          window.clearTimeout(deferredInfo.current)
           e.preventDefault()
           if (panel) hide()
           else if (editing) leave()
