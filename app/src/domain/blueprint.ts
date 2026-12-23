@@ -197,7 +197,7 @@ const LOWERCASE_START = /^\p{Ll}/u
 const LABEL_OR_SECTION = /^\s*(?:\p{L}[\p{L} ]{0,19}:(?:\s|$)|\d+(?:\.\d+)+[.:)]?\s)/u
 // A line that starts one of these cannot continue the paragraph above it: a heading, a table row, a quote, a code fence, an HTML
 // block or an anchor of extracted text. A rule line is checked by isRuleLine, and a line with a pipe is a row of a table.
-const BLOCK_START = /^\s*(?:#{1,6}\s|[|>]|`{3,}|~{3,}|<|\[table \d+ offset \d+(?: cells [\dnscx,]+)?\]|\[(?:page|paragraphs?)\s+\d+(?:-\d+)?\])/i
+const BLOCK_START = /^\s*(?:#{1,6}\s|[|>]|`{3,}|~{3,}|<|\[table \d+ offset \d+(?: cells [\dnscxl,]+)?\]|\[(?:page|paragraphs?)\s+\d+(?:-\d+)?\])/i
 // A hard wrap leaves a long line. A short line is a complete item even without a full stop.
 const WRAPPED_LINE_LENGTH = 45
 // A line wrapped at a column fills it, so a line that stops well short of the width at which the document wraps ends its paragraph.
@@ -368,7 +368,7 @@ const ACTION_HEADER = /^(?:action|task|activity|procedure|instructions?|descript
 const ROLE_HEADER = /^(?:role|owner|responsible|responsible role|actor|who|performed by|assignee|assigned to)[:.]?$/i
 const SYSTEM_HEADER = /^(?:system|application|app|tool|platform|system of record)[:.]?$/i
 // Every block of text extracted from a Word file starts with an anchor line. PDF text has a page anchor only.
-const WORD_ANCHOR = /^\s*(?:\[table (\d{1,8}) offset (\d{1,2})(?: cells ([\dnscx,]+))?\] )?\[paragraphs?\s+\d+(?:-\d+)?\]\s*$/i
+const WORD_ANCHOR = /^\s*(?:\[table (\d{1,8}) offset (\d{1,2})(?: cells ([\dnscxl,]+))?\] )?\[paragraphs?\s+\d+(?:-\d+)?\]\s*$/i
 
 interface StepTable {
   readonly width: number
@@ -391,6 +391,7 @@ function stepTable(cells: readonly string[] | undefined): StepTable | undefined 
 interface TableRow {
   readonly roleLine?:number
   readonly reviewAction?:boolean
+  readonly items?:string[]
   readonly line: number
   readonly cells: readonly string[]
 }
@@ -473,7 +474,11 @@ function readStepTable(lines: readonly string[], index: number): ReadTable | und
         }
       }
       last = line
-      rows.push({ line, cells, roleLine, reviewAction: reviewAction || ambiguous(marks, table.action) })
+      const list = [...marks].find(m=>m.startsWith(table.action+'l'))
+      const parts = list ? cells[table.action]?.split(' / ') : undefined
+      const labels = parts?.map(part => STEP_LINE.exec(part)?.[1] ?? '')
+      const items = labels && labels.length > 1 && labels.every(Boolean) && list === table.action+'l'+labels.length ? labels : undefined
+      rows.push({ line, cells, roleLine, items, reviewAction: reviewAction || ambiguous(marks, table.action) })
     }
     return { table, rows, last }
   }
@@ -527,7 +532,7 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
     const evidenceId = `requirement-line-${first + 1}`
     const where = last > first ? `lines ${first + 1} to ${last + 1}` : `line ${first + 1}`
     // The evidence quotes the document as it is, with its own line breaks, so it can be found in the text.
-    sources.push({ id: evidenceId, title: `${where[0].toUpperCase()}${where.slice(1)} from ${title}`, text: text.slice(starts[first], starts[last] + lines[last].length), kind: 'requirement', provenance: 'user' })
+    if (sources.at(-1)?.id !== evidenceId) sources.push({ id: evidenceId, title: `${where[0].toUpperCase()}${where.slice(1)} from ${title}`, text: text.slice(starts[first], starts[last] + lines[last].length), kind: 'requirement', provenance: 'user' })
     const useEvidencePointer = pointerOnly || UNSAFE_NARRATIVE_PATTERN.test(stepText) || stepText.length > 240
     nodes.push({
       id: `step-${nodes.length}`, label: useEvidencePointer ? `Review source requirement on line ${first + 1}` : stepText, kind: 'rule', lane,
@@ -563,7 +568,7 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
         if (!action) continue
         const role = plainCell(read.table.role === undefined ? undefined : row.cells[read.table.role])
         const system = plainCell(read.table.system === undefined ? undefined : row.cells[read.table.system])
-        pushStep(row.line, row.line, action, role, `${role ? ` The Role column${row.roleLine!==undefined?` on line ${row.roleLine+1}`:''} names ${role}.` : ''}${system ? ` The System column names ${system}.` : ''}`)
+        for (const item of row.items ?? [action]) pushStep(row.line, row.line, item, role, `${role ? ` The Role column${row.roleLine!==undefined?` on line ${row.roleLine+1}`:''} names ${role}.` : ''}${system ? ` The System column names ${system}.` : ''}`)
       }
       consumed = read.last
       continue

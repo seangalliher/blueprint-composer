@@ -181,6 +181,21 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     }
   })
 
+  it('keeps explicit Word action lists distinct and links their steps to the same exact row',async()=>{
+    const cell=(s:string)=>'<w:tc><w:p><w:r><w:t>'+s+'</w:t></w:r></w:p></w:tc>'
+    const row=(...cells:string[])=>'<w:tr>'+cells.map(cell).join('')+'</w:tr>'
+    const bodyXml='<w:tbl>'+row('Step','Action','Role')+
+      row('1','1. Verify</w:t><w:br/><w:t>2. Review','Clerk')+
+      row('2','- Check</w:t></w:r></w:p><w:p><w:r><w:t>- Confirm','Lead')+
+      row('3','1. Record / 2. Archive','AP')+'</w:tbl>'
+    const doc=await extractDocumentText('steps.docx',await buildSyntheticDocx({bodyXml}))
+    const b=extractLocalBlueprint({name:'Review',domain:'Finance',documents:[requirementDocument('steps.docx',doc.text)]})
+    const steps=stepNodes(b)
+    expect(steps.map(n=>[n.label,n.lane])).toEqual([['Verify','Clerk'],['Review','Clerk'],['Check','Lead'],['Confirm','Lead'],['1. Record / 2. Archive','AP']])
+    expect(steps[0].evidenceIds).toEqual(steps[1].evidenceIds)
+    expect(new Set(b.sources.map(s=>s.id)).size).toBe(b.sources.length)
+  })
+
   it('tracks visible vertical merges and does not assign nested table content as a role',async()=>{
     const cell=(value:string,merge='')=>'<w:tc>'+(merge?'<w:tcPr><w:vMerge w:val="'+merge+'"/></w:tcPr>':'')+'<w:p><w:r><w:t>'+value+'</w:t></w:r></w:p></w:tc>'
     const row=(...cells:string[])=>'<w:tr>'+cells.join('')+'</w:tr>'

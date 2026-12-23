@@ -820,7 +820,12 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
         if(currentCellGridSpan>1)layout.push(column+'x'+currentCellGridSpan)
         if(vertical)layout.push(column+(vertical==='start'?'s':'c'))
         if(!currentRowCells.length) firstCellText=currentCellParagraphs.join('\n')
-        currentRowCells.push(currentCellParagraphs.join(' / '))
+        const parts = currentCellParagraphs.flatMap(p => p.split(/[\r\n\u0085\u2028\u2029]/)).map(s=>s.trim()).filter(Boolean)
+        // Only explicit lists get an item count. A literal separator inside an item is ambiguous.
+        const listed = parts.length > 1 && !nested && currentCellGridSpan === 1 &&
+          parts.every(p => /^(?:\d+[.)]|[-*+•])\s+\S/.test(p) && !p.includes(' / '))
+        if (listed) layout.push(column + 'l' + parts.length)
+        currentRowCells.push((listed ? parts : currentCellParagraphs).join(' / '))
         for (let extra = 1; extra < currentCellGridSpan; extra += 1) {
           currentRowCells.push('')
         }

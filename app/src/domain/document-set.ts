@@ -48,7 +48,8 @@ export function parseDocumentSet(title: string, documents: readonly EvidenceSour
         const line = b.sources.find((s) => s.id === n.evidenceIds[0])!
         const id = 'doc-' + (i + 1) + '-line-' + line.id.slice('requirement-line-'.length)
         const ref = line.title.split(' from ')[0]
-        sources.push({
+        // Consecutive actions in one Word cell share the same evidence row.
+        if (sources.at(-1)?.id !== id) sources.push({
           ...line,
           id,
           title: (ref + ' from document ' + (i + 1) + ' · ' + doc.title).slice(0, 500),
