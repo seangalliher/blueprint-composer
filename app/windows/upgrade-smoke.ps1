@@ -18,8 +18,12 @@ function Get-CheckedInstaller($folder, $expected) {
   }
   $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($files[0].FullName).ProductVersion
   $desktop = $version
-  # This exact Alpha 33 build predates synchronized PE product versions.
-  if ($folder -ceq 'baseline' -and $expected -ceq 'cb92532b91a3a70f94304d571cb822bcd90d1cb07cf96f60af0e41c97bcf3bc5') {
+  # These two reviewed Alpha 33 installers predate synchronized PE product versions.
+  $historical = @(
+    'cb92532b91a3a70f94304d571cb822bcd90d1cb07cf96f60af0e41c97bcf3bc5' # 51253991917
+    '0bb57b07562c37861ecb636194679c29ef8e22173beae94a5f9501d73aaab12f' # 51255196859
+  )
+  if ($folder -ceq 'baseline' -and $historical -ccontains $expected) {
     if ($version -cne '0.1.0.5') { throw 'Unexpected historical setup version' }
     $version = '0.1.0-alpha.33'
     $desktop = '0.1.0-alpha.1'

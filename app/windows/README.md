@@ -145,6 +145,10 @@ different Alpha versions. Use successful pushes to main from this repository
 while both Windows artifacts are still available (seven days). Download
 each installer from its CI run and use `Get-FileHash -Algorithm SHA256`
 to compare the file against the reviewed checksum before dispatch.
+Two older Alpha 33 installers have different version stamps on Setup and the
+desktop executable. The test accepts their exact hashes only as baselines.
+Use run 51255196859 for the price comparison build or 51253991917 for the
+earlier build. Keep the normal version check for every new candidate.
 
 The hosted Windows runner installs the older build with the connector,
 opens the portfolio, imports a synthetic invoice procedure and adopts it
