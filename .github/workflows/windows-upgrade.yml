@@ -1,0 +1,61 @@
+name: Windows upgrade and recovery
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Earlier successful CI run on main
+        required: true
+        type: string
+      baseline_hash:
+        description: Reviewed SHA-256 of earlier installer
+        required: true
+        type: string
+      candidate:
+        description: Newer successful CI run on main
+        required: true
+        type: string
+      candidate_hash:
+        description: Reviewed SHA-256 of newer installer
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  upgrade:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download successful main builds from this repository
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE: ${{ inputs.baseline }}
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($folder in 'baseline','candidate') {
+            $id = [Environment]::GetEnvironmentVariable($folder.ToUpperInvariant())
+            if ($id -cnotmatch '^[1-9][0-9]{0,18}$') { throw 'Invalid run ID' }
+            $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$id" | ConvertFrom-Json
+            if ($LASTEXITCODE -or $run.path -cne '.github/workflows/ci.yml' -or
+                $run.conclusion -cne 'success' -or $run.event -cne 'push' -or
+                $run.head_branch -cne 'main' -or $run.head_repository.full_name -cne $env:GITHUB_REPOSITORY) {
+              throw 'Expected a successful CI push to main'
+            }
+            Write-Output "$folder run $id commit $($run.head_sha)"
+            gh run download $id -n composer-windows-preview --dir "$env:RUNNER_TEMP/$folder"
+            if ($LASTEXITCODE) { throw 'Download failed. Check artifact retention.' }
+          }
+      - name: Install, upgrade, restore and reopen
+        shell: pwsh
+        env:
+          BASELINE_SHA256: ${{ inputs.baseline_hash }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_hash }}
+        run: ./app/windows/upgrade-smoke.ps1

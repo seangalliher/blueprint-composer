@@ -126,6 +126,30 @@ The installer includes RUST-NOTICES.txt for the Windows dependency set and
 THIRD-PARTY-NOTICES.txt for application dependencies. Review the inventory
 and the actual dependency terms before promoting a public release.
 
+### Rehearsing an upgrade and restore
+
+Run **Windows upgrade and recovery** from Actions on main. Supply the CI run
+ID and independently checked lowercase installer SHA-256 for each of two
+different Alpha versions. Use successful pushes to main from this repository
+while both Windows artifacts are still available (seven days). Download
+each installer from its CI run and use `Get-FileHash -Algorithm SHA256`
+to compare the file against the reviewed checksum before dispatch.
+
+The hosted Windows runner installs the older build with the connector,
+opens the portfolio, imports a synthetic invoice procedure and adopts it
+for a new company. It edits the owner, closes the API and copies the whole
+workspace. Setup must leave every workspace file byte-identical. The test
+opens the newer desktop, compares both process designs, evidence and
+company records, then renames the test company. After moving that workspace
+aside it restores the original backup and repeats the launch, data and
+SQLite checks. The workflow does not sign in or connect to Studio.
+
+For manual recovery, close Composer and its browser fallback. Copy the whole
+workspace to a private folder before upgrading. Keep the backup untouched.
+To restore, close Composer, move the current workspace aside and copy the
+backup back to the workspace location. Reopen and check the portfolio and
+processes. A workspace restore cannot reverse changes made in Studio.
+
 ### Checking a tagged candidate
 
 After a commit passes CI on main, create a lightweight verification tag named

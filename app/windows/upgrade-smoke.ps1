@@ -1,0 +1,91 @@
+# Disposable GitHub-hosted Windows profile only. Never modify a developer installation.
+$ErrorActionPreference = 'Stop'
+$root = Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer'
+$workspace = Join-Path $root 'workspace'
+$registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk'
+if (!$IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
+    (Test-Path $root) -or (Test-Path $registration) -or (Test-Path $shortcut)) {
+  throw 'Requires an empty profile on a hosted Windows runner'
+}
+$test = Join-Path $env:RUNNER_TEMP 'upgrade-verification'
+New-Item -ItemType Directory -Path $test | Out-Null
+function Get-CheckedInstaller($folder, $expected) {
+  $files = @(Get-ChildItem -Path "$env:RUNNER_TEMP/$folder/build" -Filter 'ProcessBlueprintComposer-*-win-x64.exe' -File)
+  if ($files.Count -ne 1 -or $expected -cnotmatch '^[a-f0-9]{64}$' -or
+      (Get-FileHash -LiteralPath $files[0].FullName).Hash.ToLowerInvariant() -cne $expected) {
+    throw "Invalid installer in $folder"
+  }
+  $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($files[0].FullName).ProductVersion
+  $desktop = $version
+  # This exact Alpha 33 build predates synchronized PE product versions.
+  if ($folder -ceq 'baseline' -and $expected -ceq 'cb92532b91a3a70f94304d571cb822bcd90d1cb07cf96f60af0e41c97bcf3bc5') {
+    if ($version -cne '0.1.0.5') { throw 'Unexpected historical setup version' }
+    $version = '0.1.0-alpha.33'
+    $desktop = '0.1.0-alpha.1'
+  }
+  if ($version -cnotmatch '^\d+\.\d+\.\d+-alpha\.\d+$' -or $files[0].Name -cne "ProcessBlueprintComposer-$version-win-x64.exe") {
+    throw 'Unexpected installer name'
+  }
+  return @{ version = $version; desktop = $desktop; path = $files[0].FullName }
+}
+function Install-Candidate($item) {
+  $run = Start-Process -FilePath $item.path -ArgumentList '/quiet' -WindowStyle Hidden -Wait -PassThru
+  if ($run.ExitCode) { throw "Setup exited with $($run.ExitCode)" }
+  if ((Get-Content "$root/current/composer.install" -Raw) -cne $item.version -or
+      (Get-ItemPropertyValue -LiteralPath $registration -Name DisplayVersion) -cne $item.version -or
+      [Diagnostics.FileVersionInfo]::GetVersionInfo("$root/current/composer-desktop.exe").ProductVersion -cne $item.desktop) {
+    throw 'Installed version mismatch'
+  }
+  Write-Output "Verified installed $($item.version)"
+}
+function Test-DesktopLaunch {
+  $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+  if ($target -ne (Join-Path $root 'current\Composer.exe')) { throw 'Shortcut mismatch' }
+  $app = Start-Process -FilePath $target -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
+  if (!$app.WaitForExit(90000) -or $app.ExitCode -or !(Test-Path "$workspace/blueprints.sqlite")) {
+    throw 'Desktop launch failed'
+  }
+  Write-Output 'Portfolio reached through installed desktop'
+}
+function Test-Workspace($mode) {
+  Push-Location "$root/current/app"
+  try {
+    & "$root/current/runtime/node.exe" "$PSScriptRoot/upgrade-workspace.mjs" $mode $workspace "$test/expected.json"
+    if ($LASTEXITCODE) { throw "Workspace verification failed during $mode" }
+  } finally { Pop-Location }
+}
+function Get-WorkspaceManifest($directory) {
+  return (Get-ChildItem -LiteralPath $directory -File -Recurse -Force | Sort-Object FullName | ForEach-Object {
+    [IO.Path]::GetRelativePath($directory, $_.FullName) + ' ' + (Get-FileHash -LiteralPath $_.FullName).Hash
+  }) -join '|'
+}
+
+$prior = Get-CheckedInstaller 'baseline' $env:BASELINE_SHA256
+$next = Get-CheckedInstaller 'candidate' $env:CANDIDATE_SHA256
+if ([version]$prior.version.Replace('-alpha.', '.') -ge [version]$next.version.Replace('-alpha.', '.')) {
+  throw 'Candidate must be newer than baseline'
+}
+Install-Candidate $prior
+Test-DesktopLaunch
+Test-Workspace 'seed'
+$before = Get-WorkspaceManifest $workspace
+if (!$before.Contains('blueprints.sqlite ')) { throw 'Workspace missing database' }
+Copy-Item -LiteralPath $workspace -Destination "$test/backup" -Recurse -Force
+if ((Get-WorkspaceManifest "$test/backup") -cne $before) { throw 'Backup mismatch' }
+Install-Candidate $next
+if ((Get-WorkspaceManifest $workspace) -cne $before) { throw 'Setup changed workspace files' }
+Write-Output 'Verified byte-identical backup and workspace across Setup'
+Test-DesktopLaunch
+Test-Workspace 'verify'
+Test-Workspace 'change'
+if ((Get-WorkspaceManifest $workspace) -ceq $before) { throw 'Expected a post-backup edit' }
+if ((Resolve-Path -LiteralPath $workspace).Path -ne (Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer\workspace')) {
+  throw 'Unexpected workspace path'
+}
+Move-Item -LiteralPath $workspace -Destination "$test/changed"
+Copy-Item -LiteralPath "$test/backup" -Destination $workspace -Recurse -Force
+if ((Get-WorkspaceManifest $workspace) -cne $before) { throw 'Restored workspace mismatch' }
+Test-DesktopLaunch
+Test-Workspace 'verify'
+Write-Output 'Restored pre-upgrade workspace and verified portfolio and records on the newer desktop'
