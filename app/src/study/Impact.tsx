@@ -35,13 +35,37 @@ const questions = [
   'Which control must stay?',
   'What is the combined monthly increase?',
 ]
-type Result = { asset: string; view: string; seconds: number; points: number; changedView: boolean }
+type Result = {
+  asset: string
+  view: string
+  seconds: number
+  task: 'Agent' | 'App'
+  correct: boolean[]
+  changedView: boolean
+}
+function resultsCsv(sequence: string, results: Result[]) {
+  const rows = results.map((r, i) => [
+    sequence,
+    i + 1,
+    r.task,
+    r.changedView ? spatial : r.view,
+    r.view,
+    r.changedView,
+    r.seconds,
+    ...r.correct.map(Number),
+  ])
+  return [['Sequence', 'Round', 'Task', 'Assigned', 'Finished', 'Fallback', 'Seconds', ...headings], ...rows]
+    .map((row) => row.join(','))
+    .join('\r\n')
+}
+
 export function Study() {
   const [order, choose] = useState(-1)
   const [results, record] = useState<Result[]>([])
   const [active, focus] = useState(-1)
   const [fallback, flatten] = useState(false)
   const round = results.length
+  const sequence = 'ABCD'[order]
   useEffect(() => {
     const narrow = window.matchMedia('(max-width:959px)')
     const check = () => {
@@ -84,7 +108,8 @@ export function Study() {
         <>
           <p>
             Trace two changes through an invoice process. Select an asset to highlight the affected companies.
-            Each round has four questions. Timing begins when you start. Nothing is sent or saved.
+            Each round has four questions. Timing begins when you start. Results stay in this tab unless you
+            download them.
           </p>
           <p>Choose the start assigned by your facilitator. You can switch to flat view at any time.</p>
           <div className="start-grid">
@@ -103,16 +128,29 @@ export function Study() {
         </>
       ) : round === 2 ? (
         <section>
+          <p>Sequence {sequence} · Download before clearing to keep a copy.</p>
           {results.map((r) => (
             <article key={r.asset}>
               <h2>
                 {r.asset} · {r.view}
               </h2>
               <p>
-                {r.points}/4 correct · {r.seconds} seconds {r.changedView ? '· Switched to flat view' : ''}
+                {r.correct.filter(Boolean).length}/4 correct · {r.seconds} seconds{' '}
+                {r.changedView ? '· Switched to flat view' : ''}
               </p>
+              {r.correct.includes(false) && (
+                <p>Missed · {headings.filter((_, i) => !r.correct[i]).join(', ')}</p>
+              )}
             </article>
           ))}
+          <p>
+            <a
+              download={'impact-' + sequence + '.csv'}
+              href={'data:text/csv;charset=utf-8,' + encodeURIComponent(resultsCsv(sequence, results))}
+            >
+              Download anonymous results (CSV)
+            </a>
+          </p>
           <button
             onClick={() => {
               choose(-1)
@@ -178,7 +216,8 @@ export function Study() {
                     view: deep ? spatial : flat,
                     changedView: fallback && (order + round) % 2 === 1,
                     seconds: Math.round((event.timeStamp - start.current) / 100) / 10,
-                    points: options.filter((o, i) => answers.get(headings[i]) === o[index]).length,
+                    task: index === 0 ? 'Agent' : 'App',
+                    correct: options.map((o, i) => answers.get(headings[i]) === o[index]),
                   },
                 ])
                 move()

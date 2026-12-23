@@ -2,7 +2,11 @@
 
 This is a local experiment for #25. It is excluded from the installer and
 uses invented case volumes and costs. No company records are read. Results
-live in the current tab until reset or reload.
+live in the current tab until reset or reload. After both rounds you can
+download a local CSV. Each row records sequence, round, task, assigned
+and final views, fallback, seconds and four correctness flags (1 correct,
+0 missed). It contains no names, timestamps or raw answers. Clearing
+the tab leaves downloaded files intact.
 
 1. From app, run `npm run dev:web` and open /study.html on that local server.
 2. Use a desktop width of at least 960 CSS pixels for the comparison.
