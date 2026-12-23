@@ -577,6 +577,29 @@ describe('local Express API', () => {
     expect(((await restarted.send('/api/bootstrap')).data as BootstrapData).blueprints.find(blueprint => blueprint.id === saved.id)).toEqual(nextSave.data)
   })
 
+  it('reopens Word list boundaries with literal slashes and the original row after restart', async () => {
+    const { send, server, runtime } = await startTestBackend()
+    const request = testRequest()
+    const first = '1. Read PO / receipt'
+    const second = '2. Compare quantity'
+    const row = '1 | ' + first + ' / ' + second + ' | Manager'
+    request.documents[0].text = [
+      '[Table 1 offset 0] [Paragraphs 1-3]', 'Step | Action | Role',
+      '[Table 1 offset 0 cells 1l2l' + first.length + 'l' + second.length + '] [Paragraphs 4-6]', row,
+    ].join('\n')
+    request.documents[0].provenance = 'user'
+    const draft = extractLocalBlueprint(request)
+    expect((await send('/api/blueprints', 'POST', draft)).status).toBe(201)
+    await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+    await runtime.close()
+    const reopened = await startTestBackend()
+    const saved = (await reopened.send('/api/blueprints/' + draft.id)).data as Blueprint
+    const steps = saved.nodes.filter(node => node.lane === 'Manager')
+    expect(steps.map(node => node.label)).toEqual(['Read PO / receipt', 'Compare quantity'])
+    expect(steps[0].evidenceIds).toEqual(steps[1].evidenceIds)
+    expect(saved.sources.find(source => source.id === steps[0].evidenceIds[0])?.text).toBe(row)
+  })
+
   it('replays a staged Word list across matching merged columns and keeps its shared evidence', async () => {
     const { send } = await startTestBackend()
     const request = testRequest()

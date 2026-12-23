@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { bpcMetadataSchema } from './bpc-taxonomy'
 import type { Blueprint, EvidenceSource, ProcessEdge, ProcessNode } from './contracts'
 import { copyWithinJsonBudget, MAX_JSON_BYTES, UNSAFE_NARRATIVE_PATTERN } from './generation-limits'
-import { splitTableRow } from './table-text'
+import { splitTableRow, wordListParts } from './table-text'
 
 const nonblank = z.string().min(1).regex(/\S/, 'Must contain non-whitespace text')
 const identifier = nonblank.max(200)
@@ -572,9 +572,9 @@ function readStepTable(lines: readonly string[], index: number, indent?: number)
       if (system !== undefined && (!systemWidth || widthAt(marks, cells, system) !== systemWidth)) cells[system] = ''
       last = line
       const list = [...marks].find(m=>m.startsWith(table.action+'l'))
-      const parts = list ? cells[table.action]?.split(' / ') : undefined
+      const parts = wordListParts(table.action, cells[table.action], list)
       const labels = parts?.map(part => STEP_LINE.exec(part)?.[1] ?? '')
-      const items = labels && labels.length > 1 && labels.every(Boolean) && list === table.action+'l'+labels.length ? labels : undefined
+      const items = labels?.every(Boolean) ? labels : undefined
       rows.push({ line, cells, roleLine, items, reviewAction: !actionWidth || widthAt(marks, cells, table.action) !== actionWidth })
     }
     return { table, rows, last }

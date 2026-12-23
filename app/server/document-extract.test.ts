@@ -395,6 +395,28 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     }
   })
 
+  it('preserves literal separators and pipes in Word checklist items through local parsing', async () => {
+    const bodyXml = wordTable([
+      ['Step', 'Action', 'Role'],
+      ['1', '1. Check PO / receipt | ID.\n2. Route to AP / buyer.', 'Clerk'],
+      ['2', 'Check PO / receipt / vendor.', 'Buyer'],
+    ])
+    const doc = await extractDocumentText('list.docx', await buildSyntheticDocx({ bodyXml }))
+    const parse = (text: string) => extractLocalBlueprint({ name: 'Review', domain: 'Finance',
+      documents: [requirementDocument('list.docx', text)] })
+    const blueprint = parse(doc.text)
+    const steps = stepNodes(blueprint)
+    expect(steps.map(s => [s.label, s.lane])).toEqual([
+      ['Check PO / receipt | ID.', 'Clerk'], ['Route to AP / buyer.', 'Clerk'],
+      ['Check PO / receipt / vendor.', 'Buyer'],
+    ])
+    expect(steps[0].evidenceIds).toEqual(steps[1].evidenceIds)
+    expect(blueprint.sources.find(s => s.id === steps[0].evidenceIds[0])?.text).toBe(doc.segments[1].text)
+    for (const bad of ['1l2l0l1', '1l2l3', '1l2l999999l2', '1l2l5l5', '1l2']) {
+      expect(stepNodes(parse(doc.text.replace(/1l2l\d+l\d+/, bad)))).toHaveLength(2)
+    }
+  })
+
   it('reads a procedure inside a Word layout cell with its own columns, roles and evidence', async () => {
     const rows = wordTable([
       ['Step', 'Action', 'Role'],

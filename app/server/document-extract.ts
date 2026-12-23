@@ -4,7 +4,7 @@ import JSZip from 'jszip'
 import { SaxesParser } from 'saxes'
 import { MAX_DOCUMENT_BINARY_BYTES, MAX_DOCUMENT_CHARACTERS, MAX_PDF_PAGES } from '../src/domain/generation-limits.js'
 import { pdfStepTables } from './pdf-step-table.js'
-import { oneLine, tableRowText } from '../src/domain/table-text.js'
+import { oneLine, tableRowText, wordListMarker } from '../src/domain/table-text.js'
 
 const inflate = promisify(inflateRaw)
 const inflateZlib = promisify(zlibInflate)
@@ -969,10 +969,10 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
         if(vertical)layout.push(column+(vertical==='start'?'s':'c'))
         if (!currentRowCells.length) firstCellText = singleCellText(currentCellParagraphs, nestedParagraphs)
         const parts = currentCellParagraphs.flatMap(p => p.split(/[\r\n\u0085\u2028\u2029]/)).map(s=>s.trim()).filter(Boolean)
-        // Only explicit lists get an item count. A literal separator inside an item is ambiguous.
+        // Keep exact boundaries for explicit lists with literal separators.
         const listed = parts.length > 1 && !nested &&
-          parts.every(p => /^(?:\d+[.)]|[-*+•])\s+\S/.test(p) && !p.includes(' / '))
-        if (listed) layout.push(column + 'l' + parts.length)
+          parts.every(p => /^(?:\d+[.)]|[-*+•])\s+\S/.test(p))
+        if (listed) layout.push(wordListMarker(column, parts))
         currentRowCells.push((listed ? parts : currentCellParagraphs).join(' / '))
         for (let extra = 1; extra < currentCellGridSpan; extra += 1) {
           currentRowCells.push('')

@@ -33,6 +33,37 @@ function escapePipes(text: string): string {
   return escaped + text.slice(copied)
 }
 
+/** Preserve the original item boundaries when an item contains the row's own separator. */
+export function wordListMarker(column: number, parts: readonly string[]): string {
+  const lengths = parts.some(part => part.includes(' / ')) ? parts.map(part => 'l' + part.length).join('') : ''
+  return column + 'l' + parts.length + lengths
+}
+
+export function wordListParts(column: number, cell: string | undefined, marker: string | undefined): string[] | undefined {
+  if (!cell || !marker) return
+  const [index, total, ...lengths] = marker.split('l')
+  if (index !== String(column)) return
+  const parts: string[] = []
+  if (!lengths.length) {
+    const legacy = cell.split(' / ')
+    return legacy.length > 1 && total === String(legacy.length) ? legacy : undefined
+  }
+  if (lengths.length < 2 || total !== String(lengths.length)) return
+  let start = 0
+  for (const size of lengths) {
+    if (!/^[1-9]\d{0,4}$/.test(size)) return
+    if (start) {
+      if (!cell.startsWith(' / ', start)) return
+      start += 3
+    }
+    const end = start + Number(size)
+    if (end > cell.length) return
+    parts.push(cell.slice(start, end))
+    start = end
+  }
+  return start === cell.length ? parts : undefined
+}
+
 /** The text of a table row, from the text of its cells. */
 export function tableRowText(cells: readonly string[]): string {
   if (cells.length === 1) return cells[0]
