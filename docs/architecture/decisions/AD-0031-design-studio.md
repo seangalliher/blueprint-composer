@@ -132,3 +132,13 @@ user-reviewed revisions and runtime verification separate. Copy a starter
 from the original Composer seed, never from a modified company blueprint.
 Create the process and its design atomically. An independent local entry
 path requires neither a workbook nor a connector.
+
+### Reviewed Cookbook handoff (#101)
+
+Pin the recipe, license, source commit and local adaptation alongside the
+process, blueprint revision and target step. Keep editable alternatives
+separate from immutable upstream attribution. Preserve earlier local versions
+across changes, with explicit re-review. The Studio Copilot node is a manual
+designer handoff. No automatic invocation, connector discovery or permission
+grant occurs. A synthetic rehearsal evaluates the mapping locally and is
+always distinct from a Cowork response or a tenant test.

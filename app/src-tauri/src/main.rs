@@ -114,7 +114,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .on_new_window(|url, _| {
                     if url.scheme() == "https"
                         && url.port().is_none()
-                        && matches!(
+                        && (url.as_str() == "https://creativecommons.org/licenses/by/4.0/"
+                        || matches!(
                             url.host_str(),
                             Some(
                                 "learn.microsoft.com"
@@ -124,7 +125,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     | "nptnlopppecostweb.azurewebsites.net"
                                     | "aka.ms"
                             )
-                        )
+                        ))
                     {
                         let _ = Command::new(
                             PathBuf::from(env::var_os("SYSTEMROOT").unwrap_or_default())

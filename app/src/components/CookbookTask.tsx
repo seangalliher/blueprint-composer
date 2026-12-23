@@ -18,7 +18,7 @@ export function CookbookTask({process,blueprint,sample}: {process:ManagedProcess
   const [link, change] = useState('')
   const [brief, write] = useState('')
   return <details className="pf-step">
-    <summary>Plan a Copilot or Cowork task {matches.length > 0 && '· Suggested recipes '}{saved && '· Saved locally'}</summary>
+    <summary>Plan another Copilot or Cowork task {matches.length > 0 && '· Suggested recipes '}{saved && '· Saved locally'}</summary>
     <div className="pf-form">
       <p>Choose a recipe and tailor its instructions. This handoff is for manual setup in Studio. Composer will not execute the task or add an action automatically.</p>
       {matches.map(r=><div key={r.slug}>

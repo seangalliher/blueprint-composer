@@ -1,0 +1,33 @@
+.pf .invoice-task .handoff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+.pf .invoice-task .handoff-grid label {
+  min-width: 0;
+}
+.pf .invoice-task :is(select, textarea, input) {
+  max-width: 100%;
+}
+.pf .invoice-task .handoff-case {
+  padding: 16px;
+  border: 1px solid var(--pbc-border);
+  border-radius: 12px;
+  background: var(--pbc-accent-soft);
+  overflow-wrap: anywhere;
+}
+.pf .invoice-task .handoff-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pf .invoice-task .handoff-confirm input {
+  width: auto;
+}
+.pf .invoice-task p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.pf .invoice-task button:disabled {
+  opacity: 0.55;
+}

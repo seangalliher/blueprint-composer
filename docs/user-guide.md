@@ -1006,3 +1006,34 @@ materials you have permission to share.
   with your own steps or paste procedure text. Composer keeps a local draft
   with human review. This route requires no Dynamics environment and does
   not imply support for connecting to another ERP.
+
+## Hand an invoice investigation to Cowork
+
+Open the invoice blueprint, choose **Process details → Agents** and expand
+**Investigate an invoice with Cowork**. This is a local mapping and export.
+No tenant connection is required to design or rehearse it.
+
+1. Select the evidence step, then map the three input fields and the
+   destination for the response. Use token names, never actual invoice data.
+2. Check the tenant separately. The [ERP apps plugin](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/fin-ops/copilot/use-copilot-cowork-erp)
+   requires a Finance and Operations connection and appropriate user access.
+   For cross-app work, check whether the administrator has enabled
+   [Business apps in Work IQ](https://learn.microsoft.com/en-us/copilot/cowork/cowork-work-iq).
+   That preview is an alternative. ERP apps does not provide Sales access.
+3. Review the prompt and test missing evidence. The example is synthetic.
+   Replace the credit assumptions with customer rates. Attempts affect
+   only the illustration. No task is retried automatically.
+4. Confirm review. Save a local version or download a text handoff. Local
+   versions use this device's web storage and stay separate from the
+   workspace backup. Restoring a version requires another review.
+5. In the [Studio Copilot node](https://learn.microsoft.com/en-us/microsoft-copilot-studio/workflows-experience/microsoft-365-copilot-node-workflow)
+   configure a new Cowork task. Paste only the task instructions, replace
+   placeholders with dynamic tokens and route Response to the human reviewer.
+   Check the identity and scope before running. A saved mapping cannot prove
+   a plugin is installed or a task has run.
+
+The starting prompt adapts Sean Galliher's
+[Vendor Invoice Three-Way Match Status Report, version 1.0.0](https://github.com/seangalliher/Coworkcookbook/tree/0ded78cfcc8f0f40010591ca5448ee7ef6437dd9/recipes/source-to-pay/vendor-invoice-three-way-match-status)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It narrows
+the investigation to a single invoice and omits workbook creation, OneDrive
+storage and email drafting.
