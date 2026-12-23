@@ -146,21 +146,9 @@ It then revokes the credential and checks that the host let go.
   Home, Templates, the process list, overview, workflows and workflow details, the
   Design graph, Decision Lab and the guided demo at desktop and mobile widths.
 
-These are not checked:
-
-* The live Copilot Studio service on a schedule. The MCP transport is tested against a
-  test double and against the real bridge's local tools, and at run time the app refuses
-  an operation that depends on a tool whose schema differs from the recorded snapshot.
-  No scheduled job exercises the real service, though. The recorded runs against a real
-  environment are manual: the read-only probe of 2026-11-07 and the Sandbox sessions of
-  2026-12-16 and 2026-12-17 described above. A behavior change that leaves the tool
-  schemas alone would go unnoticed until someone runs
-  `npm run studio:validate-templates` again.
 * Accessibility with assistive technology. An axe-core 4.14.1 audit in Microsoft Edge
   on Windows, with keyboard, 320 px reflow and forced-colors emulation checks, found
-  seven kinds of defect on 2026-12-18 and they are fixed (#70 to #76). Nobody has
-  tested with a screen reader such as NVDA, Narrator or VoiceOver, so the audit stays
-  open (#3). On 2026-12-22, Edge 159.0.4402.72 and axe-core 4.14.1 identified
+  seven kinds of defect on 2026-12-18 and they are fixed (#70 to #76). On 2026-12-22, Edge 159.0.4402.72 and axe-core 4.14.1 identified
   label, heading and overlay contrast regressions (#106, #107, #108). After
   fixes the automated checks passed at 320 and 1,280 CSS pixels for Community,
   the portfolio map, Flow, step assignments, the assistant preview and
@@ -182,8 +170,34 @@ These are not checked:
   on the calendar button (#113). After the fixes, the accessibility tree
   named all three charts and the calendar button retained the field outline.
   Browser tests check forward and reverse focus, the metric name after a
-  selection change and access to the table of values. No screen reader was
-  used. Screen reader behavior and a full keyboard and focus audit remain open.
+  selection change and access to the table of values.
+  On 2026-12-23 UTC, the [Windows screen reader audit](https://github.com/seangalliher/blueprint-composer/actions/runs/51306602731)
+  used NVDA 2026.3.2, Guidepup 0.41.1 and Edge 159.0.4402.55 on Windows Server
+  2025. NVDA announced the expected text at 24 checkpoints across the Northwind
+  tour, invoice catalog starter, scorecard (including three charts) and Decision
+  Lab. The test positions focus before each control and captures NVDA's Tab
+  announcement. It uses a synthetic workspace and automated field entry.
+  To repeat, run **Windows screen reader** in Actions. No speech log is uploaded.
+
+  Separate keyboard-only passes on Windows used Chromium 158.0.8127.18 at
+  200% native zoom, 320 CSS pixels and both ordinary and emulated forced colors.
+  Each pass covered 271 navigation checks, including typing, focus movement,
+  the scorecard's return focus and lab tabs. The checks looked for a visible
+  outline, an exposed control center and page overflow. From app after building
+  with Playwright Chromium installed, run `node windows/keyboard-zoom.mjs` and repeat
+  with `--forced`. These results cover the specified paths. They do not measure
+  human comprehension, speech quality or every control in the app.
+
+These are not checked:
+
+* The live Copilot Studio service on a schedule. The MCP transport is tested against a
+  test double and against the real bridge's local tools, and at run time the app refuses
+  an operation that depends on a tool whose schema differs from the recorded snapshot.
+  No scheduled job exercises the real service, though. The recorded runs against a real
+  environment are manual: the read-only probe of 2026-11-07 and the Sandbox sessions of
+  2026-12-16 and 2026-12-17 described above. A behavior change that leaves the tool
+  schemas alone would go unnoticed until someone runs
+  `npm run studio:validate-templates` again.
 * GitHub's registered `copilotd` host and authenticated Copilot generation on macOS and Linux.
 
 ## What to expect from 0.1

@@ -1,8 +1,6 @@
 name: Windows screen reader
 on:
   workflow_dispatch:
-  push:
-    branches: [verify/nvda]
 permissions:
   contents: read
 jobs:
