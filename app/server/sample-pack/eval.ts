@@ -56,7 +56,23 @@ export function selectRenditions(renditions: readonly PackRendition[], filter: R
   ))
 }
 
+// Never persist API response text, model output or exception details in a hosted report.
+function hostedFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message : ''
+  const code = /^\/api\/agent-host\/generate answered \d{3} AGENT_HOST_([A-Z_]+)(?::|$)/.exec(message)?.[1]
+  switch (code) {
+    case 'TURN_FAILED': return 'Host turn failed'
+    case 'OUTPUT_REJECTED': return 'Blueprint rejected'
+    case 'TIMEOUT': return 'Host timed out'
+    case 'CONSENT_REQUIRED': return 'Consent required'
+    case 'AUTH_REFUSED': case 'CREDENTIAL_UNAVAILABLE': case 'CREDENTIAL_SOURCE_INVALID': return 'Authentication unavailable'
+    case 'NOT_FOUND': case 'UNREACHABLE': case 'ENDPOINT_REFUSED': case 'PROXY_BLOCKED': return 'Connection unavailable'
+    default: return error instanceof Error && error.name === 'TimeoutError' ? 'Request timed out' : 'Unclassified failure'
+  }
+}
+
 export interface RenditionFailure {
+  readonly durationMs?: number
   readonly sampleId: string
   readonly reason: string
 }
@@ -117,8 +133,9 @@ export async function evaluateRenditions(
     try {
       score = scoreExtractedBlueprint(sample, await extractor(rendition))
     } catch (error) {
-      failure = error instanceof Error ? error.message : String(error)
-      failures.push({ sampleId: sample.id, reason: failure })
+      const hosted = generatorName === 'copilot-host'
+      failure = hosted ? hostedFailure(error) : error instanceof Error ? error.message : String(error)
+      failures.push({ sampleId: sample.id, reason: failure, ...(hosted ? { durationMs: Date.now() - started } : {}) })
       score = zeroScore(sample)
     }
     scores.push(score)
@@ -210,7 +227,7 @@ export function formatPackReport(report: PackReport): string {
     ...section('By format', report.byFormat),
     ...section('Overall', [report.overall]),
     ...section('Each file', report.files),
-    ...(report.failures.length > 0 ? ['', '### Failures', '', ...report.failures.map(failure => `- ${failure.sampleId}: ${failure.reason}`)] : []),
+    ...(report.failures.length > 0 ? ['', '### Failures', '', ...report.failures.map(failure => `- ${failure.sampleId}: ${failure.reason}${failure.durationMs === undefined ? '' : ' (' + failure.durationMs + ' ms)'}`)] : []),
     '',
   ].join('\n')
 }

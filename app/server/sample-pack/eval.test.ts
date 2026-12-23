@@ -108,6 +108,18 @@ describe('sample pack evaluation (#105)', () => {
   })
 
   describe('evaluation harness', () => {
+    it('keeps only bounded categories and durations for failed hosted requests', async () => {
+      const codes = ['TURN_FAILED', 'OUTPUT_REJECTED', 'ARBITRARY']
+      const result = await evaluateRenditions('copilot-host', renditions.slice(0,3), () => {
+        throw Error('/api/agent-host/generate answered 502 AGENT_HOST_' + codes.shift() + ': private detail')
+      })
+      const report = reportOf(result)
+      expect(report.failures.map(f=>f.reason)).toEqual(['Host turn failed','Blueprint rejected','Unclassified failure'])
+      expect(report.failures.every(f=>Number.isFinite(f.durationMs))).toBe(true)
+      expect(JSON.stringify(report)).not.toContain('private detail')
+      expect(formatPackReport(report)).toContain(' ms)')
+    })
+
     it('scores a generator that fails on a file as zero for it and reports the reason', async () => {
       const [first, second] = renditions
       const evaluation = await evaluateRenditions('broken', [first, second], rendition => {
