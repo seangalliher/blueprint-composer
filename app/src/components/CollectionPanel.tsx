@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Blueprint } from '../domain/contracts'
 import { matchInvoice, type Collection } from '../domain/collections'
 import type { customizePack } from '../domain/library-pack'
 
@@ -14,12 +15,16 @@ const labels = {
 
 export function CollectionPanel({
   collection: c,
+  blueprint,
+  owner,
   reviewer,
   metric,
   apply,
   dirty,
   busy,
 }: {
+  owner?: string
+  blueprint: Blueprint
   collection: Collection
   reviewer?: string
   metric?: string
@@ -31,6 +36,8 @@ export function CollectionPanel({
   const [decision, decide] = useState('')
   const row = c.cases[index] ?? c.cases[0]
   const { company, app, workflow, skill, agent, businessSkill, process } = c.assets
+  const role = reviewer ?? workflow.reviewer
+  const approval = blueprint.nodes.find((n) => n.id === workflow.reviewStep && n.kind === 'approval')
   const notes = {
     company: company.inputs.join(' · '),
     workflow: workflow.target + ' · ' + workflow.policy,
@@ -51,6 +58,42 @@ export function CollectionPanel({
           ? 'Manual evidence · no ERP required'
           : 'Dynamics 365 Finance · connection required for live data'}
       </p>
+      <details className="pf-step">
+        <summary>Review access and deployment</summary>
+        <p>
+          Exportable · All seven designs travel together in a collection file. Import grants no access. Review
+          the instructions before connecting any systems.
+        </p>
+        <dl>
+          <dt>Accountability</dt>
+          <dd>
+            {owner ? 'Local process owner · ' + owner : 'Assign a local process owner on import.'} Confirm who
+            owns the app separately.
+          </dd>
+          <dt>Evidence · {businessSkill.name}</dt>
+          <dd>
+            {company.source === 'manual'
+              ? 'Use supplied records only.'
+              : 'Plan for read-only access in the selected company.'}{' '}
+            {company.inputs.join(' · ')}
+          </dd>
+          <dt>Recommendation · {agent.name}</dt>
+          <dd>Uses {skill.name}. Advisory only. A person decides whether to keep the draft.</dd>
+          <dt>Review · {role}</dt>
+          <dd>
+            {app.name} → {workflow.name} → {approval?.label ?? 'Review step unavailable'}. The preview uses
+            sample quantities. Neither action posts an invoice or authorizes payment.
+          </dd>
+        </dl>
+        <p>
+          Design only · The app, agent and skills cannot be installed from this collection. No managed runtime
+          or Studio connection is required to try the preview.
+        </p>
+        <p>
+          Workflow · Open the blueprint and check Studio readiness separately. No deployment has been verified
+          here.
+        </p>
+      </details>
       {apply && (
         <form
           className="pf-form"
