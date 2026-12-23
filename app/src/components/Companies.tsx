@@ -1,3 +1,4 @@
+import {CompanyDesign} from './CompanyDesign'
 import { useState, type FormEvent } from 'react'
 import { Building2, Plus } from 'lucide-react'
 import type { Company, Directory } from '../domain/companies'
@@ -72,6 +73,7 @@ export function Companies({directory, companyId, select, records, designs, focus
         {companies.map(c=><option key={c.id} value={c.id}>{c.name}{c.entity && ' · '+c.entity}</option>)}
       </select>
       <button disabled={disabled} onClick={()=>change('manage')}>Manage companies</button>
+      {company && <button disabled={disabled} onClick={()=>change('design')}>Company design</button>}
       {company && <button disabled={disabled || !available.length} onClick={customize}><Plus/>Use shared process</button>}
     </div> : <section className="company-summary">
       <div className="pf-between"><strong><Building2/> {link ? companies.find(c=>c.id===link.companyId)?.name : siblings.length ? 'Shared process' : 'Unassigned'}</strong>
@@ -95,7 +97,8 @@ export function Companies({directory, companyId, select, records, designs, focus
             {a.changes && <small>{a.changes}</small>}</span><em>{p.workflows.length} linked · {a.baseVersion===latest?.version && a.sourceVersion===base?.version && a.baseId===latest?.id ? 'Current base':'Review update'}</em></button>
         })}</details>}
     </section>}
-    {panel && <Modal title={panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
+    {panel==='design'&&company&&<CompanyDesign key={company.id} id={company.id} close={()=>change('')} open={id=>{const p=records.find(r=>r.id===id);if(p){change('');open(p,company.id)}}}/>}
+    {panel && panel!=='design' && <Modal title={panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
       {panel==='manage' ? <div className="pf-form"><p>Companies organize this local workspace. Each company can tailor a shared process independently.</p>
         {companies.map(c=><div className="pf-between" key={c.id}><button onClick={()=>{select(c.id);change('')}}>{c.name} · {adoptions.filter(a=>a.companyId===c.id).length} {adoptions.filter(a=>a.companyId===c.id).length===1?'process':'processes'}</button>
           <button onClick={()=>manage(c)} aria-label={'Edit '+c.name}>Edit</button></div>)}

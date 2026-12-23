@@ -54,3 +54,27 @@ it('pins two independent companies, preserves attribution and rejects stale or c
     expect(s.getBlueprint(b.id)?.version).toBe(2)
   } finally {s.close();rmSync(path,{recursive:true,force:true})}
 })
+
+it('rechecks the company and adopted processes before recording a local design review',()=>{
+  const path=mkdtempSync(join(tmpdir(),'company-design-'))
+  const s=new BlueprintStore(path,getSeedBlueprints())
+  try{
+   const c=s.saveCompany({name:'Buyer',entity:'',version:1})
+   const draft={pack:'Acquisition',environment:'Independent',owner:'Controller',calendar:'Calendar',ledger:'Standard',country:'US',currency:'USD',policy:'Independent review',foundation:'Map suppliers',application:'Payables',technology:'Isolate data'}
+   const input={draft,previous:0,company:c.id,reviewed:true,fingerprint:s.companyDesign(c.id).fingerprint}
+   expect(()=>s.saveCompanyDesign(input)).toThrow()
+   const [one,two]=s.listProcesses()
+   for(const [p,area] of [[one,'Source to pay'],[two,'Record to report']] as const){
+    const source=s.saveProcess({...p,businessArea:area})
+    s.adoptProcess({companyId:c.id,companyVersion:1,processId:p.id,processVersion:source.version,blueprintVersion:s.getBlueprint(p.blueprintId)!.version,owner:'AP',reviewer:'Controller',metric:'Days',direction:'reduce',goal:'Shorten review',today:'Manual',changes:'Investigate'})
+   }
+   expect(()=>s.saveCompanyDesign(input)).toThrow()
+   const fingerprint=s.companyDesign(c.id).fingerprint
+   expect(()=>s.saveCompanyDesign({...input,fingerprint,draft:{...draft,environment:'Dynamics 365'}})).toThrow()
+   const v=s.saveCompanyDesign({...input,fingerprint})
+   expect(v.history[0].reviewed).toBe(true)
+   expect(()=>s.saveCompanyDesign({...input,fingerprint})).toThrow()
+   s.saveCompany({...c,name:'Updated buyer'})
+   expect(s.companyDesign(c.id).fingerprint).not.toBe(fingerprint)
+  }finally{s.close();rmSync(path,{recursive:true,force:true})}
+})

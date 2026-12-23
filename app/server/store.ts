@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
+import {packs as companyPacks,proposal,assess,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
@@ -167,6 +168,7 @@ export class BlueprintStore {
           id TEXT PRIMARY KEY,
           model TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS company_designs(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS execution_choices(process TEXT NOT NULL, blueprint TEXT NOT NULL, cadence TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(process,blueprint,cadence));
         CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
@@ -1375,6 +1377,42 @@ export class BlueprintStore {
       this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
       this.appendRevision('process_revisions', saved, 'native-link', original.version, `Verified draft ${workflowId} again after it moved (rev ${input.previousRevision} to ${input.serviceRevision})`)
       return saved
+    })
+  }
+
+  companyDesign(id:string):CompanyView {
+    const d=this.directory()
+    const company=d.companies.find(c=>c.id===id)
+    if(!company)throw new ApiError('VERSION_CONFLICT')
+    const observations:Record<string,number>={}
+    const counts=new Map<string,number>()
+    for(const row of this.database.prepare('SELECT record FROM invoice_journal').all()){
+      const i=JSON.parse(String(row.record)) as Improvement
+      if(i.company!==id||!i.later)continue
+      const key=JSON.stringify([i.process,i.blueprint,i.after])
+      counts.set(key,(counts.get(key)??0)+1)
+    }
+    const links=d.adoptions.filter(a=>a.companyId===id).map(a=>{
+      const p=this.getProcess(a.processId),source=this.getProcess(a.sourceId)
+      if(!p)throw new ApiError('VERSION_CONFLICT')
+      observations[p.id]=counts.get(JSON.stringify([p.id,p.blueprintId,this.getBlueprint(p.blueprintId)?.version]))??0
+      return [a,p,source?.version,source?.blueprintId,this.getBlueprint(a.baseId)?.version,this.getBlueprint(p.blueprintId)?.version]
+    })
+    const history=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 30').all(id).map(r=>JSON.parse(String(r.data)) as Proposal)
+    const match=company.entity?d.companies.filter(c=>c.entity.toLowerCase()===company.entity.toLowerCase()).length:0
+    const current=assess(id,{pack:'Acquisition',environment:'Independent'},d,this.listProcesses(),this.listBlueprints())
+    return {current,duplicate:match>1,history,observations,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks})).digest('hex')}
+  }
+  saveCompanyDesign(value:unknown){
+    const input=proposal.parse(value)
+    return this.transaction(()=>{
+      const state=this.companyDesign(input.company)
+      if((state.history[0]?.version??0)!==input.previous||state.fingerprint!==input.fingerprint)throw new ApiError('VERSION_CONFLICT')
+      const assessment=assess(input.company,input.draft,this.directory(),this.listProcesses(),this.listBlueprints())
+      if(input.reviewed&&assessment.gaps.length)throw new ApiError('VERSION_CONFLICT')
+      const record:Proposal={...input,version:input.previous+1,date:new Date().toISOString()}
+      this.database.prepare('INSERT INTO company_designs VALUES (?,?,?)').run(input.company,record.version,JSON.stringify(record))
+      return this.companyDesign(input.company)
     })
   }
 

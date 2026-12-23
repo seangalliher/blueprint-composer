@@ -344,6 +344,25 @@ For ERP enter the name and description separately. Review permissions and activa
 in the target yourself. Source quotes, review records and agent bindings stay local.
 The export count records files prepared, not successful uploads or executions.
 
+### Preview a company design
+
+Select a company in the portfolio and open **Company design**. Begin with Acquisition,
+Joint venture or Professional services. Compare the suggested business areas with
+adopted processes. Expand a process to see its owner, outcome, workflow versions
+and available invoice follow-up comparisons. A linked workflow alone does not
+verify service availability or performance.
+
+Under **Configuration** choose Independent or Dynamics 365, then propose the accounting
+setup, data, policies, application and technical controls. The two-letter country
+and three-letter currency checks verify the format only. An independent company
+can stay unlinked. Review identifies missing dependencies and potential conflicts
+before a local owner can record review. The owner name is self-reported.
+
+Save a draft and return through **Review → Previous versions** to copy an earlier
+proposal. This does not undo activity in an ERP. The latest 30 proposals are
+displayed. Company and dependency changes require fresh review. No wizard step
+creates environments, changes access or writes configuration to Dynamics 365.
+
 ### Review step assignments
 
 Open **Process details → Overview → Step assignments**. Select **One case** or

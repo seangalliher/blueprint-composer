@@ -1,0 +1,138 @@
+import { z } from 'zod'
+import type { Directory } from './companies'
+import type { ManagedProcess } from './process-catalog'
+import type { Blueprint } from './contracts'
+
+export const packs = {
+  Acquisition: {
+    capability: 'Integrate a purchased business',
+    policy: 'Confirm the cutover date and separate invoice entry from approval.',
+    foundation: 'Map supplier IDs, open invoices and opening balances before cutover.',
+    application: 'Retain legacy inquiry access while moving payables into the target system.',
+    technology: 'Test identity mapping and duplicate controls on a copy of the data.',
+    dependencies: ['Source to pay', 'Record to report'],
+    rollback:
+      'Reconcile the final legacy export before switching. New postings require reconciliation and compensating entries.',
+  },
+  'Joint venture': {
+    capability: 'Operate a company with two partners',
+    policy: 'Agree partner review limits and a process for resolving deadlocks.',
+    foundation: 'Agree ownership percentages, dimensions and intercompany accounts.',
+    application: 'Isolate partner ledgers and route joint commitments for independent review.',
+    technology: 'Test partner isolation and restrict cross-company data access.',
+    dependencies: ['Record to report', 'Source to pay'],
+    rollback:
+      'Removing a connection does not reverse a partner commitment. Obtain both partners’ agreement on the unwind plan.',
+  },
+  'Professional services': {
+    capability: 'Deliver and bill client work',
+    policy: 'Require independent acceptance of time, rates and reimbursable expenses.',
+    foundation: 'Agree client contracts, rate cards, project categories and tax groups.',
+    application: 'Connect project accounting to invoicing and receivables.',
+    technology: 'Test project security and prevent duplicate time imports.',
+    dependencies: ['Project to profit', 'Order to cash'],
+    rollback:
+      'Keep signed time and billing records. Corrections to posted invoices require the agreed credit procedure.',
+  },
+} as const
+const text = z.string().trim().min(1).max(600)
+export const design = z.strictObject({
+  pack: z.enum(['Acquisition', 'Joint venture', 'Professional services']),
+  owner: text,
+  policy: text,
+  foundation: text,
+  application: text,
+  technology: text,
+  environment: z.enum(['Independent', 'Dynamics 365']),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  country: z.string().regex(/^[A-Z]{2}$/),
+  calendar: text,
+  ledger: text,
+})
+export type Design = z.infer<typeof design>
+export function assess(
+  companyId: string,
+  d: Pick<Design, 'pack' | 'environment'>,
+  directory: Directory,
+  records: ManagedProcess[],
+  blueprints: Blueprint[],
+) {
+  const company = directory.companies.find((c) => c.id === companyId)
+  if (!company) throw Error('Unknown company')
+  const pack = packs[d.pack]
+  const gaps: string[] = []
+  const processes = directory.adoptions
+    .filter((a) => a.companyId === companyId)
+    .map((a) => {
+      const p = records.find((x) => x.id === a.processId)
+      const b = blueprints.find((x) => x.id === p?.blueprintId)
+      if (!p || !b) throw Error('Process or blueprint unavailable')
+      const source = records.find((x) => x.id === a.sourceId)
+      const base = blueprints.find((x) => x.id === source?.blueprintId)
+      const drift =
+        source?.version !== a.sourceVersion || base?.id !== a.baseId || base?.version !== a.baseVersion
+      if (drift) gaps.push(p.name + ' · Compare with the updated shared design.')
+      if (!a.reviewer.trim() || a.reviewer.trim().toLowerCase() === p.ownerRole.trim().toLowerCase())
+        gaps.push(p.name + ' · Confirm an independent reviewer.')
+      return {
+        id: p.id,
+        name: p.name,
+        area: p.businessArea,
+        version: p.version,
+        blueprint: b.id,
+        revision: b.version,
+        owner: p.ownerRole,
+        reviewer: a.reviewer,
+        goal: p.outcome.description,
+        metric: p.outcome.metric,
+        drift,
+        workflows: p.workflows.map((w) => ({
+          name: w.name,
+          stage: w.lifecycle,
+          verification: w.verification,
+          version: w.blueprintVersion,
+          current: w.blueprintVersion === b.version,
+        })),
+      }
+    })
+  const current = { company, processes, issues: gaps }
+  const duplicate = directory.companies.some(
+    (c) => c.id !== companyId && c.entity.toLowerCase() === company.entity.toLowerCase(),
+  )
+  return { ...current, gaps: issues(current, d, duplicate), pack }
+}
+export function issues(
+  {
+    company,
+    processes,
+    issues: base,
+  }: { company: Directory['companies'][number]; processes: { area: string }[]; issues: string[] },
+  d: Pick<Design, 'pack' | 'environment'>,
+  duplicate: boolean,
+): string[] {
+  const gaps = [...base],
+    pack = packs[d.pack]
+  if (d.environment === 'Dynamics 365' && !company.entity)
+    gaps.push('Add the intended legal entity code before ERP setup.')
+  if (d.environment === 'Dynamics 365' && company.entity && duplicate)
+    gaps.push('This legal entity code is also used elsewhere. Check environment boundaries.')
+  for (const area of pack.dependencies)
+    if (!processes.some((p) => p.area.toLowerCase() === area.toLowerCase()))
+      gaps.push('Adopt a process in ' + area + '.')
+  return gaps
+}
+export const proposal = z.strictObject({
+  company: z.uuid(),
+  previous: z.int().nonnegative(),
+  fingerprint: z.string().length(64),
+  draft: design,
+  reviewed: z.boolean(),
+})
+export type Proposal = z.infer<typeof proposal> & { version: number; date: string }
+export type CompanyView = {
+  current: ReturnType<typeof assess>
+  duplicate: boolean
+  fingerprint: string
+  history: Proposal[]
+  observations: Record<string, number>
+}

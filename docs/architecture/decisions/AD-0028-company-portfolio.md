@@ -16,3 +16,16 @@ Separate local company identities from ERP environments. Existing records stay u
 ## Validation
 
 Test migration, isolation, stale edits, attribution and scope switching before release.
+## Company design preview
+
+Offer acquisition, joint venture and professional services packs as local design starting points.
+A pack describes the capability sought, its policy, foundation data, applications, technology
+and dependencies on adopted processes. Configuration values are proposals only. Keep company ID
+and optional ERP legal entity distinct. A blank entity is valid for a generic operating model.
+
+Trace the current workspace to the proposed design using adoption drift, explicit process roles,
+recorded outcome targets and workflow links. Report linked deployment and observed evidence
+separately. Do not infer an operational environment or a working connector from a link. Store
+local reviews against a snapshot of the exact configuration and dependencies. Invalidate stale
+reviews and never transfer approval with a template. There is no remote provisioning, rollback,
+license grant or permission change. Retain versioned local proposals for recovery.

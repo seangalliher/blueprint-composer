@@ -1,0 +1,313 @@
+import { useState, useEffect } from 'react'
+import { design, issues, packs, type Design, type CompanyView } from '../domain/company-design'
+import { requestJson } from '../ui/workbench'
+import { Modal } from '../ui/Controls'
+function start(pack: Design['pack']): Design {
+  const { policy, application, technology, foundation } = packs[pack]
+  return {
+    pack,
+    policy,
+    application,
+    technology,
+    foundation,
+    owner: '',
+    environment: 'Independent',
+    country: '',
+    currency: '',
+    calendar: '',
+    ledger: '',
+  }
+}
+export function CompanyDesign({
+  id,
+  close,
+  open,
+}: {
+  id: string
+  close: () => void
+  open: (id: string) => void
+}) {
+  const [view, set] = useState<CompanyView>()
+  const [draft, edit] = useState(start('Acquisition'))
+  const [notice, say] = useState('')
+  const [busy, lock] = useState(true)
+  const [dirty, mark] = useState(false)
+  const [agree, check] = useState(false)
+  const [tab, show] = useState('Capabilities')
+  useEffect(() => {
+    let live = true
+    requestJson<CompanyView>('/api/company-design/' + id)
+      .then((data) => {
+        if (!live) return
+        set(data)
+        edit(data.history[0]?.draft ?? start('Acquisition'))
+        lock(false)
+      })
+      .catch(() => {
+        if (live) {
+          say('Refresh the portfolio and try again.')
+          lock(false)
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [id])
+  const latest = view?.history[0]
+  const pack = packs[draft.pack]
+  const gaps = view ? issues(view.current, draft, view.duplicate) : []
+  const valid = design.safeParse(draft).success
+  function update(d: Partial<Design>) {
+    edit({ ...draft, ...d })
+    mark(true)
+    check(false)
+    say('')
+  }
+  function leave() {
+    return !busy && (!dirty || confirm('Discard unsaved company design changes?'))
+  }
+  function field(k: keyof Design, label: string, max = 600) {
+    return (
+      <label>
+        {label}
+        {max === 600 ? (
+          <textarea
+            rows={2}
+            maxLength={max}
+            value={draft[k]}
+            onChange={(e) => update({ [k]: e.target.value })}
+          />
+        ) : (
+          <input
+            value={draft[k]}
+            maxLength={max}
+            onChange={(e) => update({ [k]: max <= 3 ? e.target.value.toUpperCase() : e.target.value })}
+          />
+        )}
+      </label>
+    )
+  }
+  async function save() {
+    if (!view) return
+    lock(true)
+    try {
+      const saved = await requestJson<CompanyView>('/api/company-design', {
+        method: 'POST',
+        body: JSON.stringify({
+          company: id,
+          previous: latest?.version ?? 0,
+          fingerprint: view.fingerprint,
+          draft,
+          reviewed: agree,
+        }),
+      })
+      set(saved)
+      edit(saved.history[0].draft)
+      mark(false)
+      check(false)
+      say('Saved locally. No services or company settings changed.')
+    } catch {
+      say('Cannot save. Check your entries and reopen to check for changes.')
+    } finally {
+      lock(false)
+    }
+  }
+  return (
+    <Modal
+      title={'Company design' + (view ? ' · ' + view.current.company.name : '')}
+      titleId="company-plan"
+      onClose={() => {
+        if (leave()) close()
+      }}
+    >
+      {view && (
+        <fieldset disabled={busy} className="pf-form">
+          <div className="pf-between">
+            <small>
+              {latest
+                ? 'v' +
+                  latest.version +
+                  ' · ' +
+                  (latest.fingerprint !== view.fingerprint
+                    ? 'Dependencies changed'
+                    : latest.reviewed
+                      ? 'Owner review recorded'
+                      : 'Draft')
+                : 'Local preview'}
+              {dirty ? ' · Unsaved' : ''}
+            </small>
+            <small>{gaps.length} open checks</small>
+          </div>
+          <div className="pf-tools">
+            {['Capabilities', 'Configuration', 'Review'].map((t) => (
+              <button type="button" key={t} aria-pressed={tab === t} onClick={() => show(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          {tab === 'Capabilities' && (
+            <>
+              <label>
+                Starting point
+                <select
+                  value={draft.pack}
+                  onChange={(e) => {
+                    if (
+                      !dirty ||
+                      confirm('Replace the proposed policy, data, app and technology with pack defaults?')
+                    ) {
+                      const next = start(e.target.value as Design['pack'])
+                      update({
+                        pack: next.pack,
+                        policy: next.policy,
+                        application: next.application,
+                        technology: next.technology,
+                        foundation: next.foundation,
+                      })
+                    }
+                  }}
+                >
+                  {Object.keys(packs).map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              </label>
+              <h3>{pack.capability}</h3>
+              <p>Target capabilities · {pack.dependencies.join(' + ')}</p>
+              <b>Current operating model</b>
+              {!view.current.processes.length && (
+                <p>Use a shared process in this company to map your first capability.</p>
+              )}
+              {view.current.processes.map((p) => (
+                <details key={p.id} className="pf-step">
+                  <summary>
+                    {p.area} · {p.name}
+                  </summary>
+                  <p>
+                    {p.goal} · {p.metric}
+                  </p>
+                  <small>
+                    {p.owner} · Reviewer {p.reviewer || 'missing'} · Design v{p.revision}
+                  </small>
+                  {p.workflows.map((w, i) => (
+                    <p key={i}>
+                      {w.name} · {w.stage} · {w.verification} ·{' '}
+                      {w.current ? 'current version' : 'older version'}
+                    </p>
+                  ))}
+                  {!p.workflows.length && <p>No workflow linked</p>}
+                  <p>
+                    {view.observations[p.id] ?? 0} follow-up comparisons for this version. A link alone does
+                    not establish performance.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (leave()) open(p.id)
+                    }}
+                  >
+                    Open process
+                  </button>
+                </details>
+              ))}
+              <button type="button" className="pf-primary" onClick={() => show('Configuration')}>
+                Design target company
+              </button>
+            </>
+          )}
+          {tab === 'Configuration' && (
+            <>
+              <label>
+                Target system
+                <select
+                  value={draft.environment}
+                  onChange={(e) => update({ environment: e.target.value as Design['environment'] })}
+                >
+                  <option>Independent</option>
+                  <option>Dynamics 365</option>
+                </select>
+              </label>
+              {draft.environment === 'Dynamics 365' && (
+                <small>
+                  Legal entity · {view.current.company.entity || 'Not linked'} · verify the target environment
+                  separately
+                </small>
+              )}
+              {field('owner', 'Design owner', 160)}
+              {field('country', 'Country code (2 letters)', 2)}
+              {field('currency', 'Accounting currency (3 letters)', 3)}
+              {field('calendar', 'Fiscal calendar', 160)}
+              {field('ledger', 'Chart of accounts', 160)}
+              {field('policy', 'Business policy')}
+              {field('foundation', 'Data prerequisites')}
+              {field('application', 'Application design')}
+              {field('technology', 'Technology controls')}
+              <button type="button" className="pf-primary" onClick={() => show('Review')}>
+                Check dependencies
+              </button>
+            </>
+          )}
+          {tab === 'Review' && (
+            <>
+              <h3>
+                {draft.pack} · {draft.environment}
+              </h3>
+              {!valid && (
+                <p>
+                  Complete configuration first. Check the owner, two-letter country, three-letter currency,
+                  calendar, accounts and design fields.
+                </p>
+              )}
+              <p>
+                {[draft.country, draft.currency, draft.calendar, draft.ledger].filter(Boolean).join(' · ')}
+              </p>
+              {gaps.map((gap, i) => (
+                <p key={i}>{gap}</p>
+              ))}
+              <b>Rollback considerations</b>
+              <p>{pack.rollback}</p>
+              <p>
+                Local design only. Codes and settings need validation in the target system. This does not
+                provision an environment or configure a legal entity.
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={agree}
+                  disabled={!!gaps.length || !valid}
+                  onChange={(e) => check(e.target.checked)}
+                />{' '}
+                I reviewed the design and dependencies as {draft.owner || 'the owner'}.
+              </label>
+              <button type="button" className="pf-primary" disabled={!valid} onClick={save}>
+                {agree ? 'Record owner review' : 'Save local draft'}
+              </button>
+              {view.history.length > 1 && (
+                <details>
+                  <summary>Previous versions</summary>
+                  {view.history.slice(1).map((r) => (
+                    <p key={r.version}>
+                      v{r.version} · {r.draft.pack}{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (leave()) {
+                            update(r.draft)
+                            show('Configuration')
+                          }
+                        }}
+                      >
+                        Copy to draft
+                      </button>
+                    </p>
+                  ))}
+                </details>
+              )}
+            </>
+          )}
+        </fieldset>
+      )}
+      <p role="status">{notice}</p>
+    </Modal>
+  )
+}
