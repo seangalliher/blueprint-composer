@@ -1,0 +1,125 @@
+{
+  "id": "pack-erp-security-role-access-review",
+  "title": "ERP Security Role Access Review Runbook",
+  "domain": "Administer to operate",
+  "shape": "fenced-runbook",
+  "summary": "Assess a request for an elevated security role in Dynamics 365 Finance and Operations against segregation-of-duties rules before access is granted.",
+  "templateId": "erp-security-role-access-review",
+  "area": {
+    "id": "administer-to-operate",
+    "title": "Administer to operate",
+    "sequenceId": "99.00.000.000"
+  },
+  "documentNumber": "IT-RB-009",
+  "files": [
+    "erp-security-role-access-review.md",
+    "erp-security-role-access-review.docx"
+  ],
+  "caseInput": "erp-security-role-access-review.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "erp-security-role-access-review-1",
+      "label": "Log the security role request",
+      "role": "Access Coordinator",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Access Coordinator logs the role request with the user, the requested role and the business reason as shown in the example payload.",
+      "keywords": [
+        "logs",
+        "requested role",
+        "business reason"
+      ]
+    },
+    {
+      "id": "erp-security-role-access-review-2",
+      "label": "Read the user roles and segregation-of-duties rules",
+      "role": "Access Coordinator",
+      "system": "Dynamics 365 Finance and Operations",
+      "kind": "step",
+      "sourcePassage": "Access Coordinator reads the current security roles of the user and the segregation-of-duties rules in Dynamics 365 Finance and Operations.",
+      "keywords": [
+        "security roles",
+        "segregation-of-duties rules"
+      ]
+    },
+    {
+      "id": "erp-security-role-access-review-3",
+      "label": "Evaluate conflicts and least privilege",
+      "role": "Compliance Analyst",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Compliance Analyst evaluates the segregation-of-duties conflicts and checks the request against least privilege.",
+      "keywords": [
+        "conflicts",
+        "least privilege",
+        "evaluates"
+      ]
+    },
+    {
+      "id": "erp-security-role-access-review-4",
+      "label": "Confirm the request is free of unresolved conflicts",
+      "role": "Compliance Analyst",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the request is free of unresolved segregation-of-duties conflicts.",
+      "keywords": [
+        "free",
+        "unresolved",
+        "conflicts"
+      ]
+    },
+    {
+      "id": "erp-security-role-access-review-5",
+      "label": "Explain the access scope and audit impact",
+      "role": "Compliance Analyst",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Compliance Analyst explains the access scope and the audit impact of the role.",
+      "keywords": [
+        "access scope",
+        "audit impact"
+      ]
+    },
+    {
+      "id": "erp-security-role-access-review-6",
+      "label": "Approve the elevated access",
+      "role": "Business Owner",
+      "roleAliases": [
+        "IT Security Manager"
+      ],
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Business Owner and IT Security Manager approve the access.",
+      "keywords": [
+        "approve",
+        "access"
+      ]
+    },
+    {
+      "id": "erp-security-role-access-review-7",
+      "label": "Prepare the security role assignment draft",
+      "role": "Access Coordinator",
+      "system": "Dynamics 365 Finance and Operations",
+      "kind": "step",
+      "sourcePassage": "Access Coordinator prepares the security role assignment draft in Dynamics 365 Finance and Operations.",
+      "keywords": [
+        "role assignment",
+        "draft"
+      ]
+    },
+    {
+      "id": "erp-security-role-access-review-8",
+      "label": "Deny the request and escalate the conflict",
+      "role": "Access Coordinator",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Access Coordinator denies the request and escalates the conflict to the IT Security Manager when a conflict stays unresolved.",
+      "keywords": [
+        "denies",
+        "escalates",
+        "unresolved"
+      ]
+    }
+  ]
+}

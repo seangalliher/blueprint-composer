@@ -1,0 +1,126 @@
+{
+  "id": "pack-invoice-exception-triage",
+  "title": "Vendor Invoice Exception Triage",
+  "domain": "Source to pay",
+  "shape": "numbered-sop",
+  "summary": "Resolve vendor invoices that fail the three-way match in Dynamics 365 Finance so that valid invoices are paid on time and unsupported invoices are never paid.",
+  "templateId": "invoice-exception-triage",
+  "area": {
+    "id": "source-to-pay",
+    "title": "Source to pay",
+    "sequenceId": "75.00.000.000"
+  },
+  "documentNumber": "AP-SOP-014",
+  "files": [
+    "invoice-exception-triage.md",
+    "invoice-exception-triage.docx",
+    "invoice-exception-triage.pdf"
+  ],
+  "caseInput": "invoice-exception-triage.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "invoice-exception-triage-1",
+      "label": "Open the invoice exception and record the variance type",
+      "role": "AP Clerk",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "AP Clerk opens the exception from the pending vendor invoices list in Dynamics 365 Finance and records the variance type.",
+      "keywords": [
+        "pending",
+        "invoices",
+        "variance"
+      ]
+    },
+    {
+      "id": "invoice-exception-triage-2",
+      "label": "Read purchase order lines and product receipts",
+      "role": "AP Clerk",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "AP Clerk reads the purchase order lines and the product receipts that belong to the invoice in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "purchase order",
+        "product receipts"
+      ]
+    },
+    {
+      "id": "invoice-exception-triage-3",
+      "label": "Check for a duplicate invoice",
+      "role": "AP Clerk",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "AP Clerk compares the vendor invoice number, the amount and the date with posted invoices to rule out a duplicate.",
+      "keywords": [
+        "duplicate",
+        "posted",
+        "invoice number"
+      ]
+    },
+    {
+      "id": "invoice-exception-triage-4",
+      "label": "Confirm the match evidence is complete",
+      "role": "AP Clerk",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the invoice has a matching purchase order, a product receipt and no duplicate.",
+      "keywords": [
+        "matching",
+        "receipt",
+        "duplicate"
+      ]
+    },
+    {
+      "id": "invoice-exception-triage-5",
+      "label": "Explain the difference and recommend a resolution",
+      "role": "Buyer",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Buyer explains the price or quantity difference and recommends accepting, adjusting or rejecting the invoice.",
+      "keywords": [
+        "price",
+        "quantity",
+        "recommends"
+      ]
+    },
+    {
+      "id": "invoice-exception-triage-6",
+      "label": "Approve a resolution above tolerance",
+      "role": "AP Manager",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "AP Manager approves the recommended resolution when the variance is above the tolerance limit.",
+      "keywords": [
+        "approves",
+        "tolerance",
+        "resolution"
+      ]
+    },
+    {
+      "id": "invoice-exception-triage-7",
+      "label": "Prepare the correction draft and resolution note",
+      "role": "AP Clerk",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "AP Clerk prepares the invoice correction draft and the resolution note in Dynamics 365 Finance.",
+      "keywords": [
+        "correction",
+        "draft",
+        "resolution note"
+      ]
+    },
+    {
+      "id": "invoice-exception-triage-8",
+      "label": "Escalate unresolved exceptions and hold payment",
+      "role": "AP Clerk",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "AP Clerk escalates exceptions that stay unresolved after five working days and keeps the invoice on payment hold.",
+      "keywords": [
+        "escalates",
+        "unresolved",
+        "hold"
+      ]
+    }
+  ]
+}

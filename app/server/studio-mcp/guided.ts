@@ -1,0 +1,305 @@
+import { randomUUID, createHash } from 'node:crypto'
+import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs'
+import { join } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
+import { isDeepStrictEqual as equal } from 'node:util'
+import type { Express } from 'express'
+import { z } from 'zod'
+import { createExactScopeApproval } from '../../src/domain/service-evaluation.js'
+import { parseRequirementDocument } from '../../src/domain/blueprint.js'
+import { REPO_ROOT } from '../paths.js'
+import type { BlueprintStore } from '../store.js'
+import { StudioMcpWorkflowAuthor } from './author.js'
+import type { StudioConnection } from './connection.js'
+import { assertUsedToolsUnchanged, unwrapMcpEnvelope, type ContractSnapshot } from './contract.js'
+import { bridgeStatus } from './bridge.js'
+import { StudioMcpEvaluator } from './evaluate.js'
+import { compileInvoiceNote } from './invoice-note.js'
+import { invoicePilot, buildMappedStudioPlan } from './invoice-pilot.js'
+import { StudioMcpObserver } from './observe.js'
+import { approvedPublishGrants, approvedTestExecutionGrants, type Grant } from './policy.js'
+import { StudioMcpPublisher } from './publish.js'
+
+export const pilotGrants: readonly Grant[] = [
+  ...approvedPublishGrants, ...approvedTestExecutionGrants,
+  { tool: 'discover_resources', actions: ['get_operation_schema', 'resolve_parameter_values'], sideEffect: 'read' },
+  { tool: 'manage_workflows', actions: ['set_enabled'], sideEffect: 'publish' },
+]
+const str = z.string().min(1)
+const targetSchema = z.object({ environment: str, signInKey: str, account: str, company: str, order: str, invoice: str }).strict()
+const token = z.object({ id: str }).strict()
+const definition = z.object({ actions: z.unknown() }).passthrough()
+const revision = z.object({ workflowId: str, revision: str })
+const details = revision.extend({ environmentId: str, displayName: str, editUrl: str, definition, connections: z.unknown() })
+const summary = z.object({ summary: z.object({ state: str, workflowId: str, displayName: str }) })
+const runs = z.object({ items: z.array(z.object({ runId: str, status: str })) })
+const sop = () => readFileSync(join(REPO_ROOT, 'samples/process-documents/source-to-pay/invoice-exception-triage.md'), 'utf8')
+const strip = (value: Record<string, unknown>) => ({ ...value, metadata: undefined })
+function ensure(value: unknown): asserts value {
+  if (!value) throw new Error('Guide check failed')
+}
+
+export function duplicateEvidence(actions: { actionName: string; status: string }[]) {
+  const status = (key: string) => actions.find(a => a.actionName === key)?.status
+  return ['Existing', 'Already_recorded'].every(k => status(k) === 'Succeeded')
+    && ['Approval', 'Create_note'].every(k => status(k) === 'Skipped')
+}
+
+export function registerGuide(app: Express, store: BlueprintStore, c: StudioConnection | undefined,
+  baseline: () => Promise<ContractSnapshot | undefined>, directory: string) {
+  const marker = join(directory, 'guided-operation.json')
+  let busy = false
+  const drain = async () => { while (busy) await pause(200) }
+  app.get('/api/guide/recovery', (_, res) => {
+    if (!existsSync(marker)) return res.json({ pending: false })
+    let operation = 'workflow change'
+    try { operation = JSON.parse(readFileSync(marker,'utf8')).operation === 'create' ? 'draft creation' : 'activation and test' } catch { /* incomplete journal */ }
+    return res.json({ pending: true, busy, operation })
+  })
+  app.post('/api/guide/recovery/acknowledge', (req,res) => {
+    if (busy || req.body?.checkedInStudio !== true) return res.status(409).json({ message: 'Check the operation in Studio before continuing.' })
+    if (existsSync(marker)) unlinkSync(marker)
+    return res.json({ pending: false })
+  })
+  app.get('/api/guide', (_, response) => response.json({ source: sop(), enabled: Boolean(c), bridge: bridgeStatus().state }))
+  app.post('/api/guide/save', (req, response) => {
+    const { source, title } = z.object({ source: str.max(200000), title: str.max(300) }).parse(req.body)
+    if (source.replaceAll('\r\n', '\n').trim() === sop().replaceAll('\r\n', '\n').trim()) {
+      const { process, blueprint } = invoicePilot(source)
+      const current = store.getProcess(process.id)
+      const saved = store.getBlueprint(blueprint.id)
+      ensure(!current || saved)
+      buildMappedStudioPlan(current ?? process, saved ?? blueprint, { includeDecisions: true })
+      if (!saved) store.saveEditedBlueprint(blueprint)
+      if (!current) store.saveProcess(process)
+      response.json({ pilot: true, name: process.name })
+    } else {
+      const draft = parseRequirementDocument(title, source)
+      const id = 'guided-' + randomUUID()
+      store.saveEditedBlueprint({ ...draft, id })
+      store.saveProcess({ id, version: 1, name: draft.name, businessArea: 'Unclassified', ownerRole: 'Process owner',
+        blueprintId: id, workflows: [], outcome: { description: 'Review the imported procedure', metric: 'Cycle time', direction: 'reduce' } })
+      response.json({ pilot: false, name: draft.name })
+    }
+  })
+  if (!c) return drain
+  const call = async (action: string, parameters: object = {}, tool = 'manage_workflows') => {
+    await c.clearReadCache()
+    const result = await c.callOnlineTool(tool, { action, parameters, responseMode: 'inline' }, { timeoutMs: 90000 })
+    const data = unwrapMcpEnvelope(result.json)
+    ensure(!result.isError && !data.failed)
+    return data.payload
+  }
+  const guard = async (target: z.infer<typeof targetSchema>) => {
+    const s = await c.status()
+    const env = s.environment
+    ensure(s.ready && s.signInKey === target.signInKey && s.account === target.account && env?.id === target.environment && env.type?.toLowerCase() === 'sandbox')
+    const b = await baseline()
+    ensure(b)
+    assertUsedToolsUnchanged(b.onlineTools, await c.onlineToolDescriptors(), ['manage_workflows', 'discover_resources'])
+    return env
+  }
+  const record = () => {
+    const process = store.getProcess('procure-to-pay-invoice-review')
+    const blueprint = process && store.getBlueprint(process.blueprintId)
+    ensure(process && blueprint)
+    return { process, blueprint }
+  }
+  let stage = ''
+  async function validate(input: unknown) {
+    const target = targetSchema.parse(input)
+    await c!.runExclusive(() => guard(target))
+    const { process, blueprint } = record()
+    const models = await new StudioMcpObserver(c!, baseline).readEnvironmentModels()
+    const environmentModels = models.status === 'live' ? models.list : undefined
+    const plan = buildMappedStudioPlan(process, blueprint, { includeDecisions: true, environmentModels })
+    stage = 'Check the AP blueprint and Studio agent connection.'
+    const base = await new StudioMcpWorkflowAuthor(c!, baseline).validateDraft(plan, { environmentModels })
+    ensure(base.valid)
+    return c!.runExclusive(async () => {
+      const env = await guard(target)
+      stage = 'Check your Finance and Teams connections and the matching Finance hostname.'
+      const discover = (key: string, args?: object) => call(key, args, 'discover_resources')
+      const { connections } = z.object({ connections: z.array(z.object({
+        connectorId: str, connectionId: str, connectionReferenceLogicalName: z.string().nullish(), isOwner: z.boolean(), status: str,
+      }).passthrough()) }).parse(await discover('list_connections'))
+      const bindings = connections.map(x => ({ ...x, connectionReferenceLogicalName: x.connectionReferenceLogicalName ?? '' }))
+      const connectorId = 'shared_dynamicsax'
+      const operationId = 'GetItems'
+      const connectionId = bindings.find(x => x.connectorId === connectorId && x.isOwner && x.status === 'Connected')?.connectionId
+      ensure(connectionId)
+      const schema = await discover('get_operation_schema', { connectorId, operationId }) as {
+        result: { Properties: { InputsDefinition: { properties: { dataset: Record<string, unknown> } } } } }
+      const descriptor = schema.result.Properties.InputsDefinition.properties.dataset['x-ms-dynamic-list']
+      ensure(descriptor)
+      const lookup = await discover('resolve_parameter_values', { connectorId, operationId, connectionId, descriptor, parameterValues: {} })
+      const dataset = env.name.toLowerCase() + '.operations.dynamics.com'
+      ensure(z.object({ result: z.object({ value: z.array(z.object({ value: str })) }) }).parse(lookup).result.value.some(x => x.value === dataset))
+      const flow = compileInvoiceNote(base.payload, bindings, { ...target, dataset, reviewer: target.account }, true)
+      flow.displayName = 'PBC Guided invoice review ' + randomUUID().slice(0, 8)
+      stage = 'Studio could not verify the workflow. Check the connection and invoice identifiers.'
+      const check = z.object({ valid: z.literal(true), findings: z.array(z.unknown()).max(0), definition, connections: z.unknown() })
+        .parse(await call('validate', flow))
+      ensure(equal(check.connections, flow.connections) && equal(strip(check.definition), strip(flow.definition)))
+      return { target, flow, plan, dataset, snapshot: { process, blueprint } }
+    })
+  }
+  type Review = Awaited<ReturnType<typeof validate>>
+  let review: Review | undefined
+  let draft: z.infer<typeof details> | undefined
+  let next = ''
+  let expires = 0
+
+  const verify = async (r: Review, ref: z.infer<typeof revision>) => {
+    const back = details.parse(await call('get_definition', { workflowId: ref.workflowId }))
+    ensure(back.revision === ref.revision && back.workflowId === ref.workflowId && back.environmentId === r.target.environment
+      && back.displayName === r.flow.displayName && equal(strip(back.definition), strip(r.flow.definition))
+      && equal(back.connections, r.flow.connections))
+    return back
+  }
+  async function test(r: Review, d: z.infer<typeof details>) {
+    const { workflowId, environmentId, displayName } = d
+    const scope = { workflowId, expectedEnvironmentId: environmentId, expectedRevision: d.revision,
+      blueprintId: r.plan.blueprintId, blueprintVersion: r.plan.blueprintVersion }
+    const approve = (operation: 'publish-workflow' | 'run-workflow-test') => createExactScopeApproval({
+      operation, workflowId, environmentId, serviceRevision: scope.expectedRevision,
+      blueprintId: scope.blueprintId, blueprintVersion: scope.blueprintVersion, id: randomUUID(),
+      approvedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 180000).toISOString(),
+      note: 'Operator confirmed one sandbox duplicate check followed by deactivation.',
+    }, x => createHash('sha256').update(x).digest('hex'))
+    await c!.runExclusive(async () => {
+      await guard(r.target)
+      await verify(r, d)
+      ensure(equal(record(), r.snapshot))
+      stage = 'This draft has earlier activity. Check its run history before continuing.'
+      ensure(!store.getStudioUncertainTestStart(environmentId.toLowerCase() + '/' + workflowId.toLowerCase()))
+      ensure(!runs.parse(await call('list_runs', { workflowId })).items.length)
+    })
+    let duplicate = false
+    let disabled = false
+    let outcome = 'Check the run history in Studio before trying again.'
+    try {
+      stage = 'Studio could not confirm activation. Verify the workflow state before continuing.'
+      const pub = await new StudioMcpPublisher(c!, baseline, undefined, store).publishApproved(scope, approve('publish-workflow'))
+      ensure(pub.state === 'Activated' && pub.revision)
+      scope.expectedRevision = pub.revision
+      await c!.runExclusive(async () => {
+        await guard(r.target)
+        await verify(r, { workflowId, revision: scope.expectedRevision })
+      })
+      const evaluator = new StudioMcpEvaluator(c!, baseline, undefined, store)
+      const start = await evaluator.executeApprovedTestRun({ ...scope, triggerInputs: { caseDetails: 'CHECK/' + r.target.invoice } },
+        approve('run-workflow-test')).catch(() => undefined)
+      for (let i = 0; i < 20; i++) {
+        const run = await c!.runExclusive(async () => {
+          await guard(r.target)
+          const list = runs.parse(await call('list_runs', { workflowId })).items
+          ensure(list.length <= 1)
+          const item = list[0]
+          if (!item || !['Succeeded', 'Failed', 'Cancelled', 'Canceled', 'TimedOut'].includes(item.status)) return
+          if (start?.runId) ensure(start.runId === item.runId)
+          const { actions } = z.object({ actions: z.array(z.object({ actionName: str, status: str })) })
+            .parse(await call('list_run_actions', { workflowId, runId: item.runId }))
+          return { actions, item }
+        })
+        if (run) {
+          evaluator.reconcileUncertainTestStart(environmentId, workflowId)
+          duplicate = run.item.status === 'Succeeded' && duplicateEvidence(run.actions)
+          const failed = run.actions.find(x => x.status === 'Failed')
+          const skipped = ['Approval', 'Create_note'].every(k => run.actions.some(x => x.actionName === k && x.status === 'Skipped'))
+          if (duplicate) outcome = 'Existing note found. Teams approval and note creation were skipped.'
+          else {
+            outcome = failed ? 'The workflow failed at ' + failed.actionName + '. Inspect the run in Studio.'
+              : run.actions.some(x => x.actionName === 'No_prior_note' && x.status === 'Succeeded')
+                ? 'No matching note found.' : 'Duplicate check inconclusive. Inspect run history.'
+            if (skipped) outcome += ' Approval and note creation were skipped.'
+          }
+          break
+        }
+        await pause(2500)
+      }
+    } finally {
+      stage = 'Verify deactivation in Studio immediately. Do not repeat the test.'
+      await c!.runExclusive(async () => {
+        await guard(r.target)
+        const state = async () => {
+          const s = summary.parse(await call('get_summary', { workflowId })).summary
+          ensure(s.workflowId === workflowId && s.displayName === displayName)
+          return s.state
+        }
+        if (await state() === 'Activated') await call('set_enabled', { workflowId, enabled: false }).catch(() => undefined)
+        for (let i = 0; i < 8; i++) {
+          if (await state() === 'Draft') { disabled = true; break }
+          await pause(1500)
+        }
+      })
+      if (disabled) stage = 'Workflow disabled. Inspect the run in Studio.'
+    }
+    ensure(disabled)
+    return { duplicate, disabled, outcome }
+  }
+  // Keep a lost response recoverable without sending a second cloud request.
+  let last: { id: string; url: string; result?: Awaited<ReturnType<typeof test>>; message?: string } | undefined
+  app.post('/api/guide/result', async (req, res) => {
+    const parsed = token.safeParse(req.body)
+    if (!last || !parsed.success || parsed.data.id !== last.id) return res.status(404).json({ message: 'Check Studio for the last workflow state.' })
+    return res.json({ url: last.url, result: last.result, message: last.message, pending: !last.result && !last.message })
+  })
+  app.post('/api/guide/:step', async (req, res) => {
+    req.socket.setTimeout(480000)
+    if (existsSync(marker)) return res.status(409).json({ message: 'Check the previous operation in Studio before continuing.' })
+    if (busy) return res.status(409).json({ message: 'Another check is in progress.' })
+    busy = true
+    stage = 'Check the selected sandbox and reopen the guide.'
+    try {
+      if (req.params.step === 'validate') {
+        next = ''
+        draft = undefined
+        review = await validate(req.body)
+        next = randomUUID()
+        expires = Date.now() + 900000
+        return res.json({ id: next, name: review.flow.displayName, dataset: review.dataset,
+          note: (review.flow.definition.actions.Note as { inputs: string }).inputs })
+      }
+      ensure(review && next && token.parse(req.body).id === next && Date.now() < expires)
+      next = ''
+      const r = review
+      if (req.params.step === 'create' && !draft) {
+        draft = await c.runExclusive(async () => {
+          await guard(r.target)
+          ensure(equal(record(), r.snapshot))
+          stage = 'Check Studio for the named draft before creating another.'
+          writeFileSync(marker, JSON.stringify({ operation: 'create', name: r.flow.displayName }), { flag: 'wx', flush: true })
+          const created = revision.parse(await call('create', r.flow))
+          return verify(r, created)
+        })
+        const current = record()
+        ensure(equal(current, r.snapshot))
+        const process = store.saveProcess({ ...current.process, workflows: [...current.process.workflows,
+          { name: draft.displayName, url: draft.editUrl, blueprintVersion: r.plan.blueprintVersion,
+            lifecycle: 'draft', verification: 'user-linked', linkedAt: new Date().toISOString() }] })
+        r.snapshot = { ...current, process }
+        next = randomUUID()
+        unlinkSync(marker)
+        return res.json({ id: next, url: draft.editUrl })
+      }
+      ensure(req.params.step === 'test' && draft)
+      writeFileSync(marker, JSON.stringify({ operation: 'test', url: draft.editUrl }), { flag: 'wx', flush: true })
+      last = { id: req.body.id, url: draft.editUrl }
+      try {
+        last.result = await test(r, draft)
+        if (last.result.disabled) unlinkSync(marker)
+        return res.json(last.result)
+      } catch (err) {
+        last.message = stage
+        throw err
+      }
+    } catch (err) {
+      console.warn('Guided pilot', stage, err instanceof z.ZodError ? err.issues.slice(0, 3).map(i => i.path) : (err as Error).stack?.split('\n')[1])
+      return res.status(409).json({ message: stage })
+    } finally {
+      busy = false
+    }
+  })
+  return drain
+}

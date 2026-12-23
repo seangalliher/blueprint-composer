@@ -1,0 +1,10 @@
+{
+  "name": "pbc-studio-bridge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pins the optional Microsoft Copilot Studio MCP bridge. It is not a dependency of the Composer. Install it with `npm run studio:install --prefix app`.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@microsoft/copilot-studio-mcp": "1.0.4"
+  }
+}

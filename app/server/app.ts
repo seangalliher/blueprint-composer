@@ -1,0 +1,615 @@
+import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
+import { join } from 'node:path'
+import { APP_DIRECTORY } from './paths.js'
+import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express'
+import type { Blueprint, BootstrapData, ProofEvidence, RecoveryScenario } from '../src/domain/contracts.js'
+import { parseCatalogWorkbook } from './catalog.js'
+import { createConfiguration, type ServerConfiguration } from './config.js'
+import { DocumentExtractError, extractDocumentText } from './document-extract.js'
+import { ApiError, safeError } from './errors.js'
+import { BrowserNativeGenerator, type BlueprintGenerator } from './generator.js'
+import { GenerationWorker, type DomainValidator } from './jobs.js'
+import { loadExcelJs } from './spreadsheet.js'
+import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
+import { BlueprintStore, ProcessCatalogError } from './store.js'
+import { BrowserStudioAuthor, type StudioAuthor } from './studio-author.js'
+import { registerStudioConnectionRoutes } from './studio-connection-routes.js'
+import { PacProvisioner } from './provisioning/pac-provisioner.js'
+import type { EnvironmentProvisioner } from './provisioning/provisioner.js'
+import { ProvisioningService } from './provisioning/service.js'
+import { registerProvisioningRoutes } from './provisioning-routes.js'
+import { studioDraftReconcileRequestSchema } from '../src/domain/studio-draft.js'
+import type { EnvironmentModelList } from '../src/domain/environment-models.js'
+import { studioDraftEnqueueRequestSchema, StudioDraftPreflightError, StudioDraftWorker, type StudioAccessEvidence } from './studio-jobs.js'
+import { BRIDGE_SERVER_NAME, createBridgeTransport, SUPPORTED_BRIDGE_VERSIONS } from './studio-mcp/bridge.js'
+import { AGENT_HOST_CONSENT_DISCLOSURE, AgentHostBlueprintGenerator } from './agent-host/blueprint-generator.js'
+import { AgentHostConnection } from './agent-host/connection.js'
+import { parseCredentialSource, readCredential, type GitHubCredential } from './agent-host/credential.js'
+import { formatHostGenerationDiagnostic } from './agent-host/generation-diagnostic.js'
+import { classifyHosts, pickHost, readRegistry } from './agent-host/registry.js'
+import { handleComposerMcpMessage } from './composer-mcp/server.js'
+import { StudioConnection, signInKey } from './studio-mcp/connection.js'
+import { loadLatestSnapshot, type ContractSnapshot } from './studio-mcp/contract.js'
+import { registerMicrosoftCatalog } from './microsoft-catalog.js'
+import { registerGuide, pilotGrants } from './studio-mcp/guided.js'
+import { approvedPublishGrants } from './studio-mcp/policy.js'
+import type { StudioPublisherOptions } from './studio-mcp/publish.js'
+import { StudioMcpSession } from './studio-mcp/session.js'
+import { blueprintSchema, catalogUploadSchema, documentExtractUploadSchema, generationRequestSchema, hasUnsafeNarrative, identifierSchema, MAX_CATALOG_BYTES, MAX_CATALOG_JSON_BYTES, MAX_DOCUMENT_EXTRACT_BYTES, MAX_DOCUMENT_EXTRACT_JSON_BYTES, MAX_JSON_BYTES, proofEvidenceListSchema } from './validation.js'
+import { loadOidcAuthenticatorFromEnv } from './oidc-auth.js'
+import { handleWorkspaceError, registerIntakeRoutes, registerWorkspaceRoutes, type WorkspaceTestDependencies } from './workspace-routes.js'
+
+interface TestOnlyDependencies {
+  generator?: BlueprintGenerator
+  studioAuthor?: StudioAuthor
+  studioAccess?: () => StudioAccessEvidence
+  studioConnection?: StudioConnection
+  provisioner?: EnvironmentProvisioner
+  studioContractBaseline?: () => Promise<ContractSnapshot | undefined>
+  studioPublisherOptions?: StudioPublisherOptions
+  openAgentHostConnection?: () => Promise<AgentHostConnection>
+  /** Receives the line that the server writes for a failed Copilot-hosted generation, which goes to the terminal otherwise. */
+  agentHostLog?: (line: string) => void
+  setupCheck?: () => Promise<SetupCheckReport>
+  deadlineMs?: number
+  cleanupMs?: number
+  workspace?: WorkspaceTestDependencies
+}
+
+export interface DomainServices {
+  getSeedBlueprints(): Blueprint[]
+  seedScenario: RecoveryScenario
+  blueprintJsonSchema: unknown
+  validateBlueprint: DomainValidator
+}
+
+export interface AppOptions {
+  dataDirectory?: string
+  env?: NodeJS.ProcessEnv
+  TEST_ONLY?: TestOnlyDependencies
+}
+
+export interface AppRuntime {
+  app: Express
+  configuration: ServerConfiguration
+  waitForIdle(): Promise<void>
+  close(): Promise<void>
+}
+
+async function catalogColumnMappings(buffer: Buffer, sheetName: string) {
+  const aliases: Record<string, string[]> = {
+    id: ['process sequence id', 'process sequence id ms bpc', 'business process sequence id', 'id'],
+    parentId: ['parent id', 'parent process sequence id'],
+    title: ['title', 'name', 'business process name'],
+    level: ['level'],
+    workItemType: ['work item type'],
+    products: ['products', 'products ms bpc'],
+    status: ['catalog status', 'catalog status ms bpc'],
+    referenceUrls: ['microsoft references', 'microsoft references ms bpc'],
+  }
+  const Excel = await loadExcelJs()
+  const workbook = new Excel.Workbook()
+  await workbook.xlsx.load(Uint8Array.from(buffer).buffer, { ignoreNodes: ['mergeCells', 'conditionalFormatting', 'dataValidations', 'drawing', 'picture', 'extLst'] })
+  const mappings: { field: string; column: string; header: string }[] = []
+  workbook.getWorksheet(sheetName)!.getRow(1).eachCell(cell => {
+    const value = cell.value !== null && typeof cell.value === 'object' && 'hyperlink' in cell.value ? cell.value.text : cell.value
+    const header = typeof value === 'string' ? value.trim() : value !== null && typeof value === 'object' && 'richText' in value ? value.richText.map(part => part.text).join('').trim() : ''
+    const normalized = header.replace(/\s+/g, ' ').toLowerCase()
+    const field = Object.keys(aliases).find(key => aliases[key].includes(normalized))
+    if (field) mappings.push({ field, column: cell.address.replace(/\d+$/, ''), header })
+  })
+  if (!mappings.some(mapping => mapping.field === 'title')) workbook.getWorksheet(sheetName)!.getRow(1).eachCell(cell => {
+    const header = cell.text.trim().replace(/\s+/g, ' ')
+    const numbered = /^title ([1-7])$/i.exec(header)
+    if (numbered) mappings.push({ field: `title${numbered[1]}`, column: cell.address.replace(/\d+$/, ''), header })
+  })
+  return mappings.some(mapping => mapping.field === 'id' && mapping.header.replace(/\s+/g, ' ').toLowerCase() === 'process sequence id ms bpc')
+    ? mappings.filter(mapping => !(mapping.field === 'id' && mapping.header.replace(/\s+/g, ' ').toLowerCase() === 'id')) : mappings
+}
+
+function readNativeEvidence(dataDirectory: string): ProofEvidence[] {
+  const maximumBytes = 256 * 1024
+  let descriptor: number | undefined
+  try {
+    descriptor = openSync(join(dataDirectory, 'native-evidence.json'), 'r')
+    const info = fstatSync(descriptor)
+    if (!info.isFile() || info.size > maximumBytes) return []
+    const buffer = Buffer.alloc(maximumBytes + 1)
+    const bytesRead = readSync(descriptor, buffer, 0, buffer.length, 0)
+    if (bytesRead > maximumBytes) return []
+    const result = proofEvidenceListSchema.safeParse(JSON.parse(buffer.toString('utf8', 0, bytesRead)))
+    return result.success ? result.data : []
+  } catch {
+    return []
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor)
+  }
+}
+
+const OIDC_GOVERNANCE_PATH = /^\/api\/(?:governance\/|processes\/[^/]+\/(?:governance|reviews|actions)(?:\/|$))/
+
+function localBoundary(configuration: ServerConfiguration, oidcConfigured: boolean): RequestHandler {
+  return (request, response, next) => {
+    response.setHeader('Cache-Control', 'no-store')
+    response.setHeader('X-Content-Type-Options', 'nosniff')
+    response.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
+    const hostCount = request.rawHeaders.filter((value, index) => index % 2 === 0 && value.toLowerCase() === 'host').length
+    const remote = request.socket.remoteAddress
+    if (hostCount !== 1 || !configuration.allowedHosts.has(request.headers.host ?? '')
+      || !remote || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remote)) {
+      next(new ApiError('HOST_REJECTED'))
+      return
+    }
+    const authCount = request.rawHeaders.filter((value, index) => index % 2 === 0 && value.toLowerCase() === 'authorization').length
+    const allowsBearerHere = oidcConfigured && OIDC_GOVERNANCE_PATH.test(request.path) && authCount <= 1
+    if (request.headers['x-api-key'] || (request.headers.authorization && !allowsBearerHere) || authCount > 1) {
+      next(new ApiError('AUTH_HEADER_REJECTED'))
+      return
+    }
+    const origin = request.headers.origin
+    if ((origin !== undefined && !configuration.allowedOrigins.has(origin))
+      || (!origin && request.headers['sec-fetch-site'] === 'cross-site')) {
+      next(new ApiError('ORIGIN_REJECTED'))
+      return
+    }
+    response.vary('Origin')
+    if (origin) response.setHeader('Access-Control-Allow-Origin', origin)
+    if (request.method === 'OPTIONS') {
+      const method = request.headers['access-control-request-method']
+      const requestedHeaders = String(request.headers['access-control-request-headers'] ?? '').toLowerCase().split(',').map((header) => header.trim()).filter(Boolean)
+      const allowedRequestHeaders = oidcConfigured && OIDC_GOVERNANCE_PATH.test(request.path)
+        ? new Set(['content-type', 'authorization'])
+        : new Set(['content-type'])
+      if (!origin || !['GET', 'POST'].includes(String(method)) || requestedHeaders.some((header) => !allowedRequestHeaders.has(header))) {
+        next(new ApiError('ORIGIN_REJECTED'))
+        return
+      }
+      response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+      response.setHeader('Access-Control-Allow-Headers', oidcConfigured && OIDC_GOVERNANCE_PATH.test(request.path) ? 'Content-Type, Authorization' : 'Content-Type')
+      response.setHeader('Access-Control-Max-Age', '600')
+      response.status(204).end()
+      return
+    }
+    if (!['GET', 'HEAD', 'POST'].includes(request.method)) {
+      next(new ApiError('METHOD_REJECTED'))
+      return
+    }
+    if (request.method === 'POST' && (!request.is('application/json') || !['', 'identity'].includes(String(request.headers['content-encoding'] ?? '')))) {
+      next(new ApiError('CONTENT_TYPE_REQUIRED'))
+      return
+    }
+    next()
+  }
+}
+
+export function createApp(domain: DomainServices, options: AppOptions = {}): AppRuntime {
+  if (options.TEST_ONLY && process.env.NODE_ENV !== 'test') throw new Error('TEST_ONLY generator injection is allowed only under NODE_ENV=test.')
+  const { blueprintJsonSchema, getSeedBlueprints, seedScenario, validateBlueprint } = domain
+  const configuration = createConfiguration(options.env, options.dataDirectory)
+  const seeds = getSeedBlueprints()
+  if (seeds.some((blueprint) => !blueprintSchema.safeParse(blueprint).success || !validateBlueprint(blueprint).valid)) {
+    throw new ApiError('INTERNAL_ERROR')
+  }
+  const store = new BlueprintStore(configuration.dataDirectory, seeds)
+  const generator = configuration.native
+    ? options.TEST_ONLY?.generator ?? new BrowserNativeGenerator(configuration.native, blueprintJsonSchema)
+    : undefined
+  const worker = new GenerationWorker(store, generator, validateBlueprint, {
+    deadlineMs: options.TEST_ONLY?.deadlineMs,
+    cleanupMs: options.TEST_ONLY?.cleanupMs,
+  })
+  const environmentModelsByEnv = new Map<string, EnvironmentModelList>()
+  const studioWorker = new StudioDraftWorker(
+    store,
+    configuration.native
+      ? options.TEST_ONLY ? options.TEST_ONLY.studioAuthor : new BrowserStudioAuthor(configuration.native)
+      : undefined,
+    configuration.native,
+    undefined,
+    options.TEST_ONLY?.studioAccess,
+    environmentId => environmentModelsByEnv.get(environmentId.toLowerCase()),
+    configuration.capabilities.mode === 'native-mcp',
+  )
+  const oidcAuthenticator = loadOidcAuthenticatorFromEnv(options.env ?? process.env)
+  const app = express()
+  app.disable('x-powered-by')
+  app.set('trust proxy', false)
+  app.use(localBoundary(configuration, Boolean(oidcAuthenticator)))
+  if ((options.env ?? process.env).PBC_DESKTOP === '1') {
+    app.use(express.static(join(APP_DIRECTORY, 'dist'), {
+      dotfiles: 'ignore', redirect: false, setHeaders(response) {
+        response.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:")
+      },
+    }))
+  }
+  app.post('/api/catalog', express.json({ limit: MAX_CATALOG_JSON_BYTES, strict: true, inflate: false }), async (request, response) => {
+    const parsed = catalogUploadSchema.safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_CATALOG_UPLOAD')
+    const { workbookBase64 } = parsed.data
+    if (workbookBase64.length > Math.ceil(MAX_CATALOG_BYTES / 3) * 4) throw new ApiError('CATALOG_TOO_LARGE')
+    const workbook = Buffer.from(workbookBase64, 'base64')
+    if (!workbook.length || workbook.toString('base64') !== workbookBase64) throw new ApiError('INVALID_CATALOG_UPLOAD')
+    if (workbook.length > MAX_CATALOG_BYTES) throw new ApiError('CATALOG_TOO_LARGE')
+    const filename = parsed.data.filename.replace(/\\/g, '/').split('/').at(-1)!
+      // oxlint-disable-next-line no-control-regex -- strips control and bidirectional override characters from a name that is echoed back
+      .replace(/[<>:"|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '_')
+    try {
+      const catalog = await parseCatalogWorkbook(workbook)
+      const mappedColumns = await catalogColumnMappings(workbook, catalog.sheetName)
+      response.json({ ...catalog, filename, mappedColumns })
+    } catch (error) {
+      const safe = new ApiError('CATALOG_PARSE_FAILED')
+      const detail = error instanceof Error && error.message.startsWith('Catalog ')
+        // oxlint-disable-next-line no-control-regex -- this text is echoed to the client, so control characters are replaced first
+        ? error.message.replace('Set sheetName/headerRow/columns explicitly.', 'Keep one matching catalog worksheet with recognized ID and Title headers in row 1; rename ambiguous columns.').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 1200)
+        : safe.message
+      response.status(safe.status).json({ error: detail, code: safe.code })
+    }
+  })
+  app.post('/api/documents/extract', express.json({ limit: MAX_DOCUMENT_EXTRACT_JSON_BYTES, strict: true, inflate: false }), async (request, response) => {
+    const parsed = documentExtractUploadSchema.safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_DOCUMENT_UPLOAD')
+    const { contentBase64 } = parsed.data
+    if (contentBase64.length > Math.ceil(MAX_DOCUMENT_EXTRACT_BYTES / 3) * 4) throw new ApiError('DOCUMENT_TOO_LARGE')
+    const binary = Buffer.from(contentBase64, 'base64')
+    if (!binary.length || binary.toString('base64') !== contentBase64) throw new ApiError('INVALID_DOCUMENT_UPLOAD')
+    if (binary.length > MAX_DOCUMENT_EXTRACT_BYTES) throw new ApiError('DOCUMENT_TOO_LARGE')
+    const filename = parsed.data.filename.replace(/\\/g, '/').split('/').at(-1)!
+      // oxlint-disable-next-line no-control-regex -- strips control and bidirectional override characters from a name that is echoed back
+      .replace(/[<>:"|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '_')
+    try {
+      const extracted = await extractDocumentText(filename, binary)
+      response.json({ filename, ...extracted })
+    } catch (error) {
+      if (error instanceof DocumentExtractError) {
+        const code = error.status === 413 ? 'DOCUMENT_TOO_LARGE' : 'DOCUMENT_EXTRACT_FAILED'
+        // oxlint-disable-next-line no-control-regex -- strips control characters before echoing message
+        const detail = error.message.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 1200)
+        response.status(error.status).json({ error: detail, code })
+        return
+      }
+      const safe = new ApiError('DOCUMENT_EXTRACT_FAILED')
+      response.status(safe.status).json({ error: safe.message, code: safe.code })
+    }
+  })
+  registerIntakeRoutes(app, store)
+  app.use(express.json({ limit: MAX_JSON_BYTES, strict: true, inflate: false }))
+  registerMicrosoftCatalog(app, store, configuration.dataDirectory)
+  registerWorkspaceRoutes(app, store, options.TEST_ONLY?.workspace, studioWorker, oidcAuthenticator)
+  // The bridge starts lazily on the first request, so selecting this transport spawns nothing at startup.
+  const guided = (options.env ?? process.env).PBC_GUIDED_SANDBOX === '1'
+  const studioConnection = configuration.mcp
+    ? options.TEST_ONLY?.studioConnection ?? new StudioConnection({
+      allowedEnvironmentTypes: configuration.mcp.allowedEnvironmentTypes,
+      openSession: () => StudioMcpSession.open({
+        transport: createBridgeTransport(), grants: guided ? pilotGrants : approvedPublishGrants,
+        expectServer: { name: BRIDGE_SERVER_NAME, versions: SUPPORTED_BRIDGE_VERSIONS },
+      }),
+    })
+    : undefined
+  const drainGuide = registerGuide(app, store, guided ? studioConnection : undefined, options.TEST_ONLY?.studioContractBaseline
+    ?? (() => loadLatestSnapshot(join(configuration.dataDirectory, 'studio-contract'))), configuration.dataDirectory)
+  if (studioConnection) {
+    const contractDirectory = join(configuration.dataDirectory, 'studio-contract')
+    const loadContractBaseline = options.TEST_ONLY?.studioContractBaseline
+      ?? (() => loadLatestSnapshot(contractDirectory))
+    registerStudioConnectionRoutes(app, studioConnection, store, loadContractBaseline, {
+      contractDirectory,
+      getEnvironmentModels: environmentId => environmentModelsByEnv.get(environmentId.toLowerCase()),
+      onEnvironmentModelsObserved: list => {
+        environmentModelsByEnv.set(list.environmentId.toLowerCase(), list)
+      },
+      onDisconnected: () => {
+        environmentModelsByEnv.clear()
+      },
+      ...(options.TEST_ONLY?.studioPublisherOptions ? { publisher: options.TEST_ONLY.studioPublisherOptions } : {}),
+    })
+    if (configuration.mcp) {
+      registerProvisioningRoutes(app, new ProvisioningService({
+        provider: options.TEST_ONLY?.provisioner ?? new PacProvisioner(configuration.mcp.pacCommand ? { command: configuration.mcp.pacCommand } : {}),
+        store,
+        allowedTypes: configuration.mcp.provisioningTypes,
+        composerIdentity: async signal => {
+          const identity = await studioConnection.identity(signal)
+          return { ...identity, signInKey: signInKey(identity) }
+        },
+        listEnvironments: (query, signal) => studioConnection.listEnvironmentsAs(query, signal),
+      }))
+    }
+  }
+
+  const capabilities = (): BootstrapData['capabilities'] => ({
+    ...configuration.capabilities,
+    generatorReady: worker.available,
+    ...(!worker.available && configuration.native ? { message: new ApiError('WORKER_UNAVAILABLE').message } : {}),
+  })
+
+  app.get('/api/health', (_request, response) => {
+    response.json({ status: 'ok', generatorReady: worker.available })
+  })
+
+  // Propose-only Composer MCP server over loopback HTTP (inherits localBoundary Host/Origin/Content-Type checks, #50).
+  app.post('/api/mcp', express.json({ limit: MAX_JSON_BYTES, strict: true, inflate: false }), (request, response) => {
+    const reply = handleComposerMcpMessage(store, request.body)
+    if (!reply) {
+      response.status(204).end()
+      return
+    }
+    response.json(reply)
+  })
+
+  app.get('/api/mcp/proposals', (request, response) => {
+    const rawStatus = request.query.status
+    const status = rawStatus === undefined
+      ? undefined
+      : rawStatus === 'pending' || rawStatus === 'applied' || rawStatus === 'rejected'
+        ? rawStatus
+        : null
+    if (status === null) throw new ApiError('INVALID_REQUEST')
+    response.json({ proposals: store.listMcpProposals(status) })
+  })
+
+  app.post('/api/mcp/proposals/:id/decide', express.json({ limit: 8_192, strict: true, inflate: false }), (request, response) => {
+    const id = identifierSchema.safeParse(request.params.id)
+    const body = request.body && typeof request.body === 'object' && !Array.isArray(request.body)
+      ? request.body as Record<string, unknown>
+      : undefined
+    const decision = body?.decision === 'apply' || body?.decision === 'reject' ? body.decision : undefined
+    const note = body?.note === undefined ? undefined : typeof body.note === 'string' ? body.note : null
+    if (!id.success || !decision || note === null) throw new ApiError('INVALID_REQUEST')
+    response.json(store.decideMcpProposal(id.data, decision, note))
+  })
+
+  const agentHostWorkspaceId = configuration.dataDirectory
+  const openDefaultAgentHost = async (): Promise<AgentHostConnection> => {
+    if (options.TEST_ONLY?.openAgentHostConnection) return options.TEST_ONLY.openAgentHostConnection()
+    const snapshot = await readRegistry()
+    const chosen = pickHost(classifyHosts(snapshot.entries))
+    if (!chosen) throw new ApiError('AGENT_HOST_NOT_FOUND')
+    return AgentHostConnection.open(chosen.entry)
+  }
+
+  app.get('/api/agent-host/status', async (_request, response, next) => {
+    try {
+      const consent = store.getAgentHostConsent(agentHostWorkspaceId)
+      let available = Boolean(options.TEST_ONLY?.openAgentHostConnection)
+      if (!available) {
+        const snapshot = await readRegistry()
+        available = Boolean(pickHost(classifyHosts(snapshot.entries)))
+      }
+      response.json({
+        available,
+        consentDisclosure: AGENT_HOST_CONSENT_DISCLOSURE,
+        consent: consent ?? {
+          workspaceId: agentHostWorkspaceId,
+          accepted: false,
+          acknowledgedDisclosure: false,
+          updatedAt: null,
+        },
+      })
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  app.post('/api/agent-host/consent', express.json({ limit: 8_192, strict: true, inflate: false }), (request, response) => {
+    const body = request.body as Record<string, unknown> | undefined
+    if (!body || typeof body.accepted !== 'boolean' || typeof body.acknowledgedDisclosure !== 'boolean') {
+      throw new ApiError('INVALID_REQUEST')
+    }
+    const saved = store.setAgentHostConsent(agentHostWorkspaceId, body.accepted, body.acknowledgedDisclosure)
+    response.json({ consent: saved, consentDisclosure: AGENT_HOST_CONSENT_DISCLOSURE })
+  })
+
+  let agentHostGenerationInFlight = false
+  let appClosing = false
+  let activeAgentHostController: AbortController | undefined
+  let activeAgentHostOperation: Promise<void> = Promise.resolve()
+
+  app.post('/api/agent-host/generate', express.json({ limit: MAX_JSON_BYTES, strict: true, inflate: false }), async (request, response, next) => {
+    request.socket.setTimeout(180_000)
+    if (appClosing) {
+      next(new ApiError('WORKER_UNAVAILABLE'))
+      return
+    }
+    if (agentHostGenerationInFlight) {
+      next(new ApiError('NATIVE_BUSY'))
+      return
+    }
+    const abortController = new AbortController()
+    const onClose = () => { if (!response.writableEnded) abortController.abort() }
+    response.on('close', onClose)
+    agentHostGenerationInFlight = true
+    activeAgentHostController = abortController
+    let finishOperation!: () => void
+    activeAgentHostOperation = new Promise<void>(resolve => { finishOperation = resolve })
+    try {
+      const rawBody = request.body && typeof request.body === 'object' && !Array.isArray(request.body)
+        ? request.body as Record<string, unknown>
+        : undefined
+      if (!rawBody) throw new ApiError('INVALID_REQUEST')
+      const { credentialSource: rawCredSource, ...rawRequest } = rawBody
+      const parsed = generationRequestSchema.safeParse(rawRequest)
+      if (!parsed.success) throw new ApiError('INVALID_REQUEST')
+
+      // Check per-workspace consent BEFORE reading any credential or touching the host.
+      const currentConsent = store.getAgentHostConsent(agentHostWorkspaceId)
+      if (!currentConsent || !currentConsent.accepted || !currentConsent.acknowledgedDisclosure) {
+        throw new ApiError('AGENT_HOST_CONSENT_REQUIRED')
+      }
+
+      let credential: GitHubCredential | undefined
+      if (rawCredSource !== undefined && rawCredSource !== '') {
+        if (typeof rawCredSource !== 'string') throw new ApiError('AGENT_HOST_CREDENTIAL_SOURCE_INVALID')
+        const parsedSource = parseCredentialSource(rawCredSource)
+        credential = await readCredential(parsedSource, { env: options.env ?? process.env })
+      }
+
+      const generator = new AgentHostBlueprintGenerator({
+        openConnection: openDefaultAgentHost,
+        getConsent: () => store.getAgentHostConsent(agentHostWorkspaceId),
+        credential,
+        onFailure: diagnostic => (options.TEST_ONLY?.agentHostLog ?? console.warn)(formatHostGenerationDiagnostic(diagnostic)),
+      })
+      const blueprint = await generator.generate(parsed.data, { signal: abortController.signal, onStage: () => undefined })
+      if (appClosing || abortController.signal.aborted) {
+        throw new ApiError('AGENT_HOST_TIMEOUT')
+      }
+      const saved = store.saveHostGeneratedBlueprint(blueprint)
+      response.status(201).json({ blueprint: saved })
+    } catch (error) {
+      next(error)
+    } finally {
+      agentHostGenerationInFlight = false
+      if (activeAgentHostController === abortController) activeAgentHostController = undefined
+      response.off('close', onClose)
+      finishOperation()
+    }
+  })
+
+  app.get('/api/setup-check', async (_request, response, next) => {
+    try {
+      const report = options.TEST_ONLY?.setupCheck
+        ? await options.TEST_ONLY.setupCheck()
+        : await runSetupCheck({ mode: 'api', env: options.env ?? process.env, port: configuration.port })
+      response.json(report)
+    } catch (error) {
+      next(error)
+    }
+  })
+
+  app.get('/api/bootstrap', (_request, response) => {
+    const data: BootstrapData = {
+      blueprints: store.listBlueprints(),
+      origins: store.blueprintOrigins(),
+      scenario: seedScenario,
+      nativeEvidence: readNativeEvidence(configuration.dataDirectory),
+      capabilities: capabilities(),
+    }
+    response.json(data)
+  })
+
+  app.get('/api/companies', (_,res)=>res.json(store.directory()))
+  app.post('/api/companies', (req,res)=>{
+    try { res.json(store.saveCompany(req.body)) }
+    catch { res.status(409).json({message:'Check the company name and refresh before trying again.'}) }
+  })
+  app.post('/api/companies/adopt', (req,res)=>{
+    try { res.json(store.adoptProcess(req.body)) }
+    catch { res.status(409).json({message:'Check the process and company revisions before trying again.'}) }
+  })
+
+  app.get('/api/process-catalog', (_request, response) => {
+    response.json(store.listProcesses())
+  })
+
+  app.post('/api/process-catalog', (request, response) => {
+    const saved = store.saveProcess(request.body)
+    response.location('/api/process-catalog').status(saved.version === 1 ? 201 : 200).json(saved)
+  })
+
+  app.get('/api/studio-drafts', (_request, response) => {
+    response.json({ available: studioWorker.available, busy: studioWorker.busy })
+  })
+
+  app.post('/api/studio-drafts', (request, response) => {
+    const parsed = studioDraftEnqueueRequestSchema.safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_DRAFT')
+    const job = studioWorker.enqueue(parsed.data)
+    response.location(`/api/studio-drafts/${job.id}`).status(202).json(job)
+  })
+
+  app.get('/api/studio-drafts/:id', (request, response) => {
+    const id = identifierSchema.safeParse(request.params.id)
+    const job = id.success ? store.getStudioDraft(id.data) : undefined
+    if (!job) throw new ApiError('NOT_FOUND')
+    response.json(job)
+  })
+
+  app.post('/api/studio-drafts/:id/verify', (request, response) => {
+    const id = identifierSchema.safeParse(request.params.id)
+    if (!id.success || !request.body || Object.keys(request.body).length) throw new ApiError('INVALID_STUDIO_DRAFT')
+    const job = studioWorker.verifyRetained(id.data)
+    response.location(`/api/studio-drafts/${job.id}`).status(202).json(job)
+  })
+
+  app.post('/api/studio-drafts/:id/reconcile', (request, response) => {
+    const id = identifierSchema.safeParse(request.params.id)
+    const body = studioDraftReconcileRequestSchema.safeParse(request.body)
+    if (!id.success || !body.success) throw new ApiError('INVALID_STUDIO_RECONCILIATION')
+    response.json(store.reconcileStudioDraft(id.data, body.data))
+  })
+
+  app.post('/api/jobs', (request, response) => {
+    if (studioWorker.busy) throw new ApiError('NATIVE_BUSY')
+    const parsed = generationRequestSchema.safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_REQUEST')
+    const job = worker.enqueue(parsed.data)
+    response.location(`/api/jobs/${job.id}`).status(202).json(job)
+  })
+
+  app.get('/api/jobs/:id', (request, response) => {
+    const id = identifierSchema.safeParse(request.params.id)
+    const job = id.success ? store.getJob(id.data) : undefined
+    if (!job) throw new ApiError('NOT_FOUND')
+    response.json(job)
+  })
+
+  app.post('/api/blueprints', (request, response) => {
+    const parsed = blueprintSchema.safeParse(request.body)
+    if (!parsed.success || hasUnsafeNarrative(parsed.data) || !validateBlueprint(parsed.data).valid) throw new ApiError('INVALID_BLUEPRINT')
+    const existing = store.getBlueprint(parsed.data.id)
+    const saved = store.saveEditedBlueprint(parsed.data)
+    response.location(`/api/blueprints/${saved.id}`).status(existing ? 200 : 201).json(saved)
+  })
+
+  app.get('/api/blueprints/:id', (request, response) => {
+    const id = identifierSchema.safeParse(request.params.id)
+    const blueprint = id.success ? store.getBlueprint(id.data) : undefined
+    if (!blueprint) throw new ApiError('NOT_FOUND')
+    response.json(blueprint)
+  })
+
+  app.use((_request, _response, next) => next(new ApiError('NOT_FOUND')))
+  app.use(handleWorkspaceError)
+  const handleError: ErrorRequestHandler = (error: unknown, request, response, _next) => {
+    if (error instanceof StudioDraftPreflightError) {
+      response.status(error.status).json({ error: error.message, code: error.code, preflight: error.preflight })
+      return
+    }
+    if (error instanceof ProcessCatalogError) {
+      response.status(error.status).json({ error: error.message, code: error.code })
+      return
+    }
+    let safe = safeError(error)
+    if (typeof error === 'object' && error !== null && 'type' in error) {
+      if (error.type === 'entity.too.large') {
+        safe = new ApiError(
+          request.route?.path === '/api/catalog'
+            ? 'CATALOG_BODY_TOO_LARGE'
+            : request.route?.path === '/api/documents/extract'
+              ? 'DOCUMENT_BODY_TOO_LARGE'
+              : 'BODY_TOO_LARGE',
+        )
+      }
+      else if (error.type === 'entity.parse.failed' || error.type === 'request.aborted' || error.type === 'request.size.invalid') safe = new ApiError('INVALID_JSON')
+      else if (error.type === 'encoding.unsupported' || error.type === 'charset.unsupported') safe = new ApiError('CONTENT_TYPE_REQUIRED')
+    }
+    if (safe.code === 'QUEUE_FULL') response.setHeader('Retry-After', '5')
+    response.status(safe.status).json({ error: safe.message, code: safe.code })
+  }
+  app.use(handleError)
+
+  let closing: Promise<void> | undefined
+  return {
+    app,
+    configuration,
+    waitForIdle: async () => { await Promise.all([worker.waitForIdle(), studioWorker.waitForIdle(), activeAgentHostOperation]) },
+    close: () => {
+      appClosing = true
+      activeAgentHostController?.abort()
+      closing ??= Promise.all([worker.close(), studioWorker.close(), drainGuide().then(() => studioConnection?.close()), activeAgentHostOperation]).then(() => store.close())
+      return closing
+    },
+  }
+}

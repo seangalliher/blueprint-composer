@@ -1,0 +1,76 @@
+# Process Blueprint Composer for Windows
+
+Public Alpha candidate · Windows x64 · Apache 2.0
+
+Run Setup as your normal Windows user. Setup includes Node.js and uses npm
+to download pinned runtime dependencies. Internet access is needed during
+setup. Leave the Studio connector selected for optional sandbox testing.
+The Microsoft connector is installed separately and subject to its own terms.
+
+Open **Process Blueprint Composer** from Start. With a saved process, the
+blueprint fills the window. Select a step to see its details and follow a branch.
+Press Escape to dismiss the details. Use the title to switch between processes,
+or choose **Portfolio** to browse by business area and filter by company.
+Choose **Open blueprint** to return to the drawing. Swimlanes show one row
+per responsible role. Use Flow for Stages, All steps and List. Choose
+**Process details** for context or **Edit diagram** to make changes.
+Open any process to inspect its blueprint, workflows, agents and outcomes.
+
+Choose **Explore Northwind** or **Help & tours → Start tour**. Follow the
+highlighted controls through Source to pay and Vendor invoice exceptions.
+Try clearing the existing note checkbox to see how a short receipt changes
+the decision. Create a sample workflow or explore another area at any time.
+Northwind exists in memory. Reloading or exiting discards sample edits.
+Use **Exit sample** to return to your local portfolio.
+
+Use **New process** to start from an existing blueprint. Choose **Blueprint
+library → Start with a procedure** to upload a numbered procedure.
+Uploaded procedures become local drafts. Only the reviewed invoice example
+has a guided connected rehearsal. The rehearsal reads Finance, checks for an
+existing test note and stops before sending approval or writing. Activating
+and running the published workflow separately with a bare invoice number can
+send a Teams request and add an approved internal note. Use a sandbox only.
+Connected tests need existing permissions, connections and may use credits.
+
+Keep Composer running until the result confirms deactivation. If interrupted,
+check the named workflow in Studio before repeating any cloud action.
+## Edit a diagram
+
+Select People, Agents, Apps or Workflows to highlight proposed participants.
+Counts show matching steps. App designs appear at their mapped approval.
+Workflow links are versioned separately. Nothing in the diagram runs a workflow.
+
+Choose Edit diagram on a saved process. Drag tasks to another row or type a
+responsible role. Inspect a branch, edit its label, or insert a rule, read or
+agent step using a source that supports it. Save revision creates a local draft
+for all processes sharing that blueprint. For company-specific changes, adopt
+the process for the company first. Northwind edits last only for this visit.
+Library previews are read-only until imported.
+
+## Vendor invoice collection
+
+Open Blueprint library → Community → Vendor invoice exceptions. Try the
+app preview, review the collection and add it to your library. Choose
+My library → Customize & export to change the reviewer, app name, evidence
+source or matching prompt. Apply changes before saving or downloading.
+Import the JSON into another workspace to reuse all seven designs.
+No ERP connection is needed for the preview. This does not deploy an app.
+
+## Desktop Alpha
+
+The Start shortcut opens the installed Tauri window with WebView2. The local
+service uses port 48173. Use a trusted single-user machine. Microsoft sign-in
+opens in the system browser. Return to the app after selecting your account.
+If the window fails to start, the launcher offers a browser fallback.
+Run Composer.exe with /browser to use that fallback directly.
+
+Close Composer before installing updates. Setup preserves the folder
+`%LOCALAPPDATA%\ProcessBlueprintComposer\workspace`. Reopening after an
+interrupted guided cloud change requires checking Studio before retrying.
+Close the browser fallback from its notification area icon. Uninstall from
+Installed Apps. Build Setup using Rust stable, MSVC, Windows SDK, Node 24
+and PowerShell 7.
+
+This is Sean Galliher’s independent open-source project. Microsoft does not
+publish or support this application. Report issues without credentials,
+business data or screenshots containing sensitive information.

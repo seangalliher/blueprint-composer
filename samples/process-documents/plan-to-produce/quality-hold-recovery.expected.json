@@ -1,0 +1,154 @@
+{
+  "id": "pack-quality-hold-recovery",
+  "title": "Quality Hold Recovery",
+  "domain": "Plan to produce",
+  "shape": "narrative-prose",
+  "summary": "Recover customer commitments when a batch is put on quality hold, without releasing product that is not safe and without spending outside the approved budget. The only action this procedure drafts is a transfer of cleared stock.",
+  "templateId": "quality-hold-recovery",
+  "area": {
+    "id": "plan-to-produce",
+    "title": "Plan to produce",
+    "sequenceId": "70.00.000.000"
+  },
+  "documentNumber": "QA-WI-012",
+  "files": [
+    "quality-hold-recovery.md",
+    "quality-hold-recovery.docx"
+  ],
+  "caseInput": "quality-hold-recovery.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "quality-hold-recovery-1",
+      "label": "Record the incident and read the held batch",
+      "role": "Quality Engineer",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "When a batch goes on quality hold, the Quality Engineer records the incident and reads the held batch in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "incident",
+        "held batch"
+      ]
+    },
+    {
+      "id": "quality-hold-recovery-2",
+      "label": "Trace affected commitments and read the supply",
+      "role": "Demand Planner",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Demand Planner then traces the customer commitments that depend on the held batch and reads the open demand and the replacement supply.",
+      "keywords": [
+        "commitments",
+        "demand",
+        "replacement"
+      ]
+    },
+    {
+      "id": "quality-hold-recovery-3",
+      "label": "Confirm the evidence is complete and current",
+      "role": "Quality Engineer",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Before any option is considered, the Quality Engineer confirms whether the evidence is complete and current.",
+      "keywords": [
+        "evidence",
+        "complete",
+        "current"
+      ]
+    },
+    {
+      "id": "quality-hold-recovery-4",
+      "label": "Propose recovery options",
+      "role": "Procurement Buyer",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Procurement Buyer proposes recovery options: wait for the batch, transfer cleared stock from another warehouse, or buy from an approved supplier with an expedite.",
+      "keywords": [
+        "recovery options",
+        "wait",
+        "transfer",
+        "supplier"
+      ]
+    },
+    {
+      "id": "quality-hold-recovery-5",
+      "label": "Apply the eligibility, allocation and budget rules",
+      "role": "Demand Planner",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Demand Planner applies the eligibility, allocation and budget rules and drops any option that breaks one of them.",
+      "keywords": [
+        "eligibility",
+        "allocation",
+        "budget"
+      ]
+    },
+    {
+      "id": "quality-hold-recovery-6",
+      "label": "Explain the service level and economics",
+      "role": "Finance Analyst",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Finance Analyst explains the service level and the cost of each remaining option.",
+      "keywords": [
+        "service level",
+        "cost",
+        "option"
+      ]
+    },
+    {
+      "id": "quality-hold-recovery-7",
+      "label": "Draft the customer recovery brief",
+      "role": "Customer Service Lead",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Customer Service Lead drafts the customer recovery brief that states what will ship and when.",
+      "keywords": [
+        "customer",
+        "recovery brief",
+        "ship"
+      ]
+    },
+    {
+      "id": "quality-hold-recovery-8",
+      "label": "Approve the chosen recovery plan",
+      "role": "Quality Manager",
+      "roleAliases": [
+        "Finance Manager"
+      ],
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "The Quality Manager and the Finance Manager approve the chosen plan before anything is created.",
+      "keywords": [
+        "approve",
+        "chosen plan"
+      ]
+    },
+    {
+      "id": "quality-hold-recovery-9",
+      "label": "Prepare the draft transfer request",
+      "role": "Procurement Buyer",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "When the approved plan is a transfer of cleared stock, the Procurement Buyer prepares a draft transfer request in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "approved plan",
+        "draft",
+        "transfer request"
+      ]
+    },
+    {
+      "id": "quality-hold-recovery-10",
+      "label": "Stop, escalate and change nothing",
+      "role": "Quality Engineer",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "If no allowed plan exists, or the approved plan is a wait or a supplier purchase that this document does not cover, the Quality Engineer stops, escalates to the Quality Director and changes nothing.",
+      "keywords": [
+        "stops",
+        "escalates",
+        "nothing"
+      ]
+    }
+  ]
+}

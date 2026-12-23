@@ -1,0 +1,405 @@
+.pf .diagram-switch {
+  padding: 10px 0;
+  gap: 5px;
+}
+.pf .diagram-switch .pf-actions {
+  gap: 4px;
+}
+.pf .process-diagram .diagram-switch button:not(.modal *) {
+  position: static;
+  font-size: 13px;
+  padding: 7px 10px;
+  min-height: 36px;
+}
+.pf .diagram-switch button[aria-pressed='true']:not(.modal *) {
+  color: var(--pbc-link);
+  background: var(--pbc-accent-soft);
+}
+.pf .process-diagram .canvas-heading {
+  padding-right: 0;
+}
+.lane-board {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  margin-bottom: 12px;
+  background: var(--pbc-drawing);
+  color: var(--pbc-rail-ink);
+  border: 1px solid var(--pbc-rail-active);
+}
+.lane-tools,
+.lane-tools > div,
+.lane-index {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lane-tools,
+.lane-index {
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: var(--pbc-rail);
+}
+.pf .lane-board button:not(.modal *) {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--pbc-rail-ink);
+  padding: 5px 7px;
+  min-height: 30px;
+  gap: 5px;
+  font-size: 12px;
+}
+.pf .lane-board button:not(.modal *):is(:hover, [aria-pressed='true']) {
+  background: var(--pbc-rail-active);
+  border-color: var(--pbc-wire);
+  color: var(--pbc-rail-ink);
+}
+.pf .lane-board button:focus-visible {
+  outline: 2px solid var(--pbc-mint);
+  outline-offset: 1px;
+}
+.pf .lane-board svg:not(.lane-lines) {
+  width: 15px;
+  height: 15px;
+}
+.lane-layers button span {
+  font-weight: 400;
+  color: var(--pbc-wire);
+}
+.lane-board [data-layer='People'] svg,
+.lane-board svg[data-layer='People'] {
+  color: var(--pbc-mark);
+}
+.lane-board [data-layer='Agents'] svg,
+.lane-board svg[data-layer='Agents'] {
+  color: var(--pbc-mint);
+}
+.lane-board [data-layer='Workflows'] svg,
+.lane-board svg[data-layer='Workflows'] {
+  color: var(--pbc-wire);
+}
+.lane-board [data-layer='Apps'] svg,
+.lane-board svg[data-layer='Apps'] {
+  color: var(--pbc-lilac);
+}
+.lane-board .lane-kind span svg[data-layer='Apps'] {
+  color: var(--pbc-lilac);
+}
+.lane-caption {
+  font-size: 12px;
+  padding: 6px 16px;
+  color: var(--pbc-rail-ink);
+  background: var(--pbc-paper);
+}
+.lane-scroll {
+  max-height: clamp(390px, 54vh, 720px);
+  overflow: auto;
+  scrollbar-color: var(--pbc-wire) var(--pbc-rail);
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.lane-paper {
+  position: relative;
+  isolation: isolate;
+  background-image:
+    linear-gradient(var(--pbc-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pbc-line) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.lane-band {
+  border-bottom: 1px solid var(--pbc-line);
+  box-shadow: inset 0 -1px var(--pbc-line);
+}
+.lane-band[data-drop='true'] {
+  background: var(--pbc-rail-active);
+}
+.lane-band > div {
+  position: sticky;
+  left: 0;
+  height: 100%;
+  z-index: 3;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  background: var(--pbc-paper);
+  border-right: 1px solid var(--pbc-wire);
+  border-bottom: 1px solid var(--pbc-line);
+  font-size: 14px;
+  line-height: 1.25;
+}
+.lane-band strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.pf .lane-band small,
+.lane-index span,
+.lane-kind {
+  font:
+    600 11px/1.3 ui-monospace,
+    monospace;
+  letter-spacing: 0.09em;
+  color: var(--pbc-wire);
+  text-transform: uppercase;
+}
+.pf .lane-board .lane-lines {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+}
+.lane-route {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: var(--pbc-rail-ink);
+  background: var(--pbc-drawing);
+  padding: 1px 5px;
+  font-size: 12px;
+  line-height: 16px;
+  max-width: 154px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf .lane-board button.lane-card:not(.modal *) {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 154px;
+  height: 70px;
+  text-align: left;
+  background: var(--pbc-paper);
+  border: 1.5px solid var(--pbc-wire);
+  border-radius: 8px;
+  padding: 6px 10px;
+  gap: 4px;
+  line-height: 16px;
+  font-size: 13px;
+  user-select: none;
+  overflow: hidden;
+}
+.lane-card strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.lane-kind,
+.lane-kind span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.lane-kind span {
+  margin-left: auto;
+}
+.pf .lane-board button.lane-card[data-kind='end'] {
+  border: 3px double var(--pbc-wire);
+}
+.pf .lane-board button.lane-card[data-kind='approval'] {
+  border-color: var(--pbc-mark);
+}
+.pf .lane-board button.lane-card[data-kind='agent'] {
+  border-color: var(--pbc-mint);
+}
+.pf .lane-board button.lane-card[aria-pressed='true'],
+.pf .lane-board button.lane-card:hover {
+  box-shadow:
+    0 0 0 3px var(--pbc-drawing),
+    0 0 0 5px var(--pbc-mint);
+  background: var(--pbc-rail-active);
+}
+.lane-card[data-dim='true']:not(:hover, :focus) {
+  opacity: 0.42;
+}
+.lane-index {
+  padding-block: 4px;
+}
+.lane-index span {
+  font-size: 10px;
+}
+.pf .process-diagram dialog.visual-editor {
+  width: 97vw;
+  height: 96dvh;
+  overflow: auto;
+}
+.draft-space {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 24%);
+  gap: 16px;
+  margin-top: 16px;
+}
+.visual-editor .lane-scroll {
+  max-height: calc(96dvh - 232px);
+}
+.visual-editor .lane-card {
+  cursor: grab;
+}
+.visual-editor .lane-card:active {
+  cursor: grabbing;
+}
+.draft-space fieldset {
+  min-width: 0;
+  max-height: calc(96dvh - 110px);
+  padding: 14px;
+  margin: 0;
+  border: 1px solid var(--pbc-border);
+  border-radius: 12px;
+  overflow: auto;
+  align-content: start;
+}
+.draft-space :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+.draft-space label {
+  min-width: 0;
+}
+.draft-space .lane-board {
+  align-self: start;
+}
+@media (max-width: 800px) {
+  .draft-space {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visual-editor .lane-scroll {
+    max-height: 38vh;
+  }
+  .draft-space fieldset {
+    max-height: none;
+  }
+}
+
+.pf .lane-board button.lane-card[data-kind='decision'] .lane-kind > svg:first-child {
+  color: var(--pbc-mark);
+  stroke-width: 3;
+}
+.pf .lane-board button.lane-card[data-kind='decision'] {
+  border-color: var(--pbc-mark);
+  border-radius: 18px 5px;
+}
+.lane-board .lane-kind > svg {
+  flex-shrink: 0;
+}
+.pf .lane-board button.lane-card[data-kind='trigger'],
+.pf .lane-board button.lane-card[data-kind='end'] {
+  padding-inline: 13px;
+  border-radius: 20px;
+}
+.pf .lane-board .lane-kind svg[aria-label='Apps'] {
+  color: var(--pbc-lilac);
+}
+.pf .lane-board .lane-kind svg[aria-label='People'] {
+  color: var(--pbc-mark);
+}
+.pf .lane-board .lane-kind svg[aria-label='Agents'] {
+  color: var(--pbc-mint);
+}
+.pf .lane-board .lane-kind svg[aria-label='Workflows'] {
+  color: var(--pbc-wire);
+}
+.pf-main > header .company-switch {
+  margin: 2px 0;
+}
+.pf .process-diagram dialog > .pf-between {
+  margin-bottom: 10px;
+}
+.pf .process-diagram dialog:not(.visual-editor) .lane-scroll {
+  max-height: max(320px, calc(94dvh - 230px));
+}
+.pf .lane-board button.lane-card strong {
+  font-weight: 600;
+}
+.lane-board .lane-layers button {
+  white-space: nowrap;
+}
+.lane-card[data-dim='true']:focus-visible {
+  opacity: 1;
+}
+@media (max-width: 700px) {
+  .lane-board .lane-layers button {
+    flex: 1;
+  }
+  .lane-layers {
+    width: 100%;
+  }
+}
+/* Keep task names at reading size as the board reflows. */
+.lane-band > div {
+  padding: 5px 10px;
+  font-size: 15px;
+  line-height: 18px;
+}
+.lane-band strong {
+  -webkit-line-clamp: 3;
+  font-weight: 600;
+}
+.pf .lane-board button.lane-card:not(.modal *) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 2px 6px;
+  gap: 6px;
+  line-height: 16px;
+  font-size: 15px;
+}
+.pf .lane-board button.lane-card strong {
+  font-weight: 550;
+  letter-spacing: -0.015em;
+  -webkit-line-clamp: 3;
+}
+.lane-kind {
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+}
+.lane-kind span {
+  margin: 0;
+  gap: 1px;
+  flex-direction: column;
+}
+.pf .lane-card .lane-kind > svg {
+  display: none;
+}
+.pf .lane-card:is([data-kind='decision'], [data-kind='end'], [data-kind='trigger']) .lane-kind > svg {
+  display: block;
+}
+.lane-scroll {
+  max-height: max(536px, 65vh);
+}
+.lane-caption,
+.pf .lane-tools button:not(.modal *) {
+  font-size: 13px;
+}
+.pf .process-diagram dialog:not(.visual-editor) .lane-scroll {
+  max-height: max(536px, calc(94dvh - 184px));
+}
+.visual-editor .lane-scroll {
+  max-height: max(536px, calc(96dvh - 214px));
+}
+.lane-index span {
+  font-size: 12px;
+}
+.lane-route {
+  font-size: 13px;
+}
+@container (min-width:950px) {
+  .pf .lane-board button.lane-card:not(.modal *) {
+    font-size: 16px;
+    line-height: 17px;
+    padding-inline: 9px;
+  }
+  .lane-band > div {
+    font-size: 16px;
+  }
+}

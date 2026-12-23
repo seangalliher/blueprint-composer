@@ -1,0 +1,116 @@
+import { it, expect } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { BlueprintStore } from './store.js'
+import { getSeedBlueprints } from '../src/domain/seeds.js'
+import { invoiceStarter, libraryPack, creditExport, customizePack } from '../src/domain/library-pack.js'
+import {
+  decodeProcessPack,
+  encodeProcessPack,
+  validateProcessPack,
+  canonicalJson,
+  portableHash,
+} from '../src/domain/process-packs.js'
+import { collectionKey, matchInvoice } from '../src/domain/collections.js'
+
+const seeds = getSeedBlueprints()
+const invoice = seeds.find((b) => b.id === 'invoice-exception-triage')!
+const file = readFileSync('../samples/collections/vendor-invoice-exceptions.blueprint.json', 'utf8')
+it('imports the complete sample, forks it, reopens and adopts it without an ERP', async () => {
+  const path = mkdtempSync(join(tmpdir(), 'collections-'))
+  let s = new BlueprintStore(path, seeds)
+  try {
+    expect(decodeProcessPack(file)).toEqual(await invoiceStarter(invoice))
+    const load = async (content: string, namespace: string) =>
+      (
+        await s.importPack(content, {
+          namespace,
+          localOwner: 'Local finance',
+          idempotencyKey: namespace,
+          requestHash: 'a'.repeat(64),
+        })
+      ).result.pack
+    const first = await load(file, 'starter')
+    s.close()
+    s = new BlueprintStore(path, seeds)
+    const b = s.getBlueprint(first.blueprints[0].id)!
+    const shared = await libraryPack(b, false, s.blueprintOrigins()[b.id])
+    const fork = await customizePack(shared, {
+      title: 'Supplier review',
+      app: 'Receiving desk',
+      source: 'manual',
+      reviewer: 'Controller',
+      prompt: 'Compare receipts by warehouse.',
+    })
+    const output = encodeProcessPack(creditExport(fork, 'Demo', 'Split by warehouse'))
+    expect(output).not.toContain('Local finance')
+    expect(fork.sources[0].contentHash).toBe(await portableHash(canonicalJson(fork.blueprints[0])))
+    const second = await load(output, 'custom')
+    const p = second.processes[0].process
+    const origin = s.blueprintOrigins()[p.blueprintId]
+    expect(origin.credits.map((c) => c.author)).toEqual(['Demo', 'Sean Galliher'])
+    expect(origin.credits[0].parent).toEqual(s.blueprintOrigins()[b.id].hash)
+    const c = origin.collection!
+    expect(c.assets.app.name).toBe('Receiving desk')
+    expect(c.assets.skill.prompt).toContain('warehouse')
+    expect(c.assets.company.source).toBe('manual')
+    expect(second.blueprints[0].nodes.find((n) => n.id === c.assets.app.reviewStep)?.label).toContain(
+      'Controller',
+    )
+    expect(c.cases.map(matchInvoice)).toEqual(c.cases.map((r) => r.expected))
+    expect((await libraryPack(second.blueprints[0], false, origin)).extensions).toEqual(fork.extensions)
+    expect(s.blueprintOrigins()[b.id].collection?.assets.app.name).toBe('Invoice Exception Workbench')
+    const company = s.saveCompany({ name: 'Independent supplier', entity: '', version: 1 })
+    const local = s.adoptProcess({
+      companyId: company.id,
+      companyVersion: 1,
+      processId: p.id,
+      processVersion: p.version,
+      blueprintVersion: 1,
+      owner: 'Accounts',
+      reviewer: 'Controller',
+      metric: 'Minutes',
+      direction: 'reduce',
+      goal: 'Faster',
+      today: 'Manual',
+      changes: 'Compare receipts',
+    })
+    expect(s.blueprintOrigins()[local.blueprintId].collection).toEqual(c)
+    await expect(
+      libraryPack(s.getBlueprint(local.blueprintId)!, false, s.blueprintOrigins()[local.blueprintId]),
+    ).rejects.toThrow()
+    const connected = await customizePack(shared, {
+      title: 'Connected',
+      app: 'Intake',
+      source: 'dynamics365',
+      reviewer: 'Finance',
+      prompt: 'Verify lines.',
+    })
+    expect(
+      (await load(encodeProcessPack(connected), 'connected')).extensions[collectionKey]?.assets.company
+        .source,
+    ).toBe('dynamics365')
+  } finally {
+    s.close()
+    rmSync(path, { recursive: true, force: true })
+  }
+})
+
+it('fails closed on missing designs, cycles, detached approvals, code and secrets', () => {
+  for (const edit of [
+    { app: undefined },
+    { company: { requires: ['workflow'] } },
+    { workflow: { requires: ['agent'] } },
+    { app: { reviewStep: 'invoice-event' } },
+    { app: { script: 'run' } },
+    { skill: { prompt: 'password=example' } },
+  ]) {
+    const p = decodeProcessPack(file)
+    const assets = p.extensions[collectionKey]!.assets
+    const key = Object.keys(edit)[0] as keyof typeof assets
+    const patch = Object.values(edit)[0]
+    Object.assign(assets, { [key]: patch ? { ...assets[key], ...patch } : undefined })
+    expect(() => validateProcessPack(p)).toThrow()
+  }
+})

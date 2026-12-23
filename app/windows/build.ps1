@@ -1,0 +1,65 @@
+# Run from Windows with Node 24 and the .NET Framework 4.8 compiler.
+param([switch]$SkipBuild)
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path $PSScriptRoot)
+if (!$SkipBuild) {
+  npm run build
+  if ($LASTEXITCODE) {throw 'Build failed'}
+}
+cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+if ($LASTEXITCODE) {throw 'Desktop build failed'}
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+Add-Type -AssemblyName System.Drawing
+$out = [IO.Path]::GetFullPath((Join-Path (Get-Location) 'build'))
+$stage = Join-Path $out ('stage-' + [guid]::NewGuid().ToString('N'))
+$pkg = Join-Path $stage 'release'
+New-Item -ItemType Directory -Path "$pkg/app","$pkg/tools/studio-bridge","$pkg/samples/process-documents/source-to-pay" -Force | Out-Null
+$runtime = Join-Path $env:TEMP 'pbc-node24.zip'
+$expected = '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc'
+if (!(Test-Path $runtime) -or (Get-FileHash $runtime).Hash -ne $expected) {
+  Invoke-WebRequest 'https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip' -OutFile $runtime -UseBasicParsing
+}
+if ((Get-FileHash $runtime).Hash -ne $expected) {throw 'Runtime checksum mismatch'}
+[IO.Compression.ZipFile]::ExtractToDirectory($runtime,$stage)
+Move-Item -LiteralPath "$stage/node-v24.24.0-win-x64" -Destination "$pkg/runtime"
+Copy-Item -LiteralPath src-tauri/target/release/composer-desktop.exe -Destination $pkg
+Copy-Item -LiteralPath dist,dist-server -Destination "$pkg/app" -Recurse
+Copy-Item -LiteralPath package.json,package-lock.json -Destination "$pkg/app"
+Copy-Item -LiteralPath ../tools/studio-bridge/package.json,../tools/studio-bridge/package-lock.json -Destination "$pkg/tools/studio-bridge"
+Copy-Item -LiteralPath ../samples/process-documents/source-to-pay/invoice-exception-triage.md -Destination "$pkg/samples/process-documents/source-to-pay"
+Copy-Item -LiteralPath ../LICENSE,../NOTICE,windows/README.md -Destination $pkg
+$notices = Join-Path $pkg 'THIRD-PARTY-NOTICES.txt'
+'Runtime notices are also included under runtime. Dependency licenses remain with the installed modules.' | Set-Content $notices
+$locks=(Get-Content package-lock.json -Raw | ConvertFrom-Json -AsHashtable).packages
+foreach($package in $locks.GetEnumerator()) {
+  if (!$package.Key -or $package.Value.dev) {continue}
+  ($package.Key + ' ' + $package.Value.version + ' ' + $package.Value.license) | Add-Content $notices
+  Get-ChildItem -LiteralPath $package.Key -File | Where-Object Name -Match '^(license|notice|copyright)(\..*)?$' | ForEach-Object {Get-Content -LiteralPath $_.FullName -Raw | Add-Content $notices}
+}
+$icon = Join-Path $stage 'icon.ico'
+$bmp=New-Object Drawing.Bitmap(64,64)
+$g=[Drawing.Graphics]::FromImage($bmp)
+$g.SmoothingMode='AntiAlias'
+$g.Clear([Drawing.Color]::FromArgb(37,69,155))
+$pen=New-Object Drawing.Pen([Drawing.Color]::White,4)
+$g.DrawLines($pen,[Drawing.Point[]]@([Drawing.Point]::new(16,16),[Drawing.Point]::new(32,16),[Drawing.Point]::new(32,48),[Drawing.Point]::new(48,48)))
+$g.FillEllipse([Drawing.Brushes]::White,9,9,14,14)
+$g.FillEllipse([Drawing.Brushes]::Aqua,40,40,16,16)
+$g.DrawLine($pen,32,30,48,30)
+$g.FillEllipse([Drawing.Brushes]::White,42,24,12,12)
+$stream=[IO.File]::Create($icon)
+[Drawing.Icon]::FromHandle($bmp.GetHicon()).Save($stream)
+$stream.Dispose()
+$g.Dispose()
+$bmp.Dispose()
+$compiler="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+$flags=@('/nologo','/platform:x64','/target:winexe','/optimize+','/codepage:65001','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',"/win32icon:$icon")
+& $compiler @flags "/out:$pkg\Composer.exe" "$PSScriptRoot\Composer.cs"
+if ($LASTEXITCODE) {throw 'Launcher failed'}
+[IO.Compression.ZipFile]::CreateFromDirectory($pkg,"$stage\payload.zip",[IO.Compression.CompressionLevel]::Fastest,$false)
+$name='ProcessBlueprintComposer-0.1.0-alpha.11-win-x64.exe'
+& $compiler @flags /define:SETUP "/resource:$stage\payload.zip,payload" "/out:$out\$name" "$PSScriptRoot\Composer.cs"
+if ($LASTEXITCODE) {throw 'Setup failed'}
+((Get-FileHash "$out\$name").Hash.ToLowerInvariant() + '  '+$name) | Set-Content -Encoding Ascii "$out/SHA256SUMS.txt"
+if ((Split-Path $stage -Parent) -eq $out -and (Split-Path $stage -Leaf) -match '^stage-[a-f0-9]{32}$') {Remove-Item -LiteralPath $stage -Recurse -Force}
+Get-Content "$out/SHA256SUMS.txt"

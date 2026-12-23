@@ -1,0 +1,219 @@
+using System;
+using System.IO;
+using System.Drawing;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Reflection;
+using System.Windows.Forms;
+using Microsoft.Win32;
+using System.IO.Compression;
+
+[assembly: AssemblyTitle("Process Blueprint Composer")]
+[assembly: AssemblyProduct("Process Blueprint Composer")]
+[assembly: AssemblyCompany("Sean Galliher")]
+[assembly: AssemblyVersion("0.1.0.5")]
+
+class Composer {
+    const string Title = "Process Blueprint Composer";
+    const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer";
+    const string Url = "http://127.0.0.1:48173/?view=portfolio";
+    static string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProcessBlueprintComposer");
+    static string Current = Path.Combine(Root, "current");
+    static string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Title+".lnk");
+    static string Work = Path.Combine(Root, "workspace");
+    static string Exe = Path.Combine(Current, "Composer.exe");
+
+    static ProcessStartInfo Node(string folder, string args, string cwd) {
+        var info = new ProcessStartInfo(Path.Combine(folder, "runtime", "node.exe"), args);
+        info.WorkingDirectory = cwd;
+        info.UseShellExecute = false;
+        info.CreateNoWindow = true;
+        foreach (var k in new System.Collections.ArrayList(info.EnvironmentVariables.Keys)) {
+            string key = k.ToString().ToUpperInvariant();
+            if (key.StartsWith("PBC_") || key.StartsWith("COPILOT_") || key.StartsWith("NODE_") ||
+                key.StartsWith("NPM_") || key.Contains("TOKEN") || key.Contains("SECRET")) info.EnvironmentVariables.Remove(k.ToString());
+        }
+        info.EnvironmentVariables["PATH"] = Path.Combine(folder, "runtime")+";"+Environment.SystemDirectory;
+        return info;
+    }
+    static int Desktop(bool smoke) {
+        var info = new ProcessStartInfo(Path.Combine(Current,"composer-desktop.exe"), smoke ? "--smoke" : "");
+        info.UseShellExecute=false;
+        info.WorkingDirectory=Current;
+        info.CreateNoWindow=true;
+        try {
+            using (var desktop = Process.Start(info)) {
+                desktop.WaitForExit();
+                if (smoke || desktop.ExitCode == 0) return desktop.ExitCode;
+            }
+        } catch (System.ComponentModel.Win32Exception) { if(smoke) throw; }
+        if (MessageBox.Show("Composer could not open. Check Microsoft Edge WebView2 and port 48173. Open the same workspace in your browser?", Title, MessageBoxButtons.YesNo) == DialogResult.Yes) Launch();
+        return 1;
+    }
+    static void Launch() {
+        var info = Node(Current, "dist-server/index.js", Path.Combine(Current,"app"));
+        info.EnvironmentVariables["PBC_DATA_DIR"] = Work;
+        info.EnvironmentVariables["PBC_DESKTOP"] = "1";
+        info.EnvironmentVariables["PBC_DEV_ORIGINS"] = "";
+        info.EnvironmentVariables["PBC_GUIDED_SANDBOX"] = "1";
+        info.EnvironmentVariables["PORT"] = "48173";
+        info.RedirectStandardInput = true;
+        info.RedirectStandardOutput = true;
+        using (var server = Process.Start(info))
+        using (var tray = new NotifyIcon()) {
+            var ready = server.StandardOutput.ReadLineAsync();
+            if (!ready.Wait(30000) || ready.Result == null || !ready.Result.Contains("listening on http://127.0.0.1:48173")) {
+                server.StandardInput.Close();
+                throw new Exception("Could not start the local workspace. Check port 48173 and whether your workspace is already open.");
+            }
+            server.StandardOutput.ReadToEndAsync();
+            tray.Icon = Icon.ExtractAssociatedIcon(Exe);
+            tray.Text = Title;
+            tray.ContextMenuStrip = new ContextMenuStrip();
+            tray.ContextMenuStrip.Items.Add("Open workspace",null,delegate { Process.Start(Url); });
+            tray.ContextMenuStrip.Items.Add("Check for updates",null,delegate { Process.Start("https://github.com/seangalliher/blueprint-composer/releases/latest"); });
+            tray.ContextMenuStrip.Items.Add("Quit Composer",null,delegate { Application.Exit(); });
+            tray.DoubleClick += delegate { Process.Start(Url); };
+            tray.Visible = true;
+            var timer = new System.Windows.Forms.Timer {Interval=1500};
+            timer.Tick += delegate { if (server.HasExited) Application.Exit(); };
+            timer.Start();
+            try { Process.Start(Url); Application.Run(); }
+            finally {
+                tray.Visible = false;
+                if (!server.HasExited) { server.StandardInput.Close(); server.WaitForExit(15000); }
+            }
+        }
+    }
+    static void Remove() {
+        if (!File.Exists(Path.Combine(Current, "composer.install"))) return;
+        if (MessageBox.Show("Remove Composer? Your processes will stay in "+Work, Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        File.Delete(Shortcut);
+        Directory.Delete(Current, true);
+        Registry.CurrentUser.DeleteSubKeyTree(Key, false);
+    }
+#if SETUP
+    static void Dependencies(string folder, string cwd) {
+        var info = Node(folder, "\""+Path.Combine(folder, @"runtime\node_modules\npm\bin\npm-cli.js")+"\" ci --omit=dev --ignore-scripts --no-audit --no-fund --fetch-retries=1 --registry=https://registry.npmjs.org/", cwd);
+        info.EnvironmentVariables["NPM_CONFIG_USERCONFIG"] = Path.Combine(folder, "empty.npmrc");
+        info.EnvironmentVariables["NPM_CONFIG_CACHE"] = Path.Combine(folder, "cache");
+        info.RedirectStandardError = true;
+        using(var npm = Process.Start(info)) {
+            var errors = npm.StandardError.ReadToEnd();
+            npm.WaitForExit();
+            if (npm.ExitCode != 0) {
+                var code = System.Text.RegularExpressions.Regex.Match(errors, @"npm (?:error|ERR!) code [A-Z0-9_]+").Value;
+                throw new Exception("Download failed. "+code+" Check access to registry.npmjs.org and run Setup again.");
+            }
+        }
+    }
+    static void Install(bool bridge, Action<string> update) {
+        Directory.CreateDirectory(Root);
+        // npm's content-addressed cache includes a 124-character leaf. Keep the
+        // temporary root short enough for .NET Framework even on longer profiles.
+        var stage = Path.Combine(Path.GetDirectoryName(Root),"pbc-"+Guid.NewGuid().ToString("N").Substring(0,16));
+        if (Directory.Exists(stage)) throw new Exception("Temporary setup directory already exists.");
+        var old = stage+"-previous";
+        try {
+            update("Unpacking Composer and its private Node runtime…");
+            using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("payload"))
+            using(var archive=new ZipArchive(stream,ZipArchiveMode.Read)) archive.ExtractToDirectory(stage);
+            update("Downloading verified dependencies from npm…");
+            Dependencies(stage,Path.Combine(stage,"app"));
+            if(bridge) {
+                update("Installing the Microsoft Studio connector from npm…");
+                Dependencies(stage,Path.Combine(stage,@"tools\studio-bridge"));
+            }
+            Directory.Delete(Path.Combine(stage,"cache"),true);
+            File.WriteAllText(Path.Combine(stage,"composer.install"),"0.1.0-alpha.11");
+            update("Creating your Start menu shortcut…");
+            if (Directory.Exists(Current)) {
+                if (!File.Exists(Path.Combine(Current,"composer.install"))) throw new Exception("The install folder contains an unrecognized application.");
+                Directory.Move(Current,old);
+            }
+            try {
+                Directory.Move(stage,Current);
+                File.Copy(Exe,Path.Combine(Root,"Remove.exe"),true);
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+                dynamic shortcut = shell.CreateShortcut(Shortcut);
+                shortcut.TargetPath = Exe;
+                shortcut.WorkingDirectory = Current;
+                shortcut.Save();
+                using (var key = Registry.CurrentUser.CreateSubKey(Key)) {
+                    key.SetValue("DisplayName", Title+" Alpha");
+                    key.SetValue("DisplayVersion","0.1.0-alpha.11");
+                    key.SetValue("Publisher","Sean Galliher");
+                    key.SetValue("DisplayIcon",Exe);
+                    key.SetValue("UninstallString","\""+Path.Combine(Root,"Remove.exe")+"\" /remove");
+                }
+            } catch {
+                if(Directory.Exists(Current)) Directory.Move(Current,stage);
+                if(Directory.Exists(old)) Directory.Move(old,Current);
+                throw;
+            }
+            if(Directory.Exists(old)) Directory.Delete(old,true);
+        } finally {
+            if(Directory.Exists(stage)) Directory.Delete(stage,true);
+        }
+    }
+    static bool Setup() {
+        bool launch=false, open=false;
+        var form=new Form {Text=Title+" Setup",ClientSize=new Size(540,330),Font=new Font("Segoe UI",10),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,AutoScaleMode=AutoScaleMode.Dpi};
+        form.Controls.Add(new Label {Text="Process Blueprint Composer",Bounds=new Rectangle(26,22,490,46),Font=new Font("Segoe UI",21,FontStyle.Bold)});
+        var message=new Label {Text="Windows Alpha  /  Install for your account\r\n\r\nCreate Copilot Studio workflows for Dynamics 365 Finance and Supply Chain Management or import your own procedure. Setup downloads dependencies from npm. Your workspace stays on this PC.",Bounds=new Rectangle(30,78,476,112)};
+        var bridge=new CheckBox {Text="Include Copilot Studio for sandbox testing",Bounds=new Rectangle(30,190,475,30),Checked=true};
+        var note=new Label {Text="Downloads Microsoft’s connector separately from npm.",Bounds=new Rectangle(30,222,475,26)};
+        var bar=new ProgressBar {Bounds=new Rectangle(30,190,475,10),Style=ProgressBarStyle.Marquee,Visible=false};
+        var button=new Button {Text="Install",Bounds=new Rectangle(320,263,185,42)};
+        form.Controls.AddRange(new Control[]{message,bridge,note,bar,button});
+        form.FormClosing+=delegate(object o, FormClosingEventArgs e){if (!button.Enabled) e.Cancel=true;};
+        button.Click+=async delegate {
+            if (launch) {open=true; form.Close(); return;}
+            bool useStudio=bridge.Checked;
+            button.Enabled=false; bridge.Visible=note.Visible=false; bar.Visible=true;
+            try {
+                await Task.Run(()=>Install(useStudio,t=>form.Invoke(new Action(()=>message.Text=t))));
+                launch=true;
+                message.Text="You're ready to start.\r\n\r\nOpen Composer from the Start menu. Explore the Dynamics 365 catalog or take the interactive Northwind tour.";
+                button.Text="Open Composer";
+            } catch(Exception ex) {message.Text=ex.Message;bridge.Visible=note.Visible=true;button.Text="Try again";}
+            finally {bar.Visible=false;button.Enabled=true;}
+        };
+        form.ShowDialog();
+        return open;
+    }
+#endif
+    [STAThread] static int Main(string[] args) {
+        Application.EnableVisualStyles();
+        bool owns;
+        try {
+            using(var mutex=new Mutex(true,@"Local\ProcessBlueprintComposerAlpha",out owns)) {
+                if(!owns) {
+#if SETUP
+                    throw new Exception("Close Composer before installing.");
+#else
+                    if (args.Length==0) MessageBox.Show("Composer is already open. Switch to its window or check the notification area.", Title);
+                    else throw new Exception("Close Composer first.");
+                    return 0;
+#endif
+                }
+#if SETUP
+                if (args.Length==1 && args[0]=="/quiet") { Install(true,Console.WriteLine); return 0; }
+                if (!Setup()) return 0;
+                mutex.ReleaseMutex();
+                Process.Start(Exe);
+#else
+                if (args.Length==1 && args[0]=="/remove") Remove();
+                else if(args.Length==1 && args[0]=="/browser") Launch();
+                else return Desktop(args.Length==1 && args[0]=="--smoke");
+#endif
+            }
+            return 0;
+        } catch (Exception ex) {
+            if(args.Length==1 && args[0]=="/quiet") Console.Error.WriteLine(ex.Message);
+            else MessageBox.Show(ex.Message,Title);
+            return 1;
+        }
+    }
+}

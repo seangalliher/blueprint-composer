@@ -1,0 +1,3 @@
+{
+  "caseDetails": "Vendor invoice INV-48213 from Northwind Traders for USD 18,420.00 is on exception in Dynamics 365 Finance. Purchase order PO-001284 lists 40 units at USD 450.00, a total of USD 18,000.00. The product receipt shows 40 units received on 2026-03-02. The invoice bills USD 460.50 per unit, a 2.3 percent price variance against a 1 percent tolerance. No posted invoice has the same number or amount."
+}

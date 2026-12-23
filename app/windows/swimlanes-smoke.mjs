@@ -1,0 +1,141 @@
+// Run after npm run build. Uses a disposable workspace.
+import { chromium, expect } from '@playwright/test'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
+// Pass --installed to exercise the shipped runtime, API and UI without touching user data.
+const installed = process.argv.includes('--installed')
+const root = installed ? join(process.env.LOCALAPPDATA, 'ProcessBlueprintComposer', 'current') : ''
+const runtime = installed ? join(root, 'runtime', 'node.exe') : process.execPath
+const launch = (workspace) =>
+  spawn(runtime, ['dist-server/index.js'], {
+    cwd: installed ? join(root, 'app') : process.cwd(),
+    env: {
+      SYSTEMROOT: process.env.SYSTEMROOT,
+      USERPROFILE: process.env.USERPROFILE,
+      LOCALAPPDATA: process.env.LOCALAPPDATA,
+      PORT: '48978',
+      PBC_DESKTOP: '1',
+      PBC_DATA_DIR: join(dir, workspace),
+      PBC_DEV_ORIGINS: '',
+    },
+  })
+let app
+async function start(workspace) {
+  app = launch(workspace)
+  app.stderr.pipe(process.stderr)
+  await Promise.race([
+    once(app.stdout, 'data'),
+    once(app, 'exit').then(() => {
+      throw Error('Startup failed')
+    }),
+  ])
+}
+let browser
+try {
+  await start('source')
+  browser = await chromium.launch({ channel: 'msedge' })
+  const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
+  page.setDefaultTimeout(4000)
+  page.on('pageerror', (e) => console.error(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) console.error(r.status(), r.url())
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await page.goto('http://127.0.0.1:48978/?view=portfolio')
+  const field = (name) => page.getByLabel(name, { exact: true })
+  const library = () => button('Blueprint library').click()
+  const add = async () => {
+    await field('Local owner role').fill('Finance')
+    await page.getByRole('checkbox').check()
+    await button('Add to my library').click()
+    await expect(page.locator('.drawing-room .lane-board')).toBeVisible()
+  }
+  await library()
+  await button('Community').click()
+  await page.getByRole('button', { name: /Complete collection/ }).click()
+  const cases = page.getByRole('combobox', { name: /Try a case/ })
+  await expect(page.getByText(/Quantities differ/)).toBeVisible()
+  await button('Return for investigation').click()
+  await expect(page.getByText(/Returned to the investigator/)).toBeVisible()
+  await cases.selectOption('2')
+  await expect(page.getByText(/Quantities differ/)).toBeVisible()
+  await cases.selectOption('1')
+  await expect(page.getByText(/Quantities match/)).toBeVisible()
+  await button('Keep draft').click()
+  await expect(page.getByText(/Simulation only/)).toBeVisible()
+  await add()
+  await button('Edit diagram').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.getByRole('button', { name: 'Fit swimlanes' }).click()
+
+  const card = dlg.locator('.lane-card').first()
+  const target = dlg.locator('.lane-band').nth(1).locator('div')
+  const a = await card.boundingBox(),
+    t = await target.boundingBox()
+  await page.mouse.move(a.x + 30, a.y + 12)
+  await page.mouse.down()
+  await page.mouse.move(t.x + t.width + 35, t.y + 20, { steps: 12 })
+  await page.mouse.up()
+  await expect(dlg.getByLabel('Responsible role')).toHaveValue('Read-only systems')
+  await button('Undo edit').click()
+  for (const layer of ['People', 'Agents', 'Workflows', 'Apps']) {
+    await dlg.locator('.lane-layers button[data-layer=' + layer + ']').click()
+    await expect(dlg.locator('.lane-card[data-dim=true]').first()).toBeVisible()
+  }
+  await expect(dlg.getByLabel('Step name')).toHaveValue(/AP owner/)
+  await dlg.getByLabel('Step name').fill('Finance reviews the proposal')
+  await button('Undo edit').click()
+  await expect(dlg.getByLabel('Step name')).toHaveValue(/AP owner/)
+  await button('Redo edit').click()
+  await dlg.getByLabel('Responsible role').fill('Finance reviewer')
+  const branch = dlg.getByRole('textbox', { name: /Route to Proposed AP resolution/ })
+  await branch.fill('')
+  await button('Save revision').click()
+  await expect(dlg.getByRole('alert')).toContainText('distinct, labeled outcome branches')
+  await branch.fill('Approved')
+  await button('Insert step').click()
+  await dlg.getByLabel('New task').fill('Verify review record')
+  await dlg.getByLabel('Task instructions').fill('Check the review reference.')
+  await dlg.locator('select[name=source]').selectOption({ index: 1 })
+  await button('Add to diagram').click()
+  await expect(dlg.getByLabel('Step name')).toHaveValue('Verify review record')
+  await expect(dlg.locator('.lane-card')).toHaveCount(11)
+  await button('Save revision').click()
+  await expect(dlg).toHaveCount(0)
+  await button('Portfolio').click()
+  await page.reload()
+  await expect(page.locator('.lane-card').getByText('Finance reviews the proposal')).toBeVisible()
+  await expect(page.locator('.lane-card')).toHaveCount(11)
+  await expect(page.locator('.lane-band').getByText('Finance reviewer')).toBeVisible()
+  await button('Edit diagram').click()
+  await dlg.getByLabel('Step name').fill('Discard this change')
+  page.once('dialog', (d) => d.accept())
+  await button('Close editor').click()
+  await expect(dlg).toHaveCount(0)
+  await expect(page.getByText('Discard this change')).toHaveCount(0)
+  await expect(page.locator('.diagram-detail')).toHaveCount(0)
+  await page.locator('.lane-card').first().click()
+  await button('Close step details').click()
+  await expect(page.locator('.lane-scroll')).toHaveJSProperty('clientWidth', await page.evaluate(()=>innerWidth))
+  await button('Portfolio').click()
+  await button('Open blueprint').click()
+  await button('Flow').click()
+  await button('Diagram view').click()
+  await expect(page.locator('.react-flow__node')).toHaveCount(11)
+  await button('Swimlanes').click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.lane-board')).toBeVisible()
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+  console.log('Saved swimlanes passed')
+} finally {
+  await browser?.close()
+  if (app.exitCode === null) {
+    app.stdin.end()
+    await once(app, 'exit')
+  }
+  rmSync(dir, { recursive: true, force: true })
+}

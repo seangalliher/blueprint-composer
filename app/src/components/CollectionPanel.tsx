@@ -1,0 +1,167 @@
+import { useState } from 'react'
+import { matchInvoice, type Collection } from '../domain/collections'
+import type { customizePack } from '../domain/library-pack'
+
+const labels = {
+  company: 'Company',
+  process: 'Process',
+  workflow: 'Workflow',
+  app: 'App',
+  agent: 'Agent',
+  skill: 'Skill',
+  businessSkill: 'Business skill',
+}
+
+export function CollectionPanel({
+  collection: c,
+  reviewer,
+  metric,
+  apply,
+  dirty,
+  busy,
+}: {
+  collection: Collection
+  reviewer?: string
+  metric?: string
+  apply?: (edits: Parameters<typeof customizePack>[1]) => void
+  dirty?: () => void
+  busy?: boolean
+}) {
+  const [index, select] = useState(0)
+  const [decision, decide] = useState('')
+  const row = c.cases[index] ?? c.cases[0]
+  const { company, app, workflow, skill, agent, businessSkill, process } = c.assets
+  const notes = {
+    company: company.inputs.join(' · '),
+    workflow: workflow.target + ' · ' + workflow.policy,
+    process: (metric ?? process.metric) + ' · ' + process.objective,
+    app: app.target + ' design',
+    agent: agent.instructions,
+    skill: skill.prompt,
+    businessSkill: businessSkill.procedure,
+  }
+  return (
+    <section className="pf-form">
+      <h3>
+        {c.name} · Collection v{c.revision}
+      </h3>
+      <p>
+        Seven linked designs ·{' '}
+        {company.source === 'manual'
+          ? 'Manual evidence · no ERP required'
+          : 'Dynamics 365 Finance · connection required for live data'}
+      </p>
+      {apply && (
+        <form
+          className="pf-form"
+          onChange={dirty}
+          onSubmit={(e) => {
+            e.preventDefault()
+            const data = new FormData(e.currentTarget)
+            const field = (key: string) => String(data.get(key))
+            apply({
+              title: field('title'),
+              app: field('app'),
+              reviewer: field('reviewer'),
+              source: field('source') === 'manual' ? 'manual' : 'dynamics365',
+              prompt: field('prompt'),
+            })
+          }}
+        >
+          <div className="company-fields">
+            <label>
+              Collection name
+              <input name="title" required maxLength={100} defaultValue={c.name} />
+            </label>
+            <label>
+              App title
+              <input name="app" required maxLength={100} defaultValue={app.name} />
+            </label>
+            <label>
+              Reviewer role
+              <input name="reviewer" required maxLength={80} defaultValue={workflow.reviewer} />
+            </label>
+            <label>
+              Evidence source
+              <select name="source" defaultValue={company.source}>
+                <option value="manual">Manual records</option>
+                <option value="dynamics365">Dynamics 365 Finance</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            Matching skill prompt
+            <textarea name="prompt" rows={3} required maxLength={1200} defaultValue={skill.prompt} />
+          </label>
+          <button disabled={busy}>Apply to preview</button>
+        </form>
+      )}
+      <div className="company-fields">
+        <div>
+          {(Object.keys(labels) as Array<keyof typeof labels>).map((k) => {
+            const a = c.assets[k]
+            return (
+              <details className="pf-step" key={k}>
+                <summary>
+                  {labels[k]} · {a.name}
+                </summary>
+                <p>{a.purpose}</p>
+                <p>{notes[k]}</p>
+                {a.requires.length > 0 && (
+                  <small>Uses {a.requires.map((r) => c.assets[r].name).join(' · ')}</small>
+                )}
+              </details>
+            )
+          })}
+        </div>
+        <article className="pf-form">
+          <small>App preview · synthetic quantities only</small>
+          <h3>{app.name}</h3>
+          <label>
+            Try a case
+            <select
+              value={index}
+              onChange={(e) => {
+                select(Number(e.target.value))
+                decide('')
+              }}
+            >
+              {c.cases.map((r, i) => (
+                <option key={i} value={i}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="pf-tools">
+            {app.fields.map((k) => (
+              <span key={k}>
+                <strong>{row[k]}</strong> {k}
+              </span>
+            ))}
+          </div>
+          <p>
+            {matchInvoice(row) === 'match'
+              ? 'Quantities match. Check pricing and duplicates separately.'
+              : 'Quantities differ. Investigate before proceeding.'}
+          </p>
+          <small>Reviewer · {reviewer ?? workflow.reviewer}</small>
+          <div className="pf-tools">
+            {app.actions.map((a) => (
+              <button type="button" key={a} onClick={() => decide(a)}>
+                {a}
+              </button>
+            ))}
+          </div>
+          <p role="status">
+            {decision === 'Keep draft'
+              ? 'Simulation only · Draft retained for review. No payment authorized.'
+              : decision
+                ? 'Simulation only · Returned to the investigator for more evidence.'
+                : 'No invoice or approval will be changed.'}
+          </p>
+        </article>
+      </div>
+    </section>
+  )
+}

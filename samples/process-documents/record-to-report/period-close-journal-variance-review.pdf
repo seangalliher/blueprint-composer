@@ -1,0 +1,101 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 3132 >>
+stream
+BT /F2 16 Tf 56.00 724.00 Td (GL-SOP-021 Month-End Reconciliation and Journal Review) Tj ET
+BT /F1 10.5 Tf 56.00 698.60 Td (Document GL-SOP-021 | Owner Corporate Controller | Version 5.2 | Effective 2026-01-02) Tj ET
+BT /F2 13 Tf 56.00 667.60 Td (Purpose) Tj ET
+BT /F1 10.5 Tf 56.00 646.40 Td (Reconcile the subledgers to the general ledger and review manual journals during the) Tj ET
+BT /F1 10.5 Tf 56.00 632.40 Td (month-end close so that the books close on time with supported balances.) Tj ET
+BT /F2 13 Tf 56.00 601.40 Td (Scope) Tj ET
+BT /F1 10.5 Tf 56.00 580.20 Td (Applies to every legal entity in the consolidation during the monthly close. Year-end) Tj ET
+BT /F1 10.5 Tf 56.00 566.20 Td (procedures are covered by GL-SOP-030.) Tj ET
+BT /F2 13 Tf 56.00 535.20 Td (Roles) Tj ET
+BT /F2 9.5 Tf 56.00 514.00 Td (Role) Tj ET
+BT /F2 9.5 Tf 306.00 514.00 Td (Responsibility) Tj ET
+BT /F1 9.5 Tf 56.00 497.00 Td (GL Accountant) Tj ET
+BT /F1 9.5 Tf 306.00 497.00 Td (Prepares the reconciliations and the journals.) Tj ET
+BT /F1 9.5 Tf 56.00 480.00 Td (Accounting Supervisor) Tj ET
+BT /F1 9.5 Tf 306.00 480.00 Td (Reviews the reconciliation schedule.) Tj ET
+BT /F1 9.5 Tf 56.00 463.00 Td (Financial Reporting Analyst) Tj ET
+BT /F1 9.5 Tf 306.00 463.00 Td (Explains movements between periods.) Tj ET
+BT /F1 9.5 Tf 56.00 446.00 Td (Corporate Controller) Tj ET
+BT /F1 9.5 Tf 306.00 446.00 Td (Approves the close journal packet.) Tj ET
+BT /F2 13 Tf 56.00 413.00 Td (Procedure) Tj ET
+BT /F1 10.5 Tf 56.00 391.80 Td (1. GL Accountant opens the period-close reconciliation task for the legal entity in) Tj ET
+BT /F1 10.5 Tf 82.00 377.80 Td (Dynamics 365 Finance.) Tj ET
+BT /F1 10.5 Tf 56.00 361.80 Td (2. GL Accountant reads the trial balance, the subledger balances and the accrual) Tj ET
+BT /F1 10.5 Tf 82.00 347.80 Td (proposals for the period.) Tj ET
+BT /F1 10.5 Tf 56.00 331.80 Td (3. GL Accountant checks that each account balances, that the variance is within the) Tj ET
+BT /F1 10.5 Tf 82.00 317.80 Td (threshold and that no journal breaks segregation of duties.) Tj ET
+BT /F1 10.5 Tf 56.00 301.80 Td (4. Decision: Confirm whether the reconciliation schedule is complete for every account in) Tj ET
+BT /F1 10.5 Tf 82.00 287.80 Td (scope.) Tj ET
+BT /F1 10.5 Tf 56.00 271.80 Td (5. Financial Reporting Analyst explains the period-over-period variances above the review) Tj ET
+BT /F1 10.5 Tf 82.00 257.80 Td (threshold.) Tj ET
+BT /F1 10.5 Tf 56.00 241.80 Td (6. Accounting Supervisor reviews the reconciliation schedule and signs off each) Tj ET
+BT /F1 10.5 Tf 82.00 227.80 Td (reconciled account.) Tj ET
+BT /F1 10.5 Tf 56.00 211.80 Td (7. Corporate Controller approves the close journal packet before any entry is posted.) Tj ET
+BT /F1 10.5 Tf 56.00 195.80 Td (8. GL Accountant prepares the general journal draft in Dynamics 365 Finance for the) Tj ET
+BT /F1 10.5 Tf 82.00 181.80 Td (approved entries.) Tj ET
+BT /F1 10.5 Tf 56.00 165.80 Td (9. GL Accountant holds the close task and opens an investigation when a balance cannot be) Tj ET
+BT /F1 10.5 Tf 82.00 151.80 Td (supported.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 1032 >>
+stream
+BT /F2 13 Tf 56.00 718.00 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 696.80 Td (No accountant posts a journal that they prepared and approved. Journals above USD) Tj ET
+BT /F1 10.5 Tf 56.00 682.80 Td (100,000.00 need a second reviewer.) Tj ET
+BT /F2 13 Tf 56.00 651.80 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 630.60 Td (Late intercompany balances are accrued and cleared in the next period. A missing subledger) Tj ET
+BT /F1 10.5 Tf 56.00 616.60 Td (feed postpones the close for that legal entity only.) Tj ET
+BT /F2 13 Tf 56.00 585.60 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 564.40 Td (- the signed reconciliation schedule) Tj ET
+BT /F1 10.5 Tf 56.00 548.40 Td (- the approved journal packet) Tj ET
+BT /F1 10.5 Tf 56.00 532.40 Td (- the variance explanations) Tj ET
+BT /F1 10.5 Tf 56.00 516.40 Td (- the investigation log) Tj ET
+BT /F2 13 Tf 56.00 485.40 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 464.20 Td (GL-SOP-030 Year-End Close. GL-POL-002 Journal Entry Policy.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000003599 00000 n 
+0000003745 00000 n 
+0000004829 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+4975
+%%EOF

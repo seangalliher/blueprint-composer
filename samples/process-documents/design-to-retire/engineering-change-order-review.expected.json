@@ -1,0 +1,128 @@
+{
+  "id": "pack-engineering-change-order-review",
+  "title": "Engineering Change Order Impact Review",
+  "domain": "Design to retire",
+  "shape": "narrative-prose",
+  "summary": "Check what an engineering change order does to bills of materials, open production and stock before the change is released.",
+  "templateId": "engineering-change-order-review",
+  "area": {
+    "id": "design-to-retire",
+    "title": "Design to retire",
+    "sequenceId": "40.00.000.000"
+  },
+  "documentNumber": "ENG-WI-004",
+  "files": [
+    "engineering-change-order-review.md",
+    "engineering-change-order-review.docx"
+  ],
+  "caseInput": "engineering-change-order-review.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "engineering-change-order-review-1",
+      "label": "Submit the engineering change order",
+      "role": "Design Engineer",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Design Engineer submits the engineering change order with the affected products and the reason for the change.",
+      "keywords": [
+        "submits",
+        "engineering change order",
+        "affected products"
+      ]
+    },
+    {
+      "id": "engineering-change-order-review-2",
+      "label": "Read bills of materials, open production and stock",
+      "role": "Production Planner",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "The Production Planner reads the active bills of materials, the open production orders and the on-hand stock for the affected products in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "bills of materials",
+        "open production orders",
+        "on-hand"
+      ]
+    },
+    {
+      "id": "engineering-change-order-review-3",
+      "label": "Calculate inventory exposure and cutover checks",
+      "role": "Production Planner",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Production Planner calculates the inventory exposure of the old components and checks the cutover date against open production.",
+      "keywords": [
+        "inventory exposure",
+        "cutover",
+        "components"
+      ]
+    },
+    {
+      "id": "engineering-change-order-review-4",
+      "label": "Confirm the impact data is complete and bounded",
+      "role": "Production Planner",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "The Production Planner confirms whether the impact data is complete and limited to the products named in the change.",
+      "keywords": [
+        "impact data",
+        "complete",
+        "limited"
+      ]
+    },
+    {
+      "id": "engineering-change-order-review-5",
+      "label": "Explain the bill of materials and cutover impact",
+      "role": "Manufacturing Engineer",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Manufacturing Engineer explains how the change affects the bill of materials, the routes and the cutover.",
+      "keywords": [
+        "bill of materials",
+        "routes",
+        "cutover"
+      ]
+    },
+    {
+      "id": "engineering-change-order-review-6",
+      "label": "Approve the engineering change release",
+      "role": "Engineering Manager",
+      "roleAliases": [
+        "Operations Manager"
+      ],
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "The Engineering Manager and the Operations Manager approve the release of the change.",
+      "keywords": [
+        "approve",
+        "release",
+        "change"
+      ]
+    },
+    {
+      "id": "engineering-change-order-review-7",
+      "label": "Prepare the change release draft",
+      "role": "Design Engineer",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "The Design Engineer prepares the change release draft in Dynamics 365 Supply Chain Management once both approvals are recorded.",
+      "keywords": [
+        "release draft",
+        "approvals"
+      ]
+    },
+    {
+      "id": "engineering-change-order-review-8",
+      "label": "Hold the change for engineering revision",
+      "role": "Design Engineer",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "When the data is incomplete, the Design Engineer holds the change and revises it with the Manufacturing Engineer.",
+      "keywords": [
+        "holds",
+        "incomplete",
+        "revises"
+      ]
+    }
+  ]
+}

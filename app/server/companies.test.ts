@@ -1,0 +1,56 @@
+import { it,expect } from 'vitest'
+import { mkdtempSync,rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { BlueprintStore } from './store.js'
+import { getSeedBlueprints } from '../src/domain/seeds.js'
+import { libraryPack } from '../src/domain/library-pack.js'
+import { encodeProcessPack } from '../src/domain/process-packs.js'
+
+it('pins two independent companies, preserves attribution and rejects stale or crossed saves',async()=>{
+  const path=mkdtempSync(join(tmpdir(),'company-test-'))
+  const seeds=getSeedBlueprints()
+  let s=new BlueprintStore(path,seeds)
+  try {
+    const invoice=seeds.find(b=>b.id==='invoice-exception-triage')!
+    const exported=await libraryPack(invoice,true)
+    const imported=(await s.importPack(encodeProcessPack(exported),{namespace:'invoice',localOwner:'Test',idempotencyKey:'test',requestHash:'a'.repeat(64)})).result
+    const p=imported.pack.processes[0].process
+    const b=imported.pack.blueprints[0]
+    const portable=await libraryPack(b,false,undefined,{metric:'Days',direction:'reduce'})
+    expect(portable.blueprints[0].bpc).toEqual(b.bpc)
+    expect(portable.processes[0].process.outcome.metric).toBe('Days')
+    const a=s.saveCompany({name:'Parent',entity:'A',version:1})
+    const j=s.saveCompany({name:'Joint venture',entity:'B',version:1})
+    expect(()=>s.saveCompany({name:'parent',entity:'',version:1})).toThrow()
+    const input={companyId:a.id,companyVersion:1,processId:p.id,processVersion:p.version,blueprintVersion:b.version,
+      owner:'AP',reviewer:'Controller',metric:'Days',direction:'reduce',goal:'Shorten review',today:'Manual',changes:'Investigate'}
+    const first=s.adoptProcess(input)
+    expect(()=>s.adoptProcess(input)).toThrow()
+    const second=s.adoptProcess({...input,companyId:j.id,owner:'Partner'})
+    expect(first.workflows).toEqual([])
+    expect(first.blueprintId).not.toBe(second.blueprintId)
+    expect(s.blueprintOrigins()[first.blueprintId].credits[0].author).toBe('Sean Galliher')
+    const local=s.getBlueprint(first.blueprintId)!
+    expect(local.reviewStatus).toBe('draft')
+    expect(local.sources[0].id).toBe('review')
+    local.nodes[0].label='Local intake'
+    s.saveEditedBlueprint(local)
+    expect(()=>s.saveProcess({...first,blueprintId:second.blueprintId})).toThrow()
+    const change={...input,processId:first.id,owner:'Local lead'}
+    expect(()=>s.adoptProcess(change)).toThrow()
+    expect(()=>s.adoptProcess({...change,blueprintVersion:2,companyId:j.id})).toThrow()
+    s.adoptProcess({...change,blueprintVersion:2})
+    s.saveCompany({...a,name:'Parent group'})
+    expect(()=>s.adoptProcess({...change,processVersion:2,blueprintVersion:2})).toThrow()
+    s.saveEditedBlueprint({...b,name:'Revised template'})
+    s.close()
+    s=new BlueprintStore(path,seeds)
+    expect(s.directory().adoptions.map(x=>x.baseVersion)).toEqual([1,1])
+    expect(s.getProcess(first.id)?.ownerRole).toBe('Local lead')
+    expect(s.getProcess(second.id)?.ownerRole).toBe('Partner')
+    expect(s.getBlueprint(second.blueprintId)?.nodes[0].label).toBe(b.nodes[0].label)
+    expect(s.getBlueprint(first.blueprintId)?.nodes[0].label).toBe('Local intake')
+    expect(s.getBlueprint(b.id)?.version).toBe(2)
+  } finally {s.close();rmSync(path,{recursive:true,force:true})}
+})

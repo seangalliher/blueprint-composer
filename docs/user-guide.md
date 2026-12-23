@@ -1,0 +1,944 @@
+---
+title: User Guide
+description: How to use the guided demo, Home, outcome scorecards, and the process catalog with Copilot Studio drafts.
+---
+
+This guide describes what each part of the workbench does and what it does not
+do. For installation, see the [development guide](development.md).
+
+## Company portfolios in the desktop Alpha
+
+1. Choose **Manage companies** and **Add company**. Enter a name and, optionally, a legal entity code. Use distinct names for each company.
+2. Open **Shared & unassigned**. Existing records start here. Create a process from a starter, procedure or catalog entry, or open an existing process.
+3. On **Overview**, choose **Use in a company**. Alternatively, select a company in the header and choose **Use shared process**. Set the owner, reviewer, current practice, target, local changes and success measure.
+4. Select **Create company draft**. Use **Customize for company** to change those choices later. For local steps, open **Blueprint** and select **Open blueprint editor**.
+5. Return to **View shared process** and repeat for another company. Expand **Compare companies** to review owners, measures, workflow counts and revisions. The header filters portfolio lists. The library and catalog remain shared.
+6. When the shared design changes, review the update notice and any step text differences. Apply changes manually in the local editor. Routing, evidence, agent models, approvals and connections require independent review.
+
+The base and its company drafts are separate records in one local workspace. Counts include each record. Process text and instructions carry into a draft. The original source documents, runtime bindings and workflow links stay behind. Use sanitized shared text, keep unrelated clients in separate workspaces and verify any Studio target independently. Company codes and reviewer roles are planning information only.
+
+## Guided Demo
+
+Select **Start guided demo** on Home, choose **Guided demo** in the sidebar, or
+open <http://127.0.0.1:5173/?view=demo> with the app running. No process selection,
+tenant credentials or live model connection is required. The tour can complete
+while the workspace API is unavailable, provided the frontend assets can load.
+If the chart module fails to load, numeric sample values remain available.
+
+Use **Guided** for prompts and key points, or **Presenter** for per-step talking
+points. Next and Back follow the sequence; the journey strip selects a stop.
+Later stops require the prepared blueprint. Exit returns to the context from
+which the tour was started. Restart requires confirmation and resets only tour
+state. Exiting or reloading discards tour edits, not saved workspace content.
+
+### Five-Minute Walkthrough
+
+1. Catalog: Show scenario `75.40.030.600`, Create purchase orders in Dynamics
+   365 Supply Chain Management, from the July 2026 Business Process Catalog.
+   The system-process titles are Create purchase orders (`.100`) and Add lines
+   to a purchase order (`.400`). Open the source caveat to distinguish the
+   title/hierarchy association from an explicit workbook-to-Learn link.
+2. Requirements: Review the public procedure and separately marked synthetic
+   control policy. The example uses USMF, vendor US-101, item T0004 in Black,
+   site 2 and warehouse 21. Change the quantity from 1 to 3, then select
+   **Build demo blueprint**. This reveals prepared content; it makes no AI call.
+3. Blueprint: Select an agent and inspect its sources. Choose a model and
+   select **Apply edits**, or click **Download HTML report** to preview the
+   printable one-page report. The demo revision changes; no workspace record is
+   saved. Unapplied edits must be applied or reset before changing stages.
+4. Workflow: Inspect the actual compiler's two-agent Copilot Studio review
+   plan and its model choices. Reads, rules, approval and writes are explicitly
+   unconfigured. In the live workspace, the Copilot Studio MCP panel can
+   validate, create, and read back this review draft in a Sandbox or Developer
+   environment; the tour stays offline.
+5. Simulation: Select **Simulate request** for the normal case, then try
+   Repeat request, Missing information and Rejected approval. Adjust monthly
+   cases, USD per Copilot Credit, baseline manual minutes per case, or optional
+   human hourly rate to observe live per-step Copilot Credit, token, and
+   Dynamics 365 ERP MCP Server spend (return to Step 3's inspector to change
+   agent model choices and see their cost impact). A repeat creates no
+   additional example records. **Clear example records** replays the normal
+   case without losing model choices or restarting the tour.
+6. Outcomes: Review the modeled monthly Copilot Credit spend, ERP MCP cost,
+   and projected ROI linked live from Step 5 alongside the independent ten-case
+   synthetic scorecard. Download the demo pack, then finish the tour. Baseline
+   review, complete order totals and realized ROI remain outside this
+   illustrative example.
+
+The downloadable `guided-demo-handoff` contains the source references, guide and
+presenter notes, current demo blueprint, tool-free review plan, authoring pack,
+latest simulation and illustrative scorecard. It is not a native import, an
+approval or an execution receipt. Simulation runs in memory and does not execute
+the compiled review plan. No business reads, ERP writes, external communications,
+new native workflow, publication or paid model invocation are initiated by tour
+controls. Normal workspace loading may still make read-only local API requests.
+
+The public [Business Process Catalog](https://aka.ms/BusinessProcessCatalog)
+and [Create a purchase order procedure](https://learn.microsoft.com/dynamics365/supply-chain/procurement/tasks/create-purchase-order)
+ground the example. The catalog scenario's project-specific description is kept
+as a source caveat; the tour follows the general Learn procedure. Requests,
+approval policies and outcomes are explicitly synthetic, not tenant evidence.
+
+## Home and Recent Work
+
+Home is the default workspace. Continue working retains up to twelve recent
+contexts and eight pins in this browser, using only identifiers, exact revisions,
+timestamps and pin state. Clear recent preserves pins; unpin removes that
+exception. This is local browser history, not an authenticated personal work list.
+Missing revisions remain explicit and never resolve silently to the latest record.
+
+Unfinished work resumes process drafts, applied blueprint edits and staged
+generation inputs within the current session. Unsaved content is not persisted
+in browser history. Reloading does not restore unsaved drafts or staging inputs.
+Unapplied inspector fields retain the existing within-blueprint lifetime only.
+
+Needs attention shows saved blueprint review state, workflow source-version
+differences and recorded generation issues. History reads are bounded to the
+first page for at most twenty processes; partial, failed and stale coverage is
+explicit. These actions open the relevant context and do not automatically
+retry a job, create a workflow, authorize an action or approve a blueprint.
+
+Process outcomes and Business value distinguish goals, scenario forecasts and
+measured results. Home loads exact saved measurement plans for at most twenty
+processes, with unknown, unavailable, not-checked and empty states distinguished.
+Unsaved plan edits take precedence over saved values in the current session.
+Scorecard previews can display imported unverified means; measured portfolio
+results and realized ROI remain unconnected.
+
+The example-origin filter is in Templates; synthetic calculations never enter
+Home's operational totals.
+
+## Templates, BPC Taxonomy, and Cowork Cookbook
+
+Choose **Blueprint library** to reuse a design you already have.
+Open **Process catalog** in the sidebar to browse 16 local workflow starters or
+select **Load Microsoft catalog** to download the November 2026 workbook
+directly from Microsoft. Composer checks the pinned workbook and keeps it in
+your local workspace. Filter by Finance or Supply Chain Management, or switch
+to all applications. Search by process, scenario or sequence ID. Select a
+process and choose a Microsoft scenario. Composer uses local rules to suggest
+evidence, a connector, a review agent, an owner and a human approval point.
+It includes up to three related system activities as evidence checks. Change
+the owner and edit the steps to fit the actual procedure. Enable the second
+agent if evidence intake and analysis should be separate. This option adds
+one agent step and can affect cost. Select **Create workflow blueprint**.
+Creating a local blueprint preserves the catalog release and sequence ID.
+Review the design and choose **Create workflow** for Studio validation.
+A catalog row alone cannot specify your data, permissions or business rules.
+
+For the connected invoice example search for **75.50.020.000** and choose
+**Start with a procedure** and **Try vendor invoice exceptions**. The reviewed
+mapping has a dedicated guided sandbox check. Use the portfolio's procedure
+option for documents outside the catalog.
+
+Under **Agents** or during workflow review, open **Plan a Copilot or Cowork task**.
+Use **Use recipe** on a suggested match or paste a recipe URL. Review the
+instructions and replace placeholders. Suggestions use read-only prompt recipes
+marked verified in the Cookbook when indexed. No external prompt is executed.
+Save the handoff in this local profile or copy it into Studio. Configure the
+actual action in Studio and verify its connections and permissions separately.
+
+### How catalog drafts work
+
+Process names, business areas, product labels and scenario rows inform the
+recommendations. Check policies, thresholds, approvers and connector availability
+with the business owner. The Studio draft sequences advisory agents. Its
+blueprint also records the approval and rejection paths. Configure source reads,
+Approvals and any subsequent actions in Studio before relying on them. Existing
+blueprints stay unchanged. Start again from the catalog to generate a new one.
+
+Recipe titles and links come from [Cowork Cookbook contributors](https://github.com/seangalliher/Coworkcookbook)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local index
+selects metadata and links to the original recipes. To refresh from the app
+directory, run `node --import tsx scripts/index-cookbook.mjs <recipes-directory> <pinned-workbook> <sitemap.xml>`.
+The index matches full catalog tags plus reviewed supplier invoice selections.
+Availability and plugin requirements can change, so check the original recipe.
+
+Process Blueprint Composer is a sister tool to
+[Cowork Cookbook](https://coworkcookbook.com/), which shares the same BPC
+taxonomy slugs:
+
+* Use **Cowork Cookbook** when an operator wants interactive Microsoft 365
+  Copilot Cowork prompts and skills for ad-hoc Dynamics 365 tasks.
+* Use **Process Blueprint Composer** when a business process requires a
+  versioned blueprint, explicit human approval gates, modeled Copilot Credit and
+  ROI economics, and a governed Copilot Studio workflow draft.
+
+Both projects are independent community tools and are not affiliated with or
+endorsed by Microsoft.
+
+## Sources Drawer and Document Extraction
+
+In the **Sources** drawer, you can paste text or upload up to five documents
+totaling at most 50,000 characters (including catalog metadata):
+
+* `.txt` and `.md` files are read locally in the browser as UTF-8 text.
+* `.pdf` and `.docx` files (up to 5 MiB binary each) are extracted locally on
+  the Composer API server with page (`[Page N]`) and paragraph (`[Paragraph N]`)
+  anchors so evidence quotes point back to their exact location in the source
+  document. A Word table row of several cells is written on one line with its
+  cells separated by ` | `: a line break in a cell becomes a space, so a list typed
+  with line breaks in a cell is not read as separate steps, and a pipe in a cell is
+  written `\|`, as in Markdown. A first cell that starts with three backticks or
+  tildes gets a backslash in front of them, so the row cannot open a code fence. A
+  table of one cell has no delimiter, so it is written as it is: a line break
+  inside a paragraph of the cell stays one, and the paragraphs of the cell are
+  joined with ` / `. PDF text has no
+  paragraphs of its own, so a blank line is written where the layout shows that a
+  new paragraph starts: a line that starts much further from the one above than
+  the ordinary line spacing, in clearly larger or smaller text, in a font that has
+  nothing in common with the line above, in another direction or in another
+  column, such as a heading. The ordinary line spacing is measured among lines of
+  the same size and font in the same part of the page, around the line and over
+  that part (a run of lines that are never more than six text heights apart), so a
+  footer in small print, or set apart from the body, does not change it. The size,
+  the baseline and the font of a line are
+  those of most of its text, so a large list number does not decide them, and a
+  phrase in bold inside a sentence leaves the font of the rest of it in common. These
+  blank lines add a character each to the extracted text and so to the 50,000
+  character limit.
+* Extraction runs completely offline with no network access, no macros or
+  external Word templates, no PDF JavaScript or XFA forms, a 100-page PDF limit,
+  and ZIP decompression-ratio checks to block zip bombs. Agents receive only the
+  extracted plain text, never the raw binary file.
+
+## Downloads from a Blueprint
+
+The blueprint toolbar has six downloads. Each is built in your browser from the
+version on screen, and none of them sends anything to the API or to Copilot Studio.
+The buttons are disabled while the blueprint fails validation, and the process kit and
+the business skill are also disabled until the blueprint is saved and while it has
+unsaved edits, so that the revision they record is the one that exists.
+
+* Mermaid source (`.mmd`) draws the flow in any Mermaid renderer.
+* The JSON authoring pack (`-authoring-pack.json`) is the reference that the Copilot
+  Studio authoring path starts from. It is not a native import and not a deployed
+  workflow.
+* The HTML report (`-report.html`) describes the blueprint for someone who does not
+  use the Composer.
+* The Word report (`-report.docx`) exports the same accessible structure (real
+  Word headings, repeating table header rows, table descriptions, and boundary
+  notices) and lets you optionally include Decision Lab Copilot Credit/ROI
+  projections (with stated assumptions) and registered Copilot Studio draft state
+  with verified service revisions. Both optional sections stay omitted unless
+  explicitly checked.
+* The process kit (`-process-kit.zip`) is a draft meal kit for performing the process
+  with Copilot Cowork: prompts, a draft business skill, the sources, and a modeled cost
+  and value. See [What is in a process kit](#what-is-in-a-process-kit).
+* The business skill (`<skill-name>.skill`) is the draft skill of the process on its own,
+  as a file that Copilot Cowork takes when you upload a skill. See
+  [The business skill on its own](#the-business-skill-on-its-own).
+
+The report is one page with no script and no external resource, so it opens in any
+browser and prints to PDF from the browser's print dialog. It follows the system's
+light or dark setting. It lists the roles, and the steps in the order the process
+reaches them with each step's role, what happens, linked sources and next step. It
+also lists the decisions, approvals and rules, the agent review steps with their
+model choices and warnings, the assumptions and open questions, and the evidence,
+with each source's title, kind, provenance and a quote of up to 800 characters. The
+summary says whether a person reviewed the blueprint and states that a review is not
+business approval and that nothing in the blueprint has been executed or published.
+The report does not verify the sources, and it does not include economics, Decision
+Lab results or Copilot Studio drafts.
+
+### What is in a process kit
+
+The kit is one folder in a ZIP, built in your browser from a saved blueprint revision. It
+writes a file and nothing else: it approves, publishes, uploads and runs nothing, and
+everything in it is marked draft, whatever the blueprint review says, because nobody has
+reviewed the skill or the prompts.
+
+* `README.md`, and `kit.yaml` with the process, the blueprint revision and its content
+  hash, what the process reads, what it would change after approval and which
+  approvals it needs.
+* `prompts/run-the-process.md` and `prompts/review-before-approval.md`. The first one
+  stops at every decision and approval, because a named person chooses the outcome, and
+  describes every action as proposed, never as done.
+* `skills/<name>/SKILL.md`, a draft business skill in the Agent Skills format. It lists
+  every step with the step that follows it (and, at a decision or approval, the step
+  that each outcome leads to), the instructions of each agent step, and every decision,
+  approval and assumption, and it never shortens what the blueprint says. A blueprint
+  whose skill would be larger than the 1 MB that Copilot Cowork takes is refused, not
+  cut. Wording from the blueprint is shown as data under a caution. Wording that holds
+  a link, code or markup is left out of the skill, the prompts and `kit.yaml`, field by
+  field, by a filter that is a precaution and not a guarantee, so a person still has to
+  read the skill; the full wording is in the blueprint in the Composer.
+* `references/cost-estimate.md` and `references/business-value.md`. They model one run
+  of the complete Copilot Studio workflow that the blueprint describes, including the
+  actions that would follow an approval; they are not the cost of using the kit's
+  prompts in Copilot Cowork, and they are not measured usage, a quote or realized
+  savings. They list every assumption exactly as the model read it, with nothing
+  rounded, from the Decision Lab assumptions for this
+  revision or from the Decision Lab defaults, and say which. A rate that is not set
+  stays unknown and is never shown as zero. The credit price and the hourly rate must
+  have at most six decimals, because the model holds money in millionths of a dollar.
+  The cost file also states the day on which a selected model's retirement was judged,
+  which is the day the kit was built.
+* The figures are the model's own, so they agree with Decision Lab. The monthly figures
+  are worked out from the credits and minutes of each path before they are rounded for
+  display (`#115`), so they are not the rounded figures multiplied by the cases per
+  month, and each file has a Precision section that says so. Money is held in millionths
+  of a dollar: a net effect or a cost of no more than a cent a month is shown as not
+  resolved, and a return is not stated when either is that small.
+* `evidence.json`, the sources of the blueprint as they are (the first 800 characters
+  of each, with its length and a hash of the full text, marked when the rest was left
+  out). It is a record to check, not a skill, so do not upload it.
+* `manifest.json`, with the size and hash of every other file.
+
+A kit is built from a blueprint of at most 512 KiB of JSON, which is what the Composer
+accepts in one request when you save. A larger blueprint, for example one that a pack
+imported, is refused before anything is built, with a message that says so: split the
+process into smaller blueprints. The limit is a budget for the files that are built, not a
+statement that a blueprint is or is not saved. The kit is built from a copy that is made
+when you press the button, so editing the blueprint afterwards cannot reach a kit that is
+being built.
+
+The same blueprint, process, assumptions and build time give the same bytes in every
+locale and time zone, from the same version of the Composer. The kit sets no license.
+Upload the skill to Copilot Cowork yourself after a person has read it. A sample case,
+a plugin package, a Cookbook recipe export and a stale-kit check are not built yet
+(`#110`, `#111`).
+
+### The business skill on its own
+
+**Download business skill (`.skill`)** gives the draft skill of the saved revision without
+the rest of the kit: a ZIP with one folder, named as the skill, that holds `SKILL.md`. It
+is the same `SKILL.md` that the kit holds, written by the same code and checked against
+the same limits, so a skill that Copilot Cowork would refuse (more than 1 MB) is refused
+here and is not cut. Upload it in Copilot Cowork as a skill, after a person has read it.
+Like the kit, it is built in your browser from a copy of the blueprint made when you press
+the button, writes a file and nothing else, and gives the same bytes for the same
+blueprint on any day. What the file does not carry is said when it is downloaded: the
+prompts, the evidence excerpts and the modeled cost and value stay in the process kit;
+the skill is a draft that has not been reviewed as a skill, whether or not its blueprint
+was, and the Composer does not yet record who reviews a skill; and who may use it is set
+in the service that it is uploaded to.
+
+## Outcome Scorecards
+
+Open **Scorecard** on a Home process row or **Outcome scorecard** in process
+details. The editor checks the exact saved process and blueprint content hashes
+before enabling changes. Fill in the proposed owner, population, baseline and
+observation periods, and up to eight metrics with explicit units and targets.
+Leave unknown values blank. Baseline source and sample-size fields record
+declarations for owner review, not independent verification.
+
+Enter a change reason and use **Save plan revision** to retain a local draft in
+SQLite. Plan revisions have their own version sequence and content hashes;
+saving does not change the process or blueprint. Reload restores the saved plan.
+**Inspect saved revision** is read-only; using an older revision as a draft
+requires explicit replacement and a new save. Superseded source contexts remain
+inspectable but cannot accept new plans, evidence previews or review handoffs.
+
+Conflicting saves retain your edits. Inspect the latest history before choosing
+**Keep draft on latest base**. An interrupted save retains its original request
+ID for **Retry plan save**, including after a source revision advances. Integrity
+failures do not clear that identity; **Export pending save request** retains a
+recoverable request without claiming it succeeded or repairing stored data.
+
+**Export plan** downloads a draft JSON plan; **Import plan** validates its exact
+source context before explicit replacement. **Export review handoff** pins a
+selected saved plan and proposed reviewer, with all review checks pending.
+Save current edits first or explicitly inspect an older saved revision. No
+reviewer identity is authenticated and no business approval is granted.
+
+Unsaved edits, evidence files and previews remain in React session state, not
+browser storage or the protected evidence ledger. Reloading loses those temporary
+values but retains saved plan revisions. A saved draft is not a reviewed baseline.
+
+**Import evidence** accepts a permitted, sanitized JSON envelope of at most
+200,000 UTF-8 bytes, 20 cases and 200 events. **Preview evidence** uses a disposable
+in-memory ledger to validate correlation and calculate imported per-case means.
+The response remains `imported-unverified`, `persisted: false`, and
+`executionClaim: NOT_INFERRED`. Protected evidence ingestion still requires
+trusted identity; this preview does not enable it.
+
+The preview excludes synthetic/test events, ambiguous observations and cases
+sharing receipts or native runs. Missing cost or outcome coverage keeps cost
+per successful case unknown. Failed and denied case costs are included in the
+numerator; capacity is not cash savings, and realized ROI is not calculated.
+See [the import contract and review gates](implementation/outcome-scorecard.md)
+before preparing a file. No live native or business-system action is initiated.
+
+## Process Catalog and Copilot Studio Drafts
+
+Open **Processes** for the catalog and read-first process overview. Select
+**Edit process details** to change metadata. Reusable blueprints have their own
+**Templates** destination. Each process references an existing blueprint, its business
+area and owner, an intended outcome, a measurement definition, and registered
+Copilot Studio workflows. Outcome metrics are goals, not observed results.
+Registration does not discover or synchronize every workflow in Copilot Studio.
+Within a process blueprint, **Design**, **Decision Lab** and **Workflows** retain
+the selected source revision. Breadcrumbs link Process, Blueprint revision,
+Workflows and the exact Workflow detail, including older source versions.
+
+Switch **Processes** between **List** and **Map**. The connected map groups the
+same filtered records by business area; select an area to explore its processes,
+then open a process to continue into its blueprint and workflows. Pan, zoom, fit,
+the area selector and keyboard-accessible nodes support navigation. The display
+preference is saved in this browser; the focused area stays within the session.
+Connections represent catalog membership, not execution order or inferred
+dependencies. Workflow-link counts are recorded associations, not active runs.
+Unsaved drafts and missing sources remain explicit in both views.
+
+**Create Copilot Studio draft** uses the configured dedicated browser and environment,
+but opens a new workflow rather than changing the document generator. The
+server pins the saved process and blueprint versions, sequences one to four
+explicit inline-agent review roles, saves the new draft, and reopens it before
+adding a browser-verified catalog link.
+
+These are tool-free review drafts, not full deployments of business control
+flow. When connected through the Copilot Studio MCP compiler, up to four
+acyclic binary **decision** nodes are also compiled deterministically into
+Logic Apps `If` conditions with review-only `Compose` branch notes (and verified
+on readback), shrinking the omitted-controls list by those compiled decisions.
+Read connectors, deterministic rules, multi-way or cyclic branches, designated
+human approvals (never substituted by a first-responder request for
+information), and consequential actions remain unconfigured and listed under
+omitted controls. No workflow is run or published by this authoring path. Creation
+and document generation are serialized against the same browser.
+
+With the Copilot Studio MCP transport, the panel under **Workflows** (and
+**Observations**) signs in with your Microsoft account and lists the environments you
+can reach. It suggests where to start: a Developer environment if you have one, otherwise
+a Sandbox, then a trial, and never a Production or the organization's default
+environment. A sentence under the list says why the environment you have selected is or
+is not suggested. The Composer only authors in the environment types that its
+administrator allows (Sandbox, Developer and trial unless
+`COPILOT_STUDIO_ENVIRONMENT_TYPES` says otherwise), and the suggestion follows what the
+API reports, so it never suggests one that would be refused. A **Readiness** list under
+it shows, with a word as well as an icon, whether you are signed in, have selected an
+environment of an allowed type, have Copilot Studio tools online in it, have verified the
+service contract and have Copilot Credit capacity, and says what to do next for the first
+one that does not pass. The capacity is read when you select an environment, as the last
+step of that action, and again by **Check capacity**; nothing reads it in the background.
+A read that takes more than ten seconds is given up and says so. Capacity that has not been
+read does not block, because the service decides, and neither does prepaid capacity that is
+used up when pay-as-you-go is on, which is the rule that creating a draft applies. Capacity
+that is used up with pay-as-you-go off does block. The last line of the list, **Workflows
+can be read**, is a harmless read that shows that the environment answers: **Check environment
+workflows (read-only)** lists the workflows that are in it, and the line says how many it
+found, with 'at least' when the list was cut short or had entries that could not be read.
+That shows that the environment answers, and not that you can create workflows there.
+A read belongs to the account and the environment that the page showed when you made it: the
+service reads only that environment and refuses when another window has selected another,
+and a connection that the page has seen change, or end and begin again, does not get the
+earlier read back.
+Workflows that have not been read do not block; a list that could not be read does block, and
+the line says what to do. Reading the list changes nothing in the
+environment.
+
+When none of your environments suits, open **Create a new Sandbox or Developer environment**
+under the list. It runs the Power Platform CLI (`pac`) that you installed and signed in
+yourself (`pac auth create`), as that account, and nothing is read from it until you open
+the section. It then says which account and tenant the CLI acts as and whether that is the
+account that you signed in to Copilot Studio with; when the Composer could not read that
+account, it says so and does not say that they match. Fill in a name, a type, a region, a
+currency and a language, and select **Review the plan**. The plan says what will be made,
+which account and tenant make it, which account and tenant you are signed in to Copilot
+Studio with, what could stop it, and that its cost is not known: a Sandbox or Developer
+environment needs a license that allows it, at least 1 GB of free database capacity in the
+tenant and a tenant policy that allows it, and
+the service decides, so a refusal is shown as it is. The plan is blocked when the CLI acts as
+another account or in another tenant from the one you signed in to Copilot Studio with (an
+environment made as one may not be visible to the other), when the list of your environments
+could not be read completely, or when an environment has the name already. Without a blocker,
+type the name of the environment to confirm it and select **Create the environment**. The
+confirmation is good for ten minutes and works once. Just before the request is sent, the
+Composer checks again that the CLI still acts as the account and tenant in the plan and
+that no environment has the name, and spends the confirmation; the request is sent once. The
+CLI cannot be told which profile to use, so do not select or add a profile of it while the
+request is being sent. If the CLI ran out of time or stopped, or if it acts as someone else
+after the request was sent, the panel says that the outcome is not known and does not send it
+again, and the Composer deletes nothing. A Sandbox takes a few minutes. Select **Check now**
+to look for it in the list of the account you are signed in with; nothing looks in the
+background, and it will not use a list that was read under another account or tenant than the
+one that asked. The panel says when you last asked, not when the list was read, because the
+service reads it at most every few seconds and answers from what it read when it is asked
+sooner. While a request is still being sent, the
+button reads **Refresh the state** instead, which also shows a request that was sent from
+another page. When the CLI named the environment's identifier, only an environment with it
+is called **Available**. Otherwise an environment is called the new one when it is the only
+one with that name and type, and then the panel calls it **Found by name** and says that it
+cannot prove that it is the one that was made, so check that it is yours. An answer that
+could not be matched to a single environment is shown as **Could not identify the
+environment**. When it is there, the list is read again so that you can select it and use
+it. While a request is waited for, no other can be made, until it is found, until you select
+**Check now** after ninety minutes have passed without it being found (nothing ends a request
+on its own, so it stays waited for until you ask, and it then says that the environment did not
+appear), or until you select **Stop waiting**, which says that the outcome is not known, sends
+nothing and lets another be made. If another action of the panel has the connection for more
+than a minute, the Composer says that it is busy and does not run what you asked later. An
+administrator can turn creation off with `PBC_PROVISIONING_TYPES=none`.
+
+When an action replaces the control that you had selected (the form by the plan, the plan by
+the request), the focus moves to the plan, the request or the message, so that a screen
+reader says what happened; it stays where it is when you have moved it elsewhere or closed
+the section, and then a status that is outside the section says in words that the plan is
+ready, what became of the request or what went wrong (the alert that shows it is not on the
+page while the section is closed). The start of a slow action is said too, because a
+button that is disabled says nothing. A plan that
+you reviewed is dropped, with a message, when **Check again** shows that it can no longer be
+confirmed: creating was turned off, the CLI is not ready, or the CLI (its account, its tenant
+and its profile) or Copilot Studio is signed in as another account than the one that the plan
+names. What you typed in the form
+stays. A request says which account and tenant Copilot Studio was signed in with when it
+was made. When you are signed in as another account or in another tenant now, an
+environment that was found is shown as **Found under another sign-in** and is not offered,
+because it is probably not in your list: sign in as the account that made the request, or
+look in the Power Platform admin center. When the Composer cannot read the account or the
+tenant of your sign-in, or the sign-in that the page shows is not the one that the section read
+what the CLI offers under (the same account name in another tenant is another sign-in, which
+the account shown above does not reveal, so select **Refresh** above if you signed in again
+elsewhere), an environment that was found is shown as **Found earlier** and is not offered
+either, because it is not known to be in your list; what the section said about the CLI is
+not claimed until the page and the section agree again, and no request is taken until then.
+The same
+account name in another tenant, as a guest account has, is another sign-in. While a request
+is waited for, even one that another page sent, a plan that you reviewed stays but cannot be
+confirmed; when the service turns a confirmation away because another request is waited for,
+that request is read and shown. If the answer to **Create the environment** does not arrive
+(the connection dropped, or the answer could not be read, or the service failed), the request
+may have been sent: the panel says that it is not known, drops the plan, shows what the
+service recorded, and takes no other request until it has read that. Look in the Power
+Platform admin center and in the list before you review another plan. A request that another
+page made after the one that is shown, and whose outcome is not known, is shown and not
+hidden behind it. While the section runs an action the rest of the panel waits, and the
+other way round, so the sign-in and the environment cannot be changed while a request is sent.
+
+Before the first read or draft,
+select **Verify service contract**: it records what the service offers using the
+session you are signed in with, changes nothing, and lets the Composer refuse a later
+call that depends on a tool the service has since changed. **Validate draft (read-only)**
+compiles the review draft and asks the service to check it; creating the draft
+needs the confirmation box in the same panel.
+
+A draft that the Composer created and read back through the service can then be
+published from the same panel. Under **Publish a reviewed draft**, tick the
+confirmation, which names the workflow, its revision and the environment, and select
+**Publish**. The Composer first checks that the draft still matches what it
+created and is still at the confirmed revision, then publishes it and reads the
+state back. A published workflow is turned on, so it can be run, but publishing
+does not run it. Nothing reaches Dynamics 365 until someone runs it, and each run
+spends Copilot Credits. The confirmation is good for that revision only and for
+five minutes, and it works once. A link you typed in yourself is never published
+here, and the Composer does not run, turn off or delete a workflow. Copilot Studio
+cannot be told to publish one particular revision, so a change made in Copilot
+Studio in the same instant could be published. The Composer reads the workflow back
+afterwards, and if it no longer matches what the Composer created it says so and
+does not record it as verified. **Check whether the workflow is published** is offered
+for every draft that the Composer created and verified, whatever blueprint revision it
+was made for. It only reads. It records a workflow that was published but that the
+Composer could not record, for example because the comparison afterwards could not be
+made. If Copilot Studio does not confirm a publish, the panel
+offers **Check the workflow's state**, which only reads. The unconfirmed attempt is kept
+on the server, so the check is still offered after a reload or an environment change, and
+another publish of that workflow waits until it has been checked. The check records the
+workflow as published, or frees it for another attempt. The Composer never retries a
+publish on its own.
+
+Reviewing a draft in Copilot Studio can move it to a new revision even when nothing in
+it changed, and a publish is confirmed for the revision that the Composer has on
+record. If a publish says that the draft changed, select **Verify … again** next to
+**Publish**. It reads the draft through the service and, only when it still matches
+what the Composer created, records the revision it is at now. It publishes nothing and
+approves nothing, and it clears the confirmation you had ticked, whatever the answer is,
+so you confirm after you have seen the result. A ticked confirmation names the workflow,
+its revision, the environment and the revisions of the process and the blueprint, and it
+also clears when any of them changes, including when the process is saved or refreshed
+from another tab. You then confirm the revision that is on record, and publish. It refuses, and records
+nothing, when the draft no longer matches, cannot be read, is no longer a draft that the
+Composer created and verified, or when an earlier publish of it is still unconfirmed
+(check that first). The process history records a change of revision.
+
+Before creation, preflight shows pinned versions, included roles and model choices,
+omitted controls and unknown costs. Explicit confirmation permits an attempt;
+authentication and authorization remain unknown until a bounded authoring-time
+access check. That check must pass before New workflow, but an enabled control is
+not proof of a server-side create grant. No configured flag is presented as
+verified access. Retained history survives reload. Ambiguous attempts require
+reconciliation; stopping monitoring is not cancellation and never triggers a
+blind retry.
+
+A failed attempt that kept no workflow URL blocks another creation for that process,
+because the Composer cannot tell whether Copilot Studio kept a partial draft. Look for
+one yourself. The attempt's entry in Retained generation history names the draft and
+the environment to search. If your search finds a leftover draft, delete it in Copilot
+Studio first and search again. When nothing from the attempt remains, choose **Record
+that no draft was found** on that entry, write what you checked in one line and confirm
+the statement. The record is permanent and keeps its time and your note. The attempt
+stays failed in the history, and creating another draft still needs a fresh preflight
+and your confirmation. The Composer cannot check the record, and the API has no
+sign-in, so it does not say who made it. Each failed attempt is recorded on its own.
+A failed attempt that kept a URL has its own path: inspect or verify that draft.
+
+The API exposes `/api/process-catalog` for versioned process records and
+`/api/studio-drafts` for asynchronous authoring jobs. Poll
+`/api/studio-drafts/:id` for progress. A failed job that kept no URL accepts one
+`POST /api/studio-drafts/:id/reconcile` with `{ "outcome": "no-draft-found", "note": "..." }`.
+Failed jobs retain any created workflow
+URL. **Verify retained draft** rechecks that same draft against its original
+saved plan, without issuing another New workflow operation. A concurrent
+process or blueprint change prevents an automatic link to the wrong version.
+Legacy plans without a recorded model choice remain readable and unverified;
+they cannot be re-verified by assuming today's recommendation. A plan that
+recorded a model choice reopens with that choice after the model catalog changes
+or the model retires, so retained history stays readable; authoring a new draft
+still requires a current model. Existing native
+workflows are not rebound when a blueprint model choice changes.
+
+### Review Agents For A Blueprint From A Document
+
+A Copilot Studio draft is built from one to four agent steps of the blueprint, one
+inline agent for each. The built-in local parser makes rule, approval and end steps and
+no agent step, so a blueprint made from a document cannot become a draft until it has
+one. Select a read or rule step that has a single unlabeled continuation, and in the
+step inspector choose what the agent prepares (a summary of the evidence, or an
+explanation of the exception paths) and select **Add a review agent after this step**.
+The new step follows the chosen one and is selected. It is an unsaved edit like any
+other: the blueprint becomes a draft again, and **Save** writes the next version.
+
+The agent reads the evidence and prepares a brief for a reviewer. It uses no tools and
+takes no action, and no other step or approval changes. You can rename it and choose its
+model, and a blueprint can hold four. When a blueprint has none, or more than four, the
+Copilot Studio panel says so and does not offer **Validate draft**, and the API answers
+`STUDIO_DRAFT_AGENT_STEPS` instead of the general draft error.
+
+### Agent Model Choices
+
+Blueprint agent steps have editable model and complexity choices, with explained
+automatic recommendations. Choices survive save, history and export; new review
+drafts pin the proposed model and require exact saved-label readback. These are
+heuristic starting choices, not measured best-model or cost claims.
+
+The model list comes from the Microsoft Learn page
+[Model availability and controls](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability),
+checked on 2026-11-04. Entries first seen in the Copilot Studio picker on
+2026-09-13 keep the family and description observed there. Learn publishes no
+use category for the newer models, so they are labeled unclassified and carry a
+warning to evaluate them on representative cases. The list is not tenant
+discovery: availability, region and policy must still be checked in the target
+environment.
+
+The selector shows each model's lifecycle. A model that retires soon carries its
+retirement date, and choosing it warns with that date, the replacement Learn
+names and any exception Learn documents. A model counts as retired from its
+retirement date onward. A retired model cannot be newly chosen, and a step that
+still has one saved is blocked at preflight and draft creation with a warning
+that names the replacement. The product never substitutes another model,
+including the platform default that Copilot Studio can fall back to when a
+selected model is unavailable. Choose the replacement explicitly and save a new
+blueprint version.
+
+Recommendations never pick an experimental, retiring, retired or unlisted model.
+Drafts created under an earlier catalog stay verifiable: **Verify retained
+draft** accepts their recorded model even after it retires, because it checks
+what was already created.
+
+When connected through the Copilot Studio MCP Server, the Composer reads the
+connected environment's live model list (`GET /api/studio/mcp/models`) and maps
+catalog IDs to environment series (`app/src/domain/environment-models.ts`).
+Preflight blocks models the target environment does not offer (or when Anthropic
+models are disabled) and warns on `retiring-soon` models before any draft
+creation is attempted. When offline or when the service does not return a
+structured list, the static catalog acts as the fallback; the browser workflow
+editor picker remains a narrower subset when using the browser transport. No
+unavailable model is ever substituted with `Auto`.
+
+### Copilot Credit Capacity, Measured Usage, and Service Drift
+
+When connected through the Copilot Studio MCP Server (`COPILOT_STUDIO_TRANSPORT=mcp`),
+the Composer distinguishes **environment capacity** from **measured usage** and
+keeps both strictly separate from **modeled economics**:
+
+- **Capacity (`environment_capacity`)** is a point-in-time view of one
+  environment's Copilot Credit entitlement (available, entitled, used, and
+  pay-as-you-go status). It is not usage history and not a tenant-wide
+  allocation. During draft preflight, **known** capacity proceeds, **unknown**
+  capacity shows a warning without blocking local/offline work, and confirmed
+  **exhausted** prepaid capacity (without pay-as-you-go enabled) blocks draft
+  creation.
+- **Measured usage (`get_consumption`)** covers a UTC date range of up to 366
+  days for a registered workflow and appears beside the modeled projection with
+  its **reporting cutoff** date. Service usage reports arrive with a reporting
+  delay, aggregate inline agent nodes together (no per-node, per-run, or daily
+  breakdown), and include credits spent by **authoring, testing, and
+  evaluating** as well as running. A missing figure is displayed as
+  **Unavailable** and is never converted to zero.
+- **Service verification, drift, unregistered inventory, and read-only workflow
+  import** use read-only `manage_workflows` `list`, `search`, and
+  `get_definition` grants. Service-verified drafts record their environment,
+  workflow ID, service revision, and owned-field fingerprint; **Check service
+  drift** compares the live definition against the retained plan; **Check
+  environment workflows (read-only)** lists unregistered workflows without ever
+  registering them automatically; and **Inspect as blueprint (read-only)**
+  (`POST /api/studio/mcp/import`) imports an existing workflow's definition as
+  an untrusted `imported-unverified` inspection blueprint with redacted
+  secrets, source links, and an explicit list of unrepresented constructs while
+  writing nothing to Copilot Studio.
+- **Service approvals, evaluation case proposals, and run diagnostics
+  (`#47`, `#106`):** Publishing, enabling, running a workflow test (`<= 75s` bounded
+  wait on an already-published, enabled workflow), and running an evaluation
+  suite each require a separate, single-use, exact-scope approval (AD-0014).
+  Publishing is built (`POST /api/studio/mcp/publish`, `#106`); the live service
+  publishes and turns a workflow on in one call, so it needs no separate enable.
+  The test runner and the evaluation suite are not offered in the app yet.
+  Rule-based evaluation cases (`POST /api/studio/mcp/eval-cases`) are proposed
+  locally for human review (capped at 25 cases and 6 turns per case) without
+  saving or running. Read-only run diagnostics
+  (`GET /api/studio/mcp/workflows/:workflowId/runs/:runId/diagnostics`) import
+  measured status, action counts, and duration as `native-node-test` evidence
+  kept separate from modeled projections, and an unknown-run test outcome
+  blocks repeat starts until reconciled.
+
+## Generator Selector and Copilot Host Prose Extraction
+
+**Generate blueprint** in the Sources drawer offers a **Generator selector**:
+
+- **Local parser (offline)** extracts explicit numbered and bulleted lines
+  deterministically without calling any AI model or sending data off your
+  machine. An item that wraps onto the next line stays one step when its line
+  fills the width at which the document wraps (taken from its plain text lines, so
+  a heading, a table, code, raw HTML, a long address or the length of a file name
+  does not change it; a line that
+  stops well short of it ends its item) and the next line continues the sentence:
+  it fills a line, ends the sentence or starts in lowercase. A short line that
+  starts with a capital letter and has no full stop, and a line of capitals, are
+  taken for a heading, and a line that opens with a label and a colon such as
+  "Note:" or "Invoice:", or with a section number such as "2.3", starts a new
+  block, so none of them is joined. A continuation line that starts with `>` or
+  holds a pipe is not joined either, and a line that ends in `*`, as in "API v1.*",
+  is read as the end of a sentence. In a PDF the
+  parser knows a paragraph break only where the layout shows one, so a heading or
+  a note in the same size, font and spacing as the item above, under a line that
+  fills the width, can still be joined to it; check long step labels. A
+  numbered step table in a Markdown or Word file is read row by row, and its step
+  number may be written 1, 1. or 1). Its action (Action, Task, Description and
+  similar), and a Role (Role, Owner) and a System column when it has them, are
+  found by headers that name the column outright, so a header such as "Task ID"
+  is not taken for the action. A table whose headers it does not recognize is not
+  read, and a numbered or bulleted line of it that starts with a pipe is kept as
+  a "Review source requirement" step. A table in an HTML comment (which runs from
+  wherever it opens to its closing marker, over blank lines too), in a block of
+  HTML (up to the next blank line) or in code indented by four spaces is raw text,
+  so it is not read either. In Markdown a pipe inside a cell is written
+  `\|`, as on GitHub. A row with more cells than the header has columns, an empty
+  one included, becomes a "Review source requirement" step instead of being read
+  into the wrong columns. It does not interpret merged or nested Word cells, does
+  not read prose or a table drawn in a PDF file, and never works out a role or a
+  decision from a sentence. Further limits are tracked in `#113`.
+- **Copilot agent host (prose)** (`#23`) uses a running local `code agent host`
+  with deny-by-default tool permissions to interpret prose and tabular documents
+  into draft blueprints. It displays a plain disclosure that staged document
+  content is sent to GitHub Copilot endpoints under your signed-in account and
+  uses its entitlement, requires explicit per-workspace consent, supports
+  in-flight cancellation, and rejects any proposed step that lacks a verified
+  verbatim quote from your staged documents. Declining consent sends nothing
+  and leaves the local parser working. A model does not always draw a blueprint
+  that passes: in a run of the 16 sample files, 2 first attempts of 16 were
+  rejected, for a step with no way forward and for a decision without distinct
+  labeled branches, and other runs found a step with no word-for-word quote and a
+  turn that ran out of time. Nothing is saved when that happens, the drawer says
+  so, and trying again sends your documents to GitHub Copilot again and usually
+  passes (`#112`). The terminal where the Composer runs says which check failed.
+- **Copilot Studio browser** uses the optional browser generator workflow when
+  `COPILOT_GENERATOR_URL` is configured.
+
+## Sample Scenario
+
+Quality Hold to Customer Promise Recovery connects a quality incident to
+inventory, production, and customer commitments. The planned workflow compares
+eligible recovery choices, explains cost and cash trade-offs, and prepares an
+explicitly authorized draft ERP action.
+
+This builds on existing Dynamics quality and tracing capabilities. It does not
+claim novel inventory tracing, autonomous quality clearance, or realized savings
+from a draft transaction.
+
+## Sample Documents for Extraction Evaluation
+
+Six invented, synthetic process documents are bundled in
+`app/src/domain/extraction-eval-fixtures.ts` as a repeatable sample set and
+quality harness for comparing local list extraction against AI-assisted
+generators (`app/src/domain/extraction-eval.test.ts`):
+
+| Sample ID | Title | Business Area | Shape |
+| --- | --- | --- | --- |
+| `sample-vendor-bank-change` | Vendor Bank Account Change Verification | Source to pay | Numbered SOP (`1.`–`6.`) |
+| `sample-cycle-count-variance` | Warehouse Cycle Count Variance Review | Inventory to deliver | Bulleted checklist (`- [ ]`) |
+| `sample-emergency-expedite` | Emergency Purchase Requisition Expedite | Source to pay | Mixed `Step N:` with dual approvals |
+| `sample-credit-hold-release` | Customer Credit Hold Release Runbook | Order to cash | Numbered runbook with fenced JSON block |
+| `sample-fixed-asset-retirement` | Fixed Asset Retirement Specification Table | Acquire to dispose | Markdown specification table |
+| `sample-sales-return-disposition` | Sales Return Quality Disposition Narrative | Order to cash | Unstructured narrative prose |
+
+Run `npx --prefix app vitest run --silent=false src/domain/extraction-eval.test.ts`
+(or `npm run eval:extraction --prefix app`) to score step recall, role accuracy,
+decision/approval detection, system attribution, and exact source-line linking
+and print the summary table. All sample documents contain purely invented
+content with no customer data or real names.
+
+### Sample Process Documents for Every Area
+
+The `samples/process-documents/` folder holds sixteen more invented documents,
+one for each Business Process Catalog area, so everyone can test import and
+blueprint generation on the same data. Each describes the same process as the
+curated template of the same name and is written the way a team would write it:
+a numbered SOP, a checklist, `Step N:` paragraphs, a runbook with a JSON payload,
+a step table or plain prose. Every document is also a Markdown source; ten come
+as Word files and ten as PDF files, so import is tested on all three formats.
+
+Next to each document are `<name>.expected.json`, which lists the steps, roles,
+systems and exact source passages a reader should find, and `<name>.case.json`,
+a ready-made `caseDetails` input for testing the deployed workflow. Upload any
+document in the **Sources** drawer. The index and the file list are in
+[samples/process-documents/README.md](../samples/process-documents/README.md).
+
+The files are generated from `app/server/sample-pack/specs/`, so do not edit
+them by hand. After changing a specification, run
+`npm run samples:build --prefix app`. Add `-- --check` to confirm that nothing on
+disk has drifted; the tests run the same check.
+
+### Try It From A Sample Document To A Copilot Studio Draft
+
+This path needs no AI and no data of yours, and it ends in an unpublished draft in a
+Sandbox or Developer environment. It was run through the app against a live Sandbox on
+2026-12-20.
+
+1. In **Templates**, select **New blueprint**, name it, and upload
+   `samples/process-documents/source-to-pay/invoice-exception-triage.md` in the
+   **Sources** drawer. Select **Extract steps**. The offline parser reads the numbered
+   procedure and makes a blueprint of rule steps, a human review and two ends. It makes no
+   agent step, and a Copilot Studio draft needs one to four.
+2. Select a rule step in the process map or in the accessible step list, choose
+   **Add a review agent after this step** in the step inspector (see
+   [Review Agents For A Blueprint From A Document](#review-agents-for-a-blueprint-from-a-document)),
+   and select **Save**.
+3. Select **Use template**, fill in the owner role and the outcome, and select
+   **Save process**.
+4. Select **Open workflows**. Sign in with your Microsoft work account in the browser
+   window that opens, choose a Sandbox or Developer environment, and select
+   **Use environment**. The **Readiness** list says what is missing, if anything.
+5. Select **Validate draft (read-only)**, tick the confirmation, and select
+   **Create draft in Copilot Studio**. The draft is unpublished and has no tools. Review it
+   in Copilot Studio, and publish it from the Composer only after you confirm the
+   revision it is at.
+
+Each sample has a `<name>.case.json` with a ready-made input to test the workflow with once
+it is published.
+
+### Measured Quality on the Sample Documents
+
+`npm run samples:eval --prefix app` reads every Markdown, Word and PDF file the way
+the **Sources** drawer does and scores the blueprint a generator builds against the
+expected steps. **Recall** is the share of expected steps found, **precision** is the
+share of extracted steps that match one, and the other columns are scored per step. A
+cell is the average over the files. These numbers were measured on 2026-12-18. A quote
+counts as the document's own text when it matches the document with its whitespace
+collapsed, the rule that the Copilot host's own check applies, so the score does not
+prove that a quote is the document's text byte for byte. A test checks that for the
+offline parser, which quotes the document without a model in between, on every sample
+with LF and with CRLF line breaks.
+
+**Local parser (offline), 36 files.** The three formats score the same for every list
+shape. The table shape is read in Markdown and Word files and not in PDF files. Prose is
+not read, and the parser never works out a decision or an approval from a sentence.
+
+| Shape | Files | Recall | Precision | Roles | Decisions and approvals | Systems | Source links |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Numbered SOP | 10 | 100% | 88% | 0% | 0% | 100% | 100% |
+| Checklist | 7 | 100% | 100% | 0% | 0% | 100% | 100% |
+| Step paragraphs | 4 | 100% | 100% | 0% | 0% | 100% | 100% |
+| Runbook with a payload | 4 | 100% | 100% | 0% | 0% | 100% | 100% |
+| Step table | 5 | 60% | 100% | 60% | 0% | 60% | 60% |
+| Narrative prose | 6 | 0% | 0% | 0% | 0% | 0% | 0% |
+
+The numbered SOP loses precision because one sample lists its records as bullets, which a
+line-based parser reads as steps. That is the behavior to expect from a real document.
+The Word and PDF files of the runbook shape set the payload in a monospace font without
+fence markers, so a numbered line inside such a payload would be read as a step. The
+samples' payloads hold none, and only the Markdown files exercise code fences.
+
+**Copilot-hosted generator, 16 Markdown files, one run each.** It reads every shape.
+Its precision is lower because it adds the trigger, the end and the branch nodes that a
+blueprint needs, which an expected-step list does not contain.
+
+| Shape | Files | Recall | Precision | Roles | Decisions and approvals | Systems | Source links |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Numbered SOP | 4 | 94% | 73% | 89% | 100% | 100% | 94% |
+| Checklist | 3 | 93% | 74% | 93% | 100% | 100% | 93% |
+| Step paragraphs | 2 | 100% | 71% | 88% | 100% | 100% | 94% |
+| Runbook with a payload | 2 | 100% | 70% | 94% | 100% | 100% | 100% |
+| Step table | 2 | 100% | 67% | 94% | 100% | 100% | 100% |
+| Narrative prose | 3 | 96% | 74% | 93% | 100% | 100% | 96% |
+| All | 16 | 96% | 72% | 91% | 100% | 100% | 96% |
+
+Nine Word and PDF files, chosen to cover every shape, scored 98% (three Word files) and
+91% (six PDF files). The three step-table files, one Word and two PDF, were read with 96%
+recall, so the hosted generator reads a table that the offline parser cannot.
+
+What the run found, and what became of it:
+
+* A PDF line that wraps cut a list step short, so the system named later in the sentence
+  and the evidence quote were lost (systems 0% to 50%, source links 10% to 33% on PDF).
+  The local parser now keeps a wrapped item as one step, and PDF scores like the other
+  formats.
+* A numbered step table gave the local parser nothing. It now reads the rows of a
+  Markdown or Word table, with the Role and System columns when the header has them (#107).
+* The first hosted run scored 55% on systems and 81% on roles. The prompt now asks for
+  the document's own role and system names. On the same nine files the systems went from
+  31% to 100%, the roles from 78% to 93% and the score from 79% to 97%. The 16-file
+  table above is a complete run with the new prompt.
+* The hosted generator is not fully reliable yet. Six of 41 first attempts failed: one
+  timeout and five invalid outputs, all of which succeeded when run again. The Word and PDF
+  figures above count those retries. A later run of the 16 Markdown files with the cause
+  written down for each failure (`#112`) had 14 successes and 2 failures, both a graph rule
+  that the model broke: a step with no way forward, and a decision without distinct labeled
+  branches. Stating the graph rules again in the prompt did not help: the same files then
+  had 4 failures (two quotes that were not word for word, one step with no way forward and
+  one turn that ran out of the 120 seconds at 122). So a failed attempt is shown as
+  rejected, nothing is saved, and trying again is the person's choice, because it sends the
+  documents to GitHub Copilot again.
+
+The hosted runs sent the invented documents to GitHub Copilot under the signed-in
+account, through a separate API with its own data directory so that the consent was
+recorded there and not in the real workspace. The agent host chooses the model and does
+not report it, so it is not recorded here. A single run per file varies from run to run:
+the same file found 8 of 8 steps in a first test and 7 of 8 in the full run.
+
+
+## Choose how to handle a vendor invoice exception
+
+Open **Blueprint library → Community**, search for **Invoice exception triage**
+and preview the ten steps. Assign your own reviewer role and import a copy.
+Alternatively, download blueprint.json from the
+[community library](https://github.com/seangalliher/process-blueprints)
+and choose **Import blueprint.json**. Treat every file as untrusted.
+The import creates a process and editable draft with independent history.
+
+On **Blueprint**, compare **One case** and **Recurring**. Expand the evidence
+step for a Cowork prompt or a draft process skill. Review the explanation,
+routing and approval separately. These session-only suggestions do not
+change what Studio runs. The workflow wizard summarizes the current choice.
+Use the blueprint editor to customize the saved design.
+
+To contribute, open **My library → Share** and inspect the complete file.
+Source evidence is removed. Free text can still contain private details.
+Only export designs you may redistribute. Submit the file manually for
+review on GitHub. No personal workspace is synchronized.
+
+### Attribution and history
+
+Expand **Attribution & history** on an imported blueprint or file preview.
+Composer reads public credit from the original import, even after editing
+or restarting. The parent fingerprint identifies the exact canonical pack.
+Credits are declarations from the file and do not verify identity.
+
+When sharing, enter a public name or alias (blank means anonymous) and a
+change note. Your local owner role stays private. Review the complete JSON,
+including all inherited credits, before agreeing to distribute your changes
+under CC BY 4.0. Prior terms and notice requirements still apply. Internal
+or multi-design imports cannot be shared from the library.
+
+The [community library](https://github.com/seangalliher/process-blueprints#licensing)
+uses CC BY 4.0 for content and MIT for implementation files. Composer itself
+and its other bundled starters remain Apache 2.0.

@@ -1,0 +1,125 @@
+{
+  "id": "pack-product-launch-readiness-gate",
+  "title": "New Product Launch Pricing and Costing Readiness",
+  "domain": "Concept to market",
+  "shape": "markdown-table",
+  "summary": "Confirm that a new product has released master data, an active cost version and trade agreement pricing before the commercial launch is approved.",
+  "templateId": "product-launch-readiness-gate",
+  "area": {
+    "id": "concept-to-market",
+    "title": "Concept to market",
+    "sequenceId": "30.00.000.000"
+  },
+  "documentNumber": "PM-GATE-002",
+  "files": [
+    "product-launch-readiness-gate.md",
+    "product-launch-readiness-gate.docx",
+    "product-launch-readiness-gate.pdf"
+  ],
+  "caseInput": "product-launch-readiness-gate.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "product-launch-readiness-gate-1",
+      "label": "Request the launch gate",
+      "role": "Product Manager",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Requests the launch gate and lists the products and the legal entities.",
+      "keywords": [
+        "launch gate",
+        "products",
+        "legal entities"
+      ]
+    },
+    {
+      "id": "product-launch-readiness-gate-2",
+      "label": "Read the released product, costs and pricing",
+      "role": "Product Data Steward",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Reads the released product, the active cost version and the trade agreement prices.",
+      "keywords": [
+        "released product",
+        "cost version",
+        "trade agreement"
+      ]
+    },
+    {
+      "id": "product-launch-readiness-gate-3",
+      "label": "Verify costing, tax groups and margin floor",
+      "role": "Cost Accountant",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "Verifies the costing, the tax groups and the margin floor for each product.",
+      "keywords": [
+        "costing",
+        "tax groups",
+        "margin floor"
+      ]
+    },
+    {
+      "id": "product-launch-readiness-gate-4",
+      "label": "Confirm every product is ready for launch approval",
+      "role": "Pricing Analyst",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether every product is ready for launch approval.",
+      "keywords": [
+        "product",
+        "ready",
+        "launch approval"
+      ]
+    },
+    {
+      "id": "product-launch-readiness-gate-5",
+      "label": "Prepare the launch readiness brief",
+      "role": "Product Manager",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Prepares the launch readiness brief that summarizes costs, prices and margins.",
+      "keywords": [
+        "readiness brief",
+        "costs",
+        "margins"
+      ]
+    },
+    {
+      "id": "product-launch-readiness-gate-6",
+      "label": "Approve the commercial launch",
+      "role": "Commercial Finance Lead",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Approves the commercial launch.",
+      "keywords": [
+        "approves",
+        "commercial launch"
+      ]
+    },
+    {
+      "id": "product-launch-readiness-gate-7",
+      "label": "Prepare the launch sign-off record",
+      "role": "Pricing Analyst",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Prepares the launch readiness sign-off record.",
+      "keywords": [
+        "sign-off record",
+        "readiness"
+      ]
+    },
+    {
+      "id": "product-launch-readiness-gate-8",
+      "label": "Hold the launch for missing setup",
+      "role": "Product Manager",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Holds the launch and lists the missing setup when a product is not ready.",
+      "keywords": [
+        "holds",
+        "missing setup",
+        "not ready"
+      ]
+    }
+  ]
+}

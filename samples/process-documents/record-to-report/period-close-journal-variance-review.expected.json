@@ -1,0 +1,140 @@
+{
+  "id": "pack-period-close-journal-variance-review",
+  "title": "Month-End Reconciliation and Journal Review",
+  "domain": "Record to report",
+  "shape": "numbered-sop",
+  "summary": "Reconcile the subledgers to the general ledger and review manual journals during the month-end close so that the books close on time with supported balances.",
+  "templateId": "period-close-journal-variance-review",
+  "area": {
+    "id": "record-to-report",
+    "title": "Record to report",
+    "sequenceId": "90.00.000.000"
+  },
+  "documentNumber": "GL-SOP-021",
+  "files": [
+    "period-close-journal-variance-review.md",
+    "period-close-journal-variance-review.docx",
+    "period-close-journal-variance-review.pdf"
+  ],
+  "caseInput": "period-close-journal-variance-review.case.json",
+  "distractorLines": 4,
+  "expectedSteps": [
+    {
+      "id": "period-close-journal-variance-review-1",
+      "label": "Open the period-close reconciliation task",
+      "role": "GL Accountant",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "GL Accountant opens the period-close reconciliation task for the legal entity in Dynamics 365 Finance.",
+      "keywords": [
+        "reconciliation task",
+        "legal entity",
+        "opens"
+      ]
+    },
+    {
+      "id": "period-close-journal-variance-review-2",
+      "label": "Read the trial balance, subledgers and accruals",
+      "role": "GL Accountant",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "GL Accountant reads the trial balance, the subledger balances and the accrual proposals for the period.",
+      "keywords": [
+        "trial balance",
+        "subledger",
+        "accrual"
+      ]
+    },
+    {
+      "id": "period-close-journal-variance-review-3",
+      "label": "Check balances, variances and segregation of duties",
+      "role": "GL Accountant",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "GL Accountant checks that each account balances, that the variance is within the threshold and that no journal breaks segregation of duties.",
+      "keywords": [
+        "balances",
+        "variance",
+        "segregation"
+      ]
+    },
+    {
+      "id": "period-close-journal-variance-review-4",
+      "label": "Confirm the reconciliation schedule is complete",
+      "role": "GL Accountant",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the reconciliation schedule is complete for every account in scope.",
+      "keywords": [
+        "reconciliation schedule",
+        "complete",
+        "account"
+      ]
+    },
+    {
+      "id": "period-close-journal-variance-review-5",
+      "label": "Explain the period-over-period variances",
+      "role": "Financial Reporting Analyst",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Financial Reporting Analyst explains the period-over-period variances above the review threshold.",
+      "keywords": [
+        "period-over-period",
+        "variances",
+        "review threshold"
+      ]
+    },
+    {
+      "id": "period-close-journal-variance-review-6",
+      "label": "Review and sign off the reconciliations",
+      "role": "Accounting Supervisor",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Accounting Supervisor reviews the reconciliation schedule and signs off each reconciled account.",
+      "keywords": [
+        "reviews",
+        "signs off",
+        "reconciled"
+      ]
+    },
+    {
+      "id": "period-close-journal-variance-review-7",
+      "label": "Approve the close journal packet",
+      "role": "Corporate Controller",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Corporate Controller approves the close journal packet before any entry is posted.",
+      "keywords": [
+        "approves",
+        "journal packet",
+        "posted"
+      ]
+    },
+    {
+      "id": "period-close-journal-variance-review-8",
+      "label": "Prepare the general journal draft",
+      "role": "GL Accountant",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "GL Accountant prepares the general journal draft in Dynamics 365 Finance for the approved entries.",
+      "keywords": [
+        "general journal",
+        "draft",
+        "approved entries"
+      ]
+    },
+    {
+      "id": "period-close-journal-variance-review-9",
+      "label": "Hold the close task for investigation",
+      "role": "GL Accountant",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "GL Accountant holds the close task and opens an investigation when a balance cannot be supported.",
+      "keywords": [
+        "holds",
+        "investigation",
+        "supported"
+      ]
+    }
+  ]
+}

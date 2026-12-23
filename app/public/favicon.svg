@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .badge { fill: #25459b }
+    .mark { fill: #ffffff; stroke: #ffffff }
+    @media (prefers-color-scheme: dark) {
+      .badge { fill: #8db4ff }
+      .mark { fill: #0b1424; stroke: #0b1424 }
+    }
+  </style>
+  <rect class="badge" width="32" height="32" rx="7"/>
+  <g class="mark" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 16h5M14 16l5-6M14 16l5 6" fill="none"/>
+    <circle cx="8" cy="16" r="3"/>
+    <circle cx="22" cy="9" r="3"/>
+    <circle cx="22" cy="23" r="3"/>
+  </g>
+</svg>

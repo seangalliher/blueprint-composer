@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            tools/studio-bridge/package-lock.json
+      - run: npm ci
+      # The Copilot Studio bridge is optional and separate from the app's dependencies. Installing it here runs the real
+      # installer on both systems and lets the contract tests exercise the real bridge.
+      - run: npm run studio:install
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+        env:
+          PBC_REQUIRE_STUDIO_BRIDGE: '1'
+      - run: npm run build
+      - name: Verify compiled API package health check
+        run: node scripts/verify-api-package.mjs
+
+  windows-setup:
+    name: Clean Windows installation
+    runs-on: windows-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build and smoke test the per-user installer
+        shell: pwsh
+        run: |
+          ./windows/build.ps1
+          ./windows/smoke.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: composer-windows-preview
+          retention-days: 7
+          path: |
+            app/src-tauri/target/release/composer-desktop.exe
+            app/build/ProcessBlueprintComposer-*.exe
+            app/build/SHA256SUMS.txt

@@ -1,0 +1,96 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 3003 >>
+stream
+BT /F2 16 Tf 56.00 724.00 Td (RN-CHK-004 Rental Return Inspection Checklist) Tj ET
+BT /F1 10.5 Tf 56.00 698.60 Td (Document RN-CHK-004 | Owner Rental Operations Manager | Version 1.0 | Effective 2026-02-23) Tj ET
+BT /F2 13 Tf 56.00 667.60 Td (Purpose) Tj ET
+BT /F1 10.5 Tf 56.00 646.40 Td (Separate quick-turn returns from full service inspections and settle the final billing) Tj ET
+BT /F1 10.5 Tf 56.00 632.40 Td (before a rental asset goes back into the fleet.) Tj ET
+BT /F2 13 Tf 56.00 601.40 Td (Scope) Tj ET
+BT /F1 10.5 Tf 56.00 580.20 Td (Applies to rental fleet items returned to the depot and recorded as inbound movements in) Tj ET
+BT /F1 10.5 Tf 56.00 566.20 Td (Dynamics 365 Supply Chain Management.) Tj ET
+BT /F2 13 Tf 56.00 535.20 Td (Roles) Tj ET
+BT /F2 9.5 Tf 56.00 514.00 Td (Role) Tj ET
+BT /F2 9.5 Tf 306.00 514.00 Td (Responsibility) Tj ET
+BT /F1 9.5 Tf 56.00 497.00 Td (Depot Clerk) Tj ET
+BT /F1 9.5 Tf 306.00 497.00 Td (Records the return and holds assets that fail) Tj ET
+BT /F1 9.5 Tf 306.00 484.00 Td (verification.) Tj ET
+BT /F1 9.5 Tf 56.00 467.00 Td (Rental Coordinator) Tj ET
+BT /F1 9.5 Tf 306.00 467.00 Td (Checks the agreement, the meter and the fees.) Tj ET
+BT /F1 9.5 Tf 56.00 450.00 Td (Service Technician) Tj ET
+BT /F1 9.5 Tf 306.00 450.00 Td (Inspects the asset.) Tj ET
+BT /F1 9.5 Tf 56.00 433.00 Td (Rental Manager) Tj ET
+BT /F1 9.5 Tf 306.00 433.00 Td (Approves the return billing.) Tj ET
+BT /F2 13 Tf 56.00 400.00 Td (Procedure) Tj ET
+BT /F1 10.5 Tf 56.00 378.80 Td (- [ ] Depot Clerk records the inbound rental movement with the asset number and the meter) Tj ET
+BT /F1 10.5 Tf 82.00 364.80 Td (reading.) Tj ET
+BT /F1 10.5 Tf 56.00 348.80 Td (- [ ] Rental Coordinator reads the rental agreement, the meter history and the quick-turn) Tj ET
+BT /F1 10.5 Tf 82.00 334.80 Td (limits in Dynamics 365 Supply Chain Management.) Tj ET
+BT /F1 10.5 Tf 56.00 318.80 Td (- [ ] Rental Coordinator evaluates the quick-turn threshold and calculates the overuse and) Tj ET
+BT /F1 10.5 Tf 82.00 304.80 Td (cleaning fees.) Tj ET
+BT /F1 10.5 Tf 56.00 288.80 Td (- [ ] Decision: Confirm whether the return evidence and the meter reading are verified.) Tj ET
+BT /F1 10.5 Tf 56.00 272.80 Td (- [ ] Service Technician summarizes the inspection path, either a quick-turn check or a full) Tj ET
+BT /F1 10.5 Tf 82.00 258.80 Td (service inspection.) Tj ET
+BT /F1 10.5 Tf 56.00 242.80 Td (- [ ] Rental Coordinator calculates the billing difference against the rental agreement.) Tj ET
+BT /F1 10.5 Tf 56.00 226.80 Td (- [ ] Rental Manager approves the return billing.) Tj ET
+BT /F1 10.5 Tf 56.00 210.80 Td (- [ ] Rental Coordinator prepares the rental return billing draft in Dynamics 365 Supply) Tj ET
+BT /F1 10.5 Tf 82.00 196.80 Td (Chain Management.) Tj ET
+BT /F1 10.5 Tf 56.00 180.80 Td (- [ ] Depot Clerk holds the asset for a depot inspection when the meter or the evidence) Tj ET
+BT /F1 10.5 Tf 82.00 166.80 Td (cannot be verified.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 780 >>
+stream
+BT /F2 13 Tf 56.00 718.00 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 696.80 Td (A rental asset does not return to the available fleet before the return billing is) Tj ET
+BT /F1 10.5 Tf 56.00 682.80 Td (approved. Fee waivers above USD 250.00 need the Rental Manager.) Tj ET
+BT /F2 13 Tf 56.00 651.80 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 630.60 Td (Assets returned damaged follow RN-CHK-009 and go to the service depot.) Tj ET
+BT /F2 13 Tf 56.00 599.60 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 578.40 Td (Keep the return movement, the inspection result and the billing approval.) Tj ET
+BT /F2 13 Tf 56.00 547.40 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 526.20 Td (RN-CHK-009 Damaged Returns. RN-POL-002 Rental Fees.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000003470 00000 n 
+0000003616 00000 n 
+0000004447 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+4593
+%%EOF

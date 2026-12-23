@@ -1,0 +1,91 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 3189 >>
+stream
+BT /F2 16 Tf 56.00 724.00 Td (FS-WI-010 Critical Work Order Parts and SLA Dispatch) Tj ET
+BT /F1 10.5 Tf 56.00 698.60 Td (Document FS-WI-010 | Owner Field Service Director | Version 1.5 | Effective 2026-02-09) Tj ET
+BT /F2 13 Tf 56.00 667.60 Td (Purpose) Tj ET
+BT /F1 10.5 Tf 56.00 646.40 Td (Decide how to dispatch a technician to a critical work order by checking part availability,) Tj ET
+BT /F1 10.5 Tf 56.00 632.40 Td (service entitlement and the SLA clock.) Tj ET
+BT /F2 13 Tf 56.00 601.40 Td (Scope) Tj ET
+BT /F1 10.5 Tf 56.00 580.20 Td (Applies to priority 1 work orders for customers with an active service agreement in) Tj ET
+BT /F1 10.5 Tf 56.00 566.20 Td (Dynamics 365 Supply Chain Management.) Tj ET
+BT /F2 13 Tf 56.00 535.20 Td (Roles) Tj ET
+BT /F2 9.5 Tf 56.00 514.00 Td (Role) Tj ET
+BT /F2 9.5 Tf 306.00 514.00 Td (Responsibility) Tj ET
+BT /F1 9.5 Tf 56.00 497.00 Td (Service Coordinator) Tj ET
+BT /F1 9.5 Tf 306.00 497.00 Td (Logs the work order and escalates exceptions.) Tj ET
+BT /F1 9.5 Tf 56.00 480.00 Td (Dispatcher) Tj ET
+BT /F1 9.5 Tf 306.00 480.00 Td (Checks entitlement and parts, and books the) Tj ET
+BT /F1 9.5 Tf 306.00 467.00 Td (technician.) Tj ET
+BT /F1 9.5 Tf 56.00 450.00 Td (Parts Planner) Tj ET
+BT /F1 9.5 Tf 306.00 450.00 Td (Compares sourcing options for the parts.) Tj ET
+BT /F1 9.5 Tf 56.00 433.00 Td (Service Manager) Tj ET
+BT /F1 9.5 Tf 306.00 433.00 Td (Approves the parts plan.) Tj ET
+BT /F2 13 Tf 56.00 400.00 Td (Procedure) Tj ET
+BT /F1 10.5 Tf 56.00 378.80 Td (The Service Coordinator logs the critical work order with the customer, the asset and the) Tj ET
+BT /F1 10.5 Tf 56.00 364.80 Td (SLA start time. The Dispatcher reads the service entitlement, the van stock and the) Tj ET
+BT /F1 10.5 Tf 56.00 350.80 Td (warehouse stock in Dynamics 365 Supply Chain Management. The Dispatcher checks that the) Tj ET
+BT /F1 10.5 Tf 56.00 336.80 Td (entitlement covers the work and that the parts are available within the SLA window.) Tj ET
+BT /F1 10.5 Tf 56.00 315.80 Td (The Dispatcher confirms whether the entitlement and the part availability are verified. The) Tj ET
+BT /F1 10.5 Tf 56.00 301.80 Td (Parts Planner compares the dispatch options and the parts sourcing options and recommends) Tj ET
+BT /F1 10.5 Tf 56.00 287.80 Td (one. The Service Manager approves the parts plan before the technician is booked.) Tj ET
+BT /F1 10.5 Tf 56.00 266.80 Td (The Dispatcher prepares the parts allocation draft for the work order in Dynamics 365) Tj ET
+BT /F1 10.5 Tf 56.00 252.80 Td (Supply Chain Management. If the order is not covered or the part is out of stock, the) Tj ET
+BT /F1 10.5 Tf 56.00 238.80 Td (Service Coordinator escalates to the Service Manager.) Tj ET
+BT /F2 13 Tf 56.00 207.80 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 186.60 Td (A technician is never booked before the Service Manager approves the plan. Parts are never) Tj ET
+BT /F1 10.5 Tf 56.00 172.60 Td (taken from another technician van without the owner agreeing.) Tj ET
+BT /F2 13 Tf 56.00 141.60 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 120.40 Td (Orders for life-safety equipment follow FS-WI-002 and are dispatched first.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 360 >>
+stream
+BT /F2 13 Tf 56.00 718.00 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 696.80 Td (Keep the work order, the options compared and the approved plan.) Tj ET
+BT /F2 13 Tf 56.00 665.80 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 644.60 Td (FS-WI-002 Life-Safety Equipment. FS-POL-001 Service Level Agreements.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000003656 00000 n 
+0000003802 00000 n 
+0000004213 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+4359
+%%EOF

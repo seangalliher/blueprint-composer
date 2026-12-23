@@ -1,0 +1,1470 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { isDeepStrictEqual, types } from 'node:util'
+import { companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
+import { z } from 'zod'
+import { parseRequirementDocument, validateBlueprint } from '../src/domain/blueprint.js'
+import { buildStudioDraftHistory, compareArtifactReadback, createGenerationManifest, type GenerationSnapshot, type TargetScope } from '../src/domain/capabilities.js'
+import type { Blueprint, GenerationJob, GenerationRequest } from '../src/domain/contracts.js'
+import { canonicalDecisionJson, decisionContextSchema, evaluationConfigurationSchema, scenarioInstanceSchema, type DecisionContext, type EvaluationConfiguration, type ScenarioInstance } from '../src/domain/decision-lab.js'
+import { outcomePlanHistorySchema, outcomePlanRevisionSchema, outcomePlanSaveSchema, type OutcomePlanRevision, type OutcomePlanSave } from '../src/domain/outcomes.js'
+import { isolatedStateSchema, type IsolatedState } from '../src/domain/governance.js'
+import { initialProcessCatalog, managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
+import { originFor, type Origin } from '../src/domain/lineage.js'
+import { importProcessPack, PortableLimitError, validateProcessPack, type ProcessPack } from '../src/domain/process-packs.js'
+import { buildStudioDraftPlan, studioDraftReconcileRequestSchema, type StudioDraftJob, type StudioDraftPlan } from '../src/domain/studio-draft.js'
+import { SqliteArtifactRepository } from './artifacts.js'
+import { AgentInventoryService, SqliteAgentInventoryRepository, type AgentInventoryServiceOptions } from './agent-inventory.js'
+import { CatalogReleaseService, SqliteCatalogReleaseRepository, type CatalogReleaseServiceOptions } from './catalog-release.js'
+import { EvidenceError, EvidenceService, SqliteEvidenceRepository, type EvidenceServiceOptions } from './evidence.js'
+import { GovernanceService, type GovernanceOptions } from './governance.js'
+import { SqliteGovernanceRepository, SqliteIsolatedActionAdapter } from './governance-repository.js'
+import { ApiError, type ErrorCode } from './errors.js'
+import { provisioningOperationSchema, type ProvisioningOperation } from './provisioning/schemas.js'
+import { blueprintSchema, hasUnsafeNarrative, identifierSchema } from './validation.js'
+
+const revisionVersion = z.number().int().positive()
+const revisionPageSchema = z.strictObject({
+  limit: z.number().int().min(1).max(100).default(50),
+  offset: z.number().int().min(0).max(100_000).default(0),
+})
+const revisionMetadataSchema = z.strictObject({
+  id: z.string().min(1).max(200),
+  version: revisionVersion,
+  contentHash: z.string().regex(/^[a-f0-9]{64}$/),
+  hashAlgorithm: z.literal('sha256'),
+  canonicalization: z.literal('sorted-json-v1'),
+  parentVersion: revisionVersion.nullable(),
+  revertedFromVersion: revisionVersion.nullable(),
+  origin: z.enum(['seed', 'migration', 'create', 'edit', 'review', 'generation', 'native-link', 'revert']),
+  recordedAt: z.iso.datetime(),
+  authorIdentity: z.string().min(1).max(200).nullable(),
+  changeReason: z.string().trim().min(1).max(500),
+})
+const revisionMigrationSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  appliedAt: z.iso.datetime(),
+  backupFile: z.string().min(1).nullable(),
+  historyPolicy: z.literal('current-snapshot-only'),
+})
+const revisionMigrationKey = 'revision-history-migration'
+
+export const revertRequestSchema = z.strictObject({
+  targetVersion: revisionVersion,
+  expectedCurrentVersion: revisionVersion,
+  changeReason: z.string().trim().min(1).max(500),
+})
+export type RevertRequest = z.infer<typeof revertRequestSchema>
+export type RevisionMetadata = z.infer<typeof revisionMetadataSchema>
+export type RevisionMigration = z.infer<typeof revisionMigrationSchema>
+export interface Revision<Snapshot> extends RevisionMetadata {
+  snapshot: Snapshot
+}
+export type BlueprintRevision = Revision<Blueprint>
+export type ProcessRevision = Revision<ManagedProcess>
+export interface RevisionHistory {
+  id: string
+  currentVersion: number
+  firstAvailableVersion: number
+  earlierHistory: 'unknown' | 'none'
+  revisions: RevisionMetadata[]
+  page: { limit: number; offset: number; total: number; hasMore: boolean }
+}
+
+type RevisionTable = 'blueprint_revisions' | 'process_revisions'
+type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
+
+function canonicalJson(value: JsonValue): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+const processErrors = {
+  invalid: 'Check the process details, intended outcome, and canonical Copilot Studio workflow links. Measurement fields and duplicate links are not accepted.',
+  blueprint: 'Choose an existing blueprint for this process.',
+  version: 'Use version 1 for a new process and a positive workflow blueprint version no later than the current blueprint.',
+  verification: 'Workflow links must be user-linked. A link does not verify execution or publication.',
+  conflict: 'This process has changed. Your edits are retained; reload the latest process before saving again.',
+} as const
+
+export class ProcessCatalogError extends Error {
+  readonly status: number
+  readonly code: 'VERSION_CONFLICT' | 'INVALID_REQUEST'
+
+  constructor(reason: keyof typeof processErrors) {
+    super(processErrors[reason])
+    this.name = 'ProcessCatalogError'
+    this.status = reason === 'conflict' ? 409 : 422
+    this.code = reason === 'conflict' ? 'VERSION_CONFLICT' : 'INVALID_REQUEST'
+  }
+}
+
+function workflowKey(url: string): string {
+  const identity = studioWorkflowIdentity(url)!
+  return `${identity.environmentId}/${identity.workflowId}`
+}
+
+export class PackImportError extends Error {
+  readonly status: number
+  constructor(readonly code: 'PACK_COLLISION' | 'PACK_REPLAY_CONFLICT' | 'INVALID_PACK') {
+    super(`Pack import unavailable: ${code}.`)
+    this.status = code === 'INVALID_PACK' ? 422 : 409
+  }
+}
+
+export type StoredPackImport = Awaited<ReturnType<typeof importProcessPack>>
+
+function allocatedPackIds(pack: ProcessPack): string[] {
+  return [pack.id, ...pack.processes.map(entry => entry.process.id), ...pack.blueprints.flatMap(blueprint => [blueprint.id, ...blueprint.nodes.map(node => node.id), ...blueprint.edges.map(edge => edge.id), ...blueprint.sources.map(source => source.id)])]
+}
+
+interface JobRow {
+  id: string
+  status: GenerationJob['status']
+  stage: string
+  request: string
+  blueprint: string | null
+  error: string | null
+  created_at: string
+  updated_at: string
+}
+
+export class BlueprintStore {
+  private readonly database: DatabaseSync
+  private closed = false
+  private artifacts?: SqliteArtifactRepository
+  private catalogReleases?: SqliteCatalogReleaseRepository
+  private workspaceRepositories?: {
+    governance: SqliteGovernanceRepository
+    inventory: SqliteAgentInventoryRepository
+    evidence: SqliteEvidenceRepository
+  }
+
+  constructor(dataDirectory: string, seeds: Blueprint[]) {
+    mkdirSync(dataDirectory, { recursive: true, mode: 0o700 })
+    const databasePath = join(dataDirectory, 'blueprints.sqlite')
+    const preexisting = existsSync(databasePath)
+    this.database = new DatabaseSync(databasePath)
+    try {
+      this.database.exec(`
+        PRAGMA busy_timeout = 3000;
+        PRAGMA foreign_keys = ON;
+        PRAGMA journal_mode = WAL;
+        PRAGMA locking_mode = EXCLUSIVE;
+        PRAGMA synchronous = FULL;
+        CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS blueprints (
+          id TEXT PRIMARY KEY,
+          model TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS company_profiles (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS company_adoptions (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), source TEXT NOT NULL, record TEXT NOT NULL, UNIQUE(company,source));
+        CREATE TABLE IF NOT EXISTS process_catalog (
+          id TEXT PRIMARY KEY,
+          record TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS studio_drafts (
+          id TEXT PRIMARY KEY,
+          record TEXT NOT NULL,
+          plan TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS studio_draft_bindings (
+          job_id TEXT PRIMARY KEY,
+          binding TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS studio_consumed_approvals (
+          approval_hash TEXT PRIMARY KEY,
+          operation TEXT NOT NULL,
+          workflow_key TEXT NOT NULL,
+          consumed_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS studio_uncertain_test_starts (
+          workflow_key TEXT PRIMARY KEY,
+          at TEXT NOT NULL,
+          reason TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS provisioning_operations (
+          id TEXT PRIMARY KEY,
+          started_at TEXT NOT NULL,
+          record TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS agent_host_consent (
+          workspace_id TEXT PRIMARY KEY,
+          accepted INTEGER NOT NULL,
+          acknowledged_disclosure INTEGER NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS mcp_proposals (
+          id TEXT PRIMARY KEY,
+          tool_name TEXT NOT NULL,
+          blueprint_id TEXT NOT NULL,
+          expected_version INTEGER NOT NULL,
+          node_id TEXT NOT NULL,
+          patch TEXT NOT NULL,
+          rationale TEXT NOT NULL,
+          status TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          decided_at TEXT,
+          decision_note TEXT
+        );
+        CREATE TABLE IF NOT EXISTS jobs (
+          id TEXT PRIMARY KEY,
+          status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'succeeded', 'failed')),
+          stage TEXT NOT NULL,
+          request TEXT NOT NULL,
+          blueprint TEXT,
+          error TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+      `)
+      const migration = this.database.prepare('SELECT value FROM metadata WHERE key = ?').get(revisionMigrationKey)
+      if (migration) revisionMigrationSchema.parse(JSON.parse(migration.value as string))
+      const backupFile = !migration && preexisting ? `blueprints.pre-revisions-${randomUUID()}.sqlite` : null
+      if (backupFile) {
+        this.database.prepare('VACUUM INTO ?').run(join(dataDirectory, backupFile))
+        chmodSync(join(dataDirectory, backupFile), 0o600)
+      }
+      this.transaction(() => {
+        if (!migration) this.migrateRevisions(backupFile)
+        this.database.exec('CREATE TABLE IF NOT EXISTS decision_lab_bindings (context_key TEXT PRIMARY KEY, record TEXT NOT NULL CHECK (json_valid(record)))')
+        this.database.exec(`
+          CREATE TABLE IF NOT EXISTS outcome_plan_revisions (
+            context_key TEXT NOT NULL, version INTEGER NOT NULL CHECK (version > 0),
+            request_id TEXT NOT NULL UNIQUE, request_hash TEXT NOT NULL,
+            record TEXT NOT NULL CHECK (json_valid(record)), PRIMARY KEY (context_key, version)
+          );
+          CREATE TRIGGER IF NOT EXISTS outcome_plans_no_update BEFORE UPDATE ON outcome_plan_revisions
+          BEGIN SELECT RAISE(ABORT, 'Outcome plans are append-only'); END;
+          CREATE TRIGGER IF NOT EXISTS outcome_plans_no_delete BEFORE DELETE ON outcome_plan_revisions
+          BEGIN SELECT RAISE(ABORT, 'Outcome plans are append-only'); END;
+        `)
+        const installed = this.database.prepare('SELECT value FROM metadata WHERE key = ?').get('seeds-installed')
+        const bpcInstalled = this.database.prepare('SELECT value FROM metadata WHERE key = ?').get('seeds-bpc-2026-10-v2')
+        if (!installed || !bpcInstalled) {
+          const insert = this.database.prepare('INSERT OR IGNORE INTO blueprints (id, model) VALUES (?, ?)')
+          const update = this.database.prepare('UPDATE blueprints SET model = ? WHERE id = ?')
+          for (const blueprint of seeds) {
+            if (insert.run(blueprint.id, JSON.stringify(blueprint)).changes === 1) {
+              this.appendRevision('blueprint_revisions', blueprint, 'seed', null, 'Installed blueprint seed')
+            } else if (blueprint.bpc) {
+              const existing = this.getBlueprint(blueprint.id)
+              const backfilledBpc = existing
+                ? !existing.bpc
+                  ? blueprint.bpc
+                  : existing.bpc.bpcRelease === blueprint.bpc.bpcRelease
+                    && existing.bpc.bpcAreaId === blueprint.bpc.bpcAreaId
+                    && !existing.bpc.bpcSequenceId
+                    && blueprint.bpc.bpcSequenceId
+                    ? { ...existing.bpc, bpcSequenceId: blueprint.bpc.bpcSequenceId }
+                    : undefined
+                : undefined
+              if (existing && backfilledBpc) {
+                const upgraded: Blueprint = { ...existing, version: existing.version + 1, bpc: backfilledBpc }
+                update.run(JSON.stringify(upgraded), upgraded.id)
+                this.appendRevision('blueprint_revisions', upgraded, 'migration', existing.version, 'Backfilled October 2026 BPC taxonomy metadata')
+              }
+            }
+          }
+          if (!installed) this.database.prepare('INSERT INTO metadata (key, value) VALUES (?, ?)').run('seeds-installed', '1')
+        }
+        const catalogInstalled = this.database.prepare('SELECT value FROM metadata WHERE key = ?').get('process-catalog-seeds-installed')
+        if (!catalogInstalled) {
+          const insert = this.database.prepare('INSERT OR IGNORE INTO process_catalog (id, record) VALUES (?, ?)')
+          for (const process of initialProcessCatalog(this.listBlueprints())) {
+            if (insert.run(process.id, JSON.stringify(process)).changes === 1) {
+              this.appendRevision('process_revisions', process, 'seed', null, 'Installed process seed')
+            }
+          }
+          this.database.prepare('INSERT INTO metadata (key, value) VALUES (?, ?)').run('process-catalog-seeds-installed', '1')
+        } else if (!bpcInstalled) {
+          const blueprintById = new Map(this.listBlueprints().map(bp => [bp.id, bp]))
+          const updateProcess = this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?')
+          for (const process of this.listProcesses()) {
+            const linked = blueprintById.get(process.blueprintId)
+            const backfilledBpc = linked?.bpc
+              ? !process.bpc
+                ? linked.bpc
+                : process.bpc.bpcRelease === linked.bpc.bpcRelease
+                  && process.bpc.bpcAreaId === linked.bpc.bpcAreaId
+                  && !process.bpc.bpcSequenceId
+                  && linked.bpc.bpcSequenceId
+                  ? { ...process.bpc, bpcSequenceId: linked.bpc.bpcSequenceId }
+                  : undefined
+              : undefined
+            if (backfilledBpc) {
+              const upgraded: ManagedProcess = { ...process, version: process.version + 1, bpc: backfilledBpc }
+              updateProcess.run(JSON.stringify(upgraded), upgraded.id)
+              this.appendRevision('process_revisions', upgraded, 'migration', process.version, 'Backfilled October 2026 BPC taxonomy metadata')
+            }
+          }
+        }
+        if (!bpcInstalled) {
+          this.database.prepare('INSERT INTO metadata (key, value) VALUES (?, ?)').run('seeds-bpc-2026-10-v2', '1')
+        }
+        this.database.prepare(`
+          UPDATE jobs SET status = 'failed', stage = 'Interrupted by restart', error = ?, blueprint = NULL, updated_at = ?
+          WHERE status IN ('queued', 'running')
+        `).run(new ApiError('GENERATION_INTERRUPTED').message, new Date().toISOString())
+        const interrupted = this.database.prepare('SELECT id, record FROM studio_drafts').all()
+        for (const row of interrupted) {
+          const job = JSON.parse(row.record as string) as StudioDraftJob
+          if (job.status === 'queued' || job.status === 'running') {
+            this.updateStudioDraft(job.id, { status: 'failed', stage: 'Interrupted by restart', error: 'Authoring was interrupted. Inspect any retained draft URL before creating another workflow.' })
+          }
+        }
+      })
+    } catch (error) {
+      this.database.close()
+      throw error
+    }
+  }
+
+  private transaction<Result>(operation: () => Result & (Extract<Result, PromiseLike<unknown>> extends never ? unknown : never)): Result {
+    if (types.isAsyncFunction(operation)) throw new Error('Store transactions must be synchronous.')
+    const savepoint = this.database.isTransaction ? `store_${randomUUID().replaceAll('-', '')}` : undefined
+    this.database.exec(savepoint ? `SAVEPOINT ${savepoint}` : 'BEGIN IMMEDIATE')
+    try {
+      const result = operation()
+      if (types.isPromise(result)) {
+        void result.catch(() => undefined)
+        throw new Error('Store transactions must be synchronous.')
+      }
+      if (result !== null && (typeof result === 'object' || typeof result === 'function') && 'then' in result && typeof result.then === 'function') {
+        throw new Error('Store transactions must be synchronous.')
+      }
+      this.database.exec(savepoint ? `RELEASE SAVEPOINT ${savepoint}` : 'COMMIT')
+      return result
+    } catch (error) {
+      if (savepoint) {
+        this.database.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`)
+        this.database.exec(`RELEASE SAVEPOINT ${savepoint}`)
+      } else {
+        this.database.exec('ROLLBACK')
+      }
+      throw error
+    }
+  }
+
+  private migrateRevisions(backupFile: string | null): void {
+    for (const table of ['blueprint_revisions', 'process_revisions'] as const) {
+      this.database.exec(`
+        CREATE TABLE ${table} (
+          id TEXT NOT NULL,
+          version INTEGER NOT NULL CHECK (version > 0),
+          snapshot TEXT NOT NULL CHECK (json_valid(snapshot)),
+          metadata TEXT NOT NULL CHECK (json_valid(metadata)),
+          parent_version INTEGER,
+          reverted_from_version INTEGER,
+          PRIMARY KEY (id, version),
+          FOREIGN KEY (id, parent_version) REFERENCES ${table}(id, version),
+          FOREIGN KEY (id, reverted_from_version) REFERENCES ${table}(id, version),
+          CHECK (json_extract(snapshot, '$.id') IS id AND json_extract(snapshot, '$.version') IS version),
+          CHECK (json_extract(metadata, '$.id') IS id AND json_extract(metadata, '$.version') IS version),
+          CHECK (json_extract(metadata, '$.parentVersion') IS parent_version),
+          CHECK (json_extract(metadata, '$.revertedFromVersion') IS reverted_from_version),
+          CHECK (parent_version IS NULL OR parent_version = version - 1),
+          CHECK (reverted_from_version IS NULL OR (parent_version IS NOT NULL AND reverted_from_version <= parent_version))
+        );
+        CREATE TRIGGER ${table}_no_update BEFORE UPDATE ON ${table}
+          BEGIN SELECT RAISE(ABORT, 'Revision rows are append-only'); END;
+        CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table}
+          BEGIN SELECT RAISE(ABORT, 'Revision rows are append-only'); END;
+        CREATE TRIGGER ${table}_no_replace BEFORE INSERT ON ${table}
+          WHEN EXISTS (SELECT 1 FROM ${table} WHERE id = NEW.id AND version = NEW.version)
+          BEGIN SELECT RAISE(ABORT, 'Revision rows are append-only'); END;
+      `)
+    }
+    for (const row of this.database.prepare('SELECT id, model FROM blueprints').all()) {
+      const blueprint = JSON.parse(row.model as string) as Blueprint
+      if (blueprint.id !== row.id) throw new Error('Blueprint migration identity mismatch')
+      this.appendRevision('blueprint_revisions', blueprint, 'migration', null, 'Retained current snapshot; earlier versions were not stored')
+    }
+    for (const row of this.database.prepare('SELECT id, record FROM process_catalog').all()) {
+      const process = JSON.parse(row.record as string) as ManagedProcess
+      if (process.id !== row.id) throw new Error('Process migration identity mismatch')
+      this.appendRevision('process_revisions', process, 'migration', null, 'Retained current snapshot; earlier versions were not stored')
+    }
+    const migration: RevisionMigration = {
+      schemaVersion: 1, appliedAt: new Date().toISOString(), backupFile, historyPolicy: 'current-snapshot-only',
+    }
+    this.database.prepare('INSERT INTO metadata (key, value) VALUES (?, ?)').run(revisionMigrationKey, JSON.stringify(migration))
+  }
+
+  private appendRevision(table: RevisionTable, value: Blueprint | ManagedProcess, origin: RevisionMetadata['origin'], parentVersion: number | null, changeReason: string, revertedFromVersion: number | null = null): void {
+    const snapshot = JSON.stringify(value)
+    const metadata = revisionMetadataSchema.parse({
+      id: value.id, version: value.version,
+      contentHash: createHash('sha256').update(canonicalJson(JSON.parse(snapshot) as JsonValue)).digest('hex'),
+      hashAlgorithm: 'sha256', canonicalization: 'sorted-json-v1', parentVersion, revertedFromVersion,
+      origin, recordedAt: new Date().toISOString(), authorIdentity: null, changeReason,
+    })
+    this.database.prepare(`
+      INSERT INTO ${table} (id, version, snapshot, metadata, parent_version, reverted_from_version) VALUES (?, ?, ?, ?, ?, ?)
+    `).run(value.id, value.version, snapshot, JSON.stringify(metadata), parentVersion, revertedFromVersion)
+  }
+
+  private listRevisions(table: RevisionTable, id: string, limit?: number, offset?: number): RevisionHistory | undefined {
+    const page = revisionPageSchema.parse({ limit, offset })
+    const summary = this.database.prepare(`SELECT MIN(version) AS firstAvailableVersion, MAX(version) AS currentVersion, COUNT(*) AS total FROM ${table} WHERE id = ?`).get(id)!
+    if (summary.total === 0) return undefined
+    const rows = this.database.prepare(`SELECT metadata FROM ${table} WHERE id = ? ORDER BY version LIMIT ? OFFSET ?`).all(id, page.limit, page.offset)
+    const revisions = rows.map(row => revisionMetadataSchema.parse(JSON.parse(row.metadata as string)))
+    const firstAvailableVersion = summary.firstAvailableVersion as number
+    const total = summary.total as number
+    return {
+      id, currentVersion: summary.currentVersion as number, firstAvailableVersion,
+      earlierHistory: firstAvailableVersion > 1 ? 'unknown' : 'none', revisions,
+      page: { ...page, total, hasMore: page.offset + revisions.length < total },
+    }
+  }
+
+  private getRevision<Snapshot>(table: RevisionTable, id: string, version: number): Revision<Snapshot> | undefined {
+    if (!revisionVersion.safeParse(version).success) return undefined
+    const row = this.database.prepare(`SELECT snapshot, metadata FROM ${table} WHERE id = ? AND version = ?`).get(id, version)
+    return row ? { ...revisionMetadataSchema.parse(JSON.parse(row.metadata as string)), snapshot: JSON.parse(row.snapshot as string) as Snapshot } : undefined
+  }
+
+  getRevisionMigration(): RevisionMigration {
+    const row = this.database.prepare('SELECT value FROM metadata WHERE key = ?').get(revisionMigrationKey)!
+    return revisionMigrationSchema.parse(JSON.parse(row.value as string))
+  }
+
+  listBlueprintRevisions(id: string, limit?: number, offset?: number): RevisionHistory | undefined {
+    return this.listRevisions('blueprint_revisions', id, limit, offset)
+  }
+
+  getBlueprintRevision(id: string, version: number): BlueprintRevision | undefined {
+    return this.getRevision<Blueprint>('blueprint_revisions', id, version)
+  }
+
+  listProcessRevisions(id: string, limit?: number, offset?: number): RevisionHistory | undefined {
+    return this.listRevisions('process_revisions', id, limit, offset)
+  }
+
+  getProcessRevision(id: string, version: number): ProcessRevision | undefined {
+    return this.getRevision<ManagedProcess>('process_revisions', id, version)
+  }
+
+  blueprintOrigins(): Record<string,Origin> {
+    if (!this.database.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pack_imports'").get()) return {}
+    const entries: [string,Origin][] = []
+    for (const row of this.database.prepare('SELECT record FROM pack_imports').iterate()) {
+      const {pack,lineage} = JSON.parse(row.record as string) as StoredPackImport
+      const origin = originFor(pack,lineage.hash)
+      for (const b of pack.blueprints) entries.push([b.id,origin])
+    }
+    const origins = Object.fromEntries(entries)
+    for (const a of this.directory().adoptions) {
+      const origin = origins[a.baseId]
+      if (origin) origins[a.blueprintId] = {...origin,restricted:true}
+    }
+    return origins
+  }
+
+  listBlueprints(): Blueprint[] {
+    const rows = this.database.prepare('SELECT model FROM blueprints ORDER BY rowid').all()
+    return rows.map((row) => JSON.parse(row.model as string) as Blueprint)
+  }
+
+  getBlueprint(id: string): Blueprint | undefined {
+    const row = this.database.prepare('SELECT model FROM blueprints WHERE id = ?').get(id)
+    return row ? JSON.parse(row.model as string) as Blueprint : undefined
+  }
+
+  directory(): Directory {
+    const read = <T>(table:'company_profiles'|'company_adoptions') =>
+      this.database.prepare('SELECT record FROM '+table+' ORDER BY rowid').all().map(row=>JSON.parse(row.record as string) as T)
+    return { companies:read<Company>('company_profiles'), adoptions:read<Adoption>('company_adoptions') }
+  }
+
+  saveCompany(value:unknown) {
+    const input = companyChange.parse(value)
+    return this.transaction(()=>{
+      const {companies} = this.directory()
+      const old = companies.find(c=>c.id===input.id)
+      if ((input.id && !old) || input.version!==(old?.version ?? 1) ||
+          companies.some(c=>c.id!==input.id && c.name.toLowerCase()===input.name.toLowerCase())) throw new ProcessCatalogError('conflict')
+      const saved = {...input, id:old?.id ?? randomUUID(), version:(old?.version ?? 0)+1}
+      this.database.prepare('INSERT INTO company_profiles VALUES (?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record')
+        .run(saved.id,JSON.stringify(saved))
+      return saved
+    })
+  }
+
+  adoptProcess(value:unknown) {
+    const input = adoptionChange.parse(value)
+    return this.transaction(()=>{
+      const {adoptions,companies} = this.directory()
+      const p = this.getProcess(input.processId)
+      const b = p && this.getBlueprint(p.blueprintId)
+      const current = adoptions.find(a=>a.processId===input.processId)
+      const company = companies.find(c=>c.id===input.companyId)
+      if (!company || company.version!==input.companyVersion || !p || !b || p.version!==input.processVersion ||
+        b.version!==input.blueprintVersion || (current && (current.companyId!==company.id || current.blueprintId!==b.id)) ||
+        (!current && adoptions.some(a=>a.blueprintId===b.id || a.companyId===company.id && a.sourceId===p.id))) throw new ProcessCatalogError('conflict')
+      const processId = current?.processId ?? 'company-'+randomUUID()
+      const blueprintId = current?.blueprintId ?? 'local-'+randomUUID()
+      const link:Adoption = {
+        processId,blueprintId,companyId:company.id,sourceId:current?.sourceId ?? p.id,sourceVersion:current?.sourceVersion ?? p.version,
+        baseId:current?.baseId ?? b.id,baseVersion:current?.baseVersion ?? b.version,
+        reviewer:input.reviewer,today:input.today,changes:input.changes,
+      }
+      if (!current) {
+        const copy:Blueprint = {
+          ...b,id:blueprintId,version:1,createdAt:new Date().toISOString(),reviewStatus:'draft',
+          sources:[{id:'review',title:'Local review required',kind:'policy',provenance:'synthetic',text:'Confirm local policies and supply company evidence before use.'}],
+          assumptions:['Review this company draft independently before use.'],
+          nodes:b.nodes.map(node=>{
+            const next = {...node,evidenceIds:['review']}
+            delete next.agentModel
+            return next
+          }),
+        }
+        if (!validateBlueprint(copy).valid) throw new ProcessCatalogError('blueprint')
+        this.database.prepare('INSERT INTO blueprints VALUES (?,?)').run(copy.id,JSON.stringify(copy))
+        this.appendRevision('blueprint_revisions',copy,'create',null,'Adopted shared design v'+b.version)
+      }
+      this.database.prepare('INSERT INTO company_adoptions VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record')
+        .run(processId,company.id,link.sourceId,JSON.stringify(link))
+      return this.persistProcess(managedProcessSchema.parse({
+        ...p,id:processId,blueprintId,version:current ? p.version : 1,workflows:current ? p.workflows : [],
+        ownerRole:input.owner,outcome:{description:input.goal,metric:input.metric,direction:input.direction},
+      }))
+    })
+  }
+
+  listProcesses(): ManagedProcess[] {
+    const rows = this.database.prepare('SELECT record FROM process_catalog ORDER BY rowid').all()
+    return rows.map(row => JSON.parse(row.record as string) as ManagedProcess)
+  }
+
+  getProcess(id: string): ManagedProcess | undefined {
+    const row = this.database.prepare('SELECT record FROM process_catalog WHERE id = ?').get(id)
+    return row ? JSON.parse(row.record as string) as ManagedProcess : undefined
+  }
+
+  createWorkspaceServices(options: {
+    governance: Omit<GovernanceOptions, 'repository'>
+    inventory: Omit<AgentInventoryServiceOptions, 'repository'>
+    evidence: Omit<EvidenceServiceOptions, 'repository'>
+    isolatedAction?: { readIdentityId: string; writeIdentityId: string; state: IsolatedState }
+  }) {
+    if (options.isolatedAction && process.env.NODE_ENV !== 'test') throw new Error('Isolated action fixtures require NODE_ENV=test.')
+    const repositories = this.workspaceRepositories ??= {
+      governance: new SqliteGovernanceRepository(this.database),
+      inventory: new SqliteAgentInventoryRepository(this.database),
+      evidence: new SqliteEvidenceRepository(this.database),
+    }
+    let actionAdapter = options.governance.actionAdapter
+    if (options.isolatedAction) {
+      const fixture = options.isolatedAction
+      const adapter = new SqliteIsolatedActionAdapter(this.database, { readIdentityId: fixture.readIdentityId, writeIdentityId: fixture.writeIdentityId }, options.governance.clock)
+      adapter.seed(isolatedStateSchema.parse(fixture.state))
+      actionAdapter = adapter
+    }
+    return {
+      governance: new GovernanceService({ ...options.governance, actionAdapter, repository: repositories.governance }),
+      inventory: new AgentInventoryService({ ...options.inventory, repository: repositories.inventory }),
+      evidence: new EvidenceService({ ...options.evidence, repository: repositories.evidence }),
+    }
+  }
+
+  createCatalogReleaseService(options: Omit<CatalogReleaseServiceOptions, 'repository'>): CatalogReleaseService {
+    const repository = this.catalogReleases ??= new SqliteCatalogReleaseRepository(this.database)
+    return new CatalogReleaseService({ ...options, repository })
+  }
+
+  getDecisionBinding(context: DecisionContext) {
+    const key = JSON.stringify(decisionContextSchema.parse(context))
+    const row = this.database.prepare('SELECT record FROM decision_lab_bindings WHERE context_key = ?').get(key)
+    return row ? z.strictObject({ context: decisionContextSchema, configuration: evaluationConfigurationSchema, scenario: scenarioInstanceSchema }).parse(JSON.parse(row.record as string)) : undefined
+  }
+
+  saveDecisionBinding(context: DecisionContext, configuration: EvaluationConfiguration, scenario: ScenarioInstance): void {
+    const record = { context: decisionContextSchema.parse(context), configuration: evaluationConfigurationSchema.parse(configuration), scenario: scenarioInstanceSchema.parse(scenario) }
+    if (!isDeepStrictEqual(record.configuration.context, record.context) || !isDeepStrictEqual(record.scenario.context, record.context)) throw new ApiError('VERSION_CONFLICT')
+    this.transaction(() => {
+      const existing = this.getDecisionBinding(record.context)
+      if (existing) {
+        if (!isDeepStrictEqual(existing, record)) throw new ApiError('VERSION_CONFLICT')
+        return
+      }
+      this.database.prepare('INSERT INTO decision_lab_bindings (context_key, record) VALUES (?, ?)').run(JSON.stringify(record.context), JSON.stringify(record))
+    })
+  }
+
+  private outcomeContextKey(input: DecisionContext, requireCurrent = false): string {
+    const context = decisionContextSchema.parse(input)
+    if (context.workspaceId !== 'local' || context.variantId !== undefined) throw new EvidenceError('CONTEXT_MISMATCH')
+    const process = this.getProcessRevision(context.processId, context.processRevision.version)
+    const blueprint = this.getBlueprintRevision(context.blueprintRevision.blueprintId, context.blueprintRevision.version)
+    const fingerprint = (value: unknown) => createHash('sha256').update(canonicalDecisionJson(value)).digest('hex')
+    if (!process || !blueprint || process.snapshot.blueprintId !== blueprint.id
+      || process.contentHash !== context.processRevision.contentHash || blueprint.contentHash !== context.blueprintRevision.contentHash
+      || fingerprint(process.snapshot) !== process.contentHash || fingerprint(blueprint.snapshot) !== blueprint.contentHash
+      || context.blueprintRevision.revisionId !== `revision-${fingerprint({ processId: process.id, processVersion: process.version, blueprintId: blueprint.id, version: blueprint.version })}`) {
+      throw new EvidenceError('CONTEXT_MISMATCH')
+    }
+    if (requireCurrent && (this.getProcess(process.id)?.version !== process.version || this.getBlueprint(blueprint.id)?.version !== blueprint.version)) throw new EvidenceError('STALE_REVISION')
+    return fingerprint(context)
+  }
+
+  private parseOutcomePlan(row: Record<string, unknown>, contextKey: string): OutcomePlanRevision {
+    if (typeof row.record !== 'string') throw new EvidenceError('RECORD_HASH_MISMATCH')
+    const record = outcomePlanRevisionSchema.parse(JSON.parse(row.record))
+    const { recordHash, ...content } = record
+    const fingerprint = (value: unknown) => createHash('sha256').update(canonicalDecisionJson(value)).digest('hex')
+    if (row.version !== record.version || fingerprint(record.plan.context) !== contextKey
+      || fingerprint(record.plan) !== record.planHash || fingerprint(content) !== recordHash) throw new EvidenceError('RECORD_HASH_MISMATCH')
+    return record
+  }
+
+  listOutcomePlans(context: DecisionContext, limit = 10, offset = 0) {
+    const key = this.outcomeContextKey(context)
+    const page = z.strictObject({ limit: z.number().int().min(1).max(50), offset: z.number().int().min(0).max(100_000) }).parse({ limit, offset })
+    const currentRow = this.database.prepare('SELECT version, record FROM outcome_plan_revisions WHERE context_key = ? ORDER BY version DESC LIMIT 1').get(key)
+    const current = currentRow ? this.parseOutcomePlan(currentRow, key) : null
+    const total = this.database.prepare('SELECT COUNT(*) AS total FROM outcome_plan_revisions WHERE context_key = ?').get(key)!.total as number
+    if ((current?.version ?? 0) !== total) throw new EvidenceError('PLAN_HISTORY_INCOMPLETE')
+    const revisions = this.database.prepare('SELECT version, record FROM outcome_plan_revisions WHERE context_key = ? ORDER BY version DESC LIMIT ? OFFSET ?')
+      .all(key, page.limit, page.offset).map(row => this.parseOutcomePlan(row, key))
+    return outcomePlanHistorySchema.parse({ context, currentVersion: current?.version ?? 0, current, revisions, page: { ...page, total, hasMore: page.offset + revisions.length < total } })
+  }
+
+  saveOutcomePlan(input: OutcomePlanSave) {
+    const request = outcomePlanSaveSchema.parse(input)
+    canonicalDecisionJson(request)
+    const requestHash = createHash('sha256').update(canonicalDecisionJson(request)).digest('hex')
+    return this.transaction(() => {
+      const key = this.outcomeContextKey(request.plan.context)
+      const prior = this.database.prepare('SELECT context_key, version, request_hash, record FROM outcome_plan_revisions WHERE request_id = ?').get(request.requestId)
+      if (prior) {
+        if (prior.context_key !== key || prior.request_hash !== requestHash) throw new EvidenceError('PLAN_REPLAY_CONFLICT')
+        return { revision: this.parseOutcomePlan(prior, key), replayed: true }
+      }
+      this.outcomeContextKey(request.plan.context, true)
+      const latest = this.listOutcomePlans(request.plan.context, 1).currentVersion
+      if (request.expectedVersion !== latest) throw new EvidenceError('PLAN_VERSION_CONFLICT')
+      if (latest >= 100_000) throw new EvidenceError('PLAN_VERSION_LIMIT')
+      const record = {
+        version: latest + 1, parentVersion: latest || null, recordedAt: new Date().toISOString(), changeReason: request.changeReason,
+        authorIdentity: null, authority: 'local-draft' as const, plan: request.plan,
+        planHash: createHash('sha256').update(canonicalDecisionJson(request.plan)).digest('hex'),
+      }
+      const revision = outcomePlanRevisionSchema.parse({ ...record, recordHash: createHash('sha256').update(canonicalDecisionJson(record)).digest('hex') })
+      this.database.prepare('INSERT INTO outcome_plan_revisions (context_key, version, request_id, request_hash, record) VALUES (?, ?, ?, ?, ?)')
+        .run(key, revision.version, request.requestId, requestHash, JSON.stringify(revision))
+      return { revision, replayed: false }
+    })
+  }
+
+  private initializePackImports(): void {
+    this.database.exec(`
+      CREATE TABLE IF NOT EXISTS pack_imports (
+        idempotency_key TEXT PRIMARY KEY, namespace TEXT NOT NULL UNIQUE,
+        request_hash TEXT NOT NULL, record TEXT NOT NULL CHECK (json_valid(record))
+      );
+      CREATE TABLE IF NOT EXISTS pack_allocations (
+        id TEXT PRIMARY KEY, import_key TEXT NOT NULL REFERENCES pack_imports(idempotency_key)
+      );
+    `)
+    for (const table of ['pack_imports', 'pack_allocations']) {
+      const key = table === 'pack_imports' ? 'idempotency_key' : 'id'
+      this.database.exec(`
+        CREATE TRIGGER IF NOT EXISTS ${table}_no_update BEFORE UPDATE ON ${table}
+        BEGIN SELECT RAISE(ABORT, 'Pack lineage is immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS ${table}_no_delete BEFORE DELETE ON ${table}
+        BEGIN SELECT RAISE(ABORT, 'Pack lineage is immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS ${table}_no_replace BEFORE INSERT ON ${table}
+        WHEN EXISTS (SELECT 1 FROM ${table} WHERE ${key} = NEW.${key})
+        BEGIN SELECT RAISE(ABORT, 'Pack lineage cannot be replaced'); END;
+      `)
+    }
+  }
+
+  private occupiedPackIds(): Set<string> {
+    const ids = new Set(this.database.prepare('SELECT id FROM pack_allocations UNION SELECT id FROM process_revisions UNION SELECT id FROM blueprint_revisions').all().map(row => row.id as string))
+    for (const row of this.database.prepare('SELECT snapshot FROM blueprint_revisions').all()) {
+      const blueprint = JSON.parse(row.snapshot as string) as Blueprint
+      for (const id of [...blueprint.nodes.map(node => node.id), ...blueprint.edges.map(edge => edge.id), ...blueprint.sources.map(source => source.id)]) ids.add(id)
+    }
+    return ids
+  }
+
+  private replayPack(idempotencyKey: string, requestHash: string): StoredPackImport | undefined {
+    const row = this.database.prepare('SELECT request_hash, record FROM pack_imports WHERE idempotency_key = ?').get(idempotencyKey)
+    if (!row) return undefined
+    if (row.request_hash !== requestHash) throw new PackImportError('PACK_REPLAY_CONFLICT')
+    const result = JSON.parse(row.record as string) as StoredPackImport
+    validateProcessPack(result.pack)
+    const owned = this.database.prepare('SELECT id FROM pack_allocations WHERE import_key = ? ORDER BY id').all(idempotencyKey).map(entry => entry.id as string)
+    if (!isDeepStrictEqual(owned, allocatedPackIds(result.pack).sort())
+      || result.pack.blueprints.some(blueprint => !isDeepStrictEqual(this.getBlueprintRevision(blueprint.id, 1)?.snapshot, blueprint))
+      || result.pack.processes.some(entry => !isDeepStrictEqual(this.getProcessRevision(entry.process.id, 1)?.snapshot, entry.process))) throw new PackImportError('PACK_REPLAY_CONFLICT')
+    return result
+  }
+
+  async importPack(content: string, options: { namespace: string; localOwner: string; idempotencyKey: string; requestHash: string }): Promise<{ result: StoredPackImport; replayed: boolean }> {
+    identifierSchema.parse(options.idempotencyKey)
+    z.string().regex(/^[a-f0-9]{64}$/).parse(options.requestHash)
+    this.initializePackImports()
+    const replay = this.transaction(() => this.replayPack(options.idempotencyKey, options.requestHash))
+    if (replay) return { result: replay, replayed: true }
+    const existingIds = this.transaction(() => [...this.occupiedPackIds()])
+    let imported: StoredPackImport
+    try {
+      imported = await importProcessPack(content, { namespace: options.namespace, localOwner: options.localOwner, importedAt: new Date().toISOString(), existingIds, allowedClassifications: ['public', 'internal'] })
+    } catch (error) {
+      if (error instanceof PortableLimitError) throw error
+      throw new PackImportError(error instanceof Error && error.message === 'Import ID collision; choose a new variant namespace.' ? 'PACK_COLLISION' : 'INVALID_PACK')
+    }
+    for (const blueprint of imported.pack.blueprints) {
+      if (!blueprintSchema.safeParse(blueprint).success || !validateBlueprint(blueprint).valid || hasUnsafeNarrative(blueprint) || blueprint.version !== 1 || blueprint.reviewStatus !== 'draft') throw new PackImportError('INVALID_PACK')
+    }
+    for (const entry of imported.pack.processes) {
+      if (!managedProcessSchema.safeParse(entry.process).success || entry.process.version !== 1 || entry.process.workflows.length) throw new PackImportError('INVALID_PACK')
+    }
+    return this.transaction(() => {
+      const replay = this.replayPack(options.idempotencyKey, options.requestHash)
+      if (replay) return { result: replay, replayed: true }
+      const occupied = this.occupiedPackIds()
+      const allocated = allocatedPackIds(imported.pack)
+      if (new Set(allocated).size !== allocated.length || allocated.some(id => occupied.has(id))
+        || this.database.prepare('SELECT 1 FROM pack_imports WHERE namespace = ?').get(options.namespace)) throw new PackImportError('PACK_COLLISION')
+      this.database.prepare('INSERT INTO pack_imports (idempotency_key, namespace, request_hash, record) VALUES (?, ?, ?, ?)')
+        .run(options.idempotencyKey, options.namespace, options.requestHash, JSON.stringify(imported))
+      for (const id of allocated) this.database.prepare('INSERT INTO pack_allocations (id, import_key) VALUES (?, ?)').run(id, options.idempotencyKey)
+      for (const blueprint of imported.pack.blueprints) {
+        this.database.prepare('INSERT INTO blueprints (id, model) VALUES (?, ?)').run(blueprint.id, JSON.stringify(blueprint))
+        this.appendRevision('blueprint_revisions', blueprint, 'create', null, `Imported draft-only pack ${imported.pack.id}`)
+      }
+      for (const entry of imported.pack.processes) {
+        this.database.prepare('INSERT INTO process_catalog (id, record) VALUES (?, ?)').run(entry.process.id, JSON.stringify(entry.process))
+        this.appendRevision('process_revisions', entry.process, 'create', null, `Imported draft-only pack ${imported.pack.id}`)
+      }
+      return { result: imported, replayed: false }
+    })
+  }
+
+  revertBlueprint(id: string, value: unknown): Blueprint {
+    const parsed = revertRequestSchema.safeParse(value)
+    if (!parsed.success) throw new ApiError('INVALID_BLUEPRINT')
+    const request = parsed.data
+    return this.transaction(() => {
+      const original = this.getBlueprint(id)
+      if (!original) throw new ApiError('NOT_FOUND')
+      if (original.version !== request.expectedCurrentVersion) throw new ApiError('VERSION_CONFLICT')
+      const target = this.getBlueprintRevision(id, request.targetVersion)
+      if (!target) throw new ApiError('NOT_FOUND')
+      if (target.snapshot.createdAt !== original.createdAt || target.snapshot.generator !== original.generator || !isDeepStrictEqual(target.snapshot.sources, original.sources)) {
+        throw new ApiError('IMMUTABLE_BLUEPRINT')
+      }
+      const saved: Blueprint = { ...target.snapshot, version: original.version + 1, reviewStatus: 'draft' }
+      if (!validateBlueprint(saved).valid) throw new ApiError('INVALID_BLUEPRINT')
+      this.database.prepare('UPDATE blueprints SET model = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
+      this.appendRevision('blueprint_revisions', saved, 'revert', original.version, request.changeReason, target.version)
+      return saved
+    })
+  }
+
+  revertProcess(id: string, value: unknown): ManagedProcess {
+    const parsed = revertRequestSchema.safeParse(value)
+    if (!parsed.success) throw new ProcessCatalogError('invalid')
+    const request = parsed.data
+    return this.transaction(() => {
+      const original = this.getProcess(id)
+      if (!original) throw new ApiError('NOT_FOUND')
+      if (original.version !== request.expectedCurrentVersion) throw new ProcessCatalogError('conflict')
+      const target = this.getProcessRevision(id, request.targetVersion)
+      if (!target) throw new ApiError('NOT_FOUND')
+      const restored = managedProcessSchema.safeParse(target.snapshot)
+      if (!restored.success) throw new ProcessCatalogError('invalid')
+      const previousLinks = new Map((original.blueprintId === restored.data.blueprintId ? original.workflows : [])
+        .map(workflow => [workflowKey(workflow.url), workflow]))
+      const input: ManagedProcess = {
+        ...restored.data, version: original.version,
+        workflows: restored.data.workflows.map(workflow => isDeepStrictEqual(workflow, previousLinks.get(workflowKey(workflow.url)))
+          ? workflow
+          : { ...workflow, verification: 'user-linked', lifecycle: 'unknown' }),
+      }
+      return this.persistProcess(input, target.version, request.changeReason)
+    })
+  }
+
+  saveProcess(value: unknown): ManagedProcess {
+    const parsed = managedProcessSchema.safeParse(value)
+    if (!parsed.success) throw new ProcessCatalogError('invalid')
+    return this.transaction(() => this.persistProcess(parsed.data))
+  }
+
+  private persistProcess(input: ManagedProcess, revertedFromVersion: number | null = null, changeReason = 'Saved process revision'): ManagedProcess {
+    if (this.directory().adoptions.some(a=>(a.processId===input.id)!==(a.blueprintId===input.blueprintId))) throw new ProcessCatalogError('conflict')
+    const original = this.getProcess(input.id)
+    if (original && original.version !== input.version) throw new ProcessCatalogError('conflict')
+    if (!original && input.version !== 1) throw new ProcessCatalogError('version')
+    const blueprint = this.getBlueprint(input.blueprintId)
+    if (!blueprint) throw new ProcessCatalogError('blueprint')
+    const previousLinks = new Map((original?.blueprintId === input.blueprintId ? original.workflows : [])
+      .map(workflow => [workflowKey(workflow.url), workflow]))
+    const now = new Date().toISOString()
+    const saved: ManagedProcess = {
+      ...input,
+      version: original ? original.version + 1 : 1,
+      workflows: input.workflows.map(workflow => {
+        if (workflow.blueprintVersion > blueprint.version) throw new ProcessCatalogError('version')
+        const previous = previousLinks.get(workflowKey(workflow.url))
+        if (workflow.verification !== 'user-linked' && !isDeepStrictEqual(workflow, previous)) throw new ProcessCatalogError('verification')
+        return { ...workflow, linkedAt: previous?.linkedAt ?? now }
+      }),
+    }
+    this.database.prepare('INSERT INTO process_catalog (id, record) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET record = excluded.record')
+      .run(saved.id, JSON.stringify(saved))
+    this.appendRevision('process_revisions', saved, revertedFromVersion !== null ? 'revert' : original ? 'edit' : 'create', original?.version ?? null, changeReason, revertedFromVersion)
+    return saved
+  }
+
+  studioPendingCount(): number {
+    return this.database.prepare("SELECT COUNT(*) AS count FROM studio_drafts WHERE json_extract(record, '$.status') IN ('queued', 'running')").get()!.count as number
+  }
+
+  private artifactRepository(): SqliteArtifactRepository {
+    return this.artifacts ??= new SqliteArtifactRepository(this.database, text => createHash('sha256').update(text).digest('hex'))
+  }
+
+  listStudioDraftJobs(processId: string, limit = 50, offset = 0) {
+    z.number().int().min(1).max(1000).parse(limit)
+    z.number().int().nonnegative().max(100_000).parse(offset)
+    const rows = this.database.prepare("SELECT record FROM studio_drafts WHERE json_extract(record, '$.processId') = ? ORDER BY julianday(json_extract(record, '$.createdAt')) DESC, id LIMIT ? OFFSET ?").all(processId, limit + 1, offset)
+    const total = Number(this.database.prepare("SELECT COUNT(*) AS total FROM studio_drafts WHERE json_extract(record, '$.processId') = ?").get(processId)!.total)
+    return { jobs: rows.slice(0, limit).map(row => JSON.parse(row.record as string) as StudioDraftJob), total, hasMore: rows.length > limit, complete: offset === 0 && total <= limit }
+  }
+
+  getProcessHistory(processId: string, limit = 50, offset = 0) {
+    if (!this.getProcess(processId)) throw new ApiError('NOT_FOUND')
+    const page = this.listStudioDraftJobs(processId, limit, offset)
+    const repository = this.artifactRepository()
+    const artifacts = page.jobs.flatMap(job => { const artifact = repository.get(job.id); return artifact ? [artifact] : [] })
+    return { processId, jobs: page.jobs, entries: buildStudioDraftHistory(page.jobs, artifacts), artifacts, page: { limit, offset, total: page.total, hasMore: page.hasMore }, executionClaim: 'NOT_INFERRED' as const }
+  }
+
+  createRetainedStudioDraft(
+    snapshot: GenerationSnapshot,
+    targetScope: TargetScope,
+    options: { environmentModels?: import('../src/domain/environment-models.js').EnvironmentModelList; asOf?: string } = {},
+  ): StudioDraftJob {
+    const repository = this.artifactRepository()
+    const hash = (text: string) => createHash('sha256').update(text).digest('hex')
+    return this.transaction(() => {
+      const job = this.createStudioDraft(snapshot.plan)
+      const manifest = createGenerationManifest({
+        ...snapshot, id: `manifest-${job.id}`, createdAt: job.createdAt, targetScope,
+        compiler: { id: 'buildStudioDraftPlan', version: '1', contentHash: hash(buildStudioDraftPlan.toString()) },
+        prompt: { id: 'submitted-review-instructions', version: '1', contentHash: hash(JSON.stringify(snapshot.plan.agents.map(agent => agent.instructions))) },
+      }, hash, { environmentModels: options.environmentModels, asOf: options.asOf })
+      repository.saveGeneration(job.id, manifest, snapshot)
+      return job
+    })
+  }
+
+  recordStudioDraftObservation(id: string): void {
+    const repository = this.artifactRepository()
+    const artifact = repository.get(id)
+    if (!artifact?.artifactUrl) return
+    repository.appendObservation(compareArtifactReadback(artifact.manifest, {
+      id: `observation-${randomUUID()}`, artifactUrl: artifact.artifactUrl, checkedAt: new Date().toISOString(), configuration: 'configured',
+    }, undefined, text => createHash('sha256').update(text).digest('hex')))
+  }
+
+  createStudioDraft(plan: StudioDraftPlan): StudioDraftJob {
+    const now = new Date().toISOString()
+    const job: StudioDraftJob = {
+      id: `studio-${randomUUID()}`, processId: plan.processId, processVersion: plan.processVersion,
+      blueprintId: plan.blueprintId, blueprintVersion: plan.blueprintVersion,
+      status: 'queued', stage: 'Queued for native draft authoring', createdAt: now, updatedAt: now,
+      sourceNodeIds: plan.agents.map(agent => agent.sourceNodeId), unconfiguredNodeIds: [...plan.unconfiguredNodeIds],
+    }
+    this.database.prepare('INSERT INTO studio_drafts (id, record, plan) VALUES (?, ?, ?)').run(job.id, JSON.stringify(job), JSON.stringify(plan))
+    return job
+  }
+
+  getStudioDraft(id: string): StudioDraftJob | undefined {
+    const row = this.database.prepare('SELECT record FROM studio_drafts WHERE id = ?').get(id)
+    return row ? JSON.parse(row.record as string) as StudioDraftJob : undefined
+  }
+
+  getStudioDraftPlan(id: string): StudioDraftPlan | undefined {
+    const row = this.database.prepare('SELECT plan FROM studio_drafts WHERE id = ?').get(id)
+    return row ? JSON.parse(row.plan as string) as StudioDraftPlan : undefined
+  }
+
+  resumeStudioDraft(id: string): { job: StudioDraftJob; plan: StudioDraftPlan } {
+    const current = this.getStudioDraft(id)
+    const row = this.database.prepare('SELECT plan FROM studio_drafts WHERE id = ?').get(id)
+    if (!current || current.status !== 'failed' || !current.workflowUrl || !row) throw new ProcessCatalogError('invalid')
+    const { error: _error, ...retained } = current
+    const job: StudioDraftJob = { ...retained, status: 'queued', stage: 'Queued for retained draft verification', updatedAt: new Date().toISOString() }
+    this.database.prepare('UPDATE studio_drafts SET record = ? WHERE id = ?').run(JSON.stringify(job), id)
+    return { job, plan: JSON.parse(row.plan as string) as StudioDraftPlan }
+  }
+
+  updateStudioDraft(id: string, update: Partial<Pick<StudioDraftJob, 'status' | 'stage' | 'workflowUrl' | 'workflowName' | 'error'>>): void {
+    const current = this.getStudioDraft(id)
+    if (!current || !['queued', 'running'].includes(current.status)) throw new ApiError('NOT_FOUND')
+    this.database.prepare('UPDATE studio_drafts SET record = ? WHERE id = ?')
+      .run(JSON.stringify({ ...current, ...update, updatedAt: new Date().toISOString() }), id)
+  }
+
+  /**
+   * Records that a person checked Copilot Studio and found no draft left by a failed attempt. The job stays failed, the
+   * record is set once and never changed, and nothing else about the job moves. A retained workflow URL is never excused.
+   */
+  reconcileStudioDraft(id: string, request: z.infer<typeof studioDraftReconcileRequestSchema>): StudioDraftJob {
+    const checked = studioDraftReconcileRequestSchema.parse(request)
+    return this.transaction(() => {
+      const job = this.getStudioDraft(id)
+      if (!job) throw new ApiError('NOT_FOUND')
+      if (job.status !== 'failed' || job.workflowUrl || job.reconciliation) throw new ApiError('STUDIO_RECONCILIATION_NOT_ALLOWED')
+      const reconciled: StudioDraftJob = { ...job, reconciliation: { outcome: checked.outcome, note: checked.note, reconciledAt: new Date().toISOString() } }
+      this.database.prepare('UPDATE studio_drafts SET record = ? WHERE id = ?').run(JSON.stringify(reconciled), id)
+      return reconciled
+    })
+  }
+
+  rememberStudioDraftUrl(id: string, url: string): void {
+    const current = this.getStudioDraft(id)
+    if (!current || !studioWorkflowIdentity(url) || (current.workflowUrl && current.workflowUrl !== url)) throw new ProcessCatalogError('invalid')
+    const repository = this.artifactRepository()
+    this.transaction(() => {
+      if (repository.get(id)) repository.retainArtifact(id, url)
+      this.database.prepare('UPDATE studio_drafts SET record = ? WHERE id = ?')
+        .run(JSON.stringify({ ...current, workflowUrl: url, updatedAt: new Date().toISOString() }), id)
+    })
+  }
+
+  saveStudioDraftBinding(id: string, binding: {
+    connectionName: string
+    connectionReferenceLogicalName: string
+    apiId: string
+    operationId: string
+    connectionId?: string
+    embedded?: boolean
+    modelSeriesMap?: Readonly<Record<string, string>>
+  }): void {
+    if (!this.getStudioDraft(id)) throw new ProcessCatalogError('invalid')
+    this.database.prepare('INSERT INTO studio_draft_bindings (job_id, binding) VALUES (?, ?) ON CONFLICT(job_id) DO UPDATE SET binding = excluded.binding')
+      .run(id, JSON.stringify(binding))
+  }
+
+  getStudioDraftBinding(id: string): {
+    connectionName: string
+    connectionReferenceLogicalName: string
+    apiId: string
+    operationId: string
+    connectionId?: string
+    embedded?: boolean
+    modelSeriesMap?: Readonly<Record<string, string>>
+  } | undefined {
+    const row = this.database.prepare('SELECT binding FROM studio_draft_bindings WHERE job_id = ?').get(id)
+    return row
+      ? JSON.parse(row.binding as string) as {
+          connectionName: string
+          connectionReferenceLogicalName: string
+          apiId: string
+          operationId: string
+          connectionId?: string
+          embedded?: boolean
+          modelSeriesMap?: Readonly<Record<string, string>>
+        }
+      : undefined
+  }
+
+  hasConsumedStudioApproval(approvalHash: string): boolean {
+    const row = this.database.prepare('SELECT 1 FROM studio_consumed_approvals WHERE approval_hash = ?').get(approvalHash)
+    return Boolean(row)
+  }
+
+  /** Spends the confirmation of a plan to create an environment, once, in the same record of spent approvals that the publish approvals use. */
+  consumeProvisioningApproval(input: { approvalHash: string; operation: string; key: string; at: string }): void {
+    this.transaction(() => {
+      if (this.hasConsumedStudioApproval(input.approvalHash)) throw new Error('Approval has already been consumed.')
+      this.database.prepare('INSERT INTO studio_consumed_approvals (approval_hash, operation, workflow_key, consumed_at) VALUES (?, ?, ?, ?)')
+        .run(input.approvalHash, input.operation, input.key, input.at)
+    })
+  }
+
+  saveProvisioningOperation(operation: ProvisioningOperation): void {
+    const record = provisioningOperationSchema.parse(operation)
+    this.database.prepare('INSERT OR REPLACE INTO provisioning_operations (id, started_at, record) VALUES (?, ?, ?)')
+      .run(record.id, record.startedAt, JSON.stringify(record))
+  }
+
+  getProvisioningOperation(id: string): ProvisioningOperation | undefined {
+    const row = this.database.prepare('SELECT record FROM provisioning_operations WHERE id = ?').get(id)
+    return row ? provisioningOperationSchema.parse(JSON.parse(String(row.record))) : undefined
+  }
+
+  listProvisioningOperations(limit: number): ProvisioningOperation[] {
+    const rows = this.database.prepare('SELECT record FROM provisioning_operations ORDER BY started_at DESC, id LIMIT ?').all(Math.max(1, Math.min(100, Math.trunc(limit))))
+    return rows.map(row => provisioningOperationSchema.parse(JSON.parse(String(row.record))))
+  }
+
+  getStudioUncertainTestStart(workflowKey: string): { at: string; reason: string } | undefined {
+    const row = this.database.prepare('SELECT at, reason FROM studio_uncertain_test_starts WHERE workflow_key = ?').get(workflowKey)
+    return row ? { at: String(row.at), reason: String(row.reason) } : undefined
+  }
+
+  listStudioUncertainTestStarts(prefix: string): { workflowKey: string; at: string; reason: string }[] {
+    const rows = this.database.prepare('SELECT workflow_key, at, reason FROM studio_uncertain_test_starts WHERE substr(workflow_key, 1, ?) = ? ORDER BY at, workflow_key').all(prefix.length, prefix)
+    return rows.map(row => ({ workflowKey: String(row.workflow_key), at: String(row.at), reason: String(row.reason) }))
+  }
+
+  beginStudioApprovedTestStart(input: { approvalHash: string; operation: string; workflowKey: string; at: string; reason: string }): void {
+    this.transaction(() => {
+      if (this.hasConsumedStudioApproval(input.approvalHash)) {
+        throw new Error('Approval has already been consumed.')
+      }
+      this.database.prepare('INSERT INTO studio_consumed_approvals (approval_hash, operation, workflow_key, consumed_at) VALUES (?, ?, ?, ?)')
+        .run(input.approvalHash, input.operation, input.workflowKey, input.at)
+      this.database.prepare('INSERT OR REPLACE INTO studio_uncertain_test_starts (workflow_key, at, reason) VALUES (?, ?, ?)')
+        .run(input.workflowKey, input.at, input.reason)
+    })
+  }
+
+  updateStudioUncertainTestStart(workflowKey: string, at: string, reason: string): void {
+    this.database.prepare('INSERT OR REPLACE INTO studio_uncertain_test_starts (workflow_key, at, reason) VALUES (?, ?, ?)')
+      .run(workflowKey, at, reason)
+  }
+
+  clearStudioUncertainTestStart(workflowKey: string): boolean {
+    const result = this.database.prepare('DELETE FROM studio_uncertain_test_starts WHERE workflow_key = ?').run(workflowKey)
+    return Number(result.changes) > 0
+  }
+
+  getAgentHostConsent(workspaceId: string): { workspaceId: string; accepted: boolean; acknowledgedDisclosure: boolean; updatedAt: string } | undefined {
+    const row = this.database.prepare('SELECT workspace_id, accepted, acknowledged_disclosure, updated_at FROM agent_host_consent WHERE workspace_id = ?').get(workspaceId)
+    if (!row) return undefined
+    return {
+      workspaceId: String(row.workspace_id),
+      accepted: Number(row.accepted) === 1,
+      acknowledgedDisclosure: Number(row.acknowledged_disclosure) === 1,
+      updatedAt: String(row.updated_at),
+    }
+  }
+
+  setAgentHostConsent(workspaceId: string, accepted: boolean, acknowledgedDisclosure: boolean): { workspaceId: string; accepted: boolean; acknowledgedDisclosure: boolean; updatedAt: string } {
+    const updatedAt = new Date().toISOString()
+    const effectiveAccepted = accepted && acknowledgedDisclosure
+    this.database.prepare(
+      'INSERT OR REPLACE INTO agent_host_consent (workspace_id, accepted, acknowledged_disclosure, updated_at) VALUES (?, ?, ?, ?)',
+    ).run(workspaceId, effectiveAccepted ? 1 : 0, acknowledgedDisclosure ? 1 : 0, updatedAt)
+    return { workspaceId, accepted: effectiveAccepted, acknowledgedDisclosure, updatedAt }
+  }
+
+  createMcpProposal(input: {
+    toolName: string
+    blueprintId: string
+    expectedVersion: number
+    nodeId: string
+    patch: { label?: string; lane?: string; description?: string; instructions?: string }
+    rationale: string
+  }): {
+    id: string
+    toolName: string
+    blueprintId: string
+    expectedVersion: number
+    nodeId: string
+    patch: { label?: string; lane?: string; description?: string; instructions?: string }
+    rationale: string
+    status: 'pending' | 'applied' | 'rejected'
+    createdAt: string
+    decidedAt?: string
+    decisionNote?: string
+  } {
+    return this.transaction(() => {
+      const pendingRow = this.database.prepare("SELECT COUNT(*) AS count FROM mcp_proposals WHERE status = 'pending'").get()
+      if (Number(pendingRow?.count ?? 0) >= 200) throw new ApiError('QUEUE_FULL')
+      const current = this.getBlueprint(input.blueprintId)
+      if (!current) throw new ApiError('NOT_FOUND')
+      if (current.version !== input.expectedVersion) throw new ApiError('VERSION_CONFLICT')
+      const nodeIndex = current.nodes.findIndex(node => node.id === input.nodeId)
+      if (nodeIndex === -1) throw new ApiError('NOT_FOUND')
+      const targetNode = current.nodes[nodeIndex]!
+      if (input.patch.instructions !== undefined && targetNode.kind !== 'agent') {
+        throw new ApiError('INVALID_BLUEPRINT')
+      }
+      const previewNode = { ...targetNode, ...input.patch }
+      const previewBlueprint: Blueprint = {
+        ...current,
+        version: current.version + 1,
+        reviewStatus: 'draft',
+        nodes: current.nodes.map((node, idx) => (idx === nodeIndex ? previewNode : node)),
+      }
+      if (
+        !blueprintSchema.safeParse(previewBlueprint).success
+        || !validateBlueprint(previewBlueprint).valid
+        || hasUnsafeNarrative(previewBlueprint)
+        || hasUnsafeNarrative({ ...previewBlueprint, summary: input.rationale })
+      ) {
+        throw new ApiError('INVALID_BLUEPRINT')
+      }
+      const id = `prop-${randomUUID().slice(0, 12)}`
+      const createdAt = new Date().toISOString()
+      this.database.prepare(`
+        INSERT INTO mcp_proposals (id, tool_name, blueprint_id, expected_version, node_id, patch, rationale, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+      `).run(id, input.toolName, input.blueprintId, input.expectedVersion, input.nodeId, JSON.stringify(input.patch), input.rationale, createdAt)
+      // Bound retained decided history to the most recent 500 decided records.
+      this.database.prepare(`
+        DELETE FROM mcp_proposals
+        WHERE status != 'pending' AND id NOT IN (
+          SELECT id FROM mcp_proposals WHERE status != 'pending' ORDER BY decided_at DESC, id LIMIT 500
+        )
+      `).run()
+      return {
+        id,
+        toolName: input.toolName,
+        blueprintId: input.blueprintId,
+        expectedVersion: input.expectedVersion,
+        nodeId: input.nodeId,
+        patch: input.patch,
+        rationale: input.rationale,
+        status: 'pending' as const,
+        createdAt,
+      }
+    })
+  }
+
+  getMcpProposal(id: string) {
+    const row = this.database.prepare('SELECT * FROM mcp_proposals WHERE id = ?').get(id)
+    if (!row) return undefined
+    return {
+      id: String(row.id),
+      toolName: String(row.tool_name),
+      blueprintId: String(row.blueprint_id),
+      expectedVersion: Number(row.expected_version),
+      nodeId: String(row.node_id),
+      patch: JSON.parse(String(row.patch)) as { label?: string; lane?: string; description?: string; instructions?: string },
+      rationale: String(row.rationale),
+      status: String(row.status) as 'pending' | 'applied' | 'rejected',
+      createdAt: String(row.created_at),
+      ...(row.decided_at ? { decidedAt: String(row.decided_at) } : {}),
+      ...(row.decision_note ? { decisionNote: String(row.decision_note) } : {}),
+    }
+  }
+
+  listMcpProposals(status?: 'pending' | 'applied' | 'rejected') {
+    const rows = status
+      ? this.database.prepare('SELECT * FROM mcp_proposals WHERE status = ? ORDER BY created_at DESC, id LIMIT 200').all(status)
+      : this.database.prepare('SELECT * FROM mcp_proposals ORDER BY created_at DESC, id LIMIT 200').all()
+    return rows.map(row => ({
+      id: String(row.id),
+      toolName: String(row.tool_name),
+      blueprintId: String(row.blueprint_id),
+      expectedVersion: Number(row.expected_version),
+      nodeId: String(row.node_id),
+      patch: JSON.parse(String(row.patch)) as { label?: string; lane?: string; description?: string; instructions?: string },
+      rationale: String(row.rationale),
+      status: String(row.status) as 'pending' | 'applied' | 'rejected',
+      createdAt: String(row.created_at),
+      ...(row.decided_at ? { decidedAt: String(row.decided_at) } : {}),
+      ...(row.decision_note ? { decisionNote: String(row.decision_note) } : {}),
+    }))
+  }
+
+  decideMcpProposal(id: string, decision: 'apply' | 'reject', note?: string): { proposal: NonNullable<ReturnType<BlueprintStore['getMcpProposal']>>; blueprint?: Blueprint } {
+    return this.transaction(() => {
+      const proposal = this.getMcpProposal(id)
+      if (!proposal) throw new ApiError('NOT_FOUND')
+      if (proposal.status !== 'pending') throw new ApiError('VERSION_CONFLICT')
+      const decidedAt = new Date().toISOString()
+      const cleanNote = note?.trim().slice(0, 500) || null
+      if (decision === 'reject') {
+        this.database.prepare('UPDATE mcp_proposals SET status = ?, decided_at = ?, decision_note = ? WHERE id = ?')
+          .run('rejected', decidedAt, cleanNote, id)
+        return { proposal: this.getMcpProposal(id)! }
+      }
+      const current = this.getBlueprint(proposal.blueprintId)
+      if (!current) throw new ApiError('NOT_FOUND')
+      if (current.version !== proposal.expectedVersion) throw new ApiError('VERSION_CONFLICT')
+      const nodeIndex = current.nodes.findIndex(node => node.id === proposal.nodeId)
+      if (nodeIndex === -1) throw new ApiError('NOT_FOUND')
+      const targetNode = current.nodes[nodeIndex]!
+      if (proposal.patch.instructions !== undefined && targetNode.kind !== 'agent') {
+        throw new ApiError('INVALID_BLUEPRINT')
+      }
+      const updatedNode = { ...targetNode, ...proposal.patch }
+      const nextBlueprint: Blueprint = {
+        ...current,
+        version: current.version + 1,
+        reviewStatus: 'draft',
+        nodes: current.nodes.map((node, idx) => (idx === nodeIndex ? updatedNode : node)),
+      }
+      if (!blueprintSchema.safeParse(nextBlueprint).success || !validateBlueprint(nextBlueprint).valid || hasUnsafeNarrative(nextBlueprint)) {
+        throw new ApiError('INVALID_BLUEPRINT')
+      }
+      this.database.prepare('UPDATE blueprints SET model = ? WHERE id = ?').run(JSON.stringify(nextBlueprint), nextBlueprint.id)
+      this.appendRevision('blueprint_revisions', nextBlueprint, 'edit', current.version, `Applied human-approved MCP proposal ${id} (proposed by ${proposal.toolName})`)
+      this.database.prepare('UPDATE mcp_proposals SET status = ?, decided_at = ?, decision_note = ? WHERE id = ?')
+        .run('applied', decidedAt, cleanNote, id)
+      return { proposal: this.getMcpProposal(id)!, blueprint: nextBlueprint }
+    })
+  }
+
+  completeStudioDraft(id: string, name: string, url: string): StudioDraftJob {
+    return this.transaction(() => {
+      const job = this.getStudioDraft(id)
+      if (!job || job.status !== 'running' || job.workflowUrl !== url || !studioWorkflowIdentity(url)) throw new ProcessCatalogError('invalid')
+      const original = this.getProcess(job.processId)
+      const blueprint = this.getBlueprint(job.blueprintId)
+      if (!original || original.version !== job.processVersion || original.blueprintId !== job.blueprintId || blueprint?.version !== job.blueprintVersion) throw new ProcessCatalogError('conflict')
+      const now = new Date().toISOString()
+      const saved = managedProcessSchema.parse({
+        ...original, version: original.version + 1,
+        workflows: [...original.workflows, { name, url, blueprintVersion: job.blueprintVersion, linkedAt: now, lifecycle: 'draft', verification: 'browser-verified' }],
+      })
+      this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
+      this.appendRevision('process_revisions', saved, 'native-link', original.version, `Linked verified draft from job ${job.id}`)
+      this.updateStudioDraft(id, { status: 'succeeded', stage: 'Native review draft verified and linked to its business process', workflowName: name })
+      return this.getStudioDraft(id)!
+    })
+  }
+
+  completeServiceVerifiedDraft(input: {
+    jobId: string
+    name: string
+    url: string
+    serviceRevision: string
+    ownedFieldsHash: string
+    linkedAt?: string
+  }): { job: StudioDraftJob; process: ManagedProcess } {
+    if (!studioWorkflowIdentity(input.url)) throw new ProcessCatalogError('invalid')
+    return this.transaction(() => {
+      const job = this.getStudioDraft(input.jobId)
+      if (!job || job.status !== 'running' || job.workflowUrl !== input.url) throw new ProcessCatalogError('invalid')
+      const original = this.getProcess(job.processId)
+      const blueprint = this.getBlueprint(job.blueprintId)
+      // Allow linking even if process metadata advanced after remote creation, provided the process still owns
+      // the same blueprint and the compiled blueprint revision exists.
+      if (!original || original.blueprintId !== job.blueprintId || !blueprint || job.blueprintVersion > blueprint.version) {
+        throw new ProcessCatalogError('conflict')
+      }
+      const linkedAt = input.linkedAt ?? new Date().toISOString()
+      const saved = managedProcessSchema.parse({
+        ...original,
+        version: original.version + 1,
+        workflows: [
+          ...original.workflows,
+          {
+            name: input.name,
+            url: input.url,
+            blueprintVersion: job.blueprintVersion,
+            linkedAt,
+            lifecycle: 'draft',
+            verification: 'service-verified',
+            serviceRevision: input.serviceRevision,
+            ownedFieldsHash: input.ownedFieldsHash,
+          },
+        ],
+      })
+      this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
+      this.appendRevision('process_revisions', saved, 'native-link', original.version, `Linked service-verified draft from job ${job.id} (rev ${input.serviceRevision})`)
+      this.updateStudioDraft(job.id, { status: 'succeeded', stage: 'Service-verified draft read back and linked via Copilot Studio MCP', workflowName: input.name })
+      return { job: this.getStudioDraft(job.id)!, process: saved }
+    })
+  }
+
+  /** Records that a service-verified draft was published, with the revision the service reported afterwards. */
+  markStudioWorkflowPublished(input: {
+    processId: string
+    environmentId: string
+    workflowId: string
+    serviceRevision: string
+  }): ManagedProcess {
+    return this.transaction(() => {
+      const original = this.getProcess(input.processId)
+      const environmentId = input.environmentId.toLowerCase()
+      const workflowId = input.workflowId.toLowerCase()
+      const matches = (link: ManagedProcess['workflows'][number]) => {
+        const identity = studioWorkflowIdentity(link.url)
+        return identity?.environmentId === environmentId && identity.workflowId === workflowId
+      }
+      const link = original?.workflows.find(matches)
+      if (!original || !link || link.verification !== 'service-verified') throw new ProcessCatalogError('invalid')
+      if (link.lifecycle === 'published' && link.serviceRevision === input.serviceRevision) return original
+      const saved = managedProcessSchema.parse({
+        ...original,
+        version: original.version + 1,
+        workflows: original.workflows.map(candidate => (
+          matches(candidate) ? { ...candidate, lifecycle: 'published', serviceRevision: input.serviceRevision } : candidate
+        )),
+      })
+      this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
+      this.appendRevision('process_revisions', saved, 'native-link', original.version, `Published service-verified workflow ${workflowId} (rev ${input.serviceRevision})`)
+      return saved
+    })
+  }
+
+  /**
+   * Records the revision that a service-verified draft is at now, after the service was read again and the draft still matched what
+   * Composer created. Nothing else about the link changes, and only a draft that is still at the revision that was named is touched,
+   * so a second request that names the old revision is a conflict and not a second record.
+   */
+  recordStudioDraftRevision(input: {
+    processId: string
+    environmentId: string
+    workflowId: string
+    previousRevision: string
+    serviceRevision: string
+  }): ManagedProcess {
+    return this.transaction(() => {
+      const original = this.getProcess(input.processId)
+      const environmentId = input.environmentId.toLowerCase()
+      const workflowId = input.workflowId.toLowerCase()
+      const matches = (link: ManagedProcess['workflows'][number]) => {
+        const identity = studioWorkflowIdentity(link.url)
+        return identity?.environmentId === environmentId && identity.workflowId === workflowId
+      }
+      const link = original?.workflows.find(matches)
+      if (!original || !link || link.verification !== 'service-verified' || link.lifecycle !== 'draft') throw new ProcessCatalogError('invalid')
+      if (link.serviceRevision !== input.previousRevision) throw new ProcessCatalogError('conflict')
+      if (input.serviceRevision === input.previousRevision) return original
+      const saved = managedProcessSchema.parse({
+        ...original,
+        version: original.version + 1,
+        workflows: original.workflows.map(candidate => (
+          matches(candidate) ? { ...candidate, serviceRevision: input.serviceRevision } : candidate
+        )),
+      })
+      this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
+      this.appendRevision('process_revisions', saved, 'native-link', original.version, `Verified draft ${workflowId} again after it moved (rev ${input.previousRevision} to ${input.serviceRevision})`)
+      return saved
+    })
+  }
+
+  saveEditedBlueprint(input: Blueprint): Blueprint {
+    if (!validateBlueprint(input).valid) throw new ApiError('INVALID_BLUEPRINT')
+    return this.transaction(() => {
+      const original = this.getBlueprint(input.id)
+      if (!original) {
+        if (input.generator !== 'local-parser') throw new ApiError('NOT_FOUND')
+        if (input.version !== 1 || input.reviewStatus !== 'draft') throw new ApiError('INVALID_BLUEPRINT')
+        const document = input.sources.find(source => source.id === 'requirement-document')
+        if (!document) throw new ApiError('INVALID_BLUEPRINT')
+        let parsed: Blueprint
+        try {
+          parsed = parseRequirementDocument(document.title, document.text)
+        } catch {
+          throw new ApiError('INVALID_BLUEPRINT')
+        }
+        if (parsed.sources.some(source => !isDeepStrictEqual(source, input.sources.find(candidate => candidate.id === source.id)))) {
+          throw new ApiError('INVALID_BLUEPRINT')
+        }
+        const saved: Blueprint = { ...input, createdAt: new Date().toISOString() }
+        this.database.prepare('INSERT INTO blueprints (id, model) VALUES (?, ?)').run(saved.id, JSON.stringify(saved))
+        this.appendRevision('blueprint_revisions', saved, 'create', null, 'Created local parser draft')
+        return saved
+      }
+      if (original.version !== input.version) throw new ApiError('VERSION_CONFLICT')
+      if (input.createdAt !== original.createdAt || input.generator !== original.generator || !isDeepStrictEqual(input.sources, original.sources)) {
+        throw new ApiError('IMMUTABLE_BLUEPRINT')
+      }
+      const contentChanged = !isDeepStrictEqual({ ...input, reviewStatus: original.reviewStatus }, original)
+      const saved: Blueprint = { ...input, version: original.version + 1, reviewStatus: contentChanged ? 'draft' : input.reviewStatus }
+      this.database.prepare('UPDATE blueprints SET model = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
+      this.appendRevision('blueprint_revisions', saved, !contentChanged && saved.reviewStatus !== original.reviewStatus ? 'review' : 'edit', original.version, 'Saved blueprint revision')
+      return saved
+    })
+  }
+
+  createJob(request: GenerationRequest): GenerationJob {
+    const now = new Date().toISOString()
+    const job: GenerationJob = {
+      id: `job-${randomUUID()}`,
+      status: 'queued',
+      stage: 'Queued',
+      request,
+      createdAt: now,
+      updatedAt: now,
+    }
+    this.database.prepare(`
+      INSERT INTO jobs (id, status, stage, request, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+    `).run(job.id, job.status, job.stage, JSON.stringify(request), now, now)
+    return job
+  }
+
+  getJob(id: string): GenerationJob | undefined {
+    const row = this.database.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow | undefined
+    if (!row) return undefined
+    return {
+      id: row.id,
+      status: row.status,
+      stage: row.stage,
+      request: JSON.parse(row.request) as GenerationRequest,
+      ...(row.blueprint ? { blueprint: JSON.parse(row.blueprint) as Blueprint } : {}),
+      ...(row.error ? { error: row.error } : {}),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }
+  }
+
+  pendingCount(): number {
+    const row = this.database.prepare("SELECT COUNT(*) AS count FROM jobs WHERE status IN ('queued', 'running')").get()
+    return Number(row?.count ?? 0)
+  }
+
+  startJob(id: string): void {
+    const result = this.database.prepare(`
+      UPDATE jobs SET status = 'running', stage = 'Starting native generator', updated_at = ? WHERE id = ? AND status = 'queued'
+    `).run(new Date().toISOString(), id)
+    if (result.changes !== 1) throw new ApiError('GENERATION_INTERRUPTED')
+  }
+
+  updateStage(id: string, stage: string): void {
+    this.database.prepare("UPDATE jobs SET stage = ?, updated_at = ? WHERE id = ? AND status = 'running'")
+      .run(stage, new Date().toISOString(), id)
+  }
+
+  failJob(id: string, code: ErrorCode): void {
+    this.database.prepare(`
+      UPDATE jobs SET status = 'failed', stage = 'Failed', error = ?, blueprint = NULL, updated_at = ?
+      WHERE id = ? AND status IN ('queued', 'running')
+    `).run(new ApiError(code).message, new Date().toISOString(), id)
+  }
+
+  completeJob(id: string, blueprint: Blueprint): void {
+    if (!validateBlueprint(blueprint).valid) throw new ApiError('INVALID_BLUEPRINT')
+    this.transaction(() => {
+      const result = this.database.prepare(`
+        UPDATE jobs SET status = 'succeeded', stage = 'Completed', blueprint = ?, error = NULL, updated_at = ?
+        WHERE id = ? AND status = 'running'
+      `).run(JSON.stringify(blueprint), new Date().toISOString(), id)
+      if (result.changes !== 1) throw new ApiError('GENERATION_INTERRUPTED')
+      this.database.prepare('INSERT INTO blueprints (id, model) VALUES (?, ?)').run(blueprint.id, JSON.stringify(blueprint))
+      this.appendRevision('blueprint_revisions', blueprint, 'generation', null, `Generated blueprint from job ${id}`)
+    })
+  }
+
+  saveHostGeneratedBlueprint(blueprint: Blueprint): Blueprint {
+    if (blueprint.generator !== 'copilot-host' || blueprint.reviewStatus !== 'draft' || blueprint.version !== 1 || !validateBlueprint(blueprint).valid) {
+      throw new ApiError('INVALID_BLUEPRINT')
+    }
+    this.transaction(() => {
+      this.database.prepare('INSERT INTO blueprints (id, model) VALUES (?, ?)').run(blueprint.id, JSON.stringify(blueprint))
+      this.appendRevision('blueprint_revisions', blueprint, 'generation', null, 'Generated blueprint from Copilot agent host')
+    })
+    return blueprint
+  }
+
+  close(): void {
+    if (this.closed) return
+    this.closed = true
+    this.database.close()
+  }
+}

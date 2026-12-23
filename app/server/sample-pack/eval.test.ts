@@ -1,0 +1,254 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer, type IncomingMessage, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, sep } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { parseRequirementDocument } from '../../src/domain/blueprint.js'
+import { DEFAULT_DATA_DIRECTORY } from '../paths.js'
+import { DEFAULT_HOST_EVAL_API, EvalUsageError, parseEvalArguments } from './eval-arguments.js'
+import {
+  evaluateLocalParser,
+  evaluateRenditions,
+  formatPackReport,
+  loadRenditions,
+  localParserBlueprint,
+  renditionId,
+  reportOf,
+  selectRenditions,
+  type PackRendition,
+} from './eval.js'
+import { acceptEvaluationConsent, EVALUATION_WORKSPACE_MARKER, generateWithHost, readHostStatus } from './eval-host.js'
+
+const STRUCTURED = new Set(['numbered-sop', 'bulleted-checklist', 'mixed-approvals', 'fenced-runbook'])
+
+let renditions: PackRendition[]
+
+beforeAll(async () => {
+  renditions = await loadRenditions()
+}, 60_000)
+
+describe('sample pack evaluation (#105)', () => {
+  it('loads every Markdown, Word and PDF file the way the Sources drawer reads it', () => {
+    expect(renditions).toHaveLength(36)
+    expect(renditions.filter(rendition => rendition.format === 'md')).toHaveLength(16)
+    const word = renditions.find(rendition => rendition.format === 'docx')!
+    const pdf = renditions.find(rendition => rendition.format === 'pdf')!
+    expect(word.text).toMatch(/^\[Paragraph 1\]/)
+    expect(pdf.text).toMatch(/^\[Page 1\]/)
+    expect(selectRenditions(renditions, { formats: ['pdf'], documents: [pdf.slug] }).every(rendition => rendition.format === 'pdf' && rendition.slug === pdf.slug)).toBe(true)
+  })
+
+  describe('local parser floors', () => {
+    const scoresOf = async () => {
+      const evaluation = await evaluateLocalParser(renditions)
+      const byId = new Map(evaluation.scores.map(score => [score.sampleId, score]))
+      return renditions.map(rendition => ({ rendition, score: byId.get(`${rendition.slug}.${rendition.format}`)! }))
+    }
+
+    it('reads every step of the list documents in all three formats, with their systems and evidence, and no more than the document lists', async () => {
+      for (const { rendition, score } of (await scoresOf()).filter(entry => STRUCTURED.has(entry.rendition.expectations.shape))) {
+        const name = `${rendition.slug}.${rendition.format}`
+        expect(score.stepRecall, name).toBe(1)
+        expect(score.systemCoverage, name).toBe(1)
+        expect(score.sourceLinkAccuracy, name).toBe(1)
+        expect(score.extractedStepCount, name).toBe(score.expectedStepCount + rendition.expectations.distractorLines)
+      }
+    })
+
+    it('reads the numbered step tables in Markdown and Word files, with their roles and systems, but not in PDF files', async () => {
+      const tables = (await scoresOf()).filter(entry => entry.rendition.expectations.shape === 'markdown-table')
+      expect(tables.length).toBeGreaterThan(0)
+      for (const { rendition, score } of tables) {
+        const name = `${rendition.slug}.${rendition.format}`
+        if (rendition.format === 'pdf') {
+          // A PDF table comes out of text extraction as interleaved fragments, so the Copilot-hosted generator reads it.
+          expect(score.stepRecall, name).toBe(0)
+          continue
+        }
+        expect(score.stepRecall, name).toBe(1)
+        expect(score.roleAccuracy, name).toBe(1)
+        expect(score.systemCoverage, name).toBe(1)
+        expect(score.sourceLinkAccuracy, name).toBe(1)
+        expect(score.extractedStepCount, name).toBe(score.expectedStepCount)
+      }
+    })
+
+    it('does not read prose, and does not infer roles or decisions, which are the documented gaps of the offline parser', async () => {
+      const scores = await scoresOf()
+      for (const { rendition, score } of scores.filter(entry => entry.rendition.expectations.shape === 'narrative-prose')) {
+        expect(score.stepRecall, `${rendition.slug}.${rendition.format}`).toBe(0)
+        expect(score.extractedStepCount).toBe(0)
+      }
+      for (const { rendition, score } of scores.filter(entry => entry.rendition.expectations.shape !== 'markdown-table')) {
+        expect(score.roleAccuracy, `${rendition.slug}.${rendition.format}`).toBe(0)
+      }
+      for (const { rendition, score } of scores) expect(score.decisionApprovalRecall, `${rendition.slug}.${rendition.format}`).toBe(0)
+    })
+
+    it('parses the text that the Sources drawer parses: the file text under a heading with the file name', () => {
+      const rendition = renditions[0]
+      expect(localParserBlueprint(rendition).sources[0].text).toBe(`# ${renditionId(rendition)}\n\n${rendition.text}`)
+    })
+
+    // The score reads a quote with its whitespace collapsed, as the host check does, so it cannot show that a quote is the
+    // document's own text. This does, for the local parser, which quotes the document without a model in between.
+    it('quotes every step of every sample exactly as the document has it, whether its lines end in LF or CRLF', () => {
+      const failures: string[] = []
+      for (const rendition of renditions) {
+        for (const lineBreak of ['\n', '\r\n']) {
+          const text = rendition.text.replace(/\r?\n/g, lineBreak)
+          for (const source of parseRequirementDocument(rendition.expectations.title, text).sources) {
+            if (source.id.startsWith('requirement-line-') && !text.includes(source.text)) failures.push(`${renditionId(rendition)} ${source.id}`)
+          }
+        }
+      }
+      expect(failures).toEqual([])
+    })
+  })
+
+  describe('evaluation harness', () => {
+    it('scores a generator that fails on a file as zero for it and reports the reason', async () => {
+      const [first, second] = renditions
+      const evaluation = await evaluateRenditions('broken', [first, second], rendition => {
+        if (rendition === first) throw new Error('The host timed out.')
+        return parseRequirementDocument(rendition.expectations.title, rendition.text)
+      })
+      expect(evaluation.failures).toEqual([{ sampleId: `${first.slug}.${first.format}`, reason: 'The host timed out.' }])
+      expect(evaluation.scores[0]).toMatchObject({ stepRecall: 0, extractedStepCount: 0, overallScore: 0 })
+      const report = reportOf(evaluation)
+      expect(formatPackReport(report)).toContain('### Failures')
+      expect(formatPackReport(report)).toContain('The host timed out.')
+    })
+
+    it('groups the scores by shape and by format and counts precision from the extracted steps', async () => {
+      const report = reportOf(await evaluateLocalParser(selectRenditions(renditions, { documents: ['period-close-journal-variance-review'] })))
+      expect(report.byFormat.map(summary => summary.group)).toEqual(['docx', 'md', 'pdf'])
+      expect(report.byShape.map(summary => summary.group)).toEqual(['numbered-sop'])
+      // The document lists four records as bullets, which a line-based parser reads as steps.
+      expect(report.overall.extractedSteps).toBe(3 * 13)
+      expect(report.overall.precision).toBeCloseTo(27 / 39)
+    })
+  })
+
+  describe('host generator client', () => {
+    let server: Server
+    let base = ''
+    let evaluationDirectory = ''
+    let workspaceId = ''
+    const received: { path: string; body: unknown }[] = []
+
+    const readBody = (request: IncomingMessage): Promise<unknown> => new Promise(resolveBody => {
+      const chunks: Buffer[] = []
+      request.on('data', chunk => chunks.push(chunk))
+      request.on('end', () => resolveBody(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : undefined))
+    })
+
+    beforeAll(async () => {
+      // The API reports its data directory with a trailing separator.
+      evaluationDirectory = await mkdtemp(join(tmpdir(), 'pbc-eval-workspace-'))
+      workspaceId = `${evaluationDirectory}${sep}`
+      server = createServer(async (request, response) => {
+        const body = await readBody(request)
+        received.push({ path: request.url ?? '', body })
+        response.setHeader('Content-Type', 'application/json')
+        if (request.url === '/api/agent-host/status') {
+          response.end(JSON.stringify({ available: true, consent: { workspaceId, accepted: false, acknowledgedDisclosure: false } }))
+        } else if (request.url === '/api/agent-host/consent') {
+          response.end(JSON.stringify({ consent: { accepted: true } }))
+        } else if (request.url === '/api/agent-host/generate' && (body as { name?: string }).name === 'Refused') {
+          response.statusCode = 409
+          response.end(JSON.stringify({ error: 'Consent is required.', code: 'AGENT_HOST_CONSENT_REQUIRED' }))
+        } else if (request.url === '/api/agent-host/generate') {
+          response.statusCode = 201
+          response.end(JSON.stringify({ blueprint: { id: 'host-bp-1' } }))
+        } else {
+          response.statusCode = 404
+          response.end('{}')
+        }
+      })
+      await new Promise<void>(resolveListen => server.listen(0, '127.0.0.1', resolveListen))
+      base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    })
+
+    afterAll(async () => {
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+      await rm(evaluationDirectory, { recursive: true, force: true })
+    })
+
+    it('records consent only where the data directory is marked as an evaluation workspace', async () => {
+      const status = await readHostStatus(base)
+      const before = received.length
+
+      // A directory other than the default one can still be the user's own workspace, so it needs the marker file.
+      await expect(acceptEvaluationConsent(base, status)).rejects.toThrow(/not marked as an evaluation workspace/)
+      await mkdir(join(evaluationDirectory, EVALUATION_WORKSPACE_MARKER))
+      await expect(acceptEvaluationConsent(base, status)).rejects.toThrow(/not marked as an evaluation workspace/)
+      await expect(acceptEvaluationConsent(base, { ...status, consent: { ...status.consent, workspaceId: DEFAULT_DATA_DIRECTORY } })).rejects.toThrow(/your own workspace/)
+      expect(received).toHaveLength(before)
+
+      await rm(join(evaluationDirectory, EVALUATION_WORKSPACE_MARKER), { recursive: true })
+      await writeFile(join(evaluationDirectory, EVALUATION_WORKSPACE_MARKER), '')
+      await acceptEvaluationConsent(base, status)
+      expect(received.at(-1)).toMatchObject({ path: '/api/agent-host/consent', body: { accepted: true, acknowledgedDisclosure: true } })
+    })
+
+    it('sends the text of one file as the requirement document and returns the blueprint', async () => {
+      const rendition = renditions[0]
+      await expect(generateWithHost(base, rendition)).resolves.toEqual({ id: 'host-bp-1' })
+      expect(received.at(-1)).toMatchObject({
+        path: '/api/agent-host/generate',
+        body: { name: rendition.expectations.title, domain: rendition.expectations.domain, documents: [{ id: 'requirement-document', text: rendition.text, kind: 'requirement', provenance: 'user' }] },
+      })
+    })
+
+    it('names the API error code when the host refuses', async () => {
+      const rendition = { ...renditions[0], expectations: { ...renditions[0].expectations, title: 'Refused' } }
+      await expect(generateWithHost(base, rendition)).rejects.toThrow(/409 AGENT_HOST_CONSENT_REQUIRED: Consent is required\./)
+    })
+
+    it('reaches the API whether or not the address ends in a slash', async () => {
+      for (const address of [base, `${base}/`, `${base}//`]) {
+        await readHostStatus(address)
+        expect(received.at(-1)?.path, address).toBe('/api/agent-host/status')
+      }
+    })
+  })
+})
+
+describe('sample evaluation command line (#105)', () => {
+  it('reads the defaults, and each option with its value', () => {
+    expect(parseEvalArguments([])).toEqual({ help: false, generators: ['local'], formats: undefined, documents: undefined, api: DEFAULT_HOST_EVAL_API, acceptConsent: false, json: undefined })
+    expect(parseEvalArguments(['--generators', 'local, host', '--formats', 'md,pdf', '--documents', 'a,b', '--api', 'http://localhost:4181/', '--accept-consent', '--json', 'out.json'])).toEqual({
+      help: false, generators: ['local', 'host'], formats: ['md', 'pdf'], documents: ['a', 'b'], api: 'http://localhost:4181', acceptConsent: true, json: 'out.json',
+    })
+    expect(parseEvalArguments(['-h']).help).toBe(true)
+  })
+
+  it('refuses an option that has no value, so that a mistake never widens what runs', () => {
+    for (const option of ['--documents', '--formats', '--generators', '--api', '--json']) {
+      expect(() => parseEvalArguments([option]), option).toThrow(EvalUsageError)
+      expect(() => parseEvalArguments([option, '--accept-consent']), option).toThrow(/needs a value/)
+      expect(() => parseEvalArguments([option, '  ']), option).toThrow(/needs a value/)
+    }
+    // The case that would have sent every document to GitHub Copilot.
+    expect(() => parseEvalArguments(['--generators', 'host', '--formats', 'md', '--documents'])).toThrow(/--documents needs a value/)
+    expect(() => parseEvalArguments(['--documents', ','])).toThrow(/at least one value/)
+  })
+
+  it('refuses unknown options, stray words, repeated options, and values that cannot be used', () => {
+    expect(() => parseEvalArguments(['--document', 'a'])).toThrow(/Unknown option --document/)
+    expect(() => parseEvalArguments(['host'])).toThrow(/Unexpected argument "host"/)
+    expect(() => parseEvalArguments(['--formats', 'md', '--formats', 'pdf'])).toThrow(/more than once/)
+    expect(() => parseEvalArguments(['--generators', 'cloud'])).toThrow(/Unknown generator "cloud"/)
+    expect(() => parseEvalArguments(['--formats', 'rtf'])).toThrow(/Unknown format "rtf"/)
+  })
+
+  it('accepts only the address of a loopback API, as an origin', () => {
+    expect(parseEvalArguments(['--api', 'http://127.0.0.1:4180//']).api).toBe('http://127.0.0.1:4180')
+    expect(parseEvalArguments(['--api', 'http://[::1]:4180']).api).toBe('http://[::1]:4180')
+    for (const address of ['https://example.com', 'http://192.168.1.20:4180', 'ftp://127.0.0.1', 'not a url', 'http://127.0.0.1:4180/composer', 'http://user:secret@127.0.0.1:4180', 'http://127.0.0.1:4180/?x=1']) {
+      expect(() => parseEvalArguments(['--api', address]), address).toThrow(EvalUsageError)
+    }
+  })
+})

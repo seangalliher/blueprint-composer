@@ -1,0 +1,113 @@
+---
+title: Vendor invoice exception resolution
+description: Rehearse a single AP review in Procure to Pay with a read-only snapshot.
+---
+
+# Vendor invoice exception resolution
+
+Start in **Processes → Source to pay → Vendor invoice exception resolution**.
+The AP manager wants to reduce the minutes from opening an exception to having
+a brief ready for review. Compare a manual review with an assisted one and
+include the time to check the brief. Count corrections as well as minutes.
+
+## Connected pilot · supervised note
+
+In the local process overview, open **PBC Vendor invoice resolution - supervised note v1**
+under linked workflows. Use the Studio run history to inspect the saved manual
+workflow. It is disabled after testing. Leave it disabled during walkthroughs.
+The original snapshot example below remains available separately.
+
+This sandbox specialization covers a pending USD draft with a processing error,
+one PO line, no returned invoice lines and no returned receipt. Missing rows
+are a reason for investigation. They do not prove that goods never arrived.
+
+1. The manual input must match the configured invoice. Finance supplies the
+   invoice header, processing status, order, lines, receipts and existing notes.
+2. An inline agent drafts a review question in the run history. The private
+   Teams card shows the exact template-based internal note. The agent cannot
+   pick the recipient or modify the text written to Finance.
+3. Only an explicit approval from the configured Teams identity proceeds.
+   The flow repeats the Finance reads, checks for the existing marker and
+   compares ERP fields and OData versions before creating the note.
+4. The workflow performs a single create with connector retries off and reads
+   the note back by header and marker. Inspect the Verify step for text,
+   restriction and type. A failure after Create_note needs reconciliation
+   in Finance before considering another run.
+
+The [connected compiler](../app/server/studio-mcp/invoice-note.ts) takes a
+reviewed pilot definition, scoped connector bindings and one explicit target.
+The operator used the Studio bridge for this deployment. Standard draft
+generation and the offline command below do not provision this connection
+or grant write access. Never commit bound payloads or live run data.
+
+### Connected test evidence
+
+The first run verified the Teams response and stopped before writing because
+the connector assigned a different ItemInternalId on the second read.
+The revised comparison omits that transient value and retains the ERP version.
+A fresh approval passed. Finance returned HTTP 201 and a separate list query
+found one internal Note matching the approved text and invoice header.
+The workflow was then disabled and the saved definition verified.
+
+The demo account approved the sandbox test. Production segregation of duties,
+a real rejection run, and atomic duplicate protection across concurrent runs
+remain untested. Keep the pilot single-run. The note records the next action.
+AP still needs to investigate and resolve the underlying exception.
+
+## Prepare the offline snapshot example
+
+After [local setup](../README.md), stop the app and run
+`npm run pilot:invoice --prefix app` from the repository root. Restart Composer.
+This imports the [eight-step SOP](../samples/process-documents/source-to-pay/invoice-exception-triage.md)
+and its reviewed decision mapping into the local catalog. Repeating it checks
+the existing record. A changed source requires a new mapping. Importing another
+document alone never grants permissions or infers executable finance policy.
+
+Open the blueprint and inspect step four. The question in the diagram is
+whether investigation is needed. Yes means investigate. The SOP describes
+the matching check in positive terms, so use the computed route if the agent
+paraphrases the yes/no answer ambiguously. Only the line check and review
+brief run in Studio. A person checks the invoice identity, vendor, currency,
+dates, prior totals and other lines and makes the final decision.
+
+## Try the manual trigger
+
+Use the existing link under Workflows if the pilot is already registered.
+For a new sandbox use the Studio MCP transport, validate the draft and review
+its definition before creating and publishing it. Use only approved test data.
+Supply this synthetic JSON as the **Case details** string.
+
+```json
+{"source":"Synthetic short receipt","currency":"USD","ordered":100,"received":95,"billed":100,"poCents":1500,"invoiceCents":1500,"posted":0}
+```
+
+Expect Receiving to reconcile five units. Change received to 100 for routine
+AP review. A positive posted quantity takes precedence and sends AP to check
+prior postings. It never establishes duplication. A price difference above
+2% or USD 100 goes to the buyer after the quantity check. These illustrative
+limits are not a company's matching configuration. Use whole positive units,
+integer cents per each and a known posted quantity. Invalid JSON or missing
+fields can fail the run. Never interpret failure as clearance.
+
+For a demo record, sign into PAC for the sandbox and run
+[Read-InvoiceCase.ps1](../tools/Read-InvoiceCase.ps1) with -Environment
+(the Dataverse URL), -Company, -PurchaseOrder and -Lot (inventory transaction).
+It reads five Finance virtual tables and prints only the case JSON. It requires
+one row per query including a prior posting, USD per each and simple decimal
+formatting. Stop on split lines, unexpected units or missing data. Verify the
+source in Finance before copying. This is a point-in-time snapshot and can
+become stale. The workflow does not fetch or update ERP records.
+
+## Sandbox evidence
+
+Three manual runs succeeded on 21 December 2026 Mountain time. The actual
+demo snapshot routed to AP for a prior posting. Two variations removed the
+posting and exercised routine review and a short receipt. Studio returned human
+review required and no execution in each brief. The first run exceeded the
+client wait. Check run history before another start. The saved workflow was
+disabled and read back as Draft. Price routing still needs a live case.
+After these runs, the local prompt was revised to lead with the computed route
+and omit yes/no shorthand. That wording has not been run in Studio.
+
+These three snapshot runs issued no approval requests or writes. The separate
+connected test above exercised the supervised internal note path.

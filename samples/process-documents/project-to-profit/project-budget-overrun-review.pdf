@@ -1,0 +1,98 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 3093 >>
+stream
+BT /F2 16 Tf 56.00 724.00 Td (PRJ-SOP-006 Project Budget Overrun and Change Request) Tj ET
+BT /F2 16 Tf 56.00 701.60 Td (Review) Tj ET
+BT /F1 10.5 Tf 56.00 676.20 Td (Document PRJ-SOP-006 | Owner PMO Director | Version 1.2 | Effective 2026-02-10) Tj ET
+BT /F2 13 Tf 56.00 645.20 Td (Purpose) Tj ET
+BT /F1 10.5 Tf 56.00 624.00 Td (Decide how to respond when a project reaches its budget threshold by comparing actual and) Tj ET
+BT /F1 10.5 Tf 56.00 610.00 Td (committed cost with the contract, then approving, revising or freezing the budget.) Tj ET
+BT /F2 13 Tf 56.00 579.00 Td (Scope) Tj ET
+BT /F1 10.5 Tf 56.00 557.80 Td (Applies to fixed-price and time-and-material projects in Dynamics 365 Project Operations) Tj ET
+BT /F1 10.5 Tf 56.00 543.80 Td (that reach 90 percent of the approved cost budget.) Tj ET
+BT /F2 13 Tf 56.00 512.80 Td (Roles) Tj ET
+BT /F2 9.5 Tf 56.00 491.60 Td (Role) Tj ET
+BT /F2 9.5 Tf 306.00 491.60 Td (Responsibility) Tj ET
+BT /F1 9.5 Tf 56.00 474.60 Td (Project Manager) Tj ET
+BT /F1 9.5 Tf 306.00 474.60 Td (Raises the alert and proposes the change.) Tj ET
+BT /F1 9.5 Tf 56.00 457.60 Td (Project Accountant) Tj ET
+BT /F1 9.5 Tf 306.00 457.60 Td (Reconciles actuals, commitments and contract) Tj ET
+BT /F1 9.5 Tf 306.00 444.60 Td (terms.) Tj ET
+BT /F1 9.5 Tf 56.00 427.60 Td (Engagement Partner) Tj ET
+BT /F1 9.5 Tf 306.00 427.60 Td (Owns the customer relationship and the contract.) Tj ET
+BT /F1 9.5 Tf 56.00 410.60 Td (Finance Business Partner) Tj ET
+BT /F1 9.5 Tf 306.00 410.60 Td (Confirms the margin impact.) Tj ET
+BT /F2 13 Tf 56.00 377.60 Td (Procedure) Tj ET
+BT /F1 10.5 Tf 56.00 356.40 Td (Step 1: Project Manager raises the budget threshold alert with the project number and the) Tj ET
+BT /F1 10.5 Tf 56.00 342.40 Td (forecast at completion.) Tj ET
+BT /F1 10.5 Tf 56.00 321.40 Td (Step 2: Project Accountant reads the posted actuals, the open commitments and the contract) Tj ET
+BT /F1 10.5 Tf 56.00 307.40 Td (terms in Dynamics 365 Project Operations.) Tj ET
+BT /F1 10.5 Tf 56.00 286.40 Td (Step 3: Project Accountant calculates the estimate to complete, the variance to budget and) Tj ET
+BT /F1 10.5 Tf 56.00 272.40 Td (the effect on margin.) Tj ET
+BT /F1 10.5 Tf 56.00 251.40 Td (Step 4: Decision: Confirm whether the actuals, the commitments and the contract value) Tj ET
+BT /F1 10.5 Tf 56.00 237.40 Td (reconcile to the project ledger.) Tj ET
+BT /F1 10.5 Tf 56.00 216.40 Td (Step 5: Project Manager explains the cost drivers and lists the change options with their) Tj ET
+BT /F1 10.5 Tf 56.00 202.40 Td (cost.) Tj ET
+BT /F1 10.5 Tf 56.00 181.40 Td (Step 6: Engagement Partner and Finance Business Partner approve the budget revision) Tj ET
+BT /F1 10.5 Tf 56.00 167.40 Td (together.) Tj ET
+BT /F1 10.5 Tf 56.00 146.40 Td (Step 7: Project Accountant prepares the project budget revision draft in Dynamics 365) Tj ET
+BT /F1 10.5 Tf 56.00 132.40 Td (Project Operations.) Tj ET
+BT /F1 10.5 Tf 56.00 111.40 Td (Step 8: Project Manager freezes new spend on the project when the revision is not approved.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 881 >>
+stream
+BT /F2 13 Tf 56.00 718.00 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 696.80 Td (A project manager cannot approve a revision for their own project. Revisions above 15) Tj ET
+BT /F1 10.5 Tf 56.00 682.80 Td (percent of the contract value go to the Operating Committee.) Tj ET
+BT /F2 13 Tf 56.00 651.80 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 630.60 Td (Customer-funded change orders follow PRJ-SOP-009. Projects under legal review keep the) Tj ET
+BT /F1 10.5 Tf 56.00 616.60 Td (current budget until Legal confirms.) Tj ET
+BT /F2 13 Tf 56.00 585.60 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 564.40 Td (Keep the alert, the reconciliation and the signed revision.) Tj ET
+BT /F2 13 Tf 56.00 533.40 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 512.20 Td (PRJ-SOP-009 Customer Change Orders. PRJ-POL-001 Project Budget Governance.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000003560 00000 n 
+0000003706 00000 n 
+0000004638 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+4784
+%%EOF

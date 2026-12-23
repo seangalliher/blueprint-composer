@@ -1,0 +1,127 @@
+{
+  "id": "pack-cycle-count-variance-reconciliation",
+  "title": "Cycle Count Variance Reconciliation Runbook",
+  "domain": "Inventory to deliver",
+  "shape": "fenced-runbook",
+  "summary": "Investigate a cycle count discrepancy against recent inventory transactions and open warehouse work before the stock record is adjusted.",
+  "templateId": "cycle-count-variance-reconciliation",
+  "area": {
+    "id": "inventory-to-deliver",
+    "title": "Inventory to deliver",
+    "sequenceId": "60.00.000.000"
+  },
+  "documentNumber": "WH-RB-003",
+  "files": [
+    "cycle-count-variance-reconciliation.md",
+    "cycle-count-variance-reconciliation.pdf"
+  ],
+  "caseInput": "cycle-count-variance-reconciliation.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "cycle-count-variance-reconciliation-1",
+      "label": "Record the cycle count variance",
+      "role": "Inventory Controller",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Inventory Controller records the cycle count variance and attaches the count sheet payload.",
+      "keywords": [
+        "cycle count",
+        "variance",
+        "count sheet"
+      ]
+    },
+    {
+      "id": "cycle-count-variance-reconciliation-2",
+      "label": "Read on-hand, open work and transactions",
+      "role": "Inventory Controller",
+      "system": "Dynamics 365 Warehouse Management",
+      "kind": "step",
+      "sourcePassage": "Inventory Controller reads the on-hand quantity, the open warehouse work and the recent transactions for the location in Dynamics 365 Warehouse Management.",
+      "keywords": [
+        "on-hand",
+        "open warehouse work",
+        "transactions"
+      ]
+    },
+    {
+      "id": "cycle-count-variance-reconciliation-3",
+      "label": "Verify the variance value and open work conflicts",
+      "role": "Inventory Controller",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Inventory Controller calculates the variance value and checks the location for open work that conflicts with an adjustment.",
+      "keywords": [
+        "variance value",
+        "open work",
+        "conflicts"
+      ]
+    },
+    {
+      "id": "cycle-count-variance-reconciliation-4",
+      "label": "Confirm the location is clear for reconciliation",
+      "role": "Inventory Controller",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the location is clear of open work so that the reconciliation can continue.",
+      "keywords": [
+        "location",
+        "clear",
+        "open work"
+      ]
+    },
+    {
+      "id": "cycle-count-variance-reconciliation-5",
+      "label": "Investigate the discrepancy root cause",
+      "role": "Warehouse Supervisor",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Warehouse Supervisor investigates the root cause, such as a mis-pick, a late put-away or a unit of measure error.",
+      "keywords": [
+        "root cause",
+        "mis-pick",
+        "put-away"
+      ]
+    },
+    {
+      "id": "cycle-count-variance-reconciliation-6",
+      "label": "Approve the inventory adjustment",
+      "role": "Warehouse Manager",
+      "roleAliases": [
+        "Cost Accountant"
+      ],
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Warehouse Manager and Cost Accountant approve the adjustment value.",
+      "keywords": [
+        "approve",
+        "adjustment value"
+      ]
+    },
+    {
+      "id": "cycle-count-variance-reconciliation-7",
+      "label": "Prepare the inventory adjustment draft",
+      "role": "Inventory Controller",
+      "system": "Dynamics 365 Warehouse Management",
+      "kind": "step",
+      "sourcePassage": "Inventory Controller prepares the inventory adjustment journal draft in Dynamics 365 Warehouse Management.",
+      "keywords": [
+        "adjustment journal",
+        "draft"
+      ]
+    },
+    {
+      "id": "cycle-count-variance-reconciliation-8",
+      "label": "Order a recount and hold the adjustment",
+      "role": "Inventory Controller",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Inventory Controller orders a recount and holds the adjustment when the location is not clear.",
+      "keywords": [
+        "recount",
+        "holds",
+        "adjustment"
+      ]
+    }
+  ]
+}

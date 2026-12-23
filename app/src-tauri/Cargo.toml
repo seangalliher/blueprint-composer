@@ -1,0 +1,16 @@
+[package]
+name = "composer-desktop"
+version = "0.1.0-alpha.1"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+
+[profile.dev]
+debug = 0
+incremental = false

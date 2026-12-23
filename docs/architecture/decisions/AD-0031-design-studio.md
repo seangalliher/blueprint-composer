@@ -1,0 +1,73 @@
+---
+title: One process model across design, build and operation
+status: Proposed
+---
+
+# AD-0031 · Blueprint Composer design studio
+
+Human decision owner is the project maintainer. The proposal is under review.
+The interactive studies use synthetic data. They do not change the installed app.
+Track work in [roadmap #1](https://github.com/seangalliher/blueprint-composer/issues/1).
+
+## Context
+
+A process owner needs to explain how a change improves a business outcome.
+The present editor remounts a diagram in a dialog. Flow and Swimlanes use
+different conventions, making it hard to follow a decision across views.
+Agent activity alone cannot show whether the company achieved its goals.
+
+## Proposed decision
+
+Keep one versioned model per company process, derived from a reusable
+design where appropriate. Company scope is independent of an optional ERP
+binding. Continue AD-0028 through AD-0030. Connect strategic objectives to
+measurable outcomes, processes, steps, participants and implementation
+bindings. Follow the links in both directions. Preserve a human owner,
+authority boundary, escalation route and quality target for each agent.
+
+- **Design** on one canvas. Preserve selected object, draft, undo and view
+  context. Keep the inspector optional. Use business language first. Retain
+  editable lanes, a flow perspective and accessible alternatives. Test an
+  optional layered dependency view against the same task in 2D.
+- **Compare** immutable baseline and candidate revisions. Challenge the need
+  for a task before assigning it. Show removed work, new controls, upstream
+  prevention, remaining exceptions and changes to human accountability.
+- **Build** from an explicitly reviewed revision. Preserve lineage through
+  local customization and sharing. Link runtime assets to the exact company,
+  environment, version and approved scope. A recommendation grants no authority.
+- **Operate** by reconciling observed cases with those bindings. Keep simulation,
+  observed data and verified outcomes separate under AD-0007. Mark missing data.
+  Require explicit adoption of improvements into another company or shared design.
+
+## First decision test
+
+Use a ten-unit invoice with eight received. Compare manual investigation,
+agent-assisted evidence collection and a receipt check before invoicing.
+Ask whether the upstream check still pays when fewer shortages are prevented.
+Inspect which people and systems contribute to the supplier commitment.
+An AP manager retains approval. Include rejection, duplicates and incomplete
+evidence before treating a replay as execution coverage.
+
+Use total relevant cost divided by all invoices received alongside cost per
+correctly handled case, cycle time, quality and exceptions. Count shared costs
+once. Specify measurement period, denominator, source, confidence and ownership.
+Report labor capacity separately from realized savings. Test sensitivity to
+usage prices and prevention rates. Include implementation and operating spend
+before claiming ROI. Track targets on the process and contributions on agents.
+
+## Alternatives and consequences
+
+Separate editing applications risk losing selection and revision context.
+An agent-first dashboard can double count savings. A mandatory 3D model
+raises accessibility and rendering costs. A shared model requires stable IDs,
+revision-aware bindings, explicit evidence provenance and synchronized views.
+Defer runtime integrations and spatial rendering until each demonstrates value.
+
+## Delivery
+
+Start with issues #13–#17 for authoring, strategy, redesign, unit economics
+and simulation. Connect #18–#19 for extraction and library reuse. Keep
+#12 and #20–#21 as release gates. Follow #22–#26 for operations,
+asset lifecycle, company design, spatial evaluation and assisted editing.
+Record evidence on each issue. Promote this proposal only after review.
+

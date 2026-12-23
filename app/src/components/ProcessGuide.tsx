@@ -1,0 +1,225 @@
+import { useEffect, useState } from 'react'
+import { ArrowRight, Check, FileText, Upload, ShieldCheck, Workflow, UserRound, Sparkles, LoaderCircle } from 'lucide-react'
+import { parseRequirementDocument } from '../domain/blueprint'
+import { Modal } from '../ui/Controls'
+import './ProcessGuide.css'
+
+const connection = '/api/studio/connection'
+const guide = '/api/guide'
+const sample = 'Vendor invoice exception resolution'
+const stages = ['Procedure', 'Process', 'Sandbox', 'Draft', 'Test', 'Results']
+type Sandbox = { id: string; name: string; type?: string }
+type Status = { signedIn: boolean; signingIn: boolean; account: string; signInKey: string; contractVerified: boolean }
+type Preview = { id: string; name: string; dataset: string; note: string }
+type Result = { duplicate: boolean; disabled: boolean; outcome: string }
+async function request<T>(path: string, body?: object): Promise<T> {
+  const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
+  const json = await res.json().catch(() => { throw new Error('Composer lost its connection. Reopen the guide and check Studio before repeating a cloud action.') })
+  if (!res.ok) throw new Error(json.message || 'Check the local Composer connection and your Studio settings.')
+  return json
+}
+
+const welcome = 'composer.welcome.v1'
+const recovery = 'composer.activeCheck'
+function firstVisit() {
+  try {
+    return Boolean(localStorage.getItem(recovery))
+  } catch { return false }
+}
+export function ProcessGuide({ onRefresh, demo }: { onRefresh: () => void; demo?: () => void }) {
+  const [open, show] = useState(firstVisit)
+  function close() {
+    try { localStorage.setItem(welcome, 'seen') } catch { /* Storage may be disabled. */ }
+    show(false)
+  }
+  return <>
+    <button type="button" className="button button-primary" onClick={() => show(true)}><Workflow size={17}/>Start with a procedure</button>
+    {open && <Walkthrough close={close} refresh={onRefresh} demo={demo}/>}
+  </>
+}
+
+function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () => void; demo?: () => void }) {
+  const [missing, setMissing] = useState(false)
+  const [previous, setPrevious] = useState('')
+  useEffect(() => {
+    const id = localStorage.getItem(recovery)
+    if (!id) return
+    let stopped = false
+    async function read() {
+      try {
+        const report = await request<{ pending: boolean; result?: Result; message?: string }>(guide + '/result', { id })
+        if (stopped) return
+        if (report.pending) {
+          setPrevious('Your previous check is still running. Keep Composer open.')
+          setTimeout(() => { if (!stopped) void read() }, 3000)
+          return
+        }
+        setPrevious(report.result?.disabled ? report.result.outcome + ' Workflow disabled.' : report.message || 'Verify the workflow in Studio.')
+      } catch {
+        if (!stopped) setPrevious('The previous check was interrupted. Open the linked workflow in Processes and verify its state and history in Studio before testing again.')
+      }
+    }
+    void read()
+    return () => { stopped = true }
+  }, [])
+  const [step, go] = useState(0)
+  const [busy, wait] = useState('')
+  const [error, warn] = useState('')
+  const [doc, setDoc] = useState({ title: '', source: '', pilot: false, enabled: false, steps: [] as string[] })
+  const [signInKey, identify] = useState('')
+  const [account, setAccount] = useState('')
+  const [options, list] = useState<Sandbox[]>([])
+  const [fields, fill] = useState({ environment: '', company: '', invoice: '', order: '' })
+  const [preview, review] = useState<Preview>()
+  const [draft, link] = useState<{ id: string; url: string }>()
+  const [result, finish] = useState<Result>()
+  const [locked, lock] = useState(false)
+  const env = options.find(x => x.id === fields.environment)
+  async function work(label: string, action: () => Promise<void>) {
+    wait(label)
+    warn('')
+    try { await action() }
+    catch (err) { warn(err instanceof Error ? err.message : 'Unable to finish this step.') }
+    finally { wait('') }
+  }
+  function load(file?: File) {
+    void work('Reading procedure locally…', async () => {
+      const config = await request<{ source: string; enabled: boolean; bridge?: string }>(guide)
+      setMissing(!!config.bridge && config.bridge !== 'ready')
+      const source = file ? /\.(docx|pdf)$/i.test(file.name)
+        ? await (await import('./SourcesDrawer')).extractBinaryRequirementFile(file) : await file.text() : config.source
+      const pilot = source.replaceAll('\r\n', '\n').trim() === config.source.replaceAll('\r\n', '\n').trim()
+      const title = pilot ? sample : file!.name.replace(/\.[^.]+$/, '')
+      const steps = parseRequirementDocument(title, source).nodes.filter(n => n.id.startsWith('step-')).map(n => n.label)
+      if (!steps.length) throw new Error('Add numbered steps or bullets to the procedure and choose the file again.')
+      setDoc({ source, pilot, title, steps, enabled: config.enabled })
+      go(1)
+    })
+  }
+  function connect() {
+    void work('Waiting for Microsoft sign-in in your browser…', async () => {
+      let s = await request<Status>(connection)
+      if (!s.signedIn && !s.signingIn) s = await request<Status>(connection + '/sign-in', {})
+      const until = Date.now() + 180000
+      while (s.signingIn) {
+        if (Date.now() > until) {
+          await request(connection + '/sign-in/cancel', {})
+          throw new Error('Sign-in timed out. Reconnect and choose the account that owns your sandbox.')
+        }
+        await new Promise(resolve => setTimeout(resolve, 1600))
+        s = await request<Status>(connection)
+      }
+      if (!s.signedIn) throw new Error('Sign-in did not finish. Try connecting again.')
+      setAccount(s.account)
+      identify(s.signInKey)
+      const { environments } = await request<{ environments: Sandbox[] }>(connection + '/environments')
+      const available = environments.filter(x => x.type?.toLowerCase() === 'sandbox')
+      if (!available.length) throw new Error('No sandbox found for this account. Check Studio access.')
+      list(available)
+    })
+  }
+  const next = (label: string, action: () => void, disabled = false) =>
+    <button type="button" className="button button-primary" disabled={Boolean(busy) || disabled} onClick={action}>{label}<ArrowRight size={16}/></button>
+  const leave = () => { if (!busy || step < 3) close() }
+  return <Modal title="Process guide" titleId="guide-title" onClose={leave} className="guide">
+    <ol className="guide-rail">{(doc.source && !doc.pilot ? ['Procedure', 'Process', 'Results'] : stages).map((s, i) => <li key={s} aria-current={i === (doc.source && !doc.pilot && step === 5 ? 2 : step) ? 'step' : undefined}>
+      <span>{i < step ? <Check size={14}/> : i + 1}</span>{s}</li>)}</ol>
+    <section className="guide-body" key={step}>
+      {step === 0 && <>
+        {previous && <div className="guide-callout" role="status">{previous}
+          {!previous.includes('still running') && <button className="button button-secondary" onClick={() => { localStorage.removeItem(recovery); setPrevious('') }}>Dismiss</button>}</div>}
+        <small>Process Blueprint Composer · Alpha</small><h3>What process are you improving?</h3>
+        <p>Choose an example or bring your own steps. You can explore locally without signing in.</p>
+        <button className="guide-choice" disabled={!!busy} onClick={() => load()}><FileText/><span><strong>Try vendor invoice exceptions</strong>
+          Source to pay · Accounts payable · Optional sandbox test</span><ArrowRight/></button>
+        {demo && <button className="guide-choice" disabled={!!busy} onClick={() => { close(); demo() }}><Workflow/><span><strong>Take the guided tour</strong>Follow a sample process from requirements to results · No account needed</span><ArrowRight/></button>}
+        <label className="guide-choice"><Upload/><span><strong>Use my own procedure</strong>Word, PDF, Markdown or plain text · Local draft</span>
+          <input type="file" aria-label="Choose procedure" disabled={!!busy} accept=".pdf,.docx,.txt,.md" onChange={e => {
+            const file = e.target.files?.[0]
+            if (file) load(file)
+            e.target.value = ''
+          }}/></label>
+        <button className="button button-secondary" style={{ marginTop: 16 }} onClick={close}>Go to my workspace</button>
+      </>}
+      {step > 0 && <><small>{doc.pilot ? 'Source to pay  /  Accounts payable' : 'Local process'}</small>
+        <h3>{step === 5 ? result?.duplicate ? 'Duplicate note prevented' : result ? 'Review the run' : 'Process saved' : doc.title}</h3></>}
+      {step === 1 && <>
+        {doc.pilot ? <><p>Give AP a documented next step when invoice lines and receipts are missing. Track minutes to a review-ready brief.</p>
+          <div className="guide-map">{[
+            [FileText, 'Finance', 'Read the invoice, PO, receipts and prior notes.'],
+            [Sparkles, 'Review agent', 'Suggest a question for the AP reviewer.'],
+            [UserRound, 'AP reviewer', 'Decide whether to add an internal note.'],
+          ].map(([Icon, title, text]) => <div key={String(title)}><Icon size={21}/><strong>{String(title)}</strong>{String(text)}</div>)}</div>
+          <p>Step 4 is the automation point. AP still owns matching, posting and payment.</p></>
+          : <p>Review the extracted steps. You can refine roles and decisions in Processes. Only the reviewed invoice example supports sandbox testing.</p>}
+        <details open={!doc.pilot}><summary>Review {doc.steps.length} procedure steps</summary><ol>{doc.steps.map((s, i) => <li key={i}>{s}</li>)}</ol></details>
+        <details><summary>Original procedure</summary><pre>{doc.source}</pre></details>
+      </>}
+      {step === 2 && <>
+        <p>Your blueprint is saved. Choose a sandbox and a pending invoice with an existing Composer test note.</p>
+        {missing && doc.enabled ? <p>To connect, run Setup again and select the Studio connector. Your local processes will be preserved.</p> : !doc.enabled ? <p>For connected testing, start Composer with <code>npm run guided</code> from the app folder using Studio MCP.</p>
+          : !account ? <p>Use your Microsoft account with existing Finance, Teams and agent connections. You can also stop here and explore your saved process locally.</p>
+            : <><p>Signed in as <strong>{account}</strong></p>
+              <button disabled={!!busy} onClick={()=>void work('Disconnecting…', async()=>{
+                await request(connection + '/disconnect', {})
+                setAccount('')
+                identify('')
+                list([])
+                fill({ ...fields, environment:'' })
+              })}>Switch account</button><div className="guide-fields">
+              <label>Sandbox<select aria-label="Sandbox" value={fields.environment} onChange={e => fill({ ...fields, environment: e.target.value })}>
+                <option value="">Choose a sandbox</option>{options.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+              {(['company', 'invoice', 'order'] as const).map((k, i) => <label key={k}>{['Legal entity', 'Invoice number', 'Purchase order'][i]}
+                <input value={fields[k]} autoComplete="off" onChange={e => fill({ ...fields, [k]: k === 'company' ? e.target.value.toUpperCase() : e.target.value })}/></label>)}
+            </div><p>Validation checks the workflow and connections. It creates nothing in Studio.</p></>}
+      </>}
+      {step >= 3 && preview && <>
+        <p><strong>{env?.name} · {fields.company}</strong> / {fields.invoice} / PO {fields.order}</p>
+        {result ? <div className="guide-callout" role="status"><ShieldCheck/>{result.outcome}<strong>{result.disabled ? 'Workflow disabled · Draft' : 'Verify deactivation immediately in Studio.'}</strong></div>
+          : <><div className="guide-callout"><ShieldCheck/><strong>{draft ? 'Manual draft verified' : 'Validated with Studio'}</strong>{preview.name}<br/>{preview.dataset}</div>
+            <p>The test checks for an existing note and stops. It cannot send an approval or write to Finance.</p>
+            <details><summary>What could this workflow do outside the test?</summary>
+              <p>A separate manual run with the invoice number can request approval from {account} in Teams. After approval it rechecks the records before adding this note.</p>
+              <blockquote>{preview.note}</blockquote></details>
+            {draft && <p>Activation and one test may use Copilot credits. Composer will then disable the workflow. Keep this window open.</p>}</>}
+        {draft && <a href={draft.url} target="_blank" rel="noreferrer">Open workflow in Studio ↗</a>}
+      </>}
+      {step === 5 && !result && <p>Find {doc.title} in Processes to review the blueprint and map responsibilities.</p>}
+      {busy && <p role="status"><LoaderCircle className="spin" size={16}/> {busy}</p>}
+      {error && <p role="alert">{error}</p>}
+    </section>
+    {step === 2 && busy.startsWith('Waiting for Microsoft') && <button onClick={()=>void request(connection+'/sign-in/cancel',{}).catch(()=>warn('Sign-in could not be cancelled.'))}>Cancel sign-in</button>}
+    {step > 0 && <footer>
+      {step <= 3 && !locked ? <button className="button button-secondary" disabled={!!busy} onClick={() => { warn(''); go(step - 1) }}>Back</button> : <span/>}
+      {step === 1 && next(doc.pilot ? 'Save and continue' : 'Save process', () => void work('Saving locally…', async () => {
+        const saved = await request<{ pilot: boolean }>(guide + '/save', { title: doc.title, source: doc.source })
+        go(saved.pilot ? 2 : 5)
+        refresh()
+      }))}
+      {step === 2 && !missing && doc.enabled && !busy && <button className="button button-secondary" onClick={close}>Finish locally</button>}
+      {step === 2 && (missing || !doc.enabled ? next('Done', close) : !account ? next('Connect to Studio', connect)
+        : next('Validate workflow', () => void work('Checking your sandbox and workflow…', async () => {
+          const s = await request<Status>(connection + '/environment', { environment: fields.environment })
+          if (!s.contractVerified) await request(connection + '/probe', {})
+          review(await request<Preview>(guide + '/validate', { account, signInKey, ...fields }))
+          go(3)
+        }), Object.values(fields).some(x => !x.trim())))}
+      {step === 3 && !locked && next('Create unpublished draft', () => void work('Creating and checking the draft…', async () => {
+        lock(true)
+        link(await request(guide + '/create', { id: preview!.id }))
+        lock(false)
+        go(4)
+        refresh()
+      }))}
+      {step === 4 && !locked && next('Activate, check once and disable', () => void work('Checking Finance and verifying deactivation…', async () => {
+        lock(true)
+        localStorage.setItem(recovery, draft!.id)
+        finish(await request(guide + '/test', { id: draft!.id }))
+        localStorage.removeItem(recovery)
+        go(5)
+        refresh()
+      }))}
+      {(step === 5 || (locked && error)) && next('Done', () => {refresh();close()})}
+    </footer>}
+  </Modal>
+}

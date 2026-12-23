@@ -1,0 +1,125 @@
+{
+  "id": "pack-field-service-parts-dispatch-review",
+  "title": "Critical Work Order Parts and SLA Dispatch",
+  "domain": "Service to deliver",
+  "shape": "narrative-prose",
+  "summary": "Decide how to dispatch a technician to a critical work order by checking part availability, service entitlement and the SLA clock.",
+  "templateId": "field-service-parts-dispatch-review",
+  "area": {
+    "id": "service-to-deliver",
+    "title": "Service to deliver",
+    "sequenceId": "95.00.000.000"
+  },
+  "documentNumber": "FS-WI-010",
+  "files": [
+    "field-service-parts-dispatch-review.md",
+    "field-service-parts-dispatch-review.pdf"
+  ],
+  "caseInput": "field-service-parts-dispatch-review.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "field-service-parts-dispatch-review-1",
+      "label": "Log the critical work order",
+      "role": "Service Coordinator",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Service Coordinator logs the critical work order with the customer, the asset and the SLA start time.",
+      "keywords": [
+        "logs",
+        "work order",
+        "SLA"
+      ]
+    },
+    {
+      "id": "field-service-parts-dispatch-review-2",
+      "label": "Read entitlement, van stock and warehouse stock",
+      "role": "Dispatcher",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "The Dispatcher reads the service entitlement, the van stock and the warehouse stock in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "entitlement",
+        "van stock",
+        "warehouse stock"
+      ]
+    },
+    {
+      "id": "field-service-parts-dispatch-review-3",
+      "label": "Check entitlement coverage and part availability",
+      "role": "Dispatcher",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Dispatcher checks that the entitlement covers the work and that the parts are available within the SLA window.",
+      "keywords": [
+        "entitlement",
+        "covers",
+        "available"
+      ]
+    },
+    {
+      "id": "field-service-parts-dispatch-review-4",
+      "label": "Confirm the entitlement and part facts are verified",
+      "role": "Dispatcher",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "The Dispatcher confirms whether the entitlement and the part availability are verified.",
+      "keywords": [
+        "entitlement",
+        "availability",
+        "verified"
+      ]
+    },
+    {
+      "id": "field-service-parts-dispatch-review-5",
+      "label": "Compare the dispatch and parts options",
+      "role": "Parts Planner",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "The Parts Planner compares the dispatch options and the parts sourcing options and recommends one.",
+      "keywords": [
+        "compares",
+        "dispatch options",
+        "sourcing"
+      ]
+    },
+    {
+      "id": "field-service-parts-dispatch-review-6",
+      "label": "Approve the parts plan",
+      "role": "Service Manager",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "The Service Manager approves the parts plan before the technician is booked.",
+      "keywords": [
+        "approves",
+        "parts plan",
+        "technician"
+      ]
+    },
+    {
+      "id": "field-service-parts-dispatch-review-7",
+      "label": "Prepare the parts allocation draft",
+      "role": "Dispatcher",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "The Dispatcher prepares the parts allocation draft for the work order in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "parts allocation",
+        "draft"
+      ]
+    },
+    {
+      "id": "field-service-parts-dispatch-review-8",
+      "label": "Escalate an uncovered or stockout order",
+      "role": "Service Coordinator",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "If the order is not covered or the part is out of stock, the Service Coordinator escalates to the Service Manager.",
+      "keywords": [
+        "not covered",
+        "out of stock",
+        "escalates"
+      ]
+    }
+  ]
+}

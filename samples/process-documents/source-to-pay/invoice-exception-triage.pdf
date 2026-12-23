@@ -1,0 +1,103 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 3310 >>
+stream
+BT /F2 16 Tf 56.00 724.00 Td (AP-SOP-014 Vendor Invoice Exception Triage) Tj ET
+BT /F1 10.5 Tf 56.00 698.60 Td (Document AP-SOP-014 | Owner Accounts Payable Manager | Version 2.1 | Effective 2026-01-15) Tj ET
+BT /F2 13 Tf 56.00 667.60 Td (Purpose) Tj ET
+BT /F1 10.5 Tf 56.00 646.40 Td (Resolve vendor invoices that fail the three-way match in Dynamics 365 Finance so that valid) Tj ET
+BT /F1 10.5 Tf 56.00 632.40 Td (invoices are paid on time and unsupported invoices are never paid.) Tj ET
+BT /F2 13 Tf 56.00 601.40 Td (Scope) Tj ET
+BT /F1 10.5 Tf 56.00 580.20 Td (Applies to pending vendor invoices with a price variance, a quantity variance, a missing) Tj ET
+BT /F1 10.5 Tf 56.00 566.20 Td (product receipt or a possible duplicate. It does not cover vendor bank changes, prepayments) Tj ET
+BT /F1 10.5 Tf 56.00 552.20 Td (or intercompany invoices.) Tj ET
+BT /F2 13 Tf 56.00 521.20 Td (Roles) Tj ET
+BT /F2 9.5 Tf 56.00 500.00 Td (Role) Tj ET
+BT /F2 9.5 Tf 306.00 500.00 Td (Responsibility) Tj ET
+BT /F1 9.5 Tf 56.00 483.00 Td (AP Clerk) Tj ET
+BT /F1 9.5 Tf 306.00 483.00 Td (Works the exception queue and prepares the) Tj ET
+BT /F1 9.5 Tf 306.00 470.00 Td (correction.) Tj ET
+BT /F1 9.5 Tf 56.00 453.00 Td (Buyer) Tj ET
+BT /F1 9.5 Tf 306.00 453.00 Td (Owns the purchase order terms and explains price) Tj ET
+BT /F1 9.5 Tf 306.00 440.00 Td (differences.) Tj ET
+BT /F1 9.5 Tf 56.00 423.00 Td (Warehouse Receiver) Tj ET
+BT /F1 9.5 Tf 306.00 423.00 Td (Confirms what was physically received.) Tj ET
+BT /F1 9.5 Tf 56.00 406.00 Td (AP Manager) Tj ET
+BT /F1 9.5 Tf 306.00 406.00 Td (Approves any resolution above the variance) Tj ET
+BT /F1 9.5 Tf 306.00 393.00 Td (tolerance.) Tj ET
+BT /F2 13 Tf 56.00 360.00 Td (Procedure) Tj ET
+BT /F1 10.5 Tf 56.00 338.80 Td (1. AP Clerk opens the exception from the pending vendor invoices list in Dynamics 365) Tj ET
+BT /F1 10.5 Tf 82.00 324.80 Td (Finance and records the variance type.) Tj ET
+BT /F1 10.5 Tf 56.00 308.80 Td (2. AP Clerk reads the purchase order lines and the product receipts that belong to the) Tj ET
+BT /F1 10.5 Tf 82.00 294.80 Td (invoice in Dynamics 365 Supply Chain Management.) Tj ET
+BT /F1 10.5 Tf 56.00 278.80 Td (3. AP Clerk compares the vendor invoice number, the amount and the date with posted) Tj ET
+BT /F1 10.5 Tf 82.00 264.80 Td (invoices to rule out a duplicate.) Tj ET
+BT /F1 10.5 Tf 56.00 248.80 Td (4. Decision: Confirm whether the invoice has a matching purchase order, a product receipt) Tj ET
+BT /F1 10.5 Tf 82.00 234.80 Td (and no duplicate.) Tj ET
+BT /F1 10.5 Tf 56.00 218.80 Td (5. Buyer explains the price or quantity difference and recommends accepting, adjusting or) Tj ET
+BT /F1 10.5 Tf 82.00 204.80 Td (rejecting the invoice.) Tj ET
+BT /F1 10.5 Tf 56.00 188.80 Td (6. AP Manager approves the recommended resolution when the variance is above the) Tj ET
+BT /F1 10.5 Tf 82.00 174.80 Td (tolerance limit.) Tj ET
+BT /F1 10.5 Tf 56.00 158.80 Td (7. AP Clerk prepares the invoice correction draft and the resolution note in Dynamics 365) Tj ET
+BT /F1 10.5 Tf 82.00 144.80 Td (Finance.) Tj ET
+BT /F1 10.5 Tf 56.00 128.80 Td (8. AP Clerk escalates exceptions that stay unresolved after five working days and keeps) Tj ET
+BT /F1 10.5 Tf 82.00 114.80 Td (the invoice on payment hold.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 1056 >>
+stream
+BT /F2 13 Tf 56.00 718.00 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 696.80 Td (The AP Clerk who prepares a correction cannot approve it. Payment stays on hold until the) Tj ET
+BT /F1 10.5 Tf 56.00 682.80 Td (exception is closed. Every decision is recorded on the invoice with the name of the person) Tj ET
+BT /F1 10.5 Tf 56.00 668.80 Td (who made it.) Tj ET
+BT /F2 13 Tf 56.00 637.80 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 616.60 Td (Invoices for items on a framework agreement follow AP-SOP-021. If the vendor is on credit) Tj ET
+BT /F1 10.5 Tf 56.00 602.60 Td (hold, the AP Manager decides the payment date.) Tj ET
+BT /F2 13 Tf 56.00 571.60 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 550.40 Td (Keep the exception record, the vendor correspondence and the approval history on the) Tj ET
+BT /F1 10.5 Tf 56.00 536.40 Td (invoice.) Tj ET
+BT /F2 13 Tf 56.00 505.40 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 484.20 Td (AP-SOP-021 Framework Agreement Invoices. FIN-POL-003 Payment Terms and Holds.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000003777 00000 n 
+0000003923 00000 n 
+0000005031 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+5177
+%%EOF

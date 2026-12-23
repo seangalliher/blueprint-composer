@@ -1,0 +1,34 @@
+.pc-map { display: flex; flex-direction: column; min-width: 0; min-height: 440px; }
+.pc-map-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px 0; }
+.pc-map-location { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; font-size: 12px; line-height: 20px; }
+.pc-map-location > span { display: inline-flex; align-items: center; gap: 8px; }
+.pc-map-location strong { overflow-wrap: anywhere; }
+.pc-map-location:focus-visible { outline: 2px solid var(--pbc-link); outline-offset: 4px; border-radius: 2px; }
+.pc-map-heading select { max-width: min(100%, 300px); min-height: 36px; padding: 6px 8px; border: 1px solid var(--pbc-border); border-radius: 6px; color: var(--pbc-text); background: var(--pbc-surface); font-size: 12px; }
+.pc-map-canvas { position: relative; flex: none; min-height: 380px; height: clamp(380px, 58svh, 720px); overflow: hidden; border: 1px solid var(--pbc-border); border-radius: 6px; }
+.pc-map-canvas .react-flow__handle { width: 5px; height: 5px; border: 0; background: var(--pbc-border-strong); pointer-events: none; }
+.pc-map-node { display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; min-width: 0; padding: 14px; border: 1px solid var(--pbc-border-strong); border-radius: 6px; background: var(--pbc-surface); color: var(--pbc-text); text-align: left; line-height: 18px; pointer-events: auto; }
+.pc-map-node.pc-map-area { border-top: 3px solid var(--pbc-link); }
+.pc-map-node.pc-map-process { border-top: 3px solid var(--pbc-accent); }
+.pc-map-root { background: var(--pbc-surface-soft); }
+button.pc-map-node:hover { background: var(--pbc-surface-soft); border-color: var(--pbc-link); }
+button.pc-map-node:focus-visible { outline: 3px solid var(--pbc-link); outline-offset: 3px; }
+.pc-map-node-kind { display: flex; align-items: center; gap: 6px; color: var(--pbc-text-muted); font-size: 10px; line-height: 16px; text-transform: uppercase; }
+.pc-map-node-kind > svg:last-child:not(:first-child) { margin-left: auto; color: var(--pbc-link); }
+.pc-map-node-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; font-weight: 600; }
+.pc-map-area .pc-map-node-label, .pc-map-catalog .pc-map-node-label { -webkit-line-clamp: 2; }
+.pc-map-node-owner { font-size: 11px; color: var(--pbc-text-muted); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.pc-map-node-source { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--pbc-text-muted); }
+.pc-map-node-count { font-size: 12px; color: var(--pbc-text-muted); }
+.pc-map-node-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; color: var(--pbc-text-soft); font-size: 10px; line-height: 16px; }
+.pc-map-node-footer > span:first-child { display: flex; align-items: center; gap: 5px; }
+.pc-map-unsaved { color: var(--pbc-accent); font-weight: 600; }
+.pc-map-tools { position: absolute; bottom: 12px; left: 12px; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--pbc-border); border-radius: 6px; background: var(--pbc-surface); }
+.pc-map-tools output { width: 48px; text-align: center; font-size: 11px; color: var(--pbc-text-muted); }
+.pc-map-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding: 10px 0 14px; color: var(--pbc-text-soft); font-size: 11px; line-height: 18px; }
+.pc-map-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 280px; color: var(--pbc-text-muted); font-size: 13px; }
+@media (max-width: 960px) {
+  .pc-map-canvas { flex: none; height: 480px; }
+  .pc-map-heading select { width: 100%; max-width: 100%; min-height: 40px; font-size: 14px; }
+  .pc-map-tools .icon-button { width: 40px; height: 40px; flex-basis: 40px; }
+}

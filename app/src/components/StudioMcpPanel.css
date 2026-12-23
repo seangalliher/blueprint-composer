@@ -1,0 +1,355 @@
+.studio-mcp-panel {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--pbc-border);
+  border-radius: 6px;
+  background: var(--pbc-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.studio-mcp-panel.is-inactive {
+  background: var(--pbc-surface-soft);
+}
+
+.studio-mcp-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.studio-mcp-heading h4 {
+  margin: 0 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pbc-text);
+}
+
+.studio-mcp-heading p,
+.studio-mcp-hint,
+.studio-mcp-meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--pbc-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.studio-mcp-connection,
+.studio-mcp-authoring {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.studio-mcp-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--pbc-text);
+}
+
+/* The account can be long and has no place to break, so the button goes to a line of its own when the two do not fit, and an account that is longer than the panel breaks where it must. */
+.studio-mcp-account > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-mcp-env-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.studio-mcp-env-row > .field {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.studio-mcp-validation,
+.studio-mcp-result,
+.studio-mcp-retained {
+  padding: 12px 14px;
+  border: 1px solid var(--pbc-border);
+  border-radius: 4px;
+  background: var(--pbc-surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-mcp-validation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.studio-mcp-findings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.studio-mcp-findings li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--pbc-text);
+}
+
+.studio-mcp-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--pbc-border);
+}
+
+/* A button here can name a workflow, and a name can be long, so the button wraps and its row can wrap instead of scrolling the page sideways. */
+.studio-mcp-panel .tool-group {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.studio-mcp-panel .button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  flex-shrink: 1;
+}
+
+.studio-readiness {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--pbc-border);
+  border-radius: 4px;
+  background: var(--pbc-surface-soft);
+}
+
+.studio-readiness h5 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pbc-text);
+}
+
+.studio-readiness-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--pbc-text);
+}
+
+.studio-readiness-summary.is-ready {
+  color: var(--pbc-success);
+}
+
+.studio-readiness-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.studio-readiness-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--pbc-text);
+  overflow-wrap: anywhere;
+}
+
+.studio-readiness-check svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.studio-readiness-check.is-pass svg {
+  color: var(--pbc-success);
+}
+
+.studio-readiness-check.is-fail svg {
+  color: var(--pbc-danger);
+}
+
+.studio-readiness-check.is-unknown svg {
+  color: var(--pbc-text-muted);
+}
+
+.studio-readiness-state {
+  font-weight: 600;
+}
+
+.studio-readiness-next {
+  color: var(--pbc-text-muted);
+}
+
+.studio-env-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--pbc-text-muted);
+}
+
+/* Creating an environment is a section of its own, closed until a person wants it, so that picking an environment stays the first thing on the page. */
+.studio-provisioning {
+  border: 1px solid var(--pbc-border);
+  border-radius: 4px;
+  background: var(--pbc-surface-soft);
+  padding: 10px 14px;
+}
+
+.studio-provisioning > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pbc-link);
+}
+
+.studio-provisioning-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.studio-provisioning-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-provisioning-form .field {
+  margin-bottom: 10px;
+}
+
+.studio-provisioning-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--pbc-border);
+  border-radius: 4px;
+  background: var(--pbc-surface);
+}
+
+.studio-provisioning-heading {
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pbc-text);
+  overflow-wrap: anywhere;
+}
+
+/* A name can be the longest that is valid, with no place to break, and the words that ask for it to be typed hold it. */
+.studio-provisioning .studio-mcp-confirm label {
+  overflow-wrap: anywhere;
+}
+
+/* The live region of a request holds its name, its state and what it means, so a change to any of them is announced, laid out as the card is. */
+.studio-provisioning-state {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-provisioning-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.studio-provisioning-facts > div {
+  display: grid;
+  grid-template-columns: minmax(7em, 11em) minmax(0, 1fr);
+  gap: 4px 14px;
+}
+
+.studio-provisioning-facts dt {
+  color: var(--pbc-text-muted);
+}
+
+.studio-provisioning-facts dd {
+  margin: 0;
+  color: var(--pbc-text);
+  overflow-wrap: anywhere;
+}
+
+.studio-provisioning-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--pbc-text-muted);
+}
+
+.studio-provisioning-output {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 160px;
+  overflow: auto;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--pbc-border);
+  border-radius: 4px;
+  background: var(--pbc-surface);
+}
+
+.studio-provisioning .inline-alert ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* A blocker, a problem that the tool reported or a refusal can hold a long word that does not break, and it is neither pushed out of its alert nor pushes the page wider than the screen. */
+.studio-provisioning .inline-alert > span,
+.studio-provisioning .inline-alert > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-provisioning .studio-mcp-confirm .field {
+  align-self: stretch;
+  max-width: 420px;
+}
+
+@media (max-width: 520px) {
+  .studio-provisioning-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

@@ -1,0 +1,97 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 3100 >>
+stream
+BT /F2 16 Tf 56.00 724.00 Td (DP-CHK-008 Demand Forecast Variance Checklist) Tj ET
+BT /F1 10.5 Tf 56.00 698.60 Td (Document DP-CHK-008 | Owner Demand Planning Manager | Version 1.3 | Effective 2026-02-02) Tj ET
+BT /F2 13 Tf 56.00 667.60 Td (Purpose) Tj ET
+BT /F1 10.5 Tf 56.00 646.40 Td (Check an abnormal forecast swing against shipment history and planning coverage before) Tj ET
+BT /F1 10.5 Tf 56.00 632.40 Td (anyone overrides the statistical forecast.) Tj ET
+BT /F2 13 Tf 56.00 601.40 Td (Scope) Tj ET
+BT /F1 10.5 Tf 56.00 580.20 Td (Applies to forecast variance alerts raised in Dynamics 365 Supply Chain Management demand) Tj ET
+BT /F1 10.5 Tf 56.00 566.20 Td (planning for items with a variance above 25 percent.) Tj ET
+BT /F2 13 Tf 56.00 535.20 Td (Roles) Tj ET
+BT /F2 9.5 Tf 56.00 514.00 Td (Role) Tj ET
+BT /F2 9.5 Tf 306.00 514.00 Td (Responsibility) Tj ET
+BT /F1 9.5 Tf 56.00 497.00 Td (Demand Planner) Tj ET
+BT /F1 9.5 Tf 306.00 497.00 Td (Works the alert and prepares the draft.) Tj ET
+BT /F1 9.5 Tf 56.00 480.00 Td (Sales Operations Lead) Tj ET
+BT /F1 9.5 Tf 306.00 480.00 Td (Explains the commercial drivers.) Tj ET
+BT /F1 9.5 Tf 56.00 463.00 Td (Supply Planner) Tj ET
+BT /F1 9.5 Tf 306.00 463.00 Td (Confirms safety stock and coverage.) Tj ET
+BT /F1 9.5 Tf 56.00 446.00 Td (Planning Manager) Tj ET
+BT /F1 9.5 Tf 306.00 446.00 Td (Approves any override.) Tj ET
+BT /F2 13 Tf 56.00 413.00 Td (Procedure) Tj ET
+BT /F1 10.5 Tf 56.00 391.80 Td (- [ ] Demand Planner opens the forecast variance alert and records the item, the site and) Tj ET
+BT /F1 10.5 Tf 82.00 377.80 Td (the forecast period.) Tj ET
+BT /F1 10.5 Tf 56.00 361.80 Td (- [ ] Demand Planner reads the forecast lines, the twelve-month shipment history and the) Tj ET
+BT /F1 10.5 Tf 82.00 347.80 Td (safety stock settings in Dynamics 365 Supply Chain Management.) Tj ET
+BT /F1 10.5 Tf 56.00 331.80 Td (- [ ] Demand Planner checks that the variance and the coverage days stay inside the planning) Tj ET
+BT /F1 10.5 Tf 82.00 317.80 Td (bounds.) Tj ET
+BT /F1 10.5 Tf 56.00 301.80 Td (- [ ] Decision: Confirm whether the forecast evidence is complete and the history covers the) Tj ET
+BT /F1 10.5 Tf 82.00 287.80 Td (full period.) Tj ET
+BT /F1 10.5 Tf 56.00 271.80 Td (- [ ] Sales Operations Lead explains the commercial drivers behind the swing and the risk if) Tj ET
+BT /F1 10.5 Tf 82.00 257.80 Td (the forecast is wrong.) Tj ET
+BT /F1 10.5 Tf 56.00 241.80 Td (- [ ] Supply Planner confirms the safety stock and the master planning coverage for the) Tj ET
+BT /F1 10.5 Tf 82.00 227.80 Td (item.) Tj ET
+BT /F1 10.5 Tf 56.00 211.80 Td (- [ ] Planning Manager approves or rejects the forecast override.) Tj ET
+BT /F1 10.5 Tf 56.00 195.80 Td (- [ ] Demand Planner prepares the consensus forecast draft in Dynamics 365 Supply Chain) Tj ET
+BT /F1 10.5 Tf 82.00 181.80 Td (Management.) Tj ET
+BT /F1 10.5 Tf 56.00 165.80 Td (- [ ] Demand Planner keeps the baseline forecast unchanged when the override is rejected or) Tj ET
+BT /F1 10.5 Tf 82.00 151.80 Td (the evidence is incomplete.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 776 >>
+stream
+BT /F2 13 Tf 56.00 718.00 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 696.80 Td (Overrides above 40 percent of the baseline need the Vice President of Supply Chain.) Tj ET
+BT /F1 10.5 Tf 56.00 682.80 Td (Planners cannot approve their own overrides.) Tj ET
+BT /F2 13 Tf 56.00 651.80 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 630.60 Td (New product introductions use DP-CHK-012 because they have no history.) Tj ET
+BT /F2 13 Tf 56.00 599.60 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 578.40 Td (Keep the alert, the evidence snapshot and the override decision.) Tj ET
+BT /F2 13 Tf 56.00 547.40 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 526.20 Td (DP-CHK-012 New Product Forecast Checklist. DP-POL-001 Forecast Governance.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000003567 00000 n 
+0000003713 00000 n 
+0000004540 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+4686
+%%EOF

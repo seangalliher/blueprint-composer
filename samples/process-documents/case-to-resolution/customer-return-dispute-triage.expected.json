@@ -1,0 +1,138 @@
+{
+  "id": "pack-customer-return-dispute-triage",
+  "title": "Customer Billing and Return Dispute Triage",
+  "domain": "Case to resolution",
+  "shape": "numbered-sop",
+  "summary": "Resolve a customer billing dispute using the sales invoice, the packing slip and the return authorization, and issue a credit only when the evidence supports it.",
+  "templateId": "customer-return-dispute-triage",
+  "area": {
+    "id": "case-to-resolution",
+    "title": "Case to resolution",
+    "sequenceId": "20.00.000.000"
+  },
+  "documentNumber": "CS-SOP-017",
+  "files": [
+    "customer-return-dispute-triage.md",
+    "customer-return-dispute-triage.pdf"
+  ],
+  "caseInput": "customer-return-dispute-triage.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "customer-return-dispute-triage-1",
+      "label": "Log the customer billing dispute",
+      "role": "Customer Service Agent",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Customer Service Agent logs the dispute with the invoice number, the disputed amount and the reason the customer gives.",
+      "keywords": [
+        "logs",
+        "dispute",
+        "invoice number"
+      ]
+    },
+    {
+      "id": "customer-return-dispute-triage-2",
+      "label": "Read the invoice, packing slip and return authorization",
+      "role": "Customer Service Agent",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Customer Service Agent reads the sales invoice, the packing slip and the return merchandise authorization in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "sales invoice",
+        "packing slip",
+        "return merchandise"
+      ]
+    },
+    {
+      "id": "customer-return-dispute-triage-3",
+      "label": "Confirm the returned quantity",
+      "role": "Warehouse Clerk",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Warehouse Clerk confirms the quantity that came back against the return receipt.",
+      "keywords": [
+        "quantity",
+        "came back",
+        "return receipt"
+      ]
+    },
+    {
+      "id": "customer-return-dispute-triage-4",
+      "label": "Verify the dispute evidence and duplicate credits",
+      "role": "AR Specialist",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "AR Specialist verifies the evidence and checks that no credit note already covers the same lines.",
+      "keywords": [
+        "verifies",
+        "evidence",
+        "credit note"
+      ]
+    },
+    {
+      "id": "customer-return-dispute-triage-5",
+      "label": "Confirm the dispute evidence is complete",
+      "role": "AR Specialist",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the dispute evidence is complete and no duplicate credit exists.",
+      "keywords": [
+        "evidence",
+        "complete",
+        "duplicate credit"
+      ]
+    },
+    {
+      "id": "customer-return-dispute-triage-6",
+      "label": "Summarize the dispute root cause",
+      "role": "AR Specialist",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "AR Specialist summarizes the root cause, such as a shipping shortage, a pricing error or a late return.",
+      "keywords": [
+        "root cause",
+        "shipping shortage",
+        "pricing error"
+      ]
+    },
+    {
+      "id": "customer-return-dispute-triage-7",
+      "label": "Approve the credit proposal",
+      "role": "AR Manager",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "AR Manager approves the credit proposal when the amount is above the agent authority limit.",
+      "keywords": [
+        "approves",
+        "credit proposal",
+        "authority limit"
+      ]
+    },
+    {
+      "id": "customer-return-dispute-triage-8",
+      "label": "Prepare the credit note draft",
+      "role": "AR Specialist",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "AR Specialist prepares the credit note draft in Dynamics 365 Finance.",
+      "keywords": [
+        "credit note",
+        "draft"
+      ]
+    },
+    {
+      "id": "customer-return-dispute-triage-9",
+      "label": "Escalate the unresolved dispute",
+      "role": "Customer Service Agent",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Customer Service Agent escalates the dispute to the AR Manager when the evidence is still incomplete after three working days.",
+      "keywords": [
+        "escalates",
+        "incomplete",
+        "three working days"
+      ]
+    }
+  ]
+}

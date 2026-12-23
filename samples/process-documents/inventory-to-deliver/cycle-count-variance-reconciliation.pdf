@@ -1,0 +1,106 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 3234 >>
+stream
+BT /F2 16 Tf 56.00 724.00 Td (WH-RB-003 Cycle Count Variance Reconciliation Runbook) Tj ET
+BT /F1 10.5 Tf 56.00 698.60 Td (Document WH-RB-003 | Owner Warehouse Manager | Version 2.4 | Effective 2026-01-12) Tj ET
+BT /F2 13 Tf 56.00 667.60 Td (Purpose) Tj ET
+BT /F1 10.5 Tf 56.00 646.40 Td (Investigate a cycle count discrepancy against recent inventory transactions and open) Tj ET
+BT /F1 10.5 Tf 56.00 632.40 Td (warehouse work before the stock record is adjusted.) Tj ET
+BT /F2 13 Tf 56.00 601.40 Td (Scope) Tj ET
+BT /F1 10.5 Tf 56.00 580.20 Td (Applies to counting journals in Dynamics 365 Warehouse Management whose variance value is) Tj ET
+BT /F1 10.5 Tf 56.00 566.20 Td (above the posting threshold.) Tj ET
+BT /F2 13 Tf 56.00 535.20 Td (Roles) Tj ET
+BT /F2 9.5 Tf 56.00 514.00 Td (Role) Tj ET
+BT /F2 9.5 Tf 306.00 514.00 Td (Responsibility) Tj ET
+BT /F1 9.5 Tf 56.00 497.00 Td (Inventory Controller) Tj ET
+BT /F1 9.5 Tf 306.00 497.00 Td (Records the variance and prepares the) Tj ET
+BT /F1 9.5 Tf 306.00 484.00 Td (adjustment.) Tj ET
+BT /F1 9.5 Tf 56.00 467.00 Td (Warehouse Supervisor) Tj ET
+BT /F1 9.5 Tf 306.00 467.00 Td (Investigates the root cause on the floor.) Tj ET
+BT /F1 9.5 Tf 56.00 450.00 Td (Cost Accountant) Tj ET
+BT /F1 9.5 Tf 306.00 450.00 Td (Confirms the value of the adjustment.) Tj ET
+BT /F1 9.5 Tf 56.00 433.00 Td (Warehouse Manager) Tj ET
+BT /F1 9.5 Tf 306.00 433.00 Td (Approves the adjustment.) Tj ET
+BT /F2 13 Tf 56.00 400.00 Td (Procedure) Tj ET
+BT /F1 10.5 Tf 56.00 378.80 Td (Run these steps in order. The example payload after the steps shows what the first step) Tj ET
+BT /F1 10.5 Tf 56.00 364.80 Td (attaches.) Tj ET
+BT /F1 10.5 Tf 56.00 343.80 Td (1. Inventory Controller records the cycle count variance and attaches the count sheet) Tj ET
+BT /F1 10.5 Tf 82.00 329.80 Td (payload.) Tj ET
+BT /F1 10.5 Tf 56.00 313.80 Td (2. Inventory Controller reads the on-hand quantity, the open warehouse work and the) Tj ET
+BT /F1 10.5 Tf 82.00 299.80 Td (recent transactions for the location in Dynamics 365 Warehouse Management.) Tj ET
+BT /F1 10.5 Tf 56.00 283.80 Td (3. Inventory Controller calculates the variance value and checks the location for open) Tj ET
+BT /F1 10.5 Tf 82.00 269.80 Td (work that conflicts with an adjustment.) Tj ET
+BT /F1 10.5 Tf 56.00 253.80 Td (4. Decision: Confirm whether the location is clear of open work so that the) Tj ET
+BT /F1 10.5 Tf 82.00 239.80 Td (reconciliation can continue.) Tj ET
+BT /F1 10.5 Tf 56.00 223.80 Td (5. Warehouse Supervisor investigates the root cause, such as a mis-pick, a late put-away) Tj ET
+BT /F1 10.5 Tf 82.00 209.80 Td (or a unit of measure error.) Tj ET
+BT /F1 10.5 Tf 56.00 193.80 Td (6. Warehouse Manager and Cost Accountant approve the adjustment value.) Tj ET
+BT /F1 10.5 Tf 56.00 177.80 Td (7. Inventory Controller prepares the inventory adjustment journal draft in Dynamics 365) Tj ET
+BT /F1 10.5 Tf 82.00 163.80 Td (Warehouse Management.) Tj ET
+BT /F1 10.5 Tf 56.00 147.80 Td (8. Inventory Controller orders a recount and holds the adjustment when the location is) Tj ET
+BT /F1 10.5 Tf 82.00 133.80 Td (not clear.) Tj ET
+BT /F1 10.5 Tf 56.00 112.80 Td (Example payload for step 1:) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 1141 >>
+stream
+BT /F3 9 Tf 64.00 728.00 Td ({) Tj ET
+BT /F3 9 Tf 64.00 716.00 Td (  "journal": "CNT-004512",) Tj ET
+BT /F3 9 Tf 64.00 704.00 Td (  "location": "A-12-03",) Tj ET
+BT /F3 9 Tf 64.00 692.00 Td (  "item": "FG-1180",) Tj ET
+BT /F3 9 Tf 64.00 680.00 Td (  "countedQuantity": 118,) Tj ET
+BT /F3 9 Tf 64.00 668.00 Td (  "bookQuantity": 124) Tj ET
+BT /F3 9 Tf 64.00 656.00 Td (}) Tj ET
+BT /F2 13 Tf 56.00 627.00 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 605.80 Td (Nobody adjusts stock for a location that still has open work. Adjustments above USD) Tj ET
+BT /F1 10.5 Tf 56.00 591.80 Td (5,000.00 need the Cost Accountant.) Tj ET
+BT /F2 13 Tf 56.00 560.80 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 539.60 Td (A variance on lot-controlled items goes to Quality before any adjustment.) Tj ET
+BT /F2 13 Tf 56.00 508.60 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 487.40 Td (Keep the count sheet, the investigation notes and the approved adjustment.) Tj ET
+BT /F2 13 Tf 56.00 456.40 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 435.20 Td (WH-RB-007 Recount Procedure. WH-POL-002 Inventory Accuracy.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000003701 00000 n 
+0000003847 00000 n 
+0000005040 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+5186
+%%EOF

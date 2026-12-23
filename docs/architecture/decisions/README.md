@@ -1,0 +1,212 @@
+---
+title: Architecture Decision Register
+description: Accepted decisions and their delivery status for a human-led, agent-operated process lifecycle.
+ms.date: 2026-11-05
+---
+
+## Operating Principle
+
+Humans lead through goals, policy, review and accountability. Agents operate
+through scoped commands, evidence and enforced permissions. Copilot Studio is
+the workflow runtime; the workbench manages reusable process knowledge, its
+lifecycle, and its relationship to generated artifacts and results.
+
+The product must work standalone, ingest permitted content from existing BPM
+solutions, and coexist with those solutions when customers retain them. External
+BPM integrations are optional, not a prerequisite for the native process library.
+[AD-0008](AD-0008-interoperable-process-packs.md#operating-modes) defines ownership
+and validation boundaries for all three modes. The detailed architecture is accepted
+as direction, and the [implementation status](#implementation-status) table says how
+much of it exists.
+
+The roadmap also covers agentic business processes across Microsoft, not only
+Dynamics 365. [AD-0009](AD-0009-microsoft-automation-modernization.md) adds
+Power Automate and Azure Logic Apps as sources: reconstruct configured behavior,
+extract reusable blueprint templates, propose agentic variants, then generate
+through verified Copilot Studio capabilities after human review. Broad source
+and service coverage does not silently expand the current execution-target scope.
+
+The roadmap connects persistent agents to process responsibility
+through [Agent 365 mapping](AD-0010-agent-365-process-mapping.md), compare human
+and agent-led work through [process economics and what-if scenarios](AD-0011-process-economics-and-scenarios.md),
+and recommend [models for individual inline agents](AD-0012-inline-agent-model-optimization.md).
+Keep inventory, callable capability, financial estimates and observed outcomes
+distinct. These additions do not authorize tenant access, payroll ingestion,
+paid evaluations or automatic workflow changes.
+
+[AD-0013](AD-0013-agentic-process-redesign.md) adds an explicit process-redesign
+stage before native generation. Compare Preserve, Augment and Redesign options
+against the retained baseline, including a deterministic-automation comparator.
+Use the [research and adoption gate](AD-0013-agentic-process-redesign.md#research-and-adoption-gate)
+to inform constrained transformations and evaluation; no research runtime or
+library is an approved dependency merely because it is referenced.
+
+Decision Lab is contextual to an exact process/blueprint revision, with Process
+Design under AD-0013 and Case Evaluation under AD-0007. Domain evaluators are
+explicit configurations, not inferred from arbitrary blueprint text. Any selected
+blueprint can be the Process Design baseline with explicit JSON configuration.
+Case Evaluation stays empty until a trusted binding exists; authenticated success
+paths remain TEST_ONLY. Recovery and the cost/model comparison modals are
+explicitly synthetic samples.
+
+AD-0002 owns consistent process/revision navigation, AD-0005 owns operation
+preflight and status/history clarity, and AD-0011 owns contextual economics and
+selected-versus-recommended comparisons. The [implementation status](#implementation-status)
+table below separates implemented first slices from future live phases.
+
+Decisions AD-0001 through AD-0015 below are Accepted (accepted by Sean Galliher
+on 2026-11-05). [AD-0016](AD-0016-organizational-authentication.md)
+(Organizational Authentication for Governed APIs, `#32`) is Proposed with its
+first OIDC/JWKS governance slice implemented, awaiting accountable human
+acceptance. [AD-0017](AD-0017-environment-readiness-and-provisioning.md)
+(environment readiness and provisioning), [AD-0018](AD-0018-business-skills.md)
+(business skills) and [AD-0019](AD-0019-process-kits.md) (process kits) are Proposed.
+AD-0017 is not started. AD-0018 and AD-0019 have a first offline slice: a draft skill
+and a draft process kit built from a blueprint, with no skill record, review or
+export to a service yet.
+[AD-0014](AD-0014-copilot-studio-mcp-transport.md) adopts the Copilot Studio MCP
+server as the authoring transport, and
+[AD-0015](AD-0015-service-first-hosting.md) adopts a service-first hosting model
+with interchangeable shells and helper agents on a persistent Copilot agent host;
+neither authorizes tenant access or an unattended run.
+
+## Decision Register
+
+| AD                                                       | Decision                               | Initial priority     | First delivery slice                                              |
+| -------------------------------------------------------- | -------------------------------------- | -------------------- | ----------------------------------------------------------------- |
+| [AD-0001](AD-0001-decision-records.md)                   | Decision records and delivery status   | P0                   | Decision and delivery-status checks; reproducible baseline        |
+| [AD-0002](AD-0002-process-knowledge-revisions.md)        | Versioned process knowledge            | P0                   | Recoverable immutable revisions                                   |
+| [AD-0003](AD-0003-human-authority-and-review.md)         | Human authority and review             | P0                   | Authenticated, revision-bound review decisions                    |
+| [AD-0004](AD-0004-agent-operated-lifecycle.md)           | Agent-operated lifecycle               | P0                   | Source-change proposal with impact and review                     |
+| [AD-0005](AD-0005-capability-aware-generation.md)        | Capability-aware generation            | P0                   | Capability report and native-artifact fingerprint                 |
+| [AD-0006](AD-0006-bounded-agent-action.md)               | Bounded agent action                   | P0 pilot gate        | Exact-action contract against an isolated adapter                 |
+| [AD-0007](AD-0007-evaluation-and-outcomes.md)            | Evaluation and outcomes                | P0 evidence contract | Correlated case evidence and measurement states                   |
+| [AD-0008](AD-0008-interoperable-process-packs.md)        | Interoperable process packs            | P1                   | Standalone pack round trip; optional BPM adapters                 |
+| [AD-0009](AD-0009-microsoft-automation-modernization.md) | Microsoft automation modernization     | P1                   | Offline source reconstruction, template and agentic proposal      |
+| [AD-0010](AD-0010-agent-365-process-mapping.md)          | Agent 365 process mapping              | P1                   | Read-only inventory fixture and reviewed participation mappings   |
+| [AD-0011](AD-0011-process-economics-and-scenarios.md)    | Process economics and what-if analysis | P1                   | Role/rate cards, human/hybrid cost comparison and ROI scenarios   |
+| [AD-0012](AD-0012-inline-agent-model-optimization.md)    | Inline-agent model optimization        | P1                   | Constrained per-node ranking from offline benchmark evidence      |
+| [AD-0013](AD-0013-agentic-process-redesign.md)           | Agentic process redesign               | P1                   | Compare operating-model alternatives and select before generation |
+| [AD-0014](AD-0014-copilot-studio-mcp-transport.md)       | Copilot Studio MCP transport           | P0                   | Pinned bridge, allowlisted client and read-only contract probe    |
+| [AD-0015](AD-0015-service-first-hosting.md)              | Service-first hosting, persistent host | P1                   | Registry discovery, attach and a consented credential loan        |
+| [AD-0016](AD-0016-organizational-authentication.md)      | Organizational OIDC authentication     | P1                   | OIDC/JWKS Bearer verification on governed routes; loopback intact |
+| [AD-0017](AD-0017-environment-readiness-and-provisioning.md) | Environment readiness and provisioning | P1               | Read-only readiness check; provider interface with a fake         |
+| [AD-0018](AD-0018-business-skills.md)                    | Business skills                        | P1                   | Reviewed skill record and Agent Skills export                     |
+| [AD-0028](AD-0028-company-portfolio.md) | Company portfolios | P1 | Independent local drafts |
+| [AD-0029](AD-0029-blueprint-collections.md) | Unified Blueprint Composer collections | P1 | Portable designs |
+| [AD-0031](AD-0031-design-studio.md) | Design studio and process economics | P1 | Proposed shared model |
+| [AD-0030](AD-0030-visual-authoring.md) | Visual blueprint authoring | P1 | Role swimlanes |
+| [AD-0027](AD-0027-execution-plans.md) | Step recommendations and sharing | P1 | Review-only packs |
+| [AD-0026](AD-0026-catalog-drafts.md) | Recommendations | P1 | Review-only drafts |
+| [AD-0025](AD-0025-desktop.md) | Desktop | P1 | Recovery |
+| [AD-0024](AD-0024-portfolio.md) | Portfolio | P1 | Sample isolation |
+| [AD-0023](AD-0023-windows-alpha.md) | Windows Alpha | P1 | Per-user installation |
+| [AD-0022](AD-0022-guided-process.md) | Guided deployment | P1 | Check-only sandbox test |
+| [AD-0021](AD-0021-invoice-note.md) | Supervised invoice note | P1 | One internal note after human review |
+| [AD-0020](AD-0020-invoice-pilot.md) | Invoice exception pilot | P1 | One manual sandbox review |
+| [AD-0019](AD-0019-process-kits.md)                       | Process kits                           | P1                   | A kit for one template, with modeled cost and value               |
+
+Priority is a recommendation, not an accepted schedule. This register tracks
+architectural rationale; [implementation status](#implementation-status) is
+recorded separately.
+
+## Decision Lifecycle
+
+1. Proposed: an agent or human records the problem, options, recommendation,
+   consequences, evidence, first slice, and rejection conditions.
+2. Accepted or Rejected: an accountable human records their identity, date, reason,
+   and the exact reviewed document revision. Agent review may inform but cannot
+   supply human acceptance.
+3. Superseded: a later AD references the earlier decision and explains the change.
+   Do not silently rewrite an accepted decision's intent.
+
+Implementation status is separate: Not started, In progress, Verified, or
+Retired. Accepting an AD does not mark its implementation Verified. Completing an
+initial slice does not imply every future phase in the AD is delivered.
+
+## First Review Order
+
+This is the dependency order for review and staged delivery.
+[Implementation status](#implementation-status) records which first slices already
+exist.
+
+Review AD-0001 and AD-0002 first. AD-0003 gates shared operation and any accountable
+approval claim. AD-0007's evidence contract can be designed alongside these.
+AD-0004 and AD-0005 then establish agent maintenance and exact artifact lineage.
+AD-0006 must pass its isolated tests before a separately authorized native pilot.
+AD-0008 broadens reuse through optional adapters without gating the standalone
+foundations or replacing the execution target.
+AD-0009 applies those contracts to existing Power Automate and Azure Logic Apps
+automation. Begin source-format discovery and sanitized fixture selection early;
+do not bypass revision, review, capability or evidence gates for native conversion.
+
+AD-0010 inventory mapping and AD-0011 economics can begin with isolated fixtures
+after the same foundations; neither requires a live Agent 365 connection.
+AD-0012 depends on target capability, evaluation and economic contracts. Its
+recommendations require both node-level and affected-process checks before
+adoption. None of these P1 items delays the standalone lifecycle foundation.
+
+Design AD-0013 alongside these contracts, then implement its offline candidate
+comparison after revision, review, capability and evidence foundations. It owns
+structural operating-model changes; AD-0011 supplies economics and AD-0012 supplies
+optional model recommendations. Start with one observable quality-hold redesign,
+not unrestricted runtime self-modification or another workflow harness.
+
+For the Decision Lab and workspace UX, first isolate the recovery sample and qualify
+evidence scope, then expose the exact native-generation scope and blocker reasons.
+Restore permitted context across navigation, reduce duplicate mobile navigation and
+separate source reading from generation input staging. Contextual scenario and
+comparison capabilities follow their revision, evaluator and authority contracts.
+Preserve the existing keyboard/modal behavior and synthetic/forecast labels.
+
+## Implementation Status
+
+Verified means a bounded first slice, not completion of the full AD or its
+future live phases.
+
+| AD      | Delivery    | First-slice scope or remaining gate                                     |
+| ------- | ----------- | ----------------------------------------------------------------------- |
+| AD-0001 | Verified    | Delivery checks; dispositions recorded 2026-11-05                       |
+| AD-0002 | Verified    | Immutable history, backed-up migration and exact context                |
+| AD-0003 | Verified    | Registered review routes and guarded UI; TEST_ONLY identities           |
+| AD-0004 | Verified    | Registered source proposals; deterministic, review-bound fixtures       |
+| AD-0005 | Verified    | Manifests, preflight, author-time access probe and retained history     |
+| AD-0006 | Verified    | Exact isolated actions and recovery; no native business adapter         |
+| AD-0007 | In progress | Technical evidence/binding contracts; reviewed baseline pending         |
+| AD-0008 | Verified    | Packs and local release lifecycle fixture; no catalog-release API       |
+| AD-0009 | Verified    | Bounded offline automation subsets and published compatibility matrix   |
+| AD-0010 | Verified    | Permission-scoped inventory/reuse fixtures; no live Agent 365 adapter   |
+| AD-0011 | Verified    | Synthetic economics and explicit modal comparison                       |
+| AD-0012 | Verified    | Offline model ranking/readback fixtures; synthetic modal comparison     |
+| AD-0013 | Verified    | Configured Process Design; actual human-selected candidate still needed |
+| AD-0014 | In progress | Pinned bridge, allowlisted client, read-only probe; no live authoring   |
+| AD-0015 | In progress | Host discovery, attach, containment, prose helper and Composer MCP      |
+| AD-0016 | In progress | OIDC/JWKS RS256/ES256 governance auth slice; remote JWKS/PKCE pending   |
+| AD-0017 | Not started | Readiness check, then provider interface (#5, #6)                  |
+| AD-0018 | In progress | Draft skill and Agent Skills check; record and review pending (#7)    |
+| AD-0028 | In progress | Company adoption and comparison |
+| AD-0029 | In progress | Invoice collection and app preview |
+| AD-0031 | Proposed | Design studies only, tracked in [#1](https://github.com/seangalliher/blueprint-composer/issues/1) |
+| AD-0030 | In progress | Diagram edits and participation layers |
+| AD-0027 | In progress | Execution plans and personal copies |
+| AD-0026 | In progress | Catalog workflows |
+| AD-0025 | In progress | Desktop and BPC |
+| AD-0024 | In progress | Portfolio and desktop prototype |
+| AD-0023 | In progress | Windows distribution |
+| AD-0022 | In progress | Guided process walkthrough |
+| AD-0021 | In progress | Sandbox note with authenticated approval and readback |
+| AD-0020 | In progress | Read-only invoice evidence and human review |
+| AD-0019 | In progress | Draft kit and ZIP for a blueprint; recipe/plugin export pending (#8)  |
+
+Governance, proposal, action, evidence and inventory routes are registered and
+remain default-deny when unauthenticated; when `PBC_OIDC_*` is configured
+(`AD-0016`), governed review and approval routes authenticate organizational
+OIDC Bearer tokens while keeping live external action adapters disabled. Local
+pack/import routes remain unauthenticated public/internal draft-only intake
+with rights declarations. Catalog release uses strict service checks and real
+governance-service review in isolated fixtures, not release API routes or
+production approval.
+
+Human gates remain open: a reviewed baseline worksheet and a separately authorized
+observed-outcome pilot. Fixture identities cannot supply human acceptance or
+authorize live action.

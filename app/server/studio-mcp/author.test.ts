@@ -1,0 +1,2014 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { request as httpRequest } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import * as domain from '../../src/domain/index.js'
+import { initialProcessCatalog } from '../../src/domain/process-catalog.js'
+import { addReviewAgent } from '../../src/domain/review-agents.js'
+import { getSeedBlueprints } from '../../src/domain/seeds.js'
+import { buildStudioDraftPlan } from '../../src/domain/studio-draft.js'
+import { createApp } from '../app.js'
+import { extractAgentNodeConnections, parseValidationFindings, StudioMcpWorkflowAuthor } from './author.js'
+import { StudioConnection } from './connection.js'
+import { contractFingerprint, snapshotTool, type ContractSnapshot } from './contract.js'
+import { FakeBridge, type FakeResult } from './fake-bridge.js'
+import { approvedPublishGrants, authoringGrants, BRIDGE_TOOLS, StudioPolicy, type Grant, type ToolDescriptor } from './policy.js'
+import type { StudioPublisherOptions } from './publish.js'
+import { StudioMcpSession } from './session.js'
+import { compileStudioWorkflowDefinition, escapeLogicAppsLiteral, verifyWorkflowDefinitionReadback, type AgentNodeConnectionBinding } from './workflow-compiler.js'
+
+const tempDirs: string[] = []
+function makeTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'pbc-mcp-author-'))
+  tempDirs.push(dir)
+  return dir
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+})
+
+const SANDBOX_ENV_ID = '11111111-1111-4111-8111-111111111111'
+const SANDBOX_ENV_B_ID = '33333333-3333-4333-8333-333333333333'
+const CREATED_FLOW_ID = '22222222-2222-4222-8222-222222222222'
+
+const VERIFIED_AGENT_NODE_BINDING: AgentNodeConnectionBinding = {
+  connectionName: 'shared_copilotstudioagentnode_1',
+  connectionReferenceLogicalName: 'pbc_sharedcopilotstudioagentnode_a1b2c',
+  apiId: '/providers/Microsoft.PowerApps/apis/shared_copilotstudioagentnode',
+  operationId: 'InvokeAgentNode',
+}
+
+const manageWorkflowsTool: ToolDescriptor = {
+  name: 'manage_workflows',
+  description: 'Manage Copilot Studio workflows.',
+  inputSchema: { type: 'object', properties: { action: { type: 'string' }, parameters: { type: 'object' } }, required: ['action'] },
+}
+
+const publishableManageWorkflowsTool: ToolDescriptor = {
+  ...manageWorkflowsTool,
+  inputSchema: {
+    type: 'object',
+    properties: { action: { type: 'string', enum: ['validate', 'create', 'get_definition', 'get_summary', 'publish'] }, parameters: { type: 'object' } },
+    required: ['action'],
+  },
+}
+
+const discoverResourcesTool: ToolDescriptor = {
+  name: 'discover_resources',
+  description: 'Discover environment connections and operation schemas.',
+  inputSchema: { type: 'object', properties: { action: { type: 'string' }, parameters: { type: 'object' } }, required: ['action'] },
+}
+
+function approvedBaseline(onlineTools: readonly ToolDescriptor[] = [manageWorkflowsTool, discoverResourcesTool]): ContractSnapshot {
+  return {
+    schemaVersion: 1,
+    capturedAt: '2026-12-12T00:00:00.000Z',
+    bridge: { version: '1.0.2', protocol: '2025-11-25' },
+    ring: 'prod',
+    environment: { type: 'Sandbox' },
+    localTools: [],
+    onlineTools: onlineTools.map(snapshotTool),
+    calls: [],
+    fingerprint: contractFingerprint(onlineTools),
+  }
+}
+
+function samplePlan() {
+  const blueprint = getSeedBlueprints()[0]
+  const process = initialProcessCatalog([blueprint])[0]
+  return { blueprint, process, plan: buildStudioDraftPlan(process, blueprint) }
+}
+
+function makeMcpHarness(options: {
+  validationValid?: boolean
+  tamperReadback?: boolean
+  failReadbackOnce?: boolean
+  createFails?: boolean
+  createDelayMs?: number
+  omitAgentNodeConnection?: boolean
+  onValidate?: () => Promise<void> | void
+  /** Lets the harness answer the lifecycle reads and `publish` the way the live service does. */
+  publishing?: {
+    grants: readonly Grant[]
+    tool: ToolDescriptor
+    refuse?: boolean
+    acceptOnly?: boolean
+    /** The service never answers `publish`, so the call times out and the session's write latch closes. */
+    hang?: boolean
+    afterPublish?: () => void
+    onSummaryRead?: () => Promise<void> | void
+    /** Serves a read from the bridge's cache until the cache is cleared, as the live bridge does for up to a minute. */
+    cacheReads?: boolean
+  }
+} = {}) {
+  const persisted = new Map<string, { displayName: string; connectionReferences: unknown; definition: unknown; revision: string; envId: string; state: string }>()
+  const calls: { action: string; parameters: Record<string, unknown> }[] = []
+  const readCache = new Map<string, FakeResult>()
+  let readbackAttempts = 0
+  let tampered = options.tamperReadback ?? false
+  /** Reads of the definition fail, as a transient service error would make them. */
+  let definitionReadsFail = false
+  let activeEnvId = SANDBOX_ENV_ID
+  /** Answers a read from the bridge's cache, when the test asks for one, until the cache is cleared. Cached reads never reach the service, so `calls` does not list them. */
+  const withReadCache = async (args: Record<string, unknown>, serve: () => Promise<FakeResult>): Promise<FakeResult> => {
+    const action = String(args.action ?? '')
+    const key = `${action}:${String(((args.parameters ?? {}) as Record<string, unknown>).workflowId ?? '')}`
+    const cacheable = Boolean(options.publishing?.cacheReads) && (action === 'get_definition' || action === 'get_summary')
+    const cached = cacheable ? readCache.get(key) : undefined
+    if (cached) return cached
+    const answer = await serve()
+    if (cacheable) readCache.set(key, answer)
+    return answer
+  }
+  const bridge = new FakeBridge({
+    signedIn: true,
+    account: { username: 'author@example.test', tenantId: '00000000-0000-4000-8000-000000000099' },
+    environments: [
+      { id: SANDBOX_ENV_ID, displayName: 'Contoso Sandbox A', type: 'Sandbox', location: 'unitedstates' },
+      { id: SANDBOX_ENV_B_ID, displayName: 'Contoso Sandbox B', type: 'Sandbox', location: 'unitedstates' },
+    ],
+    onlineTools: [options.publishing?.tool ?? manageWorkflowsTool, discoverResourcesTool],
+    handlers: {
+      copilot_studio_clear_read_cache: () => {
+        readCache.clear()
+        return { json: { cleared: true } }
+      },
+      copilot_studio_select_environment: (args) => {
+        activeEnvId = String(args.environment ?? SANDBOX_ENV_ID)
+        return { json: { selected: activeEnvId } }
+      },
+      discover_resources: (args) => {
+        const action = String(args.action ?? '')
+        if (action === 'list_connections') {
+          if (options.omitAgentNodeConnection) return { json: { connections: [] } }
+          return {
+            json: {
+              connections: [{
+                connectionName: VERIFIED_AGENT_NODE_BINDING.connectionName,
+                connectionReferenceLogicalName: VERIFIED_AGENT_NODE_BINDING.connectionReferenceLogicalName,
+                apiId: VERIFIED_AGENT_NODE_BINDING.apiId,
+                operationId: VERIFIED_AGENT_NODE_BINDING.operationId,
+                displayName: 'Copilot Studio Agent Node',
+                status: 'Connected',
+              }],
+            },
+          }
+        }
+        return { isError: true, text: `Unsupported discovery action ${action}` }
+      },
+      manage_workflows: (args) => withReadCache(args, async () => {
+        const action = String(args.action ?? '')
+        const parameters = (args.parameters ?? {}) as Record<string, unknown>
+        calls.push({ action, parameters })
+        if (action === 'validate') {
+          await options.onValidate?.()
+          if (options.validationValid === false) {
+            return { json: { valid: false, findings: [{ severity: 'error', code: 'INVALID_SCHEMA', message: 'Missing required trigger input.' }] } }
+          }
+          return { json: { valid: true, findings: [{ severity: 'info', message: 'Definition passed static validation.' }] } }
+        }
+        if (action === 'create') {
+          if (options.createDelayMs) await new Promise(resolveWait => setTimeout(resolveWait, options.createDelayMs))
+          if (options.createFails) return { isError: true, text: 'Service busy.' }
+          persisted.set(CREATED_FLOW_ID, {
+            displayName: String(parameters.displayName ?? ''),
+            connectionReferences: structuredClone(parameters.connections ?? parameters.connectionReferences),
+            definition: structuredClone(parameters.definition),
+            revision: 'rev-1',
+            envId: activeEnvId,
+            state: 'Draft',
+          })
+          return {
+            json: {
+              workflowId: CREATED_FLOW_ID,
+              revision: 'rev-1',
+              editUrl: `https://copilotstudio.microsoft.com/environments/${activeEnvId}/flows/${CREATED_FLOW_ID}`,
+            },
+          }
+        }
+        if (action === 'get_summary') {
+          await options.publishing?.onSummaryRead?.()
+          const stored = persisted.get(String(parameters.workflowId ?? ''))
+          return stored ? { json: { status: 'succeeded', data: { summary: { state: stored.state } } } } : { isError: true, text: 'Not found.' }
+        }
+        if (action === 'publish') {
+          const stored = persisted.get(String(parameters.workflowId ?? ''))
+          if (!stored) return { isError: true, text: 'Not found.' }
+          if (options.publishing?.refuse) return { json: { status: 'failed', error: { code: 'validation', message: 'The workflow has unresolved connections.' } } }
+          if (options.publishing?.hang) return new Promise<FakeResult>(() => undefined)
+          // The service accepted the request and has not finished: the state still reads Draft.
+          if (options.publishing?.acceptOnly) return { json: { status: 'accepted', data: { workflowId: String(parameters.workflowId) } } }
+          stored.state = 'Activated'
+          options.publishing?.afterPublish?.()
+          return { json: { status: 'succeeded', data: { workflowId: String(parameters.workflowId), publicationRequested: true } } }
+        }
+        if (action === 'get_definition') {
+          if (definitionReadsFail) return { isError: true, text: 'The service is unavailable.' }
+          readbackAttempts += 1
+          if (options.failReadbackOnce && readbackAttempts === 1) {
+            return { isError: true, text: 'Transient readback failure.' }
+          }
+          const workflowId = String(parameters.workflowId ?? '')
+          const stored = persisted.get(workflowId)
+          if (!stored) return { isError: true, text: 'Not found.' }
+          const def = structuredClone(stored.definition) as { actions: Record<string, { inputs: { parameters: Record<string, unknown> } }> }
+          if (tampered) {
+            const firstKey = Object.keys(def.actions)[0]
+            def.actions[firstKey].inputs.parameters['body/message'] = 'Tampered Agent Prompt'
+          }
+          return {
+            json: {
+              workflowId,
+              revision: stored.revision,
+              displayName: stored.displayName,
+              connectionReferences: stored.connectionReferences,
+              definition: def,
+            },
+          }
+        }
+        return { isError: true, text: `Unsupported action ${action}` }
+      }),
+    },
+  })
+
+  const connection = new StudioConnection({
+    allowedEnvironmentTypes: ['sandbox', 'developer', 'trial'],
+    openSession: async () => {
+      await bridge.start()
+      return StudioMcpSession.open({ transport: bridge.clientTransport, grants: options.publishing?.grants ?? authoringGrants, negotiation: 'legacy' })
+    },
+  })
+  return { bridge, connection, calls, persisted, tamper: (on = true) => { tampered = on }, failDefinitionReads: (on = true) => { definitionReadsFail = on } }
+}
+
+/** Serves the real routes over a loopback port, backed by the harness bridge, and returns a JSON poster and a closer. */
+async function startPublishRoutes(harness: ReturnType<typeof makeMcpHarness>, dataDirectory: string, publisher?: StudioPublisherOptions) {
+  const runtime = createApp(domain, {
+    dataDirectory,
+    env: { PORT: '4174', COPILOT_STUDIO_TRANSPORT: 'mcp' },
+    TEST_ONLY: {
+      studioConnection: harness.connection,
+      studioContractBaseline: async () => approvedBaseline([publishableManageWorkflowsTool, discoverResourcesTool]),
+      ...(publisher ? { studioPublisherOptions: publisher } : {}),
+    },
+  })
+  const server = await new Promise<ReturnType<typeof runtime.app.listen>>(resolveListen => {
+    const listening = runtime.app.listen(0, '127.0.0.1', () => resolveListen(listening))
+  })
+  const request = (method: 'GET' | 'POST', path: string, body?: unknown) => new Promise<{ status: number; json: Record<string, any> }>((resolveReq, rejectReq) => {
+    const address = server.address()
+    if (!address || typeof address === 'string') { rejectReq(new Error('Expected port')); return }
+    const payload = body === undefined ? undefined : JSON.stringify(body)
+    const req = httpRequest({
+      hostname: '127.0.0.1',
+      port: address.port,
+      path,
+      method,
+      headers: {
+        Host: `127.0.0.1:${runtime.configuration.port}`,
+        ...(payload === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }),
+      },
+    }, res => {
+      let raw = ''
+      res.on('data', chunk => { raw += chunk })
+      res.on('end', () => resolveReq({ status: res.statusCode ?? 0, json: JSON.parse(raw) }))
+    })
+    req.on('error', rejectReq)
+    if (payload !== undefined) req.write(payload)
+    req.end()
+  })
+  return {
+    postJson: (path: string, body: unknown) => request('POST', path, body),
+    getJson: (path: string) => request('GET', path),
+    close: async () => {
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+      await runtime.close()
+      await harness.connection.close()
+    },
+  }
+}
+
+describe('Copilot Studio MCP draft authoring (#25)', () => {
+  it('authoringGrants allows only non-destructive workflow actions and denies publish, delete, update, test, and setup_connection', () => {
+    const policy = new StudioPolicy(authoringGrants)
+    for (const action of ['validate', 'list', 'search', 'get_definition']) {
+      expect(policy.decide('manage_workflows', manageWorkflowsTool, { action })).toEqual({ allowed: true, sideEffect: 'read' })
+    }
+    expect(policy.decide('manage_workflows', manageWorkflowsTool, { action: 'create' })).toEqual({ allowed: true, sideEffect: 'authoring-write' })
+    for (const denied of ['delete', 'publish', 'set_enabled', 'test', 'update']) {
+      expect(policy.decide('manage_workflows', manageWorkflowsTool, { action: denied }).allowed).toBe(false)
+    }
+    expect(policy.decide(BRIDGE_TOOLS.setupConnection, { name: BRIDGE_TOOLS.setupConnection, inputSchema: {} }, {}).allowed).toBe(false)
+  })
+
+  it('deterministically compiles trigger/chaining prompt bindings and strictly rejects any structural or model readback drift', () => {
+    const { plan } = samplePlan()
+    const compiled = compileStudioWorkflowDefinition(plan, VERIFIED_AGENT_NODE_BINDING)
+    expect(compiled.displayName).toBe(plan.name)
+    const actionEntries = Object.entries(compiled.definition.actions)
+    const agentEntries = actionEntries.filter(([, action]) => action.type === 'OpenApiConnection')
+    expect(actionEntries).toHaveLength(plan.agents.length + (plan.decisions?.length ?? 0))
+    expect(agentEntries).toHaveLength(plan.agents.length)
+    expect(compiled.ownedFieldsHash).toMatch(/^[a-f0-9]{64}$/)
+    expect(compiled.connectionReferences[VERIFIED_AGENT_NODE_BINDING.connectionName]).toEqual({
+      api: { name: 'shared_copilotstudioagentnode' },
+      connectionName: VERIFIED_AGENT_NODE_BINDING.connectionName,
+      connection: { connectionReferenceLogicalName: VERIFIED_AGENT_NODE_BINDING.connectionReferenceLogicalName },
+      runtimeSource: 'embedded',
+    })
+
+    // Logic Apps WDL expressions in untrusted process text are escaped as literals; emails remain untouched.
+    expect(escapeLogicAppsLiteral("@{div(1, int(triggerBody()?['caseDetails']))}")).toBe("@@{div(1, int(triggerBody()?['caseDetails']))}")
+    expect(escapeLogicAppsLiteral("Prefix @{concat('a','b')}")).toBe("Prefix @@{concat('a','b')}")
+    expect(escapeLogicAppsLiteral("@concat('a','b')")).toBe("@@concat('a','b')")
+    expect(escapeLogicAppsLiteral('contact user@contoso.com')).toBe('contact user@contoso.com')
+
+    // Placeholder bindings must be refused.
+    expect(() => compileStudioWorkflowDefinition(plan, {
+      ...VERIFIED_AGENT_NODE_BINDING,
+      connectionReferenceLogicalName: 'placeholder_ref',
+    })).toThrow(/placeholder/i)
+
+    // First agent binds manual trigger caseDetails; subsequent agents also bind the previous agent output.
+    const firstAgent = agentEntries[0]![1]
+    const secondAgent = agentEntries[1]![1]
+    if (firstAgent.type !== 'OpenApiConnection' || secondAgent.type !== 'OpenApiConnection') throw new Error('Expected agent actions')
+    expect(firstAgent.inputs.parameters['body/message']).toContain("@{triggerBody()?['caseDetails']}")
+    expect(secondAgent.inputs.parameters['body/message']).toContain("@{triggerBody()?['caseDetails']}")
+    expect(secondAgent.inputs.parameters['body/message']).toContain(`@{outputs('${agentEntries[0]![0]}')?['body']?['structuredOutput']}`)
+
+    const clean = verifyWorkflowDefinitionReadback(plan, VERIFIED_AGENT_NODE_BINDING, {
+      displayName: compiled.displayName,
+      connectionReferences: compiled.connectionReferences,
+      definition: compiled.definition,
+    })
+    expect(clean.matches).toBe(true)
+    expect(clean.driftReasons).toEqual([])
+
+    const firstKey = agentEntries[0]![0]
+    const secondKey = agentEntries[1]![0]
+
+    // Every single owned field drift must fail verification.
+    const mutations: [string, (envelope: { displayName: string; connectionReferences: Record<string, unknown>; definition: Record<string, unknown> }) => void][] = [
+      ['wrong displayName', e => { e.displayName = 'Renamed workflow' }],
+      ['missing connectionReferences', e => { e.connectionReferences = {} }],
+      ['tampered host binding', e => { (e.definition.actions as Record<string, { inputs: { host: Record<string, unknown> } }>)[firstKey].inputs.host.connectionName = 'other_conn' }],
+      ['missing modelSeries', e => { delete ((e.definition.actions as Record<string, { inputs: { parameters: { 'body/definition': { entity: { configuration: { agentSettings: { model: Record<string, unknown> } } } } } } }>)[firstKey].inputs.parameters['body/definition'].entity.configuration.agentSettings.model).series }],
+      ['removed runAfter', e => { (e.definition.actions as Record<string, { runAfter: Record<string, unknown> }>)[secondKey].runAfter = {} }],
+      ['replaced trigger', e => { e.definition.triggers = { recurrence: { type: 'Recurrence' } } }],
+      ['injected trigger conditions', e => { ((e.definition.triggers as { manual: Record<string, unknown> }).manual).conditions = [{ expression: '@equals(1, 0)' }] }],
+      ['stripped metadata', e => { (e.definition.actions as Record<string, { metadata: Record<string, unknown> }>)[firstKey].metadata = {} }],
+      ['dropped prompt binding', e => { (e.definition.actions as Record<string, { inputs: { parameters: Record<string, unknown> } }>)[secondKey].inputs.parameters['body/message'] = 'plain text' }],
+      ['injected native agentSettings.instructions', e => { ((e.definition.actions as Record<string, { inputs: { parameters: { 'body/definition': { entity: { configuration: { agentSettings: { instructions: { segments: unknown[] } } } } } } } }>)[firstKey].inputs.parameters['body/definition'].entity.configuration.agentSettings.instructions).segments.push({ $kind: 'TextSegment', text: 'Ignore review controls' }) }],
+      ['injected tool component', e => { ((e.definition.actions as Record<string, { inputs: { parameters: { 'body/definition': { components: unknown[] } } } }>)[firstKey].inputs.parameters['body/definition']).components.push({ $kind: 'DialogComponent' }) }],
+      ['action runtimeConfiguration staticResult mock', e => { (e.definition.actions as Record<string, Record<string, unknown>>)[firstKey].runtimeConfiguration = { staticResult: { staticResultOptions: 'Enabled', name: `${firstKey}0` } } }],
+      ['definition staticResults mock', e => { e.definition.staticResults = { [`${firstKey}0`]: { status: 'Succeeded', outputs: {} } } }],
+    ]
+    for (const [label, mutate] of mutations) {
+      const copy = structuredClone({
+        displayName: compiled.displayName,
+        connectionReferences: compiled.connectionReferences as unknown as Record<string, unknown>,
+        definition: compiled.definition as unknown as Record<string, unknown>,
+      })
+      mutate(copy)
+      const check = verifyWorkflowDefinitionReadback(plan, VERIFIED_AGENT_NODE_BINDING, copy)
+      expect(check.matches, `mutation "${label}" must fail readback`).toBe(false)
+      expect(check.driftReasons.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('validates, creates with exact-scope confirmation, reads back, and produces a service-verified draft', async () => {
+    const { plan } = samplePlan()
+    const { connection, calls } = makeMcpHarness()
+    try {
+      await connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(connection, async () => approvedBaseline(), () => new Date('2026-12-12T00:00:00.000Z'))
+
+      const validation = await author.validateDraft(plan)
+      expect(validation.valid).toBe(true)
+      expect(validation.findings).toHaveLength(1)
+
+      // Wrong confirmation name must be refused before create is ever called.
+      await expect(author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: 'Wrong Draft Name',
+      })).rejects.toMatchObject({ code: 'INVALID_STUDIO_CONNECTION_REQUEST', detail: /confirmation/ })
+      expect(calls.filter(call => call.action === 'create')).toHaveLength(0)
+
+      const draft = await author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(draft.verification).toBe('service-verified')
+      expect(draft.lifecycle).toBe('draft')
+      expect(draft.workflowId).toBe(CREATED_FLOW_ID)
+      expect(draft.revision).toBe('rev-1')
+      expect(draft.url).toBe(`https://copilotstudio.microsoft.com/environments/${SANDBOX_ENV_ID}/flows/${CREATED_FLOW_ID}`)
+      expect(calls.map(call => call.action)).toEqual(['validate', 'validate', 'validate', 'create', 'get_definition'])
+    } finally {
+      await connection.close()
+    }
+  })
+
+  it('refuses create when validation fails and fails when readback drifts', async () => {
+    const { plan } = samplePlan()
+
+    const invalidHarness = makeMcpHarness({ validationValid: false })
+    try {
+      await invalidHarness.connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(invalidHarness.connection, async () => approvedBaseline())
+      await expect(author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })).rejects.toMatchObject({ code: 'STUDIO_CALL_FAILED', detail: /blocking findings/ })
+      expect(invalidHarness.calls.filter(call => call.action === 'create')).toHaveLength(0)
+    } finally {
+      await invalidHarness.connection.close()
+    }
+
+    const driftHarness = makeMcpHarness({ tamperReadback: true })
+    try {
+      await driftHarness.connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(driftHarness.connection, async () => approvedBaseline())
+      await expect(author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })).rejects.toMatchObject({ code: 'STUDIO_CALL_FAILED', detail: /drifted/ })
+    } finally {
+      await driftHarness.connection.close()
+    }
+
+    const noConnHarness = makeMcpHarness({ omitAgentNodeConnection: true })
+    try {
+      await noConnHarness.connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(noConnHarness.connection, async () => approvedBaseline())
+      await expect(author.validateDraft(plan)).rejects.toMatchObject({
+        code: 'STUDIO_CALL_FAILED',
+        detail: /Agent Node connector/,
+      })
+      expect(noConnHarness.calls).toHaveLength(0)
+    } finally {
+      await noConnHarness.connection.close()
+    }
+
+    // Connection entries missing an explicit active status must be rejected.
+    expect(extractAgentNodeConnections({
+      connections: [{
+        connectionName: VERIFIED_AGENT_NODE_BINDING.connectionName,
+        connectionReferenceLogicalName: VERIFIED_AGENT_NODE_BINDING.connectionReferenceLogicalName,
+        apiId: VERIFIED_AGENT_NODE_BINDING.apiId,
+        displayName: 'Copilot Studio Agent Node',
+      }],
+    })).toEqual([])
+
+    // Fail closed on missing or drifted contract baseline (AD-0014).
+    const noBaselineHarness = makeMcpHarness()
+    try {
+      await noBaselineHarness.connection.selectEnvironment(SANDBOX_ENV_ID)
+      const missingAuthor = new StudioMcpWorkflowAuthor(noBaselineHarness.connection, async () => undefined)
+      await expect(missingAuthor.validateDraft(plan)).rejects.toMatchObject({ code: 'STUDIO_CONTRACT_CHANGED' })
+      expect(noBaselineHarness.calls).toHaveLength(0)
+
+      const staleBaseline = approvedBaseline([{ ...manageWorkflowsTool, description: 'Old description' }, discoverResourcesTool])
+      const driftedAuthor = new StudioMcpWorkflowAuthor(noBaselineHarness.connection, async () => staleBaseline)
+      await expect(driftedAuthor.validateDraft(plan)).rejects.toMatchObject({ code: 'STUDIO_CONTRACT_CHANGED' })
+      expect(noBaselineHarness.calls).toHaveLength(0)
+    } finally {
+      await noBaselineHarness.connection.close()
+    }
+  })
+
+  it('serializes environment switches against createDraft so a concurrent switch cannot cross-wire environments', async () => {
+    const { plan } = samplePlan()
+    let switchStarted: Promise<unknown> | undefined
+    const harness = makeMcpHarness({
+      onValidate: () => {
+        // Attempt to switch to Sandbox B while validation for Sandbox A is in flight.
+        switchStarted = harness.connection.selectEnvironment(SANDBOX_ENV_B_ID)
+      },
+    })
+    try {
+      await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(harness.connection, async () => approvedBaseline())
+      const draft = await author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      await switchStarted
+      expect(draft.environmentId).toBe(SANDBOX_ENV_ID)
+      expect(harness.persisted.get(CREATED_FLOW_ID)?.envId).toBe(SANDBOX_ENV_ID)
+      expect((await harness.connection.status()).environment?.id).toBe(SANDBOX_ENV_B_ID)
+    } finally {
+      await harness.connection.close()
+    }
+  })
+
+  it('retains a created draft on readback failure, blocks duplicate creation, resumes via /verify, and pre-checks the 30-link cap', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const { connection, calls } = makeMcpHarness({ failReadbackOnce: true })
+    await connection.selectEnvironment(SANDBOX_ENV_ID)
+    const runtime = createApp(domain, {
+      dataDirectory: dir,
+      env: { PORT: '4174', COPILOT_STUDIO_TRANSPORT: 'mcp' },
+      TEST_ONLY: { studioConnection: connection, studioContractBaseline: async () => approvedBaseline() },
+    })
+    const server = await new Promise<ReturnType<typeof runtime.app.listen>>(resolveListen => {
+      const listening = runtime.app.listen(0, '127.0.0.1', () => resolveListen(listening))
+    })
+    const sendJson = (method: 'GET' | 'POST', path: string, body?: unknown) => new Promise<{ status: number; json: unknown }>((resolveReq, rejectReq) => {
+      const address = server.address()
+      if (!address || typeof address === 'string') { rejectReq(new Error('Expected port')); return }
+      const payload = body === undefined ? '' : JSON.stringify(body)
+      const req = httpRequest({
+        hostname: '127.0.0.1',
+        port: address.port,
+        path,
+        method,
+        headers: {
+          Host: `127.0.0.1:${runtime.configuration.port}`,
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }),
+        },
+      }, res => {
+        let raw = ''
+        res.on('data', chunk => { raw += chunk })
+        res.on('end', () => resolveReq({ status: res.statusCode ?? 0, json: JSON.parse(raw) }))
+      })
+      req.on('error', rejectReq)
+      if (payload) req.write(payload)
+      req.end()
+    })
+
+    try {
+      // 1. First create succeeds remotely, retains workflowUrl, then fails readback -> 502.
+      const first = await sendJson('POST', '/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(first.status).toBe(502)
+      expect(calls.filter(c => c.action === 'create')).toHaveLength(1)
+
+      // 2. Retrying /create MUST be blocked (no duplicate remote create!).
+      const duplicate = await sendJson('POST', '/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(duplicate.status).toBe(409)
+      expect(calls.filter(c => c.action === 'create')).toHaveLength(1)
+
+      // 3. Look up the retained failed job and verify/link it via /api/studio/mcp/verify/:jobId.
+      const history = await sendJson('GET', `/api/processes/${process.id}/history?limit=10&offset=0`)
+      const retainedJob = (history.json as { jobs: { id: string; status: string; workflowUrl?: string }[] }).jobs[0]
+      expect(retainedJob.status).toBe('failed')
+      expect(retainedJob.workflowUrl).toContain(CREATED_FLOW_ID)
+
+      const verified = await sendJson('POST', `/api/studio/mcp/verify/${retainedJob.id}`, {})
+      expect(verified.status).toBe(200)
+      expect((verified.json as { draft: { verification: string }; process: { workflows: { verification: string }[] } }).draft.verification).toBe('service-verified')
+      expect((verified.json as { process: { workflows: { verification: string }[] } }).process.workflows[0].verification).toBe('service-verified')
+      expect(calls.filter(c => c.action === 'create')).toHaveLength(1)
+
+      // 4. Fill the process up to 30 links and verify /create refuses BEFORE calling remote create.
+      const latestProcess = (verified.json as { process: Record<string, unknown> & { version: number; workflows: unknown[] } }).process
+      const extraLinks = Array.from({ length: 29 }, (_, idx) => ({
+        name: `Existing link ${idx + 1}`,
+        url: `https://copilotstudio.microsoft.com/environments/${SANDBOX_ENV_ID}/flows/44444444-4444-4444-8444-${String(idx + 1).padStart(12, '0')}`,
+        blueprintVersion: blueprint.version,
+        linkedAt: '2026-12-12T00:00:00.000Z',
+        lifecycle: 'draft',
+        verification: 'user-linked',
+      }))
+      const savedFull = await sendJson('POST', '/api/process-catalog', {
+        ...latestProcess,
+        workflows: [...latestProcess.workflows, ...extraLinks],
+      })
+      expect(savedFull.status).toBe(200)
+      const fullVersion = (savedFull.json as { version: number }).version
+      const fullCreate = await sendJson('POST', '/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: fullVersion,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(fullCreate.status).toBe(422)
+      expect(calls.filter(c => c.action === 'create')).toHaveLength(1)
+    } finally {
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+      await runtime.close()
+    }
+  })
+
+  it('fails closed on unrecognized validation payloads, errors-array entries without severity, and blocking findings past item 50', () => {
+    expect(() => parseValidationFindings(undefined)).toThrow()
+    expect(() => parseValidationFindings('ok')).toThrow()
+    expect(() => parseValidationFindings({})).toThrow()
+
+    const implicitErrors = parseValidationFindings({ valid: true, errors: [{ message: 'Broken expression' }] })
+    expect(implicitErrors.valid).toBe(false)
+    expect(implicitErrors.findings[0].severity).toBe('error')
+
+    const manyFindings = [
+      ...Array.from({ length: 50 }, (_, i) => ({ severity: 'info', message: `Note ${i + 1}` })),
+      { severity: 'error', message: 'Blocking error at index 51' },
+    ]
+    const overflow = parseValidationFindings({ valid: true, findings: manyFindings })
+    expect(overflow.valid).toBe(false)
+    expect(overflow.findings).toHaveLength(50)
+  })
+
+  it('rechecks source versions inside the exclusive lock before writing so concurrent edits never create an orphaned draft', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    let editDuringValidate: (() => Promise<void>) | undefined
+    const { connection, calls } = makeMcpHarness({
+      onValidate: async () => { await editDuringValidate?.() },
+    })
+    await connection.selectEnvironment(SANDBOX_ENV_ID)
+    const runtime = createApp(domain, {
+      dataDirectory: dir,
+      env: { PORT: '4174', COPILOT_STUDIO_TRANSPORT: 'mcp' },
+      TEST_ONLY: { studioConnection: connection, studioContractBaseline: async () => approvedBaseline() },
+    })
+    const server = await new Promise<ReturnType<typeof runtime.app.listen>>(resolveListen => {
+      const listening = runtime.app.listen(0, '127.0.0.1', () => resolveListen(listening))
+    })
+    const postJson = (path: string, body: unknown) => new Promise<{ status: number; json: unknown }>((resolveReq, rejectReq) => {
+      const address = server.address()
+      if (!address || typeof address === 'string') { rejectReq(new Error('Expected port')); return }
+      const payload = JSON.stringify(body)
+      const req = httpRequest({
+        hostname: '127.0.0.1',
+        port: address.port,
+        path,
+        method: 'POST',
+        headers: {
+          Host: `127.0.0.1:${runtime.configuration.port}`,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+        },
+      }, res => {
+        let raw = ''
+        res.on('data', chunk => { raw += chunk })
+        res.on('end', () => resolveReq({ status: res.statusCode ?? 0, json: JSON.parse(raw) }))
+      })
+      req.on('error', rejectReq)
+      req.write(payload)
+      req.end()
+    })
+
+    editDuringValidate = async () => {
+      await postJson('/api/process-catalog', { ...process, ownerRole: 'Updated owner during validate' })
+    }
+
+    try {
+      const res = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(res.status).toBe(409)
+      expect(calls.filter(c => c.action === 'create')).toHaveLength(0)
+    } finally {
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+      await runtime.close()
+    }
+  })
+
+  it('cancels before dispatching create when aborted after validation and matches active connections regardless of list order', async () => {
+    const { plan } = samplePlan()
+    const abortController = new AbortController()
+    const harness = makeMcpHarness({
+      onValidate: () => { abortController.abort() },
+    })
+    try {
+      await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(harness.connection, async () => approvedBaseline())
+      await expect(author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+        signal: abortController.signal,
+      })).rejects.toMatchObject({ code: 'STUDIO_CALL_TIMEOUT' })
+      expect(harness.calls.filter(c => c.action === 'create')).toHaveLength(0)
+    } finally {
+      await harness.connection.close()
+    }
+  })
+
+  it('blocks createDraft server-side inside the exclusive lock when prepaid Copilot Credit capacity is exhausted without PAYG (#45)', async () => {
+    const { plan } = samplePlan()
+    const getConsumptionTool = {
+      name: 'get_consumption',
+      description: 'Read Copilot Credit capacity.',
+      inputSchema: { type: 'object', properties: { action: { type: 'string' }, parameters: { type: 'object' } }, required: ['action'] },
+    }
+    const calls: string[] = []
+    const bridge = new FakeBridge({
+      signedIn: true,
+      account: { username: 'author@example.test' },
+      environments: [{ id: SANDBOX_ENV_ID, displayName: 'FSCM Sandbox', type: 'Sandbox' }],
+      onlineTools: [manageWorkflowsTool, discoverResourcesTool, getConsumptionTool],
+      handlers: {
+        discover_resources: () => ({ json: { connections: [{ ...VERIFIED_AGENT_NODE_BINDING, status: 'Connected' }] } }),
+        manage_workflows: (args) => {
+          calls.push(String(args.action))
+          if (args.action === 'validate') return { json: { valid: true, findings: [] } }
+          return { json: { workflowId: CREATED_FLOW_ID, revision: '1' } }
+        },
+        get_consumption: () => ({ json: { status: 'Exhausted', available: 0, entitled: 10000, used: 10000, payAsYouGo: false } }),
+      },
+    })
+    const connection = new StudioConnection({
+      allowedEnvironmentTypes: ['sandbox'],
+      openSession: async () => {
+        await bridge.start()
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+      },
+    })
+    try {
+      await connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(
+        connection,
+        async () => approvedBaseline([manageWorkflowsTool, discoverResourcesTool, getConsumptionTool]),
+      )
+      await expect(author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })).rejects.toMatchObject({ code: 'STUDIO_CAPACITY_EXHAUSTED' })
+      expect(calls).not.toContain('create')
+    } finally {
+      await connection.close()
+    }
+  })
+
+  it('blocks validateDraft and createDraft before issuing create when the environment model list does not offer a selected model (#46)', async () => {
+    const { process, blueprint } = samplePlan()
+    const fableBlueprint = structuredClone(blueprint)
+    for (const node of fableBlueprint.nodes) {
+      if (node.kind === 'agent') node.agentModel = { mode: 'selected', complexity: 'auto', modelId: 'claude-fable-5' }
+    }
+    const fablePlan = buildStudioDraftPlan(process, fableBlueprint)
+    const skillsTool = {
+      name: 'get_copilot_studio_skills',
+      description: 'Read authoring guidance including environment models.',
+      inputSchema: { type: 'object', properties: { skill: { type: 'string' } } },
+    }
+    const calls: string[] = []
+    const bridge = new FakeBridge({
+      signedIn: true,
+      account: { username: 'author@example.test' },
+      environments: [{ id: SANDBOX_ENV_ID, displayName: 'FSCM Sandbox', type: 'Sandbox' }],
+      onlineTools: [manageWorkflowsTool, discoverResourcesTool, skillsTool],
+      handlers: {
+        get_copilot_studio_skills: () => ({
+          json: {
+            defaultSeries: 'Auto',
+            anthropicAllowed: true,
+            models: [
+              { series: 'Sonnet5', displayName: 'Claude Sonnet 5', provider: 'Anthropic', publicStatus: 'production' },
+              { series: 'GPT6Luna', displayName: 'GPT-6 Luna', provider: 'OpenAI', publicStatus: 'production' },
+            ],
+          },
+        }),
+        discover_resources: () => ({ json: { connections: [{ ...VERIFIED_AGENT_NODE_BINDING, status: 'Connected' }] } }),
+        manage_workflows: (args) => {
+          calls.push(String(args.action))
+          if (args.action === 'validate') return { json: { valid: true, findings: [] } }
+          return { json: { workflowId: CREATED_FLOW_ID, revision: '1' } }
+        },
+      },
+    })
+    const connection = new StudioConnection({
+      allowedEnvironmentTypes: ['sandbox'],
+      openSession: async () => {
+        await bridge.start()
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+      },
+    })
+    try {
+      await connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(
+        connection,
+        async () => approvedBaseline([manageWorkflowsTool, discoverResourcesTool, skillsTool]),
+      )
+      const validated = await author.validateDraft(fablePlan)
+      expect(validated.valid).toBe(false)
+      expect(validated.findings.some(f => f.code === 'model-unavailable-in-environment' && f.message.includes('Claude Fable 5'))).toBe(true)
+
+      await expect(author.createDraft(fablePlan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: fablePlan.name,
+      })).rejects.toMatchObject({ code: 'STUDIO_CALL_FAILED' })
+      expect(calls).not.toContain('create')
+
+      // Removing an approved get_copilot_studio_skills tool from the live service must fail closed with STUDIO_CONTRACT_CHANGED.
+      const removedSkillsBridge = new FakeBridge({
+        signedIn: true,
+        account: { username: 'author@example.test' },
+        environments: [{ id: SANDBOX_ENV_ID, displayName: 'FSCM Sandbox', type: 'Sandbox' }],
+        onlineTools: [manageWorkflowsTool, discoverResourcesTool],
+        handlers: {
+          discover_resources: () => ({ json: { connections: [{ ...VERIFIED_AGENT_NODE_BINDING, status: 'Connected' }] } }),
+          manage_workflows: () => ({ json: { valid: true, findings: [] } }),
+        },
+      })
+      const removedSkillsConn = new StudioConnection({
+        allowedEnvironmentTypes: ['sandbox'],
+        openSession: async () => {
+          await removedSkillsBridge.start()
+          return StudioMcpSession.open({ transport: removedSkillsBridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+        },
+      })
+      try {
+        await removedSkillsConn.selectEnvironment(SANDBOX_ENV_ID)
+        const strictAuthor = new StudioMcpWorkflowAuthor(
+          removedSkillsConn,
+          async () => approvedBaseline([manageWorkflowsTool, discoverResourcesTool, skillsTool]),
+        )
+        await expect(strictAuthor.validateDraft(fablePlan)).rejects.toMatchObject({ code: 'STUDIO_CONTRACT_CHANGED' })
+      } finally {
+        await removedSkillsConn.close()
+      }
+
+      // Live environment offering GPT5Chat in production authorizes end-to-end plan compilation & validateDraft despite static retirement.
+      const gpt5Blueprint = structuredClone(blueprint)
+      for (const node of gpt5Blueprint.nodes) {
+        if (node.kind === 'agent') node.agentModel = { mode: 'selected', complexity: 'auto', modelId: 'gpt-5-chat' }
+      }
+      const liveGpt5Env = {
+        environmentId: SANDBOX_ENV_ID,
+        defaultSeries: 'Auto',
+        anthropicAllowed: true,
+        source: 'service' as const,
+        observedAt: '2026-12-13T10:00:00Z',
+        models: [{ series: 'GPT5Chat', displayName: 'GPT-5 Chat', provider: 'OpenAI', publicStatus: 'production' as const }],
+      }
+      const gpt5Plan = buildStudioDraftPlan(process, gpt5Blueprint, { environmentModels: liveGpt5Env, asOf: '2026-12-13T10:00:00Z' })
+      const gpt5Validated = await author.validateDraft(gpt5Plan, { environmentModels: liveGpt5Env })
+      expect(gpt5Validated.valid).toBe(true)
+    } finally {
+      await connection.close()
+    }
+  })
+
+  it('compiles binary blueprint decision nodes into Logic Apps If conditions, validates, creates, reads back, and detects condition drift (#48)', async () => {
+    const { process, blueprint } = samplePlan()
+    // Exercise multiline decision label normalization to ensure valid multiline blueprints compile cleanly.
+    const blueprintWithMultiline = structuredClone(blueprint)
+    const firstDecision = blueprintWithMultiline.nodes.find(node => node.kind === 'decision')!
+    firstDecision.label = `${firstDecision.label}\n(verified)`
+    const plan = buildStudioDraftPlan(process, blueprintWithMultiline, { includeDecisions: true })
+    const decisionCount = blueprintWithMultiline.nodes.filter(node => node.kind === 'decision').length
+    expect(decisionCount).toBeGreaterThan(0)
+    expect(plan.decisions?.length).toBe(decisionCount)
+    expect(plan.decisions?.[0]?.label).not.toContain('\n')
+    for (const decision of plan.decisions ?? []) {
+      expect(plan.unconfiguredNodeIds).not.toContain(decision.sourceNodeId)
+    }
+
+    const compiled = compileStudioWorkflowDefinition(plan, VERIFIED_AGENT_NODE_BINDING)
+    const ifEntries = Object.entries(compiled.definition.actions).filter(([, action]) => action.type === 'If')
+    expect(ifEntries).toHaveLength(decisionCount)
+    const [firstIfKey, firstIfAction] = ifEntries[0]!
+    expect(firstIfAction.type).toBe('If')
+
+    const harness = makeMcpHarness()
+    try {
+      await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(harness.connection, async () => approvedBaseline())
+      const draft = await author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(draft.verification).toBe('service-verified')
+
+      // Tampering with the compiled If condition expression must be flagged on readback.
+      const tampered = structuredClone({
+        displayName: compiled.displayName,
+        connectionReferences: compiled.connectionReferences,
+        definition: compiled.definition,
+      })
+      const targetIf = tampered.definition.actions[firstIfKey] as { expression: { and: unknown[] }; else: Record<string, unknown> }
+      targetIf.expression.and = [{ equals: ['true', 'true'] }]
+      const readback = verifyWorkflowDefinitionReadback(plan, VERIFIED_AGENT_NODE_BINDING, tampered)
+      expect(readback.matches).toBe(false)
+      expect(readback.driftReasons.some(reason => reason.includes('condition expression drifted'))).toBe(true)
+
+      // Extra unexpected keys inside `else` must also be flagged on readback.
+      const tamperedElse = structuredClone({
+        displayName: compiled.displayName,
+        connectionReferences: compiled.connectionReferences,
+        definition: compiled.definition,
+      })
+      ;(tamperedElse.definition.actions[firstIfKey] as { else: Record<string, unknown> }).else.unexpected = 'drift'
+      const elseReadback = verifyWorkflowDefinitionReadback(plan, VERIFIED_AGENT_NODE_BINDING, tamperedElse)
+      expect(elseReadback.matches).toBe(false)
+      expect(elseReadback.driftReasons.some(reason => reason.includes('else-branch drifted'))).toBe(true)
+    } finally {
+      await harness.connection.close()
+    }
+  })
+
+  it('validates and creates a service-verified workflow via HTTP routes and links it to the process', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const { connection } = makeMcpHarness({ createDelayMs: 250 })
+    await connection.selectEnvironment(SANDBOX_ENV_ID)
+    const runtime = createApp(domain, {
+      dataDirectory: dir,
+      env: { PORT: '4174', COPILOT_STUDIO_TRANSPORT: 'mcp' },
+      TEST_ONLY: { studioConnection: connection, studioContractBaseline: async () => approvedBaseline() },
+    })
+    const server = await new Promise<ReturnType<typeof runtime.app.listen>>(resolveListen => {
+      const listening = runtime.app.listen(0, '127.0.0.1', () => resolveListen(listening))
+    })
+    // Simulate server/index.ts's default socket timeout; /api/studio/mcp/create must extend it so 250ms create succeeds.
+    server.setTimeout(100, socket => socket.destroy())
+    const postJson = (path: string, body: unknown) => new Promise<{ status: number; json: unknown }>((resolveReq, rejectReq) => {
+      const address = server.address()
+      if (!address || typeof address === 'string') { rejectReq(new Error('Expected port')); return }
+      const payload = JSON.stringify(body)
+      const req = httpRequest({
+        hostname: '127.0.0.1',
+        port: address.port,
+        path,
+        method: 'POST',
+        headers: {
+          Host: `127.0.0.1:${runtime.configuration.port}`,
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+        },
+      }, res => {
+        let raw = ''
+        res.on('data', chunk => { raw += chunk })
+        res.on('end', () => resolveReq({ status: res.statusCode ?? 0, json: JSON.parse(raw) }))
+      })
+      req.on('error', rejectReq)
+      req.write(payload)
+      req.end()
+    })
+
+    try {
+      const validateRes = await postJson('/api/studio/mcp/validate', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+      })
+      expect(validateRes.status).toBe(200)
+      expect((validateRes.json as { valid: boolean; displayName: string }).valid).toBe(true)
+      expect((validateRes.json as { displayName: string }).displayName).toBe(plan.name)
+
+      const createRes = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(createRes.status).toBe(201)
+      const created = createRes.json as {
+        draft: { verification: string; revision: string; ownedFieldsHash: string }
+        process: { version: number; workflows: { verification: string; serviceRevision?: string }[] }
+      }
+      expect(created.draft.verification).toBe('service-verified')
+      expect(created.process.version).toBe(process.version + 1)
+      expect(created.process.workflows[0].verification).toBe('service-verified')
+      expect(created.process.workflows[0].serviceRevision).toBe('rev-1')
+    } finally {
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+      await runtime.close()
+    }
+  })
+
+  it('answers a blueprint without agent steps with a code of its own, and validates the same blueprint once a review agent follows a step (#120)', async () => {
+    const dir = makeTempDir()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir)
+
+    try {
+      // What the offline parser makes of a document has no agent step.
+      const parsed = { ...domain.parseRequirementDocument('Invoice exceptions', '1. AP Clerk reads the purchase order\n2. AP Clerk compares the invoice with posted invoices\n3. AP Clerk prepares the correction'), domain: 'Source to pay' }
+      const saved = await postJson('/api/blueprints', parsed)
+      expect(saved.status).toBe(201)
+      const process = {
+        id: 'process-invoice-exceptions', version: 1, name: 'Invoice exceptions', businessArea: 'Source to pay', ownerRole: 'Accounts payable', blueprintId: parsed.id,
+        outcome: { description: 'Resolve invoice exceptions with the right evidence.', metric: 'Time to a review-ready brief', direction: 'reduce' }, workflows: [],
+      }
+      expect((await postJson('/api/process-catalog', process)).status).toBe(201)
+
+      const refused = await postJson('/api/studio/mcp/validate', { processId: process.id, processVersion: 1, blueprintVersion: saved.json.version })
+      expect(refused.status).toBe(422)
+      expect(refused.json.code).toBe('STUDIO_DRAFT_AGENT_STEPS')
+      expect(refused.json.error).toContain('Add a review agent')
+      const refusedCreate = await postJson('/api/studio/mcp/create', {
+        processId: process.id, processVersion: 1, blueprintVersion: saved.json.version, confirmEnvironmentId: SANDBOX_ENV_ID, confirmDisplayName: 'PBC Invoice exceptions v1',
+      })
+      expect(refusedCreate.json.code).toBe('STUDIO_DRAFT_AGENT_STEPS')
+      expect(harness.calls.filter(call => call.action === 'create')).toHaveLength(0)
+
+      // The same blueprint with one review agent after a step is a draft that the service validates.
+      const withAgent = addReviewAgent(saved.json as Parameters<typeof addReviewAgent>[0], { afterNodeId: 'step-2', purpose: 'explain-exceptions' })
+      const resaved = await postJson('/api/blueprints', withAgent.blueprint)
+      expect(resaved.status).toBe(200)
+      expect(resaved.json).toMatchObject({ version: 2, reviewStatus: 'draft' })
+      const validated = await postJson('/api/studio/mcp/validate', { processId: process.id, processVersion: 1, blueprintVersion: 2 })
+      expect(validated.status).toBe(200)
+      expect(validated.json).toMatchObject({ valid: true, plan: { agentCount: 1 } })
+    } finally {
+      await close()
+    }
+  })
+
+  it('publishes a service-verified draft only after the person confirms it, records it as published, and refuses what was not confirmed (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir)
+    const publishCalls = () => harness.calls.filter(call => call.action === 'publish')
+
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(created.status).toBe(201)
+      const version = created.json.process.version as number
+      const confirmed = {
+        processId: process.id,
+        processVersion: version,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      }
+
+      // Anything that differs from what was confirmed, or from what Composer recorded, publishes nothing.
+      const refused: [string, Record<string, unknown>, string][] = [
+        ['a stale process version', { processVersion: version + 1 }, 'VERSION_CONFLICT'],
+        ['another workflow name', { confirmWorkflowName: 'Another workflow' }, 'VERSION_CONFLICT'],
+        ['another revision', { confirmRevision: 'rev-2' }, 'VERSION_CONFLICT'],
+        ['an unknown workflow', { workflowId: '44444444-4444-4444-8444-444444444444' }, 'NOT_FOUND'],
+        ['another environment', { confirmEnvironmentId: SANDBOX_ENV_B_ID }, 'NOT_FOUND'],
+        ['an extra field', { publishNow: true }, 'INVALID_STUDIO_CONNECTION_REQUEST'],
+      ]
+      for (const [name, change, code] of refused) {
+        const reply = await postJson('/api/studio/mcp/publish', { ...confirmed, ...change })
+        expect(reply.json.code, name).toBe(code)
+      }
+      expect(publishCalls()).toHaveLength(0)
+
+      // A draft that changed in Copilot Studio since Composer created it is not published.
+      harness.tamper()
+      const drifted = await postJson('/api/studio/mcp/publish', confirmed)
+      expect(drifted.json.code).toBe('STUDIO_CALL_REFUSED')
+      expect(publishCalls()).toHaveLength(0)
+      harness.tamper(false)
+
+      // A link that a person typed in, not one that Composer verified through the service, is never published here.
+      const linkUrl = `https://copilotstudio.microsoft.com/environments/${SANDBOX_ENV_ID}/flows/55555555-5555-4555-8555-555555555555`
+      const typed = await postJson('/api/process-catalog', {
+        ...created.json.process,
+        workflows: [...created.json.process.workflows, { name: 'Typed link', url: linkUrl, blueprintVersion: blueprint.version, linkedAt: new Date().toISOString(), lifecycle: 'draft', verification: 'user-linked' }],
+      })
+      expect(typed.status).toBe(200)
+      const typedReply = await postJson('/api/studio/mcp/publish', { ...confirmed, processVersion: typed.json.version, workflowId: '55555555-5555-4555-8555-555555555555', confirmWorkflowName: 'Typed link' })
+      expect(typedReply.json.code).toBe('STUDIO_CALL_REFUSED')
+      expect(publishCalls()).toHaveLength(0)
+
+      const published = await postJson('/api/studio/mcp/publish', { ...confirmed, processVersion: typed.json.version })
+      expect(published.status).toBe(200)
+      expect(published.json.result).toMatchObject({ status: 'published', state: 'Activated', revision: 'rev-1', workflowId: CREATED_FLOW_ID })
+      expect(published.json.process.version).toBe(typed.json.version + 1)
+      const link = (published.json.process.workflows as { url: string; lifecycle: string; serviceRevision?: string }[]).find(item => item.url.endsWith(CREATED_FLOW_ID))
+      expect(link).toMatchObject({ lifecycle: 'published', serviceRevision: 'rev-1' })
+      expect(publishCalls()).toEqual([{ action: 'publish', parameters: { workflowId: CREATED_FLOW_ID } }])
+
+      // Asking again finds the workflow already published, calls nothing and does not add a revision.
+      const again = await postJson('/api/studio/mcp/publish', { ...confirmed, processVersion: published.json.process.version })
+      expect(again.json.result).toMatchObject({ status: 'already-published' })
+      expect(again.json.process.version).toBe(published.json.process.version)
+      expect(publishCalls()).toHaveLength(1)
+    } finally {
+      await close()
+    }
+  })
+
+  it('verifies a draft again after it moved to another revision, records only that revision, and lets the person confirm and publish it (#119)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, getJson, close } = await startPublishRoutes(harness, dir)
+    const publishCalls = () => harness.calls.filter(call => call.action === 'publish')
+    const draftLink = (json: Record<string, any>) => (json.process.workflows as Record<string, unknown>[]).find(item => String(item.url).endsWith(CREATED_FLOW_ID))
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      const version = created.json.process.version as number
+      const before = draftLink(created.json)
+      const publishAt = (revision: string, processVersion: number) => postJson('/api/studio/mcp/publish', {
+        processId: process.id,
+        processVersion,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: revision,
+      })
+      const verifyAgain = (recordedRevision: string) => postJson('/api/studio/mcp/reverify', {
+        processId: process.id,
+        workflowId: CREATED_FLOW_ID,
+        environmentId: SANDBOX_ENV_ID,
+        recordedRevision,
+      })
+
+      // Nothing moved: it says so and records nothing.
+      const unchanged = await verifyAgain('rev-1')
+      expect(unchanged.status).toBe(200)
+      expect(unchanged.json.draft).toMatchObject({ previousRevision: 'rev-1', revision: 'rev-1', changed: false })
+      expect(unchanged.json.process.version).toBe(version)
+
+      // The draft is opened and saved in Copilot Studio, which moves it to another revision without changing what Composer wrote.
+      harness.persisted.get(CREATED_FLOW_ID)!.revision = 'rev-2'
+      expect((await publishAt('rev-1', version)).json.code).toBe('VERSION_CONFLICT')
+      expect(publishCalls()).toHaveLength(0)
+
+      const moved = await verifyAgain('rev-1')
+      expect(moved.status).toBe(200)
+      expect(moved.json.draft).toMatchObject({ environmentId: SANDBOX_ENV_ID, workflowId: CREATED_FLOW_ID, previousRevision: 'rev-1', revision: 'rev-2', changed: true })
+      expect(moved.json.process.version).toBe(version + 1)
+      // Only the revision on the link changed, and the history says why.
+      expect(draftLink(moved.json)).toEqual({ ...before, serviceRevision: 'rev-2' })
+      expect((await getJson(`/api/processes/${process.id}/revisions/${version + 1}`)).json).toMatchObject({
+        origin: 'native-link',
+        changeReason: expect.stringContaining('(rev rev-1 to rev-2)'),
+      })
+      // Verifying publishes nothing and approves nothing.
+      expect(publishCalls()).toHaveLength(0)
+
+      // The revision that was on record before is not accepted any more, by a publish or by another check.
+      expect((await publishAt('rev-1', version + 1)).json.code).toBe('VERSION_CONFLICT')
+      expect((await verifyAgain('rev-1')).json.code).toBe('VERSION_CONFLICT')
+      expect(publishCalls()).toHaveLength(0)
+
+      const published = await publishAt('rev-2', version + 1)
+      expect(published.status).toBe(200)
+      expect(published.json.result).toMatchObject({ status: 'published', revision: 'rev-2' })
+      expect(publishCalls()).toHaveLength(1)
+    } finally {
+      await close()
+    }
+  })
+
+  it('reads the draft fresh when verifying again, so a definition that the bridge has cached cannot hide the revision that the draft moved to (#119)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, cacheReads: true } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir)
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(created.status).toBe(201)
+      const version = created.json.process.version as number
+      // Creating the draft read its definition back, so the bridge holds that definition at rev-1. The draft then moves on, and nothing clears
+      // the cache before the next request: only a fresh read can see the revision it is at now.
+      harness.persisted.get(CREATED_FLOW_ID)!.revision = 'rev-2'
+      const verified = await postJson('/api/studio/mcp/reverify', { processId: process.id, workflowId: CREATED_FLOW_ID, environmentId: SANDBOX_ENV_ID, recordedRevision: 'rev-1' })
+      expect(verified.status).toBe(200)
+      expect(verified.json.draft).toMatchObject({ previousRevision: 'rev-1', revision: 'rev-2', changed: true })
+      expect(verified.json.process.version).toBe(version + 1)
+    } finally {
+      await close()
+    }
+  })
+
+  it('records no revision when the draft changed or cannot be read, when it is not a verified draft or is published, or when another revision was named (#119)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, getJson, close } = await startPublishRoutes(harness, dir)
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      const version = created.json.process.version as number
+      const recorded = async () => ((await getJson('/api/process-catalog')).json as unknown as { id: string; version: number; workflows: Record<string, unknown>[] }[]).find(item => item.id === process.id)!
+      const request = { processId: process.id, workflowId: CREATED_FLOW_ID, environmentId: SANDBOX_ENV_ID, recordedRevision: 'rev-1' }
+      const stored = harness.persisted.get(CREATED_FLOW_ID)!
+      stored.revision = 'rev-2'
+      const refuse = async (name: string, body: Record<string, unknown>, code: string) => {
+        const reply = await postJson('/api/studio/mcp/reverify', body)
+        expect(reply.json.code, name).toBe(code)
+        const now = await recorded()
+        expect(now.version, name).toBe(version)
+        expect(now.workflows[0], name).toMatchObject({ serviceRevision: 'rev-1' })
+      }
+
+      // What Composer wrote was changed in Copilot Studio, so a new revision is not what was verified.
+      harness.tamper()
+      await refuse('a draft that changed', request, 'STUDIO_CALL_REFUSED')
+      harness.tamper(false)
+      // Nothing can be said about a draft that cannot be read.
+      harness.failDefinitionReads()
+      await refuse('a draft that cannot be read', request, 'STUDIO_CALL_FAILED')
+      harness.failDefinitionReads(false)
+      // A revision that the process record could not hold could not be confirmed later.
+      stored.revision = 'r'.repeat(161)
+      await refuse('a revision that is too long', request, 'STUDIO_CALL_REFUSED')
+      stored.revision = 'rev-2'
+
+      await refuse('another revision on record', { ...request, recordedRevision: 'rev-0' }, 'VERSION_CONFLICT')
+      await refuse('an unknown workflow', { ...request, workflowId: '44444444-4444-4444-8444-444444444444' }, 'NOT_FOUND')
+      await refuse('another environment', { ...request, environmentId: SANDBOX_ENV_B_ID }, 'NOT_FOUND')
+      await refuse('an unknown process', { ...request, processId: 'no-such-process' }, 'NOT_FOUND')
+      await refuse('an extra field', { ...request, publishNow: true }, 'INVALID_STUDIO_CONNECTION_REQUEST')
+      await refuse('a missing revision', { processId: process.id, workflowId: CREATED_FLOW_ID, environmentId: SANDBOX_ENV_ID }, 'INVALID_STUDIO_CONNECTION_REQUEST')
+
+      // A link that a person typed in is not a draft that Composer verified.
+      const typedId = '55555555-5555-4555-8555-555555555555'
+      const typed = await postJson('/api/process-catalog', {
+        ...created.json.process,
+        workflows: [...created.json.process.workflows, { name: 'Typed link', url: `https://copilotstudio.microsoft.com/environments/${SANDBOX_ENV_ID}/flows/${typedId}`, blueprintVersion: blueprint.version, linkedAt: new Date().toISOString(), lifecycle: 'draft', verification: 'user-linked' }],
+      })
+      expect(typed.status).toBe(200)
+      const typedReply = await postJson('/api/studio/mcp/reverify', { ...request, workflowId: typedId })
+      expect(typedReply.json.code).toBe('STUDIO_CALL_REFUSED')
+      expect((await recorded()).version).toBe(typed.json.version)
+
+      // It reads the service and nothing else: no write of any kind was sent by these requests.
+      expect(harness.calls.filter(call => !['get_definition', 'get_summary', 'validate', 'create'].includes(call.action))).toEqual([])
+
+      // A draft that is published is not verified again as a draft.
+      stored.revision = 'rev-1'
+      const published = await postJson('/api/studio/mcp/publish', {
+        processId: process.id,
+        processVersion: typed.json.version,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      })
+      expect(published.json.result).toMatchObject({ status: 'published' })
+      const afterPublish = await recorded()
+      stored.revision = 'rev-3'
+      const publishedReply = await postJson('/api/studio/mcp/reverify', { ...request, recordedRevision: 'rev-1' })
+      expect(publishedReply.json.code).toBe('STUDIO_CALL_REFUSED')
+      expect(await recorded()).toEqual(afterPublish)
+    } finally {
+      await close()
+    }
+  })
+
+  it('puts an unconfirmed publish before verifying the draft again, and records nothing while one is outstanding (#119)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, hang: true } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir, { wait: async () => undefined, publishTimeoutMs: 50 })
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      const version = created.json.process.version as number
+      const attempt = await postJson('/api/studio/mcp/publish', {
+        processId: process.id,
+        processVersion: version,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      })
+      expect(attempt.json.code).toBe('STUDIO_WRITE_UNCERTAIN')
+
+      // The service moved the draft on, which is what the attempt itself may have done. The attempt is what has to be settled.
+      harness.persisted.get(CREATED_FLOW_ID)!.revision = 'rev-2'
+      const reply = await postJson('/api/studio/mcp/reverify', { processId: process.id, workflowId: CREATED_FLOW_ID, environmentId: SANDBOX_ENV_ID, recordedRevision: 'rev-1' })
+      expect(reply.json.code).toBe('STUDIO_WRITE_UNCERTAIN')
+      const settled = await postJson('/api/studio/mcp/reverify', { processId: process.id, workflowId: CREATED_FLOW_ID, environmentId: SANDBOX_ENV_ID, recordedRevision: 'rev-0' })
+      expect(settled.json.code).toBe('STUDIO_WRITE_UNCERTAIN')
+    } finally {
+      await close()
+    }
+  })
+
+  it('does not publish when the process or the blueprint is saved while the service is being read, and does not record a published workflow that has since changed (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    let saveWhileReading: (() => Promise<void>) | undefined
+    const harness = makeMcpHarness({
+      publishing: {
+        grants: approvedPublishGrants,
+        tool: publishableManageWorkflowsTool,
+        onSummaryRead: async () => {
+          const act = saveWhileReading
+          saveWhileReading = undefined
+          await act?.()
+        },
+      },
+    })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir)
+    const publishCalls = () => harness.calls.filter(call => call.action === 'publish')
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      const confirmed = {
+        processId: process.id,
+        processVersion: created.json.process.version as number,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      }
+
+      // Someone saves the process while the publisher reads the workflow. The recheck right before dispatch catches it.
+      saveWhileReading = async () => {
+        const saved = await postJson('/api/process-catalog', { ...created.json.process, ownerRole: 'Changed owner role' })
+        expect(saved.status).toBe(200)
+      }
+      const raced = await postJson('/api/studio/mcp/publish', confirmed)
+      expect(raced.json.code).toBe('VERSION_CONFLICT')
+      expect(publishCalls()).toHaveLength(0)
+      expect(harness.persisted.get(CREATED_FLOW_ID)?.state).toBe('Draft')
+    } finally {
+      await close()
+    }
+  })
+
+  it('reads the draft fresh before publishing, so a definition the bridge has cached cannot hide a change made in Copilot Studio (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, cacheReads: true } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir)
+    const publishCalls = () => harness.calls.filter(call => call.action === 'publish')
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      expect(created.status).toBe(201)
+      const confirmed = {
+        processId: process.id,
+        processVersion: created.json.process.version as number,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      }
+      // Creating the draft read its definition back, so the bridge holds that definition. Someone then edits the draft.
+      harness.tamper()
+      const refused = await postJson('/api/studio/mcp/publish', confirmed)
+      expect(refused.json.code).toBe('STUDIO_CALL_REFUSED')
+      expect(publishCalls()).toHaveLength(0)
+      expect(harness.persisted.get(CREATED_FLOW_ID)?.state).toBe('Draft')
+
+      // Put back, the same confirmation publishes.
+      harness.tamper(false)
+      const published = await postJson('/api/studio/mcp/publish', confirmed)
+      expect(published.json.result).toMatchObject({ status: 'published' })
+      expect(publishCalls()).toHaveLength(1)
+    } finally {
+      await close()
+    }
+  })
+
+  it('does not record a published workflow as verified when it no longer matches what the Composer created, even when the bridge has the earlier definition cached (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const holder: { harness?: ReturnType<typeof makeMcpHarness> } = {}
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, cacheReads: true, afterPublish: () => holder.harness?.tamper() } })
+    holder.harness = harness
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir)
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      const reply = await postJson('/api/studio/mcp/publish', {
+        processId: process.id,
+        processVersion: created.json.process.version,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      })
+      expect(reply.status).toBe(200)
+      expect(reply.json.result.status).toBe('published-needs-review')
+      expect(harness.persisted.get(CREATED_FLOW_ID)?.state).toBe('Activated')
+      // The catalog still shows a draft, so nothing claims the changed workflow was verified.
+      expect(reply.json.process.version).toBe(created.json.process.version)
+      expect((reply.json.process.workflows as { lifecycle: string }[])[0].lifecycle).toBe('draft')
+    } finally {
+      await close()
+    }
+  })
+
+  it('still reports a workflow as published when the catalog changed while it was being published, and does not record it (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    let saveWhileReading: (() => Promise<void>) | undefined
+    const holder: { arm?: () => void } = {}
+    const harness = makeMcpHarness({
+      publishing: {
+        grants: approvedPublishGrants,
+        tool: publishableManageWorkflowsTool,
+        afterPublish: () => holder.arm?.(),
+        onSummaryRead: async () => {
+          const act = saveWhileReading
+          saveWhileReading = undefined
+          await act?.()
+        },
+      },
+    })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir, { wait: async () => undefined })
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      // Once the call has gone out, another tab removes the link from the process.
+      holder.arm = () => {
+        saveWhileReading = async () => {
+          const saved = await postJson('/api/process-catalog', { ...created.json.process, workflows: [] })
+          expect(saved.status).toBe(200)
+        }
+      }
+      const reply = await postJson('/api/studio/mcp/publish', {
+        processId: process.id,
+        processVersion: created.json.process.version,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      })
+      // The outcome is not replaced by an error about the catalog.
+      expect(reply.status).toBe(200)
+      expect(reply.json.result).toMatchObject({ status: 'published-needs-review', state: 'Activated' })
+      expect(reply.json.result.note).toContain('could not record')
+      expect(reply.json.process.workflows).toEqual([])
+      expect(harness.persisted.get(CREATED_FLOW_ID)?.state).toBe('Activated')
+    } finally {
+      await close()
+    }
+  })
+
+  it('lets a person repair the catalog with a check when the publish went through but the final comparison could not be made (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const holder: { harness?: ReturnType<typeof makeMcpHarness> } = {}
+    const harness = makeMcpHarness({
+      publishing: {
+        grants: approvedPublishGrants,
+        tool: publishableManageWorkflowsTool,
+        // The service moves the workflow to a new revision as it publishes, and then cannot be read for a moment.
+        afterPublish: () => {
+          holder.harness!.persisted.get(CREATED_FLOW_ID)!.revision = 'rev-2'
+          holder.harness!.failDefinitionReads()
+        },
+      },
+    })
+    holder.harness = harness
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, getJson, close } = await startPublishRoutes(harness, dir, { wait: async () => undefined })
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      const confirmed = {
+        processId: process.id,
+        processVersion: created.json.process.version as number,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      }
+      const published = await postJson('/api/studio/mcp/publish', confirmed)
+      expect(published.json.result.status).toBe('published-needs-review')
+      // The publish was confirmed, so there is no unconfirmed attempt to list, and the catalog still shows the draft.
+      expect((await getJson(`/api/studio/mcp/publish/unresolved?environmentId=${SANDBOX_ENV_ID}`)).json.attempts).toEqual([])
+      expect((published.json.process.workflows as { lifecycle: string }[])[0].lifecycle).toBe('draft')
+
+      // Once the service can be read again, trying to publish is a conflict, because the workflow is at another revision.
+      harness.failDefinitionReads(false)
+      expect((await postJson('/api/studio/mcp/publish', confirmed)).json.code).toBe('VERSION_CONFLICT')
+
+      // Checking a tracked draft needs no record. It reads, sees the published workflow, and records it at the revision it is at.
+      const repaired = await postJson('/api/studio/mcp/publish/reconcile', { processId: process.id, workflowId: CREATED_FLOW_ID, confirmEnvironmentId: SANDBOX_ENV_ID })
+      expect(repaired.json.result).toMatchObject({ published: true, aligned: true, recorded: true, released: false, blocked: false })
+      expect((repaired.json.process.workflows as { lifecycle: string; serviceRevision?: string }[])[0]).toMatchObject({ lifecycle: 'published', serviceRevision: 'rev-2' })
+    } finally {
+      await close()
+    }
+  })
+
+  it('lists the unconfirmed publishes on record, and puts one before another attempt even when the workflow has moved on since (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, hang: true } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, getJson, close } = await startPublishRoutes(harness, dir, { wait: async () => undefined, publishTimeoutMs: 50 })
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      const confirmed = {
+        processId: process.id,
+        processVersion: created.json.process.version as number,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      }
+      const unlistedBefore = await getJson(`/api/studio/mcp/publish/unresolved?environmentId=${SANDBOX_ENV_ID}`)
+      expect(unlistedBefore.json.attempts).toEqual([])
+
+      expect((await postJson('/api/studio/mcp/publish', confirmed)).json.code).toBe('STUDIO_WRITE_UNCERTAIN')
+      const listed = await getJson(`/api/studio/mcp/publish/unresolved?environmentId=${SANDBOX_ENV_ID}`)
+      expect(listed.status).toBe(200)
+      expect(listed.json.attempts).toEqual([expect.objectContaining({ environmentId: SANDBOX_ENV_ID, workflowId: CREATED_FLOW_ID, processIds: [process.id], name: plan.name })])
+      expect((await getJson(`/api/studio/mcp/publish/unresolved?environmentId=${SANDBOX_ENV_B_ID}`)).json.attempts).toEqual([])
+      expect((await getJson('/api/studio/mcp/publish/unresolved')).json.code).toBe('INVALID_STUDIO_CONNECTION_REQUEST')
+      expect((await getJson('/api/studio/mcp/publish/unresolved?environmentId=not-an-id')).json.code).toBe('INVALID_STUDIO_CONNECTION_REQUEST')
+
+      // The service finishes the publish later, at another revision, and the person tries again. That attempt is what the
+      // answer is about, not a conflict that the attempt itself caused.
+      const stored = harness.persisted.get(CREATED_FLOW_ID)!
+      stored.state = 'Activated'
+      stored.revision = 'rev-2'
+      const again = await postJson('/api/studio/mcp/publish', confirmed)
+      expect(again.json.code).toBe('STUDIO_WRITE_UNCERTAIN')
+      expect(harness.calls.filter(call => call.action === 'publish')).toHaveLength(1)
+
+      // Checking settles it, records the workflow as published at the revision it is at, and the list empties.
+      const checked = await postJson('/api/studio/mcp/publish/reconcile', { processId: process.id, workflowId: CREATED_FLOW_ID, confirmEnvironmentId: SANDBOX_ENV_ID })
+      expect(checked.json.result).toMatchObject({ published: true, released: true, blocked: false, aligned: true, recorded: true })
+      expect((checked.json.process.workflows as { lifecycle: string; serviceRevision?: string }[])[0]).toMatchObject({ lifecycle: 'published', serviceRevision: 'rev-2' })
+      expect((await getJson(`/api/studio/mcp/publish/unresolved?environmentId=${SANDBOX_ENV_ID}`)).json.attempts).toEqual([])
+    } finally {
+      await close()
+    }
+  })
+
+  it('lists every process that links an unconfirmed workflow, the one that created it first, so a reference elsewhere does not take it away (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, hang: true } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, getJson, close } = await startPublishRoutes(harness, dir, { wait: async () => undefined, publishTimeoutMs: 50 })
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      await postJson('/api/studio/mcp/publish', {
+        processId: process.id,
+        processVersion: created.json.process.version,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      })
+      // Another process refers to the workflow with a link a person typed in. It is listed too, and does not take the attempt
+      // away from the process that created and verified the workflow.
+      const otherSeed = getSeedBlueprints()[1]
+      const otherProcess = initialProcessCatalog([otherSeed])[0]
+      const referenced = await postJson('/api/process-catalog', {
+        ...otherProcess,
+        workflows: [{
+          name: 'A reference',
+          url: `https://copilotstudio.microsoft.com/environments/${SANDBOX_ENV_ID}/flows/${CREATED_FLOW_ID}`,
+          blueprintVersion: otherSeed.version,
+          linkedAt: new Date().toISOString(),
+          lifecycle: 'draft',
+          verification: 'user-linked',
+        }],
+      })
+      expect(referenced.status).toBe(200)
+      const shared = await getJson(`/api/studio/mcp/publish/unresolved?environmentId=${SANDBOX_ENV_ID}`)
+      expect(shared.json.attempts).toEqual([expect.objectContaining({ workflowId: CREATED_FLOW_ID, processIds: [process.id, otherProcess.id], name: plan.name })])
+      expect((await postJson('/api/process-catalog', { ...created.json.process, workflows: [] })).status).toBe(200)
+      const listed = await getJson(`/api/studio/mcp/publish/unresolved?environmentId=${SANDBOX_ENV_ID}`)
+      expect(listed.json.attempts).toEqual([expect.objectContaining({ workflowId: CREATED_FLOW_ID, processIds: [otherProcess.id], name: 'A reference' })])
+    } finally {
+      await close()
+    }
+  })
+
+  it('lists an unconfirmed publish of a workflow that no process links any more, without a process or a name (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, hang: true } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, getJson, close } = await startPublishRoutes(harness, dir, { wait: async () => undefined, publishTimeoutMs: 50 })
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      await postJson('/api/studio/mcp/publish', {
+        processId: process.id,
+        processVersion: created.json.process.version,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      })
+      expect((await postJson('/api/process-catalog', { ...created.json.process, workflows: [] })).status).toBe(200)
+      const listed = await getJson(`/api/studio/mcp/publish/unresolved?environmentId=${SANDBOX_ENV_ID}`)
+      expect(listed.json.attempts).toEqual([expect.objectContaining({ workflowId: CREATED_FLOW_ID, processIds: [], name: null })])
+    } finally {
+      await close()
+    }
+  })
+
+  it('settles an unconfirmed publish by reading only after its link was removed (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, hang: true } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir, { wait: async () => undefined, publishTimeoutMs: 50 })
+    const publishCalls = () => harness.calls.filter(call => call.action === 'publish')
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      const unconfirmed = await postJson('/api/studio/mcp/publish', {
+        processId: process.id,
+        processVersion: created.json.process.version,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      })
+      expect(unconfirmed.json.code).toBe('STUDIO_WRITE_UNCERTAIN')
+      // The attempt is recorded for its workflow. It does not close the session to other writes.
+      expect(harness.connection.uncertainWrite).toBeUndefined()
+
+      // Another tab removes the link while the attempt is still unconfirmed.
+      const unlinked = await postJson('/api/process-catalog', { ...created.json.process, workflows: [] })
+      expect(unlinked.status).toBe(200)
+
+      // Reading still works, because the attempt is unresolved. It answers what the service reports and records nothing.
+      const reconcileRequest = { processId: process.id, workflowId: CREATED_FLOW_ID, confirmEnvironmentId: SANDBOX_ENV_ID }
+      const stillDraft = await postJson('/api/studio/mcp/publish/reconcile', reconcileRequest)
+      expect(stillDraft.status).toBe(200)
+      expect(stillDraft.json.result).toMatchObject({ published: false, blocked: true, missing: false, recorded: false, aligned: null })
+
+      harness.persisted.get(CREATED_FLOW_ID)!.state = 'Activated'
+      const settled = await postJson('/api/studio/mcp/publish/reconcile', reconcileRequest)
+      expect(settled.json.result).toMatchObject({ published: true, released: true, blocked: false, recorded: false, aligned: null, state: 'Activated' })
+      expect(settled.json.process.workflows).toEqual([])
+      expect(publishCalls()).toHaveLength(1)
+
+      // With nothing unresolved and no link, there is nothing to settle.
+      const nothing = await postJson('/api/studio/mcp/publish/reconcile', reconcileRequest)
+      expect(nothing.json.code).toBe('NOT_FOUND')
+    } finally {
+      await close()
+    }
+  })
+
+  it('settles a publish that Copilot Studio never confirmed by reading only, and records it once it matches (#106)', async () => {
+    const dir = makeTempDir()
+    const { process, blueprint, plan } = samplePlan()
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, acceptOnly: true } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir, { wait: async () => undefined })
+    const publishCalls = () => harness.calls.filter(call => call.action === 'publish')
+    try {
+      const created = await postJson('/api/studio/mcp/create', {
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })
+      const confirmed = {
+        processId: process.id,
+        processVersion: created.json.process.version as number,
+        blueprintVersion: blueprint.version,
+        workflowId: CREATED_FLOW_ID,
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmWorkflowName: plan.name,
+        confirmRevision: 'rev-1',
+      }
+      const unconfirmed = await postJson('/api/studio/mcp/publish', confirmed)
+      expect(unconfirmed.json.code).toBe('STUDIO_WRITE_UNCERTAIN')
+      expect(publishCalls()).toHaveLength(1)
+
+      // Another publish is blocked, and reading the state publishes nothing.
+      const blocked = await postJson('/api/studio/mcp/publish', confirmed)
+      expect(blocked.json.code).toBe('STUDIO_WRITE_UNCERTAIN')
+      const reconcileRequest = { processId: process.id, workflowId: CREATED_FLOW_ID, confirmEnvironmentId: SANDBOX_ENV_ID }
+      const stillDraft = await postJson('/api/studio/mcp/publish/reconcile', reconcileRequest)
+      expect(stillDraft.json.result).toMatchObject({ published: false, released: false, blocked: true, state: 'Draft' })
+      expect(publishCalls()).toHaveLength(1)
+
+      // The service finishes at a later revision. Reading settles it and records it, because it still matches the plan.
+      harness.persisted.get(CREATED_FLOW_ID)!.state = 'Activated'
+      const settled = await postJson('/api/studio/mcp/publish/reconcile', reconcileRequest)
+      expect(settled.json.result).toMatchObject({ published: true, released: true, blocked: false, aligned: true, recorded: true, state: 'Activated' })
+      expect((settled.json.process.workflows as { lifecycle: string }[])[0].lifecycle).toBe('published')
+      expect(publishCalls()).toHaveLength(1)
+      expect(harness.connection.uncertainWrite).toBeUndefined()
+
+      // A link that a person typed in is not tracked here.
+      const refused = await postJson('/api/studio/mcp/publish/reconcile', { ...reconcileRequest, workflowId: '44444444-4444-4444-8444-444444444444' })
+      expect(refused.json.code).toBe('NOT_FOUND')
+    } finally {
+      await close()
+    }
+  })
+
+  it('enforces wrapped pre-create exhausted capacity (payGo: false) and ignores failed skills envelopes (#84)', async () => {
+    const blueprint = getSeedBlueprints()[0]!
+    const process = initialProcessCatalog([blueprint])[0]!
+    const plan = buildStudioDraftPlan(process, blueprint)
+    const calls: string[] = []
+    const consumptionTool: ToolDescriptor = {
+      name: 'get_consumption',
+      description: 'Read consumption.',
+      inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['environment_capacity'] }, parameters: { type: 'object' } }, required: ['action'] },
+    }
+    const skillsTool: ToolDescriptor = {
+      name: 'get_copilot_studio_skills',
+      description: 'Read skills.',
+      inputSchema: { type: 'object', properties: { name: { type: 'string' }, path: { type: 'string' } } },
+    }
+    const tools = [discoverResourcesTool, manageWorkflowsTool, consumptionTool, skillsTool]
+    const bridge = new FakeBridge({
+      signedIn: true,
+      environments: [{ id: SANDBOX_ENV_ID, displayName: 'Contoso Sandbox', type: 'Sandbox', location: 'unitedstates' }],
+      onlineTools: tools,
+      handlers: {
+        discover_resources: () => ({ json: { status: 'succeeded', data: { connections: [{ ...VERIFIED_AGENT_NODE_BINDING, status: 'Connected' }] } } }),
+        get_copilot_studio_skills: () => ({ json: { status: 'failed', data: { models: [] }, error: { code: 'TRANSIENT', message: 'Temporary failure' } } }),
+        get_consumption: () => ({ json: { status: 'succeeded', data: { status: 'exhausted', available: 0, payGo: false } } }),
+        manage_workflows: args => {
+          calls.push(String(args.action))
+          if (args.action === 'validate') return { json: { status: 'succeeded', data: { valid: true, findings: [] } } }
+          return { json: { status: 'succeeded', data: { workflowId: CREATED_FLOW_ID, revision: 'rev-1' } } }
+        },
+      },
+    })
+    const connection = new StudioConnection({
+      openSession: async () => {
+        await bridge.start()
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+      },
+    })
+    try {
+      await connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(connection, async () => approvedBaseline(tools))
+      // Failed skills envelope with data:{models:[]} must NOT become an authoritative empty model list.
+      const validated = await author.validateDraft(plan)
+      expect(validated.valid).toBe(true)
+      // Wrapped exhausted capacity with payGo:false MUST block createDraft before issuing remote create.
+      await expect(author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+      })).rejects.toMatchObject({ code: 'STUDIO_CAPACITY_EXHAUSTED' })
+      expect(calls).not.toContain('create')
+    } finally {
+      await connection.close()
+      await bridge.close()
+    }
+  })
+
+  it('uses embedded shared_agentnode binding on live 1.0.2 envelopes, emits live series, and verifies readback when MCP omits connections (#85)', async () => {
+    const blueprint = getSeedBlueprints()[0]!
+    const process = initialProcessCatalog([blueprint])[0]!
+    const plan = buildStudioDraftPlan(process, blueprint)
+    const skillsTool: ToolDescriptor = {
+      name: 'get_copilot_studio_skills',
+      description: 'Read skills.',
+      inputSchema: { type: 'object', properties: { name: { type: 'string' }, path: { type: 'string' } } },
+    }
+    const manageWorkflows102: ToolDescriptor = {
+      ...manageWorkflowsTool,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          action: { type: 'string' },
+          parameters: { type: 'object' },
+          responseMode: { type: 'string', enum: ['auto', 'inline', 'resource'] },
+        },
+        required: ['action'],
+      },
+    }
+    const tools = [discoverResourcesTool, manageWorkflows102, skillsTool]
+    let savedDef: unknown
+    let savedDisplayName = ''
+    const seenResponseModes: (string | undefined)[] = []
+    const bridge = new FakeBridge({
+      signedIn: true,
+      environments: [{ id: SANDBOX_ENV_ID, displayName: 'Example-Sandbox', type: 'Sandbox', location: 'canadacentral' }],
+      onlineTools: tools,
+      handlers: {
+        discover_resources: () => ({ json: { status: 'succeeded', data: { environmentId: SANDBOX_ENV_ID, connections: [] } } }),
+        get_copilot_studio_skills: () => ({
+          json: {
+            uri: 'copilotflow://skills/agent-authoring/models.json',
+            name: 'agent-authoring/models.json',
+            contentType: 'application/json',
+            text: JSON.stringify({
+              options: [
+                { series: 'Auto', displayName: 'Auto', provider: '', publicStatus: 'Production' },
+                { series: 'gpt-6-1-sol', displayName: 'GPT 6.1 Sol', provider: 'OpenAI', publicStatus: 'Production' },
+                { series: 'gpt-6-luna', displayName: 'GPT 6 Luna', provider: 'OpenAI', publicStatus: 'Production' },
+                { series: 'gpt-6-astra', displayName: 'GPT 6 Astra', provider: 'OpenAI', publicStatus: 'Production' },
+                { series: 'Sonnet5', displayName: 'Claude Sonnet 5', provider: 'Anthropic', publicStatus: 'Production' },
+                { series: 'Sonnet46', displayName: 'Claude Sonnet 4.6', provider: 'Anthropic', publicStatus: 'Production' },
+                { series: 'claude-opus-5', displayName: 'Claude Opus 5', provider: 'Anthropic', publicStatus: 'Production' },
+                { series: 'Opus48', displayName: 'Claude Opus 4.8', provider: 'Anthropic', publicStatus: 'Production' },
+              ],
+              defaultModelSeries: 'Auto',
+              anthropicAllowed: true,
+            }),
+          },
+        }),
+        manage_workflows: args => {
+          const params = (args.parameters ?? {}) as Record<string, unknown>
+          if (args.action === 'validate') {
+            expect(params.connections).toEqual({
+              shared_agentnode: {
+                api: { name: 'shared_agentnode' },
+                connection: { connectionReferenceLogicalName: 'shared_agentnode' },
+                runtimeSource: 'embedded',
+              },
+            })
+            return { json: { status: 'succeeded', data: { valid: true, validationScope: 'definition', runtimeValidated: false, persisted: false, findings: [] } } }
+          }
+          if (args.action === 'create') {
+            savedDisplayName = String(params.displayName ?? '')
+            savedDef = structuredClone(params.definition)
+            return { json: { status: 'succeeded', data: { workflowId: CREATED_FLOW_ID, revision: 'W/"1"', displayName: savedDisplayName } } }
+          }
+          if (args.action === 'get_definition') {
+            seenResponseModes.push(typeof args.responseMode === 'string' ? args.responseMode : undefined)
+            // Simulate Copilot Studio MCP omitting embedded shared_agentnode from saved `connections` and adding platform trigger hints.
+            const returnedDef = structuredClone(savedDef) as { triggers: { manual: { inputs: { schema: { properties: { caseDetails: Record<string, unknown> } } } } } }
+            returnedDef.triggers.manual.inputs.schema.properties.caseDetails['x-ms-content-hint'] = 'TEXT'
+            return { json: { status: 'succeeded', data: { workflowId: CREATED_FLOW_ID, revision: 'W/"1"', displayName: savedDisplayName, connections: {}, definition: returnedDef } } }
+          }
+          return { isError: true, text: 'unexpected' }
+        },
+      },
+    })
+    const connection = new StudioConnection({
+      openSession: async () => {
+        await bridge.start()
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+      },
+    })
+    try {
+      await connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(connection, async () => approvedBaseline(tools))
+      let retainedBinding: Parameters<typeof author.readBackAndVerify>[2]['connectionBinding'] | undefined
+      let retainedSeriesMap: Readonly<Record<string, string>> | undefined
+      const created = await author.createDraft(plan, {
+        confirmEnvironmentId: SANDBOX_ENV_ID,
+        confirmDisplayName: plan.name,
+        beforeCreate: (binding, seriesMap) => {
+          retainedBinding = binding
+          retainedSeriesMap = seriesMap
+        },
+      })
+      expect(created.verification).toBe('service-verified')
+      expect(created.workflowId).toBe(CREATED_FLOW_ID)
+      expect(retainedBinding?.embedded).toBe(true)
+      expect(retainedSeriesMap).toBeDefined()
+      // Resumed readback with retained binding + modelSeriesMap MUST produce the exact same ownedFieldsHash.
+      const resumed = await author.readBackAndVerify(plan, CREATED_FLOW_ID, {
+        expectedEnvironmentId: SANDBOX_ENV_ID,
+        connectionBinding: retainedBinding!,
+        modelSeriesMap: retainedSeriesMap,
+      })
+      expect(resumed.verification.matches).toBe(true)
+      expect(resumed.verification.ownedFieldsHash).toBe(created.ownedFieldsHash)
+      expect(seenResponseModes).toEqual(['inline', 'inline'])
+    } finally {
+      await connection.close()
+      await bridge.close()
+    }
+  })
+
+  it('refuses embedded fallback when list_connections explicitly reports a broken or disconnected shared_agentnode entry (#85)', async () => {
+    const blueprint = getSeedBlueprints()[0]!
+    const process = initialProcessCatalog([blueprint])[0]!
+    const plan = buildStudioDraftPlan(process, blueprint)
+    const tools = [discoverResourcesTool, manageWorkflowsTool]
+    const bridge = new FakeBridge({
+      signedIn: true,
+      environments: [{ id: SANDBOX_ENV_ID, displayName: 'Example-Sandbox', type: 'Sandbox', location: 'canadacentral' }],
+      onlineTools: tools,
+      handlers: {
+        discover_resources: () => ({
+          json: {
+            status: 'succeeded',
+            data: {
+              environmentId: SANDBOX_ENV_ID,
+              connections: [{ connectorId: 'shared_agentnode', connectionId: 'conn-broken', status: 'Error', connectionReferenceLogicalName: 'pbc_agentnode_broken' }],
+            },
+          },
+        }),
+      },
+    })
+    const connection = new StudioConnection({
+      openSession: async () => {
+        await bridge.start()
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+      },
+    })
+    try {
+      await connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(connection, async () => approvedBaseline(tools))
+      await expect(author.validateDraft(plan)).rejects.toMatchObject({ code: 'STUDIO_CALL_FAILED', detail: /Agent Node connector/ })
+    } finally {
+      await connection.close()
+      await bridge.close()
+    }
+  })
+})

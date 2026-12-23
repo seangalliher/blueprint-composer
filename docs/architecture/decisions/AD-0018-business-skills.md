@@ -1,0 +1,103 @@
+---
+title: AD-0018 Business Skills
+description: One reviewed business skill model, authored from process documents and exported to the places that run skills, with what each target keeps stated.
+status: Proposed
+ms.date: 2026-12-18
+---
+
+# AD-0018: Business Skills
+
+- Status: Proposed (awaiting accountable human acceptance)
+- Priority: P1
+- Human decision owner: Sean Galliher (@seangalliher)
+- Delivery status: In progress. Issue [#7](https://github.com/seangalliher/blueprint-composer/issues/7). Built so far: a draft skill derived from one blueprint, written in the Agent Skills format and checked against that format's limits, downloaded inside a process kit (AD-0019) and on its own as a `.skill` file. Not built: the skill record, its revisions and review, authoring in the app, the ERP, Dataverse and plugin exporters.
+- Dependencies: AD-0002 versioned process knowledge; AD-0003 human authority and review; AD-0008 interoperable process packs
+
+## Context
+
+The knowledge in a process document (the policy, the threshold, the exception rule, who
+approves what) is lost when the document becomes a workflow. Four places can run reusable
+instructions today, and none of them shares a format:
+
+* **Dynamics 365 ERP business skills (preview).** Reusable instructions that an agent
+  retrieves through the ERP MCP server (`iq_read_skill`). A custom skill has a name, a
+  description, Markdown instructions, optional resources and sharing by role or legal entity.
+  Built-in skills are `AxSkill` elements under `AxSkills/<element>/SKILL.md`, whose body starts
+  at `##` with no front matter, with the name and description as element properties. Names
+  are lowercase kebab-case with a module prefix such as `sales-`. An entity named
+  `McpBusinessSkillEntity` (name up to 64 characters, description up to 1,000, body) was
+  observed. Whether it is writable has not been verified.
+* **Dataverse business skills.** Markdown or ZIP upload (up to 30 MB), activated through the
+  Work IQ or Dataverse MCP server.
+* **Agent Skills.** A folder with `SKILL.md`. The front matter has `name` (1 to 64 characters of
+  lowercase letters, digits and hyphens) and `description` (up to 1,024 characters), and
+  optionally `license`, `compatibility`, `metadata` and `allowed-tools`.
+* **Copilot Cowork.** Uploads `.md`, `.zip` or `.skill` (1 MB for Markdown; 10 MB compressed,
+  50 MB expanded and 100 files for an archive). An organization deploys skills as a Microsoft
+  365 plugin package: `manifest.json` and two icons at the root and
+  `skills/<name>/SKILL.md`, up to 20 skills.
+
+A Copilot Studio inline agent skill belongs to code-first agents, and the workflow agent node
+documents no skill import. A workflow can use a skill by calling a published skills-enabled
+agent, through an MCP connection, or by carrying the instructions in the node.
+
+The user's Cowork Cookbook already defines a recipe (`recipe.yaml`, `prompt.md`, `README.md`
+and an optional `skill/SKILL.md`). The `hojurgen/dynamics-ude-agentic-factory` repository
+shows F&O business skills and Copilot Studio inline skills in use. It has no license, so only
+its ideas are used.
+
+## Decision
+
+1. **A canonical business skill, and exporters.** No single target format keeps everything, so
+   the Composer keeps its own record and writes each target from it. The record has a stable
+   id, a portable name (lowercase kebab-case with a module prefix, at most 64 characters),
+   a title, a description of at most 1,000 characters that says when to use the skill and when
+   not to, Markdown instructions, inputs and outputs, the ERP objects it touches, guardrails,
+   resources, **evidence links to the source passages it came from**, an owner, a reviewer
+   and an approval state, a worked example, and a semantic version with a content hash.
+   It also records where it has been exported and the state of each.
+2. **Authored from documents, reviewed by people.** Proposing a skill from selected source
+   passages is a draft-only action. A skill is `draft` until a named reviewer approves one exact
+   revision, as in AD-0003. A generated skill never approves itself, and its evidence links
+   must resolve to passages that exist verbatim in the source.
+3. **Exporters say what does not travel.** Each export is a file set plus a short list of what
+   the target does not keep:
+   * Agent Skills `SKILL.md` and `.skill`, for Copilot Cowork and any Agent Skills host.
+   * The Markdown body for a Dynamics 365 ERP business skill. Role and legal-entity sharing is
+     set in the ERP, so it does not travel, and the ERP always reads the latest version.
+   * The Dataverse upload ZIP. A Dataverse solution export omits history.
+   * The Microsoft 365 plugin package for Cowork, within its limit of 20 skills.
+   No exporter writes to a target service. Uploading and activating a skill is a person's action
+   in that service, or a later, separately approved integration.
+4. **Templates list their skills.** A process template names the skills it uses, and a workflow
+   agent node may cite them in its instructions. The workflow compiler does not fetch a skill
+   at run time.
+5. **Documents become skills as drafts.** The same extraction that reads a document into a
+   blueprint can propose skills from policy passages, the way it proposes steps today. Nothing
+   is exported without a review.
+
+## Consequences
+
+* The skill record is a new kind of process knowledge and needs the revision, review and
+  evidence rules that blueprints already have.
+* Exports are lossy in different ways by design, and the loss is stated rather than hidden.
+* A skill is guidance for a person or an agent. It is not an enforced control, so a rule that
+  must always hold stays in deterministic workflow logic, as in AD-0006.
+
+## First Implementation Slice
+
+1. The record, its schema, its revision history and its review state, with the evidence links
+   checked against the source text.
+2. The Agent Skills exporter (`SKILL.md`, `.skill`) and its validator, since it is the most
+   widely accepted target.
+3. Authoring and review in the app, and a draft-from-document action over the sample pack.
+4. The ERP Markdown and Dataverse ZIP exporters, then the plugin package.
+
+## Validation
+
+* Schema tests for the name, the description limit, the version and the hash.
+* Exporter tests check each output against that format's own rules (front matter, limits, file
+  layout), that the stated losses are listed, and that the output is byte-stable.
+* A skill authored from a sample document keeps evidence links that resolve verbatim, and an
+  edit invalidates its review.
+* No test uploads to a real service.

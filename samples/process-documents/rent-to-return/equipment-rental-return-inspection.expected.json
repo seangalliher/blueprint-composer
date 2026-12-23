@@ -1,0 +1,137 @@
+{
+  "id": "pack-equipment-rental-return-inspection",
+  "title": "Rental Return Inspection Checklist",
+  "domain": "Rent to return",
+  "shape": "bulleted-checklist",
+  "summary": "Separate quick-turn returns from full service inspections and settle the final billing before a rental asset goes back into the fleet.",
+  "templateId": "equipment-rental-return-inspection",
+  "area": {
+    "id": "rent-to-return",
+    "title": "Rent to return",
+    "sequenceId": "93.00.000.000"
+  },
+  "documentNumber": "RN-CHK-004",
+  "files": [
+    "equipment-rental-return-inspection.md",
+    "equipment-rental-return-inspection.docx",
+    "equipment-rental-return-inspection.pdf"
+  ],
+  "caseInput": "equipment-rental-return-inspection.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "equipment-rental-return-inspection-1",
+      "label": "Record the inbound rental movement",
+      "role": "Depot Clerk",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Depot Clerk records the inbound rental movement with the asset number and the meter reading.",
+      "keywords": [
+        "inbound",
+        "asset number",
+        "meter reading"
+      ]
+    },
+    {
+      "id": "equipment-rental-return-inspection-2",
+      "label": "Read the agreement, meter and quick-turn limits",
+      "role": "Rental Coordinator",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Rental Coordinator reads the rental agreement, the meter history and the quick-turn limits in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "rental agreement",
+        "meter history",
+        "quick-turn limits"
+      ]
+    },
+    {
+      "id": "equipment-rental-return-inspection-3",
+      "label": "Evaluate the quick-turn threshold and fees",
+      "role": "Rental Coordinator",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Rental Coordinator evaluates the quick-turn threshold and calculates the overuse and cleaning fees.",
+      "keywords": [
+        "quick-turn threshold",
+        "overuse",
+        "cleaning fees"
+      ]
+    },
+    {
+      "id": "equipment-rental-return-inspection-4",
+      "label": "Confirm the return evidence and meter are verified",
+      "role": "Rental Coordinator",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the return evidence and the meter reading are verified.",
+      "keywords": [
+        "return evidence",
+        "meter reading",
+        "verified"
+      ]
+    },
+    {
+      "id": "equipment-rental-return-inspection-5",
+      "label": "Summarize the inspection path",
+      "role": "Service Technician",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Service Technician summarizes the inspection path, either a quick-turn check or a full service inspection.",
+      "keywords": [
+        "inspection path",
+        "quick-turn check",
+        "full service"
+      ]
+    },
+    {
+      "id": "equipment-rental-return-inspection-6",
+      "label": "Calculate the billing difference",
+      "role": "Rental Coordinator",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Rental Coordinator calculates the billing difference against the rental agreement.",
+      "keywords": [
+        "billing difference",
+        "rental agreement"
+      ]
+    },
+    {
+      "id": "equipment-rental-return-inspection-7",
+      "label": "Approve the return billing",
+      "role": "Rental Manager",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Rental Manager approves the return billing.",
+      "keywords": [
+        "approves",
+        "return billing"
+      ]
+    },
+    {
+      "id": "equipment-rental-return-inspection-8",
+      "label": "Prepare the rental return billing draft",
+      "role": "Rental Coordinator",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Rental Coordinator prepares the rental return billing draft in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "return billing draft",
+        "rental"
+      ]
+    },
+    {
+      "id": "equipment-rental-return-inspection-9",
+      "label": "Hold the asset for depot inspection",
+      "role": "Depot Clerk",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Depot Clerk holds the asset for a depot inspection when the meter or the evidence cannot be verified.",
+      "keywords": [
+        "holds",
+        "depot inspection",
+        "cannot be verified"
+      ]
+    }
+  ]
+}

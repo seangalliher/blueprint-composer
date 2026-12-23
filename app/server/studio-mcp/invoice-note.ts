@@ -1,0 +1,167 @@
+import type { CompiledWorkflowPayload } from './workflow-compiler.js'
+
+interface Binding {
+  connectorId: string
+  connectionId: string
+  connectionReferenceLogicalName: string
+  status: string
+  isOwner: boolean
+}
+
+export interface InvoiceTarget {
+  dataset: string
+  company: string
+  invoice: string
+  order: string
+  reviewer: string
+}
+
+export function approvalCard(message: string) {
+  return JSON.stringify({
+    type: 'AdaptiveCard', version: '1.4',
+    body: [
+      { type: 'TextBlock', text: 'Composer sandbox • Review invoice note', weight: 'Bolder', wrap: true },
+      { type: 'TextBlock', text: message, wrap: true },
+      { type: 'TextBlock', text: 'Approve only the internal note above. No posting, payment or invoice adjustment.', wrap: true },
+    ],
+    actions: [
+      { type: 'Action.Submit', id: 'approve', title: 'Approve note', data: { decision: 'approve' } },
+      { type: 'Action.Submit', id: 'reject', title: 'Reject', data: { decision: 'reject' } },
+    ],
+  })
+}
+
+const finance = 'shared_dynamicsax'
+const teams = 'shared_teams'
+const values = (key: string) => `body('${key}')?['value']`
+const field = (key: string, name: string) => `${values(key)}?[0]?['${name}']`
+const host = (id: string, operationId: string) => ({
+  apiId: '/providers/Microsoft.PowerApps/apis/' + id, connectionName: id, operationId,
+})
+
+/** Manual, single-invoice sandbox specialization. No model output reaches a connector input. */
+export function compileInvoiceNote(base: CompiledWorkflowPayload, bindings: Binding[], target: InvoiceTarget, guided = false) {
+  const { dataset, company, invoice, order, reviewer } = target
+  if (!/^[a-z0-9-]+\.operations\.dynamics\.com$/i.test(dataset)
+    || !/^[A-Z0-9]{2,4}$/.test(company) || ![order, invoice].every(x => /^[a-zA-Z0-9_-]{1,30}$/.test(x))
+    || !/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(reviewer)) throw new Error('Invalid sandbox target.')
+  const connections: Record<string, unknown> = { ...base.connectionReferences }
+  for (const id of [finance, teams]) {
+    const matches = bindings.filter(x => x.connectorId === id && x.status === 'Connected' && x.isOwner)
+    const binding = matches[0]
+    if (matches.length !== 1 || !binding?.connectionReferenceLogicalName || !binding.connectionId) throw new Error('Missing or ambiguous connection.')
+    connections[id] = {
+      api: { name: id }, connectionName: binding.connectionId,
+      connection: { connectionReferenceLogicalName: binding.connectionReferenceLogicalName }, runtimeSource: 'embedded',
+    }
+  }
+  const agent = base.definition.actions.step_1_review_agent
+  if (agent?.type !== 'OpenApiConnection' || agent.inputs.host.apiId !== '/providers/Microsoft.PowerApps/apis/shared_agentnode'
+    || agent.metadata.pbcProcessId !== 'procure-to-pay-invoice-review') throw new Error('Expected the AP review agent.')
+  const actions: Record<string, unknown> = {}
+  let prior = ''
+  function add(key: string, action: object) {
+    actions[key] = { metadata: { nodeId: key }, ...action, runAfter: prior ? { [prior]: ['Succeeded'] } : {} }
+    prior = key
+  }
+  function requireCheck(key: string, checks: string[]) {
+    add(key, {
+      type: 'If', expression: { and: checks.map(check => ({ equals: ['@' + check, true] })) },
+      actions: { [key + '_passed']: { type: 'Compose', inputs: key, metadata: { nodeId: key + '_passed' }, runAfter: {} } },
+      else: { actions: { [key + '_stop']: { type: 'Terminate', metadata: { nodeId: key + '_stop' }, inputs: { runStatus: 'Cancelled' }, runAfter: {} } } },
+    })
+  }
+  const companyFilter = `dataAreaId eq '${company.toLowerCase()}' and `
+  function read(key: string, table: string, filter: string, select: string) {
+    add(key, { type: 'OpenApiConnection', inputs: { host: host(finance, 'GetItems'), parameters: {
+      dataset, table, 'cross-company': true, $filter: companyFilter + filter, $select: select, $top: 2,
+    } } })
+  }
+  const noteTable = 'VendorInvoiceDocumentAttachments'
+  const marker = 'PBC TEST ' + invoice
+  const headerRef = field('Invoice', 'HeaderReference')
+  const noteFilter = `HeaderReference eq '@{${headerRef}}' and Name eq '${marker}'`
+  const single = (key: string) => `equals(length(${values(key)}),1)`
+  const none = (key: string) => `equals(length(${values(key)}),0)`
+  const live = `equals(triggerBody()?['caseDetails'],'${invoice}')`
+  const rehearsal = `equals(triggerBody()?['caseDetails'],'CHECK/${invoice}')`
+  requireCheck('Check_request', [guided ? `or(${live},${rehearsal})` : live])
+  // GetItems generates a new ItemInternalId on every fetch, even for unchanged rows.
+  // Compare all returned ERP fields and the OData version, omitting only that transport ID.
+  const stableRow = (key: string) => `removeProperty(first(${values(key)}),'ItemInternalId')`
+  function evidence(prefix: string) {
+    const header = prefix + 'Invoice'
+    const status = prefix + 'Status'
+    const po = prefix + 'Order'
+    const lines = prefix + 'Lines'
+    const receipts = prefix + 'Receipts'
+    const existing = prefix + 'Existing'
+    read(header, 'VendorInvoiceHeaders', `InvoiceNumber eq '${invoice}'`, 'dataAreaId,InvoiceNumber,HeaderReference,PurchaseOrderNumber,VendorInvoiceReviewStatus,Currency,InvoiceAccount')
+    read(status, 'VendInvoiceInfoTableBiEntities', `Num eq '${invoice}' and PurchId eq '${order}'`, 'dataAreaId,Num,PurchId,VendInvoiceSaveStatus,ParmJobStatus,InvoiceAccount')
+    read(po, 'PurchaseOrderLinesV2', `PurchaseOrderNumber eq '${order}'`, 'PurchaseOrderNumber,OrderedPurchaseQuantity,PurchasePrice,InventoryLotId')
+    requireCheck(prefix + 'Check_identity', [
+      single(header), single(status), single(po),
+      `not(empty(${field(header, 'HeaderReference')}))`,
+      `not(empty(${field(header, 'InvoiceAccount')}))`,
+      `equals(${field(header, 'InvoiceAccount')},${field(status, 'InvoiceAccount')})`,
+      `equals(${field(header, 'PurchaseOrderNumber')},'${order}')`,
+      `equals(${field(header, 'Currency')},'USD')`,
+      `equals(${field(header, 'VendorInvoiceReviewStatus')},'Draft')`,
+      `equals(${field(status, 'VendInvoiceSaveStatus')},'Pending')`,
+      `equals(${field(status, 'ParmJobStatus')},'ContainErrors')`,
+    ])
+    read(lines, 'VendorInvoiceLines', `HeaderReference eq '@{${headerRef}}'`, 'HeaderReference,InvoiceLineNumber,ReceiveNow')
+    read(receipts, 'VendPackingSlipTransBiEntities', `OrigPurchid eq '${order}'`, 'OrigPurchid,Qty')
+    // Finance validates required attachment fields only when at least one row is returned.
+    read(existing, noteTable, noteFilter, 'HeaderReference,Name,Notes,TypeId,Restriction')
+    if (guided && !prefix) {
+      add('Check_duplicate', {
+        type: 'If', expression: { and: [{ greater: [`@length(${values(existing)})`, 0] }] },
+        actions: { Already_recorded: { type: 'Terminate', metadata: { nodeId: 'Already_recorded' }, runAfter: {}, inputs: { runStatus: 'Succeeded' } } },
+        else: { actions: { No_prior_note: { type: 'Compose', metadata: { nodeId: 'No_prior_note' }, runAfter: {}, inputs: 'No prior note' } } },
+      })
+      requireCheck('Live_request', [live])
+    }
+    requireCheck(prefix + 'Check_exception', [
+      none(lines), none(receipts), none(existing),
+      ...(prefix ? ['Invoice', 'Status', 'Order'].map(k => `equals(${stableRow(k)},${stableRow(prefix + k)})`) : []),
+    ])
+  }
+  evidence('')
+  add('Review', { ...agent, metadata: { ...agent.metadata, nodeId: 'Review' }, inputs: { ...agent.inputs, parameters: {
+    ...agent.inputs.parameters,
+    'body/message': `AP-SOP-014 step 4. A pending USD invoice has a processing error. No invoice lines or receipt were returned. PO quantity @{${field('Order', 'OrderedPurchaseQuantity')}}. Draft a short AP review question. Never authorize, post, send or pay. Require human review and mark executionState not-executed.`,
+  } } })
+  const note = `PBC TEST | ${company} invoice ${invoice}, PO ${order}. No invoice lines or product receipt returned during review. AP to verify the invoice lines with the buyer and confirm receipt with Receiving before retrying. No posting or payment authorized.`
+  add('Note', { type: 'Compose', inputs: note })
+  add('Approval', { type: 'OpenApiConnectionWebhook', inputs: {
+    host: host(teams, 'PostCardAndWaitForResponse'),
+    parameters: {
+      poster: 'Flow bot', location: 'Chat with Flow bot',
+      'body/body/recipient/to': reviewer,
+      'body/body/messageBody': approvalCard("@{outputs('Note')}"),
+      'body/body/updateMessage': 'Response received. Check the run for the final outcome.',
+    },
+  } })
+  requireCheck('Check_approval', [
+    "equals(body('Approval')?['data']?['decision'],'approve')",
+    `equals(toLower(coalesce(body('Approval')?['responder']?['userPrincipalName'],'')),'${reviewer.toLowerCase()}')`,
+  ])
+  evidence('Fresh_')
+  add('Create_note', { type: 'OpenApiConnection', inputs: {
+    host: host(finance, 'PostItem'), retryPolicy: { type: 'none' },
+    parameters: {
+      dataset, table: noteTable, 'item/dataAreaId': company.toLowerCase(),
+      'item/HeaderReference': '@' + headerRef, 'item/Name': marker,
+      'item/Notes': "@outputs('Note')", 'item/TypeId': 'Note', 'item/Restriction': 'Internal',
+    },
+  } })
+  read('Verify', noteTable, noteFilter, 'HeaderReference,Name,Notes,TypeId,Restriction')
+  requireCheck('Check_note', [single('Verify'), `equals(${field('Verify', 'HeaderReference')},${headerRef})`,
+    `equals(${field('Verify', 'Notes')},outputs('Note'))`, `equals(${field('Verify', 'Restriction')},'Internal')`])
+  return {
+    displayName: 'PBC Vendor invoice resolution - supervised note v1',
+    connections,
+    definition: { ...base.definition, actions },
+  }
+}

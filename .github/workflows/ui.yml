@@ -1,0 +1,80 @@
+name: Browser tests
+
+# These tests drive a real browser against the interface with mocked APIs. They are slower than the main checks, so they
+# run when interface code changes and once a week, to catch a new browser release breaking them. They are not required.
+on:
+  pull_request:
+    paths:
+      - app/src/**
+      - app/index.html
+      - app/public/**
+      - app/vite.config.ts
+      - app/server/studio-author.ts
+      - app/server/studio-author.test.ts
+      - app/package.json
+      - app/package-lock.json
+      - .github/workflows/ui.yml
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Browser tests — ${{ matrix.suite }} (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: process-catalog
+            files: src/ui/process-catalog.browser.test.ts
+          - suite: outcome-scorecard
+            files: src/ui/outcome-scorecard.browser.test.ts
+          - suite: home-and-maps
+            files: src/ui/home-and-maps.browser.test.ts
+          - suite: model-and-report
+            files: src/ui/model-and-report.browser.test.ts
+          - suite: guided-demo
+            files: src/ui/guided-demo.browser.test.ts
+          - suite: decision-lab-and-review
+            files: src/ui/decision-lab.browser.test.ts src/ui/review-queue.browser.test.ts server/studio-author.test.ts
+          - suite: studio
+            files: src/ui/studio-readiness.browser.test.ts src/ui/provisioning-panel.browser.test.ts src/ui/studio-reverify.browser.test.ts src/ui/review-agent.browser.test.ts src/ui/workflow-observation.browser.test.ts
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Install Microsoft Edge for Playwright
+        run: npx playwright install msedge
+      # A failed test is retried once, because real browsers on a shared two-core runner can lose a timing race that a quiet
+      # machine does not. The log still says which tests needed it.
+      - name: Run ${{ matrix.suite }} browser tests
+        run: npx vitest run --retry=1 ${{ matrix.files }}
+        env:
+          PBC_CATALOG_UI_TEST: '1'
+          PBC_DECISION_LAB_UI_TEST: '1'
+          PBC_REVIEW_QUEUE_UI_TEST: '1'
+          PBC_STUDIO_MODEL_UI_TEST: '1'
+      - name: Keep the screenshots when a test fails
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-results-${{ matrix.suite }}
+          path: app/test-results
+          retention-days: 7
+          if-no-files-found: ignore

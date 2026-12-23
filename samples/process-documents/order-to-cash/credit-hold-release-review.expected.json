@@ -1,0 +1,138 @@
+{
+  "id": "pack-credit-hold-release-review",
+  "title": "Sales Order Credit Hold Release",
+  "domain": "Order to cash",
+  "shape": "numbered-sop",
+  "summary": "Decide whether a sales order that stopped on credit hold can be released, using the customer aging, the open payments and the credit limit.",
+  "templateId": "credit-hold-release-review",
+  "area": {
+    "id": "order-to-cash",
+    "title": "Order to cash",
+    "sequenceId": "65.00.000.000"
+  },
+  "documentNumber": "AR-SOP-009",
+  "files": [
+    "credit-hold-release-review.md",
+    "credit-hold-release-review.docx"
+  ],
+  "caseInput": "credit-hold-release-review.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "credit-hold-release-review-1",
+      "label": "Log the credit hold request",
+      "role": "Order Desk Agent",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Order Desk Agent logs the credit hold request with the sales order number and the customer account.",
+      "keywords": [
+        "logs",
+        "credit hold",
+        "sales order"
+      ]
+    },
+    {
+      "id": "credit-hold-release-review-2",
+      "label": "Read the aging, credit limit and payments",
+      "role": "Credit Analyst",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "Credit Analyst reads the customer aging balance, the credit limit and the open payments in Dynamics 365 Finance.",
+      "keywords": [
+        "aging",
+        "credit limit",
+        "payments"
+      ]
+    },
+    {
+      "id": "credit-hold-release-review-3",
+      "label": "Check aging risk and override authority",
+      "role": "Credit Analyst",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Credit Analyst checks the overdue balance against the release thresholds and the manager override authority.",
+      "keywords": [
+        "overdue",
+        "thresholds",
+        "override"
+      ]
+    },
+    {
+      "id": "credit-hold-release-review-4",
+      "label": "Confirm the order is eligible for release",
+      "role": "Credit Analyst",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the order is eligible for release consideration.",
+      "keywords": [
+        "eligible",
+        "release",
+        "consideration"
+      ]
+    },
+    {
+      "id": "credit-hold-release-review-5",
+      "label": "Assess credit exposure and payment history",
+      "role": "Credit Analyst",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Credit Analyst assesses the credit exposure and the payment history of the last twelve months.",
+      "keywords": [
+        "exposure",
+        "payment history",
+        "twelve months"
+      ]
+    },
+    {
+      "id": "credit-hold-release-review-6",
+      "label": "Draft the internal order status note",
+      "role": "Sales Representative",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Sales Representative drafts an internal status note that explains the commercial impact of holding the order.",
+      "keywords": [
+        "status note",
+        "commercial impact",
+        "holding"
+      ]
+    },
+    {
+      "id": "credit-hold-release-review-7",
+      "label": "Decide the credit hold release",
+      "role": "Credit Manager",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Credit Manager approves or rejects the release of the credit hold.",
+      "keywords": [
+        "approves",
+        "rejects",
+        "release"
+      ]
+    },
+    {
+      "id": "credit-hold-release-review-8",
+      "label": "Prepare the credit hold release draft",
+      "role": "Credit Analyst",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Credit Analyst prepares the credit hold release draft in Dynamics 365 Supply Chain Management for the approved order.",
+      "keywords": [
+        "release draft",
+        "approved order"
+      ]
+    },
+    {
+      "id": "credit-hold-release-review-9",
+      "label": "Keep the hold and escalate",
+      "role": "Credit Manager",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Credit Manager keeps the hold in place and escalates to the Finance Director when the order is not eligible.",
+      "keywords": [
+        "keeps",
+        "hold",
+        "escalates"
+      ]
+    }
+  ]
+}

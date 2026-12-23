@@ -1,0 +1,136 @@
+{
+  "id": "pack-fixed-asset-acquisition-approval",
+  "title": "Capital Asset Acquisition and Capitalization Review",
+  "domain": "Acquire to dispose",
+  "shape": "mixed-approvals",
+  "summary": "Decide whether a proposed purchase is a fixed asset, record it in the right asset group and book, and confirm that capital budget is available before the asset is acquired.",
+  "templateId": "fixed-asset-acquisition-approval",
+  "area": {
+    "id": "acquire-to-dispose",
+    "title": "Acquire to dispose",
+    "sequenceId": "10.00.000.000"
+  },
+  "documentNumber": "FA-SOP-007",
+  "files": [
+    "fixed-asset-acquisition-approval.md",
+    "fixed-asset-acquisition-approval.docx"
+  ],
+  "caseInput": "fixed-asset-acquisition-approval.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "fixed-asset-acquisition-approval-1",
+      "label": "Submit the capital acquisition request",
+      "role": "Asset Owner",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Asset Owner submits the capital acquisition request with the quote, the business case and the expected useful life.",
+      "keywords": [
+        "capital",
+        "acquisition",
+        "useful life"
+      ]
+    },
+    {
+      "id": "fixed-asset-acquisition-approval-2",
+      "label": "Read the asset group and depreciation books",
+      "role": "Fixed Asset Accountant",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "Fixed Asset Accountant reads the asset group and the depreciation books for the asset type in Dynamics 365 Finance.",
+      "keywords": [
+        "asset group",
+        "depreciation books"
+      ]
+    },
+    {
+      "id": "fixed-asset-acquisition-approval-3",
+      "label": "Confirm the remaining capital budget",
+      "role": "Budget Analyst",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "Budget Analyst confirms the remaining capital budget for the cost center in Dynamics 365 Finance.",
+      "keywords": [
+        "remaining",
+        "capital budget",
+        "cost center"
+      ]
+    },
+    {
+      "id": "fixed-asset-acquisition-approval-4",
+      "label": "Check the capitalization threshold",
+      "role": "Fixed Asset Accountant",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Fixed Asset Accountant checks the purchase value against the capitalization threshold.",
+      "keywords": [
+        "purchase value",
+        "capitalization threshold"
+      ]
+    },
+    {
+      "id": "fixed-asset-acquisition-approval-5",
+      "label": "Confirm eligibility for capitalization",
+      "role": "Fixed Asset Accountant",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the purchase meets the capitalization threshold and has capital budget available.",
+      "keywords": [
+        "meets",
+        "threshold",
+        "budget available"
+      ]
+    },
+    {
+      "id": "fixed-asset-acquisition-approval-6",
+      "label": "Explain depreciation and book impact",
+      "role": "Fixed Asset Accountant",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Fixed Asset Accountant explains the depreciation method, the book impact and the capitalization date.",
+      "keywords": [
+        "depreciation method",
+        "book impact",
+        "capitalization date"
+      ]
+    },
+    {
+      "id": "fixed-asset-acquisition-approval-7",
+      "label": "Approve capitalization",
+      "role": "Finance Controller",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Finance Controller approves capitalization before the asset record is created.",
+      "keywords": [
+        "approves",
+        "capitalization",
+        "asset record"
+      ]
+    },
+    {
+      "id": "fixed-asset-acquisition-approval-8",
+      "label": "Prepare the fixed asset draft",
+      "role": "Fixed Asset Accountant",
+      "system": "Dynamics 365 Finance",
+      "kind": "step",
+      "sourcePassage": "Fixed Asset Accountant prepares the fixed asset draft in Dynamics 365 Finance with the approved asset group and books.",
+      "keywords": [
+        "fixed asset draft",
+        "approved asset group"
+      ]
+    },
+    {
+      "id": "fixed-asset-acquisition-approval-9",
+      "label": "Return a failed request to the asset owner",
+      "role": "Fixed Asset Accountant",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Fixed Asset Accountant returns requests that fail the threshold or budget check to the Asset Owner with the reason.",
+      "keywords": [
+        "returns",
+        "fail",
+        "reason"
+      ]
+    }
+  ]
+}

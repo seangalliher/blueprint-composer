@@ -1,0 +1,138 @@
+{
+  "id": "pack-demand-forecast-variance-review",
+  "title": "Demand Forecast Variance Checklist",
+  "domain": "Forecast to plan",
+  "shape": "bulleted-checklist",
+  "summary": "Check an abnormal forecast swing against shipment history and planning coverage before anyone overrides the statistical forecast.",
+  "templateId": "demand-forecast-variance-review",
+  "area": {
+    "id": "forecast-to-plan",
+    "title": "Forecast to plan",
+    "sequenceId": "50.00.000.000"
+  },
+  "documentNumber": "DP-CHK-008",
+  "files": [
+    "demand-forecast-variance-review.md",
+    "demand-forecast-variance-review.pdf"
+  ],
+  "caseInput": "demand-forecast-variance-review.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "demand-forecast-variance-review-1",
+      "label": "Open the variance alert and record item and period",
+      "role": "Demand Planner",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Demand Planner opens the forecast variance alert and records the item, the site and the forecast period.",
+      "keywords": [
+        "variance alert",
+        "item",
+        "forecast period"
+      ]
+    },
+    {
+      "id": "demand-forecast-variance-review-2",
+      "label": "Read forecast lines, history and safety stock",
+      "role": "Demand Planner",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Demand Planner reads the forecast lines, the twelve-month shipment history and the safety stock settings in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "forecast lines",
+        "shipment history",
+        "safety stock"
+      ]
+    },
+    {
+      "id": "demand-forecast-variance-review-3",
+      "label": "Check variance and coverage against planning bounds",
+      "role": "Demand Planner",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Demand Planner checks that the variance and the coverage days stay inside the planning bounds.",
+      "keywords": [
+        "variance",
+        "coverage days",
+        "planning bounds"
+      ]
+    },
+    {
+      "id": "demand-forecast-variance-review-4",
+      "label": "Confirm the forecast evidence is complete",
+      "role": "Demand Planner",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the forecast evidence is complete and the history covers the full period.",
+      "keywords": [
+        "forecast evidence",
+        "complete",
+        "history"
+      ]
+    },
+    {
+      "id": "demand-forecast-variance-review-5",
+      "label": "Explain the variance drivers and risk",
+      "role": "Sales Operations Lead",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Sales Operations Lead explains the commercial drivers behind the swing and the risk if the forecast is wrong.",
+      "keywords": [
+        "commercial drivers",
+        "risk",
+        "swing"
+      ]
+    },
+    {
+      "id": "demand-forecast-variance-review-6",
+      "label": "Confirm safety stock and planning coverage",
+      "role": "Supply Planner",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Supply Planner confirms the safety stock and the master planning coverage for the item.",
+      "keywords": [
+        "safety stock",
+        "master planning",
+        "coverage"
+      ]
+    },
+    {
+      "id": "demand-forecast-variance-review-7",
+      "label": "Approve or reject the forecast override",
+      "role": "Planning Manager",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Planning Manager approves or rejects the forecast override.",
+      "keywords": [
+        "approves",
+        "rejects",
+        "override"
+      ]
+    },
+    {
+      "id": "demand-forecast-variance-review-8",
+      "label": "Prepare the consensus forecast draft",
+      "role": "Demand Planner",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Demand Planner prepares the consensus forecast draft in Dynamics 365 Supply Chain Management.",
+      "keywords": [
+        "consensus forecast",
+        "draft"
+      ]
+    },
+    {
+      "id": "demand-forecast-variance-review-9",
+      "label": "Keep the baseline forecast unchanged",
+      "role": "Demand Planner",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Demand Planner keeps the baseline forecast unchanged when the override is rejected or the evidence is incomplete.",
+      "keywords": [
+        "baseline forecast",
+        "unchanged",
+        "rejected"
+      ]
+    }
+  ]
+}

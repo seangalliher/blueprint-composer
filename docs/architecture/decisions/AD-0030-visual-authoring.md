@@ -1,0 +1,20 @@
+---
+title: Visual blueprint authoring
+status: Proposed
+---
+
+# AD-0030 · Visual blueprint authoring
+
+- Human decision owner: Project maintainer
+- Delivery status: In progress
+- Dependencies: AD-0028, AD-0029
+
+## First Implementation Slice
+
+Render BPMN-style lanes from the stored role on each step and route existing edges. The visual view does not introduce another workflow format. Use local immutable drafts, explicit saves and the same revision validation as the existing editor. An assignment changes a role, never an authorization. Inserts require a source choice. Preserve collection bindings and mark edited designs as drafts. Linkage to earlier workflow versions stays visible.
+
+Participation layers explain a proposed execution plan. An app is shown only where the collection maps its review screen. A process-level workflow link is not proof a step ran. No new execution endpoint or Studio permission is introduced.
+
+## Validation
+
+Test lane layout and step editing, undo, validation, revision persistence and round trips with an installed build. Verify the sample stays isolated, library previews stay read-only and prior views are reachable.

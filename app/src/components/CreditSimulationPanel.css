@@ -1,0 +1,124 @@
+.credit-sim-panel {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--pbc-border);
+  border-radius: 6px;
+  background: var(--pbc-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.credit-sim-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.credit-sim-heading :is(h3, h4) {
+  margin: 0 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--pbc-text);
+}
+
+.credit-sim-heading p,
+.credit-sim-disclaimer {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--pbc-text-muted);
+}
+
+.credit-sim-inputs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.credit-sim-inputs > .field {
+  margin: 0;
+}
+
+.credit-sim-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--pbc-border);
+  border-radius: 4px;
+  background: var(--pbc-surface-soft);
+}
+
+.credit-sim-kpis > div {
+  min-width: 0;
+}
+
+.credit-sim-kpis dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--pbc-text-muted);
+}
+
+.credit-sim-kpis dd {
+  margin: 6px 0 2px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  color: var(--pbc-text);
+  overflow-wrap: anywhere;
+}
+
+.credit-sim-kpis small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--pbc-text-soft);
+}
+
+.credit-sim-paths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.credit-sim-run-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 12px;
+  color: var(--pbc-text-muted);
+}
+
+.credit-sim-run-meta strong {
+  color: var(--pbc-text);
+}
+
+.credit-sim-table td,
+.credit-sim-table th {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  .credit-sim-inputs,
+  .credit-sim-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .credit-sim-inputs,
+  .credit-sim-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

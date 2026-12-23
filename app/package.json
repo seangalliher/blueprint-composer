@@ -1,0 +1,92 @@
+{
+  "name": "process-blueprint-composer",
+  "description": "Local workbench and API that turn enterprise process documentation into evidence-linked process blueprints and reviewed agentic workflows.",
+  "license": "Apache-2.0",
+  "private": true,
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seangalliher/blueprint-composer.git",
+    "directory": "app"
+  },
+  "bugs": {
+    "url": "https://github.com/seangalliher/blueprint-composer/issues"
+  },
+  "homepage": "https://github.com/seangalliher/blueprint-composer#readme",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "guided": "node --import tsx server/guided-cli.ts",
+    "dev": "concurrently -k \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:web": "vite --host 127.0.0.1",
+    "predev:api": "node -e \"console.log('Starting the Process Blueprint API. The first start compiles TypeScript and can take a minute.')\"",
+    "dev:api": "node --import tsx server/dev-api-cli.ts",
+    "typecheck": "tsc -b --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "build:api": "vite build --config vite.server.config.ts",
+    "build": "npm run typecheck && vite build && npm run build:api",
+    "start": "node dist-server/index.js",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "eval:extraction": "vitest run --silent=false src/domain/extraction-eval.test.ts",
+    "setup": "tsx server/setup-cli.ts",
+    "setup:check": "tsx server/setup-check-cli.ts",
+    "pilot:invoice": "tsx server/studio-mcp/invoice-cli.ts",
+    "studio:probe": "tsx server/studio-mcp/probe-cli.ts",
+    "studio:install": "tsx server/studio-mcp/install-cli.ts",
+    "studio:validate-templates": "tsx server/studio-mcp/validate-templates-cli.ts",
+    "samples:build": "tsx server/sample-pack/build-cli.ts",
+    "samples:eval": "tsx server/sample-pack/eval-cli.ts",
+    "host:probe": "tsx server/agent-host/probe-cli.ts",
+    "host:containment": "tsx server/agent-host/containment-live-cli.ts",
+    "mcp:serve": "tsx server/composer-mcp/stdio-cli.ts"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^3.1.1",
+    "@microsoft/agent-host-protocol": "^1.1.0",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@xyflow/react": "^13.1.0",
+    "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
+    "express": "^5.2.1",
+    "jszip": "^3.10.1",
+    "lucide-react": "^1.70.0",
+    "playwright-core": "^1.63.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.10.1",
+    "saxes": "^6.0.0",
+    "unpdf": "^3.1.0",
+    "ws": "^8.23.2",
+    "zod": "^4.5.4"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1"
+    },
+    "archiver-utils": {
+      "glob": "15.0.8"
+    }
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.2.1",
+    "axe-core": "^4.14.1",
+    "concurrently": "^10.0.7",
+    "mermaid": "^12.4.1",
+    "oxlint": "^1.92.0",
+    "tsx": "^4.23.13",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0",
+    "yaml": "^2.9.1"
+  }
+}

@@ -1,0 +1,198 @@
+/* Design tokens. Components reference these variables and never use literal colors. */
+:root {
+  --pbc-drawing: #102d4a;
+  --pbc-line: rgba(145,208,246,.11);
+  --pbc-wire: #95ccee;
+  --pbc-paper: #173b5c;
+  --pbc-mark: #ffd291;
+  --pbc-lilac: #d3c2ff;
+  --pbc-rail: #10263f;
+  --pbc-rail-ink: #d9e7f7;
+  --pbc-rail-active: #214364;
+  --pbc-mint: #6ae3cd;
+  color-scheme: light;
+  --pbc-bg: #f2f5f9;
+  --pbc-bg-elevated: #f8fafc;
+  --pbc-surface: #ffffff;
+  --pbc-surface-soft: #eaf0f6;
+  --pbc-border: #d0dae6;
+  --pbc-border-strong: #74859c;
+  --pbc-text: #0f1b2d;
+  --pbc-text-muted: #3f4e63;
+  --pbc-text-soft: #52627a;
+  --pbc-accent: #25459b;
+  --pbc-accent-hover: #1d3680;
+  --pbc-accent-soft: rgba(37, 69, 155, 0.08);
+  --pbc-accent-fg: #ffffff;
+  --pbc-success: #126a34;
+  --pbc-danger: #b42318;
+  --pbc-warning: #8c5400;
+  --pbc-link: #0a6577;
+  --pbc-shadow: 0 18px 48px rgba(15, 27, 45, 0.12);
+  --pbc-overlay: rgba(242, 245, 249, 0.82);
+  --pbc-panel: rgba(255, 255, 255, 0.86);
+  --pbc-panel-strong: rgba(255, 255, 255, 0.96);
+  --pbc-sheen: rgba(255, 255, 255, 0.55);
+  --pbc-highlight: rgba(37, 69, 155, 0.12);
+}
+html[data-theme="dark"] {
+  --pbc-drawing: #0c2138;
+  --pbc-line: rgba(145,208,246,.11);
+  --pbc-wire: #95ccee;
+  --pbc-paper: #173b5c;
+  --pbc-mark: #ffd291;
+  --pbc-lilac: #d3c2ff;
+  --pbc-rail: #10263f;
+  --pbc-rail-ink: #d9e7f7;
+  --pbc-rail-active: #214364;
+  --pbc-mint: #6ae3cd;
+  color-scheme: dark;
+  --pbc-bg: #1b2a42;
+  --pbc-bg-elevated: #16233a;
+  --pbc-surface: #0f1b2e;
+  --pbc-surface-soft: #132036;
+  --pbc-border: #2c3e5c;
+  --pbc-border-strong: #607ba8;
+  --pbc-text: #e4ebf5;
+  --pbc-text-muted: #aebdd3;
+  --pbc-text-soft: #9aaac4;
+  --pbc-accent: #8db4ff;
+  --pbc-accent-hover: #7aa5f5;
+  --pbc-accent-soft: rgba(141, 180, 255, 0.14);
+  --pbc-accent-fg: #0b1424;
+  --pbc-success: #4cd48a;
+  --pbc-danger: #ff8a80;
+  --pbc-warning: #f0b84a;
+  --pbc-link: #5fd0e3;
+  --pbc-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+  --pbc-overlay: rgba(15, 27, 46, 0.88);
+  --pbc-panel: rgba(15, 27, 46, 0.72);
+  --pbc-panel-strong: rgba(15, 27, 46, 0.96);
+  --pbc-sheen: rgba(255, 255, 255, 0.04);
+  --pbc-highlight: rgba(141, 180, 255, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+  letter-spacing: 0;
+}
+
+html {
+  min-width: 320px;
+  background: var(--pbc-surface);
+  font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--pbc-text);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+#root {
+  min-height: 100svh;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select,
+input[type="range"],
+input[type="checkbox"] {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+button {
+  -webkit-tap-highlight-color: var(--pbc-highlight);
+}
+
+button,
+input,
+textarea,
+select {
+  accent-color: var(--pbc-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--pbc-link);
+  outline-offset: 3px;
+}
+
+a {
+  color: var(--pbc-link);
+  text-underline-offset: 3px;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+button,
+a,
+h1,
+h2,
+h3,
+p,
+td,
+dd {
+  overflow-wrap: anywhere;
+}
+
+svg {
+  flex-shrink: 0;
+}
+
+code,
+pre,
+.mono {
+  font-family: Consolas, "Courier New", Courier, monospace;
+}
+
+::selection {
+  background: var(--pbc-highlight);
+  color: var(--pbc-text);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

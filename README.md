@@ -1,0 +1,241 @@
+---
+title: Process Blueprint Composer
+description: Turn enterprise process documentation into evidence-linked blueprints and reviewed agentic workflows.
+---
+
+# Blueprint Composer
+
+**Windows Alpha · Apache 2.0**
+
+[Roadmap](https://github.com/seangalliher/blueprint-composer/issues/1) · [Architecture decisions](docs/architecture/decisions/README.md) · [Invoice walkthrough](docs/invoice-pilot.md)
+
+The first application in Blueprint Composer is Process Blueprint Composer. This public source snapshot includes the Alpha 11 desktop workspace. The design studio in AD-0031 is a proposal.
+
+Design Copilot Studio workflows for Dynamics 365 Finance and Supply Chain
+Management. Browse the Microsoft Business Process Catalog, adapt a process
+to your organization and connect the people, agents and workflows responsible
+for it. Or bring your own procedure from any business area.
+
+[Windows setup and first steps](app/windows/README.md) · [Sample procedures](samples/process-documents) · [Build from source](#quick-start)
+
+The Windows installer is a release candidate. Until the first release is
+published, use Quick Start below. To build Setup on Windows x64 with PowerShell 7
+with Rust stable, MSVC, Windows SDK and the .NET Framework compiler, run `npm ci --prefix app` and then
+`./app/windows/build.ps1`. The executable and SHA-256 checksum are in
+`app/build`. Use the local tour without a Microsoft account. A connected
+rehearsal requires a separate Microsoft connector, sandbox and permissions.
+The guided deployment supports the invoice example. Other imported
+procedures start as local drafts for review.
+
+## Overview
+
+Process Blueprint Composer is a local React workbench and Node.js API that helps
+teams turn existing workflows into agentic workflows. It converts business
+requirements, process documentation, catalogs, and automation definitions into
+evidence-linked process models, Mermaid diagrams, printable HTML reports, and JSON
+authoring packs for native Microsoft Copilot Studio workflows with inline agents.
+
+Source passages, business rules, workflow steps, assumptions, and captured
+evidence remain distinguishable in the versioned model. A generated blueprint
+or authoring pack is not a deployed workflow or proof of ERP execution.
+
+Process Blueprint Composer is designed as a sister tool to
+[Cowork Cookbook](https://coworkcookbook.com/), which catalogs interactive
+prompts and skills for Microsoft 365 Copilot Cowork aligned to the **Dynamics
+365 Business Process Catalog (BPC)**. Use Cowork Cookbook for interactive,
+one-off Dynamics 365 tasks; use Process Blueprint Composer when a business
+process needs a governed, repeatable Copilot Studio workflow with explicit
+approvals, modeled Copilot Credit and Dynamics 365 ERP MCP Server spend, and
+read-only execution observation. Both are independent community projects and are
+not affiliated with or endorsed by Microsoft.
+
+> [!WARNING]
+> Use a sandbox and synthetic data. Review the target, permissions, costs and proposed actions before authorizing any connected operation. The invoice pilot can request approval and write a note. See [Status and limitations](docs/status.md).
+
+## Capabilities
+
+- **Evidence-linked blueprints.** Deterministic extraction creates draft models
+  from requirements without a native connection. Nodes are editable, reviews are
+  explicit, and every revision is retained in append-only SQLite history. A
+  blueprint downloads as a one-page HTML report that prints to PDF, for people who
+  do not use the Composer.
+- **October 2026 Dynamics 365 BPC template library.** Ships 16 curated,
+  evidence-linked sample templates covering every Level 1 end-to-end process
+  area in the October 2026 Dynamics 365 Business Process Catalog (including the
+  new **Rent to return** area), aligned to Dynamics 365 Finance and Supply Chain
+  Management and Cowork Cookbook taxonomy slugs (`bpcAreaId`, `bpcSequenceId`,
+  `bpcRelease`). Run `npm run studio:validate-templates --prefix app` to
+  validate all 16 compiled definitions against a live Copilot Studio Sandbox
+  environment via MCP.
+- **Process catalog.** Manage business areas, owners, blueprint versions,
+  registered Copilot Studio workflows, and intended outcome metrics, in list or
+  connected-map views. XLSX catalog upload supports searchable hierarchy
+  metadata, explicit header mapping, inactive-entry warnings, and bounded parsing,
+  including the Dynamics 365 Business Process Catalog workbook format. Catalog
+  metadata alone is not treated as an executable procedure.
+- **Automation modernization.** Draft-only import turns supplied Power Automate
+  solution-workflow JSON and Logic Apps definitions into sanitized inspection
+  blueprints and parameterized templates. This is not lossless executable
+  conversion or a live vendor integration.
+- **Decision Lab.** Compare operating-model alternatives before generation:
+  process design from explicit configuration, case evaluation from explicit
+  bindings, role and rate economics with ROI scenarios, bounded process redesign,
+  and model and complexity recommendations for each inline agent. Results are
+  projections, not measured business results.
+- **Copilot Studio MCP authoring and observation.** The default MCP transport
+  connects through Microsoft's optional Copilot Studio MCP bridge
+  (`npm run studio:install --prefix app`) for in-app sign-in, Sandbox/Developer
+  environment selection, live workflow validation, review draft authoring with
+  strict readback verification, and read-only workflow inventory, drift, credit
+  consumption, and run observation. The legacy browser transport remains
+  available via `COPILOT_STUDIO_TRANSPORT=browser`.
+- **Copilot Credit, token, and Dynamics 365 ERP MCP Server simulation.** Models
+  per-step Copilot Studio agent credits, Dynamics 365 ERP MCP Server tool calls,
+  token overhead, monthly run volume, and projected Outcomes ROI across normal,
+  missing-information, rejected-approval, and repeat paths in Decision Lab and
+  the Guided Demo.
+- **Local PDF and Word (`.docx`) intake.** Defensively extracts text with
+  `[Page N]` and `[Paragraph N]` evidence anchors locally (5 MiB binary, 100
+  pages, 50,000 characters, decompression-ratio, macro/DTD, and PDF active-content
+  guards) so agents read plain text and never raw binary files.
+- **Persistent Copilot host.** Helper agents are planned to run on a Copilot agent
+  host that keeps running after VS Code and the Agents app close. Host discovery and
+  a probe (`npm run host:probe --prefix app`) are in place. The probe reads what a
+  host offers and, only when you name a credential and agree, lends it for a moment
+  to list the models and revokes it. No helper agent or model turn exists yet.
+- **Governance services.** Revision-bound review, source-change proposals,
+  isolated exact-action execution, correlated evidence, Agent 365 inventory and
+  reuse mapping, and catalog releases have tested offline contracts. Production
+  governance denies access until organizational authentication is separately
+  implemented.
+- **Outcome scorecards.** Baseline and target plans keep revision history, with
+  imported-unverified evidence previews and review hand-off exports. No
+  baseline approval, verified result, or realized ROI is inferred.
+- **Guided demo.** A resettable six-stop purchase-order preparation tour that
+  needs no tenant credentials or live model connection.
+
+## Invoice exception blueprint
+
+The sample shows a proposed review process using synthetic data. Select a step to inspect its role and follow a decision branch.
+
+![Invoice exception swimlanes with a required human approval](docs/images/invoice-blueprint.png)
+
+## Quick Start
+
+Use Node.js 24 or newer with npm. On Windows, macOS, or Linux from the
+repository root:
+
+```sh
+npm ci --prefix app
+npm run setup --prefix app
+npm run dev --prefix app
+```
+
+`npm run setup --prefix app` creates a local `.env` from `.env.example` only if
+one does not already exist (existing settings are never overwritten), runs the
+read-only prerequisite check (`npm run setup:check --prefix app`), and prints
+the next step. The workbench opens at <http://127.0.0.1:5173> and works
+completely offline with all 16 October 2026 Dynamics 365 BPC templates.
+
+### Connect to Copilot Studio via MCP (optional)
+
+Copilot Studio MCP is the default transport. To validate, create, and monitor
+review drafts in a Sandbox or Developer environment:
+
+```sh
+npm run studio:install --prefix app
+npm run studio:probe --prefix app -- --sign-in
+```
+
+Then open **Processes → Workflows** (or **Observations**) in the workbench to
+sign in, choose a Sandbox or Developer environment, validate or create a review
+draft, and inspect read-only workflow runs and credit consumption. To try it end
+to end without any data of your own, follow
+[Try It From A Sample Document To A Copilot Studio Draft](docs/user-guide.md#try-it-from-a-sample-document-to-a-copilot-studio-draft).
+The CLI probe
+signs in with its own bridge process; to record the service contract with the
+session the workbench is already signed in with, select **Verify service contract**
+in the same panel instead. To validate all 16 BPC templates against a live Sandbox
+environment via CLI (each is compiled the way the app does, with its decision
+conditions and the environment's model list):
+
+```sh
+npm run studio:validate-templates --prefix app -- --sign-in
+```
+
+See the [development guide](docs/development.md) for ports and origins, the
+legacy browser transport (`COPILOT_STUDIO_TRANSPORT=browser`), and build
+verification.
+
+### Guided invoice walkthrough
+
+After setup, run `npm run guided` from `app` and open the local URL.
+Choose **Start with a procedure** on Home. Upload a numbered procedure to save
+a local blueprint or choose **Try vendor invoice exceptions** to walk through
+the reviewed AP-SOP-014 example. Compare the extracted steps with the source
+and see where the review agent and accounts payable share the work.
+
+For a connected rehearsal, use a Studio sandbox with the same name as the
+Finance hostname prefix, an available agent model and existing owned Finance
+and Teams connections. Use a pending USD demo invoice with a processing error,
+its PO and a prior internal note named `PBC TEST <invoice number>`.
+Validation precedes draft creation. The final button authorizes activation,
+one manual check that can consume credits, and deactivation. Keep Composer
+running until the result confirms Draft. If interrupted, open the named
+workflow in Studio to verify its state and run history before taking action.
+
+The check looks for an earlier resolution note. It does not determine whether
+a vendor billed twice. Outside the guide, activating the draft and submitting
+the bare invoice number can request a real Teams decision and add an internal
+note after approval and a fresh record check. Treat that as a separate operation.
+Standard startup leaves guided activation and testing disabled.
+
+## Documentation
+
+- [User guide](docs/user-guide.md): the guided demo, Home, outcome scorecards,
+  and the process catalog with Copilot Studio drafts.
+- [Status and limitations](docs/status.md): what works today, what does not yet,
+  and how each claim is checked.
+- [Changelog](CHANGELOG.md): notable changes by release.
+- [Development guide](docs/development.md): setup, configuration, build checks,
+  and repository boundaries.
+- [Architecture decisions](docs/architecture/decisions/README.md): the decision
+  register and rationale.
+- Implementation notes:
+  [governed lifecycle](docs/implementation/governed-lifecycle.md),
+  [outcome scorecard](docs/implementation/outcome-scorecard.md),
+  [automation compatibility](docs/implementation/automation-compatibility.md), and
+  [Agent 365 inventory compatibility](docs/implementation/agent-inventory-compatibility.md).
+
+## Contributing and Security
+
+Contributions are welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks, and commit conventions, and
+the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as
+described in [SECURITY.md](SECURITY.md).
+
+## License
+
+Process Blueprint Composer is licensed under the [Apache License 2.0](LICENSE).
+See [NOTICE](NOTICE) for attribution.
+
+The license covers the source code in this repository. Product documentation,
+catalog data, and other third-party materials retain their own licenses; the
+Apache License does not relicense them.
+
+## Trademarks and Affiliation
+
+Sean Galliher is a Microsoft employee. Blueprint Composer is his independent personal project. Microsoft and GitHub do not sponsor or endorse it. Microsoft, Copilot, Copilot
+Studio, Dynamics 365, and Agent 365 are trademarks of the Microsoft group of
+companies, and GitHub and GitHub Copilot are trademarks of GitHub, Inc. They
+appear here only to describe compatibility. Other product and company names
+mentioned in the documentation belong to their respective owners. Section 6 of
+the Apache License does not grant permission to use the project name or any
+third-party mark.
+
+## References
+
+- [Copilot Studio workflow agent nodes](https://learn.microsoft.com/microsoft-copilot-studio/workflows-experience/agent-node-workflow)
+- [Connect to Microsoft Copilot Studio with MCP](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/copilot-studio-mcp)
+- [Dynamics 365 business process catalog](https://learn.microsoft.com/dynamics365/guidance/business-processes/about)
+- [Dynamics 365 ERP MCP](https://learn.microsoft.com/dynamics365/fin-ops-core/dev-itpro/copilot/copilot-mcp)

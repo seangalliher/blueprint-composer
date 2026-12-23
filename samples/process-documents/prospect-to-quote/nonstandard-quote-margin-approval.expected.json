@@ -1,0 +1,127 @@
+{
+  "id": "pack-nonstandard-quote-margin-approval",
+  "title": "Non-Standard Quote Margin and Discount Approval",
+  "domain": "Prospect to quote",
+  "shape": "markdown-table",
+  "summary": "Check the margin of a discounted sales quotation against item cost, freight and the discount bands before the deal desk approves it.",
+  "templateId": "nonstandard-quote-margin-approval",
+  "area": {
+    "id": "prospect-to-quote",
+    "title": "Prospect to quote",
+    "sequenceId": "85.00.000.000"
+  },
+  "documentNumber": "SL-GATE-005",
+  "files": [
+    "nonstandard-quote-margin-approval.md",
+    "nonstandard-quote-margin-approval.pdf"
+  ],
+  "caseInput": "nonstandard-quote-margin-approval.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "nonstandard-quote-margin-approval-1",
+      "label": "Submit the non-standard quote",
+      "role": "Sales Representative",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Submits the non-standard quote with the customer, the discount and the requested terms.",
+      "keywords": [
+        "submits",
+        "quote",
+        "discount"
+      ]
+    },
+    {
+      "id": "nonstandard-quote-margin-approval-2",
+      "label": "Read item costs, trade agreements and terms",
+      "role": "Deal Desk Analyst",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Reads the item costs, the trade agreements and the payment terms of the quote.",
+      "keywords": [
+        "item costs",
+        "trade agreements",
+        "payment terms"
+      ]
+    },
+    {
+      "id": "nonstandard-quote-margin-approval-3",
+      "label": "Compute the landed margin and approval tier",
+      "role": "Deal Desk Analyst",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Computes the landed margin with freight and finds the approval tier for the discount.",
+      "keywords": [
+        "landed margin",
+        "freight",
+        "approval tier"
+      ]
+    },
+    {
+      "id": "nonstandard-quote-margin-approval-4",
+      "label": "Confirm the quote pricing inputs are complete",
+      "role": "Deal Desk Analyst",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the pricing inputs are complete.",
+      "keywords": [
+        "pricing inputs",
+        "complete"
+      ]
+    },
+    {
+      "id": "nonstandard-quote-margin-approval-5",
+      "label": "Prepare the deal desk margin brief",
+      "role": "Deal Desk Analyst",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Prepares the deal desk margin brief with the margin, the discount tier and the risks.",
+      "keywords": [
+        "margin brief",
+        "discount tier",
+        "risks"
+      ]
+    },
+    {
+      "id": "nonstandard-quote-margin-approval-6",
+      "label": "Approve the quote",
+      "role": "Deal Desk Manager",
+      "roleAliases": [
+        "Finance Business Partner"
+      ],
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Approves the quote together with the Finance Business Partner.",
+      "keywords": [
+        "approves",
+        "quote",
+        "finance business partner"
+      ]
+    },
+    {
+      "id": "nonstandard-quote-margin-approval-7",
+      "label": "Prepare the quote approval update draft",
+      "role": "Sales Representative",
+      "system": "Dynamics 365 Supply Chain Management",
+      "kind": "step",
+      "sourcePassage": "Prepares the quote approval update draft.",
+      "keywords": [
+        "approval update",
+        "draft"
+      ]
+    },
+    {
+      "id": "nonstandard-quote-margin-approval-8",
+      "label": "Return the quote for repricing",
+      "role": "Sales Representative",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Returns the quote for repricing when the margin is below the floor.",
+      "keywords": [
+        "returns",
+        "repricing",
+        "below the floor"
+      ]
+    }
+  ]
+}

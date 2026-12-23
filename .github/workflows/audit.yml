@@ -1,0 +1,39 @@
+name: Dependency audit
+
+# Fails for high or critical advisories in production dependencies. It runs when a dependency file changes, so an unrelated
+# change is never blocked by a new advisory, and every week, so a new advisory is noticed without anyone changing anything.
+on:
+  pull_request:
+    paths:
+      - app/package.json
+      - app/package-lock.json
+      - tools/studio-bridge/package.json
+      - tools/studio-bridge/package-lock.json
+      - .github/workflows/audit.yml
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Production dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Audit the app
+        working-directory: app
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit the optional Copilot Studio bridge
+        working-directory: tools/studio-bridge
+        run: npm audit --omit=dev --audit-level=high

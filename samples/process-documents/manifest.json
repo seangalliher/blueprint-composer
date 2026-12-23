@@ -1,0 +1,506 @@
+{
+  "schema": "process-blueprint-composer/sample-pack@1",
+  "generatedBy": "npm run samples:build --prefix app",
+  "documents": [
+    {
+      "slug": "invoice-exception-triage",
+      "areaId": "source-to-pay",
+      "templateId": "invoice-exception-triage",
+      "shape": "numbered-sop",
+      "documentNumber": "AP-SOP-014",
+      "expectedSteps": 8,
+      "files": [
+        {
+          "path": "source-to-pay/invoice-exception-triage.md",
+          "bytes": 2370,
+          "sha256": "a82d06a3a4390508d926c9e23b641afb3131f7a4040c7dcb512d5c34e48f2f5d"
+        },
+        {
+          "path": "source-to-pay/invoice-exception-triage.docx",
+          "bytes": 3637,
+          "sha256": "96e86db4b1828c71075534fb3d3dac58ae7b1d34052a5884351e98c0fbb153fd"
+        },
+        {
+          "path": "source-to-pay/invoice-exception-triage.pdf",
+          "bytes": 5443,
+          "sha256": "86f89d5f8091ab7132266823dc15f8cfd5086c036e9f41d4d257aad705ff5cbc"
+        },
+        {
+          "path": "source-to-pay/invoice-exception-triage.expected.json",
+          "bytes": 4110,
+          "sha256": "f2274c62c20389d54c94e35c915bbcbf0ecf2fd87ed7eeb8e4a6b7c882fbdc09"
+        },
+        {
+          "path": "source-to-pay/invoice-exception-triage.case.json",
+          "bytes": 418,
+          "sha256": "bb3611610d841a4847815dccfb2ed26f00ad0de8a64aed34d5edc95815d45221"
+        }
+      ]
+    },
+    {
+      "slug": "fixed-asset-acquisition-approval",
+      "areaId": "acquire-to-dispose",
+      "templateId": "fixed-asset-acquisition-approval",
+      "shape": "mixed-approvals",
+      "documentNumber": "FA-SOP-007",
+      "expectedSteps": 9,
+      "files": [
+        {
+          "path": "acquire-to-dispose/fixed-asset-acquisition-approval.md",
+          "bytes": 2471,
+          "sha256": "7317f95bfe4253dd6df0c52f56c036448d37a31f72bd8db8bc181d3cb45ae8d1"
+        },
+        {
+          "path": "acquire-to-dispose/fixed-asset-acquisition-approval.docx",
+          "bytes": 3512,
+          "sha256": "521c01525658f87ed8d53b36717cf02b6cd0f0bfcc8aaead7c268c42aa5cd0a6"
+        },
+        {
+          "path": "acquire-to-dispose/fixed-asset-acquisition-approval.expected.json",
+          "bytes": 4644,
+          "sha256": "a02c4d74f99dddd1e23e3891f75899d4fa5a22c3f5c8ebe98cb2a24d7a0f082c"
+        },
+        {
+          "path": "acquire-to-dispose/fixed-asset-acquisition-approval.case.json",
+          "bytes": 326,
+          "sha256": "3264843f80e951a3170a9f7975cb0d921a0c8142bfececd1a3b7905c66abb1fa"
+        }
+      ]
+    },
+    {
+      "slug": "credit-hold-release-review",
+      "areaId": "order-to-cash",
+      "templateId": "credit-hold-release-review",
+      "shape": "numbered-sop",
+      "documentNumber": "AR-SOP-009",
+      "expectedSteps": 9,
+      "files": [
+        {
+          "path": "order-to-cash/credit-hold-release-review.md",
+          "bytes": 2220,
+          "sha256": "a61b77e9c18c59f76e22a81700050ea5d702deeee724b97b69bcbabbdb916cdb"
+        },
+        {
+          "path": "order-to-cash/credit-hold-release-review.docx",
+          "bytes": 3539,
+          "sha256": "80c61ebd29eb4afafd3f4d6b5c0349b98d4af6b7cd314db78b425a42d60ef8a6"
+        },
+        {
+          "path": "order-to-cash/credit-hold-release-review.expected.json",
+          "bytes": 4371,
+          "sha256": "bd6631f2783b6bf9087600fe1ed17cfea0bac91ca447c6c722387279a741f09c"
+        },
+        {
+          "path": "order-to-cash/credit-hold-release-review.case.json",
+          "bytes": 333,
+          "sha256": "a3472a3446fe00262703bcdda065d0d081f749441cc810277169a598a2473536"
+        }
+      ]
+    },
+    {
+      "slug": "period-close-journal-variance-review",
+      "areaId": "record-to-report",
+      "templateId": "period-close-journal-variance-review",
+      "shape": "numbered-sop",
+      "documentNumber": "GL-SOP-021",
+      "expectedSteps": 9,
+      "files": [
+        {
+          "path": "record-to-report/period-close-journal-variance-review.md",
+          "bytes": 2246,
+          "sha256": "6a64647a7dd90ecd73c91d68d3ab44c410d89841aa8b284ce73a1263a6d75b9a"
+        },
+        {
+          "path": "record-to-report/period-close-journal-variance-review.docx",
+          "bytes": 3538,
+          "sha256": "e08600ada5472bc17ff13d5d7337906caf9e536d5e0a1b73deb7aae30459194e"
+        },
+        {
+          "path": "record-to-report/period-close-journal-variance-review.pdf",
+          "bytes": 5241,
+          "sha256": "ee8e23bd8f4339490d2239d2f980959beaad9f58382d6312b5aaedb20fa5dda5"
+        },
+        {
+          "path": "record-to-report/period-close-journal-variance-review.expected.json",
+          "bytes": 4723,
+          "sha256": "965467ad6d3b2c4a782b2025aa27c66bf3ed28d22f831c90ad706155ae7d86bb"
+        },
+        {
+          "path": "record-to-report/period-close-journal-variance-review.case.json",
+          "bytes": 325,
+          "sha256": "f919c5fcb1e052411db1f3e76dad6e99fa3274745c19611b1f9c35db392ffeef"
+        }
+      ]
+    },
+    {
+      "slug": "project-budget-overrun-review",
+      "areaId": "project-to-profit",
+      "templateId": "project-budget-overrun-review",
+      "shape": "mixed-approvals",
+      "documentNumber": "PRJ-SOP-006",
+      "expectedSteps": 8,
+      "files": [
+        {
+          "path": "project-to-profit/project-budget-overrun-review.md",
+          "bytes": 2182,
+          "sha256": "e56a9baec7cad13c6161974da6b080cbaf8927a407c901aa1041727da1796d12"
+        },
+        {
+          "path": "project-to-profit/project-budget-overrun-review.pdf",
+          "bytes": 5050,
+          "sha256": "3e232caea0aa0dbfaf88992e90eb0166f9e4b1592cdc9b4323546f2b9cef9bdd"
+        },
+        {
+          "path": "project-to-profit/project-budget-overrun-review.expected.json",
+          "bytes": 4143,
+          "sha256": "5bcc791dffced6bf1ea9754d045f61ec92f2bf6dbbb85bc6b0cdeded869a977d"
+        },
+        {
+          "path": "project-to-profit/project-budget-overrun-review.case.json",
+          "bytes": 342,
+          "sha256": "abb7c76844ba708b09ca81db6b4d41aedfb322b3e6a5d60bfb9fa5592ef23e99"
+        }
+      ]
+    },
+    {
+      "slug": "quality-hold-recovery",
+      "areaId": "plan-to-produce",
+      "templateId": "quality-hold-recovery",
+      "shape": "narrative-prose",
+      "documentNumber": "QA-WI-012",
+      "expectedSteps": 10,
+      "files": [
+        {
+          "path": "plan-to-produce/quality-hold-recovery.md",
+          "bytes": 2789,
+          "sha256": "9a57a6e5a5b7ffadd76d2f0d0c1d3a8d13d7e66b36e5e0f462567e02299a2a03"
+        },
+        {
+          "path": "plan-to-produce/quality-hold-recovery.docx",
+          "bytes": 3675,
+          "sha256": "9770fc3420895de7e17da52debaae34b5b71fe2181aed45991e1dc1414ddab81"
+        },
+        {
+          "path": "plan-to-produce/quality-hold-recovery.expected.json",
+          "bytes": 5195,
+          "sha256": "71496ed7ab09fefb51bf89d07b349124b2ce419a82fdcd1664ffcc6906bdc85d"
+        },
+        {
+          "path": "plan-to-produce/quality-hold-recovery.case.json",
+          "bytes": 530,
+          "sha256": "c4b57ec85be30d77a39a66346218bfae03d3afa389200b80ee8d7ca34cfbc646"
+        }
+      ]
+    },
+    {
+      "slug": "engineering-change-order-review",
+      "areaId": "design-to-retire",
+      "templateId": "engineering-change-order-review",
+      "shape": "narrative-prose",
+      "documentNumber": "ENG-WI-004",
+      "expectedSteps": 8,
+      "files": [
+        {
+          "path": "design-to-retire/engineering-change-order-review.md",
+          "bytes": 2225,
+          "sha256": "741bedb692dd71a8d9c1382fa814f41b22169a7205354d894954e86fe1b1266a"
+        },
+        {
+          "path": "design-to-retire/engineering-change-order-review.docx",
+          "bytes": 3351,
+          "sha256": "bb387ca36e7aec479f617e20267054ae905db5db859efbf94728a144c8a11e1a"
+        },
+        {
+          "path": "design-to-retire/engineering-change-order-review.expected.json",
+          "bytes": 4403,
+          "sha256": "6cab5d2896c03e227cfb3a2fb2cb69e1886900ef6c4d05405e567aec3f6c1e68"
+        },
+        {
+          "path": "design-to-retire/engineering-change-order-review.case.json",
+          "bytes": 246,
+          "sha256": "439c78c5b81334f12aef7409621601a1b97ca8441042ad26724031f44666404c"
+        }
+      ]
+    },
+    {
+      "slug": "demand-forecast-variance-review",
+      "areaId": "forecast-to-plan",
+      "templateId": "demand-forecast-variance-review",
+      "shape": "bulleted-checklist",
+      "documentNumber": "DP-CHK-008",
+      "expectedSteps": 9,
+      "files": [
+        {
+          "path": "forecast-to-plan/demand-forecast-variance-review.md",
+          "bytes": 2114,
+          "sha256": "ddc1dfe7747d94262c3e23aadb6768e43e4b0696ab66ca256c436d6aa2f72ba7"
+        },
+        {
+          "path": "forecast-to-plan/demand-forecast-variance-review.pdf",
+          "bytes": 4952,
+          "sha256": "d67763087dd7670ce44e6ddcdda20bdbf1d74d6710c8d28ade59ab291089a0ef"
+        },
+        {
+          "path": "forecast-to-plan/demand-forecast-variance-review.expected.json",
+          "bytes": 4582,
+          "sha256": "0a73489e4d2d4ded3b07ae103407fedf27a597a3df1507262861641bae66f730"
+        },
+        {
+          "path": "forecast-to-plan/demand-forecast-variance-review.case.json",
+          "bytes": 298,
+          "sha256": "f90b31e5f502f2d790c19dbcf2479354aee6484f73db722c8d2b644de279a9f7"
+        }
+      ]
+    },
+    {
+      "slug": "cycle-count-variance-reconciliation",
+      "areaId": "inventory-to-deliver",
+      "templateId": "cycle-count-variance-reconciliation",
+      "shape": "fenced-runbook",
+      "documentNumber": "WH-RB-003",
+      "expectedSteps": 8,
+      "files": [
+        {
+          "path": "inventory-to-deliver/cycle-count-variance-reconciliation.md",
+          "bytes": 2298,
+          "sha256": "8f2af87d3254803506a32fd1f3f1fb9c59b2dc822002d696a4a79efcd1142a4b"
+        },
+        {
+          "path": "inventory-to-deliver/cycle-count-variance-reconciliation.pdf",
+          "bytes": 5452,
+          "sha256": "e575ecc543159ceb0d82e3c69dae5e2d689fdf5621542ff7e3db532d8694334f"
+        },
+        {
+          "path": "inventory-to-deliver/cycle-count-variance-reconciliation.expected.json",
+          "bytes": 4302,
+          "sha256": "68ce04a8111b9d4543fdcbeb1d52305759f443c3c49485e78bde512a57db996d"
+        },
+        {
+          "path": "inventory-to-deliver/cycle-count-variance-reconciliation.case.json",
+          "bytes": 276,
+          "sha256": "06d5ff4478a2e1cfd6c0cf2d9574f1964b27040fa1355d2f64231e15cff84667"
+        }
+      ]
+    },
+    {
+      "slug": "product-launch-readiness-gate",
+      "areaId": "concept-to-market",
+      "templateId": "product-launch-readiness-gate",
+      "shape": "markdown-table",
+      "documentNumber": "PM-GATE-002",
+      "expectedSteps": 8,
+      "files": [
+        {
+          "path": "concept-to-market/product-launch-readiness-gate.md",
+          "bytes": 2137,
+          "sha256": "640e8d455f80a6f53c170978b553a09263445c5452a8ecc998dd1c6b6c30603e"
+        },
+        {
+          "path": "concept-to-market/product-launch-readiness-gate.docx",
+          "bytes": 3432,
+          "sha256": "2f0c289c05b992a2b5bdcb610e07e6bebd370a9cce7a8c90ed1801feecb14375"
+        },
+        {
+          "path": "concept-to-market/product-launch-readiness-gate.pdf",
+          "bytes": 6315,
+          "sha256": "f07a792d2cb48f537184de1dafa11e2b34e2ae3c21aeeb64192aa8622251feec"
+        },
+        {
+          "path": "concept-to-market/product-launch-readiness-gate.expected.json",
+          "bytes": 3885,
+          "sha256": "83b63628fb9c05726d6dd716049903f5eb291a64c1994c07e235cc86acc396d1"
+        },
+        {
+          "path": "concept-to-market/product-launch-readiness-gate.case.json",
+          "bytes": 310,
+          "sha256": "64c16f7fdfc5d45e216b1fe1e0a9a9e65397e7b847be29416b2cad24fa73716b"
+        }
+      ]
+    },
+    {
+      "slug": "customer-return-dispute-triage",
+      "areaId": "case-to-resolution",
+      "templateId": "customer-return-dispute-triage",
+      "shape": "numbered-sop",
+      "documentNumber": "CS-SOP-017",
+      "expectedSteps": 9,
+      "files": [
+        {
+          "path": "case-to-resolution/customer-return-dispute-triage.md",
+          "bytes": 2240,
+          "sha256": "576fa1e040445a6a91c62043c934d8fa0839a04647cb5e29c6b287fbda19632e"
+        },
+        {
+          "path": "case-to-resolution/customer-return-dispute-triage.pdf",
+          "bytes": 5156,
+          "sha256": "54844ce7d438c172b04d529f1ef7d3add7d3f4ab7a1339c4549d9d00ffaa8995"
+        },
+        {
+          "path": "case-to-resolution/customer-return-dispute-triage.expected.json",
+          "bytes": 4569,
+          "sha256": "ec4833466987518e39a4d646b4e5eb8bcd377e58d95f8a30991d3895ad59e958"
+        },
+        {
+          "path": "case-to-resolution/customer-return-dispute-triage.case.json",
+          "bytes": 321,
+          "sha256": "883b2e05236c37b347fe1c1a26f0786dbbec4b065a337f1ce191d1510548a2f8"
+        }
+      ]
+    },
+    {
+      "slug": "nonstandard-quote-margin-approval",
+      "areaId": "prospect-to-quote",
+      "templateId": "nonstandard-quote-margin-approval",
+      "shape": "markdown-table",
+      "documentNumber": "SL-GATE-005",
+      "expectedSteps": 8,
+      "files": [
+        {
+          "path": "prospect-to-quote/nonstandard-quote-margin-approval.md",
+          "bytes": 2116,
+          "sha256": "e3250bc717c60d33b0ef463732eaa032ad7730375bd3567730332f1f7d51a5d4"
+        },
+        {
+          "path": "prospect-to-quote/nonstandard-quote-margin-approval.pdf",
+          "bytes": 6221,
+          "sha256": "4584f0a8fac248fc73e80304c35c7b03b5ae1d7d7f6bb44f0ad8b505c0b2468e"
+        },
+        {
+          "path": "prospect-to-quote/nonstandard-quote-margin-approval.expected.json",
+          "bytes": 3966,
+          "sha256": "68a17031e207638446cd509f260f38facdb237d48078d0eb07f3a739604643fe"
+        },
+        {
+          "path": "prospect-to-quote/nonstandard-quote-margin-approval.case.json",
+          "bytes": 300,
+          "sha256": "ea206df326442eb5f263c672731035648a535033aa22e13e7d594493ce18d370"
+        }
+      ]
+    },
+    {
+      "slug": "field-service-parts-dispatch-review",
+      "areaId": "service-to-deliver",
+      "templateId": "field-service-parts-dispatch-review",
+      "shape": "narrative-prose",
+      "documentNumber": "FS-WI-010",
+      "expectedSteps": 8,
+      "files": [
+        {
+          "path": "service-to-deliver/field-service-parts-dispatch-review.md",
+          "bytes": 2023,
+          "sha256": "65de0771c5099d4221fc64bbe97da0b8c45bcdb6427eb7040aaf06b8a556a77d"
+        },
+        {
+          "path": "service-to-deliver/field-service-parts-dispatch-review.pdf",
+          "bytes": 4625,
+          "sha256": "c6a6640ca05d327f4b8b3fb624e362e0562f231bfd36689d318c6d46796f433e"
+        },
+        {
+          "path": "service-to-deliver/field-service-parts-dispatch-review.expected.json",
+          "bytes": 4174,
+          "sha256": "e623ab7066beb041478cd8abb3f573bcf02c0bcc02850ecab35f9664893b5372"
+        },
+        {
+          "path": "service-to-deliver/field-service-parts-dispatch-review.case.json",
+          "bytes": 355,
+          "sha256": "ae23be630865824d98028a8ead5f5afc06b4ecb1bb390f1a4e68b56b4e673773"
+        }
+      ]
+    },
+    {
+      "slug": "equipment-rental-return-inspection",
+      "areaId": "rent-to-return",
+      "templateId": "equipment-rental-return-inspection",
+      "shape": "bulleted-checklist",
+      "documentNumber": "RN-CHK-004",
+      "expectedSteps": 9,
+      "files": [
+        {
+          "path": "rent-to-return/equipment-rental-return-inspection.md",
+          "bytes": 2060,
+          "sha256": "1efb38b770768754792f5da4d08e12913c096b8295aa10a80c97f03b3f7ed1f6"
+        },
+        {
+          "path": "rent-to-return/equipment-rental-return-inspection.docx",
+          "bytes": 3388,
+          "sha256": "957f8d7ee40d3db772d329a03ca62f7f062786a7711783a94fb59eabfe327815"
+        },
+        {
+          "path": "rent-to-return/equipment-rental-return-inspection.pdf",
+          "bytes": 4859,
+          "sha256": "4f3f59cf20cb87c7832f85ba0eb40b68e9a4b7a76b79e7c27301d099cbddc5e9"
+        },
+        {
+          "path": "rent-to-return/equipment-rental-return-inspection.expected.json",
+          "bytes": 4577,
+          "sha256": "06c4675a3052bd370bbf0c7802fa3819646eab9ade26ff889909d07393f2f1ae"
+        },
+        {
+          "path": "rent-to-return/equipment-rental-return-inspection.case.json",
+          "bytes": 270,
+          "sha256": "99337c6ff00dd44d9ee30cb089692c094e4ed7b1971eeb8839abb2df37930e80"
+        }
+      ]
+    },
+    {
+      "slug": "employee-equipment-request",
+      "areaId": "hire-to-retire",
+      "templateId": "employee-equipment-request",
+      "shape": "bulleted-checklist",
+      "documentNumber": "HR-CHK-006",
+      "expectedSteps": 9,
+      "files": [
+        {
+          "path": "hire-to-retire/employee-equipment-request.md",
+          "bytes": 2099,
+          "sha256": "2153e621c141e9106393eb8a90c82f2db687944e7ff63ded474ad0db7fb5ea08"
+        },
+        {
+          "path": "hire-to-retire/employee-equipment-request.docx",
+          "bytes": 3389,
+          "sha256": "9ed8aa0c3df539c9f8a36174eddb82f9bc48031553f0a71d56ac12509b9a04ba"
+        },
+        {
+          "path": "hire-to-retire/employee-equipment-request.expected.json",
+          "bytes": 4252,
+          "sha256": "9195b4ff300f7693d0527f25c5815fc5a33946e128b9de096ff42e780bf4b214"
+        },
+        {
+          "path": "hire-to-retire/employee-equipment-request.case.json",
+          "bytes": 283,
+          "sha256": "31a486406919e198a776440f1cbace3318b3e98b999af7192c9dfc226c774be1"
+        }
+      ]
+    },
+    {
+      "slug": "erp-security-role-access-review",
+      "areaId": "administer-to-operate",
+      "templateId": "erp-security-role-access-review",
+      "shape": "fenced-runbook",
+      "documentNumber": "IT-RB-009",
+      "expectedSteps": 8,
+      "files": [
+        {
+          "path": "administer-to-operate/erp-security-role-access-review.md",
+          "bytes": 2324,
+          "sha256": "05e4d104c88afa79c572bb47c1779ac12948841fb0d7fd60cebd5f7e6716768c"
+        },
+        {
+          "path": "administer-to-operate/erp-security-role-access-review.docx",
+          "bytes": 3599,
+          "sha256": "4af7579fddc6737a20c4bc002e6264f2cc95061ec098c605aeede717496ed019"
+        },
+        {
+          "path": "administer-to-operate/erp-security-role-access-review.expected.json",
+          "bytes": 4217,
+          "sha256": "9a521ba3f7113862ec5e6c5292f25601cee4bb788956f15f4a42a9cfb33d9431"
+        },
+        {
+          "path": "administer-to-operate/erp-security-role-access-review.case.json",
+          "bytes": 320,
+          "sha256": "091e14b68ccdd817e209c5a024dcff23210654ac231b601452a1e08cb1ae14c0"
+        }
+      ]
+    }
+  ]
+}

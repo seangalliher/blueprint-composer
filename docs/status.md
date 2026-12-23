@@ -1,0 +1,166 @@
+---
+title: Status and limitations
+description: What Process Blueprint Composer does today, what it does not do yet, and how each claim is checked in the 0.1 developer preview.
+ms.date: 2026-11-27
+---
+
+Process Blueprint Composer is a developer preview for one person working on one
+machine. It turns structured process text into reviewed, evidence-linked blueprints,
+and it can hand those blueprints to Copilot Studio as review drafts. Several larger
+pieces are planned and not built. The sections below keep the two apart, so you can
+see where the line falls before you invest time. The [README](../README.md) lists the
+capabilities, and the [architecture decisions](architecture/decisions/README.md)
+explain the reasoning.
+
+## What works today
+
+### Offline, with no account
+
+Everything in this list runs on your machine against a local SQLite database. None of
+it needs a tenant, a sign-in or a network connection.
+
+* The guided demo, a six-step purchase-order tour that uses synthetic data,
+  models Copilot Credit / Dynamics 365 ERP MCP Server spend into Outcomes ROI,
+  and exports a printable one-page HTML report.
+* 16 curated sample templates aligned to all 16 Level 1 end-to-end process
+  areas of the October 2026 Dynamics 365 Business Process Catalog (including
+  Rent to return, `93.00.000.000`) and Cowork Cookbook taxonomy slugs.
+* Blueprint editing, explicit review and an append-only revision history.
+* Local defensive text extraction from `.pdf` and `.docx` documents in the
+  Sources drawer (keeping `[Page N]` and `[Paragraph N]` anchors, with 5 MiB,
+  100-page, 50,000-character, macro/JS, and ZIP decompression-ratio guards).
+* A one-page HTML report of a blueprint that prints to PDF and an accessible Word
+  (`.docx`) report with optional Decision Lab economics and Copilot Studio draft
+  state, next to the Mermaid and JSON downloads.
+* A draft process kit for one saved blueprint revision, as one ZIP: a draft business
+  skill in the Agent Skills format, two prompts, the modeled Copilot Credit cost and
+  business value with their assumptions, the cited evidence and a manifest of
+  hashes, for performing the process with Copilot Cowork. Everything in it is draft
+  and modeled, and the kit writes a file and nothing else. It is built for a blueprint
+  of at most 512 KiB of JSON. The draft skill can also be downloaded on its own as a
+  `.skill` file. The skill record and its
+  review, the plugin export and a sample case are not built (`#110`,
+  `#111`).
+* The process catalog, including XLSX catalog upload and registered workflow links.
+* Decision Lab projections for operating models, role/rate economics, Copilot
+  Credit / token / Dynamics 365 ERP MCP Server consumption and ROI, and model
+  choice.
+* Outcome scorecards with imported-unverified evidence previews.
+* Draft-only import of Power Automate solution-workflow JSON, Logic Apps
+  definitions, and existing Copilot Studio workflows via read-only MCP
+  `get_definition` (`POST /api/studio/mcp/import`) into `imported-unverified`
+  inspection blueprints with redacted secrets and explicit lists of
+  unrepresented constructs. This is not a lossless conversion and writes nothing
+  to Copilot Studio.
+
+### Blueprints from structured text
+
+The built-in extractor reads the numbered and bulleted lines of a requirements
+document, outside code blocks, in order. It creates a draft blueprint in which each
+step links to the line it came from. It accepts up to 200,000 characters and 200
+steps, and it refuses to truncate silently.
+
+### Copilot Studio
+
+* With the browser transport, a signed-in Edge or Chromium browser and a dedicated,
+  tool-free workflow, the Composer interprets up to five text or Markdown documents
+  (50,000 characters in total) and compiles a blueprint into a Copilot Studio review
+  draft. Document interpretation and draft creation, save, reopen and verification
+  were last checked against the live editor on 2026-11-06.
+* A failed draft creation that kept no workflow link blocks further creation for that
+  process until you check Copilot Studio and record that no draft was found. The record
+  is permanent and carries your note and a time. It cannot say who made it, because the
+  API has no sign-in.
+* With the default MCP transport (`COPILOT_STUDIO_TRANSPORT=mcp`), the Composer
+  signs in through Microsoft's optional bridge (`npm run studio:install --prefix app`),
+  selects a Sandbox or Developer environment, runs a read-only contract probe,
+  compiles and validates review drafts (`manage_workflows` `validate`) containing
+  1–4 inline review agents plus up to 4 acyclic binary blueprint `decision`
+  nodes compiled as review-only Logic Apps `If` conditions with `Compose` branch
+  notes, creates and reads back service-verified review drafts (`manage_workflows`
+  `create` / `get_definition`), and provides read-only inventory, drift, credit
+  capacity/consumption, environment model discovery, and run observation
+  (`get_consumption`, `get_copilot_studio_skills`, `list_runs`). Read connectors,
+  deterministic rules, multi-way or cyclic branches, human approvals, and actions
+  remain omitted and unconfigured; nothing is published or executed automatically.
+  The [development guide](development.md#mcp-transport) explains how to install
+  the bridge.
+* On 2026-12-16 and 2026-12-17 the MCP path was exercised by hand against a live
+  Sandbox environment with bridge 1.0.2. The in-app **Verify service contract**
+  check recorded a baseline that still matched the next day, all 16 BPC templates
+  validated with no findings, and three review drafts (one to four agents, one or
+  two compiled decisions) were created, read back as service-verified, and reported
+  no drift. Credit capacity, the environment's model list, workflow inventory and
+  run observation were read. Measured consumption for a draft that never ran showed
+  as unavailable, not zero.
+* One of those drafts was then published, enabled and run twice with synthetic
+  input (once through the approved test runner), and disabled again. Run status,
+  duration and action counts read back correctly, a skipped decision branch was not
+  counted as a failure, and drift stayed aligned. Measured credit consumption for
+  those runs is not yet verified because the service reports usage about a day late.
+* On 2026-12-19 the pinned bridge moved to 1.0.4 and the path was checked again against
+  the same Sandbox: the contract matched the baseline recorded with 1.0.2 that day, all 16
+  templates validated, all 16 published workflows read back as aligned, capacity and
+  inventory were read, and a draft made from a sample document was created and read back.
+  The bridge's remembered sign-in is off unless you opt in with `PBC_STUDIO_PERSIST_SIGN_IN=1`
+  ([AD-0014](architecture/decisions/AD-0014-copilot-studio-mcp-transport.md)).
+* On 2026-12-20 the path from a sample document to a draft was run through the app (not a
+  script) against the same Sandbox: the offline parser made a 12-step blueprint with no agent
+  step, a review agent was added after a step (`#120`), the blueprint and a process were
+  saved, and the Copilot Studio panel validated the draft (one inline agent, nine controls
+  left unconfigured) and created it. It read back as service-verified and was not published.
+
+### Persistent Copilot host
+
+The Composer finds a standalone Copilot agent host, reads what the host offers and,
+only when you agree, lends it one GitHub credential for a moment to list its models.
+It then revokes the credential and checks that the host let go.
+
+## What does not work yet
+
+| Gap | Today | Planned |
+| --- | --- | --- |
+| Understanding a document written as prose | The built-in local parser reads numbered and bulleted lines, wrapped items and numbered step tables offline. It makes no agent step, and a Copilot Studio draft needs one to four, so the step inspector adds an advisory review agent after a step (`#120`). With explicit per-workspace consent, a helper agent on a persistent Copilot host (`#23`) interprets prose and tabular documents into draft blueprints with verified verbatim source quotes (rejecting unverified steps), alongside the optional Copilot Studio browser route. On the 16 sample documents it found 96% of the expected steps (`#105`), and 6 of 41 first attempts failed and succeeded on retry. A later run had 2 failures in 16, both a graph rule that the model broke, and a failed attempt now says so and saves nothing (`#112`). | A retry that tells the model the rule it broke and sends no document again (`#112`). |
+| Helper agents | Session/turn client (`#21`), live Windows-verified deny-by-default containment (`#22`), and verbatim-quote prose blueprint generation (`#23`) are implemented on the persistent Copilot host. | Session reattach after restart and SDK `empty`-mode fallback (`AD-0015`). |
+| Sign-in and several users | Local loopback single-user mode works without sign-in. Organizational OIDC Bearer JWT authentication (`AD-0016`, `#28`) is available via `PBC_OIDC_*` for governed review & approval routes with `RS256`/`ES256` JWKS verification and deny-by-default unauthenticated behavior. | Remote HTTPS JWKS key-rotation refresh and interactive browser OIDC sign-in flow. |
+| Running or publishing workflows | A reviewed draft that the Composer created can be published after the person confirms its exact revision in the app (AD-0014, `#106`). Publishing turns the workflow on and does not run it. The Composer does not run, turn off or delete a workflow, and model review does not authorize an ERP transaction. | Test runs and evaluation suites in the app, each with its own exact-scope confirmation (AD-0014). |
+| Creating an environment | The Copilot Studio panel can create a Sandbox or Developer environment through the Power Platform CLI (`pac`) that you installed and signed in: you review a plan that names the account and tenant, type the environment's name to confirm, and the request is sent once as the account and tenant in the plan (AD-0017, `#109`). It is tested against a fake `pac`, and has not been run against a real tenant, because that needs your own `pac auth create`. Finance and Operations environments are not offered. | A live check with a real `pac` sign-in, then the community Power Platform admin MCP for Finance and Operations environments. |
+| Other platforms for the Copilot host | Verified on Windows. | macOS, Linux and GitHub's `copilotd`. |
+
+## How it is checked
+
+* More than 1,500 automated tests, plus lint, typecheck and build, run on every
+  change on Windows and Ubuntu.
+* The production dependency audit runs against the public npm registry whenever a
+  dependency file changes and every week, and a test fails if a lockfile entry lacks
+  a sha512 integrity hash.
+* Browser tests run in Microsoft Edge on Ubuntu when interface code changes and every
+  week. They cover the catalog, Decision Lab, review queue and model picker at desktop
+  and mobile widths. The [development guide](development.md) explains how to run them
+  on your machine.
+* Color contrast is tested automatically, and the browser tests run an axe-core scan of
+  Home, Templates, the process list, overview, workflows and workflow details, the
+  Design graph, Decision Lab and the guided demo at desktop and mobile widths.
+
+These are not checked:
+
+* The live Copilot Studio service on a schedule. The MCP transport is tested against a
+  test double and against the real bridge's local tools, and at run time the app refuses
+  an operation that depends on a tool whose schema differs from the recorded snapshot.
+  No scheduled job exercises the real service, though. The recorded runs against a real
+  environment are manual: the read-only probe of 2026-11-07 and the Sandbox sessions of
+  2026-12-16 and 2026-12-17 described above. A behavior change that leaves the tool
+  schemas alone would go unnoticed until someone runs
+  `npm run studio:validate-templates` again.
+* Accessibility with assistive technology. An axe-core 4.14.1 audit in Microsoft Edge
+  on Windows, with keyboard, 320 px reflow and forced-colors emulation checks, found
+  seven kinds of defect on 2026-12-18 and they are fixed (#93 to #99). Nobody has
+  tested with a screen reader such as NVDA, Narrator or VoiceOver, so the audit stays
+  open (#27).
+* The Copilot host on macOS, Linux and `copilotd`.
+
+## What to expect from 0.1
+
+Interfaces, settings and stored data can change between 0.x releases, and the
+[changelog](../CHANGELOG.md) records each change. Treat generated blueprints as drafts
+for a person to review, and keep your own copies of anything you cannot recreate.

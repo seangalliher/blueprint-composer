@@ -1,0 +1,164 @@
+import { useState } from 'react'
+import { BookOpen, Plus } from 'lucide-react'
+import type { Blueprint } from '../domain/contracts'
+import type { ManagedProcess } from '../domain/process-catalog'
+import { getSeedBlueprints } from '../domain/seeds'
+import { originFor, libraryUrl as hub, type Origin } from '../domain/lineage'
+import { portableHash, encodeProcessPack } from '../domain/process-packs'
+import { ProcessDiagram } from './ProcessDiagram'
+import { CollectionPanel } from './CollectionPanel'
+import { collectionKey } from '../domain/collections'
+import { libraryPack, creditExport, invoiceStarter, customizePack } from '../domain/library-pack'
+import { decodeProcessPack, PACK_LIMITS, type ProcessPack } from '../domain/process-packs'
+import { downloadText, requestJson } from '../ui/workbench'
+
+export function Attribution({origin}:{origin:Origin}) {
+  if (origin.restricted) return <p>This import is restricted to local use in the library.</p>
+  const first = origin.credits.at(-1)
+  return <details className="pf-step">
+    <summary>Attribution &amp; history · {first?.author} · {origin.credits.length} {origin.credits.length===1?'source':'sources'}</summary>
+    <p>Credits supplied with the design, newest first. Contributor identities are unverified.</p>
+    {origin.credits.map((c,i)=><section key={i}>
+      <strong>{c.title} · v{c.version} · {c.author}</strong>
+      <p>{c.changes}</p><p>{c.license}</p>
+      {c.parent && <small>Parent pack · {c.parent}</small>}
+    </section>)}
+    {origin.hash && <small>Imported pack · {origin.hash}</small>}
+  </details>
+}
+type Preview = { content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
+export function BlueprintLibrary({blueprints,processes,sample,start,saved,origins}:{
+  origins?: Record<string,Origin>
+  blueprints:Blueprint[]; processes:ManagedProcess[]; sample:boolean; start:(id:string)=>void; saved:(process:ManagedProcess)=>void
+}) {
+  const [dirty,setDirty] = useState(false)
+  const [author,credit] = useState('')
+  const [changes,describe] = useState('')
+  const [defaults] = useState(getSeedBlueprints)
+  const personal = blueprints.filter(b=>sample || b.version>1 || !defaults.some(d=>d.id===b.id) || processes.some(p=>p.blueprintId===b.id))
+  const [community, browse] = useState(!sample && !personal.length)
+  const [preview, show] = useState<Preview>()
+  const [status,say] = useState('')
+  const [busy, lock] = useState(false)
+  const [query,search] = useState('')
+  const matches=(value:string)=>value.toLowerCase().includes(query.trim().toLowerCase())
+  const starter=community && matches('Vendor invoice exceptions collection Finance Source to pay Invoice Exception Workbench app') && defaults.find(b=>b.id==='invoice-exception-triage')
+  const list = (community ? defaults : personal).filter(b=>{
+    const c=origins?.[b.id]?.collection
+    return matches([b.name,b.domain,b.bpc?.bpcAreaTitle,c?.name,c?.assets.app.name,c?'app collection':''].join(' '))
+  })
+  async function review(source:Blueprint|File, sharing=false, complete=false) {
+    lock(true)
+    say('')
+    try {
+      if (source instanceof File && source.size>PACK_LIMITS.bytes) throw Error()
+      const make = async (b:Blueprint) => {
+        const seed=defaults.find(d=>d.id===b.id)
+        let origin=sharing ? origins?.[b.id] : undefined
+        if (sharing && !origin && seed) {
+          const base=await libraryPack(seed,true)
+          origin=originFor(base,await portableHash(encodeProcessPack(base)))
+        }
+        const related = processes.filter(p=>p.blueprintId===b.id)
+        const measure = sharing && related.length===1 ? related[0].outcome : undefined
+        return JSON.stringify(complete ? await invoiceStarter(b) : await libraryPack(b,!sharing,origin,measure),null,2)
+      }
+      const content = source instanceof File ? await source.text() : await make(source)
+      setDirty(false)
+      credit('')
+      describe('')
+      const pack = decodeProcessPack(content)
+      if (pack.blueprints.length!==1 || pack.processes.length!==1 || pack.sources.some(s=>s.classification!=='public') || Object.keys(pack.extensions).some(k=>k!==collectionKey)) throw Error()
+      show({content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
+    } catch { say('Use a single public Composer process pack under 2 MB. Check the design for private links, credentials and unsupported fields.') }
+    finally { lock(false) }
+  }
+  async function add(p:Preview, localOwner:string) {
+    if (sample || busy || !localOwner || p.sharing) return
+    lock(true)
+    say('')
+    try {
+      const result = await requestJson<{pack:ProcessPack}>('/api/packs/import',{ method:'POST',body:JSON.stringify({
+        content:p.content, localOwner, namespace:'bp-'+p.key, idempotencyKey:p.key, suppliedSanitized:true, workspaceId:'local',
+      }) })
+      saved(result.pack.processes[0].process)
+    } catch { say('Could not confirm import. Check My library before retrying. Use the same owner to retry this request.') }
+    finally { lock(false) }
+  }
+  if (preview) {
+    const b=preview.pack.blueprints[0]
+    const collection=preview.pack.extensions[collectionKey]
+    const apply=async (edits:Parameters<typeof customizePack>[1])=>{
+      lock(true)
+      try {
+        const pack=await customizePack(preview.pack,edits)
+        show({...preview,pack,key:crypto.randomUUID()})
+        setDirty(false)
+        describe('Customized '+pack.extensions[collectionKey]!.name+' collection')
+        say('Preview updated. Save a new copy or download the collection below.')
+      } catch { say('Check the collection fields for missing values, credentials or private links.') }
+      finally { lock(false) }
+    }
+    let current:ProcessPack|undefined
+    try { current=preview.sharing ? creditExport(preview.pack,author,changes) : preview.pack }
+    catch { current=undefined }
+    const output=current && !dirty ? JSON.stringify(current,null,2) : ''
+    return <article className="pf-form">
+      <button disabled={busy} onClick={()=>{show(undefined);say('')}}>← Back to library</button>
+      <h2>{b.name}</h2><p>{b.summary}</p>
+      <ProcessDiagram key={b.id} blueprint={b} collection={collection}/>
+      {collection && <CollectionPanel key={preview.key} collection={collection} apply={preview.sharing?apply:undefined} dirty={()=>{setDirty(true);say('Apply changes before saving or downloading.')}} busy={busy}/>}
+      {collection && <p role="status">{status}</p>}
+      <details><summary>All step descriptions</summary>{b.nodes.map(n=><details key={n.id}><summary>{n.label} · {n.kind}</summary><p>{n.description}</p><p>{n.instructions}</p></details>)}</details>
+      {preview.sharing && <>
+        <label>Public credit or alias<input maxLength={120} placeholder="Anonymous contributor" value={author} onChange={e=>credit(e.target.value)}/></label>
+        <label>What changed?<input maxLength={400} placeholder="Describe your edits or enter No other changes" value={changes} onChange={e=>describe(e.target.value)}/></label>
+      </>}
+      {current ? <Attribution origin={originFor(current,preview.sharing ? undefined : preview.hash)}/> : <p role="alert">Remove sensitive or invalid text from the credit and change note.</p>}
+      <label>Review the complete file<textarea readOnly rows={7} value={output}/></label>
+      {!collection && <p role="status">{status}</p>}
+      {collection && preview.sharing && <form className="pf-form" onSubmit={e=>{
+        e.preventDefault()
+        if(output && changes.trim()) void add({...preview,sharing:false,content:output},String(new FormData(e.currentTarget).get('owner')).trim())
+      }}>
+        <label>Local owner role<input name="owner" required maxLength={160} placeholder="Accounts payable lead"/></label>
+        <button disabled={busy||!output||!changes.trim()}>Save as new local collection</button>
+      </form>}
+      {preview.sharing ? <form className="pf-form" onSubmit={e=>{e.preventDefault();if(output && changes.trim()) downloadText('blueprint.json',output)}}>
+        <p>Evidence and workflow links are removed. Public credits and change notes travel with the file. Check names, metrics, descriptions and agent instructions for private information. Nothing uploads automatically.</p>
+        <label><input key={JSON.stringify([preview.key,author,changes])} type="checkbox" required/> I can share this design publicly and license my contribution under CC BY 4.0. Earlier terms still apply.</label>
+        <button disabled={busy || !output || !changes.trim()} className="pf-primary">{collection?'Download collection':'Download for sharing'}</button>
+        <a href={hub+'#contribute'} target="_blank" rel="noreferrer">How to contribute on GitHub ↗</a>
+      </form> : <form className="pf-form" onSubmit={e=>{e.preventDefault();void add(preview,String(new FormData(e.currentTarget).get('owner')).trim())}}>
+        <p>This creates an independent process and editable blueprint. No connections or workflows are activated.</p>
+        <label>Local owner role<input name="owner" required pattern=".*\S.*" maxLength={160} placeholder="Accounts payable lead"/></label>
+        <label><input type="checkbox" required/> I reviewed this draft and confirmed it is safe to import.</label>
+        <button disabled={busy} className="pf-primary">Add to my library</button>
+      </form>}
+    </article>
+  }
+  return <>
+    {!sample && <div className="pf-tools">
+      <button disabled={busy} aria-pressed={!community} onClick={()=>browse(false)}>My library</button>
+      <button disabled={busy} aria-pressed={community} onClick={()=>browse(true)}>Community</button>
+      <a href={hub} target="_blank" rel="noreferrer">Browse GitHub ↗</a>
+    </div>}
+    <article>
+      <h2>{community?'Starter designs included with Composer':'Start a process from an existing design'}</h2>
+      <div className="pf-tools"><input type="search" placeholder="Find a blueprint" aria-label="Find a blueprint" value={query} onChange={e=>search(e.target.value)}/>
+        {!sample && <label>Import blueprint.json <input disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/></label>}
+      </div>
+      {starter && <button className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>Complete collection · 7 designs including the Invoice Exception Workbench app</small></span>Preview</button>}
+      {community && <p>Preview a starter to make your own copy. For the invoice agent, skill and Cowork prompts, <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">open the invoice collection ↗</a>.</p>}
+      <p role="status">{status}</p>
+      {!starter && !list.length && <p>{query?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
+      {list.map(b=>{
+        const existing = processes.find(p=>p.blueprintId===b.id)
+        return <div key={b.id} className="pf-tools library-line">
+        <button disabled={busy} className="pf-row" onClick={()=>community?void review(b):existing?saved(existing):start(b.id)}><BookOpen/><span>{b.name}<small>{b.bpc?.bpcAreaTitle ?? b.domain} · v{b.version}{!community && origins?.[b.id]?.collection && ' · App · '+origins[b.id].collection!.assets.app.name}</small></span>{community?'Preview':existing?'Open':<Plus/>}</button>
+        {!community && existing && <button disabled={busy} onClick={()=>start(b.id)}>New process</button>}
+        {!community && !sample && <button disabled={busy || origins?.[b.id]?.restricted} title={origins?.[b.id]?.restricted?'Restricted import':undefined} aria-label={(origins?.[b.id]?.collection?'Customize & export ':'Share ')+b.name} onClick={()=>void review(b,true)}>{origins?.[b.id]?.collection?'Customize & export':'Share'}</button>}
+      </div>})}
+    </article>
+  </>
+}

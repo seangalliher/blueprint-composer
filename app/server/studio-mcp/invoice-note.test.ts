@@ -1,0 +1,81 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { REPO_ROOT } from '../paths.js'
+import { invoicePilot } from './invoice-pilot.js'
+import { compileInvoiceNote } from './invoice-note.js'
+import { compileStudioWorkflowDefinition, EMBEDDED_AGENT_NODE_BINDING } from './workflow-compiler.js'
+
+const { plan } = invoicePilot(readFileSync(join(REPO_ROOT, 'samples/process-documents/source-to-pay/invoice-exception-triage.md'), 'utf8'))
+const base = compileStudioWorkflowDefinition(plan, EMBEDDED_AGENT_NODE_BINDING)
+const bindings = ['shared_dynamicsax', 'shared_teams'].map(connectorId => ({
+  connectorId, connectionId: 'fixture', connectionReferenceLogicalName: 'fixture', status: 'Connected', isOwner: true,
+}))
+const target = { dataset: 'demo.operations.dynamics.com', invoice: 'DEMO-1', company: 'DEMO', order: 'PO-2', reviewer: 'reviewer@example.org' }
+
+it('requires a named human, fresh evidence and a single non-retrying note write', () => {
+  const { actions } = compileInvoiceNote(base, bindings, target).definition
+  expect(JSON.stringify(actions).match(/"operationId":"PostItem"/g)).toHaveLength(1)
+  expect(actions.Create_note).toMatchObject({
+    runAfter: { Fresh_Check_exception: ['Succeeded'] },
+    inputs: { retryPolicy: { type: 'none' }, parameters: { table: 'VendorInvoiceDocumentAttachments', 'item/Restriction': 'Internal', 'item/Notes': "@outputs('Note')" } },
+  })
+  expect(actions.Fresh_Invoice).toMatchObject({ runAfter: { Check_approval: ['Succeeded'] } })
+  expect(JSON.stringify(actions.Check_approval)).toContain(target.reviewer)
+  expect(JSON.stringify(actions.Check_approval)).toContain("['decision'],'approve'")
+  expect(JSON.stringify(actions.Approval)).toContain("outputs('Note')")
+  const guard = JSON.stringify(actions.Fresh_Check_exception)
+  for (const row of ['Invoice', 'Status', 'Order']) {
+    for (const prefix of ['', 'Fresh_']) {
+      expect(guard).toContain(`removeProperty(first(body('${prefix}${row}')?['value']),'ItemInternalId')`)
+    }
+  }
+  expect(guard).not.toContain(",'@odata.etag'")
+  expect(actions.Verify).toMatchObject({ runAfter: { Create_note: ['Succeeded'] } })
+  expect(JSON.stringify(actions.Create_note)).not.toContain('Review')
+})
+
+it('rejects ambiguous bindings and query text in operator input', () => {
+  expect(() => compileInvoiceNote(base, [...bindings, bindings[0]!], target)).toThrow()
+  expect(() => compileInvoiceNote(base, bindings, { ...target, invoice: "x' or true" })).toThrow()
+})
+it('isolates a check-only request from both approval and writing, including when the marker is absent', () => {
+  const { actions } = compileInvoiceNote(base, bindings, target, true).definition
+  expect(JSON.stringify(actions.Check_request)).toContain('CHECK/DEMO-1')
+  for (const key of ['Existing', 'Fresh_Existing', 'Verify']) {
+    expect(actions[key]).toMatchObject({ inputs: { parameters: { $select: 'HeaderReference,Name,Notes,TypeId,Restriction' } } })
+  }
+  expect(actions.Check_duplicate).toMatchObject({
+    runAfter: { Existing: ['Succeeded'] },
+    actions: { Already_recorded: { type: 'Terminate', inputs: { runStatus: 'Succeeded' } } },
+  })
+  expect(actions.Live_request).toMatchObject({
+    runAfter: { Check_duplicate: ['Succeeded'] },
+    expression: { and: [{ equals: ["@equals(triggerBody()?['caseDetails'],'DEMO-1')", true] }] },
+    else: { actions: { Live_request_stop: { type: 'Terminate', inputs: { runStatus: 'Cancelled' } } } },
+  })
+  expect(actions.Check_exception).toMatchObject({ runAfter: { Live_request: ['Succeeded'] } })
+  expect(actions.Review).toMatchObject({ runAfter: { Check_exception: ['Succeeded'] } })
+  expect(actions.Check_approval).toMatchObject({ else: { actions: { Check_approval_stop: { type: 'Terminate' } } } })
+})
+
+it.each([
+  ['approve', 'Reviewer@example.org', true],
+  ['reject', 'reviewer@example.org', false],
+  ['approve', 'other@example.org', false],
+  ['', '', false],
+])('evaluates the compiled Teams decision for %s from %s', (decision, responder, allow) => {
+  const { actions } = compileInvoiceNote(base, bindings, target, true).definition
+  const gate = actions.Check_approval as { expression: { and: { equals: [string, boolean] }[] } }
+  const values = new Map([
+    ["body('Approval')?['data']?['decision']", decision],
+    ["toLower(coalesce(body('Approval')?['responder']?['userPrincipalName'],''))", responder.toLowerCase()],
+  ])
+  const conditions = gate.expression.and.map(({ equals: [expr, expected] }) => {
+    const match = /^@equals\((.*),'([^']+)'\)$/.exec(expr)!
+    expect(values.has(match[1]!)).toBe(true)
+    return (values.get(match[1]!) === match[2]) === expected
+  })
+  expect(conditions).toHaveLength(2)
+  expect(conditions.every(Boolean)).toBe(allow)
+})

@@ -1,0 +1,133 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 4068 >>
+stream
+BT /F2 16 Tf 56.00 724.00 Td (SL-GATE-005 Non-Standard Quote Margin and Discount) Tj ET
+BT /F2 16 Tf 56.00 701.60 Td (Approval) Tj ET
+BT /F1 10.5 Tf 56.00 676.20 Td (Document SL-GATE-005 | Owner Deal Desk Manager | Version 3.1 | Effective 2026-01-30) Tj ET
+BT /F2 13 Tf 56.00 645.20 Td (Purpose) Tj ET
+BT /F1 10.5 Tf 56.00 624.00 Td (Check the margin of a discounted sales quotation against item cost, freight and the) Tj ET
+BT /F1 10.5 Tf 56.00 610.00 Td (discount bands before the deal desk approves it.) Tj ET
+BT /F2 13 Tf 56.00 579.00 Td (Scope) Tj ET
+BT /F1 10.5 Tf 56.00 557.80 Td (Applies to quotations in Dynamics 365 Supply Chain Management that carry a discount above) Tj ET
+BT /F1 10.5 Tf 56.00 543.80 Td (15 percent or terms outside the price list.) Tj ET
+BT /F2 13 Tf 56.00 512.80 Td (Roles) Tj ET
+BT /F2 9.5 Tf 56.00 491.60 Td (Role) Tj ET
+BT /F2 9.5 Tf 306.00 491.60 Td (Responsibility) Tj ET
+BT /F1 9.5 Tf 56.00 474.60 Td (Sales Representative) Tj ET
+BT /F1 9.5 Tf 306.00 474.60 Td (Submits the quote and talks to the customer.) Tj ET
+BT /F1 9.5 Tf 56.00 457.60 Td (Deal Desk Analyst) Tj ET
+BT /F1 9.5 Tf 306.00 457.60 Td (Checks cost, margin and the discount tier.) Tj ET
+BT /F1 9.5 Tf 56.00 440.60 Td (Finance Business Partner) Tj ET
+BT /F1 9.5 Tf 306.00 440.60 Td (Confirms the margin and the payment terms.) Tj ET
+BT /F1 9.5 Tf 56.00 423.60 Td (Deal Desk Manager) Tj ET
+BT /F1 9.5 Tf 306.00 423.60 Td (Approves the quote.) Tj ET
+BT /F2 13 Tf 56.00 390.60 Td (Procedure) Tj ET
+BT /F2 9.5 Tf 56.00 369.40 Td (#) Tj ET
+BT /F2 9.5 Tf 67.40 369.40 Td (Role) Tj ET
+BT /F2 9.5 Tf 230.27 369.40 Td (Action) Tj ET
+BT /F2 9.5 Tf 393.13 369.40 Td (System) Tj ET
+BT /F1 9.5 Tf 56.00 352.40 Td (1) Tj ET
+BT /F1 9.5 Tf 67.40 352.40 Td (Sales Representative) Tj ET
+BT /F1 9.5 Tf 230.27 352.40 Td (Submits the non-standard quote) Tj ET
+BT /F1 9.5 Tf 230.27 339.40 Td (with the customer, the discount) Tj ET
+BT /F1 9.5 Tf 230.27 326.40 Td (and the requested terms.) Tj ET
+BT /F1 9.5 Tf 393.13 352.40 Td () Tj ET
+BT /F1 9.5 Tf 56.00 309.40 Td (2) Tj ET
+BT /F1 9.5 Tf 67.40 309.40 Td (Deal Desk Analyst) Tj ET
+BT /F1 9.5 Tf 230.27 309.40 Td (Reads the item costs, the trade) Tj ET
+BT /F1 9.5 Tf 230.27 296.40 Td (agreements and the payment) Tj ET
+BT /F1 9.5 Tf 230.27 283.40 Td (terms of the quote.) Tj ET
+BT /F1 9.5 Tf 393.13 309.40 Td (Dynamics 365 Supply Chain) Tj ET
+BT /F1 9.5 Tf 393.13 296.40 Td (Management) Tj ET
+BT /F1 9.5 Tf 56.00 266.40 Td (3) Tj ET
+BT /F1 9.5 Tf 67.40 266.40 Td (Deal Desk Analyst) Tj ET
+BT /F1 9.5 Tf 230.27 266.40 Td (Computes the landed margin with) Tj ET
+BT /F1 9.5 Tf 230.27 253.40 Td (freight and finds the approval) Tj ET
+BT /F1 9.5 Tf 230.27 240.40 Td (tier for the discount.) Tj ET
+BT /F1 9.5 Tf 393.13 266.40 Td () Tj ET
+BT /F1 9.5 Tf 56.00 223.40 Td (4) Tj ET
+BT /F1 9.5 Tf 67.40 223.40 Td (Deal Desk Analyst) Tj ET
+BT /F1 9.5 Tf 230.27 223.40 Td (Decision: Confirm whether the) Tj ET
+BT /F1 9.5 Tf 230.27 210.40 Td (pricing inputs are complete.) Tj ET
+BT /F1 9.5 Tf 393.13 223.40 Td () Tj ET
+BT /F1 9.5 Tf 56.00 193.40 Td (5) Tj ET
+BT /F1 9.5 Tf 67.40 193.40 Td (Deal Desk Analyst) Tj ET
+BT /F1 9.5 Tf 230.27 193.40 Td (Prepares the deal desk margin) Tj ET
+BT /F1 9.5 Tf 230.27 180.40 Td (brief with the margin, the) Tj ET
+BT /F1 9.5 Tf 230.27 167.40 Td (discount tier and the risks.) Tj ET
+BT /F1 9.5 Tf 393.13 193.40 Td () Tj ET
+BT /F1 9.5 Tf 56.00 150.40 Td (6) Tj ET
+BT /F1 9.5 Tf 67.40 150.40 Td (Deal Desk Manager) Tj ET
+BT /F1 9.5 Tf 230.27 150.40 Td (Approves the quote together) Tj ET
+BT /F1 9.5 Tf 230.27 137.40 Td (with the Finance Business) Tj ET
+BT /F1 9.5 Tf 230.27 124.40 Td (Partner.) Tj ET
+BT /F1 9.5 Tf 393.13 150.40 Td () Tj ET
+BT /F1 9.5 Tf 56.00 107.40 Td (7) Tj ET
+BT /F1 9.5 Tf 67.40 107.40 Td (Sales Representative) Tj ET
+BT /F1 9.5 Tf 230.27 107.40 Td (Prepares the quote approval) Tj ET
+BT /F1 9.5 Tf 230.27 94.40 Td (update draft.) Tj ET
+BT /F1 9.5 Tf 393.13 107.40 Td (Dynamics 365 Supply Chain) Tj ET
+BT /F1 9.5 Tf 393.13 94.40 Td (Management) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 1076 >>
+stream
+BT /F1 9.5 Tf 56.00 728.00 Td (8) Tj ET
+BT /F1 9.5 Tf 67.40 728.00 Td (Sales Representative) Tj ET
+BT /F1 9.5 Tf 230.27 728.00 Td (Returns the quote for repricing) Tj ET
+BT /F1 9.5 Tf 230.27 715.00 Td (when the margin is below the) Tj ET
+BT /F1 9.5 Tf 230.27 702.00 Td (floor.) Tj ET
+BT /F1 9.5 Tf 393.13 728.00 Td () Tj ET
+BT /F2 13 Tf 56.00 669.00 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 647.80 Td (Quotes with a margin below the floor need the Finance Business Partner. The Sales) Tj ET
+BT /F1 10.5 Tf 56.00 633.80 Td (Representative cannot approve their own quote.) Tj ET
+BT /F2 13 Tf 56.00 602.80 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 581.60 Td (Government contracts follow SL-GATE-009 and have fixed discount bands.) Tj ET
+BT /F2 13 Tf 56.00 550.60 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 529.40 Td (Keep the quote, the margin brief and the approval.) Tj ET
+BT /F2 13 Tf 56.00 498.40 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 477.20 Td (SL-GATE-009 Government Contracts. SL-POL-003 Discount Authority.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000004535 00000 n 
+0000004681 00000 n 
+0000005809 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+5955
+%%EOF

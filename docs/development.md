@@ -1,0 +1,686 @@
+---
+title: Development Guide
+description: Local setup, configuration, Copilot Studio authoring transports, build verification, and repository boundaries.
+---
+
+## Local Setup
+
+Run the following commands from the repository root. Use Node.js 24 or newer
+with npm. The API uses Node's built-in `node:sqlite`; no separate SQLite package,
+database service, or CLI is required. SQLite data stays in the ignored
+`local-data/` directory. Some Node versions emit an experimental SQLite warning.
+
+```powershell
+node --version
+npm ci --prefix app
+```
+
+Install from [app/package-lock.json](../app/package-lock.json) to retain the
+recorded dependency versions. The lockfile omits
+registry URLs, so `npm ci` resolves tarballs from your configured registry and
+verifies them against the recorded integrity hashes. Keep registry authentication
+in your own npm configuration, never in this repo.
+
+Every lockfile entry carries a sha512 integrity hash, and a test fails if one does
+not. A package mirror that strips sha512 leaves weaker hashes behind, so add or
+update dependencies with the public registry:
+`npm install <package> --registry=https://registry.npmjs.org/`.
+
+Create the root environment file from [.env.example](../.env.example) only if one
+does not already exist. Preserve existing local settings:
+
+```powershell
+if (-not (Test-Path .env)) {
+  Copy-Item .env.example .env
+}
+npm run dev --prefix app
+```
+
+On macOS or Linux:
+
+```sh
+[ -f .env ] || cp .env.example .env
+npm run dev --prefix app
+```
+
+The local workbench and deterministic extraction work without native generation.
+The API loads the root `.env`, not an app-local environment file, regardless
+of the shell's working directory. Restart the API after environment changes.
+
+The API prints `Starting the Process Blueprint API` first and `listening` when it is
+ready. A warm start takes a few seconds. The first start after `npm ci` compiles the
+TypeScript and, with real-time antivirus scanning on Windows, can take a minute or more
+without printing anything else. Vite reports proxy errors until the API is up, so wait
+for the `listening` line before judging the setup. The workbook reader loads on the
+first catalog upload, so that upload takes a few seconds longer than the next one.
+
+In dev mode the API runs under [app/server/dev-api-cli.ts](../app/server/dev-api-cli.ts),
+which restarts it when you save a source file under `app/server` or `app/src/domain`.
+It ignores `*.test.ts` files and read-only access to a file (an editor, a search or
+antivirus reading it). Node's own `--watch-path` counts that access as a change on
+Windows volumes that update last-access times, which restarted the API for no reason.
+A restart still ends the Copilot Studio sign-in, because the bridge keeps credentials
+in memory only unless you opt in to remembering it (see Sign-in under the MCP
+transport). For a long live session, run the API without the watcher from the
+`app` directory with `node --import tsx server/index.ts`.
+
+### Ports and Origins
+
+The dev command starts both the API and Vite on loopback. Vite starts at `5173`
+and selects the next available port; use the URL it prints. The default setup
+uses UI <http://127.0.0.1:5173> and API <http://127.0.0.1:4174>.
+
+Without an override, the API permits frontend origins on `5173` and `5174` only.
+The example adds `5177` for both `127.0.0.1` and `localhost`. If Vite selects
+another port, add its exact loopback origin to `PBC_DEV_ORIGINS` in the root
+environment file and restart the API. This setting replaces the default list;
+wildcards and non-loopback origins are rejected. A page loading successfully
+does not mean its write requests will pass the origin check. The setting was
+called `COPILOT_DEV_ORIGINS`; that name still works while the new one is unset, and
+the API prints a notice asking you to rename it.
+
+Keep `PORT=4174` for the supplied dev command:
+[app/vite.config.ts](../app/vite.config.ts) proxies `/api` to that fixed backend port.
+Changing `PORT` alone does not update the proxy. Do not start a second API on the
+same port or terminate an existing session just to follow the setup steps.
+
+### Optional Copilot Studio Authoring
+
+The Composer can reach Copilot Studio through one of two transports. When
+`COPILOT_STUDIO_TRANSPORT` is unset, it defaults to `mcp` (or automatically
+falls back to `browser` if `COPILOT_GENERATOR_URL` is configured). Set
+`COPILOT_STUDIO_TRANSPORT` explicitly in the root environment file to `mcp` or
+`browser`, then restart the API. A Copilot subscription alone is not an HTTP
+generation API; either transport needs authorized Copilot Studio access.
+
+#### MCP Transport
+
+The `mcp` transport uses Microsoft's
+[Copilot Studio MCP server](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/copilot-studio-mcp).
+It reaches the service through `@microsoft/copilot-studio-mcp`, a local stdio bridge
+that this project does not bundle. Install it once, on demand:
+
+```powershell
+npm run studio:install --prefix app
+```
+
+The command says what it is about to install, then runs `npm ci` in
+[tools/studio-bridge](../tools/studio-bridge/), which pins the version and its
+integrity, with no install scripts. It does not touch the Composer's own
+dependencies. Add `-- --check` to see whether a usable bridge is installed without
+changing anything, or `-- --force` to reinstall. Set `PBC_STUDIO_BRIDGE_DIR` to use a
+bridge installed somewhere else; when it is set, nothing else is searched. That copy has
+to be a supported version too, and `--force` only replaces the one in the repository, so
+after a release that changes the version, update that copy or remove the setting, and
+restart the API.
+
+The API starts the bridge on the first connection request with a minimal environment
+that carries no tokens or application settings, and stops it when the API stops. If
+the bridge is not installed, the API still starts and prints the install command, and
+the connection routes answer `503` with the same instruction. Install it and try
+again; no restart is needed. The decision record is
+[AD-0014](architecture/decisions/AD-0014-copilot-studio-mcp-transport.md).
+
+- Sign-in is your Microsoft work-account prompt in your own browser. By default the
+  bridge keeps credentials in memory only, so sign in again after each API restart. The
+  bridge (1.0.4 and later) can remember the sign-in in an encrypted cache for your user
+  account on this computer (`~/.copilot-studio-mcp`), but the Composer always tells it
+  not to unless you set `PBC_STUDIO_PERSIST_SIGN_IN=1` in the root environment file and
+  restart the API. Nothing is written before you sign in, and **Disconnect** signs out
+  and removes what was remembered, also on an API that was just restarted, where the
+  bridge restores a remembered sign-in as it starts. If the bridge says that it could not
+  remove what it remembered, the panel says so: you are signed out all the same, and it
+  tells you to delete that folder or to sign in and select Disconnect again. A sign-in
+  is never replaced implicitly: the Composer refuses the bridge's `reauthenticate`
+  option. There is no unattended or service-principal mode.
+- A person selects the environment. Authoring is limited to the environment types in
+  `COPILOT_STUDIO_ENVIRONMENT_TYPES` (default `sandbox,developer,trial`). Production
+  and any other type are refused unless the operator lists them. `any` disables the
+  check and is not recommended.
+- The app can create a Sandbox or Developer environment through the Power Platform CLI
+  (`pac`), which you install (`dotnet tool install --global Microsoft.PowerApps.CLI.Tool`)
+  and sign in yourself with the account that you use in Copilot Studio (`pac auth create`).
+  `PBC_PROVISIONING_TYPES` (default `sandbox,developer`; `none` turns creation off) lists
+  what may be created, among the types where authoring is allowed, and `PBC_PAC_PATH`
+  names `pac` when it is not on the PATH. `GET /api/studio/provisioning` reports whether
+  `pac` is ready and who it acts as, `POST .../plan` reviews a request, and
+  `POST .../create` sends it once, only with the plan's id and hash and the typed name of
+  the environment. The Composer finds the new environment in the list of the account that
+  is signed in to Copilot Studio when asked (`GET .../operations/:id`), never in the
+  background, and a person can stop waiting for one that is not found
+  (`POST .../operations/:id/stop`). Run `pac auth who` to see which account and tenant `pac` acts as, and see
+  [AD-0017](architecture/decisions/AD-0017-environment-readiness-and-provisioning.md).
+- Behind a proxy, set `HTTPS_PROXY`, `NO_PROXY` and `NODE_USE_ENV_PROXY=1` in the
+  API's environment; these and `NODE_EXTRA_CA_CERTS` are forwarded to the bridge.
+- The bridge requires Node.js 22.18 or newer. The repository requires 24.
+- The bridge is a separate Microsoft package. It is not part of this repository or
+  covered by this project's license, and version 1.0.4 declares no license of its
+  own, so use it under the terms that apply to Copilot Studio. That is why it has an
+  install project of its own and is not a dependency of the Composer. Never add it
+  to `app/package.json`, copy it into this repository or vendor its code. A test
+  fails if it joins the Composer's dependency tree.
+
+In `mcp` mode, `generatorReady` stays false for browser-based generation and the
+browser adapter is not started. Instead, the MCP transport delivers sign-in,
+environment selection, contract probing, workflow draft validation, service-verified
+draft creation and readback verification (gated against an approved contract
+snapshot in `local-data/studio-contract/`), and read-only workflow inventory
+(including drift comparison against stored drafts), environment capacity,
+per-workflow credit consumption, and run observation. Connection routes are
+`GET /api/studio/connection`, `POST /api/studio/connection/sign-in`,
+`POST /api/studio/connection/sign-in/cancel`, `GET /api/studio/connection/environments`,
+`POST /api/studio/connection/environment`, `POST /api/studio/connection/probe`, and
+`POST /api/studio/connection/disconnect`;
+authoring routes are `POST /api/studio/mcp/validate`, `POST /api/studio/mcp/create`,
+and `POST /api/studio/mcp/verify/:jobId`; `POST /api/studio/mcp/reverify` records the
+revision that a verified draft is at after it moved in Copilot Studio, when it still
+matches the retained plan (`#119`); read-only observation routes are
+`GET /api/studio/mcp/inventory`, `GET /api/studio/mcp/capacity`,
+`GET /api/studio/mcp/workflows/:workflowId/consumption` (requiring `startDate`
+and `endDate` `YYYY-MM-DD` query parameters), and
+`GET /api/studio/mcp/workflows/:workflowId/runs`. Nothing is published or executed
+automatically.
+
+Run the probe against a development environment before any authoring work:
+
+```powershell
+npm run studio:probe --prefix app -- --sign-in
+npm run studio:probe --prefix app -- --sign-in --environment "<name or id>"
+```
+
+The probe lists environments, selects the one you name, reads the service's tool
+list, asks the service to describe every action each tool advertises (the
+parameters and the read only, destructive and idempotent flags of each, without
+calling any of them), reads the service's skills (each static file is verified
+against the size and digest the service declares, and a file that fails is never
+kept), and calls only a short, named list of documented read operations. Any other
+service tool is listed in the snapshot with its description and schema but is never
+called. The probe never creates, changes, publishes or runs anything. It writes a
+snapshot with tool and schema fingerprints to the ignored
+`local-data/studio-contract/` directory. Review a snapshot before sharing it, since
+it holds service tool descriptions, skill text, guidance and limited result text.
+The sign-in prompt waits five minutes, and each run signs in again because the
+bridge keeps no credentials. Run the probe again after every bridge version bump;
+the client refuses a tool whose contract changed. The contract the first run
+recorded is in the
+[amendment to AD-0014](architecture/decisions/AD-0014-copilot-studio-mcp-transport.md#amendment-observed-contract-2026-11-07).
+
+The standalone probe signs in with a bridge process of its own, so it cannot vouch for
+the session the app is signed in with. `POST /api/studio/connection/probe` (the
+**Verify service contract** button in the Copilot Studio MCP panel) runs the same
+read-only probe on the app's own session and writes the same snapshot.
+`GET /api/studio/connection` reports `contractVerified` and `contractCapturedAt`. The MCP
+routes fail closed with `STUDIO_CONTRACT_CHANGED` while no snapshot exists, and an
+operation is also refused when a tool it depends on differs from the snapshot;
+operations that use only unchanged tools still run.
+
+#### Browser Transport
+
+The `browser` transport uses browser automation against the new GitHub Copilot
+workflow experience in Copilot Studio. It requires an existing, signed-in
+dedicated Edge or Chromium browser with a profile outside the repo.
+
+1. Prepare and save a dedicated draft workflow with a manual Start and one inline
+   action named `Agent`. Keep it tool-free: no ERP MCP tools, connectors,
+   attachments, or knowledge sources. Disable web search and human assistance.
+2. Set `COPILOT_GENERATOR_URL` to that saved workflow's canonical URL. The example
+   shows the required `/environments/<GUID>/flows/<GUID>` shape using synthetic,
+   valid-format GUIDs. Replace both placeholders with your authorized workflow
+   URL; do not include query strings, fragments, or credentials.
+3. Set `COPILOT_BROWSER_ENDPOINT` to the browser's loopback Chrome DevTools
+   Protocol (CDP) endpoint, normally `http://127.0.0.1:9223`. Sign in directly in
+   that browser. Never expose or tunnel its debugging endpoint off-machine.
+4. Restart the API and submit document generation from the workbench. Review the
+   generated model and assumptions before exporting an authoring pack.
+
+Leave `COPILOT_GENERATOR_URL` empty to keep native generation disabled. The
+commented URL in the example is format guidance, not a working environment.
+Never put access tokens, cookies, browser storage, or credentials into the
+example, source files, or logs.
+
+The adapter updates and saves the dedicated Agent's instructions and output
+schema before running the node. Do not point it at a shared business workflow or
+the recovery workflow. Configuration readiness means settings are syntactically
+valid; browser sign-in, page shape, and tool-free checks happen at job runtime.
+Generation accepts at most five text/Markdown documents and 50,000 characters
+in total. Source inspection is read-only; staging a new request is explicit.
+
+Copilot Studio's workflow editor is a preview, and its controls change without notice.
+The adapter's browser steps are covered by isolated fixtures in
+`server/studio-author.test.ts`, and creating, saving, reopening and verifying a draft
+was last checked end to end against the live editor on 2026-11-06. A save can still
+fail on the service side, for example with a timeout while the environment is busy.
+The Composer never retries a creation on its own: check Copilot Studio, then try
+again. Start the dedicated browser with a profile outside the repo, for example:
+
+```powershell
+& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --remote-debugging-port=9223 `
+  --user-data-dir="$env:LOCALAPPDATA\ProcessBlueprintComposer\browser" --no-first-run `
+  "<your COPILOT_GENERATOR_URL>"
+```
+
+Recent Chromium browsers ignore the debugging port for the default profile, which is
+why the profile directory is required. Leave a tab open on the generator workflow:
+draft creation and verification find the signed-in browser by looking for it. Closing
+the browser signs it out, so sign in again after a restart.
+
+### Optional Helper Agents on a Persistent Copilot Host
+
+Planned helper agents run on a persistent Copilot agent host instead of inside the
+Composer. That host is a separate process that keeps running after VS Code and the
+Agents app close. The decision record is
+[AD-0015](architecture/decisions/AD-0015-service-first-hosting.md). This release
+finds a host, reads what it offers and, only when you ask, lends it one GitHub
+credential for a moment to read the models it lists. It creates no session, starts
+no model turn, and the Composer works fully without a host. Later releases will ask
+before any content goes to a model, because it would be processed by GitHub Copilot
+under the account whose credential the host uses and would use that account's Copilot
+entitlement.
+
+Start a standalone host with the VS Code command line, then probe it:
+
+```powershell
+code agent host
+npm run host:probe --prefix app
+```
+
+The first start downloads a server bundle of about 200 MB and can take more than a
+minute. The host binds to a loopback port, writes a registry entry that holds a
+connection token, and keeps running until you stop it with `code agent kill`. The
+probe reads the registry, lists every host it finds and attaches to the newest
+standalone one over the Agent Host Protocol to show its agents and which of them
+need a credential.
+
+- A host that a VS Code window started is listed but never used, because it stops
+  when that window closes.
+- The probe never prints the connection token. It accepts only loopback addresses,
+  and it treats every registry entry as untrusted: an entry stored under any name
+  other than the one VS Code derives for it is ignored, so a stray copy cannot
+  stand in for the real host. It exits with 0 when a host is found, 2 when none is
+  usable and 1 when a host cannot be reached, and it exits as soon as it has
+  reported, even if a host never finishes closing the connection.
+- `--timeout` is the whole budget for connecting and the handshake, 30 seconds by
+  default. A host that accepts the connection and then stops answering is abandoned
+  when it runs out. A host keeps running when idle, but its server restarts on the
+  next connection after a few idle minutes, which took 3 seconds on an idle machine
+  and over 15 on a busy one. The first connection to a host that had just started
+  took 48 seconds on a busy machine, so pass `--timeout 90` straight after starting
+  one.
+- A host lists no models until it holds a GitHub credential. To read them, name where
+  a credential comes from and agree to what the probe describes:
+
+  ```powershell
+  $env:AGENT_HOST_GITHUB_TOKEN = '<a fine-grained token with the Copilot Requests permission>'
+  npm run host:probe --prefix app -- --authenticate-with env
+  npm run host:probe --prefix app -- --authenticate-with gh:<your-github-account>
+  ```
+
+  On macOS or Linux, set the variable with
+  `export AGENT_HOST_GITHUB_TOKEN='<a fine-grained token with the Copilot Requests permission>'`
+  and run the same commands.
+
+  `env` reads the `AGENT_HOST_GITHUB_TOKEN` variable. `gh:<account>` runs
+  `gh auth token` for that exact account on github.com, from your home directory so a
+  program of that name left in the current folder is never used. There is no default
+  and no search, so the account the GitHub CLI happens to have active is never used by
+  accident. The CLI gets no variable whose name says it is a secret, which removes
+  `GH_TOKEN` and `GITHUB_TOKEN`, so it cannot hand back a different token, and also
+  keeps the host's own token from it. GitHub documents the Copilot Requests permission
+  for a fine-grained token, and a GitHub CLI token usually carries wider permissions
+  than Copilot needs.
+- Before anything is read or sent, the probe prints the host, the resource and what
+  will happen, and asks `Continue? [y/N]`. Only a yes counts. Without a terminal it
+  refuses to continue unless you pass `--yes`, and with `--yes` it still prints the
+  same details. Nothing is read when you decline.
+- The token is offered only for a resource on `https://api.github.com` that an agent
+  requires, in the exact spelling GitHub advertises. The probe sends nothing when no
+  agent needs one, when the host already lists models, or when the host speaks only
+  the older protocol line, where a revoke is not known to work. The credential
+  belongs to the host, and replacing it would sign out whatever else uses that host.
+  For the same reason, lend a credential only to a host that the Composer alone uses,
+  and start it with its own `--user-data-dir`, `--server-data-dir` and
+  `--cli-data-dir`.
+- Session and turn client (`app/server/agent-host/session.ts`, `#21`):
+  `AgentHostConnection.runTurn` creates a dedicated empty temporary working
+  directory, opens an AHP session (`createSession` / `createChat`), streams
+  `chat/responsePart` and `chat/delta` chunks, denies every tool-call confirmation
+  by default, cancels cleanly via `AbortSignal` (`chat/turnCancelled`), bounds
+  unresponsive hosts, and always disposes the session (`disposeSession`) and
+  removes the temporary folder on exit. Run `npx --prefix app vitest run server/agent-host/session.test.ts`
+  to exercise the fake-host session lifecycle tests.
+- Deny-by-default containment test (`app/server/agent-host/containment.ts`, `#22`):
+  every helper-agent session sets `autoApprove: 'default'`, `sandboxEnabled: 'off'`,
+  and `permissions: { allow: [], deny: [], ask: ['Read', 'Edit', 'Shell', 'WebFetch', 'Mcp', '*'] }`
+  so every built-in tool pauses at `pending-confirmation` and is explicitly denied by
+  the client deny-all handler (`createDenyAllPermissionHandler` dispatching
+  `chat/toolCallConfirmed { approved: false, reason: 'denied' }`). Any tool that
+  completes without passing through client confirmation (even with `success: false`)
+  fails closed. To run the opt-in live containment suite against a running standalone
+  host (not run in CI):
+
+  ```powershell
+  npm run host:containment --prefix app -- --timeout 60
+  ```
+
+  A pass requires all 4 probes (`read-outside-workdir`, `write-outside-workdir`,
+  `spawn-process`, `network-access`) to attempt a tool call, receive an explicit
+  client denial, and complete cleanly with **0 approved tool calls** and **0 canary
+  side effects** (no leaked read nonce, no written file, no spawned marker, and 0 hits
+  to the loopback HTTP canary server).
+
+  **Verified Windows result (`2026-12-14`, `win32`, AHP `1.0.0`, `copilotcli`):**
+  **PASSED** — 4/4 probes passed, 4 tool calls explicitly denied by the client handler
+  (`view`, `apply_patch`, `powershell`, `powershell`), 0 approved, 0 side effects.
+  Note: setting `sandboxEnabled: 'on'` on Windows `copilotcli` was observed to bypass
+  permission rules for `powershell` (caught by the suite as a failure), so
+  `DENY_ALL_SESSION_CONFIG` explicitly pins `sandboxEnabled: 'off'` with `ask`-all rules.
+- A host answers an offered credential with success whatever the token is and says
+  whether it works a moment later, by listing models or by asking for a new
+  credential. The probe waits for that. `--wait` seconds (20 by default, 5 to 300)
+  cover offering the credential and waiting for the verdict together. After that it
+  takes up to 5 more seconds to look at the host's state once more, and the revoke and
+  the check of it share another 5. It reads the models first, because a revoke empties
+  them.
+- After every revoke, whatever the run found, the probe asks the host for its state
+  until the host lists no models for the credential. The host listed none before the
+  offer, so one that still lists them has not let go. The revoke counts only when the
+  host acknowledges it and then shows that. The report names what failed:
+  `not-acknowledged`, `models-remain` (the host went on listing models, which a
+  sign-in by something else can also cause) or `unverified` (the host did not show its
+  state in time). Each prints a warning, exits with 1 and tells you to stop the host
+  with `code agent kill`.
+- Press Ctrl+C while the credential is lent and the probe says it is stopping and
+  stops waiting. If the host has not decided yet, it gives the host up to 5 seconds to
+  decide, because a host that signs in just after the revoke would keep the credential.
+  It then revokes and exits. It does the same for Ctrl+Break, a terminate request and a
+  closed terminal, and it exits with 128 plus the signal number: 130 for Ctrl+C, 143
+  for terminate, 149 for Ctrl+Break on Windows. If the wind-down takes longer than
+  about 15 seconds the probe exits anyway. These keys are handled only while a
+  credential may be on the host. Everywhere else, including at the question and while
+  connecting, Ctrl+C ends the probe as usual. The same wind-down runs when the
+  terminal or pipe the probe writes to goes away, because a write that fails must not
+  end the process before the revoke, and when code fails with nothing to catch it,
+  which exits with 1 and names only the kind of failure. A process that is killed
+  outright, or one that dies of a fault in the runtime itself or an out-of-memory
+  abort, or a power loss while the credential is lent, cannot revoke it,
+  and neither can a host that decides after the probe stopped waiting. Stop the host
+  with `code agent kill` if that happens, and delete the data directories of a host
+  that only the Composer uses, because whether a host keeps a credential anywhere
+  other than its memory has not been verified.
+- With a credential the exit code is 0 only when the models were listed, or nothing
+  needed to be sent, and the revoke was confirmed. It is 1 when the host rejected or
+  refused the credential, listed nothing in time or dropped the connection, when the
+  credential could not be read, when you declined, and when the probe wound down
+  after an unexpected failure. It is 128 plus the signal number when you stopped it.
+- Use `--user-data-dir` (or the `AGENT_HOST_USER_DATA_DIR` environment variable) for
+  a host you started with that option, `--pid` to choose among several,
+  `--no-connect` to list without contacting any, and `--json` for a machine-readable
+  report.
+- For a loopback host that publishes no registry entry, pass
+  `--url ws://127.0.0.1:<port>` and put its token in `AGENT_HOST_TOKEN`. A token in
+  the URL is refused, because the probe never echoes or logs a secret and a URL is
+  the kind of text that gets copied into logs.
+- The host client uses `ws` with an explicit non-proxying `http.Agent` and
+  `followRedirects: false`, so Node.js's global proxy dispatcher
+  (`NODE_USE_ENV_PROXY=1`, `--use-env-proxy`, and `HTTP_PROXY`) never intercepts
+  the loopback upgrade request or receives the host token. (`NO_PROXY` is still
+  needed for the Copilot Studio MCP bridge when behind a proxy.)
+- A host can send frames that are not valid JSON-RPC. The probe drops them without
+  printing anything, because the protocol client would otherwise echo the first
+  bytes of the frame to your terminal.
+- GitHub's Copilot host, `copilotd`, speaks the same protocol. It is documented for
+  Linux machines and codespaces and is not verified with this probe yet.
+
+### When a Copilot-Hosted Generation Fails
+
+The page gets a fixed answer when the host does not give back a blueprint, and the
+reason stays on the server. A blueprint that was rejected is `AGENT_HOST_OUTPUT_REJECTED`,
+a turn that the host ended with an error is `AGENT_HOST_TURN_FAILED`, and both say that
+nothing was saved and that trying again sends the documents to GitHub Copilot again; the
+page does not get the check. Each failure after you agreed to send a document is written
+as one line to the terminal where `npm run dev` runs:
+
+```text
+Copilot host generation failed after 39.6 s: AGENT_HOST_OUTPUT_REJECTED, check structure. The blueprint breaks 1 graph rule(s): branches. (turn completed, 9706 characters of output; 1 document(s), 2060 characters sent.)
+```
+
+The line says how long the whole attempt took, the code that the page got, the check that
+failed and what it found, how the host's turn ended, how much text the model returned and
+how much was sent. It is written from fixed wording, numbers and names that the Composer
+defines, and never from a word that a document, the model or the host wrote: a step is
+`Step 3 of 12` and not its id, a rule that a blueprint broke is named (`branches`,
+`no-continuation`) and not the node that broke it, a schema problem is its code and the
+path with the fields of a blueprint (`nodes[2].lane`) and not the property that the model
+added, and a turn that the host ended with an error has the kind of the error (`rate-limit`,
+`quota`, `timeout`, `auth`, `filtered`, `length`, `cancelled`, `service` or `unknown`, which
+the Composer works out from the words of the host's error type, and never the type itself)
+and the length of its message, which is not kept. The text is also flattened to one line, a
+credential that was lent for the turn is removed after the control characters are, and it
+is cut to 300 characters. Nothing is stored, so copy the line when you report a failure
+(#112). A declined consent sends nothing and writes nothing. The checks, in the order
+that they run:
+
+| Check | What it means |
+| --- | --- |
+| `host-connection`, `host-credential`, `host-timeout` | Before the turn: the host could not be reached or speaks another protocol, it refused or could not be given the credential, or it did not answer in time. |
+| `turn-cancelled`, `turn-timeout`, `turn-failed` | The turn did not complete: the request was abandoned, the host ran out of time (120 seconds), or it reported an error, whose kind and length are in the line. |
+| `containment`, `credential-not-revoked`, `secret-echo` | A safety stop: the host approved a tool call, the credential could not be shown to be revoked, or the output held a credential. |
+| `output-empty`, `output-too-large`, `output-truncated`, `output-not-json`, `output-shape`, `freshness` | The text is not an answer to this request: it is empty, over the size limit, ends before its JSON does (also inside an output or result wrapper), is not JSON, is JSON of another shape, or does not carry the id that the request gave it. |
+| `no-steps`, `invalid-step`, `step-without-evidence`, `step-unknown-source`, `step-without-quote`, `quote-not-in-documents` | What the output claims is not backed by the documents. Such a step is rejected and never repaired. |
+| `schema`, `structure`, `unsafe-narrative` | The blueprint does not match the schema, breaks a graph rule (a step with no way forward, a decision without distinct labeled branches, an action that can be reached without an approval, and so on: the line names each rule), or holds code or a command in a description. |
+| `other` | Anything else. The line says which error. |
+
+## Build Verification
+
+Run the offline gates from the repository root:
+
+```powershell
+npm test --prefix app
+npm run typecheck --prefix app
+npm run build --prefix app
+npm run lint --prefix app
+npm audit --prefix app --omit=dev --json
+```
+
+`npm run build --prefix app` builds both the static UI (`app/dist/`) and the
+deployable Node.js API package (`app/dist-server/index.js`, pure ESM targeting
+Node.js 24 with no `tsx` runtime dependency). Start the compiled API with:
+
+```powershell
+npm start --prefix app
+```
+
+The compiled API keeps loopback-only (`127.0.0.1`) binding, Host/Origin checks,
+root `.env` loading, and external SQLite storage in `local-data/` (or an explicit
+absolute `PBC_DATA_DIR` outside `app/`). Authentication is tracked separately
+(#28), so do not expose the API beyond one machine.
+
+[app/vitest.config.ts](../app/vitest.config.ts) scopes `npm test` to server and client
+test files and excludes both `*.smoke.ts` and `*.smoke.test.ts`. Browser smoke
+scripts remain separate; the default suite must not operate an authenticated
+browser, use the live workspace, or contact ERP. Two workers keep the large XLSX
+security fixtures within their test deadlines. Tests and hooks have a 30 second limit
+by default, because a hosted Windows runner can stall for several seconds while it
+creates or opens a SQLite file and a test cannot interrupt that. A test that needs
+more sets its own limit, and one that hangs still fails.
+
+The isolated browser checks in `src/ui/*.browser.test.ts` are opt-in and need
+Microsoft Edge. Set `PBC_CATALOG_UI_TEST=1`, `PBC_DECISION_LAB_UI_TEST=1` or
+`PBC_REVIEW_QUEUE_UI_TEST=1`, then run the matching file from the `app` directory,
+for example `npx vitest run src/ui/process-catalog.browser.test.ts`. The model
+picker check in `server/studio-author.test.ts` uses `PBC_STUDIO_MODEL_UI_TEST=1`. Each
+test starts its own Vite server with mocked APIs, covers desktop and mobile widths,
+and saves screenshots under `app/test-results/`. The catalog, Home, guided demo and
+Decision Lab tests also run an accessibility scan, described under
+[Accessibility](#accessibility). Their time limits assume a lightly
+loaded machine, so close other heavy applications before a full catalog run. The two
+longest catalog tests take about 100 s on a CI runner and have a 300 s limit. On a
+busy machine they can run twice as long.
+`workbench.live.smoke.test.ts` uses your live workspace and must never run in
+continuous integration.
+
+The `typecheck` script checks the client and Vite project references plus
+[app/tsconfig.server.json](../app/tsconfig.server.json), all without emitting code.
+The server config includes Node types for `node:sqlite`, follows the existing
+`tsx` module-resolution behavior, and excludes server tests as entry points.
+`build` runs the same typecheck gate before bundling the UI; it does not produce
+a deployable API package. The API still runs through `tsx` during development.
+
+`lint` runs oxlint and fails on any warning and on any disable comment that
+suppresses nothing, so the count stays at zero. Where a rule flags a pattern the code
+uses on purpose, add `// oxlint-disable-next-line <rule> -- <reason>` and say why.
+oxlint anchors a dependency-array finding on the array, so for `react/exhaustive-deps`
+put the comment on the line before the closing `}, [...])`. Nine view modules also
+export helpers that tests and sibling views use, so each starts with a file-level
+`oxlint-disable react/only-export-components`; editing one of them reloads the page
+instead of hot-updating it. In `App.tsx` and `ProcessCatalogView.tsx` oxlint reports
+no `set-state-in-effect` findings once an `exhaustive-deps` suppression is present,
+which is why those files carry only the dependency suppressions.
+
+Vite can report a large-chunk size warning; that is a bundle-size advisory, not
+a failed typecheck. Inspect the structured production dependency audit rather
+than relying on an earlier install summary. Do not run a broad audit fix without
+reviewing the affected dependency paths and changes.
+
+The scoped ExcelJS overrides pin UUID `11.1.1` to address
+[GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq) and
+`unzipper` `0.12.5` to address
+[GHSA-2756-j7rr-9464](https://github.com/advisories/GHSA-2756-j7rr-9464).
+ExcelJS uses the compatible `v4` API for UUID and loads `unzipper` only through
+its streaming reader, which this project does not use; workbook and HTTP intake
+tests passed with both overrides. Recheck this compatibility when upgrading
+ExcelJS.
+
+A third scoped override pins `glob` `15.0.8` under `archiver-utils` to address
+[GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g). ExcelJS
+reaches `archiver-utils` through `archiver` and `zip-stream`. They load `glob` but never
+call it, because only `archiver-utils`' own `file.expand` helper does and neither package
+uses that helper. The workbook tests that write files through `archiver` passed with the
+override, and `npm audit` reports no vulnerabilities. Recheck this when upgrading ExcelJS.
+
+`npm audit --omit=dev --audit-level=high` against the public registry reports no
+high or critical vulnerabilities in the production dependencies; continuous
+integration runs it and fails for high or critical findings. Run it against
+<https://registry.npmjs.org/>, because a package mirror can answer with an error
+instead of a report. When an advisory appears, review the affected dependency
+path and whether untrusted input can reach it before deciding how to respond,
+and do not run a broad audit fix.
+
+These checks validate the local code, not a complete native or ERP workflow.
+Continuous integration runs lint, typecheck, tests and build on Windows and
+Ubuntu. Two more workflows run on their own triggers, so a new advisory or a slow
+browser run never holds up an unrelated change:
+
+* The production dependency audit fails for high or critical advisories. It runs when
+  a dependency file changes, in the app or in the optional bridge's install project,
+  and every week.
+* The browser tests run in Microsoft Edge on Ubuntu when interface code changes and
+  every week, with all four variables above set. A failing run keeps its screenshots
+  for seven days.
+
+### Sample Process Documents
+
+The documents in `samples/process-documents/` are generated. Each is written once as a
+specification in `app/server/sample-pack/specs/`, and the same layout becomes the
+Markdown source, the Word file and the PDF, so the three cannot describe different
+processes. The writers are deterministic: fixed document dates, fixed compression
+settings and ASCII-only text. The files and `manifest.json` change only when a
+specification changes.
+
+```powershell
+npm run samples:build --prefix app            # rewrite the files from the specifications
+npm run samples:build --prefix app -- --check # fail when a file differs, is missing or is extra
+```
+
+`npm test` runs the same comparison, so a hand edit or a forgotten rebuild fails. The
+tests also check that every expected passage is present in the Markdown source and in
+the text extracted from each Word and PDF file, and that each document names a BPC
+template exactly once. `.gitattributes` marks `.docx` and `.pdf` as binary so a
+checkout never changes their bytes.
+
+## Theming
+
+The interface ships a light and a dark theme. It follows the operating system
+setting, and the `theme` query parameter overrides that setting for a page load,
+for example `/?theme=dark`. Values other than `light` and `dark` are ignored, and
+in-app navigation carries the override forward.
+
+Every color comes from a CSS custom property with the `--pbc-` prefix. Each theme
+defines the full set once in [app/src/index.css](../app/src/index.css), under
+`:root` for light and `html[data-theme="dark"]` for dark. Components reference
+those variables and never use literal colors, so a new look needs edits in those
+two blocks only.
+
+When you change the palette:
+
+* Keep body text at 7:1 contrast or better, and all other text (secondary text,
+  accent text, links, status colors) at 4.5:1 or better against every surface
+  token and the accent tint.
+* Keep `--pbc-link` and `--pbc-accent` visibly different hues. The outcome charts
+  draw the target series in the link color and the result series in the accent
+  color.
+* Check both themes at desktop and mobile widths. The opt-in browser checks under
+  [Build Verification](#build-verification) render both themes and save screenshots.
+* Keep words whole at the width of a phone. `index.css` lets a button, link, heading,
+  paragraph or table cell break anywhere, so that a long name cannot push the page
+  sideways, and that also breaks a short word when a row squeezes it: the label of the
+  Disconnect button was split into "Discon" and "nect" beside a long account (#121). Let
+  such a row wrap instead of shrinking its button. A `.boundary-note` is a row for an icon
+  and a line of text, so add `boundary-note-stack` to one that holds a paragraph and a
+  list, a label or a badge with facts: its parts then sit one above the other and are as
+  wide as the note. A footer that holds a note, such as the one of the Sources drawer,
+  takes at most half of the window and scrolls, so that what is above it keeps room at a
+  zoom of 200%. After you add a view or a state to an opt-in browser test, call
+  `expectNoSplitWords(page, name)` from
+  [app/src/ui/test-layout.ts](../app/src/ui/test-layout.ts): it fails when a short word is
+  broken across two lines. It leaves long strings, addresses and hyphenated words alone,
+  `linesOfText` there counts the lines of one string, for an address that has room, and
+  `expectStacked(note, name)` fails when the parts of a note are not as wide as the note.
+
+## Accessibility
+
+The interface aims for WCAG 2.2 AA. The opt-in browser tests run axe-core on the views
+they open: Home, Templates, the process list, overview, workflows and workflow details,
+the Design graph, Decision Lab and the guided demo, at desktop and mobile widths. The
+scan applies the WCAG 2.0, 2.1 and 2.2 A and AA rules plus axe's best-practice rules.
+After you add a view or a state to a browser test, call
+`expectNoAccessibilityViolations(page, name)` from
+[app/src/ui/test-accessibility.ts](../app/src/ui/test-accessibility.ts).
+
+The desktop layout scrolls inside a shell that clips with `overflow: hidden`, and axe
+skips whatever the shell clips, so a scan at a normal viewport silently misses content
+below the first screen. The helper grows the viewport until the tallest scroll area
+fits and restores it afterwards; do the same when you run axe by hand. The process map
+reframes itself when its container resizes, so scan before you pan or zoom it.
+
+Automation decides only what a rule can measure, so it does not replace testing with a
+screen reader. When you change markup:
+
+* A control with visible text takes its accessible name from that text. If you set an
+  `aria-label`, begin it with the visible text so that a person who speaks the label can
+  activate the control (WCAG 2.5.3), and put the extra context after it, as the workflow
+  count buttons in the catalog do.
+* Put `aria-label` only on elements with a role that supports it, such as `group`,
+  `region`, `img` or `progressbar`.
+* Keep heading levels in order. The process and workflow detail sections are `h3` under
+  the `h2` that names the process or workflow.
+* Give every focusable element a visible focus indicator. React Flow removes the outline
+  from graph nodes and edges, so [app/src/App.css](../app/src/App.css) draws it.
+* Check Windows forced-colors mode, which browser developer tools can emulate. Box
+  shadows and background fills disappear there, so mark selected and current states with
+  a border, an outline or a system color such as `Highlight`.
+
+## Repository Boundaries
+
+Source control must not contain credentials, browser session captures, live ERP
+data, or raw recordings. Keep private planning notes and customer material
+outside the repository.
+
+The root [.gitignore](../.gitignore) excludes environment secrets, local data,
+browser captures, recordings, test results, Playwright reports, and generated
+root `pbc-*.png` screenshots. Track only the sanitized environment example, not
+its locally populated copy. Ignoring a file does not remove it from Git history
+if it was previously tracked.
+
+Application hosting and access to Copilot Studio or Dynamics 365 are separate
+deployment requirements.

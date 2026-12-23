@@ -1,0 +1,1197 @@
+import { useEffect, useRef, useState } from 'react'
+import { CheckCircle2, CircleAlert, Cloud, ExternalLink, LoaderCircle, LogIn, LogOut, RefreshCw, ShieldCheck, Workflow } from 'lucide-react'
+import type { Blueprint, BootstrapData } from '../domain/contracts'
+import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
+import type { StudioDraftJob } from '../domain/studio-draft'
+import { reviewAgentGuidance } from '../domain/review-agents'
+import { Badge } from '../ui/Controls'
+import { latestOnly } from '../ui/latest-only'
+import {
+  beginStudioSignIn,
+  cancelStudioSignIn,
+  checkableDrafts,
+  createStudioMcpDraft,
+  describeKnownCreditCapacity,
+  describeReverifyFailure,
+  disconnectStudio,
+  fetchStudioConnectionStatus,
+  fetchStudioEnvironments,
+  fetchStudioMcpCapacity,
+  fetchStudioMcpInventory,
+  fetchStudioMcpModels,
+  fetchStudioMcpUnresolvedPublishes,
+  importStudioMcpWorkflow,
+  publishStudioMcpWorkflow,
+  publishableDrafts,
+  reconcileStudioMcpPublish,
+  reverifyStudioMcpDraft,
+  runStudioContractProbe,
+  selectStudioEnvironment,
+  signedOutStatus,
+  StudioMcpClientError,
+  describeUnresolvedPublish,
+  unresolvedPublishesFor,
+  validateStudioMcpDraft,
+  validationMatchesContext,
+  verifyStudioMcpDraft,
+  type StudioConnectionStatus,
+  type StudioContractProbeResult,
+  type StudioCreditCapacity,
+  type StudioEnvironment,
+  type StudioEnvironmentModelsResponse,
+  type StudioInventoryReport,
+  type StudioMcpDraft,
+  type StudioMcpPublishReconcileResponse,
+  type StudioMcpPublishResponse,
+  type StudioMcpReverifyResponse,
+  type StudioMcpUnresolvedPublish,
+  type StudioMcpValidation,
+  type StudioWorkflowImportResult,
+} from '../ui/studio-mcp-client'
+import { adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from '../ui/studio-readiness'
+import { EnvironmentProvisioningPanel } from './EnvironmentProvisioningPanel'
+import { StudioReadiness } from './StudioReadiness'
+import './StudioMcpPanel.css'
+
+/** How long a read of the capacity may take before the panel stops waiting for it, so that a slow bridge cannot keep its buttons disabled. */
+const CAPACITY_READ_MS = 10_000
+
+const CONNECTION_CHANGED_WHILE_READING = 'The connection or the environment that Copilot Studio is using changed while the workflows were being read, so no workflows were recorded. Check the connection shown, then select Check environment workflows again.'
+
+/** " at 3:41 PM" for a check that was made then, so that what it found reads as true of that moment. Nothing when the time cannot be read. */
+function atTime(checkedAt: string): string {
+  const date = new Date(checkedAt)
+  return Number.isNaN(date.getTime()) ? '' : ` at ${new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(date)}`
+}
+
+/** The API's own messages for these codes describe other operations, so publishing says what happened in its own words. */
+function describePublishFailure(failure: unknown): string {
+  if (!(failure instanceof StudioMcpClientError)) return failure instanceof Error ? failure.message : 'Publishing the workflow failed.'
+  switch (failure.code) {
+    case 'VERSION_CONFLICT':
+      return 'What you confirmed no longer matches: the process, the blueprint or the draft changed. Nothing was published by this request. Reload and review the draft. If it was changed in Copilot Studio, select its Verify button to record the revision it is at now, then confirm again. If the workflow may already be published, check its state first.'
+    case 'STUDIO_CALL_REFUSED':
+      return 'The Composer did not publish this workflow. It may have changed in Copilot Studio, may no longer be a draft, or may not be a draft that the Composer created and verified. Nothing was published. Check it in Copilot Studio.'
+    case 'STUDIO_WRITE_UNCERTAIN':
+      return 'Copilot Studio did not confirm that the workflow was published. The Composer does not retry on its own. Use Check the workflow\'s state below.'
+    default:
+      return failure.message
+  }
+}
+
+export interface StudioMcpPanelProps {
+  mode: BootstrapData['capabilities']['mode'] | undefined
+  process?: ManagedProcess
+  blueprint?: Blueprint
+  dirty?: boolean
+  canMutate?: boolean
+  retainedJobs?: readonly StudioDraftJob[]
+  onBusyChange?: (busy: boolean) => void
+  onProcessUpdated?: (updated: ManagedProcess, base: ManagedProcess) => void
+}
+
+interface StudioMcpAuthoringSectionProps {
+  status: StudioConnectionStatus
+  process: ManagedProcess
+  blueprint: Blueprint
+  dirty: boolean
+  canMutate: boolean
+  retainedJobs: readonly StudioDraftJob[]
+  connectionBusy: boolean
+  onBusyChange?: (busy: boolean) => void
+  onProcessUpdated?: (updated: ManagedProcess, base: ManagedProcess) => void
+}
+
+function StudioMcpAuthoringSection({
+  status,
+  process,
+  blueprint,
+  dirty,
+  canMutate,
+  retainedJobs,
+  connectionBusy,
+  onBusyChange,
+  onProcessUpdated,
+}: StudioMcpAuthoringSectionProps) {
+  const [busyAction, setBusyAction] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [validationState, setValidationState] = useState<{ contextKey: string; data: StudioMcpValidation; capacity: StudioCreditCapacity | null; models: StudioEnvironmentModelsResponse | null } | null>(null)
+  const [confirmedForKey, setConfirmedForKey] = useState<string | null>(null)
+  const [createdState, setCreatedState] = useState<{ contextKey: string; data: StudioMcpDraft } | null>(null)
+  const [publishConfirmedFor, setPublishConfirmedFor] = useState<string | null>(null)
+  const [publishedState, setPublishedState] = useState<{ workflowId: string; response: StudioMcpPublishResponse } | null>(null)
+  // What the last check of a draft's revision found. It describes only that read, so any other action in this section clears it, and it is
+  // shown only while the draft is still at the revision it recorded.
+  const [reverifiedState, setReverifiedState] = useState<StudioMcpReverifyResponse['draft'] | null>(null)
+  // What the server has on record for unconfirmed publishes in this environment. It is not decided here.
+  const [unresolvedPublishes, setUnresolvedPublishes] = useState<StudioMcpUnresolvedPublish[]>([])
+  const [reconciledState, setReconciledState] = useState<{ workflowId: string; response: StudioMcpPublishReconcileResponse } | null>(null)
+
+  const contextKey = `${process.id}:${process.version}:${blueprint.id}:${blueprint.version}:${status.environment?.id ?? ''}`
+  const activeContextRef = useRef(contextKey)
+  useEffect(() => {
+    activeContextRef.current = contextKey
+  }, [contextKey])
+
+  /**
+   * What a publish confirmation names: the draft, the revision that it is at, the environment, and the process and blueprint revisions that
+   * the request carries. A confirmation holds only while the panel shows exactly that, so a draft that moved, or a process that was saved or
+   * refreshed from another tab, cannot be published on a confirmation that was given for what it was before.
+   */
+  const publishConfirmationOf = (link: WorkflowLink, workflowId: string) => JSON.stringify([
+    process.id, process.version, blueprint.id, blueprint.version, status.environment?.id ?? '', workflowId, link.name, link.serviceRevision ?? '',
+  ])
+
+  const environmentId = status.environment?.id.toLowerCase()
+  // The mount, a change of environment or process, and every attempt and check all ask the same question. Only the answer to
+  // the last one asked is shown, and one that arrives after the view has gone is dropped.
+  const [unresolvedLoader] = useState(() => latestOnly<StudioMcpUnresolvedPublish[]>(attempts => setUnresolvedPublishes(attempts)))
+  useEffect(() => {
+    if (!environmentId) return undefined
+    unresolvedLoader.load(() => fetchStudioMcpUnresolvedPublishes(environmentId)).catch(() => undefined)
+    return () => unresolvedLoader.cancel()
+  }, [environmentId, process.id, process.version, unresolvedLoader])
+
+  /** Asks again after anything that can change the record: an attempt to publish, or a check. A failure keeps what is shown. */
+  async function reloadUnresolvedPublishes() {
+    if (!environmentId) return
+    try {
+      await unresolvedLoader.load(() => fetchStudioMcpUnresolvedPublishes(environmentId))
+    } catch {
+      // The record stays on the server, and the next change asks again.
+    }
+  }
+
+  const validation = validationState?.contextKey === contextKey ? validationState.data : null
+  const capacity = validationState?.contextKey === contextKey ? validationState.capacity : null
+  const envModels = validationState?.contextKey === contextKey ? validationState.models : null
+  const capacityBlocked = Boolean(capacity && capacity.status === 'exhausted' && capacity.payAsYouGo !== true)
+  const confirmed = confirmedForKey === contextKey
+  const createdDraft = createdState?.contextKey === contextKey ? createdState.data : null
+  const matchedValidation = validationMatchesContext(validation, status, process, blueprint) && !capacityBlocked
+  const canAuthor = Boolean(status.ready && !dirty && canMutate && !busyAction && !connectionBusy)
+  const agentGuidance = reviewAgentGuidance(blueprint)
+  const verifiableJobs = retainedJobs.filter(job => job.status === 'failed' && Boolean(job.workflowUrl))
+  const publishableLinks = publishableDrafts(process.workflows, status.environment?.id, blueprint.version)
+  const checkableLinks = checkableDrafts(process.workflows, status.environment?.id)
+
+  async function handlePublish(link: WorkflowLink) {
+    const identity = studioWorkflowIdentity(link.url)
+    if (!identity || !link.serviceRevision || publishConfirmedFor !== publishConfirmationOf(link, identity.workflowId)) return
+    const requestContext = contextKey
+    const actionKey = `publish:${identity.workflowId}`
+    setBusyAction(actionKey)
+    onBusyChange?.(true)
+    setError(null)
+    setReverifiedState(null)
+    try {
+      const response = await publishStudioMcpWorkflow({
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        workflowId: identity.workflowId,
+        confirmEnvironmentId: identity.environmentId,
+        confirmWorkflowName: link.name,
+        confirmRevision: link.serviceRevision,
+      })
+      onProcessUpdated?.(response.process, process)
+      if (activeContextRef.current !== requestContext) return
+      setPublishedState({ workflowId: identity.workflowId, response })
+      setPublishConfirmedFor(null)
+    } catch (failure) {
+      if (activeContextRef.current !== requestContext) return
+      setError(describePublishFailure(failure))
+    } finally {
+      onBusyChange?.(false)
+      setBusyAction(current => (current === actionKey ? null : current))
+      void reloadUnresolvedPublishes()
+    }
+  }
+
+  async function handleReverify(link: WorkflowLink) {
+    const identity = studioWorkflowIdentity(link.url)
+    if (!identity || !link.serviceRevision) return
+    const requestContext = contextKey
+    const actionKey = `reverify:${identity.workflowId}`
+    setBusyAction(actionKey)
+    onBusyChange?.(true)
+    setError(null)
+    setReverifiedState(null)
+    // Verifying again always clears a ticked confirmation, whatever the answer is: the person confirms after seeing the result.
+    setPublishConfirmedFor(null)
+    try {
+      const response = await reverifyStudioMcpDraft({
+        processId: process.id,
+        workflowId: identity.workflowId,
+        environmentId: identity.environmentId,
+        recordedRevision: link.serviceRevision,
+      })
+      onProcessUpdated?.(response.process, process)
+      if (activeContextRef.current !== requestContext) return
+      setReverifiedState(response.draft)
+    } catch (failure) {
+      if (activeContextRef.current !== requestContext) return
+      setError(describeReverifyFailure(failure))
+    } finally {
+      onBusyChange?.(false)
+      setBusyAction(current => (current === actionKey ? null : current))
+      void reloadUnresolvedPublishes()
+    }
+  }
+
+  async function handleReconcile(attempt: Pick<StudioMcpUnresolvedPublish, 'workflowId' | 'environmentId'>) {
+    const requestContext = contextKey
+    const actionKey = `reconcile:${attempt.workflowId}`
+    setBusyAction(actionKey)
+    onBusyChange?.(true)
+    setError(null)
+    setReverifiedState(null)
+    try {
+      const response = await reconcileStudioMcpPublish({ processId: process.id, workflowId: attempt.workflowId, confirmEnvironmentId: attempt.environmentId })
+      onProcessUpdated?.(response.process, process)
+      if (activeContextRef.current !== requestContext) return
+      setReconciledState({ workflowId: attempt.workflowId, response })
+    } catch (failure) {
+      if (activeContextRef.current !== requestContext) return
+      setError(failure instanceof Error ? failure.message : 'Checking the workflow failed.')
+    } finally {
+      onBusyChange?.(false)
+      setBusyAction(current => (current === actionKey ? null : current))
+      void reloadUnresolvedPublishes()
+    }
+  }
+
+  async function handleValidate() {
+    const requestContext = contextKey
+    setBusyAction('validate')
+    onBusyChange?.(true)
+    setError(null)
+    setConfirmedForKey(null)
+    setCreatedState(null)
+    setReverifiedState(null)
+    try {
+      let nextModels: StudioEnvironmentModelsResponse | null = null
+      try {
+        nextModels = await fetchStudioMcpModels()
+      } catch {
+        nextModels = null
+      }
+      const next = await validateStudioMcpDraft({
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+      })
+      let nextCapacity: StudioCreditCapacity | null = null
+      try {
+        nextCapacity = await fetchStudioMcpCapacity()
+      } catch {
+        nextCapacity = null
+      }
+      if (activeContextRef.current !== requestContext) return
+      setValidationState({ contextKey: requestContext, data: next, capacity: nextCapacity, models: nextModels })
+    } catch (failure) {
+      if (activeContextRef.current !== requestContext) return
+      setValidationState(null)
+      setError(failure instanceof Error ? failure.message : 'Draft validation failed.')
+    } finally {
+      onBusyChange?.(false)
+      setBusyAction(current => (current === 'validate' ? null : current))
+    }
+  }
+
+  async function handleCreate() {
+    if (!validation || !matchedValidation || !confirmed) return
+    const requestContext = contextKey
+    setBusyAction('create')
+    onBusyChange?.(true)
+    setError(null)
+    setReverifiedState(null)
+    try {
+      const response = await createStudioMcpDraft({
+        processId: process.id,
+        processVersion: process.version,
+        blueprintVersion: blueprint.version,
+        confirmEnvironmentId: validation.environmentId,
+        confirmDisplayName: validation.displayName,
+      })
+      onProcessUpdated?.(response.process, process)
+      if (activeContextRef.current !== requestContext) return
+      const nextContextKey = `${response.process.id}:${response.process.version}:${blueprint.id}:${blueprint.version}:${status.environment?.id ?? ''}`
+      setCreatedState({ contextKey: nextContextKey, data: response.draft })
+      setValidationState(null)
+      setConfirmedForKey(null)
+    } catch (failure) {
+      if (activeContextRef.current !== requestContext) return
+      setError(failure instanceof Error ? failure.message : 'MCP draft creation failed.')
+    } finally {
+      onBusyChange?.(false)
+      setBusyAction(current => (current === 'create' ? null : current))
+    }
+  }
+
+  async function handleVerifyRetained(jobId: string) {
+    const requestContext = contextKey
+    const actionKey = `verify:${jobId}`
+    setBusyAction(actionKey)
+    onBusyChange?.(true)
+    setError(null)
+    setReverifiedState(null)
+    try {
+      const response = await verifyStudioMcpDraft(jobId)
+      onProcessUpdated?.(response.process, process)
+      if (activeContextRef.current !== requestContext) return
+      const nextContextKey = `${response.process.id}:${response.process.version}:${blueprint.id}:${blueprint.version}:${status.environment?.id ?? ''}`
+      setCreatedState({ contextKey: nextContextKey, data: response.draft })
+    } catch (failure) {
+      if (activeContextRef.current !== requestContext) return
+      setError(failure instanceof Error ? failure.message : 'Retained draft verification failed.')
+    } finally {
+      onBusyChange?.(false)
+      setBusyAction(current => (current === actionKey ? null : current))
+    }
+  }
+
+  return (
+    <div className="studio-mcp-authoring">
+      {error && <div className="inline-alert" role="alert"><CircleAlert size={16} /><span>{error}</span></div>}
+      <div className="tool-group">
+        <button type="button" className="button button-secondary" disabled={!canAuthor || !agentGuidance.usable} aria-describedby={agentGuidance.usable ? undefined : 'studio-mcp-agent-steps'} onClick={() => void handleValidate()}>
+          {busyAction === 'validate' ? <LoaderCircle size={15} className="spin" /> : <ShieldCheck size={15} />}
+          Validate draft (read-only)
+        </button>
+        {dirty && <span className="studio-mcp-meta">Save unsaved process and blueprint changes before validating or deploying.</span>}
+        {!agentGuidance.usable && <span id="studio-mcp-agent-steps" className="studio-mcp-meta">{agentGuidance.reason}</span>}
+      </div>
+
+      {validation && (
+        <div className="studio-mcp-validation" role="status">
+          <div className="studio-mcp-validation-head">
+            <strong>{validation.displayName}</strong>
+            <Badge tone={validation.valid ? 'success' : 'danger'}>{validation.valid ? 'Validation passed' : 'Validation blocked'}</Badge>
+          </div>
+          <p className="studio-mcp-meta">
+            Environment: {validation.environmentName} / {validation.plan.agentCount} inline agent(s){validation.plan.decisionCount ? ` / ${validation.plan.decisionCount} decision condition(s)` : ''} / {validation.plan.unconfiguredNodeCount} unconfigured control(s) / Fingerprint <code className="mono">{validation.ownedFieldsHash.slice(0, 12)}</code>
+          </p>
+          {validation.plan.includedDecisions && validation.plan.includedDecisions.length > 0 && (
+            <p className="studio-mcp-meta">
+              Compiled conditions: {validation.plan.includedDecisions.map(d => `${d.label} (${d.trueBranchLabel} / ${d.falseBranchLabel})`).join('; ')}
+            </p>
+          )}
+          {validation.plan.omittedControls && validation.plan.omittedControls.length > 0 && (
+            <p className="studio-mcp-meta">
+              Still omitted ({validation.plan.omittedControls.length}): {validation.plan.omittedControls.map(c => c.label).join(', ')}
+            </p>
+          )}
+          <p className="studio-mcp-meta">
+            Copilot Credit capacity:{' '}
+            {capacity?.status === 'known'
+              ? describeKnownCreditCapacity(capacity)
+              : capacity?.status === 'exhausted'
+                ? (capacity.payAsYouGo ? 'Prepaid exhausted — pay-as-you-go billing may apply' : 'Prepaid exhausted (blocked — add capacity or enable PAYG)')
+                : 'Unknown (warning — authoring, testing, and evaluating still spend credits)'}
+          </p>
+          <p className="studio-mcp-meta">
+            Environment models:{' '}
+            {envModels?.status === 'live' && envModels.list && envModels.environmentId === validation.environmentId.toLowerCase()
+              ? `${envModels.list.models.length} model series offered (default ${envModels.list.defaultSeries}, Anthropic ${envModels.list.anthropicAllowed ? 'allowed' : 'disabled'})`
+              : 'Static catalog fallback (live environment model list unavailable)'}
+          </p>
+          {capacityBlocked && (
+            <div className="inline-alert" role="alert">
+              <CircleAlert size={15} />
+              <span>Environment prepaid Copilot Credit capacity is exhausted and pay-as-you-go is not enabled. Creation is blocked until capacity is available.</span>
+            </div>
+          )}
+          {validation.findings.length > 0 && (
+            <ul className="studio-mcp-findings">
+              {validation.findings.map((finding, idx) => (
+                <li key={`${finding.code ?? 'finding'}-${idx}`}>
+                  <Badge tone={finding.severity === 'error' ? 'danger' : finding.severity === 'warning' ? 'warning' : 'neutral'}>{finding.severity}</Badge>
+                  <span>{finding.message}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {matchedValidation && (
+            <div className="studio-mcp-confirm">
+              <label className="review-acknowledgement">
+                <input type="checkbox" checked={confirmed} disabled={!!busyAction || connectionBusy} onChange={event => setConfirmedForKey(event.target.checked ? contextKey : null)} />
+                <span>
+                  Confirm creating one unpublished, tool-free review draft named <strong>{validation.displayName}</strong> in <strong>{validation.environmentName}</strong> (<code className="mono">{validation.environmentId}</code>) from blueprint v{blueprint.version}.
+                </span>
+              </label>
+              <button type="button" className="button button-primary" disabled={!confirmed || !canAuthor} onClick={() => void handleCreate()}>
+                {busyAction === 'create' ? <LoaderCircle size={15} className="spin" /> : <Workflow size={15} />}
+                Create draft in Copilot Studio
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {createdDraft && studioWorkflowIdentity(createdDraft.url) && (
+        <div className="studio-mcp-result" role="status">
+          <div className="studio-mcp-validation-head">
+            <strong>{createdDraft.name}</strong>
+            <Badge tone="success">Service-verified (MCP)</Badge>
+          </div>
+          <p className="studio-mcp-meta">
+            Revision <code className="mono">{createdDraft.revision}</code> / Fingerprint <code className="mono">{createdDraft.ownedFieldsHash.slice(0, 12)}</code>
+          </p>
+          <a className="button button-secondary" href={createdDraft.url} target="_blank" rel="noopener noreferrer">
+            <ExternalLink size={15} />Open draft in Copilot Studio
+          </a>
+        </div>
+      )}
+
+      {publishableLinks.length > 0 && (
+        <div className="studio-mcp-publish">
+          <p className="studio-mcp-meta">
+            <strong>Publish a reviewed draft.</strong> Publishing makes the draft available to run in {status.environment?.name} and turns it on. It does not run it. Nothing is sent to or changed in Dynamics 365 until someone runs the workflow, and each run spends Copilot Credits.
+          </p>
+          <p className="studio-mcp-meta">
+            Reviewing a draft in Copilot Studio can move it to a new revision. If a publish says that the draft changed, select <strong>Verify … again</strong> for it. That reads the draft and, only if it still matches what the Composer created, records the revision it is at now, so that you can confirm that one. It publishes nothing.
+          </p>
+          {publishableLinks.map(link => {
+            const identity = studioWorkflowIdentity(link.url)!
+            const actionKey = `publish:${identity.workflowId}`
+            const confirmation = publishConfirmationOf(link, identity.workflowId)
+            const reverified = reverifiedState?.workflowId === identity.workflowId && reverifiedState.revision === link.serviceRevision ? reverifiedState : null
+            return (
+              <div className="studio-mcp-confirm" key={identity.workflowId}>
+                <label className="review-acknowledgement">
+                  <input
+                    type="checkbox"
+                    checked={publishConfirmedFor === confirmation}
+                    disabled={!!busyAction || connectionBusy}
+                    onChange={event => setPublishConfirmedFor(event.target.checked ? confirmation : null)}
+                  />
+                  <span>
+                    Confirm publishing <strong>{link.name}</strong> at revision <code className="mono">{link.serviceRevision}</code> in <strong>{status.environment?.name}</strong> (<code className="mono">{identity.environmentId}</code>) from blueprint v{blueprint.version}. The confirmation is good for this revision only and for five minutes.
+                  </span>
+                </label>
+                <div className="tool-group">
+                  <button type="button" className="button button-primary" disabled={publishConfirmedFor !== confirmation || !canAuthor} onClick={() => void handlePublish(link)}>
+                    {busyAction === actionKey ? <LoaderCircle size={15} className="spin" /> : <Workflow size={15} />}
+                    Publish {link.name}
+                  </button>
+                  <button type="button" className="button button-secondary" disabled={!canAuthor} onClick={() => void handleReverify(link)}>
+                    {busyAction === `reverify:${identity.workflowId}` ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}
+                    Verify {link.name} again
+                  </button>
+                </div>
+                {reverified && (
+                  <p className="studio-mcp-meta" role="status">
+                    {reverified.changed
+                      ? <>Verified again{atTime(reverified.checkedAt)}. The draft was at revision <code className="mono">{reverified.revision}</code>, not <code className="mono">{reverified.previousRevision}</code>, and it matched what the Composer created, so the Composer has recorded the new one. Review it in Copilot Studio if you have not, then confirm the publish above.</>
+                      : <>Verified again{atTime(reverified.checkedAt)}. The draft was still at revision <code className="mono">{reverified.revision}</code> and still matched what the Composer created.</>}
+                  </p>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {checkableLinks.length > 0 && (
+        <div className="studio-mcp-retained">
+          <p className="studio-mcp-meta">
+            A publish can go through without the Composer recording it, for example when the comparison afterwards could not be made. Checking only reads the workflow, and records it as published when it is.
+          </p>
+          <div className="tool-group">
+            {checkableLinks.map(link => {
+              const identity = studioWorkflowIdentity(link.url)!
+              return (
+                <button key={identity.workflowId} type="button" className="button button-secondary" disabled={!canAuthor} onClick={() => void handleReconcile({ workflowId: identity.workflowId, environmentId: identity.environmentId })}>
+                  {busyAction === `reconcile:${identity.workflowId}` ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
+                  Check whether {link.name} is published
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {publishedState && (
+        <div className="studio-mcp-result" role={publishedState.response.result.status === 'published-needs-review' ? 'alert' : 'status'}>
+          <div className="studio-mcp-validation-head">
+            <strong>
+              {publishedState.response.result.status === 'published' ? 'Published' : publishedState.response.result.status === 'already-published' ? 'Already published' : 'Published, review needed'}
+            </strong>
+            <Badge tone={publishedState.response.result.status === 'published-needs-review' ? 'warning' : 'success'}>{publishedState.response.result.state}</Badge>
+          </div>
+          <p className="studio-mcp-meta">{publishedState.response.result.note}{publishedState.response.result.revision ? ` Revision ${publishedState.response.result.revision}.` : ''}</p>
+        </div>
+      )}
+
+      {unresolvedPublishesFor(unresolvedPublishes.filter(attempt => attempt.environmentId === environmentId), process.id).map(attempt => (
+        <div className="studio-mcp-retained" key={`${attempt.environmentId}/${attempt.workflowId}`}>
+          <p className="studio-mcp-meta">
+            The outcome of publishing <strong>{describeUnresolvedPublish(attempt)}</strong> is not confirmed, so another publish of it is blocked until it has been checked. Checking only reads the workflow. It publishes nothing.
+          </p>
+          <div className="tool-group">
+            <button type="button" className="button button-secondary" disabled={!canAuthor} onClick={() => void handleReconcile(attempt)}>
+              {busyAction === `reconcile:${attempt.workflowId}` ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
+              Check the workflow&apos;s state
+            </button>
+          </div>
+        </div>
+      ))}
+
+      {reconciledState && (
+        <div className="studio-mcp-result" role="status">
+          <div className="studio-mcp-validation-head">
+            <strong>{reconciledState.response.result.missing ? 'The workflow was not found' : reconciledState.response.result.published ? 'The workflow is published' : 'The workflow is not published'}</strong>
+            <Badge tone={reconciledState.response.result.published && reconciledState.response.result.aligned !== false ? 'success' : 'warning'}>{reconciledState.response.result.state ?? 'unknown'}</Badge>
+          </div>
+          <p className="studio-mcp-meta">
+            {reconciledState.response.result.missing
+              ? 'Copilot Studio says it does not have this workflow, so there is nothing to publish. The record of the attempt is kept, and it blocks nothing else.'
+              : reconciledState.response.result.published
+                ? (reconciledState.response.result.aligned === null
+                  ? 'It is published. The Composer could not compare it with what it created, because the draft is no longer linked to this process, so it is not recorded. Check it in Copilot Studio.'
+                  : reconciledState.response.result.aligned === false
+                    ? 'It no longer matches what the Composer created, or that could not be checked, so it is not recorded as verified. Review it in Copilot Studio.'
+                    : reconciledState.response.result.recorded
+                      ? 'It matches what the Composer created and is now recorded as published.'
+                      : 'It matches what the Composer created and is published, but the Composer could not record that because the process or its link changed. Reload the process.')
+                : reconciledState.response.result.blocked
+                  ? 'It still reads as not published, and the earlier attempt is still unconfirmed, so publishing it stays blocked for up to ten minutes. Check again later.'
+                  : 'It is not published, and nothing blocks another attempt. You can confirm and publish it again.'}
+          </p>
+        </div>
+      )}
+
+      {verifiableJobs.length > 0 && (
+        <div className="studio-mcp-retained">
+          <p className="studio-mcp-meta">Unverified retained MCP draft(s) exist for this process. Verify them before creating another draft:</p>
+          <div className="tool-group">
+            {verifiableJobs.map(job => (
+              <button key={job.id} type="button" className="button button-secondary" disabled={!canAuthor} onClick={() => void handleVerifyRetained(job.id)}>
+                {busyAction === `verify:${job.id}` ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
+                Verify retained draft ({job.id.slice(0, 14)})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function StudioMcpPanel({
+  mode,
+  process,
+  blueprint,
+  dirty = false,
+  canMutate = true,
+  retainedJobs = [],
+  onBusyChange,
+  onProcessUpdated,
+}: StudioMcpPanelProps) {
+  const [status, setStatusState] = useState<StudioConnectionStatus | null>(null)
+  const [environments, setEnvironments] = useState<StudioEnvironment[]>([])
+  const [selectedEnvId, setSelectedEnvId] = useState('')
+  const [bridgeMissing, setBridgeMissing] = useState(false)
+  const [busyAction, setBusyAction] = useState<string | null>(null)
+  // Whether the section that creates environments is running an action. It and the other actions of the panel wait for each other.
+  const [provisioningBusy, setProvisioningBusy] = useState(false)
+  const [probeSummary, setProbeSummary] = useState<StudioContractProbeResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [inventory, setInventory] = useState<StudioInventoryReport | null>(null)
+  const [inventoryBusy, setInventoryBusy] = useState(false)
+  const [inventoryError, setInventoryError] = useState<string | null>(null)
+  const [workflowsOutcome, setWorkflowsOutcome] = useState<{ scope: string; read: WorkflowsRead } | null>(null)
+  const [importedInspection, setImportedInspection] = useState<StudioWorkflowImportResult | null>(null)
+  const [importingWorkflowId, setImportingWorkflowId] = useState<string | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+  const [showAllUnrepresented, setShowAllUnrepresented] = useState(false)
+  const [refreshTick, setRefreshTick] = useState(0)
+  const [readinessCapacity, setReadinessCapacity] = useState<StudioCreditCapacity | null>(null)
+  const connectionEpochRef = useRef(0)
+  const statusSeqRef = useRef(0)
+  const statusAbortRef = useRef<AbortController | null>(null)
+  const envAbortRef = useRef<AbortController | null>(null)
+  const capacityAbortRef = useRef<AbortController | null>(null)
+  const inventoryAbortRef = useRef<AbortController | null>(null)
+  const importAbortRef = useRef<AbortController | null>(null)
+  const probeAbortRef = useRef<AbortController | null>(null)
+  // The status that this page shows, kept where an answer that arrives later can compare itself with it.
+  const statusRef = useRef<StudioConnectionStatus | null>(null)
+
+  /** Ends a read of the workflows that is still waiting, so that its answer is not recorded and it does not keep holding the connection. Whether there was one is returned. */
+  function abandonInventoryRead(): boolean {
+    const reading = inventoryAbortRef.current
+    inventoryAbortRef.current = null
+    if (!reading || reading.signal.aborted) return false
+    reading.abort()
+    setInventoryBusy(false)
+    return true
+  }
+
+  function setStatus(next: StudioConnectionStatus | null | ((current: StudioConnectionStatus | null) => StudioConnectionStatus | null)) {
+    const previous = statusRef.current
+    const value = typeof next === 'function' ? next(previous) : next
+    statusRef.current = value
+    setStatusState(value)
+    // What was read of the workflows is true of one sign-in in one environment. Once this page shows anything else it is gone, so a
+    // connection that only looks the same later does not bring it back.
+    const scope = connectionScope(value)
+    if (scope !== connectionScope(previous) && abandonInventoryRead()) {
+      // A read that was started for another connection is not an answer for this one, and it does not keep holding the connection either.
+      setInventoryError(CONNECTION_CHANGED_WHILE_READING)
+    }
+    setWorkflowsOutcome(current => (current && current.scope === scope ? current : null))
+  }
+
+  useEffect(() => () => {
+    // A request that is still waiting must not start anything on a panel that is gone.
+    connectionEpochRef.current += 1
+    inventoryAbortRef.current?.abort()
+    importAbortRef.current?.abort()
+    probeAbortRef.current?.abort()
+    capacityAbortRef.current?.abort()
+  }, [])
+
+  const mcpEnabled = mode === 'native-mcp'
+
+  useEffect(() => {
+    if (!mcpEnabled) return
+    const controller = new AbortController()
+    statusAbortRef.current?.abort()
+    statusAbortRef.current = controller
+    const epoch = connectionEpochRef.current
+    const seq = ++statusSeqRef.current
+    fetchStudioConnectionStatus(fetch, controller.signal)
+      .then(next => {
+        if (controller.signal.aborted || connectionEpochRef.current !== epoch || statusSeqRef.current !== seq) return
+        setBridgeMissing(false)
+        setError(null)
+        setStatus(next)
+        // A connection that is not ready has no capacity to show, and one that becomes ready again reads it afresh.
+        if (!next.ready) setReadinessCapacity(null)
+        if (next.environment) setSelectedEnvId(current => current || next.environment!.id)
+      })
+      .catch(failure => {
+        if (controller.signal.aborted || connectionEpochRef.current !== epoch || statusSeqRef.current !== seq) return
+        if (failure instanceof StudioMcpClientError && failure.isBridgeMissing) {
+          setBridgeMissing(true)
+          setStatus(null)
+          setError(null)
+          return
+        }
+        setError(failure instanceof Error ? failure.message : 'Could not read Copilot Studio MCP status.')
+      })
+    return () => controller.abort()
+  }, [mcpEnabled, refreshTick])
+
+  // Poll status while interactive Microsoft sign-in is in progress.
+  useEffect(() => {
+    if (!mcpEnabled || !status?.signingIn) return
+    const timer = window.setInterval(() => setRefreshTick(tick => tick + 1), 2500)
+    return () => window.clearInterval(timer)
+  }, [mcpEnabled, status?.signingIn])
+
+  // Load environments once signed in (independent of local dropdown selection changes).
+  const activeEnvironmentId = status?.environment?.id
+  const allowedTypesKey = status?.allowedEnvironmentTypes?.join(',')
+  useEffect(() => {
+    if (!mcpEnabled || !status?.signedIn) return
+    const controller = new AbortController()
+    envAbortRef.current?.abort()
+    envAbortRef.current = controller
+    const epoch = connectionEpochRef.current
+    fetchStudioEnvironments(undefined, fetch, controller.signal)
+      .then(list => {
+        if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+        setEnvironments(list)
+        if (list.length > 0) {
+          const preferred = (activeEnvironmentId && list.some(env => env.id === activeEnvironmentId) ? activeEnvironmentId : undefined)
+            ?? adviseEnvironments(list, allowedTypesKey?.split(',')).recommended?.id
+            ?? list[0].id
+          setSelectedEnvId(current => (current && list.some(env => env.id === current) ? current : preferred))
+        } else {
+          setSelectedEnvId('')
+        }
+      })
+      .catch(failure => {
+        if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+        setError(failure instanceof Error ? failure.message : 'Could not list Copilot Studio environments.')
+      })
+    return () => controller.abort()
+  }, [mcpEnabled, status?.signedIn, activeEnvironmentId, allowedTypesKey, refreshTick])
+
+  // The capacity that the readiness list shows is read only by a person's own action, so that no read of it runs in the background
+  // holding the connection: as the last step of selecting an environment, and by Check capacity. It is cleared when the connection
+  // changes or the connection is no longer ready, and at render it is used only for the environment that it was read in.
+  const readyEnvironmentId = status?.ready ? status.environment?.id : undefined
+
+  if (!mcpEnabled) {
+    return (
+      <section className="studio-mcp-panel is-inactive" aria-labelledby="studio-mcp-title">
+        <header className="studio-mcp-heading">
+          <div>
+            <h4 id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</h4>
+            <p>Author and verify unpublished drafts directly through Microsoft&apos;s Copilot Studio MCP bridge without browser automation.</p>
+          </div>
+          <Badge>Not active</Badge>
+        </header>
+        <p className="studio-mcp-hint">
+          To enable service authoring, set <code className="mono">COPILOT_STUDIO_TRANSPORT=mcp</code> in <code className="mono">.env</code>, install the optional bridge once with <code className="mono">npm run studio:install --prefix app</code>, and restart the API.
+        </p>
+      </section>
+    )
+  }
+
+  function startConnectionMutation(): number {
+    statusAbortRef.current?.abort()
+    envAbortRef.current?.abort()
+    capacityAbortRef.current?.abort()
+    abandonInventoryRead()
+    importAbortRef.current?.abort()
+    probeAbortRef.current?.abort()
+    setReadinessCapacity(null)
+    setProbeSummary(null)
+    setInventory(null)
+    setInventoryError(null)
+    setWorkflowsOutcome(null)
+    setInventoryBusy(false)
+    setImportedInspection(null)
+    setImportingWorkflowId(null)
+    setImportError(null)
+    setShowAllUnrepresented(false)
+    connectionEpochRef.current += 1
+    return connectionEpochRef.current
+  }
+
+  /** Reads the capacity of the selected environment for the readiness list. It ends by itself after `CAPACITY_READ_MS`, and a failed read leaves nothing behind. */
+  async function readCapacity(epoch: number): Promise<string | undefined> {
+    capacityAbortRef.current?.abort()
+    const controller = new AbortController()
+    capacityAbortRef.current = controller
+    const timer = window.setTimeout(() => controller.abort(), CAPACITY_READ_MS)
+    try {
+      const next = await fetchStudioMcpCapacity(fetch, controller.signal)
+      if (connectionEpochRef.current === epoch) setReadinessCapacity(next)
+      return undefined
+    } catch (failure) {
+      if (connectionEpochRef.current !== epoch) return undefined
+      setReadinessCapacity(null)
+      return controller.signal.aborted ? 'The Copilot Credit capacity was not read in time.' : failure instanceof Error ? failure.message : 'The Copilot Credit capacity could not be read.'
+    } finally {
+      window.clearTimeout(timer)
+    }
+  }
+
+  async function handleCheckCapacity() {
+    const epoch = connectionEpochRef.current
+    setBusyAction('capacity')
+    setError(null)
+    try {
+      const failure = await readCapacity(epoch)
+      if (failure && connectionEpochRef.current === epoch) setError(failure)
+    } finally {
+      setBusyAction(current => (current === 'capacity' ? null : current))
+    }
+  }
+
+  /** Reads the workflows of the environment that this page shows. What it learns is recorded only for the connection that asked, and only while that is still the one shown. */
+  function handleCheckInventory() {
+    const scope = connectionScope(statusRef.current)
+    const environmentId = statusRef.current?.environment?.id
+    if (!scope || !environmentId) return
+    abandonInventoryRead()
+    const controller = new AbortController()
+    inventoryAbortRef.current = controller
+    const epoch = connectionEpochRef.current
+    setInventoryBusy(true)
+    setInventoryError(null)
+    const connectionChanged = () => {
+      // Nothing was read of the connection that this page shows, so nothing is recorded for it, what was recorded before is not kept, and the connection is read again.
+      setWorkflowsOutcome(null)
+      setInventory(null)
+      setInventoryError(CONNECTION_CHANGED_WHILE_READING)
+      setRefreshTick(tick => tick + 1)
+    }
+    void fetchStudioMcpInventory(fetch, controller.signal, environmentId)
+      .then(report => {
+        if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+        // The service checks the environment that it has selected against the one that was asked for, and this page may have been shown another connection since.
+        if (scope !== connectionScope(statusRef.current) || report.environmentId.toLowerCase() !== environmentId.toLowerCase()) return connectionChanged()
+        setInventory(report)
+        setWorkflowsOutcome({ scope, read: { state: 'read', count: report.workflows.length, truncated: report.truncated, skipped: report.skippedEntries } })
+      })
+      .catch(failure => {
+        if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+        if (failure instanceof StudioMcpClientError && failure.code === 'STUDIO_ENVIRONMENT_MISMATCH') return connectionChanged()
+        if (scope !== connectionScope(statusRef.current)) return connectionChanged()
+        const message = failure instanceof Error ? failure.message : 'Could not load environment workflow inventory.'
+        setInventory(null)
+        setInventoryError(message)
+        setWorkflowsOutcome({ scope, read: { state: 'failed', message } })
+      })
+      .finally(() => {
+        if (inventoryAbortRef.current === controller) inventoryAbortRef.current = null
+        if (!controller.signal.aborted && connectionEpochRef.current === epoch) setInventoryBusy(false)
+      })
+  }
+
+  async function handleSignIn() {
+    const epoch = startConnectionMutation()
+    setBusyAction('sign-in')
+    setError(null)
+    try {
+      const next = await beginStudioSignIn()
+      if (connectionEpochRef.current === epoch) setStatus(next)
+    } catch (failure) {
+      if (connectionEpochRef.current === epoch) setError(failure instanceof Error ? failure.message : 'Sign-in could not start.')
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  async function handleCancelSignIn() {
+    const epoch = startConnectionMutation()
+    setBusyAction('cancel')
+    setError(null)
+    try {
+      const next = await cancelStudioSignIn()
+      if (connectionEpochRef.current === epoch) setStatus(next)
+    } catch (failure) {
+      if (connectionEpochRef.current === epoch) setError(failure instanceof Error ? failure.message : 'Could not cancel sign-in.')
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  async function handleSelectEnvironment() {
+    if (!selectedEnvId) return
+    const epoch = startConnectionMutation()
+    setBusyAction('environment')
+    setError(null)
+    try {
+      const next = await selectStudioEnvironment(selectedEnvId)
+      if (connectionEpochRef.current !== epoch) return
+      setStatus(next)
+      // The last step of the person's own action, with the buttons still disabled, so that nothing queues behind the read.
+      if (next.ready) {
+        const failure = await readCapacity(epoch)
+        if (failure && connectionEpochRef.current === epoch) setError(failure)
+      }
+    } catch (failure) {
+      if (connectionEpochRef.current === epoch) setError(failure instanceof Error ? failure.message : 'Environment selection failed.')
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  async function handleDisconnect() {
+    const epoch = startConnectionMutation()
+    setBusyAction('disconnect')
+    setError(null)
+    setProbeSummary(null)
+    setEnvironments([])
+    setSelectedEnvId('')
+    try {
+      const next = await disconnectStudio()
+      if (connectionEpochRef.current === epoch) setStatus(next)
+    } catch (failure) {
+      if (connectionEpochRef.current === epoch) {
+        setError(failure instanceof Error ? failure.message : 'Disconnect failed.')
+        // This answer says that the sign-out happened, so the state shown before is wrong even when the state cannot be read again.
+        if (failure instanceof StudioMcpClientError && failure.code === 'STUDIO_SIGNOUT_INCOMPLETE') {
+          setStatus(current => current && signedOutStatus(current, new Date().toISOString()))
+        }
+        // The state is read again, and the message stays.
+        try {
+          const current = await fetchStudioConnectionStatus()
+          if (connectionEpochRef.current === epoch) setStatus(current)
+        } catch {
+          // The message above says what failed, and the next refresh shows the state.
+        }
+      }
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  async function handleVerifyContract() {
+    const epoch = connectionEpochRef.current
+    probeAbortRef.current?.abort()
+    const controller = new AbortController()
+    probeAbortRef.current = controller
+    setBusyAction('probe')
+    setError(null)
+    try {
+      const summary = await runStudioContractProbe(fetch, controller.signal)
+      if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+      setProbeSummary(summary)
+      setRefreshTick(tick => tick + 1)
+    } catch (failure) {
+      if (!controller.signal.aborted && connectionEpochRef.current === epoch) {
+        setError(failure instanceof Error ? failure.message : 'Service contract verification failed.')
+      }
+    } finally {
+      if (!controller.signal.aborted && connectionEpochRef.current === epoch) setBusyAction(null)
+    }
+  }
+
+  const advice = adviseEnvironments(environments, status?.allowedEnvironmentTypes, selectedEnvId)
+  // The actions of the panel that use the connection wait while any of them runs, including the ones of the section that creates environments.
+  const anythingBusy = !!busyAction || provisioningBusy
+  const capacityForEnvironment = readinessCapacity && readyEnvironmentId && readinessCapacity.environmentId.toLowerCase() === readyEnvironmentId.toLowerCase() ? readinessCapacity : null
+  // The workflows that a person has read, or why they could not be, belong to the account and the environment that the page showed when it
+  // was asked. They are not the state of another connection that this page reads later, for example after it was changed in another tab.
+  // Nothing reads them in the background.
+  const scopeOfConnection = connectionScope(status)
+  const workflowsRead: WorkflowsRead | null = workflowsOutcome && workflowsOutcome.scope === scopeOfConnection ? workflowsOutcome.read : null
+  const readiness = evaluateReadiness(status, capacityForEnvironment, workflowsRead)
+
+  return (
+    <section className="studio-mcp-panel" aria-labelledby="studio-mcp-title">
+      <header className="studio-mcp-heading">
+        <div>
+          <h4 id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</h4>
+          <p>Sign in with your Microsoft work account, select a non-production environment, validate, and deploy an unpublished review draft.</p>
+        </div>
+        <div className="tool-group">
+          {bridgeMissing ? (
+            <Badge tone="warning">Bridge not installed</Badge>
+          ) : status?.ready ? (
+            <Badge tone="success">Connected ({status.environment?.name})</Badge>
+          ) : status?.signingIn ? (
+            <Badge tone="accent">Waiting for browser sign-in</Badge>
+          ) : status?.signedIn ? (
+            <Badge tone="warning">Select environment</Badge>
+          ) : (
+            <Badge>Signed out</Badge>
+          )}
+          <button type="button" className="button button-secondary" disabled={anythingBusy} onClick={() => setRefreshTick(tick => tick + 1)}>
+            <RefreshCw size={14} className={busyAction ? 'spin' : ''} />Refresh
+          </button>
+        </div>
+      </header>
+
+      {bridgeMissing && (
+        <div className="boundary-note">
+          <p>The optional Copilot Studio MCP bridge is not installed yet. Run <code className="mono">npm run studio:install --prefix app</code> in your terminal, then click <strong>Refresh</strong> (no API restart needed).</p>
+        </div>
+      )}
+
+      {error && <div className="inline-alert" role="alert"><CircleAlert size={16} /><span>{error}</span></div>}
+
+      {status && (
+        <div className="studio-mcp-connection">
+          {!status.signedIn ? (
+            <div className="tool-group">
+              {status.signingIn ? (
+                <button type="button" className="button button-secondary" disabled={busyAction === 'cancel'} onClick={() => void handleCancelSignIn()}>
+                  <LoaderCircle size={15} className="spin" />Cancel sign-in
+                </button>
+              ) : (
+                <button type="button" className="button button-primary" disabled={anythingBusy} onClick={() => void handleSignIn()}>
+                  <LogIn size={15} />Sign in to Copilot Studio
+                </button>
+              )}
+              <span className="studio-mcp-meta">Bridge {status.bridgeVersion} ({status.ring})</span>
+            </div>
+          ) : (
+            <>
+              <div className="studio-mcp-account">
+                <span>Signed in{status.account ? ` as ${status.account}` : ''}</span>
+                <button type="button" className="text-button" disabled={anythingBusy} onClick={() => void handleDisconnect()}>
+                  <LogOut size={14} />Disconnect
+                </button>
+              </div>
+              <div className="studio-mcp-env-row">
+                <label className="field" htmlFor="studio-mcp-environment">
+                  Target environment (non-production only)
+                  <select
+                    id="studio-mcp-environment"
+                    aria-describedby="studio-mcp-environment-note"
+                    value={selectedEnvId}
+                    disabled={anythingBusy || environments.length === 0}
+                    onChange={event => setSelectedEnvId(event.target.value)}
+                  >
+                    {environments.length === 0 && <option value="">No environments loaded</option>}
+                    {environments.map(env => (
+                      <option key={env.id} value={env.id}>
+                        {env.name}{env.type ? ` (${env.type})` : ''}{env.location ? ` — ${env.location}` : ''}{advice.recommended?.id === env.id ? ' — suggested' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <span id="studio-mcp-environment-note" className="studio-env-note">{advice.notes.get(selectedEnvId) ?? ''}</span>
+                </label>
+                <button type="button" className="button button-secondary" disabled={anythingBusy || !selectedEnvId || environments.length === 0} onClick={() => void handleSelectEnvironment()}>
+                  {busyAction === 'environment' ? <LoaderCircle size={15} className="spin" /> : <CheckCircle2 size={15} />}
+                  Use environment
+                </button>
+              </div>
+              <EnvironmentProvisioningPanel disabled={!!busyAction} signInKey={status.signInKey} onAvailable={() => setRefreshTick(tick => tick + 1)} onBusyChange={setProvisioningBusy} />
+              {status.environment && status.environmentAllowed === false && (
+                <div className="inline-alert" role="alert">
+                  <CircleAlert size={16} />
+                  <span>Environment type &ldquo;{status.environment.type ?? 'unknown'}&rdquo; is not allowed for authoring. Choose a sandbox, developer, or trial environment.</span>
+                </div>
+              )}
+              {status.ready && (
+                <div className="tool-group">
+                  {status.contractVerified === false ? (
+                    <button type="button" className="button button-primary" disabled={anythingBusy} onClick={() => void handleVerifyContract()}>
+                      {busyAction === 'probe' ? <LoaderCircle size={15} className="spin" /> : <ShieldCheck size={15} />}
+                      Verify service contract
+                    </button>
+                  ) : (
+                    <button type="button" className="text-button" disabled={anythingBusy} onClick={() => void handleVerifyContract()}>
+                      {busyAction === 'probe' ? <LoaderCircle size={14} className="spin" /> : <ShieldCheck size={14} />}
+                      Re-verify service contract
+                    </button>
+                  )}
+                  <span className="studio-mcp-meta">
+                    {probeSummary
+                      ? `Contract verified (${probeSummary.onlineTools.length} online tools)`
+                      : status.contractVerified
+                        ? `Contract baseline verified (${status.contractCapturedAt ? status.contractCapturedAt.slice(0, 10) : 'ready'})`
+                        : 'Verify the read-only service contract once before authoring or observing workflows.'}
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+          <StudioReadiness readiness={readiness} />
+          {status.ready && (
+            <div className="tool-group">
+              <button type="button" className="text-button" disabled={anythingBusy} onClick={() => void handleCheckCapacity()}>
+                {busyAction === 'capacity' ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
+                Check capacity
+              </button>
+              <span className="studio-mcp-meta">Reads the Copilot Credit capacity of this environment and changes nothing.</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {process && blueprint && status?.ready && (
+        <StudioMcpAuthoringSection
+          key={`${process.id}:${blueprint.id}:${status.environment?.id ?? ''}`}
+          status={status}
+          process={process}
+          blueprint={blueprint}
+          dirty={dirty}
+          canMutate={canMutate}
+          retainedJobs={retainedJobs}
+          connectionBusy={anythingBusy}
+          onBusyChange={onBusyChange}
+          onProcessUpdated={onProcessUpdated}
+        />
+      )}
+
+      {status?.ready && (
+        <div className="studio-mcp-retained">
+          <div className="tool-group">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={inventoryBusy || anythingBusy}
+              onClick={handleCheckInventory}
+            >
+              {inventoryBusy ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
+              Check environment workflows (read-only)
+            </button>
+          </div>
+          {inventoryError && <div className="inline-alert" role="alert"><CircleAlert size={15} /><span>{inventoryError}</span></div>}
+          {inventory && inventory.environmentId === status.environment?.id.toLowerCase() && (
+            <div className="boundary-note boundary-note-stack" role="status">
+              <p>
+                <strong>{inventory.environmentName}</strong>: {inventory.workflows.length} workflow(s) observed,{' '}
+                <strong>{inventory.unregisteredCount} unregistered</strong> in this catalog
+                {inventory.truncated ? ' (list truncated).' : '.'} Unregistered workflows are listed for visibility only and are never registered automatically.
+              </p>
+              {inventory.unregisteredCount > 0 && (
+                <ul>
+                  {inventory.workflows.filter(item => !item.registered).map(item => (
+                    <li key={item.workflowId}>
+                      <strong>{item.name}</strong> (<code className="mono">{item.workflowId}</code>) — {item.lifecycle}
+                      {item.revision ? ` / rev ${item.revision}` : ''}{' '}
+                      <button
+                        type="button"
+                        className="text-button"
+                        disabled={Boolean(importingWorkflowId) || anythingBusy}
+                        onClick={() => {
+                          importAbortRef.current?.abort()
+                          const controller = new AbortController()
+                          importAbortRef.current = controller
+                          const epoch = connectionEpochRef.current
+                          setImportingWorkflowId(item.workflowId)
+                          setImportError(null)
+                          setShowAllUnrepresented(false)
+                          void importStudioMcpWorkflow(
+                            { workflowId: item.workflowId, expectedEnvironmentId: inventory.environmentId },
+                            fetch,
+                            controller.signal,
+                          )
+                            .then(result => {
+                              if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+                              setImportedInspection(result)
+                            })
+                            .catch(failure => {
+                              if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+                              setImportedInspection(null)
+                              setImportError(failure instanceof Error ? failure.message : 'Could not import workflow definition.')
+                            })
+                            .finally(() => {
+                              if (!controller.signal.aborted && connectionEpochRef.current === epoch) setImportingWorkflowId(null)
+                            })
+                        }}
+                      >
+                        {importingWorkflowId === item.workflowId ? 'Inspecting…' : 'Inspect as blueprint (read-only)'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {importError && <div className="inline-alert" role="alert"><CircleAlert size={15} /><span>{importError}</span></div>}
+              {importedInspection && importedInspection.environmentId === status.environment?.id.toLowerCase() && (
+                <div className="studio-mcp-result" role="status">
+                  <div className="studio-mcp-validation-head">
+                    <strong>{importedInspection.blueprint.name}</strong>
+                    <Badge tone="warning">Imported / unverified</Badge>
+                  </div>
+                  <p className="studio-mcp-meta">
+                    {importedInspection.blueprint.nodes.length} step(s) / {importedInspection.blueprint.sources.length} source(s) / {importedInspection.redactionCount} redaction(s) / 0 source writes.
+                  </p>
+                  {importedInspection.unrepresentedConstructs.length > 0 && (
+                    <>
+                      <p className="studio-mcp-meta"><strong>Not fully represented ({importedInspection.unrepresentedConstructs.length}):</strong></p>
+                      <ul>
+                        {(showAllUnrepresented
+                          ? importedInspection.unrepresentedConstructs
+                          : importedInspection.unrepresentedConstructs.slice(0, 12)
+                        ).map((item, idx) => (
+                          <li key={`${item.pointer}-${idx}`}>
+                            <code className="mono">{item.pointer}</code> ({item.kind} / {item.status}): {item.reason}
+                          </li>
+                        ))}
+                      </ul>
+                      {importedInspection.unrepresentedConstructs.length > 12 && (
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => setShowAllUnrepresented(current => !current)}
+                        >
+                          {showAllUnrepresented
+                            ? 'Show fewer constructs'
+                            : `Show all ${importedInspection.unrepresentedConstructs.length} unrepresented constructs`}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

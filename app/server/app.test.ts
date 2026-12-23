@@ -1,0 +1,622 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { AddressInfo } from 'node:net'
+import ExcelJS from 'exceljs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CatalogParseResult } from '../src/domain/catalog.js'
+import type { Blueprint, BootstrapData, GenerationJob } from '../src/domain/contracts.js'
+import { blueprintJsonSchema, validateBlueprint } from '../src/domain/blueprint.js'
+import { initialProcessCatalog, workflowAlignment, type ManagedProcess } from '../src/domain/process-catalog.js'
+import { seedScenario } from '../src/domain/recovery.js'
+import { getSeedBlueprints } from '../src/domain/seeds.js'
+import { extractLocalBlueprint, updateBlueprintPersistence, updateProcessNode } from '../src/ui/workbench.js'
+import { createApp, type AppRuntime } from './app.js'
+import type { BlueprintGenerator } from './generator.js'
+import { probeStudioDraftAccess, StudioDraftTarget, type StudioAuthor } from './studio-author.js'
+import { TEST_WORKFLOW_URL, testBlueprint, testRequest } from './test-fixtures.js'
+import { MAX_CATALOG_BYTES, MAX_CATALOG_JSON_BYTES, MAX_JSON_BYTES } from './validation.js'
+
+interface HttpResult {
+  status: number
+  headers: IncomingHttpHeaders
+  text: string
+  data: unknown
+}
+
+const realDomainServices = { blueprintJsonSchema, getSeedBlueprints, seedScenario, validateBlueprint }
+
+describe('local Express API', () => {
+  let directory: string
+  let runtimes: AppRuntime[]
+  let servers: Server[]
+
+  beforeEach(() => {
+    directory = mkdtempSync(join(tmpdir(), 'pbc-api-test-'))
+    runtimes = []
+    servers = []
+  })
+
+  afterEach(async () => {
+    for (const server of servers) {
+      server.closeAllConnections()
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+    }
+    for (const runtime of runtimes) await runtime.close()
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  async function startTestBackend(TEST_ONLY_generator?: BlueprintGenerator, env: NodeJS.ProcessEnv = {}, studioAuthor?: StudioAuthor) {
+    const runtime = createApp(realDomainServices, {
+      dataDirectory: directory,
+      env: TEST_ONLY_generator ? { COPILOT_GENERATOR_URL: TEST_WORKFLOW_URL, ...env } : env,
+      ...(TEST_ONLY_generator ? { TEST_ONLY: { generator: TEST_ONLY_generator, cleanupMs: 25, studioAuthor } } : {}),
+    })
+    runtimes.push(runtime)
+    const server = createServer(runtime.app)
+    servers.push(server)
+    await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+    const port = (server.address() as AddressInfo).port
+    const send = (path: string, method = 'GET', body?: unknown, headers: Record<string, string> = {}): Promise<HttpResult> => new Promise((resolveResponse, rejectResponse) => {
+      const payload = body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+      const request = httpRequest({
+        hostname: '127.0.0.1', port, path, method,
+        headers: { Host: `127.0.0.1:${runtime.configuration.port}`, Connection: 'close', ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      }, (response) => {
+        const chunks: Buffer[] = []
+        response.on('data', (chunk: Buffer) => chunks.push(chunk))
+        response.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8')
+          resolveResponse({ status: response.statusCode!, headers: response.headers, text, data: text ? JSON.parse(text) as unknown : undefined })
+        })
+      })
+      request.setTimeout(3000, () => request.destroy(new Error('Test HTTP deadline exceeded.')))
+      request.on('error', rejectResponse)
+      request.end(payload)
+    })
+    return { runtime, server, send }
+  }
+
+  it('requires an explicit Studio check to clear a persisted operation after restart', async () => {
+    writeFileSync(join(directory, 'guided-operation.json'), JSON.stringify({ operation: 'test', url: 'private' }))
+    const { send } = await startTestBackend()
+    expect((await send('/api/guide/recovery')).data).toEqual({ pending:true, busy:false, operation:'activation and test' })
+    expect((await send('/api/guide/recovery/acknowledge','POST',{})).status).toBe(409)
+    expect((await send('/api/guide/recovery/acknowledge','POST',{ checkedInStudio:true })).status).toBe(200)
+    expect((await send('/api/guide/recovery')).data).toEqual({ pending:false })
+  })
+
+  it('does not create an arbitrary catalog row from client text', async () => {
+    const { send } = await startTestBackend()
+    expect((await send('/api/bpc/start','POST',{ id:'75.50.020.000', owner:'AP', steps:'Check invoices' })).status).toBe(400)
+  })
+
+  it('keeps custom procedures local and installs the reviewed invoice process idempotently', async () => {
+    const { send } = await startTestBackend()
+    const { source, enabled } = (await send('/api/guide')).data as { source: string; enabled: boolean }
+    expect(enabled).toBe(false)
+    const save = (text: string) => send('/api/guide/save', 'POST', { title: 'Example', source: text })
+    expect((await save('1. Check a document.\n2. Record feedback.')).data).toMatchObject({ pilot: false })
+    expect((await save(source)).data).toMatchObject({ pilot: true })
+    expect((await save(source)).data).toMatchObject({ pilot: true })
+    expect((await send('/api/guide/test', 'POST', {})).status).toBe(404)
+  })
+
+  async function catalogUpload(idHeader = 'Process Sequence ID') {
+    const workbook = new ExcelJS.Workbook()
+    const sheet = workbook.addWorksheet('Processes')
+    sheet.addRow([idHeader, 'Title', 'Level', 'Products', 'Catalog status', 'Microsoft references'])
+    sheet.addRow(['01', 'Receive material', 1, 'Supply Chain', 'Active', 'https://learn.microsoft.com/example'])
+    sheet.addRow(['01.10', 'Legacy receiving', 2, 'Supply Chain', 'Deleted', 'javascript:alert(1)'])
+    sheet.addRow(['02', { formula: '"Invented workflow"', result: 'Invented workflow' }, 1, 'Finance', 'Active'])
+    return { filename: 'synthetic-catalog.xlsx', workbookBase64: Buffer.from(await workbook.xlsx.writeBuffer()).toString('base64') }
+  }
+
+  describe('process catalog', () => {
+    it('creates and polls a native draft job before exposing the verified process link', async () => {
+      const nativeUrl = TEST_WORKFLOW_URL.replace(/2$/, '3')
+      const author: StudioAuthor = { accessValidation: 'at-authoring', create: vi.fn(async (plan, context) => {
+        const target = new StudioDraftTarget({ workflowUrl: TEST_WORKFLOW_URL, browserEndpoint: 'http://127.0.0.1:9223' }, [])
+        context.beforeCreate(await probeStudioDraftAccess(target, context.signal, () => target.listingUrl, async () => ({ inventoryReadable: true, newWorkflowCount: 1, newWorkflowVisible: true, newWorkflowEnabled: true })))
+        context.onCreated(nativeUrl)
+        return { url: nativeUrl, name: plan.name, createdAt: new Date().toISOString(), sourceNodeIds: plan.agents.map(agent => agent.sourceNodeId), kind: plan.kind, verified: true }
+      }) }
+      const generator = { generate: vi.fn(async () => testBlueprint()) }
+      const { send, runtime } = await startTestBackend(generator, {}, author)
+      expect((await send('/api/studio-drafts')).data).toEqual({ available: true, busy: false })
+      const process = initialProcessCatalog(getSeedBlueprints())[2]
+      const request = { processId: process.id, processVersion: process.version, blueprintVersion: 1 }
+      expect((await send('/api/studio-drafts', 'POST', { ...request, publish: true })).status).toBe(422)
+      for (const field of ['plan', 'includedRoles', 'costUncertainty', 'requiredConsent', 'accessValidation', 'authentication', 'authorization', 'canProceed']) {
+        expect((await send('/api/studio-drafts', 'POST', { ...request, [field]: true })).status).toBe(422)
+      }
+      expect((await send('/api/studio-drafts', 'POST', { processId: process.id, blueprintVersion: 1 })).status).toBe(422)
+      expect((await send('/api/studio-drafts', 'POST', { ...request, processVersion: 99 })).status).toBe(409)
+      const queued = await send('/api/studio-drafts', 'POST', request)
+      expect(queued.status).toBe(202)
+      expect(queued.data).toMatchObject({ status: 'queued', processId: process.id, blueprintVersion: 1 })
+      await runtime.waitForIdle()
+      const observed = await send(queued.headers.location!)
+      expect(observed.data).toMatchObject({ status: 'succeeded', workflowUrl: nativeUrl })
+      const records = (await send('/api/process-catalog')).data as ManagedProcess[]
+      expect(records.find(record => record.id === process.id)?.workflows[0]).toMatchObject({ url: nativeUrl, verification: 'browser-verified', lifecycle: 'draft' })
+      expect(generator.generate).not.toHaveBeenCalled()
+      expect(author.create).toHaveBeenCalledTimes(1)
+      expect((await send('/api/studio-drafts/missing')).status).toBe(404)
+    })
+
+    it('records through the reconcile route that no draft was found for a failed creation, once', async () => {
+      const author: StudioAuthor = { accessValidation: 'at-authoring', create: vi.fn(async () => { throw new Error('Failed before proof') }) }
+      const { send, runtime } = await startTestBackend({ generate: vi.fn(async () => testBlueprint()) }, {}, author)
+      const process = initialProcessCatalog(getSeedBlueprints())[2]
+      const request = { processId: process.id, processVersion: process.version, blueprintVersion: 1 }
+      const queued = await send('/api/studio-drafts', 'POST', request)
+      expect(queued.status).toBe(202)
+      await runtime.waitForIdle()
+      const { id } = queued.data as { id: string }
+      const path = `/api/studio-drafts/${id}/reconcile`
+      const body = { outcome: 'no-draft-found', note: 'Searched the workflow list for the draft name.' }
+      expect((await send('/api/studio-drafts', 'POST', request)).status).toBe(409)
+      for (const invalid of [{}, { ...body, note: '' }, { ...body, note: 'two\nlines' }, { ...body, outcome: 'draft-found' }, { ...body, reconciledAt: new Date().toISOString() }, { ...body, status: 'succeeded' }]) {
+        expect((await send(path, 'POST', invalid)).status).toBe(422)
+      }
+      expect((await send(path, 'POST', 'not json')).status).toBe(400)
+      expect((await send('/api/studio-drafts/missing/reconcile', 'POST', body)).status).toBe(404)
+      expect((await send(path)).status).toBe(404)
+      expect((await send(path, 'POST', body)).data).toMatchObject({ id, status: 'failed', reconciliation: { outcome: 'no-draft-found', note: body.note } })
+      expect((await send(path, 'POST', body)).status).toBe(409)
+      expect((await send(`/api/studio-drafts/${id}`)).data).toMatchObject({ status: 'failed', reconciliation: { note: body.note } })
+      const history = (await send(`/api/processes/${process.id}/history`)).data as { entries: { actions: string[]; job: { reconciliation?: { note: string } } }[] }
+      expect(history.entries).toHaveLength(1)
+      expect(history.entries[0]).toMatchObject({ actions: ['review-failure'], job: { reconciliation: { note: body.note } } })
+      expect((await send('/api/studio-drafts', 'POST', request)).status).toBe(202)
+      await runtime.waitForIdle()
+      expect(author.create).toHaveBeenCalledTimes(2)
+    })
+
+    function process(): ManagedProcess {
+      return {
+        id: 'process-http-test', version: 1, name: 'Request review', businessArea: 'Operations', ownerRole: 'Reviewer', blueprintId: getSeedBlueprints()[0].id,
+        outcome: { description: 'Prepare complete requests for review.', metric: 'Time to a review-ready request', direction: 'reduce' },
+        workflows: [{ name: 'Request workflow', url: TEST_WORKFLOW_URL, blueprintVersion: 1, linkedAt: '2000-01-01T00:00:00.000Z', lifecycle: 'draft', verification: 'user-linked' }],
+      }
+    }
+
+    it('returns a direct array of intended outcomes without bootstrap changes or native generation', async () => {
+      const generator = { generate: vi.fn(async () => testBlueprint()) }
+      const { send } = await startTestBackend(generator)
+      const before = (await send('/api/bootstrap')).data
+      const response = await send('/api/process-catalog')
+      expect(response.status).toBe(200)
+      expect(response.data).toEqual(initialProcessCatalog(getSeedBlueprints()))
+      expect(response.headers['cache-control']).toBe('no-store')
+      expect((await send('/api/process-catalog', 'POST', process())).status).toBe(201)
+      expect((await send('/api/bootstrap')).data).toEqual(before)
+      expect(generator.generate).not.toHaveBeenCalled()
+    })
+
+    it('creates version one, increments exact base versions, and preserves records across API restart', async () => {
+      const { send, server, runtime } = await startTestBackend()
+      const input = process()
+      const startedAt = Date.now()
+      const created = await send('/api/process-catalog', 'POST', input)
+      expect(created.status).toBe(201)
+      const saved = created.data as ManagedProcess
+      expect(saved).toMatchObject({ id: input.id, version: 1 })
+      expect(Date.parse(saved.workflows[0].linkedAt)).toBeGreaterThanOrEqual(startedAt)
+      expect(Date.parse(saved.workflows[0].linkedAt)).toBeLessThanOrEqual(Date.now())
+      const updated = await send('/api/process-catalog', 'POST', { ...saved, ownerRole: 'Process lead' })
+      expect(updated.status).toBe(200)
+      expect(updated.data).toEqual({ ...saved, ownerRole: 'Process lead', version: 2 })
+      const conflict = await send('/api/process-catalog', 'POST', { ...saved, ownerRole: 'Stale owner' })
+      expect(conflict.status).toBe(409)
+      expect(conflict.data).toMatchObject({ code: 'VERSION_CONFLICT', error: expect.stringContaining('edits are retained') })
+      await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+      await runtime.close()
+      const restarted = await startTestBackend()
+      expect((await restarted.send('/api/process-catalog')).data).toContainEqual(updated.data)
+      expect(((await restarted.send('/api/bootstrap')).data as BootstrapData).blueprints).toEqual(getSeedBlueprints())
+    })
+
+    it('keeps workflow model versions stable when the blueprint changes', async () => {
+      const { send } = await startTestBackend()
+      const created = (await send('/api/process-catalog', 'POST', process())).data as ManagedProcess
+      const blueprint = getSeedBlueprints()[0]
+      const updated = (await send('/api/blueprints', 'POST', { ...blueprint, name: 'Updated model' })).data as Blueprint
+      const records = (await send('/api/process-catalog')).data as ManagedProcess[]
+      expect(records).toContainEqual(created)
+      expect(workflowAlignment(updated, created.workflows[0])).toBe('blueprint-changed')
+      const saved = await send('/api/process-catalog', 'POST', { ...created, ownerRole: 'Process lead' })
+      expect(saved.status).toBe(200)
+      expect((saved.data as ManagedProcess).workflows).toEqual(created.workflows)
+    })
+
+    it.each([
+      ['unknown blueprint', (record: ManagedProcess) => ({ ...record, blueprintId: 'not-installed' })],
+      ['invalid new version', (record: ManagedProcess) => ({ ...record, version: 2 })],
+      ['empty process name', (record: ManagedProcess) => ({ ...record, name: ' ' })],
+      ['missing outcome', (record: ManagedProcess) => ({ ...record, outcome: undefined })],
+      ['unexpected body fields', (record: ManagedProcess) => ({ ...record, runVerified: true })],
+      ['measured savings', (record: ManagedProcess) => ({ ...record, outcome: { ...record.outcome, measuredSavings: 1000 } })],
+      ['unsafe link', (record: ManagedProcess) => ({ ...record, workflows: [{ ...record.workflows[0], url: 'javascript:alert(1)' }] })],
+      ['noncanonical URL', (record: ManagedProcess) => ({ ...record, workflows: [{ ...record.workflows[0], url: `${TEST_WORKFLOW_URL}#token=not-a-real-token` }] })],
+      ['forged browser verification', (record: ManagedProcess) => ({ ...record, workflows: [{ ...record.workflows[0], verification: 'browser-verified' }] })],
+      ['future model version', (record: ManagedProcess) => ({ ...record, workflows: [{ ...record.workflows[0], blueprintVersion: 99 }] })],
+      ['nonpositive model version', (record: ManagedProcess) => ({ ...record, workflows: [{ ...record.workflows[0], blueprintVersion: 0 }] })],
+      ['duplicate workflow', (record: ManagedProcess) => ({ ...record, workflows: [record.workflows[0], { ...record.workflows[0] }] })],
+    ])('returns 422 for %s and leaves stored processes untouched', async (_label, change) => {
+      const { send } = await startTestBackend()
+      const response = await send('/api/process-catalog', 'POST', change(process()))
+      expect(response.status).toBe(422)
+      expect(response.data).toMatchObject({ code: 'INVALID_REQUEST' })
+      expect(response.text.length).toBeLessThan(350)
+      expect(response.text).not.toMatch(/node_modules|stack|not-a-real-token/)
+      expect((await send('/api/process-catalog')).data).toEqual(initialProcessCatalog(getSeedBlueprints()))
+    })
+
+    it('retains local host, origin, credentials, content type and JSON guards', async () => {
+      const { send } = await startTestBackend()
+      for (const method of ['GET', 'POST']) {
+        for (const headers of [{ Host: 'attacker.test:4174' }, { Origin: 'https://attacker.test' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+          expect((await send('/api/process-catalog', method, method === 'POST' ? process() : undefined, headers)).status).toBe(403)
+        }
+      }
+      expect((await send('/api/process-catalog', 'POST', process(), { Authorization: 'Bearer test-secret' })).status).toBe(400)
+      expect((await send('/api/process-catalog', 'POST', process(), { 'Content-Type': 'text/plain' })).status).toBe(415)
+      expect((await send('/api/process-catalog', 'POST', process(), { 'Content-Encoding': 'gzip' })).status).toBe(415)
+      expect((await send('/api/process-catalog', 'POST', '{')).data).toMatchObject({ code: 'INVALID_JSON' })
+      expect((await send('/api/process-catalog', 'POST', { text: 'x'.repeat(MAX_JSON_BYTES) })).status).toBe(413)
+      expect((await send('/api/process-catalog', 'DELETE')).status).toBe(405)
+    })
+  })
+
+  it('persists agent model selections as draft revisions across API restart and rejects invalid scope', async () => {
+    const { send, server, runtime } = await startTestBackend()
+    const blueprint = getSeedBlueprints()[0]
+    const agent = blueprint.nodes.find(node => node.kind === 'agent')!
+    const draft = updateProcessNode(blueprint, agent.id, { ...agent, agentModel: { mode: 'selected', complexity: 'high', modelId: 'claude-opus-5' } })
+    const response = await send('/api/blueprints', 'POST', draft)
+    expect(response.status).toBe(200)
+    const saved = response.data as Blueprint
+    expect(saved).toMatchObject({ version: 2, reviewStatus: 'draft', sources: blueprint.sources })
+    expect(saved.nodes.find(node => node.id === agent.id)?.agentModel).toEqual({ mode: 'selected', complexity: 'high', modelId: 'claude-opus-5' })
+    expect((await send('/api/blueprints', 'POST', draft)).status).toBe(409)
+    const invalid = structuredClone(saved)
+    invalid.nodes[0].agentModel = { mode: 'recommended', complexity: 'auto' }
+    expect((await send('/api/blueprints', 'POST', invalid)).status).toBe(422)
+    await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+    await runtime.close()
+    const restarted = await startTestBackend()
+    const bootstrap = (await restarted.send('/api/bootstrap')).data as BootstrapData
+    expect(bootstrap.blueprints.find(node => node.id === blueprint.id)).toEqual(saved)
+  })
+
+  it('imports a real XLSX catalog as metadata without persistence, fetching references, or generation', async () => {
+    const generator = { generate: vi.fn(async () => testBlueprint()) }
+    const { send } = await startTestBackend(generator)
+    const upload = await catalogUpload()
+    const response = await send('/api/catalog', 'POST', { ...upload, filename: 'C:\\fakepath\\<catalog>\u0000.xlsx' })
+    expect(response.status).toBe(200)
+    const catalog = response.data as CatalogParseResult & { filename: string }
+    expect(catalog.filename).toBe('_catalog__.xlsx')
+    expect(catalog).toMatchObject({ sourceKind: 'uploaded-catalog', sheetName: 'Processes' })
+    expect(catalog).toHaveProperty('mappedColumns', [
+      { field: 'id', column: 'A', header: 'Process Sequence ID' },
+      { field: 'title', column: 'B', header: 'Title' },
+      { field: 'level', column: 'C', header: 'Level' },
+      { field: 'products', column: 'D', header: 'Products' },
+      { field: 'status', column: 'E', header: 'Catalog status' },
+      { field: 'referenceUrls', column: 'F', header: 'Microsoft references' },
+    ])
+    expect(catalog.entries).toHaveLength(2)
+    expect(catalog.entries[0]).toMatchObject({ id: '01', title: 'Receive material', level: 1, row: 2, status: 'Active' })
+    expect(catalog.entries[1]).toMatchObject({ id: '01.10', parentId: '01', status: 'Deleted', row: 3, referenceUrls: [] })
+    expect(catalog.issues.join(' ')).toMatch(/formula.*ignored/)
+    expect(catalog.issues.join(' ')).toContain('not execution order or workflow edges')
+    expect(catalog).not.toHaveProperty('nodes')
+    expect(catalog).not.toHaveProperty('edges')
+    expect(response.headers['cache-control']).toBe('no-store')
+    expect(((await send('/api/bootstrap')).data as BootstrapData).blueprints).toEqual(getSeedBlueprints())
+    expect(generator.generate).not.toHaveBeenCalled()
+    expect((await send('/api/catalog')).status).toBe(404)
+  })
+
+  it('reports only the normalized MS BPC identity column and numbered titles used for intake', async () => {
+    const { send } = await startTestBackend()
+    const workbook = new ExcelJS.Workbook()
+    const sheet = workbook.addWorksheet('Official-shaped fixture')
+    sheet.addRow(['ID', 'Process sequence ID  MS BPC', 'Title 2', 'Title 3', 'Products MS BPC'])
+    sheet.addRow(['ID', 'Process sequence ID', 'Title 2', 'Title 3', 'Products'])
+    sheet.addRow([123, '75.00.000.000', 'Source to pay', null, 'Supply Chain Management'])
+    sheet.addRow([456, '75.40.000.000', null, 'Procure goods and services', 'Supply Chain Management'])
+    const response = await send('/api/catalog', 'POST', { filename: 'official-shaped.xlsx', workbookBase64: Buffer.from(await workbook.xlsx.writeBuffer()).toString('base64') })
+    expect(response.status).toBe(200)
+    const result = response.data as CatalogParseResult & { mappedColumns: { field: string; column: string; header: string }[] }
+    expect(result.entries.map(entry => entry.id)).toEqual(['75.00.000.000', '75.40.000.000'])
+    expect(result.mappedColumns.filter(mapping => mapping.field === 'id')).toEqual([{ field: 'id', column: 'B', header: 'Process sequence ID  MS BPC' }])
+    expect(result.mappedColumns.filter(mapping => mapping.field.startsWith('title')).map(mapping => mapping.field)).toEqual(['title2', 'title3'])
+  })
+
+  it('requires canonical padded base64 and an XLSX catalog filename with no arbitrary URL or parser options', async () => {
+    const { send } = await startTestBackend()
+    for (const workbookBase64 of ['', 'a', '!!!!', 'Zg', 'Zg===', 'Zh==', 'Zg==\n', '-w==', '_w==', 'data:application/zip;base64,Zg==']) {
+      const response = await send('/api/catalog', 'POST', { filename: 'catalog.xlsx', workbookBase64 })
+      expect(response.status, workbookBase64).toBe(400)
+      expect(response.data).toMatchObject({ code: 'INVALID_CATALOG_UPLOAD' })
+    }
+    const upload = await catalogUpload()
+    for (const extra of [{ filename: 'catalog.xls' }, { filename: 'catalog.xlsm' }, { filename: 'catalog.xlsx.exe' }, { url: 'https://attacker.test/catalog.xlsx' }, { sheetName: 'Processes' }]) {
+      expect((await send('/api/catalog', 'POST', { ...upload, ...extra })).status).toBe(400)
+    }
+  })
+
+  it('scopes the 7 MiB JSON envelope to catalog uploads and caps decoded workbooks at 5 MiB', async () => {
+    const { send } = await startTestBackend()
+    const paddedJson = JSON.stringify(await catalogUpload()) + ' '.repeat(MAX_JSON_BYTES)
+    expect((await send('/api/catalog', 'POST', paddedJson)).status).toBe(200)
+    expect((await send('/api/jobs', 'POST', paddedJson)).data).toMatchObject({ code: 'BODY_TOO_LARGE' })
+    const atLimit = await send('/api/catalog', 'POST', { filename: 'catalog.xlsx', workbookBase64: Buffer.alloc(MAX_CATALOG_BYTES).toString('base64') })
+    expect(atLimit.status).toBe(422)
+    expect(atLimit.data).toMatchObject({ code: 'CATALOG_PARSE_FAILED' })
+    const tooLarge = await send('/api/catalog', 'POST', { filename: 'catalog.xlsx', workbookBase64: Buffer.alloc(MAX_CATALOG_BYTES + 1).toString('base64') })
+    expect(tooLarge.status).toBe(413)
+    expect(tooLarge.data).toMatchObject({ code: 'CATALOG_TOO_LARGE' })
+    const envelope = await send('/api/catalog', 'POST', JSON.stringify(await catalogUpload()) + ' '.repeat(MAX_CATALOG_JSON_BYTES))
+    expect(envelope.status).toBe(413)
+    expect(envelope.data).toMatchObject({ code: 'CATALOG_BODY_TOO_LARGE' })
+  })
+
+  it('keeps host, origin, credentials, content encoding and JSON guards on the catalog route', async () => {
+    const { send } = await startTestBackend()
+    const upload = await catalogUpload()
+    for (const headers of [{ Host: 'attacker.test:4174' }, { Origin: 'https://attacker.test' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+      expect((await send('/api/catalog', 'POST', upload, headers)).status).toBe(403)
+    }
+    expect((await send('/api/catalog', 'POST', upload, { Authorization: 'Bearer test-secret' })).status).toBe(400)
+    expect((await send('/api/catalog', 'POST', upload, { 'Content-Type': 'text/plain' })).status).toBe(415)
+    expect((await send('/api/catalog', 'POST', upload, { 'Content-Encoding': 'gzip' })).status).toBe(415)
+    expect((await send('/api/catalog', 'POST', '{')).data).toMatchObject({ code: 'INVALID_JSON' })
+    const allowed = await send('/api/catalog', 'POST', upload, { Origin: 'http://localhost:5174' })
+    expect(allowed.status).toBe(200)
+    expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:5174')
+  })
+
+  it('returns actionable bounded workbook errors without leaking an internal stack', async () => {
+    const { send } = await startTestBackend()
+    const invalid = await send('/api/catalog', 'POST', { filename: 'catalog.xlsx', workbookBase64: Buffer.from('Not an XLSX').toString('base64') })
+    expect(invalid.status).toBe(422)
+    expect(invalid.data).toMatchObject({ code: 'CATALOG_PARSE_FAILED', error: expect.stringContaining('unencrypted XLSX') })
+    const unmapped = await send('/api/catalog', 'POST', await catalogUpload('Unknown column'))
+    expect(unmapped.status).toBe(422)
+    expect(unmapped.data).toMatchObject({ error: expect.stringContaining('Missing id header') })
+    expect(unmapped.text).toContain('headers in row 1')
+    expect(unmapped.text).not.toContain('Set sheetName/headerRow/columns')
+    expect(unmapped.text).not.toMatch(/stack|node_modules|at parseCatalog/)
+  })
+
+  it('boots real domain seeds once, reports capabilities without native URLs, and does not auto-run the generator', async () => {
+    const { send } = await startTestBackend()
+    expect((await send('/api/health')).data).toEqual({ status: 'ok', generatorReady: false })
+    const response = await send('/api/bootstrap')
+    const data = response.data as BootstrapData
+    expect(data.blueprints).toEqual(getSeedBlueprints())
+    expect(data.scenario).toEqual(seedScenario)
+    expect(data.nativeEvidence).toEqual([])
+    expect(data.capabilities).toMatchObject({ generatorReady: false, mode: 'native-mcp' })
+    expect(response.headers['x-powered-by']).toBeUndefined()
+    expect(response.headers['cache-control']).toBe('no-store')
+    expect((await send('/api/jobs', 'POST', testRequest())).status).toBe(503)
+  })
+
+  it('resets review on changed content and accepts explicit same-content review only', async () => {
+    const { send } = await startTestBackend()
+    const blueprint = ((await send('/api/bootstrap')).data as BootstrapData).blueprints[0]
+    const edited = { ...blueprint, name: 'Edited process', reviewStatus: 'reviewed' }
+    const response = await send('/api/blueprints', 'POST', edited)
+    expect(response.status).toBe(200)
+    const saved = response.data as Blueprint
+    expect(saved).toMatchObject({ name: 'Edited process', reviewStatus: 'draft', version: blueprint.version + 1 })
+    expect((await send(`/api/blueprints/${saved.id}`)).data).toEqual(saved)
+    expect((await send('/api/blueprints', 'POST', edited)).status).toBe(409)
+    expect((await send('/api/blueprints', 'POST', { ...saved, generator: 'copilot-studio' })).status).toBe(422)
+    expect((await send('/api/blueprints', 'POST', { ...saved, sources: saved.sources.map(source => ({ ...source, text: 'Changed original evidence.' })) })).status).toBe(422)
+    const review = await send('/api/blueprints', 'POST', { ...saved, reviewStatus: 'reviewed' })
+    expect(review.status).toBe(200)
+    expect(review.data).toEqual({ ...saved, version: saved.version + 1, reviewStatus: 'reviewed' })
+    expect((await send(`/api/blueprints/${saved.id}`)).data).toEqual(review.data)
+    expect((await send('/api/blueprints', 'POST', { ...saved, reviewStatus: 'reviewed' })).status).toBe(409)
+  })
+
+  it('saves two real UI edits against the persisted version, rejects competing edits, and reloads after restart', async () => {
+    const { send, server, runtime } = await startTestBackend()
+    const original = ((await send('/api/bootstrap')).data as BootstrapData).blueprints[0]
+    const review = await send('/api/blueprints', 'POST', { ...original, reviewStatus: 'reviewed' })
+    expect(review.status).toBe(200)
+    const reviewed = review.data as Blueprint
+    expect(reviewed.reviewStatus).toBe('reviewed')
+    const first = updateProcessNode(reviewed, reviewed.nodes[0].id, { label: 'First local edit', description: 'Verify the incoming request.', lane: 'Process owner' })
+    const second = updateProcessNode(first, first.nodes[1].id, { label: 'Second local edit', description: 'Check the recorded details.', lane: 'Reviewer' })
+    expect(first).toMatchObject({ version: reviewed.version, reviewStatus: 'draft' })
+    expect(second).toMatchObject({ version: reviewed.version, reviewStatus: 'draft' })
+    const response = await send('/api/blueprints', 'POST', second)
+    expect(response.status).toBe(200)
+    const saved = response.data as Blueprint
+    expect(saved).toEqual({ ...second, version: reviewed.version + 1 })
+    expect(saved.nodes.slice(0, 2).map(node => node.label)).toEqual(['First local edit', 'Second local edit'])
+    const competing = updateProcessNode(reviewed, reviewed.nodes[0].id, { label: 'Competing edit', description: 'An edit from another snapshot.', lane: 'Another owner' })
+    const conflict = await send('/api/blueprints', 'POST', competing)
+    expect(conflict.status).toBe(409)
+    expect(conflict.data).toMatchObject({ code: 'VERSION_CONFLICT' })
+    expect((await send(`/api/blueprints/${saved.id}`)).data).toEqual(saved)
+    const nextEdit = updateProcessNode(saved, saved.nodes[0].id, { label: 'Subsequent local edit', description: 'Update the saved draft.', lane: 'Process owner' })
+    const nextSave = await send('/api/blueprints', 'POST', nextEdit)
+    expect(nextSave.status).toBe(200)
+    expect(nextSave.data).toEqual({ ...nextEdit, version: saved.version + 1 })
+    await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
+    await runtime.close()
+    const restarted = await startTestBackend()
+    expect((await restarted.send(`/api/blueprints/${saved.id}`)).data).toEqual(nextSave.data)
+    expect(((await restarted.send('/api/bootstrap')).data as BootstrapData).blueprints.find(blueprint => blueprint.id === saved.id)).toEqual(nextSave.data)
+  })
+
+  it('persists edited local extractions at version one and keeps repeated extractions independent', async () => {
+    const { send } = await startTestBackend()
+    const request = testRequest()
+    request.documents[0].text = '1. Receive request\n2. Review request'
+    request.documents[0].provenance = 'user'
+    const extracted = extractLocalBlueprint(request)
+    const firstEdit = updateProcessNode(extracted, extracted.nodes[0].id, { label: 'Receive local requirements', description: 'Retain the submitted document.', lane: 'Document reviewer' })
+    const local = updateProcessNode(firstEdit, firstEdit.nodes[1].id, { label: 'Inspect request', description: 'Check the submitted requirement.', lane: 'Process owner' })
+    local.createdAt = '2000-01-01T00:00:00.000Z'
+    const response = await send('/api/blueprints', 'POST', local)
+    expect(response.status).toBe(201)
+    const saved = response.data as Blueprint
+    expect(response.headers.location).toBe(`/api/blueprints/${saved.id}`)
+    expect(saved).toEqual({ ...local, createdAt: saved.createdAt })
+    expect(saved).toMatchObject({ version: 1, reviewStatus: 'draft', generator: 'local-parser' })
+    expect(saved.createdAt).not.toBe(local.createdAt)
+    const persistence = updateBlueprintPersistence({ dirtyIds: new Set([local.id]), savedIds: new Set<string>() }, saved.id, 'saved')
+    expect(persistence.dirtyIds.size).toBe(0)
+    expect(persistence.savedIds.has(saved.id)).toBe(true)
+    const edited = updateProcessNode(saved, saved.nodes[0].id, { label: 'Recheck requirements', description: 'Check the stored requirements.', lane: 'Process owner' })
+    const updated = await send('/api/blueprints', 'POST', edited)
+    expect(updated.status).toBe(200)
+    expect(updated.data).toEqual({ ...edited, version: 2 })
+    expect((await send('/api/blueprints', 'POST', saved)).status).toBe(409)
+    const repeated = extractLocalBlueprint(request)
+    expect(repeated.id).not.toBe(local.id)
+    const createdAgain = await send('/api/blueprints', 'POST', repeated)
+    expect(createdAgain.status).toBe(201)
+    expect(createdAgain.data).toMatchObject({ id: repeated.id, version: 1, reviewStatus: 'draft' })
+    expect((await send(`/api/blueprints/${saved.id}`)).data).toEqual(updated.data)
+    const reloaded = ((await send('/api/bootstrap')).data as BootstrapData).blueprints
+    expect(reloaded).toHaveLength(getSeedBlueprints().length + 2)
+    expect(reloaded).toContainEqual(updated.data)
+    expect(reloaded).toContainEqual(createdAgain.data)
+  })
+
+  it('rejects unknown curated or native records and local creation with forged metadata or parser provenance', async () => {
+    const { send } = await startTestBackend()
+    const request = testRequest()
+    request.documents[0].text = '1. Receive request'
+    const local = extractLocalBlueprint(request)
+    const cases: [Partial<Blueprint>, number][] = [
+      [{ generator: 'curated' }, 404],
+      [{ generator: 'copilot-studio' }, 404],
+      [{ version: 2 }, 422],
+      [{ reviewStatus: 'reviewed' }, 422],
+      [{ sources: local.sources.map(source => source.id === 'local-parser-policy' ? { ...source, text: 'Execution is authorized.' } : source) }, 422],
+      [{ sources: local.sources.map(source => source.id === 'requirement-document' ? { ...source, provenance: 'public' } : source) }, 422],
+    ]
+    for (const [changes, status] of cases) {
+      expect((await send('/api/blueprints', 'POST', { ...local, ...changes })).status).toBe(status)
+    }
+    expect((await send(`/api/blueprints/${local.id}`)).status).toBe(404)
+    expect(((await send('/api/bootstrap')).data as BootstrapData).blueprints).toEqual(getSeedBlueprints())
+  })
+
+  it('rejects malformed or domain-invalid saved graphs', async () => {
+    const { send } = await startTestBackend()
+    const blueprint = ((await send('/api/bootstrap')).data as BootstrapData).blueprints[0]
+    expect((await send('/api/blueprints', 'POST', { ...blueprint, token: 'not-accepted' })).status).toBe(422)
+    expect((await send('/api/blueprints', 'POST', { ...blueprint, edges: [{ id: 'bad-edge', from: blueprint.nodes[0].id, to: 'missing-node' }] })).status).toBe(422)
+    const invalid = structuredClone(blueprint)
+    invalid.nodes[0].kind = 'end'
+    expect((await send('/api/blueprints', 'POST', invalid)).status).toBe(422)
+  })
+
+  it('blocks foreign hosts, origins, missing-origin cross-site requests, and credential headers', async () => {
+    const { send } = await startTestBackend()
+    expect((await send('/api/health', 'GET', undefined, { Host: 'attacker.test:4174' })).status).toBe(403)
+    for (const Origin of ['https://attacker.test', 'http://localhost.attacker.test:5173', 'http://localhost:9999', 'null']) {
+      expect((await send('/api/jobs', 'POST', testRequest(), { Origin })).status).toBe(403)
+    }
+    expect((await send('/api/jobs', 'POST', testRequest(), { 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403)
+    const credentials = await send('/api/health', 'GET', undefined, { Authorization: 'Bearer test-secret' })
+    expect(credentials.status).toBe(400)
+    expect(credentials.text).not.toContain('test-secret')
+  })
+
+  it('allows only configured dev origins and content-type-only CORS preflights', async () => {
+    const { send } = await startTestBackend()
+    const Origin = 'http://localhost:5174'
+    const preflight = await send('/api/jobs', 'OPTIONS', undefined, { Origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' })
+    expect(preflight.status).toBe(204)
+    expect(preflight.headers['access-control-allow-origin']).toBe(Origin)
+    expect(preflight.headers['access-control-allow-credentials']).toBeUndefined()
+    expect((await send('/api/jobs', 'OPTIONS', undefined, { Origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization' })).status).toBe(403)
+    const proxied = await send('/api/health', 'GET', undefined, { Host: '127.0.0.1:5173', Origin: 'http://127.0.0.1:5173' })
+    expect(proxied.status).toBe(200)
+    expect((await send('/api/jobs', 'POST', testRequest(), { Origin })).status).toBe(503)
+  })
+
+  it('rejects unsupported content, oversized bodies, excessive documents, and malformed JSON safely', async () => {
+    const { send } = await startTestBackend()
+    expect((await send('/api/jobs', 'POST', testRequest(), { 'Content-Type': 'text/plain' })).status).toBe(415)
+    expect((await send('/api/jobs', 'POST', testRequest(), { 'Content-Encoding': 'gzip' })).status).toBe(415)
+    expect((await send('/api/jobs', 'POST', '{')).status).toBe(400)
+    expect((await send('/api/jobs', 'POST', { content: 'a'.repeat(MAX_JSON_BYTES) })).status).toBe(413)
+    const oversized = testRequest()
+    oversized.documents[0].text = 'a'.repeat(50_001)
+    expect((await send('/api/jobs', 'POST', oversized)).status).toBe(400)
+    const response = await send('/api/not-found?secret=test-secret')
+    expect(response.status).toBe(404)
+    expect(response.text).not.toMatch(/test-secret|stack|node_modules/)
+    expect((await send('/api/erp/write', 'POST', {})).status).toBe(404)
+  })
+
+  it('returns valid local proof evidence only, with no fallback fabricated proof', async () => {
+    const { send } = await startTestBackend()
+    writeFileSync(join(directory, 'native-evidence.json'), '{bad JSON')
+    expect(((await send('/api/bootstrap')).data as BootstrapData).nativeEvidence).toEqual([])
+    const evidence = [{ id: 'test-proof', title: 'Test evidence', kind: 'synthetic', observedAt: '2026-09-01T00:00:00Z', details: { verified: false } }]
+    writeFileSync(join(directory, 'native-evidence.json'), JSON.stringify(evidence))
+    expect(((await send('/api/bootstrap')).data as BootstrapData).nativeEvidence).toEqual(evidence)
+    writeFileSync(join(directory, 'native-evidence.json'), JSON.stringify([...evidence, { invalid: true }]))
+    expect(((await send('/api/bootstrap')).data as BootstrapData).nativeEvidence).toEqual([])
+  })
+
+  it('exposes queued/running/completed jobs and adopts the worker-persisted draft as saved with a TEST ONLY fake generator', async () => {
+    let finish: ((value: unknown) => void) | undefined
+    const TEST_ONLY_generator: BlueprintGenerator = {
+      generate: vi.fn(async (_request, context) => {
+        context.onStage('Running native Agent')
+        return new Promise((resolve) => { finish = resolve })
+      }),
+    }
+    const { send, runtime } = await startTestBackend(TEST_ONLY_generator)
+    const response = await send('/api/jobs', 'POST', testRequest())
+    expect(response.status).toBe(202)
+    const job = response.data as GenerationJob
+    expect(job.status).toBe('queued')
+    expect(response.headers.location).toBe(`/api/jobs/${job.id}`)
+    await vi.waitFor(() => expect(finish).toBeDefined())
+    expect((await send(`/api/jobs/${job.id}`)).data).toMatchObject({ status: 'running', stage: 'Running native Agent' })
+    finish?.(testBlueprint())
+    await runtime.waitForIdle()
+    const completed = (await send(`/api/jobs/${job.id}`)).data as GenerationJob
+    expect(completed.status).toBe('succeeded')
+    const generated = completed.blueprint!
+    expect(generated).toMatchObject({ generator: 'copilot-studio', version: 1, reviewStatus: 'draft' })
+    expect((await send(`/api/blueprints/${generated.id}`)).data).toEqual(generated)
+    const persistence = updateBlueprintPersistence({ dirtyIds: new Set(['other-draft']), savedIds: new Set<string>() }, generated.id, 'saved')
+    expect(persistence.dirtyIds).toEqual(new Set(['other-draft']))
+    expect(persistence.savedIds.has(generated.id)).toBe(true)
+    const bootstrap = await send('/api/bootstrap')
+    expect((bootstrap.data as BootstrapData).blueprints).toHaveLength(getSeedBlueprints().length + 1)
+    expect((bootstrap.data as BootstrapData).blueprints).toContainEqual(generated)
+    expect((bootstrap.data as BootstrapData).capabilities).toMatchObject({ generatorReady: true, mode: 'native-browser' })
+    expect(bootstrap.text).not.toContain(TEST_WORKFLOW_URL)
+    expect((await send('/api/jobs/missing-job')).status).toBe(404)
+  })
+
+  it('does not allow test generator injection in production', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    try {
+      expect(() => createApp(realDomainServices, { dataDirectory: directory, env: {}, TEST_ONLY: { generator: { generate: async () => testBlueprint() } } })).toThrow('NODE_ENV=test')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})

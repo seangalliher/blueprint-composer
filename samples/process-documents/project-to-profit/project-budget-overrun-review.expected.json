@@ -1,0 +1,126 @@
+{
+  "id": "pack-project-budget-overrun-review",
+  "title": "Project Budget Overrun and Change Request Review",
+  "domain": "Project to profit",
+  "shape": "mixed-approvals",
+  "summary": "Decide how to respond when a project reaches its budget threshold by comparing actual and committed cost with the contract, then approving, revising or freezing the budget.",
+  "templateId": "project-budget-overrun-review",
+  "area": {
+    "id": "project-to-profit",
+    "title": "Project to profit",
+    "sequenceId": "80.00.000.000"
+  },
+  "documentNumber": "PRJ-SOP-006",
+  "files": [
+    "project-budget-overrun-review.md",
+    "project-budget-overrun-review.pdf"
+  ],
+  "caseInput": "project-budget-overrun-review.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "project-budget-overrun-review-1",
+      "label": "Raise the budget threshold alert",
+      "role": "Project Manager",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Project Manager raises the budget threshold alert with the project number and the forecast at completion.",
+      "keywords": [
+        "threshold",
+        "alert",
+        "forecast"
+      ]
+    },
+    {
+      "id": "project-budget-overrun-review-2",
+      "label": "Read actuals, commitments and the contract",
+      "role": "Project Accountant",
+      "system": "Dynamics 365 Project Operations",
+      "kind": "step",
+      "sourcePassage": "Project Accountant reads the posted actuals, the open commitments and the contract terms in Dynamics 365 Project Operations.",
+      "keywords": [
+        "actuals",
+        "commitments",
+        "contract"
+      ]
+    },
+    {
+      "id": "project-budget-overrun-review-3",
+      "label": "Compute the estimate to complete and margin impact",
+      "role": "Project Accountant",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Project Accountant calculates the estimate to complete, the variance to budget and the effect on margin.",
+      "keywords": [
+        "estimate to complete",
+        "variance",
+        "margin"
+      ]
+    },
+    {
+      "id": "project-budget-overrun-review-4",
+      "label": "Confirm the project financials reconcile",
+      "role": "Project Accountant",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the actuals, the commitments and the contract value reconcile to the project ledger.",
+      "keywords": [
+        "reconcile",
+        "actuals",
+        "ledger"
+      ]
+    },
+    {
+      "id": "project-budget-overrun-review-5",
+      "label": "Explain cost drivers and change options",
+      "role": "Project Manager",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Project Manager explains the cost drivers and lists the change options with their cost.",
+      "keywords": [
+        "cost drivers",
+        "change options"
+      ]
+    },
+    {
+      "id": "project-budget-overrun-review-6",
+      "label": "Approve the budget revision",
+      "role": "Engagement Partner",
+      "roleAliases": [
+        "Finance Business Partner"
+      ],
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Engagement Partner and Finance Business Partner approve the budget revision together.",
+      "keywords": [
+        "approve",
+        "budget revision"
+      ]
+    },
+    {
+      "id": "project-budget-overrun-review-7",
+      "label": "Prepare the project budget revision draft",
+      "role": "Project Accountant",
+      "system": "Dynamics 365 Project Operations",
+      "kind": "step",
+      "sourcePassage": "Project Accountant prepares the project budget revision draft in Dynamics 365 Project Operations.",
+      "keywords": [
+        "budget revision",
+        "draft"
+      ]
+    },
+    {
+      "id": "project-budget-overrun-review-8",
+      "label": "Freeze spend and hold the change",
+      "role": "Project Manager",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Project Manager freezes new spend on the project when the revision is not approved.",
+      "keywords": [
+        "freezes",
+        "spend",
+        "not approved"
+      ]
+    }
+  ]
+}

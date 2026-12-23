@@ -1,0 +1,135 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Length 3819 >>
+stream
+BT /F2 16 Tf 56.00 724.00 Td (PM-GATE-002 New Product Launch Pricing and Costing) Tj ET
+BT /F2 16 Tf 56.00 701.60 Td (Readiness) Tj ET
+BT /F1 10.5 Tf 56.00 676.20 Td (Document PM-GATE-002 | Owner Commercial Operations Director | Version 1.1 | Effective) Tj ET
+BT /F1 10.5 Tf 56.00 662.20 Td (2026-02-16) Tj ET
+BT /F2 13 Tf 56.00 631.20 Td (Purpose) Tj ET
+BT /F1 10.5 Tf 56.00 610.00 Td (Confirm that a new product has released master data, an active cost version and trade) Tj ET
+BT /F1 10.5 Tf 56.00 596.00 Td (agreement pricing before the commercial launch is approved.) Tj ET
+BT /F2 13 Tf 56.00 565.00 Td (Scope) Tj ET
+BT /F1 10.5 Tf 56.00 543.80 Td (Applies to products released to a legal entity in Dynamics 365 Supply Chain Management for) Tj ET
+BT /F1 10.5 Tf 56.00 529.80 Td (the first time.) Tj ET
+BT /F2 13 Tf 56.00 498.80 Td (Roles) Tj ET
+BT /F2 9.5 Tf 56.00 477.60 Td (Role) Tj ET
+BT /F2 9.5 Tf 306.00 477.60 Td (Responsibility) Tj ET
+BT /F1 9.5 Tf 56.00 460.60 Td (Product Manager) Tj ET
+BT /F1 9.5 Tf 306.00 460.60 Td (Requests the gate and owns the launch brief.) Tj ET
+BT /F1 9.5 Tf 56.00 443.60 Td (Product Data Steward) Tj ET
+BT /F1 9.5 Tf 306.00 443.60 Td (Owns the released product data.) Tj ET
+BT /F1 9.5 Tf 56.00 426.60 Td (Cost Accountant) Tj ET
+BT /F1 9.5 Tf 306.00 426.60 Td (Owns the cost versions and the margin floor.) Tj ET
+BT /F1 9.5 Tf 56.00 409.60 Td (Pricing Analyst) Tj ET
+BT /F1 9.5 Tf 306.00 409.60 Td (Owns the trade agreement prices.) Tj ET
+BT /F1 9.5 Tf 56.00 392.60 Td (Commercial Finance Lead) Tj ET
+BT /F1 9.5 Tf 306.00 392.60 Td (Approves the launch.) Tj ET
+BT /F2 13 Tf 56.00 359.60 Td (Procedure) Tj ET
+BT /F2 9.5 Tf 56.00 338.40 Td (#) Tj ET
+BT /F2 9.5 Tf 67.40 338.40 Td (Role) Tj ET
+BT /F2 9.5 Tf 230.27 338.40 Td (Action) Tj ET
+BT /F2 9.5 Tf 393.13 338.40 Td (System) Tj ET
+BT /F1 9.5 Tf 56.00 321.40 Td (1) Tj ET
+BT /F1 9.5 Tf 67.40 321.40 Td (Product Manager) Tj ET
+BT /F1 9.5 Tf 230.27 321.40 Td (Requests the launch gate and) Tj ET
+BT /F1 9.5 Tf 230.27 308.40 Td (lists the products and the) Tj ET
+BT /F1 9.5 Tf 230.27 295.40 Td (legal entities.) Tj ET
+BT /F1 9.5 Tf 393.13 321.40 Td () Tj ET
+BT /F1 9.5 Tf 56.00 278.40 Td (2) Tj ET
+BT /F1 9.5 Tf 67.40 278.40 Td (Product Data Steward) Tj ET
+BT /F1 9.5 Tf 230.27 278.40 Td (Reads the released product, the) Tj ET
+BT /F1 9.5 Tf 230.27 265.40 Td (active cost version and the) Tj ET
+BT /F1 9.5 Tf 230.27 252.40 Td (trade agreement prices.) Tj ET
+BT /F1 9.5 Tf 393.13 278.40 Td (Dynamics 365 Supply Chain) Tj ET
+BT /F1 9.5 Tf 393.13 265.40 Td (Management) Tj ET
+BT /F1 9.5 Tf 56.00 235.40 Td (3) Tj ET
+BT /F1 9.5 Tf 67.40 235.40 Td (Cost Accountant) Tj ET
+BT /F1 9.5 Tf 230.27 235.40 Td (Verifies the costing, the tax) Tj ET
+BT /F1 9.5 Tf 230.27 222.40 Td (groups and the margin floor for) Tj ET
+BT /F1 9.5 Tf 230.27 209.40 Td (each product.) Tj ET
+BT /F1 9.5 Tf 393.13 235.40 Td (Dynamics 365 Finance) Tj ET
+BT /F1 9.5 Tf 56.00 192.40 Td (4) Tj ET
+BT /F1 9.5 Tf 67.40 192.40 Td (Pricing Analyst) Tj ET
+BT /F1 9.5 Tf 230.27 192.40 Td (Decision: Confirm whether every) Tj ET
+BT /F1 9.5 Tf 230.27 179.40 Td (product is ready for launch) Tj ET
+BT /F1 9.5 Tf 230.27 166.40 Td (approval.) Tj ET
+BT /F1 9.5 Tf 393.13 192.40 Td () Tj ET
+BT /F1 9.5 Tf 56.00 149.40 Td (5) Tj ET
+BT /F1 9.5 Tf 67.40 149.40 Td (Product Manager) Tj ET
+BT /F1 9.5 Tf 230.27 149.40 Td (Prepares the launch readiness) Tj ET
+BT /F1 9.5 Tf 230.27 136.40 Td (brief that summarizes costs,) Tj ET
+BT /F1 9.5 Tf 230.27 123.40 Td (prices and margins.) Tj ET
+BT /F1 9.5 Tf 393.13 149.40 Td () Tj ET
+BT /F1 9.5 Tf 56.00 106.40 Td (6) Tj ET
+BT /F1 9.5 Tf 67.40 106.40 Td (Commercial Finance Lead) Tj ET
+BT /F1 9.5 Tf 230.27 106.40 Td (Approves the commercial launch.) Tj ET
+BT /F1 9.5 Tf 393.13 106.40 Td () Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 1419 >>
+stream
+BT /F1 9.5 Tf 56.00 728.00 Td (7) Tj ET
+BT /F1 9.5 Tf 67.40 728.00 Td (Pricing Analyst) Tj ET
+BT /F1 9.5 Tf 230.27 728.00 Td (Prepares the launch readiness) Tj ET
+BT /F1 9.5 Tf 230.27 715.00 Td (sign-off record.) Tj ET
+BT /F1 9.5 Tf 393.13 728.00 Td (Dynamics 365 Supply Chain) Tj ET
+BT /F1 9.5 Tf 393.13 715.00 Td (Management) Tj ET
+BT /F1 9.5 Tf 56.00 698.00 Td (8) Tj ET
+BT /F1 9.5 Tf 67.40 698.00 Td (Product Manager) Tj ET
+BT /F1 9.5 Tf 230.27 698.00 Td (Holds the launch and lists the) Tj ET
+BT /F1 9.5 Tf 230.27 685.00 Td (missing setup when a product is) Tj ET
+BT /F1 9.5 Tf 230.27 672.00 Td (not ready.) Tj ET
+BT /F1 9.5 Tf 393.13 698.00 Td () Tj ET
+BT /F2 13 Tf 56.00 639.00 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 617.80 Td (A product without an active cost version cannot pass the gate. The Cost Accountant cannot) Tj ET
+BT /F1 10.5 Tf 56.00 603.80 Td (approve the launch.) Tj ET
+BT /F2 13 Tf 56.00 572.80 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 551.60 Td (Limited-edition products follow PM-GATE-005 and skip the trade agreement check.) Tj ET
+BT /F2 13 Tf 56.00 520.60 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 499.40 Td (Keep the gate request, the readiness brief and the sign-off record.) Tj ET
+BT /F2 13 Tf 56.00 468.40 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 447.20 Td (PM-GATE-005 Limited-Edition Products. PM-POL-001 Product Release.) Tj ET
+BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000415 00000 n 
+0000004286 00000 n 
+0000004432 00000 n 
+0000005903 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+6049
+%%EOF

@@ -1,0 +1,136 @@
+{
+  "id": "pack-employee-equipment-request",
+  "title": "Employee Equipment Request Checklist",
+  "domain": "Hire to retire",
+  "shape": "bulleted-checklist",
+  "summary": "Handle a request for laptops, monitors and other equipment so that every request is supported by policy and funding and approved by a manager who is independent of the employee.",
+  "templateId": "employee-equipment-request",
+  "area": {
+    "id": "hire-to-retire",
+    "title": "Hire to retire",
+    "sequenceId": "55.00.000.000"
+  },
+  "documentNumber": "HR-CHK-006",
+  "files": [
+    "employee-equipment-request.md",
+    "employee-equipment-request.docx"
+  ],
+  "caseInput": "employee-equipment-request.case.json",
+  "distractorLines": 0,
+  "expectedSteps": [
+    {
+      "id": "employee-equipment-request-1",
+      "label": "Submit the equipment request",
+      "role": "Employee",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Employee submits the equipment request with the item, the reason and the cost center.",
+      "keywords": [
+        "submits",
+        "item",
+        "cost center"
+      ]
+    },
+    {
+      "id": "employee-equipment-request-2",
+      "label": "Read the request and the requester facts",
+      "role": "Service Desk Agent",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Service Desk Agent reads the request, the employee role and the employee location.",
+      "keywords": [
+        "reads",
+        "employee role",
+        "location"
+      ]
+    },
+    {
+      "id": "employee-equipment-request-3",
+      "label": "Clarify the equipment need",
+      "role": "Service Desk Agent",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Service Desk Agent clarifies the equipment need with the employee when the request is unclear.",
+      "keywords": [
+        "clarifies",
+        "equipment need",
+        "unclear"
+      ]
+    },
+    {
+      "id": "employee-equipment-request-4",
+      "label": "Read the approved catalog and the stock",
+      "role": "Service Desk Agent",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Service Desk Agent reads the approved catalog and the stock on hand.",
+      "keywords": [
+        "approved catalog",
+        "stock on hand"
+      ]
+    },
+    {
+      "id": "employee-equipment-request-5",
+      "label": "Check the request policy and funding",
+      "role": "Service Desk Agent",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Service Desk Agent checks the request against the equipment policy and the cost center funding.",
+      "keywords": [
+        "equipment policy",
+        "funding"
+      ]
+    },
+    {
+      "id": "employee-equipment-request-6",
+      "label": "Confirm the request is supported and within the cap",
+      "role": "Service Desk Agent",
+      "system": null,
+      "kind": "decision",
+      "sourcePassage": "Decision: Confirm whether the request is supported by policy and within the price cap.",
+      "keywords": [
+        "supported",
+        "policy",
+        "price cap"
+      ]
+    },
+    {
+      "id": "employee-equipment-request-7",
+      "label": "Approve the request as an independent manager",
+      "role": "Line Manager",
+      "system": null,
+      "kind": "approval",
+      "sourcePassage": "Line Manager approves the request independently of the employee.",
+      "keywords": [
+        "approves",
+        "independently",
+        "employee"
+      ]
+    },
+    {
+      "id": "employee-equipment-request-8",
+      "label": "Prepare the fulfillment request",
+      "role": "IT Procurement Specialist",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "IT Procurement Specialist prepares the fulfillment request for the approved item.",
+      "keywords": [
+        "fulfillment request",
+        "approved item"
+      ]
+    },
+    {
+      "id": "employee-equipment-request-9",
+      "label": "Return the request for human review",
+      "role": "Service Desk Agent",
+      "system": null,
+      "kind": "step",
+      "sourcePassage": "Service Desk Agent returns the request for human review when it is not supported or is above the cap.",
+      "keywords": [
+        "returns",
+        "human review",
+        "above the cap"
+      ]
+    }
+  ]
+}
