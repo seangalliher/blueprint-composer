@@ -95,6 +95,16 @@ No ERP connection is needed for the preview. This does not deploy an app.
 The Start shortcut opens the installed Tauri window with WebView2. The local
 service uses port 48173. Use a trusted single-user machine. Microsoft sign-in
 opens in the system browser. Return to the app after selecting your account.
+
+If Edge opens a personal profile, pause before signing in. Right-click the
+Microsoft sign-in tab, choose **Move tab to**, and select the work profile
+for the sandbox. If that option is unavailable, cancel sign-in and start
+again with the intended profile. Never send anyone the sign-in URL.
+Back in Composer, check **Signed in as**, select the intended sandbox by
+name, and verify the Finance host and legal entity before creating a draft.
+If the wrong account has already connected, use **Switch account** and
+validate again. A successful connection alone does not prove maker rights.
+
 If the window fails to start, the launcher offers a browser fallback.
 Run Composer.exe with /browser to use that fallback directly.
 
