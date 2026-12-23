@@ -634,9 +634,12 @@ the selected workflows and any verified standalone agents. It does not
 run, share or publish them.
 
 Copy the process ID when available. Composer reads the saved definition
-back. A definition match does not prove publication state. Check Studio
-if the result is uncertain. Never repeat an uncertain request. The local
-reservation prevents duplicate attempts for that workspace, sandbox and
+back and checks the linked workflow definitions and revisions again.
+Recovery repeats these checks before recording a match.
+If a workflow changed or Studio cannot read it, the draft stays pending
+for review. These checks describe what Composer observed at that time.
+Check publication state separately in Studio. Never repeat an uncertain
+request. The local reservation prevents duplicate attempts for that workspace, sandbox and
 process. Other workspaces may still create duplicates. Standalone agent
 creation and linking existing process agents are outside this preview.
 

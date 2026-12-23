@@ -61,6 +61,7 @@ export function prepareProcess(
       observer: StudioMcpObserver,
       latest: Guidance,
       refresh: () => Plan,
+      verifyReferences: () => Promise<void>,
       signal: AbortSignal,
     ) {
       if (!confirmed || !isDeepStrictEqual(guidance, latest)) groupingRefused()
@@ -109,10 +110,8 @@ export function prepareProcess(
         if (result.isError || envelope.failed) groupingRefused()
         const saved = await observer.readProcessDefinition(scope.environment, agentId, account, signal)
         signal.throwIfAborted()
-        for (const agent of preview.agents ?? []) {
-          const checked = await observer.readAgentReference(scope.environment,agent.agentId,account,signal)
-          if (checked.fingerprint !== agent.fingerprint) groupingRefused()
-        }
+        // Studio stores workflow IDs in the process, without their reviewed revisions.
+        await verifyReferences()
         signal.throwIfAborted()
         const current = refresh()
         const readback = { ...saved, agentId }

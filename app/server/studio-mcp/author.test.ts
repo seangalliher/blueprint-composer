@@ -100,7 +100,7 @@ function makeMcpHarness(options: {
   changedProcessSchema?: () => boolean
   outline?: { data:Record<string, unknown>; unsafe:boolean }
   createProcess?: (parameters: Record<string, unknown>) => unknown
-  savedProcess?: { payload: Record<string, unknown>; unsafe?: boolean }
+  savedProcess?: { payload: Record<string, unknown>; unsafe?: boolean; onRead?: () => void }
   inspection?: { payload: Record<string, unknown>, unsafe?: boolean, onRead?: () => void }
   validationValid?: boolean
   tamperReadback?: boolean
@@ -171,6 +171,7 @@ function makeMcpHarness(options: {
           options.inspection?.onRead?.()
           return { json: options.inspection?.payload ?? {} }
         }
+        options.savedProcess?.onRead?.()
         return { json: options.savedProcess?.payload ?? {} }
       },
       get_copilot_studio_skills: args => {
@@ -1144,7 +1145,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     } finally { await close() }
   })
 
-  it.each(['verified','lost','changed','partial','agent','agentChanged'])('reserves a single confirmed process draft before dispatch (%s)', async mode => {
+  it.each(['verified','lost','changed','partial','agent','agentChanged','workflowChanged','workflowDrift','workflowUnreadable'])('reserves a single confirmed process draft before dispatch (%s)', async mode => {
     const {process, blueprint, plan} = samplePlan()
     const agentId = '33333333-3333-4333-8333-333333333333'
     const savedProcess = {payload:{} as Record<string, unknown>}
@@ -1161,6 +1162,9 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       createProcess(parameters) {
         sent.push(parameters)
         if (mode==='agentChanged') outline.data.revision='changed'
+        if (mode==='workflowChanged') harness.persisted.get(CREATED_FLOW_ID)!.revision='rev-2'
+        if (mode==='workflowDrift') harness.tamper()
+        if (mode==='workflowUnreadable') harness.failDefinitionReads()
         savedProcess.payload = { ...parameters, environmentId:SANDBOX_ENV_ID, agentId, revision:'p1',
           ...(mode==='changed'?{displayName:'Changed'}:{}) }
         return mode==='lost' ? {} : mode==='partial' ? {status:'failed', data:{agentId},error:{message:'private'}} : {agentId}
@@ -1235,6 +1239,12 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       })}])
       expect((await postJson(create,review)).status).toBeGreaterThanOrEqual(400)
       expect((await postJson(preview,{...input,prepareDraft:true})).status).toBeGreaterThanOrEqual(400)
+      if (mode.startsWith('workflow')) {
+        harness.persisted.get(CREATED_FLOW_ID)!.revision='rev-1'
+        harness.tamper(false)
+        harness.failDefinitionReads(false)
+        expect((await postJson(preview,{...input,prepareDraft:true})).status).toBeGreaterThanOrEqual(400)
+      }
       const match=await postJson(preview,{...input,agentId})
       expect(match.json.recovery.state).toBe(mode==='verified'||mode==='agent'?'verified':'pending')
       expect(JSON.stringify(match.json)).not.toContain('PRIVATE_')
@@ -1249,7 +1259,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
 
   it('previews a verified process from fresh workflow reads without invoking or publishing assets', async () => {
     const { process, blueprint, plan } = samplePlan()
-    const savedProcess = { payload: {} as Record<string,unknown>, unsafe:false }
+    const savedProcess = { payload: {} as Record<string,unknown>, unsafe:false, onRead: () => {} }
     const inspection = { payload: {} as Record<string,unknown>, onRead: () => {} }
     const newHarness = () => makeMcpHarness({ grouping: true, savedProcess, inspection, publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
     let harness = newHarness()
@@ -1328,6 +1338,11 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       savedProcess.payload = {...saved,revision:'changed'}
       expect((await postJson(path,settle)).status).toBe(409)
       savedProcess.payload = saved
+      savedProcess.onRead = () => { persisted.revision = 'rev-2' }
+      expect((await postJson(path,settle)).status).toBeGreaterThanOrEqual(400)
+      savedProcess.onRead = () => {}
+      persisted.revision = 'rev-1'
+      expect((await postJson(path,compare)).json.recovery.state).toBe('pending')
       expect((await postJson(path,settle)).json.recovery).toEqual({state:'verified',sameScope:true,currentMatch:true})
       expect((await postJson(path,settle)).status).toBe(409)
       const standalone = { kind:'Agent', schemaName:'PRIVATE_SCHEMA' }

@@ -674,14 +674,18 @@ export function registerStudioConnectionRoutes(
       }
       const account = await session()
       const guidance = await observer.checkProcessGuidance(input.environment, signal)
-      for (const [index, link] of initial.links.entries()) {
-        const { plan, connectionBinding, modelSeriesMap } = initial.retained[index]
+      const verifyWorkflows = async () => {
+        for (const [index, link] of initial.links.entries()) {
+          const { plan, connectionBinding, modelSeriesMap } = initial.retained[index]
+          if (account !== await session()) groupingRefused()
+          const report = await observer.checkWorkflowDrift(link.id, plan, connectionBinding, {
+            expectedEnvironmentId: input.environment, signal, modelSeriesMap, fresh: true, requireIdentity: true,
+          })
+          if (report.status !== 'aligned' || report.revision !== link.revision) groupingRefused()
+        }
         if (account !== await session()) groupingRefused()
-        const report = await observer.checkWorkflowDrift(link.id, plan, connectionBinding, {
-          expectedEnvironmentId: input.environment, signal, modelSeriesMap, fresh: true, requireIdentity: true,
-        })
-        if (report.status !== 'aligned' || report.revision !== link.revision) groupingRefused()
       }
+      await verifyWorkflows()
       const selected = input.agents ?? []
       if (selected.length + initial.links.length > 10 ||
           new Set(selected.map(a => a.sourceNodeId)).size !== selected.length ||
@@ -689,6 +693,13 @@ export function registerStudioConnectionRoutes(
       for (const {agentId, sourceNodeId} of selected) {
         if (agentId === input.agentId || !initial.retained.some(r => r.plan.agents.some(a => a.sourceNodeId === sourceNodeId))) groupingRefused()
         agents.push(await observer.readAgentReference(input.environment,agentId,account,signal))
+      }
+      const verifyReferences = async () => {
+        for (const agent of agents) {
+          const checked = await observer.readAgentReference(input.environment, agent.agentId, account, signal)
+          if (checked.fingerprint !== agent.fingerprint) groupingRefused()
+        }
+        await verifyWorkflows()
       }
       const saved = input.agentId
         ? await observer.readProcessDefinition(input.environment, input.agentId, account, signal, input.includeAssetStates)
@@ -704,6 +715,7 @@ export function registerStudioConnectionRoutes(
           performance = { complete, checkedAt, coverage, withinTarget }
         }
       }
+      if (input.reconcile) await verifyReferences()
       if (account !== await session()) groupingRefused()
       const { scope, preview } = refresh()
       signal.throwIfAborted()
@@ -712,7 +724,7 @@ export function registerStudioConnectionRoutes(
       if (input.prepareDraft) {
         if (!guidance || recovery || connection.uncertainWrite || generation !== reviewGeneration) groupingRefused()
         const target = { ...guidance, companyVersion: initial.company?.version }
-        if (approval) return approval.send(connection, observer, target, refresh, signal)
+        if (approval) return approval.send(connection, observer, target, refresh, verifyReferences, signal)
         pendingProcess = prepareProcess(store, input, { scope, preview }, account, target)
         expiry = setTimeout(clearReview, 180_000)
         expiry.unref()
