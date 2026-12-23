@@ -24,6 +24,16 @@ export function plainText(text: string): string {
   return text.split('**').join('')
 }
 
+// Keep examples distinct from executable steps even after plain-text extraction.
+export function fencedPayload(lines: readonly string[]): string[] {
+  let width = 3
+  for (const line of lines) {
+    for (const run of line.matchAll(/`+/g)) width = Math.max(width, run[0].length + 1)
+  }
+  const fence = '`'.repeat(width)
+  return [fence + 'json', ...lines, fence]
+}
+
 export function blocksToMarkdown(blocks: readonly Block[]): string {
   const out: string[] = []
   for (const block of blocks) {
@@ -48,7 +58,7 @@ export function blocksToMarkdown(blocks: readonly Block[]): string {
         out.push('')
         break
       case 'code':
-        out.push('```json', ...block.lines, '```', '')
+        out.push(...fencedPayload(block.lines), '')
         break
     }
   }

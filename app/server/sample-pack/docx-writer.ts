@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { inlineRuns, type Block } from './blocks.js'
+import { fencedPayload, inlineRuns, type Block } from './blocks.js'
 
 const FIXED_DATE = new Date(Date.UTC(2026, 0, 1))
 const WORD_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
@@ -66,7 +66,7 @@ export async function buildDocx(blocks: readonly Block[]): Promise<Buffer> {
       case 'table':
         return tableXml(block.header, block.rows)
       case 'code':
-        return block.lines.map(line => paragraphXml(runXml(line, { mono: true }))).join('')
+        return fencedPayload(block.lines).map(line => paragraphXml(runXml(line, { mono: true }))).join('')
     }
   }).join('')
 

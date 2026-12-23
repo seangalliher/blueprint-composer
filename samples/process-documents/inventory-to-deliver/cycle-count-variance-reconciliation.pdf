@@ -63,24 +63,26 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 6 0 R >>
 endobj
 8 0 obj
-<< /Length 1141 >>
+<< /Length 1225 >>
 stream
-BT /F3 9 Tf 64.00 728.00 Td ({) Tj ET
-BT /F3 9 Tf 64.00 716.00 Td (  "journal": "CNT-004512",) Tj ET
-BT /F3 9 Tf 64.00 704.00 Td (  "location": "A-12-03",) Tj ET
-BT /F3 9 Tf 64.00 692.00 Td (  "item": "FG-1180",) Tj ET
-BT /F3 9 Tf 64.00 680.00 Td (  "countedQuantity": 118,) Tj ET
-BT /F3 9 Tf 64.00 668.00 Td (  "bookQuantity": 124) Tj ET
-BT /F3 9 Tf 64.00 656.00 Td (}) Tj ET
-BT /F2 13 Tf 56.00 627.00 Td (Controls) Tj ET
-BT /F1 10.5 Tf 56.00 605.80 Td (Nobody adjusts stock for a location that still has open work. Adjustments above USD) Tj ET
-BT /F1 10.5 Tf 56.00 591.80 Td (5,000.00 need the Cost Accountant.) Tj ET
-BT /F2 13 Tf 56.00 560.80 Td (Exceptions) Tj ET
-BT /F1 10.5 Tf 56.00 539.60 Td (A variance on lot-controlled items goes to Quality before any adjustment.) Tj ET
-BT /F2 13 Tf 56.00 508.60 Td (Records) Tj ET
-BT /F1 10.5 Tf 56.00 487.40 Td (Keep the count sheet, the investigation notes and the approved adjustment.) Tj ET
-BT /F2 13 Tf 56.00 456.40 Td (Related documents) Tj ET
-BT /F1 10.5 Tf 56.00 435.20 Td (WH-RB-007 Recount Procedure. WH-POL-002 Inventory Accuracy.) Tj ET
+BT /F3 9 Tf 64.00 728.00 Td (```json) Tj ET
+BT /F3 9 Tf 64.00 716.00 Td ({) Tj ET
+BT /F3 9 Tf 64.00 704.00 Td (  "journal": "CNT-004512",) Tj ET
+BT /F3 9 Tf 64.00 692.00 Td (  "location": "A-12-03",) Tj ET
+BT /F3 9 Tf 64.00 680.00 Td (  "item": "FG-1180",) Tj ET
+BT /F3 9 Tf 64.00 668.00 Td (  "countedQuantity": 118,) Tj ET
+BT /F3 9 Tf 64.00 656.00 Td (  "bookQuantity": 124) Tj ET
+BT /F3 9 Tf 64.00 644.00 Td (}) Tj ET
+BT /F3 9 Tf 64.00 632.00 Td (```) Tj ET
+BT /F2 13 Tf 56.00 603.00 Td (Controls) Tj ET
+BT /F1 10.5 Tf 56.00 581.80 Td (Nobody adjusts stock for a location that still has open work. Adjustments above USD) Tj ET
+BT /F1 10.5 Tf 56.00 567.80 Td (5,000.00 need the Cost Accountant.) Tj ET
+BT /F2 13 Tf 56.00 536.80 Td (Exceptions) Tj ET
+BT /F1 10.5 Tf 56.00 515.60 Td (A variance on lot-controlled items goes to Quality before any adjustment.) Tj ET
+BT /F2 13 Tf 56.00 484.60 Td (Records) Tj ET
+BT /F1 10.5 Tf 56.00 463.40 Td (Keep the count sheet, the investigation notes and the approved adjustment.) Tj ET
+BT /F2 13 Tf 56.00 432.40 Td (Related documents) Tj ET
+BT /F1 10.5 Tf 56.00 411.20 Td (WH-RB-007 Recount Procedure. WH-POL-002 Inventory Accuracy.) Tj ET
 BT /F1 8 Tf 282.00 36.00 Td (Page 2 of 2) Tj ET
 endstream
 endobj
@@ -98,9 +100,9 @@ xref
 0000000415 00000 n 
 0000003701 00000 n 
 0000003847 00000 n 
-0000005040 00000 n 
+0000005124 00000 n 
 trailer
 << /Size 10 /Root 1 0 R >>
 startxref
-5186
+5270
 %%EOF

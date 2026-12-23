@@ -1,4 +1,4 @@
-import { plainText, type Block } from './blocks.js'
+import { fencedPayload, plainText, type Block } from './blocks.js'
 
 const PAGE_WIDTH = 612
 const PAGE_HEIGHT = 792
@@ -122,8 +122,8 @@ function layout(blocks: readonly Block[]): Placed[][] {
         break
       }
       case 'code':
-        keepTogether(block.lines.length * 12)
-        for (const line of block.lines) place(line, 'F3', 9, MARGIN + 8, 12)
+        keepTogether((block.lines.length + 2) * 12)
+        for (const line of fencedPayload(block.lines)) place(line, 'F3', 9, MARGIN + 8, 12)
         gap(7)
         break
     }

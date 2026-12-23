@@ -608,8 +608,10 @@ The documents in `samples/process-documents/` are generated. Each is written onc
 specification in `app/server/sample-pack/specs/`, and the same layout becomes the
 Markdown source, the Word file and the PDF, so the three cannot describe different
 processes. The writers are deterministic: fixed document dates, fixed compression
-settings and ASCII-only text. The files and `manifest.json` change only when a
-specification changes.
+settings and ASCII-only text. Regenerate the files and `manifest.json` after
+changing a specification or a writer. Each format prints explicit fence
+markers around payloads so numbered examples stay out of the process map
+after extraction. A monospace font alone cannot preserve that distinction.
 
 ```powershell
 npm run samples:build --prefix app            # rewrite the files from the specifications

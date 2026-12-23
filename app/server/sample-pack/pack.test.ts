@@ -4,6 +4,9 @@ import { evaluateExtractionSuite } from '../../src/domain/extraction-eval.js'
 import { getSeedBlueprints } from '../../src/domain/seeds.js'
 import { extractDocumentText } from '../document-extract.js'
 import { buildDocument, buildSamplePack, PACK_SPECS, type PackDocument, type SamplePack } from './pack.js'
+import { blocksToMarkdown, type Block } from './blocks.js'
+import { buildPdf } from './pdf-writer.js'
+import { buildDocx } from './docx-writer.js'
 import { comparePack } from './pack-files.js'
 import { toSampleDocument } from './spec.js'
 
@@ -19,6 +22,24 @@ beforeAll(async () => {
 const markdownOf = (document: PackDocument): string => document.rendered.markdown
 
 describe('sample process document pack (#104)', () => {
+  it('keeps numbered payload examples out of all three process maps, including nested markers', async () => {
+    const blocks: Block[] = [
+      { type: 'numbered', items: ['Review the request.'] },
+      { type: 'code', lines: ['1. Example only', '```', '2. Still an example'] },
+      { type: 'numbered', items: ['Record the review.'] },
+    ]
+    const texts = [
+      blocksToMarkdown(blocks),
+      (await extractDocumentText('example.docx', await buildDocx(blocks))).text,
+      (await extractDocumentText('example.pdf', buildPdf(blocks))).text,
+    ]
+    for (const text of texts) {
+      expect(text).toContain('Still an example')
+      const steps = parseRequirementDocument('Example', text).nodes.filter(node => node.id.startsWith('step-'))
+      expect(steps.map(node => node.label), text).toEqual(['Review the request.', 'Record the review.'])
+    }
+  })
+
   it('describes each of the 16 BPC templates once, in its own area, with unique documents', () => {
     const templates = getSeedBlueprints().filter(blueprint => blueprint.bpc)
     expect(PACK_SPECS.map(spec => spec.templateId).sort()).toEqual(templates.map(template => template.id).sort())

@@ -267,8 +267,8 @@
         },
         {
           "path": "inventory-to-deliver/cycle-count-variance-reconciliation.pdf",
-          "bytes": 5452,
-          "sha256": "e575ecc543159ceb0d82e3c69dae5e2d689fdf5621542ff7e3db532d8694334f"
+          "bytes": 5536,
+          "sha256": "2181b2b0c30b973bbafe6eea0b1493ddda3ad96db867e99ced8e59e7c2d8e651"
         },
         {
           "path": "inventory-to-deliver/cycle-count-variance-reconciliation.expected.json",
@@ -487,8 +487,8 @@
         },
         {
           "path": "administer-to-operate/erp-security-role-access-review.docx",
-          "bytes": 3599,
-          "sha256": "4af7579fddc6737a20c4bc002e6264f2cc95061ec098c605aeede717496ed019"
+          "bytes": 3616,
+          "sha256": "745f9b60b48beacff8591aa165cd2f9edefda533aad60d7b016a2152a37ab918"
         },
         {
           "path": "administer-to-operate/erp-security-role-access-review.expected.json",
