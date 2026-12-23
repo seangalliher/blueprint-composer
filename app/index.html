@@ -6,14 +6,7 @@
     <meta name="description" content="Evidence-linked process blueprints and governed agentic workflows." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Process Blueprint Composer</title>
-    <script>
-      (() => {
-        const param = new URLSearchParams(window.location.search).get("theme");
-        const preferred = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        const theme = param === "light" || param === "dark" ? param : preferred;
-        document.documentElement.setAttribute("data-theme", theme);
-      })();
-    </script>
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

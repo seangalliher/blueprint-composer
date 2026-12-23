@@ -74,11 +74,13 @@ describe('design tokens', () => {
     expect(offenders).toEqual([])
   })
 
-  it('shares one theme query parameter between the inline script and in-app navigation', () => {
+  it('shares one theme query parameter between the startup asset and in-app navigation', () => {
     const html = readFileSync(join(appRoot, 'index.html'), 'utf8')
-    const parameter = html.match(/\.get\(["']([^"']+)["']\)/)?.[1]
+    expect(html).toContain('<script src="/theme.js"></script>')
+    const startup = readFileSync(join(appRoot, 'public/theme.js'), 'utf8')
+    const parameter = startup.match(/\.get\(["']([^"']+)["']\)/)?.[1]
     expect(parameter).toBe('theme')
-    expect(html).toMatch(/param === ["']light["'] \|\| param === ["']dark["']/)
+    expect(startup).toMatch(/param === ["']light["'] \|\| param === ["']dark["']/)
     expect(navigationSearch({ view: 'templates' }, `?${parameter}=dark`)).toBe(`?${parameter}=dark&view=templates`)
   })
 })
