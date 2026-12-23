@@ -570,6 +570,14 @@ last seven days for up to eight linked assets and 20 runs per workflow.
 These numbers can span multiple versions. Review partial coverage before
 drawing conclusions. No run details or performance figures enter the kit.
 
+If Composer shows **Check the earlier creation attempt**, look for the
+process in Studio. Enter its ID and compare the same company, design,
+name and workflows. Review the ID and choose **Recheck and record match**
+only if this is the process to keep. Composer reads Studio again before
+recording the match locally. A mismatch leaves the original attempt
+unresolved. No retry is sent. The current preview can check existing
+processes. It cannot create them in Studio.
+
 After an exact match, select **Download process kit with Studio setup**.
 The ZIP includes a historical comparison date and reference count in
 `kit.yaml` and a receiving-team checklist in `references/studio-setup.md`.

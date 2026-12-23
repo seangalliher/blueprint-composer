@@ -18,7 +18,8 @@ export const groupRequest = z.strictObject({
   agentId: z.uuid().toLowerCase().optional(),
   includeAssetStates: z.literal(true).optional(),
   inspectPerformance: z.literal(true).optional(),
-}).refine(input => !!input.agentId || (!input.includeAssetStates && !input.inspectPerformance))
+  reconcile: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}).refine(input => !!input.agentId || (!input.includeAssetStates && !input.inspectPerformance && !input.reconcile))
 
 const savedDefinition = z.object({
   revision: z.string().min(1).max(500).regex(/\S/),
@@ -91,7 +92,7 @@ export function linkedWorkflows(
 
 // A workflow covers only its compiled actions. A link by itself proves no step coverage.
 // The ID in the projected definition is a portable sequence key, never a source node identifier.
-export function projectWorkflowGroup(
+export function workflowGroupingPlan(
   process: ManagedProcess,
   blueprint: Blueprint,
   request: z.infer<typeof groupRequest>,
@@ -138,7 +139,7 @@ export function projectWorkflowGroup(
     return { id, label: n.label, mode: !mapped ? 'manual' : n.kind === 'agent' ? 'assisted' : 'automated' }
   })
   try {
-    const { draft } = previewGrouping({
+    const { scope, draft } = previewGrouping({
       environment: request.environment,
       environmentType: 'Sandbox',
       companyId: request.companyId,
@@ -152,8 +153,12 @@ export function projectWorkflowGroup(
       steps,
       assets,
     })
-    return { draft, links, sourceIds: ordered.map((n) => n.id) }
+    return { scope, preview: { draft, links, sourceIds: ordered.map((n) => n.id) } }
   } catch {
     return groupingRefused()
   }
+}
+
+export function projectWorkflowGroup(...args: Parameters<typeof workflowGroupingPlan>) {
+  return workflowGroupingPlan(...args).preview
 }

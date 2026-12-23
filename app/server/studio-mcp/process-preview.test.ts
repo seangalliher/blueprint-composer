@@ -1,3 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { BlueprintStore } from '../store.js'
+import { recoverGrouping, reviewForCreation } from './process-recovery.js'
 import { it, expect, vi } from 'vitest'
 import { previewGrouping, sameGrouping, reviewGrouping } from './process-preview.js'
 const environment = '10000000-0000-4000-8000-000000000001'
@@ -106,5 +111,53 @@ it('invalidates a review after any mismatch, refusal or timeout', () => {
     }
   } finally {
     vi.useRealTimers()
+  }
+})
+
+it('keeps an interrupted reservation through restart and requires an exact, single-use readback', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'composer-recovery-'))
+  let db = new BlueprintStore(dir, [])
+  const reserve = (input = fixture) => {
+    const review = reviewForCreation(db, input, 'session')
+    return review.reserve({ id: review.id, confirmed: true }, 'session', input)
+  }
+  try {
+    const refused = reviewForCreation(db, fixture, 'session')
+    expect(() => refused.reserve({ id: refused.id, confirmed: false }, 'session', fixture)).toThrow()
+    expect(recoverGrouping(db, fixture, 'session')).toBeUndefined()
+    const { displayName, definition, publish } = reserve()
+    expect(publish).toBe(false)
+    const saved = { displayName, definition, agentId: other, revision: 'read-1' }
+    db.close()
+    db = new BlueprintStore(dir, [])
+    expect(() => reserve()).toThrow()
+    for (const change of [{ companyId: 'different' }, { processRevision: 5 }, { displayName: 'Changed' }]) {
+      const modified = { ...fixture, ...change }
+      expect(() => reserve(modified)).toThrow()
+      expect(recoverGrouping(db, modified, 'session', saved)).toEqual({ state: 'pending', sameScope: false })
+    }
+    const pending = recoverGrouping(db, fixture, 'session', saved)
+    const token = pending && 'challenge' in pending ? pending.challenge : undefined
+    expect(token).toBeTruthy()
+    expect(() => recoverGrouping(db, fixture, 'different', saved, token)).toThrow()
+    for (const row of [undefined, { ...saved, agentId: environment }, { ...saved, revision: 'read-2' },
+      { ...saved, definition: { ...definition, assets: [workflow.reference] } },
+      { ...saved, definition: { ...definition, extra: 'not reviewed' } }, { ...saved, revision: ' ' },
+      { ...saved, definition: { ...definition, goal: 'Other' } }])
+      expect(() => recoverGrouping(db, fixture, 'session', row, token)).toThrow()
+    expect(recoverGrouping(db, fixture, 'session', saved, token)).toMatchObject({ state: 'verified' })
+    db.close()
+    db = new BlueprintStore(dir, [])
+    expect(() => reserve()).toThrow()
+    expect(() => recoverGrouping(db, fixture, 'session', saved, token)).toThrow()
+    expect(recoverGrouping(db, fixture, 'new session', saved)).toMatchObject({ currentMatch: true })
+    expect(recoverGrouping(db, fixture, 'session', { ...saved, revision: 'read-2' })).toMatchObject({ currentMatch: false })
+    const rows = db['database'].prepare('SELECT * FROM studio_grouping_intents').all()
+    expect(rows).toHaveLength(1)
+    for (const text of [displayName, environment, other, fixture.goal, 'sample_explainer', 'session', 'read-1'])
+      expect(JSON.stringify(rows)).not.toContain(text)
+  } finally {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
   }
 })

@@ -97,7 +97,10 @@ try {
     const input = route.request().postDataJSON()
     expect(input.workflowIds).toEqual([id])
     expect(input.environment).toBe(environment)
-    checks++
+    if (input.reconcile) {
+      expect(input.reconcile).toBe('b'.repeat(64))
+      expect(checks).toBe(2)
+    } else checks++
     expect(input.inspectPerformance).toBe(checks > 1 ? true : undefined)
     expect(input.includeAssetStates).toBe(checks === 3 ? true : undefined)
     if (checks === 1) expect(input.agentId).toBeUndefined()
@@ -110,7 +113,8 @@ try {
       changedSteps:checks===2 ? [] : [1,2],extraSteps:checks===2 ? 0 : 1,checkedAt:new Date().toISOString(),
     } : undefined
     await route.fulfill({json:{comparison,
-      ...(checks===2?{performance:{checkedAt:new Date().toISOString(),complete:false,coverage:92,withinTarget:null}}:{}),
+      ...(checks===2?{recovery:input.reconcile ? {state:'verified',sameScope:true,currentMatch:true} :
+        {state:'pending',sameScope:true,challenge:'b'.repeat(64)},performance:{checkedAt:new Date().toISOString(),complete:false,coverage:92,withinTarget:null}}:{}),
       ...(checks===3?{availability:{agents:['draft','unknown'],workflows:['ok']}}:{}),links:[{id,name:'Invoice brief',revision:'rev1'}],
       draft:{displayName:input.displayName,definition:{steps:[
         {id:'step-1',label:'Prepare brief',mode:'assisted',assets:[{id}]},
@@ -145,6 +149,10 @@ try {
   await expect(snapshot).toContainText('Evidence coverage · 92%')
   await expect(snapshot).toContainText('Within the time target · Unavailable')
   await expect(snapshot).toContainText('Partial or unconfirmed coverage')
+  await expect(grouping.getByText('Check the earlier creation attempt')).toBeVisible()
+  await grouping.getByRole('button',{name:'Recheck and record match'}).click()
+  await expect(grouping.getByText('This comparison confirms the recorded process and revision.')).toBeVisible()
+  await expect(grouping.getByRole('button',{name:'Recheck and record match'})).toHaveCount(0)
   await checkAccess(page,'Process kit handoff')
   const downloading = page.waitForEvent('download', {timeout:10000})
   await kit.click()
@@ -159,6 +167,7 @@ try {
   await grouping.getByLabel('Studio name').fill('Changed')
   await expect(kit).toHaveCount(0)
   await expect(snapshot).toHaveCount(0)
+  await expect(grouping.getByRole('region',{name:'Process recovery'})).toHaveCount(0)
   await expect(grouping.getByText('Saved definition matches the preview')).toHaveCount(0)
   await grouping.getByLabel(/Check linked assets/).check()
   await button('Compare with Studio').click()

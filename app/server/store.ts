@@ -195,6 +195,14 @@ export class BlueprintStore {
           workflow_key TEXT NOT NULL,
           consumed_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS studio_grouping_intents (
+          slot TEXT PRIMARY KEY NOT NULL,
+          operation TEXT UNIQUE NOT NULL,
+          scope TEXT NOT NULL,
+          started_at TEXT NOT NULL,
+          receipt TEXT,
+          checked_at TEXT
+        );
         CREATE TABLE IF NOT EXISTS studio_uncertain_test_starts (
           workflow_key TEXT PRIMARY KEY,
           at TEXT NOT NULL,
@@ -1016,6 +1024,32 @@ export class BlueprintStore {
           modelSeriesMap?: Readonly<Record<string, string>>
         }
       : undefined
+  }
+
+  reserveGrouping(slot: string, operation: string, scope: string) {
+    const result = this.database.prepare(
+      'INSERT OR IGNORE INTO studio_grouping_intents (slot, operation, scope, started_at) VALUES (?, ?, ?, ?)',
+    ).run(slot, operation, scope, new Date().toISOString())
+    if (result.changes !== 1) throw new ApiError('STUDIO_WRITE_UNCERTAIN')
+  }
+
+  groupingIntent(slot: string) {
+    const row = this.database.prepare(
+      'SELECT operation, scope, started_at, receipt, checked_at FROM studio_grouping_intents WHERE slot = ?',
+    ).get(slot)
+    if (!row) return
+    const digest = z.string().regex(/^[a-f0-9]{64}$/)
+    return z.object({
+      operation: digest, scope: digest, started_at: z.iso.datetime(),
+      receipt: digest.nullable(), checked_at: z.iso.datetime().nullable(),
+    }).parse(row)
+  }
+
+  resolveGrouping(slot: string, operation: string, scope: string, receipt: string) {
+    const result = this.database.prepare(
+      'UPDATE studio_grouping_intents SET receipt = ?, checked_at = ? WHERE slot = ? AND operation = ? AND scope = ? AND receipt IS NULL',
+    ).run(receipt, new Date().toISOString(), slot, operation, scope)
+    if (result.changes !== 1) throw new ApiError('VERSION_CONFLICT')
   }
 
   hasConsumedStudioApproval(approvalHash: string): boolean {

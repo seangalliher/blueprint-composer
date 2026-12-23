@@ -81,7 +81,7 @@ Compare display name, process name, goal, ordered steps, references and
 schema. Treat extra fields as a difference. Do not return remote definition
 text, step labels or instructions to the browser. A match is a point-in-time
 comparison, never evidence of execution, ownership, publication or permission.
-No association is stored and no process is created or updated.
+An ordinary comparison stores no association. No process is created or updated.
 
 ## Standalone references in a saved definition
 
@@ -131,6 +131,24 @@ returning aggregates. Never attach the seven-day window to a specific
 workflow version. It may include executions before the current design.
 Keep the results ephemeral and out of portable kits. Inspection confers no
 authority to run or modify an asset.
+
+## Recovery after interrupted creation
+
+Reserve one durable SQLite row per sandbox and local process before
+dispatch. A single insert consumes the confirmed review and reserves the
+slot. Reject competing reviews even when the company, name or version
+changes. Store digests of the scope, operation and receipt, plus timestamps.
+Keep raw Studio IDs, sign-in keys, instructions and definitions out of this
+journal. Never clear a reservation on timeout, cancellation or restart.
+
+A user can reconcile a pending row by explicitly selecting the saved
+process to check. Require current sandbox access, matching workflow
+revisions, the original scope and a fresh exact saved definition. The
+receipt binds the supplied process ID and returned revision. It proves
+the selected equivalent exists, without attributing its creation to a
+specific request. A different or missing record leaves the slot blocked.
+A confirmed match also blocks duplicate creation. This version provides
+no reset or automatic retry. No cloud creation adapter or grant is enabled.
 
 ## Validation
 

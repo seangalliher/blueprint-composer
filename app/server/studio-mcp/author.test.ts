@@ -7,7 +7,9 @@ import * as domain from '../../src/domain/index.js'
 import { initialProcessCatalog } from '../../src/domain/process-catalog.js'
 import { addReviewAgent } from '../../src/domain/review-agents.js'
 import { getSeedBlueprints } from '../../src/domain/seeds.js'
-import { projectWorkflowGroup } from './grouping.js'
+import { BlueprintStore } from '../store.js'
+import { reviewForCreation } from './process-recovery.js'
+import { projectWorkflowGroup, workflowGroupingPlan } from './grouping.js'
 import { buildStudioDraftPlan } from '../../src/domain/studio-draft.js'
 import { createApp } from '../app.js'
 import { extractAgentNodeConnections, parseValidationFindings, StudioMcpWorkflowAuthor } from './author.js'
@@ -1124,9 +1126,11 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     const { process, blueprint, plan } = samplePlan()
     const savedProcess = { payload: {} as Record<string,unknown>, unsafe:false }
     const inspection = { payload: {} as Record<string,unknown>, onRead: () => {} }
-    const harness = makeMcpHarness({ grouping: true, savedProcess, inspection, publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    const newHarness = () => makeMcpHarness({ grouping: true, savedProcess, inspection, publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    let harness = newHarness()
     await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
-    const { postJson, close } = await startPublishRoutes(harness, makeTempDir())
+    const directory = makeTempDir()
+    let { postJson, close } = await startPublishRoutes(harness, directory)
     const path = '/api/studio/mcp/process-preview'
     try {
       const created = await postJson('/api/studio/mcp/create', {
@@ -1179,6 +1183,28 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         savedProcess.payload = saved
       }
       inspection.onRead = () => {}
+      expect(matched.json).not.toHaveProperty('recovery')
+      expect((await postJson(path,{...compare,reconcile:'a'.repeat(64)})).status).toBe(409)
+      await close()
+      const db = new BlueprintStore(directory, [])
+      try {
+        const {scope} = workflowGroupingPlan(verified,blueprint,input,[plan])
+        const review = reviewForCreation(db,scope,'local-review')
+        review.reserve({id:review.id,confirmed:true},'local-review',scope)
+      } finally { db.close() }
+      const persisted = harness.persisted.get(CREATED_FLOW_ID)!
+      harness = newHarness()
+      harness.persisted.set(CREATED_FLOW_ID, persisted)
+      await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+      ;({postJson,close} = await startPublishRoutes(harness,directory))
+      const pending = await postJson(path,compare)
+      expect(pending.json.recovery).toEqual({state:'pending',sameScope:true,challenge:expect.stringMatching(/^[a-f0-9]{64}$/)})
+      const settle = {...compare,reconcile:pending.json.recovery.challenge}
+      savedProcess.payload = {...saved,revision:'changed'}
+      expect((await postJson(path,settle)).status).toBe(409)
+      savedProcess.payload = saved
+      expect((await postJson(path,settle)).json.recovery).toEqual({state:'verified',sameScope:true,currentMatch:true})
+      expect((await postJson(path,settle)).status).toBe(409)
       const standalone = { kind:'Agent', schemaName:'PRIVATE_SCHEMA' }
       const grouped = structuredClone(saved)
       grouped.definition.assets.push({...standalone,role:'PRIVATE_ROLE'})

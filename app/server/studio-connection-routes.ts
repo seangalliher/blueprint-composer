@@ -6,8 +6,9 @@ import { targetScopeSchema } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
 import { studioWorkflowIdentity } from '../src/domain/process-catalog.js'
 import { exactStudioMatch } from '../src/domain/studio-kit.js'
+import { recoverGrouping } from './studio-mcp/process-recovery.js'
 import { linkedAvailability } from './studio-mcp/standalone-references.js'
-import { compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup } from './studio-mcp/grouping.js'
+import { compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup, workflowGroupingPlan } from './studio-mcp/grouping.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
 import { createExactScopeApproval, generateEvaluationCasesFromBlueprint } from '../src/domain/service-evaluation.js'
@@ -675,10 +676,14 @@ export function registerStudioConnectionRoutes(
           !isDeepStrictEqual(initial.links, fresh.links) || !isDeepStrictEqual(initial.retained, fresh.retained)) {
         throw new ApiError('VERSION_CONFLICT')
       }
-      const preview = projectWorkflowGroup(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan))
-      if (!saved) return preview
+      const { scope, preview } = workflowGroupingPlan(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan))
+      signal.throwIfAborted()
+      const recovery = recoverGrouping(store, scope, account,
+        saved && input.agentId ? { ...saved, agentId: input.agentId } : undefined, input.reconcile)
+      const result = { ...preview, ...(recovery ? { recovery } : {}) }
+      if (!saved) return result
       return {
-        ...preview, comparison: compareSavedProcess(preview.draft, saved),
+        ...result, comparison: compareSavedProcess(preview.draft, saved),
         ...(performance ? { performance } : {}),
         ...(input.includeAssetStates ? { availability: linkedAvailability(saved.definition, saved.assets) } : {}),
       }

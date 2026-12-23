@@ -88,6 +88,7 @@ function LinkedStates({ data }: { data: Availability }) {
 type Preview = {
   availability?: Availability
   performance?: PerformanceSnapshot
+  recovery?: { state: 'pending' | 'verified'; sameScope: boolean; challenge?: string; currentMatch?: boolean }
   comparison?: Comparison
   draft: {
     displayName: string
@@ -145,7 +146,7 @@ export function ProcessGrouping({
     setError('')
     setPreview(undefined)
   }
-  async function check() {
+  async function check(reconcile?: string) {
     if (!environment || busy || invalidId) return
     reset()
     const controller = new AbortController()
@@ -163,6 +164,7 @@ export function ProcessGrouping({
           companyId,
           environment,
           displayName: name.trim(),
+          ...(reconcile ? { reconcile } : {}),
           ...(compare && inspect ? { inspectPerformance: true } : {}),
           ...(compare && checkAssets ? { includeAssetStates: true } : {}),
           ...(compare ? { agentId: agentId.trim() } : {}),
@@ -307,7 +309,7 @@ export function ProcessGrouping({
           alone cannot establish step coverage.
         </p>
       ) : (
-        <button className="pf-primary" disabled={!name.trim() || !picked.length || busy || invalidId} onClick={check}>
+        <button className="pf-primary" disabled={!name.trim() || !picked.length || busy || invalidId} onClick={() => void check()}>
           {compare ? 'Compare with Studio' : 'Check workflow coverage'}
         </button>
       )}
@@ -320,6 +322,24 @@ export function ProcessGrouping({
             Checked {preview.links.length} workflow revisions. This preview describes the design. It cannot
             confirm execution or results.
           </p>
+          {preview.recovery && (
+            <section aria-label="Process recovery">
+              <h4>{preview.recovery.state === 'pending' ? 'Check the earlier creation attempt' : 'Existing Studio process recorded'}</h4>
+              {!preview.recovery.sameScope ? (
+                <p>The earlier record uses a different design or selection. Review the original company, revisions and workflows in Studio before continuing.</p>
+              ) : preview.recovery.state === 'verified' ? (
+                <p>{preview.recovery.currentMatch ? 'This comparison confirms the recorded process and revision.' : 'This check does not confirm the recorded revision. Review it in Studio.'}</p>
+              ) : preview.recovery.challenge && preview.comparison ? (
+                <>
+                  <p>Confirm that {agentId.trim()} is the process you want to keep. Composer will check it again and record the match locally. This cannot tell who created it.</p>
+                  <button type="button" className="pf-primary" disabled={busy}
+                    onClick={() => void check(preview.recovery?.challenge)}>Recheck and record match</button>
+                </>
+              ) : (
+                <p>Find the process in Studio and compare its ID here. Composer keeps duplicate creation blocked.</p>
+              )}
+            </section>
+          )}
           {preview.comparison && <ComparisonSummary report={preview.comparison} />}
           {inspect && preview.comparison && (
             preview.performance && exactStudioMatch(preview.comparison) ? (
