@@ -115,6 +115,7 @@ function zeroScore(sample: ExtractionSampleDocument): DocumentEvaluationScore {
     sourceLinkAccuracy: 0,
     systemCoverage: 0,
     overallScore: 0,
+    unmatched: null,
     stepMatches: [],
   }
 }
@@ -194,6 +195,7 @@ function summarize(group: string, scores: readonly DocumentEvaluationScore[]): G
 }
 
 export interface PackReport {
+  readonly gaps: readonly { file: string; expected: number[]; generated: number[] }[]
   readonly generatorName: string
   readonly overall: GroupSummary
   readonly byShape: readonly GroupSummary[]
@@ -212,6 +214,9 @@ export function reportOf(evaluation: PackEvaluation): PackReport {
     overall: summarize('all', evaluation.scores),
     byShape: groups(score => score.shape),
     byFormat: groups(formatOf),
+    gaps: evaluation.scores.flatMap(({sampleId, unmatched}) =>
+      unmatched && (unmatched.expected.length || unmatched.generated.length)
+        ? [{ file: sampleId, expected: unmatched.expected, generated: unmatched.generated }] : []),
     files: evaluation.scores.map(score => summarize(score.sampleId, [score])),
     failures: evaluation.failures,
   }
@@ -229,6 +234,9 @@ export function formatPackReport(report: PackReport): string {
     ...section('By format', report.byFormat),
     ...section('Overall', [report.overall]),
     ...section('Each file', report.files),
+    ...(report.gaps.length ? ['', '### Unmatched steps (one-based positions)', '',
+      ...report.gaps.map(gap => '- ' + gap.file + ' · expected ' + (gap.expected.join(', ') || 'none')
+        + ' · generated ' + (gap.generated.join(', ') || 'none'))] : []),
     ...(report.failures.length > 0 ? ['', '### Failures', '', ...report.failures.map(failure => `- ${failure.sampleId}: ${failure.reason}${failure.durationMs === undefined ? '' : ' (' + failure.durationMs + ' ms)'}`)] : []),
     '',
   ].join('\n')

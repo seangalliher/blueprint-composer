@@ -140,6 +140,12 @@ describe('sample pack evaluation (#105)', () => {
       // The document lists four records as bullets, which a line-based parser reads as steps.
       expect(report.overall.extractedSteps).toBe(3 * 13)
       expect(report.overall.precision).toBeCloseTo(27 / 39)
+      expect(report.gaps).toHaveLength(3)
+      for (const gap of report.gaps) {
+        expect(gap.expected).toEqual([])
+        expect(gap.generated).toHaveLength(4)
+        expect(formatPackReport(report)).toContain(gap.generated.join(', '))
+      }
     })
   })
 

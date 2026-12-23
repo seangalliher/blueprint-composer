@@ -716,3 +716,18 @@ if it was previously tracked.
 
 Application hosting and access to Copilot Studio or Dynamics 365 are separate
 deployment requirements.
+
+### Investigating extraction mismatches
+
+Run `npm run samples:eval --prefix app -- --generators local --formats md`
+for an offline report. Each file with gaps lists one-based positions.
+Expected positions follow the fixture's expected steps. Generated positions
+follow blueprint node order after the evaluator excludes scaffolding.
+Compare the indicated entries in the same run. A split instruction or a
+duplicate can add a candidate. A reordered match can leave no gap. Inspect
+the actual routing separately. Failed requests appear under failures.
+
+The JSON gaps contain file names and positions only. A historical aggregate
+cannot be converted into a position list. Keep the original 16-document
+evaluation and its separate six-file retry distinct. Do not run hosted
+generation again to reconstruct a missing trace without authorization.

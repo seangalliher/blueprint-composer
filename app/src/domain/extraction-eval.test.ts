@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseRequirementDocument } from './blueprint'
-import { evaluateExtractionSuite, formatEvaluationTable } from './extraction-eval'
+import { scoreExtractedBlueprint, evaluateExtractionSuite, formatEvaluationTable } from './extraction-eval'
 import { EXTRACTION_SAMPLE_DOCUMENTS } from './extraction-eval-fixtures'
 
 const STRUCTURED_SHAPES = new Set(['numbered-sop', 'bulleted-checklist', 'mixed-approvals', 'fenced-runbook', 'markdown-table'])
@@ -29,6 +29,19 @@ describe('blueprint extraction quality harness (#53)', () => {
         }
       }
     }
+  })
+
+  it('reports missing, duplicated, split and reordered candidates by position', () => {
+    const sample = EXTRACTION_SAMPLE_DOCUMENTS[0]
+    const blueprint = parseRequirementDocument(sample.title, sample.text)
+    const steps = blueprint.nodes.filter(node => node.id.startsWith('step-'))
+    const gaps = (nodes: typeof steps) => scoreExtractedBlueprint(sample, { ...blueprint, nodes }).unmatched
+    expect(gaps(steps.slice(1))).toEqual({ expected: [1], generated: [] })
+    expect(gaps([...steps].reverse())).toEqual({ expected: [], generated: [] })
+    const extra = { ...steps[0], id: 'extra' }
+    expect(gaps([...steps, extra])).toEqual({ expected: [], generated: [steps.length + 1] })
+    expect(gaps([steps[0], { ...extra, label: 'Record the supporting evidence' }, ...steps.slice(1)]))
+      .toEqual({ expected: [], generated: [2] })
   })
 
   it('scores the local parser across all 6 synthetic documents, prints the table, and meets baseline thresholds', async () => {

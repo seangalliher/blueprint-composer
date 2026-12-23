@@ -124,7 +124,7 @@ It then revokes the credential and checks that the host let go.
 
 | Gap | Today | Planned |
 | --- | --- | --- |
-| Understanding a document written as prose | The built-in local parser reads numbered and bulleted lines, wrapped items and numbered step tables offline. It makes no agent step, and a Copilot Studio draft needs one to four, so the step inspector adds an advisory review agent after a step (`#94`). With explicit per-workspace consent, a helper agent on a persistent Copilot host (`#29`) interprets prose and tabular documents into draft blueprints with verified verbatim source quotes (rejecting unverified steps), alongside the optional Copilot Studio browser route. The [latest synthetic evaluation](https://github.com/seangalliher/blueprint-composer/issues/11) returned 10 valid drafts from 16 files. Six host turns failed before a blueprint was returned. The run recovered 78 of 137 expected steps when failed documents count as zero. No document qualified for the new one-turn correction. | Investigate reliability under #109. Do not assume that a draft passing validation covers the complete procedure. |
+| Understanding a document written as prose | The built-in local parser reads numbered and bulleted lines, wrapped items and numbered step tables offline. It makes no agent step, and a Copilot Studio draft needs one to four, so the step inspector adds an advisory review agent after a step (`#94`). With explicit per-workspace consent, a helper agent on a persistent Copilot host (`#29`) interprets prose and tabular documents into draft blueprints with verified verbatim source quotes (rejecting unverified steps), alongside the optional Copilot Studio browser route. The [latest synthetic evaluation](https://github.com/seangalliher/blueprint-composer/issues/11) returned 10 valid drafts from 16 files. Six host turns failed before a blueprint was returned. The run recovered 78 of 137 expected steps when failed documents count as zero. No document qualified for the new one-turn correction. | In a separate six-file retry under #109 on 2026-12-23 UTC all six returned without corrections. Of 68 candidates, 47 matched 50 expected steps (94% pooled recall, 69% precision). The initial failure cause remains unknown. See #110 for unmatched positions in future evaluations. Do not assume that a draft passing validation covers the complete procedure. |
 | Helper agents | Session/turn client (`#27`), live Windows-verified deny-by-default containment (`#28`), and verbatim-quote prose blueprint generation (`#29`) are implemented on the persistent Copilot host. | Session reattach after restart and SDK `empty`-mode fallback (`AD-0015`). |
 | Sign-in and several users | Local loopback single-user mode works without sign-in. Organizational OIDC Bearer JWT authentication (`AD-0016`, `#32`) is available via `PBC_OIDC_*` for governed review & approval routes with `RS256`/`ES256` JWKS verification and deny-by-default unauthenticated behavior. | Remote HTTPS JWKS key-rotation refresh and interactive browser OIDC sign-in flow. |
 | Running or publishing workflows | A reviewed draft that the Composer created can be published after the person confirms its exact revision in the app (AD-0014, `#83`). Publishing turns the workflow on and does not run it. The Composer does not run, turn off or delete a workflow, and model review does not authorize an ERP transaction. | Test runs and evaluation suites in the app, each with its own exact-scope confirmation (AD-0014). |
@@ -166,7 +166,13 @@ These are not checked:
   the portfolio map, Flow, step assignments, the assistant preview and
   procedure review. To repeat, set PBC_A11Y=1 and run the portfolio-map,
   choices and procedure smoke scripts under app/windows after building.
-  Browser width emulation does not establish usability at native zoom.
+  On 2026-12-23 UTC an isolated Chromium 158.0.8127.18 profile on Windows
+  used native 200% tab zoom at 640 and 320 CSS pixels. Tab and Enter
+  traversed all eight sample tour stages, a catalog starter, the invoice
+  outcome scorecard and Decision Lab. Arrow keys switched lab tabs.
+  No page-level horizontal overflow was observed at these checkpoints.
+  Field entry was automated. Screen reader behavior, focus visibility
+  and the full keyboard-only audit remain open.
 * GitHub's registered `copilotd` host and authenticated Copilot generation on macOS and Linux.
 
 ## What to expect from 0.1

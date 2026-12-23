@@ -24,6 +24,7 @@ export interface DocumentEvaluationScore {
   readonly sourceLinkAccuracy: number
   readonly systemCoverage: number
   readonly overallScore: number
+  readonly unmatched: { expected: number[]; generated: number[] } | null
   readonly stepMatches: readonly StepMatchScore[]
 }
 
@@ -260,6 +261,10 @@ export function scoreExtractedBlueprint(
     sourceLinkAccuracy,
     systemCoverage,
     overallScore,
+    unmatched: {
+      expected: sample.expectedSteps.flatMap((_, i) => assigned.has(i) ? [] : [i + 1]),
+      generated: candidates.flatMap((node, i) => usedNodeIds.has(node.id) ? [] : [i + 1]),
+    },
     stepMatches,
   }
 }
