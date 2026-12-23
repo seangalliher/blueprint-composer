@@ -32,7 +32,18 @@ const definition = z.object({ actions: z.unknown() }).passthrough()
 const revision = z.object({ workflowId: str, revision: str })
 const details = revision.extend({ environmentId: str, displayName: str, editUrl: str, definition, connections: z.unknown() })
 const summary = z.object({ summary: z.object({ state: str, workflowId: str, displayName: str }) })
-const runs = z.object({ items: z.array(z.object({ runId: str, status: str })) })
+function runEvidence(environmentId: string, workflowId: string, runId?: string) {
+  const sameId = (expected: string) => str.refine(value => value.toLowerCase() === expected.toLowerCase())
+  const identity = z.object({
+    environmentId: sameId(environmentId).optional(),
+    workflowId: sameId(workflowId).optional(),
+  })
+  const execution = identity.extend({ runId: runId ? z.literal(runId).optional() : str.optional() })
+  return {
+    history: identity.extend({ items: z.array(identity.extend({ runId: runId ? z.literal(runId) : str, status: str })) }),
+    actions: execution.extend({ actions: z.array(execution.extend({ actionName: str, status: str })) }),
+  }
+}
 const sop = () => readFileSync(join(REPO_ROOT, 'samples/process-documents/source-to-pay/invoice-exception-triage.md'), 'utf8')
 const strip = (value: Record<string, unknown>) => ({ ...value, metadata: undefined })
 function ensure(value: unknown): asserts value {
@@ -40,6 +51,18 @@ function ensure(value: unknown): asserts value {
 }
 
 type RunAction = { actionName: string; status: string }
+
+// A partial list cannot establish uniqueness or the absence of earlier activity.
+function requireCompletePage(value: unknown) {
+  if (!value || typeof value !== 'object') return
+  const page = value as Record<string, unknown>
+  for (const key of ['hasMore', 'truncated', 'isTruncated']) {
+    ensure(page[key] == null || page[key] === false)
+  }
+  for (const key of ['nextLink', '@odata.nextLink', 'continuationToken', 'nextPageToken', 'nextCursor']) {
+    ensure(page[key] == null || page[key] === '')
+  }
+}
 
 function confirmed(actions: RunAction[], key: string, expected: string) {
   const matches = actions.filter(a => a.actionName === key)
@@ -151,6 +174,10 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     const result = await c.callOnlineTool(tool, { action, parameters, responseMode: 'inline' }, { timeoutMs: 90000 })
     const data = unwrapMcpEnvelope(result.json)
     ensure(!result.isError && !data.failed)
+    if (['list_connections', 'list_runs', 'list_run_actions'].includes(action)) {
+      requireCompletePage(result.json)
+      requireCompletePage(data.payload)
+    }
     return data.payload
   }
   const discover = (key: string, args?: object) => call(key, args, 'discover_resources')
@@ -224,9 +251,9 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       await recheck(r)
       await verify(r, d)
       ensure(equal(record(), r.snapshot))
-      stage = 'This draft has earlier activity. Check its run history before continuing.'
+      stage = 'Could not confirm an empty run history. Check the draft in Studio before continuing.'
       ensure(!store.getStudioUncertainTestStart(environmentId.toLowerCase() + '/' + workflowId.toLowerCase()))
-      ensure(!runs.parse(await call('list_runs', { workflowId })).items.length)
+      ensure(!runEvidence(environmentId, workflowId).history.parse(await call('list_runs', { workflowId })).items.length)
     })
     let duplicate = false
     let disabled = false
@@ -247,16 +274,15 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       ensure(start?.status === 'matched' && start.runId && start.workflowId.toLowerCase() === workflowId.toLowerCase()
         && start.environmentId.toLowerCase() === environmentId.toLowerCase()
         && (!start.executedRevision || start.executedRevision === scope.expectedRevision))
+      const evidence = runEvidence(environmentId, workflowId, start.runId)
       for (let i = 0; i < 20; i++) {
         const run = await c!.runExclusive(async () => {
           await guard(r.target)
-          const list = runs.parse(await call('list_runs', { workflowId })).items
+          const list = evidence.history.parse(await call('list_runs', { workflowId })).items
           ensure(list.length <= 1)
           const item = list[0]
           if (!item || !['Succeeded', 'Failed', 'Cancelled', 'Canceled', 'TimedOut'].includes(item.status)) return
-          ensure(start.runId === item.runId)
-          const { actions } = z.object({ actions: z.array(z.object({ actionName: str, status: str })) })
-            .parse(await call('list_run_actions', { workflowId, runId: item.runId }))
+          const { actions } = evidence.actions.parse(await call('list_run_actions', { workflowId, runId: item.runId }))
           return { actions, item }
         })
         if (run) {

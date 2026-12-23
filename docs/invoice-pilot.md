@@ -52,6 +52,13 @@ Multiple matches, conflicting fields or incomplete run evidence cannot confirm
 a result. The definition contains no agent, approval or write operation.
 Use one owned Finance connection. An agent or Teams connection is unnecessary.
 
+An incomplete connection list blocks the connection check. If Studio returns
+only part of the run history, Composer cannot establish that the draft has
+never run. It stops before activation. If history or action evidence is
+partial after starting, Composer attempts to disable the workflow and keeps
+the recovery reminder. Conflicting environment, workflow or run identifiers
+also stop verification. Check the workflow and its full run history in Studio.
+
 A confirmed result needs the matching run ID, revision checks, successful
 reads, passed guards and exactly one successful marker branch. The service
 may confirm revision through a post-dispatch check rather than an executed

@@ -21,6 +21,15 @@ it.each([
   'changed revision',
   'stale connection',
   'wrong company',
+  'wrong history scope',
+  'wrong action workflow',
+  'wrong action run',
+  'wrong action environment',
+  'partial connections',
+  'partial initial history',
+  'partial final history',
+  'partial actions',
+  'partial envelope',
   'previous activity',
   'readback drift',
 ])('runs a Finance-only guide through local HTTP with simulated Studio: %s', async (mode) => {
@@ -64,10 +73,11 @@ it.each([
     switch (action) {
       case 'list_connections':
         return {
+          hasMore: stale && mode === 'partial connections',
           connections: [
             {
               connectorId: 'shared_dynamicsax',
-              connectionId: stale ? 'changed' : 'own',
+              connectionId: stale && mode === 'stale connection' ? 'changed' : 'own',
               connectionReferenceLogicalName: 'ref',
               status: 'Connected',
               isOwner: true,
@@ -98,6 +108,9 @@ it.each([
         }
       case 'list_runs':
         return {
+          workflowId: mode === 'wrong history scope' ? 'another' : workflowId.toUpperCase(),
+          nextLink: !started && mode === 'partial initial history' ? 'next' : null,
+          truncated: started && mode === 'partial final history',
           items:
             started || mode === 'previous activity'
               ? [{ status: 'Succeeded', runId: mode === 'wrong run' ? 'different' : 'run' }]
@@ -105,6 +118,9 @@ it.each([
         }
       case 'list_run_actions':
         return {
+          workflowId: mode === 'wrong action workflow' ? 'another' : workflowId,
+          runId: mode === 'wrong action run' ? 'another' : 'run',
+          continuationToken: mode === 'partial actions' ? 'more' : '',
           actions: [
             'Invoice',
             'Status',
@@ -116,6 +132,7 @@ it.each([
             mode === 'absent' ? 'No_prior_note' : 'Already_recorded',
           ].map((actionName) => ({
             actionName,
+            environmentId: mode === 'wrong action environment' ? 'another' : environmentId,
             status:
               mode === 'wrong company' && actionName === 'Check_identity_passed' ? 'Skipped' : 'Succeeded',
           })),
@@ -142,7 +159,9 @@ it.each([
     onlineToolDescriptors: async () => tools,
     clearReadCache: async () => {},
     callOnlineTool: async (_name: string, args: { action: string; parameters: Record<string, unknown> }) => ({
-      json: answer(args.action, args.parameters),
+      json: mode === 'partial envelope' && args.action === 'list_run_actions'
+        ? { status: 'Succeeded', hasMore: true, data: answer(args.action, args.parameters) }
+        : answer(args.action, args.parameters),
     }),
   } as unknown as StudioConnection
   const publish = vi.spyOn(StudioMcpPublisher.prototype, 'publishApproved').mockImplementation(async () => {
@@ -196,7 +215,7 @@ it.each([
     expect((await post('save', { source, title: 'Invoice' })).data.pilot).toBe(true)
     const review = await post('validate', target)
     expect(review.data).toMatchObject({ marker: 'PBC TEST DEMO-1', dataset: 'demo.operations.dynamics.com' })
-    stale = mode === 'stale connection'
+    stale = mode === 'stale connection' || mode === 'partial connections'
     const draft = await post('create', { id: review.data.id })
     if (stale) {
       expect(draft.status).toBe(409)
@@ -214,6 +233,14 @@ it.each([
     expect(JSON.stringify(flow)).not.toMatch(/PostItem|shared_teams|Approval|agentnode/)
     const run = await post('test', { id: draft.data.id })
     const uncertain = [
+      'wrong history scope',
+      'wrong action workflow',
+      'wrong action run',
+      'wrong action environment',
+      'partial initial history',
+      'partial final history',
+      'partial actions',
+      'partial envelope',
       'previous activity',
       'changed revision',
       'lost response',
@@ -226,7 +253,14 @@ it.each([
     if (mode === 'absent') expect(run.data.outcome).toContain('No matching')
     if (mode === 'wrong company') expect(run.data.outcome).toContain('inconclusive')
     expect((await post('test', { id: draft.data.id })).status).toBe(409)
-    const expected = mode === 'previous activity' ? 0 : 1
+    const expected = ['previous activity', 'partial initial history', 'wrong history scope'].includes(mode) ? 0 : 1
+    if (mode.startsWith('partial') || mode.startsWith('wrong action') || mode === 'wrong history scope') {
+      expect(run.data).not.toHaveProperty('duplicate')
+      expect(run.data.message).toContain(expected ? 'Workflow disabled' : 'empty run history')
+      const recovery = await post('result', { id: draft.data.id })
+      expect(recovery.data).toMatchObject({ pending: false, message: run.data.message })
+      expect(recovery.data).not.toHaveProperty('result')
+    }
     expect(publish).toHaveBeenCalledTimes(expected)
     expect(test).toHaveBeenCalledTimes(expected)
     if (expected) expect(test.mock.calls[0][0].triggerInputs).toEqual({ caseDetails: 'CHECK/DEMO-1' })
