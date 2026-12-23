@@ -108,6 +108,23 @@ class Composer {
             }
         }
     }
+    // A recently exited npm process or scanner can briefly hold a file in
+    // the payload. Retry only sharing/access errors on the same directory.
+    internal static void MoveInstallation(string source, string destination, Action<string,string> move = null) {
+        if (move==null) move = Directory.Move;
+        for (int attempt=0;;attempt++) {
+            try {
+                move(source,destination);
+                return;
+            } catch (Exception error) {
+                int code = error.HResult & 0xffff;
+                if (!(error is IOException || error is UnauthorizedAccessException)
+                    || (code!=5 && code!=32 && code!=33) || attempt>=6
+                    || !Directory.Exists(source) || Directory.Exists(destination) || File.Exists(destination)) throw;
+                Thread.Sleep(125 << attempt);
+            }
+        }
+    }
     static void Install(bool bridge, Action<string> update) {
         Directory.CreateDirectory(Root);
         // npm's content-addressed cache includes a 124-character leaf. Keep the
@@ -127,13 +144,17 @@ class Composer {
             }
             Directory.Delete(Path.Combine(stage,"cache"),true);
             File.WriteAllText(Path.Combine(stage,"composer.install"),"0.1.0-alpha.33");
-            update("Creating your Start menu shortcut…");
+            update("Moving the verified installation into place…");
+            bool replaced = false, installed = false;
             if (Directory.Exists(Current)) {
                 if (!File.Exists(Path.Combine(Current,"composer.install"))) throw new Exception("The install folder contains an unrecognized application.");
-                Directory.Move(Current,old);
+                MoveInstallation(Current,old);
+                replaced = true;
             }
             try {
-                Directory.Move(stage,Current);
+                MoveInstallation(stage,Current);
+                installed = true;
+                update("Creating your Start menu shortcut…");
                 File.Copy(Exe,Path.Combine(Root,"Remove.exe"),true);
                 dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
                 dynamic shortcut = shell.CreateShortcut(Shortcut);
@@ -148,8 +169,8 @@ class Composer {
                     key.SetValue("UninstallString","\""+Path.Combine(Root,"Remove.exe")+"\" /remove");
                 }
             } catch {
-                if(Directory.Exists(Current)) Directory.Move(Current,stage);
-                if(Directory.Exists(old)) Directory.Move(old,Current);
+                if(installed) MoveInstallation(Current,stage);
+                if(replaced) MoveInstallation(old,Current);
                 throw;
             }
             if(Directory.Exists(old)) Directory.Delete(old,true);

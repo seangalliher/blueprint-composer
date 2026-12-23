@@ -54,6 +54,11 @@ $g.Dispose()
 $bmp.Dispose()
 $compiler="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 $flags=@('/nologo','/platform:x64','/target:winexe','/optimize+','/codepage:65001','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',"/win32icon:$icon")
+$testFlags=$flags -replace '^/target:winexe$','/target:exe'
+& $compiler @testFlags /define:SETUP /main:SetupMoveTests "/out:$stage\SetupMoveTests.exe" "$PSScriptRoot\Composer.cs" "$PSScriptRoot\SetupMoveTests.cs"
+if ($LASTEXITCODE) {throw 'Setup move test compilation failed'}
+& "$stage\SetupMoveTests.exe"
+if ($LASTEXITCODE) {throw 'Setup move checks failed'}
 & $compiler @flags "/out:$pkg\Composer.exe" "$PSScriptRoot\Composer.cs"
 if ($LASTEXITCODE) {throw 'Launcher failed'}
 [IO.Compression.ZipFile]::CreateFromDirectory($pkg,"$stage\payload.zip",[IO.Compression.CompressionLevel]::Fastest,$false)
