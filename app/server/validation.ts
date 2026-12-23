@@ -27,14 +27,17 @@ const sourceUrlSchema = z.string().max(2048).url().refine((value) => {
   return url.protocol === 'https:' && !url.username && !url.password
 }, 'Source URLs must be HTTPS URLs without credentials.')
 
+import { matchesStructure, structureSchema } from '../src/domain/source-structure.js'
+
 export const evidenceSourceSchema = z.strictObject({
+  structure: structureSchema.optional(),
   id: identifierSchema,
   title: z.string().min(1).max(240).refine((value) => value.trim().length > 0),
   text: z.string().min(1).max(MAX_DOCUMENT_CHARACTERS),
   kind: z.enum(['documentation', 'policy', 'requirement']),
   provenance: z.enum(['public', 'synthetic', 'user']),
   url: sourceUrlSchema.optional(),
-})
+}).refine(matchesStructure, 'Source structure does not match its text.')
 
 export const sourcesSchema = z.array(evidenceSourceSchema).min(1).max(MAX_DOCUMENTS).superRefine((sources, context) => {
   if (sources.reduce((total, source) => total + source.text.length, 0) > MAX_DOCUMENT_CHARACTERS) {

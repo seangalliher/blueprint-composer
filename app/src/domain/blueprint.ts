@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { bpcMetadataSchema } from './bpc-taxonomy'
 import type { Blueprint, EvidenceSource, ProcessEdge, ProcessNode } from './contracts'
 import { copyWithinJsonBudget, MAX_JSON_BYTES, UNSAFE_NARRATIVE_PATTERN } from './generation-limits'
+import { structureSchema, matchesStructure, sourceRows, type SourceRow, type SourceStructure } from './source-structure.js'
 import { splitTableRow, wordListParts } from './table-text'
 
 const nonblank = z.string().min(1).regex(/\S/, 'Must contain non-whitespace text')
@@ -38,7 +39,7 @@ const blueprintSchema = z.strictObject({
   version: z.number().int().positive(),
   reviewStatus: z.enum(['draft', 'reviewed']),
   generator: z.enum(['curated', 'local-parser', 'copilot-studio', 'copilot-host']),
-  sources: z.array(sourceSchema).min(1).max(512),
+  sources: z.array(sourceSchema.extend({structure: structureSchema.optional()}).refine(matchesStructure)).min(1).max(512),
   nodes: z.array(nodeSchema).min(2).max(512),
   edges: z.array(edgeSchema).min(1).max(2048),
   assumptions: z.array(nonblank.max(20000)).min(1).max(100),
@@ -48,6 +49,7 @@ const blueprintSchema = z.strictObject({
 
 export const blueprintJsonSchema = {
   ...z.toJSONSchema(blueprintSchema.extend({
+    sources: z.array(sourceSchema).min(1).max(512),
     reviewStatus: z.literal('draft'), generator: z.literal('copilot-studio'),
     nodes: z.array(nodeSchema.omit({ agentModel: true })).min(2).max(512),
   }), { target: 'draft-7' }),
@@ -505,13 +507,15 @@ function nestedTableIndent(lines: readonly string[], marks: LineMarks, index: nu
  * segment that is not a numbered row, and nothing after the last row can become part of it. Extracted Word text has no
  * delimiter row.
  */
-function readStepTable(lines: readonly string[], index: number, indent?: number): ReadTable | undefined {
+function readStepTable(lines: readonly string[], index: number, indent?: number, structured?: ReadonlyMap<number,SourceRow>): ReadTable | undefined {
   const rows: TableRow[] = []
   if (indent === undefined && WORD_ANCHOR.test(lines[index])) {
     const group = WORD_ANCHOR.exec(lines[index])!
-    const offset = Number(group[2] ?? 0)
+    const headingRow = structured?.get(index + 1)
+    if (structured && !headingRow) return
+    const offset = headingRow?.offset ?? Number(group[2] ?? 0)
     function cellsAt(line: number) {
-      const cells = splitTableRow(lines[line], false)
+      const cells = structured ? structured.get(line)?.cells : splitTableRow(lines[line], false)
       if (!cells || cells.length <= offset || cells.slice(0, offset).some(Boolean)) return undefined
       return cells.slice(offset)
     }
@@ -538,7 +542,7 @@ function readStepTable(lines: readonly string[], index: number, indent?: number)
       }
       return width
     }
-    const headerFlags = flags(group)
+    const headerFlags = headingRow ? new Set(headingRow.layout) : flags(group)
     const actionWidth = widthAt(headerFlags, headings, table.action)
     const roleWidth = table.role === undefined ? 0 : widthAt(headerFlags, headings, table.role)
     const systemWidth = table.system === undefined ? 0 : widthAt(headerFlags, headings, table.system)
@@ -551,7 +555,9 @@ function readStepTable(lines: readonly string[], index: number, indent?: number)
       const line = wordRowLine(lines, anchor)
       const cells = line === undefined ? undefined : cellsAt(line)
       if (line === undefined || !cells) break
-      const marks = flags(next)
+      const row = structured?.get(line)
+      if (headingRow && (row?.id !== headingRow.id || row.offset !== offset)) break
+      const marks = row ? new Set(row.layout) : flags(next)
       if (!cells[0] && marks.has('0c')) cells[0] = priorNumber
       if (!STEP_NUMBER.test(cells[0])) break
       priorNumber = marks.has('0s') || marks.has('0c') ? cells[0] : ''
@@ -643,14 +649,16 @@ export function documentReview(inventories: string[]): ProcessNode {
   }
 }
 
-export function parseRequirementDocument(name: string, text: string): Blueprint {
+export function parseRequirementDocument(name: string, text: string, structure?: SourceStructure): Blueprint {
+  const structured = structure && sourceRows(text,structureSchema.parse(structure))
+  if (structure && !structured) throw Error('Source structure does not match its text.')
   if (typeof name !== 'string' || typeof text !== 'string') throw new TypeError('Requirement name and text must be strings.')
   if (!text.trim()) throw new Error('Requirement document is empty; no process can be extracted.')
   if (text.length > 200000) throw new Error('Requirement document exceeds the local parser limit of 200,000 characters.')
   const title = name.trim() || 'Imported requirements'
   if (title.length > 300) throw new Error('Requirement name exceeds 300 characters.')
   const sources: EvidenceSource[] = [
-    { id: 'requirement-document', title, text, kind: 'requirement', provenance: 'user' },
+    { id: 'requirement-document', title, text, ...(structure ? {structure} : {}), kind: 'requirement', provenance: 'user' },
     {
       id: 'local-parser-policy', title: 'Local extraction and review boundary', kind: 'policy', provenance: 'synthetic',
       text: 'Extract explicit numbered or bulleted lines, and numbered table rows, in document order. Do not infer executable rules, integrations, parallel work, approval decisions, or AI activity. Keep a human review boundary and draft status.',
@@ -702,7 +710,7 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
     }
     const indented = INDENTED_CODE.test(line)
     const indent = indented ? nestedTableIndent(lines, marks, index) : undefined
-    const read = marks.raw[index] || (indented && indent === undefined) ? undefined : readStepTable(lines, index, indent)
+    const read = marks.raw[index] || (indented && indent === undefined) ? undefined : readStepTable(lines, index, indent, structured)
     if (read) {
       for (const row of read.rows) {
         // More cells than the header has columns, even empty ones, means a pipe inside a cell may have shifted the row, so no

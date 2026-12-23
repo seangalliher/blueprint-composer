@@ -101,11 +101,16 @@ describe('sample pack evaluation (#105)', () => {
             const scored = localParserBlueprint({ ...rendition, text })
             const draft = extractLocalBlueprint({
               name: rendition.expectations.title, domain: 'Sample evaluation',
-              documents: [{ id: 'sample-file', title, text, kind: 'requirement', provenance: 'user' }],
+              documents: [{ id: 'sample-file', title, text, ...(rendition.structure ? {structure:rendition.structure} : {}), kind: 'requirement', provenance: 'user' }],
             })
             expect(scored.nodes, title).toEqual(draft.nodes)
             expect(scored.edges, title).toEqual(draft.edges)
             expect(scored.sources, title).toEqual(draft.sources)
+            expect(draft.sources[0].structure).toBeUndefined()
+            if (rendition.format !== 'md') {
+              expect(rendition.structure?.format).toBe(rendition.format)
+              expect(draft.sources.find(item => item.id === 'sample-file')?.structure).toEqual(rendition.structure)
+            }
             store.saveEditedBlueprint(draft)
             drafts.push(draft)
           }
@@ -183,7 +188,10 @@ describe('sample pack evaluation (#105)', () => {
         expect(rendition.text).toContain(quote.text)
       }
       // Without an explicit inventory heading the same bullet list must stay visible.
-      const report = reportOf(await evaluateLocalParser(records.map(r => ({ ...r, text: r.text.replace('Records', 'Tasks') }))))
+      const changed = records.map(r => ({ ...r, text: r.text.replace('Records', 'Tasks') }))
+      for (const r of changed) if (r.structure) expect(() => localParserBlueprint(r)).toThrow('Source structure')
+      // A user edit creates a new text source, without the obsolete binary evidence.
+      const report = reportOf(await evaluateLocalParser(changed.map(r => ({ ...r, structure: undefined }))))
       expect(report.byFormat.map(summary => summary.group)).toEqual(['docx', 'md', 'pdf'])
       expect(report.byShape.map(summary => summary.group)).toEqual(['numbered-sop'])
       // The document lists four records as bullets, which a line-based parser reads as steps.

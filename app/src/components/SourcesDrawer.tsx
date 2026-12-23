@@ -46,33 +46,34 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-export async function extractBinaryRequirementFile(file: File): Promise<string> {
+type BinarySource = Pick<EvidenceSource,'text'|'structure'>
+export async function extractBinaryRequirementFile(file: File): Promise<BinarySource> {
   if (file.size === 0) throw new Error(`${file.name}: the document is empty.`)
   if (file.size > MAX_DOCUMENT_BINARY_BYTES) {
     throw new Error(`${file.name}: the maximum file size for PDF and Word documents is ${(MAX_DOCUMENT_BINARY_BYTES / (1024 * 1024)).toFixed(0)} MiB.`)
   }
   const contentBase64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
-  const extracted = await requestJson<{ text: string }>('/api/documents/extract', {
+  const extracted = await requestJson<BinarySource>('/api/documents/extract', {
     method: 'POST',
     body: JSON.stringify({ filename: file.name, contentBase64 }),
   })
   if (typeof extracted.text !== 'string' || !extracted.text.trim()) {
     throw new Error(`${file.name}: no readable text was extracted from this document.`)
   }
-  return extracted.text
+  return { text: extracted.text, ...(extracted.structure ? {structure: extracted.structure} : {}) }
 }
 
 export async function readRequirementFiles(
   files: File[],
   existing: EvidenceSource[],
-  extractBinary: (file: File) => Promise<string> = extractBinaryRequirementFile,
+  extractBinary: (file: File) => Promise<string | BinarySource> = extractBinaryRequirementFile,
 ): Promise<EvidenceSource[]> {
   if (files.length + existing.length > MAX_DOCUMENTS) throw new Error(`Up to ${MAX_DOCUMENTS} documents are allowed, including catalog metadata.`)
   const documents = await Promise.all(files.map(async file => {
     if (file.name.length > 240) throw new Error('Document filenames must be at most 240 characters.')
     if (/\.(pdf|docx)$/i.test(file.name)) {
       const content = await extractBinary(file)
-      return { id: `source-${crypto.randomUUID()}`, title: file.name, text: content, kind: 'requirement', provenance: 'user' } satisfies EvidenceSource
+      return { id: `source-${crypto.randomUUID()}`, title: file.name, ...(typeof content === 'string' ? {text:content} : content), kind: 'requirement', provenance: 'user' } satisfies EvidenceSource
     }
     if (!/\.(txt|md)$/i.test(file.name)) throw new Error(`${file.name}: only .txt, .md, .pdf, and .docx documents are supported.`)
     if (file.size > MAX_DOCUMENT_UTF8_BYTES) throw new Error(`${file.name}: the maximum file size for UTF-8 text is ${MAX_DOCUMENT_UTF8_BYTES.toLocaleString('en-US')} bytes. The request limit is ${MAX_DOCUMENT_CHARACTERS.toLocaleString('en-US')} characters total.`)

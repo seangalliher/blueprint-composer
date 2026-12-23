@@ -577,6 +577,24 @@ describe('local Express API', () => {
     expect(((await restarted.send('/api/bootstrap')).data as BootstrapData).blueprints.find(blueprint => blueprint.id === saved.id)).toEqual(nextSave.data)
   })
 
+  it('keeps the original guided page after restart and refuses a changed page or text', async () => {
+    const { send, server, runtime } = await startTestBackend()
+    const text = '1. Check the receipt.'
+    const source = '[Page 1]\n' + text
+    const structure = {format:'pdf', records:[{position:'Page 1',text}]}
+    const body = { title: 'Receipt review', source, structure }
+    expect((await send('/api/guide/save','POST',{...body,source:source.replace('receipt','order')})).status).toBe(400)
+    expect((await send('/api/guide/save','POST',{...body,source:source.replace('Page 1','Page 2')})).status).toBe(400)
+    expect((await send('/api/guide/save','POST',body)).status).toBe(200)
+    await new Promise<void>(resolveClose => server.close(() => resolveClose()))
+    await runtime.close()
+    const reopened = await startTestBackend()
+    const portfolio = (await reopened.send('/api/bootstrap')).data as BootstrapData
+    const designs = portfolio.blueprints.filter(b=>b.name === body.title)
+    expect(designs).toHaveLength(1)
+    expect(designs[0].sources[0]).toMatchObject({text:source,structure})
+  })
+
   it('reopens Word list boundaries with literal slashes and the original row after restart', async () => {
     const { send, server, runtime } = await startTestBackend()
     const request = testRequest()

@@ -1600,7 +1600,7 @@ export class BlueprintStore {
         if (!document) throw new ApiError('INVALID_BLUEPRINT')
         let parsed: Blueprint
         try {
-          parsed = input.sources.some(s=>s.id===documentIndex)?replaySet(document.title,input.sources):parseRequirementDocument(document.title, document.text)
+          parsed = input.sources.some(s=>s.id===documentIndex)?replaySet(document.title,input.sources):parseRequirementDocument(document.title, document.text, document.structure)
         } catch {
           throw new ApiError('INVALID_BLUEPRINT')
         }

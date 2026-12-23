@@ -73,7 +73,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
   const [rows,assign]=useState<Passage[]>([])
   const [editing,correct]=useState(false)
   const [confirmed,confirmReview]=useState(false)
-  const [doc, setDoc] = useState({ title: '', source: '', pilot: false, enabled: false, steps: [] as string[], joined: [] as number[] })
+  const [doc, setDoc] = useState({ title: '', source: '', structure: undefined as import('../domain/source-structure').SourceStructure | undefined, pilot: false, enabled: false, steps: [] as string[], joined: [] as number[] })
   const [strictPrice, setStrictPrice] = useState(false)
   const [signInKey, identify] = useState('')
   const [account, setAccount] = useState('')
@@ -98,18 +98,20 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
     void work('Reading procedure locally…', async () => {
       const config = await request<{ source: string; enabled: boolean; bridge?: string }>(guide)
       setMissing(!!config.bridge && config.bridge !== 'ready')
-      const source = file ? /\.(docx|pdf)$/i.test(file.name)
-        ? await (await import('./SourcesDrawer')).extractBinaryRequirementFile(file) : await file.text() : config.source
+      const binary = file && /\.(docx|pdf)$/i.test(file.name)
+        ? await (await import('./SourcesDrawer')).extractBinaryRequirementFile(file) : undefined
+      const source = binary?.text ?? (file ? await file.text() : config.source)
+      const structure = binary?.structure
       const pilot = source.replaceAll('\r\n', '\n').trim() === config.source.replaceAll('\r\n', '\n').trim()
       const title = pilot ? sample : file!.name.replace(/\.[^.]+$/, '')
-      const extracted=initialPassages(parseRequirementDocument(title,source))
+      const extracted=initialPassages(parseRequirementDocument(title,source,structure))
       const steps=extracted.map(s=>s.action)
       assign(extracted)
       correct(!pilot&&!steps.length)
       confirmReview(false)
       setStrictPrice(false)
       const joined = extracted.flatMap((row, i) => wrappedActions(row.quote).length ? [i + 1] : [])
-      setDoc({ source, pilot, title, steps, joined, enabled: config.enabled })
+      setDoc({ source, structure, pilot, title, steps, joined, enabled: config.enabled })
       go(1)
     })
   }
@@ -239,7 +241,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
     {step > 0 && <footer>
       {step <= 3 && !locked ? <button className="button button-secondary" disabled={!!busy} onClick={() => { warn(''); go(step - 1) }}>Back</button> : <span/>}
       {step === 1 && next(strictPrice ? 'Save 1% process' : doc.pilot ? 'Save and continue' : 'Save process', () => void work('Saving locally…', async () => {
-        const saved = await request<{ pilot: boolean; name: string }>(guide + '/save', { title: doc.title, strictPrice, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
+        const saved = await request<{ pilot: boolean; name: string }>(guide + '/save', { title: doc.title, strictPrice, structure: editing ? undefined : doc.structure, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
         if (strictPrice) setDoc(previous => ({ ...previous, title: saved.name, pilot: false }))
         go(saved.pilot ? 2 : 5)
         refresh()

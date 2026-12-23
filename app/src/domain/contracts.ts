@@ -8,6 +8,7 @@ export type AgentModelSelection =
   | { mode: 'selected'; complexity: AgentComplexity; modelId: string }
 
 export interface EvidenceSource {
+  structure?: import('./source-structure').SourceStructure
   id: string
   title: string
   text: string

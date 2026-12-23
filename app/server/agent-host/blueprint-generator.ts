@@ -238,6 +238,7 @@ export function verifyHostBlueprintOutput(
       kind: doc.kind,
       provenance: doc.provenance ?? ('user' as const),
       ...(doc.url ? { url: doc.url } : {}),
+      ...(doc.structure ? { structure: doc.structure } : {}),
     })),
     ...verifiedQuoteSources,
   ]

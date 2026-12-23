@@ -17,7 +17,7 @@ export function parseDocumentSet(title: string, documents: readonly EvidenceSour
     )
   )
     throw Error('Give each source a distinct document identifier.')
-  const parsed = documents.map((d) => parseRequirementDocument(title, d.text))
+  const parsed = documents.map((d) => parseRequirementDocument(title, d.text, d.structure))
   const base = parsed[0]
   const combined = combineRequirementDocuments(documents)
   const index: EvidenceSource = {
@@ -28,7 +28,7 @@ export function parseDocumentSet(title: string, documents: readonly EvidenceSour
     text: JSON.stringify(ids),
   }
   const sources: EvidenceSource[] = [
-    { ...base.sources[0], text: combined },
+    { id: 'requirement-document', title: base.sources[0].title, text: combined, kind: 'requirement', provenance: 'user' },
     base.sources[1],
     index,
     ...documents,

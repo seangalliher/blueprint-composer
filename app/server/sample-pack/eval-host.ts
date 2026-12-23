@@ -75,7 +75,7 @@ export async function generateWithHost(apiBase: string, rendition: PackRendition
     body: {
       name: title,
       domain: rendition.expectations.domain,
-      documents: [{ id: 'requirement-document', title, text: rendition.text, kind: 'requirement', provenance: 'user' }],
+      documents: [{ id: 'requirement-document', title, text: rendition.text, ...(rendition.structure ? {structure: rendition.structure} : {}), kind: 'requirement', provenance: 'user' }],
     },
   })
   return blueprint

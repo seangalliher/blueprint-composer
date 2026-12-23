@@ -342,8 +342,8 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
       for(const offset of [0,1]){
         const bodyXml=(table+suffix).replaceAll('<w:tr>','<w:tr><w:trPr><w:gridBefore w:val="'+offset+'"/></w:trPr>')
         const doc=await extractDocumentText('boundaries.docx',await buildSyntheticDocx({bodyXml}))
-        expect(doc.segments[0].table).toEqual({id:1,offset})
-        const steps=stepNodes(extractLocalBlueprint({name:'Review',domain:'Finance',documents:[requirementDocument('boundaries.docx',doc.text)]}))
+        expect(doc.segments[0].table).toEqual({id:1,offset,cells:[...Array<string>(offset).fill(''),'Step','Action','Role']})
+        const steps=stepNodes(extractLocalBlueprint({name:'Review',domain:'Finance',documents:[{...requirementDocument('boundaries.docx',doc.text),structure:doc.structure}]}))
         expect(steps.map(s=>[s.label,s.lane])).toEqual([['Verify invoice','Clerk']])
       }
     }
@@ -393,6 +393,20 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
       expect(quote).toBeTruthy()
       expect(doc.text).toContain(quote)
     }
+  })
+
+  it('binds Word cells and paragraph locations to the staged text and rejects stale structures', async () => {
+    const bodyXml = wordTable([['Step','Action','Role'],['1','Check PO | receipt','Clerk']])
+    const doc = await extractDocumentText('review.docx',await buildSyntheticDocx({bodyXml}))
+    const parse = () => parseRequirementDocument('Review',doc.text,doc.structure)
+    expect(stepNodes(parse()).map(n=>n.label)).toEqual(['Check PO | receipt'])
+    const row = doc.structure.records[1]
+    if (!('table' in row)) throw Error('Missing table row')
+    row.table.cells[2] = 'Controller'
+    expect(parse).toThrow('Source structure')
+    row.table.cells[2] = 'Clerk'
+    row.position = 'Paragraph 99'
+    expect(parse).toThrow('Source structure')
   })
 
   it('preserves literal separators and pipes in Word checklist items through local parsing', async () => {

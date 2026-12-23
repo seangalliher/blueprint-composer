@@ -4,6 +4,7 @@ import JSZip from 'jszip'
 import { SaxesParser } from 'saxes'
 import { MAX_DOCUMENT_BINARY_BYTES, MAX_DOCUMENT_CHARACTERS, MAX_PDF_PAGES } from '../src/domain/generation-limits.js'
 import { pdfStepTables } from './pdf-step-table.js'
+import { tableAnchor, type SourceRow, type SourceStructure } from '../src/domain/source-structure.js'
 import { oneLine, tableRowText, wordListMarker } from '../src/domain/table-text.js'
 
 const inflate = promisify(inflateRaw)
@@ -25,7 +26,7 @@ const WORD_MAIN_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wo
 const HYPERLINK_RELATIONSHIP_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink'
 
 export interface ExtractedDocumentSegment {
-  table?: { id:number; offset:number; layout?:string[] }
+  table?: SourceRow
   position: string
   text: string
 }
@@ -35,6 +36,7 @@ export interface ExtractedDocumentResult {
   unit: 'page' | 'paragraph'
   text: string
   characters: number
+  structure: SourceStructure
   segmentCount: number
   segments: ExtractedDocumentSegment[]
 }
@@ -90,10 +92,6 @@ export function sanitizeExtractedText(raw: string): string {
   return out.trim()
 }
 
-function tableAnchor(table:ExtractedDocumentSegment['table']):string {
-  return table ? `[Table ${table.id} offset ${table.offset}${table.layout?.length?' cells '+table.layout.join(','):''}] ` : ''
-}
-
 function formatAnchoredDocument(segments: ExtractedDocumentSegment[], format: 'pdf' | 'docx'): ExtractedDocumentResult {
   const unit: 'page' | 'paragraph' = format === 'pdf' ? 'page' : 'paragraph'
   // Place anchors on their own line so numbered/bulleted procedure lines start at column 0 for local step extraction.
@@ -110,6 +108,7 @@ function formatAnchoredDocument(segments: ExtractedDocumentSegment[], format: 'p
     unit,
     text,
     characters: text.length,
+    structure: { format, records: segments.map(({ position, text, table }) => table ? { position, table } : { position, text }) },
     segmentCount: segments.length,
     segments,
   }
@@ -995,7 +994,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
           const last = currentRowLastOrdinal ?? first
           const position = first === last ? `Paragraph ${first}` : `Paragraphs ${first}-${last}`
           if(fullRow.length===1)pushSegment(position,firstCellText)
-          else pushSegment(position,tableRowText(fullRow),{id:tableNumber,offset:currentRowGridBefore,...(layout.length?{layout}:{})})
+          else pushSegment(position,tableRowText(fullRow),{id:tableNumber,offset:currentRowGridBefore,cells:fullRow.map(oneLine),...(layout.length?{layout}:{})})
         }
         currentRowCells = []
         currentRowGridBefore = 0

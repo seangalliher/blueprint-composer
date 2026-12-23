@@ -182,6 +182,22 @@ describe('Copilot agent host prose-to-blueprint generator (#23)', () => {
     expect(report.summary.overallScore).toBe(1)
   })
 
+  it('keeps local page records out of the host prompt and preserves them with verified evidence', () => {
+    const sample = EXTRACTION_SAMPLE_DOCUMENTS.find(d => d.shape === 'narrative-prose')!
+    const request: GenerationRequest = {
+      name: sample.title, domain: sample.domain,
+      documents: [{ id: 'doc-1', title: sample.title, kind: 'requirement', provenance:'user',
+        text: '[Page 1]\n' + sample.text,
+        structure: {format:'pdf', records:[{position:'Page 1',text:sample.text}]},
+      }],
+    }
+    const prompt = buildHostProseInstructions(request,'page-source')
+    expect(prompt).toContain('[Page 1]')
+    expect(prompt).not.toContain('"structure"')
+    const result = verifyHostBlueprintOutput(makeVerifiedModelJsonForSample(sample,'page-source'),request,'page-source')
+    expect(result.sources[0]).toEqual(request.documents[0])
+  })
+
   it.each(['A\\|B', '\\~~~'])('keeps the staged escape in a Word table quote with %s', marker => {
     const sample = EXTRACTION_SAMPLE_DOCUMENTS.find(d => d.shape === 'narrative-prose')!
     const freshness = 'table-escape'

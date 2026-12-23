@@ -19,6 +19,7 @@ export interface PackRendition {
   readonly format: PackFormat
   readonly expectations: PackExpectations
   /** What a generator reads: the Markdown file, or the text the Sources drawer extracts from the Word or PDF file. */
+  readonly structure?: import('../../src/domain/source-structure.js').SourceStructure
   readonly text: string
 }
 
@@ -38,8 +39,8 @@ export async function loadRenditions(directory: string = PACK_DIRECTORY): Promis
     for (const format of PACK_FORMATS) {
       if (!document.files.some(file => file.path === `${document.areaId}/${document.slug}.${format}`)) continue
       const buffer = await readFile(join(directory, document.areaId, `${document.slug}.${format}`))
-      const text = format === 'md' ? buffer.toString('utf8') : (await extractDocumentText(`${document.slug}.${format}`, buffer)).text
-      renditions.push({ slug: document.slug, areaId: document.areaId, format, expectations, text })
+      const binary = format === 'md' ? undefined : await extractDocumentText(`${document.slug}.${format}`, buffer)
+      renditions.push({ slug: document.slug, areaId: document.areaId, format, expectations, text: binary?.text ?? buffer.toString('utf8'), ...(binary ? {structure:binary.structure} : {}) })
     }
   }
   return renditions
@@ -151,7 +152,7 @@ export async function evaluateRenditions(
  * The filename heading belongs only in the combined display copy. */
 export const localParserBlueprint = (rendition: PackRendition): Blueprint => parseDocumentSet(
   rendition.expectations.title,
-  [{ id: 'sample-file', title: renditionId(rendition), text: rendition.text, kind: 'requirement', provenance: 'user' }],
+  [{ id: 'sample-file', title: renditionId(rendition), text: rendition.text, ...(rendition.structure ? {structure:rendition.structure} : {}), kind: 'requirement', provenance: 'user' }],
 )
 
 export const evaluateLocalParser = (renditions: readonly PackRendition[]): Promise<PackEvaluation> => (
