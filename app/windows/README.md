@@ -9,7 +9,10 @@ organization's software policies.
 Run Setup as your normal Windows user. Setup includes Node.js and uses npm
 to download pinned runtime dependencies. Internet access is needed during
 setup. Leave the Studio connector selected for optional sandbox testing.
-The Microsoft connector is installed separately and subject to its own terms.
+Setup downloads [Microsoft's Studio connector](https://www.npmjs.com/package/@microsoft/copilot-studio-mcp)
+separately from npm. Composer's Apache license does not cover it. Check the
+[Studio access requirements](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/copilot-studio-mcp-configure)
+with your administrator before using a sandbox.
 For local design only, clear the connector checkbox. Setup still needs npm
 access for application dependencies. Close Composer and rerun the same
 installer with the checkbox selected to add the connector later. Back up

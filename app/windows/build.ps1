@@ -83,6 +83,8 @@ if ($LASTEXITCODE) {throw 'Setup move test compilation failed'}
 if ($LASTEXITCODE) {throw 'Setup move checks failed'}
 & $compiler @flags "/out:$pkg\Composer.exe" "$PSScriptRoot\Composer.cs" $stamp
 if ($LASTEXITCODE) {throw 'Launcher failed'}
+node server/verify-connector-package.ts $pkg
+if ($LASTEXITCODE) {throw 'Review optional Studio connector packaging'}
 [IO.Compression.ZipFile]::CreateFromDirectory($pkg,"$stage\payload.zip",[IO.Compression.CompressionLevel]::Fastest,$false)
 if ([Diagnostics.FileVersionInfo]::GetVersionInfo("$pkg\Composer.exe").ProductVersion -cne $release) {throw 'Unexpected launcher release version'}
 $name="ProcessBlueprintComposer-$release-win-x64.exe"
