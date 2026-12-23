@@ -51,6 +51,13 @@ workflow. Studio guidance files do not install skills. Unrecognized app,
 managed runtime and skill contracts remain unverified until reviewed and
 implemented separately. No collection action creates or publishes assets.
 
+For those four targets, report only fixed categories of evidence from the
+reviewed tool names and action enums. Distinguish an explicit delivery verb
+from a management surface without one, and from no recognized name. These
+are discovery hints. Never infer deployment, availability or permission,
+display service-supplied names or invoke a candidate. Contract drift still
+invalidates the whole report. Check account and sandbox around each read.
+
 ## App ownership (#102)
 
 A collection can name the role accountable for the app. Keep this optional

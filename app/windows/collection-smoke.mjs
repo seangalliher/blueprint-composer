@@ -153,6 +153,7 @@ try {
     if (checks === 1) await route.fulfill({ json: {
       environment: 'Sample sandbox', checkedAt: '2026-12-23T06:00:00.000Z',
       workflow: 'matched', agent: 'unverified', process: 'absent',
+      evidence: { app: 'candidate', runtime: 'management', skill: 'unseen', businessSkill: 'unseen' },
     } })
     else await route.fulfill({ status: 502, json: { code: 'STUDIO_CONTRACT_CHANGED' } })
   })
@@ -160,7 +161,11 @@ try {
   await expect(support.getByText(/Creation schema matches/)).toBeVisible()
   await expect(support.getByText(/Creation schema unverified/)).toBeVisible()
   await expect(support.getByText(/Create action unavailable/)).toBeVisible()
+  await expect(support.getByText(/Possible delivery action found/)).toBeVisible()
+  await expect(support.getByText(/Management tool found/)).toBeVisible()
+  await expect(support.getByText(/No recognized tool or delivery action/)).toHaveCount(2)
   await button('Check again').click()
+  await expect(support.getByText(/Possible delivery action found/)).toHaveCount(0)
   await expect(support.getByRole('alert')).toContainText('Verify the updated service contract')
   await expect(support.getByText(/Creation schema matches/)).toHaveCount(0)
   await page.getByText('Review access and deployment', { exact: true }).click()

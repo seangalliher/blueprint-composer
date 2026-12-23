@@ -87,7 +87,11 @@ It sends no collection data. A match does not establish maker permissions,
 connection access or eligibility to deploy the selected design. Open the
 workflow separately to review deployment requirements. The app and managed
 runtime remain design targets. The two skill designs travel as instructions.
-Closing the panel discards the check.
+For apps, managed runtime, skills and business skills the check looks for
+explicit management names and create, install, deploy or publish operations.
+A possible action needs contract review. An unrecognized name can also mean
+that the service uses different terminology. Composer never calls these
+candidate operations. Closing the panel discards the check.
 
 Use **Process details → Overview → Step assignments → Review step assignments**.
 Expand a step and open **Design assistant**. Compare the suggested assignment,

@@ -20,6 +20,37 @@ function creation(value: unknown, single = false) {
   if (rows.length === 1 && definition.safeParse(rows[0].inputSchema).success) return rows[0].inputSchema
 }
 
+// Passive inventory only. No discovered string becomes a call or a UI label.
+export function deliveryEvidence(tools: readonly ToolDescriptor[]) {
+  const candidates = tools.map(({name,inputSchema}) => {
+    const parsed = z.object({ properties: z.object({ action: z.object({ enum: z.array(z.string()) }) }) })
+      .safeParse(inputSchema)
+    return { name, actions: parsed.success ? parsed.data.properties.action.enum : [] }
+  })
+  function evidence(targets: string[]) {
+    let seen = false
+    for (const { name, actions } of candidates) {
+      for (const target of targets) {
+        const management = name === 'manage_' + target + 's' || name === 'manage_' + target
+        if (management) seen = true
+        for (const verb of ['create', 'install', 'deploy', 'publish']) {
+          const operation = verb + '_' + target
+          if (name === operation || actions.includes(operation) || (management && actions.includes(verb))) {
+            return 'candidate'
+          }
+        }
+      }
+    }
+    return seen ? 'management' : 'unseen'
+  }
+  return {
+    app: evidence(['app', 'studio_app']),
+    runtime: evidence(['managed_runtime', 'managed_runtime_app']),
+    skill: evidence(['skill']),
+    businessSkill: evidence(['business_skill']),
+  }
+}
+
 export async function examineCreation(
   tool: Tool,
   tools: ToolDescriptor[],

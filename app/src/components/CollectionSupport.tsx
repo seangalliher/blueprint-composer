@@ -3,12 +3,19 @@ import { z } from 'zod'
 import type { Collection } from '../domain/collections'
 
 const status = z.enum(['matched', 'absent', 'unverified'])
+const evidence = z.enum(['candidate', 'management', 'unseen'])
+const hint = {
+  candidate: 'Possible delivery action found. Its contract needs review.',
+  management: 'Management tool found without a recognized delivery action.',
+  unseen: 'No recognized tool or delivery action in this sandbox.',
+}
 const support = z.object({
   environment: z.string().min(1),
   checkedAt: z.iso.datetime(),
   workflow: status,
   agent: status,
   process: status,
+  evidence: z.object({ app: evidence, runtime: evidence, skill: evidence, businessSkill: evidence }),
 })
 const messages = {
   matched: 'Creation schema matches',
@@ -69,6 +76,7 @@ export function CollectionSupport({ assets }: { assets: Collection['assets'] }) 
         <p role="status">
           {report.environment} · Checked {new Date(report.checkedAt).toLocaleString()}. A matching schema
           confirms the service interface only. Permissions and connections still need review.
+          App, runtime and skill checks use tool and action names only. Composer cannot deploy these designs.
         </p>
       )}
       <dl>
@@ -89,13 +97,16 @@ export function CollectionSupport({ assets }: { assets: Collection['assets'] }) 
         </dd>
         <dt>App · {assets.app.name}</dt>
         <dd>
-          Design only. Composer has no verified publishing contract for Copilot Studio Apps or its managed
-          runtime.
+          Design only. {report && hint[report.evidence.app]}
+        </dd>
+        <dt>Managed runtime</dt>
+        <dd>
+          Design only. {report && hint[report.evidence.runtime]}
         </dd>
         <dt>Skill · {assets.skill.name}</dt>
-        <dd>Exportable instructions. Studio guidance does not install this skill.</dd>
+        <dd>Exportable instructions. {report && hint[report.evidence.skill]}</dd>
         <dt>Business skill · {assets.businessSkill.name}</dt>
-        <dd>Exportable procedure. No verified installation contract for a Dynamics 365 business skill.</dd>
+        <dd>Exportable procedure. {report && hint[report.evidence.businessSkill]}</dd>
         <dt>Company · {assets.company.name}</dt>
         <dd>Local configuration. Importing this design does not create a legal entity.</dd>
       </dl>

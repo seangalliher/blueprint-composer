@@ -6,7 +6,7 @@ import { assertPortableContent, portableSecretField, portableTextIssue } from '.
 import { environmentModelListSchema, type EnvironmentModelEntry, type EnvironmentModelList, type EnvironmentModelPublicStatus } from '../../src/domain/environment-models.js'
 import type { StudioDraftPlan } from '../../src/domain/studio-draft.js'
 import type { StudioConnection } from './connection.js'
-import { examineCreation } from './collection-support.js'
+import { deliveryEvidence, examineCreation } from './collection-support.js'
 import { compareContracts, assertUsedToolsUnchanged, inlineResponseMode, unwrapMcpEnvelope, type ContractSnapshot } from './contract.js'
 import type { ToolDescriptor } from './policy.js'
 import { verifyWorkflowDefinitionReadback, type AgentNodeConnectionBinding } from './workflow-compiler.js'
@@ -646,18 +646,24 @@ export class StudioMcpObserver {
         throw new DetailedApiError('STUDIO_CONTRACT_CHANGED', 'Review the updated Studio contract in Connections.')
       }
       await this.connection.clearReadCache(signal)
+      const sameAccount = async () => {
+        if (account !== await identity()) throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Studio account changed.')
+      }
       const check = (tool: Parameters<typeof examineCreation>[0]) => examineCreation(tool, tools, baseline, async target => {
+        await sameAccount()
         const result = await this.connection.callOnlineTool('discover_resources', {
           action: 'describe_actions', parameters: { tool: target, actions: ['create'] },
           ...inlineResponseMode(tools, 'discover_resources'),
         }, { timeoutMs: 30_000, signal })
+        await sameAccount()
         return result.isError ? undefined : result.json
       })
       const workflow = await check('manage_workflows')
       const agent = await check('manage_agents')
       const process = await check('manage_processes')
-      if (account !== await identity()) throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Studio account changed.')
-      return { environment: environment.name, checkedAt: this.now().toISOString(), workflow, agent, process }
+      await sameAccount()
+      return { environment: environment.name, checkedAt: this.now().toISOString(), workflow, agent, process,
+        evidence: deliveryEvidence(tools) }
     }, signal)
   }
 

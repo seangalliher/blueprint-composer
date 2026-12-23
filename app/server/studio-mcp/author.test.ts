@@ -1071,7 +1071,8 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect((await postJson(endpoint, { tool: 'manage_workflows', action: 'create' })).status).toBe(400)
       const result = await postJson(endpoint, {})
       expect(result.status).toBe(200)
-      expect(result.json).toMatchObject({ workflow: 'unverified', agent: 'absent', process: 'absent' })
+      expect(result.json).toMatchObject({ workflow: 'unverified', agent: 'absent', process: 'absent',
+        evidence: { app: 'unseen', runtime: 'unseen', skill: 'unseen', businessSkill: 'unseen' } })
       expect(harness.calls).toHaveLength(0)
       expect(harness.persisted.size).toBe(0)
     } finally { await close() }
