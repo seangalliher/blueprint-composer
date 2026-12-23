@@ -396,7 +396,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('downloads a self-contained H
     expect(folder).toMatch(/-kit$/)
     expect(entries.every(entry => entry.startsWith(`${folder}/`))).toBe(true)
     const inKit = entries.map(entry => entry.slice(folder.length + 1)).sort()
-    expect(inKit.filter(path => !path.startsWith('skills/'))).toEqual(['README.md', 'evidence.json', 'kit.yaml', 'manifest.json', 'prompts/review-before-approval.md', 'prompts/run-the-process.md', 'references/business-value.md', 'references/cost-estimate.md'])
+    expect(inKit.filter(path => !path.startsWith('skills/'))).toEqual(['README.md', 'evidence.json', 'kit.yaml', 'manifest.json', 'prompts/review-before-approval.md', 'prompts/run-the-process.md', 'references/business-value.md', 'references/cost-estimate.md', 'sample.case.json'])
     const skillPath = inKit.find(path => /^skills\/[a-z0-9-]+\/SKILL\.md$/.test(path))
     expect(skillPath).toBeDefined()
     const skillText = await archive.file(`${folder}/${skillPath}`)!.async('string')

@@ -29,6 +29,7 @@ export const skillForm = z.strictObject({
 })
 export type SkillForm = z.infer<typeof skillForm>
 export const formats = ['SKILL.md', 'Cowork .skill', 'ERP Markdown', 'Dataverse ZIP'] as const
+const downloads = [...formats, 'Process kit', 'Cookbook draft', 'Cowork plugin'] as const
 export type Format = (typeof formats)[number]
 export type SkillRecord = {
   form: SkillForm
@@ -41,7 +42,7 @@ export type SkillRecord = {
   blueprintVersion: number
   reviewer: string | null
   tested: boolean
-  exports: { format: Format; at: string }[]
+  exports: { format: (typeof downloads)[number]; at: string }[]
 }
 export const skillScope = z.strictObject({
   process: text,
@@ -53,7 +54,7 @@ export const skillScope = z.strictObject({
 export const skillAction = z.discriminatedUnion('kind', [
   skillScope.extend({ kind: z.literal('draft'), form: skillForm }),
   skillScope.extend({ kind: z.literal('approve'), hash: text, reviewer: text, tested: z.literal(true) }),
-  skillScope.extend({ kind: z.literal('export'), hash: text, format: z.enum(formats) }),
+  skillScope.extend({ kind: z.literal('export'), hash: text, format: z.enum(downloads) }),
 ])
 export function proposeSkill(
   b: Blueprint,

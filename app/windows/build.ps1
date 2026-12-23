@@ -57,7 +57,7 @@ $flags=@('/nologo','/platform:x64','/target:winexe','/optimize+','/codepage:6500
 & $compiler @flags "/out:$pkg\Composer.exe" "$PSScriptRoot\Composer.cs"
 if ($LASTEXITCODE) {throw 'Launcher failed'}
 [IO.Compression.ZipFile]::CreateFromDirectory($pkg,"$stage\payload.zip",[IO.Compression.CompressionLevel]::Fastest,$false)
-$name='ProcessBlueprintComposer-0.1.0-alpha.20-win-x64.exe'
+$name='ProcessBlueprintComposer-0.1.0-alpha.21-win-x64.exe'
 & $compiler @flags /define:SETUP "/resource:$stage\payload.zip,payload" "/out:$out\$name" "$PSScriptRoot\Composer.cs"
 if ($LASTEXITCODE) {throw 'Setup failed'}
 ((Get-FileHash "$out\$name").Hash.ToLowerInvariant() + '  '+$name) | Set-Content -Encoding Ascii "$out/SHA256SUMS.txt"

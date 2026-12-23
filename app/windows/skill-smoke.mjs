@@ -104,14 +104,63 @@ try {
     expect(body.startsWith(title === 'ERP Markdown' ? '## ' : '---')).toBe(true)
     expect(body).toContain('two missing units')
   }
+  await panel.getByText('Package for reuse').click()
+  const pack = async (title) => {
+    const dl = page.waitForEvent('download', { timeout: 5000 })
+    await button('Download ' + title).click()
+    const bytes = readFileSync(await (await dl).path())
+    return JSZip.loadAsync(bytes)
+  }
+  const kit = await pack('Process kit')
+  expect(Object.keys(kit.files).filter((p) => p.endsWith('/SKILL.md'))).toHaveLength(2)
+  await panel.getByRole('combobox', { name: 'Download format' }).selectOption('Cookbook draft')
+  await field('Author GitHub handle').fill('demo-author')
+  await field('Cookbook process tag').fill('source-to-pay')
+  await panel.getByRole('combobox', { name: 'Authored by' }).selectOption('human')
+  await panel.getByRole('combobox', { name: 'Can it change data?' }).selectOption('no')
+  await panel.getByRole('combobox', { name: 'Recipe license' }).selectOption('CC-BY-4.0')
+  await button('Download Cookbook draft').click()
+  await expect(panel).toContainText('Check rights')
+  await panel.getByLabel(/I can share/).check()
+  const recipe = await pack('Cookbook draft')
+  expect(Object.keys(recipe.files)).toHaveLength(4)
+  const yaml = await recipe.file('recipe.yaml').async('string')
+  expect(JSON.parse(yaml).status).toBe('draft')
+  await panel.getByRole('combobox', { name: 'Download format' }).selectOption('Cowork plugin')
+  await field('Plugin title (30 characters)').fill('Invoice check')
+  await field('Publisher (32 characters)').fill('Sample AP')
+  await button('Generate new ID').click()
+  for (const l of ['Publisher website', 'Privacy policy', 'Terms of use'])
+    await field(l).fill('https://example.org/' + l.split(' ')[0])
+  const plugin = await pack('Cowork plugin')
+  const manifest = await plugin.file('manifest.json').async('string')
+  const folder = JSON.parse(manifest).agentSkills[0].folder.slice(2)
+  const skill = await plugin.file(folder + '/SKILL.md').async('string')
+  expect(skill).toEqual(await recipe.file('skill/SKILL.md').async('string'))
+  expect(skill + manifest + yaml).not.toContain('Demo AP reviewer')
+  for (const [icon, size] of [
+    ['color.png', 192],
+    ['outline.png', 32],
+  ]) {
+    const png = await plugin.file(icon).async('nodebuffer')
+    expect(png.readUInt32BE(16)).toBe(size)
+    expect(png.readUInt32BE(20)).toBe(size)
+  }
+  if (process.env.PBC_VALIDATE_SYNTHETIC === '1') {
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync('build/synthetic-recipe.yaml', yaml)
+    writeFileSync('build/synthetic-manifest.json', manifest)
+  }
   await page.reload()
   await handoff()
-  await expect(panel).toContainText('4 exports prepared')
+  await expect(panel).toContainText('7 exports prepared')
   await field('Guardrails').fill('Hold for investigation and require reviewer signoff.')
   await expect(button('Dataverse ZIP')).toHaveCount(0)
   await button('Save skill draft').click()
   await expect(button('Approve skill locally')).toBeDisabled()
-  console.log('Document passage, manual review, four skill exports, reload and edit invalidation passed')
+  console.log(
+    'Document passage, manual review, four skill exports, three packages, reload and edit invalidation passed',
+  )
 } finally {
   await browser?.close()
   if (app.exitCode === null) {

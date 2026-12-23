@@ -1,3 +1,4 @@
+import { KitDownloads } from './KitDownloads'
 import { useState, useEffect } from 'react'
 import { requestJson, downloadBytes } from '../ui/workbench'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -269,6 +270,18 @@ export function SkillEditor({ p, b }: { p: ManagedProcess; b: Blueprint }) {
                   </label>
                 )}
                 <p>{losses}</p>
+                <KitDownloads
+                  key={current.hash}
+                  p={p}
+                  b={b}
+                  record={current}
+                  busy={busy}
+                  lock={lock}
+                  complete={(saved) => {
+                    show([saved, ...history.slice(1)])
+                    tell('')
+                  }}
+                />
                 <div className="pf-tools">
                   {formats.map((t) => (
                     <button key={t} type="button" disabled={busy} onClick={() => act('export', t)}>

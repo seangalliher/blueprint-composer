@@ -1,5 +1,6 @@
 /* Design tokens. Components reference these variables and never use literal colors. */
 :root {
+  --pbc-package-accent: #155892;
   --pbc-drawing: #102d4a;
   --pbc-line: rgba(145,208,246,.11);
   --pbc-wire: #95ccee;
@@ -36,6 +37,7 @@
   --pbc-highlight: rgba(37, 69, 155, 0.12);
 }
 html[data-theme="dark"] {
+  --pbc-package-accent: #155892;
   --pbc-drawing: #0c2138;
   --pbc-line: rgba(145,208,246,.11);
   --pbc-wire: #95ccee;

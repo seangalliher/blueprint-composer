@@ -10,7 +10,7 @@ ms.date: 2026-12-18
 - Status: Proposed (awaiting accountable human acceptance)
 - Priority: P1
 - Human decision owner: Sean Galliher (@seangalliher)
-- Delivery status: In progress. Issue [#8](https://github.com/seangalliher/blueprint-composer/issues/8). Built so far: a kit for one blueprint revision with `kit.yaml`, `evidence.json`, two prompts, one draft skill, the modeled cost and value, and a manifest, built in the browser and downloaded as one ZIP from the blueprint toolbar. Not built: a sample case, the plugin export, the Cookbook recipe export, a stale-kit check, and recording who reviewed which skill revision. The draft skill is also downloaded on its own as a `.skill` file (AD-0018).
+- Delivery status: Local kit, sample cases, reviewed skills, standalone Cookbook drafts and skills-only plugin downloads implemented for #8. External publication and installation remain manual.
 - Dependencies: AD-0018 business skills; AD-0008 interoperable process packs; AD-0011 process economics and scenarios
 
 ## Context
@@ -97,3 +97,15 @@ skills it uses, authors, created date and version), `prompt.md`, `README.md` and
 * A kit built twice from the same revisions is byte-identical.
 * A recipe export passes the Cookbook's own schema check for the fields it requires.
 * A stale kit, built from an older blueprint or skill revision, is reported as stale.
+
+## Alpha implementation boundary
+
+Each built-in template gets its matching synthetic test case from the sample pack by exact template ID.
+An unrelated custom design gets no invented case. A process kit can include a second, reviewed local
+skill when both process and blueprint revisions match. Its review never extends to the other files.
+Recheck the current saved revision before preparing exports. Do not include private reviewer names,
+passage records or audit logs in a plugin or recipe.
+
+Separate downloads have separate trust boundaries. The Cookbook draft needs explicit authorship,
+rights and classification. A skills-only Microsoft 365 app package requires the publisher's own
+identity, version and policy URLs. Neither export installs, publishes or grants ERP permissions.

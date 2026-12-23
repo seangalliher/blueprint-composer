@@ -1,3 +1,5 @@
+import { samples } from './kit-samples'
+import { checkSource, renderSkill, skillForm, type SkillRecord } from './skill-record'
 import { snapshotForExport } from './blueprint'
 import type { Blueprint, ProcessNode } from './contracts'
 import {
@@ -37,6 +39,7 @@ export interface ProcessKit {
 }
 
 export interface ProcessKitOptions {
+  readonly reviewed?: SkillRecord
   /** The process that the blueprint belongs to, when it has one. A template has none. */
   readonly process?: ManagedProcess
   /** The assumptions of the modeled cost and value. The Decision Lab defaults are used, and said so, when there are none. */
@@ -195,6 +198,7 @@ function kitYaml(blueprint: Blueprint, skillName: string, hash: string, options:
     `  contentHash: ${quoted(hash)}`,
     'skills:',
     `  - ${quoted(skillName)}`,
+    ...(options.reviewed ? [`  - ${quoted(options.reviewed.form.name)}`] : []),
     `reads:${labelsOf(nodes, 'read')}`,
     `wouldChangeAfterApproval:${labelsOf(nodes, 'action')}`,
     `approvalsNeeded:${labelsOf(nodes, 'approval')}`,
@@ -216,6 +220,8 @@ function readme(blueprint: Blueprint, skillName: string, options: ProcessKitOpti
     '',
     `This kit holds what is needed to perform the process "${name}"${domain ? ` (${markdownText(domain)})` : ''} with Copilot Cowork: prompts to start and to review a case, a draft business skill, the sources of the blueprint, a modeled cost and a modeled value. It was built from blueprint ${safeMarkdownText(blueprint.id)} version ${blueprint.version} on ${plainText(options.builtAt, 40)}.`,
     '',
+    ...(samples.has(blueprint.id) ? ['Use sample.case.json for rehearsal only. Check that the original template example still suits your revision.', ''] : []),
+    ...(options.reviewed ? ['Additional local skill reviewed separately: ' + options.reviewed.form.name + ' v' + options.reviewed.version + '. Its review covers only this extra file.', ''] : []),
     '## What is in it',
     '',
     '| File | What it is |',
@@ -400,8 +406,18 @@ export async function buildProcessKit(source: Blueprint, options: ProcessKitOpti
   const managed = options.process === undefined ? undefined : copyWithinJsonBudget(options.process, MAX_PROCESS_BYTES)
   if (options.process !== undefined && !managed) throw new Error('Cannot build this process kit: the process is larger than a kit holds.')
   if (managed && !(Number.isSafeInteger(managed.version) && managed.version > 0)) throw new Error('Cannot build this process kit: the version of the process is not a positive whole number.')
-  const kitOptions: ProcessKitOptions = { ...(managed ? { process: managed } : {}), builtAt }
+  const reviewed = options.reviewed && structuredClone(options.reviewed)
+  if (reviewed) {
+    if (!managed || !reviewed.reviewer || !reviewed.tested || reviewed.process !== managed.id ||
+      reviewed.processVersion !== managed.version || reviewed.blueprint !== blueprint.id ||
+      reviewed.blueprintVersion !== blueprint.version || !/^\d+\.\d+\.\d+$/.test(reviewed.version))
+      throw Error('Skill review does not match this process revision.')
+    checkSource(blueprint, skillForm.parse(reviewed.form))
+  }
+  const kitOptions: ProcessKitOptions = { ...(reviewed ? { reviewed } : {}), ...(managed ? { process: managed } : {}), builtAt }
   const skill = draftSkillFromSnapshot(blueprint)
+  if (reviewed?.form.name === skill.name) throw Error('Give the reviewed skill a different name from the generated skill.')
+  const sample = samples.get(blueprint.id)
   const skillText = renderAgentSkill(skill)
   const check = validateAgentSkill(skillText)
   if (!check.valid) throw new Error(`The draft skill is not a valid Agent Skill: ${check.errors.join(' ')}`)
@@ -420,6 +436,8 @@ export async function buildProcessKit(source: Blueprint, options: ProcessKitOpti
   const hash = await sha256(canonicalJson(blueprint))
   const text = prompts(blueprint, skill.name, kitOptions)
   const contents: ProcessKitFile[] = [
+    ...(sample ? [{ path: 'sample.case.json', content: JSON.stringify({ caseDetails: sample }, null, 2) + '\n' }] : []),
+    ...(reviewed ? [{ path: `skills/${reviewed.form.name}/SKILL.md`, content: renderSkill(reviewed.form, reviewed.version).markdown }] : []),
     { path: 'README.md', content: readme(blueprint, skill.name, kitOptions) },
     { path: 'kit.yaml', content: kitYaml(blueprint, skill.name, hash, kitOptions) },
     { path: 'evidence.json', content: await evidenceFile(blueprint) },

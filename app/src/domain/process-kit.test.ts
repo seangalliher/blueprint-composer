@@ -28,9 +28,11 @@ describe('process kit', () => {
         'prompts/run-the-process.md',
         'references/business-value.md',
         'references/cost-estimate.md',
+        'sample.case.json',
         `skills/${kit.skillName}/SKILL.md`,
         'manifest.json',
       ])
+      expect(JSON.parse(fileOf(kit, 'sample.case.json')).caseDetails.length).toBeGreaterThan(30)
       expect(kit.folder).toBe(`${kit.skillName}-kit`)
       expect(validateAgentSkill(fileOf(kit, `skills/${kit.skillName}/SKILL.md`)).valid, name).toBe(true)
 

@@ -295,9 +295,24 @@ being built.
 
 The same blueprint, process, assumptions and build time give the same bytes in every
 locale and time zone, from the same version of the Composer. The kit sets no license.
-Upload the skill to Copilot Cowork yourself after a person has read it. A sample case,
-a plugin package, a Cookbook recipe export and a stale-kit check are not built yet
-(`#7`, `#8`).
+Upload the skill to Copilot Cowork yourself after a person has read it. Each built-in template includes its matching synthetic sample.case.json.
+Check the original example against any customizations.
+
+Under **Agents → Business skill → Package for reuse**, choose an export after local review.
+Composer checks the saved process, blueprint and skill revisions again before download.
+
+* **Process kit** includes source excerpts and the reviewed skill alongside a generated draft.
+  This path uses the default model assumptions. For custom estimates use the blueprint toolbar.
+* **Cookbook draft** packages a standalone prompt and skill. Supply the author handle, process tag,
+  origin, data impact and license. Confirm the rights to share the entire example. Validate tags
+  against the Cookbook taxonomy before submission. Recipe review is still pending.
+* **Cowork plugin** includes the reviewed skill and two icons. Supply your publisher URLs and
+  a stable app ID. Keep that ID for updates. No connectors are included. Check the
+  [Microsoft requirements](https://learn.microsoft.com/en-us/copilot/cowork/cowork-plugin-development)
+  before installation.
+
+Only the process kit includes blueprint evidence. Always read the authored instructions and
+worked example for sensitive data before sharing. Files stay local until you share them.
 
 ### The business skill on its own
 
