@@ -176,7 +176,15 @@ totaling at most 50,000 characters (including catalog metadata):
 * `.pdf` and `.docx` files (up to 5 MiB binary each) are extracted locally on
   the Composer API server with page (`[Page N]`) and paragraph (`[Paragraph N]`)
   anchors so evidence quotes point back to their exact location in the source
-  document. A Word table row of several cells is written on one line with its
+  document. For a separate “Example payload” or “Sample payload” caption
+  ending in a colon, the extractor recognizes a switch to fixed-width text
+  immediately below it. The caption may include “for step 1” or another
+  step number. The extractor adds visible code fences around that example
+  so numbered data stays out of the process map. Review the boundary if
+  the example crosses PDF pages, uses inherited Word styles or shares
+  its font with the steps that follow.
+
+  A Word table row of several cells is written on one line with its
   cells separated by ` | `: a line break in a cell becomes a space, so a list typed
   with line breaks in a cell is not read as separate steps, and a pipe in a cell is
   written `\|`, as in Markdown. A first cell that starts with three backticks or

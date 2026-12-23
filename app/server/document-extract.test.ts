@@ -7,7 +7,7 @@ import { deflateSync } from 'node:zlib'
 import JSZip from 'jszip'
 import { SaxesParser } from 'saxes'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { blueprintJsonSchema, validateBlueprint } from '../src/domain/blueprint'
+import { blueprintJsonSchema, parseRequirementDocument, validateBlueprint } from '../src/domain/blueprint'
 import { MAX_DOCUMENT_BINARY_BYTES, MAX_DOCUMENT_CHARACTERS, MAX_PDF_PAGES } from '../src/domain/generation-limits'
 import { seedScenario } from '../src/domain/recovery'
 import { getSeedBlueprints } from '../src/domain/seeds'
@@ -86,13 +86,13 @@ function buildSyntheticPdf(pages: string[], options: { openActionJs?: string; en
   return Buffer.from(pdf, 'latin1')
 }
 
-/** A one-page PDF 1.4 with the given content stream, Helvetica as /F1 and Helvetica-Bold as /F2. */
-function buildPdfWithContent(stream: string): Buffer {
+/** A one-page PDF 1.4 with the given content stream, Helvetica as /F1 and a selectable second font as /F2. */
+function buildPdfWithContent(stream: string, secondFont = 'Helvetica-Bold'): Buffer {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [5 0 R] /Count 1 >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+    `<< /Type /Font /Subtype /Type1 /BaseFont /${secondFont} >>`,
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>',
     `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`,
   ]
@@ -167,6 +167,48 @@ const noise = (characters: number) => `<!--${randomBytes(characters / 2).toStrin
 const stepNodes = (blueprint: ReturnType<typeof extractLocalBlueprint>) => blueprint.nodes.filter(node => node.id.startsWith('step-'))
 
 describe('local defensive PDF and DOCX text extraction (#24)', () => {
+  it.each(['pdf', 'docx'])('keeps captioned monospace payloads as evidence in %s', async format => {
+    const texts = [
+      '1. Review the invoice.',
+      'Example payload for step 1:',
+      '1. Example line.',
+      '~~~',
+      '- Also an example.',
+      '2. Check the total.',
+      '3. Record the review.',
+    ]
+    const mono = (i: number) => (i >= 2 && i <= 4) || i === 6
+    const buffer = format === 'pdf'
+      ? buildPdfWithContent('BT 72 720 Td ' + texts.map((text, i) =>
+          '/F' + (mono(i) ? 2 : 1) + ' 12 Tf (' + text + ') Tj 0 -16 Td').join(' ') + ' ET', 'Courier')
+      : await buildSyntheticDocx({bodyXml: texts.map((text, i) =>
+          '<w:p><w:r>' + (mono(i) ? '<w:rPr><w:rFonts w:ascii="Consolas"/></w:rPr>' : '') +
+          '<w:t>' + text + '</w:t></w:r></w:p>').join('')})
+    const result = await extractDocumentText('sample.' + format, buffer)
+    const map = parseRequirementDocument('Invoice', result.text)
+    expect(map.nodes.filter(n => n.id.startsWith('step-')).map(n => n.label), result.text)
+      .toEqual([texts[0].slice(3), texts[5].slice(3), texts[6].slice(3)])
+    for (const text of texts) expect(map.sources[0].text).toContain(text)
+    expect(result.characters).toBe(result.text.length)
+  })
+
+  it('keeps ordinary steps when the caption or font change is missing or a Word run is mixed', async () => {
+    const fixed = '<w:rPr><w:rFonts w:ascii="Courier New"/></w:rPr>'
+    const paragraph = (text: string, font = '') => '<w:p><w:r>' + font + '<w:t>' + text + '</w:t></w:r></w:p>'
+    const bodyXml = [
+      paragraph('1. Open the case.', fixed),
+      paragraph('Example payload:', fixed),
+      paragraph('2. Inspect the sample.', fixed),
+      paragraph('Sample payload:'),
+      paragraph('3. Verify the invoice.'),
+      paragraph('Example payload:'),
+      '<w:p><w:r>' + fixed + '<w:t>4. </w:t></w:r><w:r><w:t>Record the result.</w:t></w:r></w:p>',
+    ].join('')
+    const result = await extractDocumentText('ordinary.docx', await buildSyntheticDocx({bodyXml}))
+    const labels = stepNodes(parseRequirementDocument('Invoice', result.text)).map(node => node.label)
+    expect(labels).toEqual(['Open the case.', 'Inspect the sample.', 'Verify the invoice.', 'Record the result.'])
+  })
+
   it('keeps a Word table separate from adjacent prose and unrelated tables, including a grid offset',async()=>{
     const table=wordTable([['Step','Action','Role'],['1','Verify invoice','Clerk']])
     const paragraph='<w:p><w:r><w:t>2 | A note | Manager</w:t></w:r></w:p>'

@@ -591,7 +591,28 @@ export class ListCounters {
   }
 }
 
+// A fixed-width font by itself can be ordinary procedure text. Require a
+// separate caption and a switch to consistently fixed-width text. Keep the
+// original payload visible and use a fence longer than any marker it contains.
+function markExamplePayloads<T extends { text: string }>(rows: readonly T[], mono: (row: T) => boolean) {
+  const visible = rows.filter(row => row.text.trim())
+  for (let i = 0; i + 1 < visible.length; i++) {
+    const caption = visible[i]
+    if (!/^(?:example|sample) payload(?: for step \d+)?\s*:$/i.test(caption.text.trim()) || mono(caption)) continue
+    const first = visible[i + 1]
+    if (!mono(first) || /^\s*(?:~{3,}|\x60{3,})/.test(first.text)) continue
+    let width = 3
+    while (i + 1 < visible.length && mono(visible[i + 1])) {
+      for (const marker of visible[++i].text.matchAll(/~+/g)) width = Math.max(width, marker[0].length + 1)
+    }
+    const fence = '~'.repeat(width)
+    first.text = fence + '\n' + first.text
+    visible[i].text += '\n' + fence
+  }
+}
+
 interface ParagraphFrame {
+  mono: boolean
   ordinal: number
   text: string
   styleId?: string
@@ -621,6 +642,8 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   let cellDepth = 0
   let inNumPr = false
   let inText = false
+  let runMono = false
+  const fixed = new Set<ExtractedDocumentSegment>()
   let skipDepth = 0
   let currentCellGridSpan = 1
   let currentRowGridBefore = 0
@@ -756,7 +779,12 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
         currentRowFirstOrdinal ??= sourceParagraphOrdinal
         currentRowLastOrdinal = sourceParagraphOrdinal
       }
-      paragraphStack.push({ ordinal: sourceParagraphOrdinal, text: '' })
+      paragraphStack.push({ ordinal: sourceParagraphOrdinal, text: '', mono: true })
+    } else if (localName === 'r') {
+      runMono = false
+    } else if (localName === 'rFonts') {
+      const font = attrVal(tag.attributes, 'ascii') ?? attrVal(tag.attributes, 'hAnsi') ?? ''
+      runMono = /^(?:Consolas|Courier(?: New)?|Cascadia (?:Code|Mono)|Lucida Console|Menlo|Monaco)$/i.test(font)
     } else if (localName === 'pStyle' && paragraphStack.length > 0) {
       paragraphStack[paragraphStack.length - 1].styleId = paragraphNameOf(tag.attributes)
     } else if (localName === 'numPr' && paragraphStack.length > 0) {
@@ -777,6 +805,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   parser.on('text', text => {
     if (skipDepth === 0 && !isInsideDeletedRow() && paragraphStack.length > 0 && inText) {
       const frame = paragraphStack[paragraphStack.length - 1]
+      if (!runMono && text.trim()) frame.mono = false
       frame.text += text
       if (approxChars + frame.text.length > MAX_DOCUMENT_CHARACTERS + 2048) throw overLimit()
     }
@@ -812,6 +841,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
         }
       } else if (formatted) {
         pushSegment(`Paragraph ${frame.ordinal}`, formatted)
+        if (frame.mono && !effectiveNumId) fixed.add(segments[segments.length - 1])
       }
     } else if (localName === 'tc' && inTable >= 1 && cellDepth >= 1) {
       if (inTable === 1 && cellDepth === 1) {
@@ -872,6 +902,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   if (segments.length === 0) {
     throw new DocumentExtractError('Document contains no readable text paragraphs.')
   }
+  markExamplePayloads(segments, segment => fixed.has(segment))
   return formatAnchoredDocument(segments, 'docx')
 }
 
@@ -1826,7 +1857,12 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
             prevUy = undefined
           }
         }
-        const layout = pdfStepTables(lines, joinPdfLines, priorGrid)
+        const monoFonts = new Set(Object.entries(textContent.styles)
+          .filter(([, style]) => style.fontFamily === 'monospace').map(([name]) => name))
+        const layout = pdfStepTables(lines, part => {
+          markExamplePayloads(part, line => line.spans.length > 0 && line.spans.every(span => monoFonts.has(span.font)))
+          return joinPdfLines(part)
+        }, priorGrid)
         priorGrid = layout.carry
         const cleaned = sanitizeExtractedText(layout.text)
         if (!cleaned) continue
