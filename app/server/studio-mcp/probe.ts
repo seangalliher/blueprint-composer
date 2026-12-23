@@ -12,6 +12,7 @@ const localToolNames: ReadonlySet<string> = new Set(Object.values(BRIDGE_TOOLS))
 /** Documented Copilot Studio authoring guidance files captured when advertised by `get_copilot_studio_skills({})`. */
 const CAPTURED_SKILL_TARGETS: ReadonlyMap<string, { readonly name: string; readonly path: string }> = new Map([
   ['agent-authoring/models.json', { name: 'agent-authoring', path: 'models.json' }],
+  ['process-operations/SKILL.md', { name: 'process-operations', path: 'SKILL.md' }],
   ['workflow-authoring/SKILL.md', { name: 'workflow-authoring', path: 'SKILL.md' }],
   ['workflow-authoring/schema.json', { name: 'workflow-authoring', path: 'schema.json' }],
   ['workflow-authoring/resources/examples/agent-inline.json', { name: 'workflow-authoring', path: 'resources/examples/agent-inline.json' }],
@@ -118,7 +119,9 @@ export async function runProbe(options: ProbeOptions): Promise<ProbeResult> {
 
   const calls: ProbeCall[] = []
   const probePolicy = new StudioPolicy(probeGrants)
-  for (const tool of online) {
+  // Reserve room for the static skill manifest before large action lists exhaust the probe budget.
+  const priority = (t: ToolDescriptor) => t.name === 'get_copilot_studio_skills' ? 0 : 1
+  for (const tool of [...online].sort((a, b) => priority(a) - priority(b))) {
     if (options.signal?.aborted) throw new DetailedApiError('STUDIO_CALL_TIMEOUT', 'Contract probe was cancelled.')
     const sets = describesActions(tool) ? describeActionArguments(online) : probeArguments(tool)
     if (typeof sets === 'string') {

@@ -283,6 +283,29 @@ describe('contract probe', () => {
     expect(await readdir(directory)).toEqual([])
   })
 
+  it('reads the advertised process guide once before the action budget fills, without invoking any process action', async () => {
+    const actions = ['create','delete','get','inspect','link','list','prepare','unlink','update']
+    const { bridge, connection, directory } = await setup({
+      onlineTools: [
+        ...Array.from({length: 5}, (_, i) => ({name:'unsupported_' + i, inputSchema:{type:'object',properties:{action:{type:'string',enum:actions}},required:['action']}})),
+        { name:'manage_processes', inputSchema:{type:'object',properties:{action:{type:'string',enum:actions}},required:['action']} },
+        { name:'get_copilot_studio_skills', inputSchema:{type:'object',properties:{name:{type:'string'},path:{type:'string'}}} },
+      ],
+      handlers: {
+        get_copilot_studio_skills: args => args.name ? { text:'Fixture process guide' } : { json:[
+          {name:'process-operations/SKILL.md',readArguments:{path:'ignored'}},
+          {name:'process-operations/SKILL.md'},
+        ] },
+      },
+    })
+    const result = await runProbe({ connection, directory, signIn:true, environment:'Contoso Dev' })
+    if(result.stage !== 'complete') throw Error(result.stage)
+    const calls = result.snapshot.calls.filter(item=>item.tool==='get_copilot_studio_skills')
+    expect(calls).toHaveLength(2)
+    expect(calls[1]).toMatchObject({ arguments:{name:'process-operations',path:'SKILL.md'}, outcome:'ok', text:'Fixture process guide' })
+    expect(bridge.calls.some(item=>item.name==='manage_processes')).toBe(false)
+  })
+
   it('captures allowlisted authoring skill files advertised by get_copilot_studio_skills({}) (#85)', async () => {
     const { connection, directory } = await setup({
       onlineTools: [
