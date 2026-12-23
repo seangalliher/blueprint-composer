@@ -70,7 +70,7 @@ export function recommend(item: CatalogItem, scenario = -1) {
   const [owner, baseAgent, baseEvidence, baseCheck, baseApproval] = profiles[family(item)]
   const scope = item.scenarios[scenario] ?? item.name
   const policy = /^(define|configure|set up|establish|develop)\b|policies|strategy/i.test(item.name)
-  const analysis = !policy && /^(analyze|analyse|monitor|measure|report|evaluate)\b/i.test(item.name)
+  const analysis = !policy && family(item)!=='quality' && /^(analyze|analyse|monitor|measure|report|evaluate)\b/i.test(item.name)
   const agent = policy ? 'Policy and change review' : analysis ? 'Performance analysis' : baseAgent
   const evidence = policy ? 'current and proposed rules, affected teams and test results for ' + item.group :
     analysis ? 'source totals, reporting periods and comparison baselines for ' + item.group : baseEvidence

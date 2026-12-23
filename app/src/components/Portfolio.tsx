@@ -371,7 +371,7 @@ export function Portfolio() {
             <div><button className="pf-link" onClick={()=>returnMap(process)}><ArrowLeft/>Process map</button>
             <button className="pf-link" onClick={()=>{preview(process.id);go({company:sample?'':companyOf(process)})}}>{sample?'Northwind':label(process)}</button>
             <button className="pf-link" onClick={() => {preview(process.id);choose(process.businessArea)}}>{process.businessArea}</button></div>
-            {process.bpc && <button className="pf-link" onClick={()=>go({page:'Business Process Catalog'})}>Business Process Catalog / {process.bpc.bpcAreaTitle} · {process.bpc.bpcSequenceId}</button>}
+            {process.bpc && <button className="pf-link" onClick={()=>go({page:'Business Process Catalog',search:process.bpc?.bpcRelease==='2026-11'?process.bpc?.bpcSequenceId??'':''})}>Catalog {process.bpc.bpcRelease} / {[process.bpc.bpcAreaTitle,process.bpc.bpcGroup,process.bpc.bpcProcess,process.bpc.bpcScenario].filter(Boolean).join(' / ')} · {process.bpc.bpcSequenceId}</button>}
           </div>
           <div className="pf-between"><h1>{process.name}</h1><div className="pf-actions">{strategyLink(process,blueprint)}{!sample && <a href={workbench({ ...scope, view:'blueprint' })}>Open blueprint editor <ArrowRight/></a>}<button className="pf-primary" disabled={busy} onClick={() => setDraft(1)}><Plus/>Create workflow</button></div></div>
           <p>{process.ownerRole} · {qty(process.workflows.length,'workflow')} · {qty(agents(process).length,'agent step')}</p>
@@ -445,7 +445,7 @@ export function Portfolio() {
             </>}
           </>}
           {!sample && ['Business Process Catalog','Blueprint library'].includes(page) && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
-          {page === 'Business Process Catalog' && <BusinessCatalog blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
+          {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
           {page === 'Blueprint library' && <><BlueprintLibrary origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/>{guide}</>}
           {page === 'Connections' && <article><h2>Copilot Studio</h2>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode}/></Suspense>}</article>}
           {page === 'Settings' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}

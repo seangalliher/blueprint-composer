@@ -1441,6 +1441,16 @@ export class BlueprintStore {
     })
   }
 
+  saveStartingDesign({blueprint,process}:{blueprint:Blueprint;process:ManagedProcess}) {
+    return this.transaction(()=>{
+      if(blueprint.version!==1||blueprint.reviewStatus!=='draft'||process.blueprintId!==blueprint.id||process.id!==blueprint.id||
+        process.workflows.length||this.getProcess(process.id)||this.getBlueprint(blueprint.id)||!validateBlueprint(blueprint).valid)throw new ApiError('INVALID_BLUEPRINT')
+      this.database.prepare('INSERT INTO blueprints VALUES (?,?)').run(blueprint.id,JSON.stringify(blueprint))
+      this.appendRevision('blueprint_revisions',blueprint,'create',null,blueprint.bpc?'Catalog design '+blueprint.bpc.bpcSequenceId:'Local procedure')
+      return this.persistProcess(managedProcessSchema.parse(process))
+    })
+  }
+
   saveEditedBlueprint(input: Blueprint): Blueprint {
     if (!validateBlueprint(input).valid) throw new ApiError('INVALID_BLUEPRINT')
     return this.transaction(() => {

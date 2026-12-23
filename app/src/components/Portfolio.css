@@ -223,3 +223,10 @@
  .pf .sheet-head button:not(.modal *){font-size:12px;padding:5px 7px}
  .sheet-head button svg{display:none}
 }
+.pf .catalog-starts .pf-tile {background:var(--pbc-surface);border:1px solid var(--pbc-border);gap:9px}
+.pf .catalog-starts button.pf-tile:hover {border-color:var(--pbc-link);background:var(--pbc-accent-soft)}
+.pf .catalog-starts svg {color:var(--pbc-link)}
+.pf .catalog-starts span,.pf .catalog-starts .pf-link {display:flex;align-items:center;justify-content:flex-start;gap:7px;color:var(--pbc-link)}
+.pf .catalog-starts .pf-link {min-height:30px;padding:0}
+.catalog-flow {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.catalog-flow>div {display:grid;align-content:start;gap:6px;padding:12px;background:var(--pbc-surface);border-radius:10px}

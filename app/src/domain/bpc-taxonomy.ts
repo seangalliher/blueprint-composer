@@ -13,6 +13,9 @@ export interface BpcAreaDefinition {
 }
 
 export const bpcMetadataSchema = z.strictObject({
+  bpcGroup:z.string().trim().min(1).max(500).optional(),
+  bpcProcess:z.string().trim().min(1).max(500).optional(),
+  bpcScenario:z.string().trim().min(1).max(1000).optional(),
   bpcRelease: z.string().trim().min(1).max(40),
   bpcAreaId: z.string().trim().min(1).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   bpcAreaTitle: z.string().trim().min(1).max(160),

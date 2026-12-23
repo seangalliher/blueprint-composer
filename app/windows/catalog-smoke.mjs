@@ -1,0 +1,95 @@
+// Run after npm run build. Uses a disposable workspace.
+import { chromium, expect } from '@playwright/test'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
+// Pass --installed to exercise the shipped runtime, API and UI without touching user data.
+const installed = process.argv.includes('--installed')
+const root = installed ? join(process.env.LOCALAPPDATA, 'ProcessBlueprintComposer', 'current') : ''
+const runtime = installed ? join(root, 'runtime', 'node.exe') : process.execPath
+const launch = (workspace) =>
+  spawn(runtime, ['dist-server/index.js'], {
+    cwd: installed ? join(root, 'app') : process.cwd(),
+    env: {
+      SYSTEMROOT: process.env.SYSTEMROOT,
+      USERPROFILE: process.env.USERPROFILE,
+      LOCALAPPDATA: process.env.LOCALAPPDATA,
+      PORT: '48979',
+      PBC_DESKTOP: '1',
+      PBC_DATA_DIR: join(dir, workspace),
+      PBC_DEV_ORIGINS: '',
+    },
+  })
+let app
+async function start(workspace) {
+  app = launch(workspace)
+  app.stderr.pipe(process.stderr)
+  await Promise.race([
+    once(app.stdout, 'data'),
+    once(app, 'exit').then(() => {
+      throw Error('Startup failed')
+    }),
+  ])
+}
+let browser
+try {
+  mkdirSync(join(dir, 'source'))
+  copyFileSync(process.env.PBC_CATALOG_WORKBOOK, join(dir, 'source', 'microsoft-bpc-2026-11.xlsx'))
+  await start('source')
+  browser = await chromium.launch({ channel: 'msedge' })
+  const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
+  page.setDefaultTimeout(4000)
+  page.on('pageerror', (e) => console.error(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) console.error(r.status(), r.url())
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await page.goto('http://127.0.0.1:48979/?view=portfolio&section=Business%20Process%20Catalog')
+  const field = (name) => page.getByLabel(name, { exact: true })
+
+  const open = () => page.goto('http://127.0.0.1:48979/?view=portfolio&section=Business%20Process%20Catalog')
+  if (process.argv.includes('--screens')) await page.screenshot({ path: 'build/catalog-home.png' })
+  for (const title of ['Vendor invoice exceptions', 'Quality hold recovery']) {
+    await page.locator('.catalog-starts').getByText(title, { exact: true }).click()
+    await expect(button('Use ' + title + ' starter')).toBeVisible({ timeout: 30000 })
+    if (process.argv.includes('--screens')) await page.screenshot({ path: 'build/catalog-design.png' })
+    await button('Use ' + title + ' starter').click()
+    await expect(page.locator('.lane-card').first()).toBeVisible()
+    await open()
+  }
+  await button('Load Microsoft catalog').click()
+  await field('Coverage').selectOption('draft', { timeout: 30000 })
+  await expect(page.locator('button.pf-row').filter({ hasText: '1 draft' })).toHaveCount(2)
+  await page.locator('button.pf-row').filter({ hasText: '75.50.020.000' }).click()
+  await button('Create workflow blueprint').click()
+  await expect(page.locator('.lane-card').first()).toBeVisible()
+  for (const mode of ['Start from scratch', 'Paste a procedure']) {
+    await open()
+    await button(mode).click()
+    await field('Process name').fill('Supplier inquiry')
+    await field('Business area').fill('Procurement')
+    await field('Process owner').fill('Buyer')
+    await page
+      .locator('.catalog-starts textarea')
+      .fill(
+        mode === 'Start from scratch'
+          ? 'Read inquiry\nCheck reference'
+          : '1. Read inquiry\n2. Check reference',
+      )
+    await button('Draw process').click()
+    await expect(page.locator('.lane-card').filter({ hasText: 'Read inquiry' })).toBeVisible()
+  }
+  console.log(
+    'Two catalog starters, exact draft coverage, generated steps and independent process creation passed',
+  )
+} finally {
+  await browser?.close()
+  if (app?.exitCode === null) {
+    app.stdin.end()
+    await once(app, 'exit')
+  }
+  rmSync(dir, { recursive: true, force: true })
+}

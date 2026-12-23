@@ -983,3 +983,26 @@ Clearing browser storage removes them. They are outside the workspace backup.
    Only the reference and evidence class travel with the pattern. Confirm
    the receiving owner's review before saving. Company filters organize a
    local workspace. They do not provide access control between users.
+
+## Start from the business process catalog
+
+Open **Process catalog**. Choose **Vendor invoice exceptions** or
+**Quality hold recovery** to inspect a mapped process. Both use the November
+2026 Microsoft workbook, downloaded on request and checked against a pinned
+digest. The workbook is excluded from the installer. Only redistribute
+materials you have permission to share.
+
+- **Use starter** copies a Composer design into a new local draft. Review
+  the input records, proposed skills, apps and approval owners. A production
+  quality incident can affect orders and require a recovery decision. The
+  starter models that response rather than implementing every reporting task.
+- **Design from this scenario** uses a scenario you select. Adjust the
+  proposed steps and owner before generating the design. The process retains
+  the release, hierarchy, sequence ID and source reference.
+- **Coverage** matches shared designs by sequence and release. Reviewed
+  refers to design review only. A linked workflow count does not certify a
+  deployment, successful test, connector or permission.
+- **Bring your own process** works without Microsoft catalog access. Start
+  with your own steps or paste procedure text. Composer keeps a local draft
+  with human review. This route requires no Dynamics environment and does
+  not imply support for connecting to another ERP.

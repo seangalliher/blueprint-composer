@@ -121,3 +121,14 @@ and fixed pattern identifier cross that boundary. Rebuild from the recipient
 blueprint and require its owner to review the change. Append follow-up samples
 against the new revision without modifying original observations. A local
 attestation cannot independently verify a result.
+
+### Catalog entry points (#100)
+
+Load the published workbook only on demand and verify the pinned digest.
+No workbook or scenario library ships with Composer. Store the selected
+hierarchy, source URL, release and sequence on the new local design. Derive
+coverage from exact sequence and release matches. Keep curated mappings,
+user-reviewed revisions and runtime verification separate. Copy a starter
+from the original Composer seed, never from a modified company blueprint.
+Create the process and its design atomically. An independent local entry
+path requires neither a workbook nor a connector.
