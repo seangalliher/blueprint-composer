@@ -543,6 +543,19 @@ cause several later positions to differ. A match says nothing about deployment,
 availability or run history. Editing the inputs clears the result. This check
 doesn't save a link, edit Studio or run a workflow.
 
+When the saved process references standalone agents, expand **Standalone
+agent references in Studio**. Each number identifies one reference in
+this comparison. A saved step appears beside a preview step only when the
+step ID is unique and its label matches. For example, “Studio step 1 ·
+Preview step 2” means the matching step moved. If a label changed or the
+step has no unique match, check the saved process in Studio. You can also
+see references assigned to no step. Ambiguous references suppress the
+mapping. Agent names, IDs and instructions are excluded from this summary.
+
+The local preview still describes workflow coverage. A standalone reference
+remains a difference, even when it serves the same step as an inline agent.
+Check availability, permissions and actual runs separately in Studio.
+
 After an exact match, select **Download process kit with Studio setup**.
 The ZIP includes a historical comparison date and reference count in
 `kit.yaml` and a receiving-team checklist in `references/studio-setup.md`.

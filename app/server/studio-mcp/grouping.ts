@@ -4,6 +4,7 @@ import { studioWorkflowIdentity, type ManagedProcess } from '../../src/domain/pr
 import type { Blueprint } from '../../src/domain/contracts.js'
 import type { StudioDraftPlan } from '../../src/domain/studio-draft.js'
 import { ApiError, DetailedApiError } from '../errors.js'
+import { standaloneReferences } from './standalone-references.js'
 import { previewGrouping } from './process-preview.js'
 
 export const groupRequest = z.strictObject({
@@ -34,9 +35,11 @@ export function compareSavedProcess(draft: ReturnType<typeof previewGrouping>['d
   if (!saved.success) return groupingRefused()
   const expected = draft.definition
   const actual = saved.data.definition
+  const standalone = standaloneReferences(actual, expected.steps)
   const changedSteps = expected.steps.flatMap((step, index) =>
     isDeepStrictEqual(step, actual.steps[index]) ? [] : [index + 1])
   return {
+    ...(standalone ? { standalone } : {}),
     displayName: saved.data.displayName === draft.displayName,
     name: actual.name === expected.name,
     goal: actual.goal === expected.goal,

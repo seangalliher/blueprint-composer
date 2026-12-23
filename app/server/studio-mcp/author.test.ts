@@ -1159,6 +1159,17 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       const matched = await postJson(path,compare)
       expect(matched.json.comparison).toMatchObject({goal:true, displayName:true, name:true, references:true, structure:true, changedSteps:[], extraSteps:0})
       expect(harness.calls.at(-1)?.parameters).toEqual({action:'get',parameters:{agentId:second,includeAssetStates:false}})
+      const standalone = { kind:'Agent', schemaName:'PRIVATE_SCHEMA' }
+      const grouped = structuredClone(saved)
+      grouped.definition.assets.push({...standalone,role:'PRIVATE_ROLE'})
+      grouped.definition.steps[0].assets = [...(grouped.definition.steps[0].assets ?? []), standalone]
+      savedProcess.payload = grouped
+      const groupedRead = await postJson(path,compare)
+      expect(groupedRead.json.comparison).toMatchObject({
+        references:false, changedSteps:[1],
+        standalone:{unresolved:false,agents:[{number:1,positions:[{saved:1,local:1}]}]},
+      })
+      expect(JSON.stringify(groupedRead.json)).not.toMatch(/PRIVATE_SCHEMA|PRIVATE_ROLE/)
       const changed = structuredClone(saved)
       changed.definition.goal = 'REMOTE CONTENT'
       changed.definition.extra = 'REMOTE CONTENT'

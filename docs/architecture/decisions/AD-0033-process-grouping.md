@@ -83,6 +83,19 @@ text, step labels or instructions to the browser. A match is a point-in-time
 comparison, never evidence of execution, ownership, publication or permission.
 No association is stored and no process is created or updated.
 
+## Standalone references in a saved definition
+
+Use the existing process definition read to distinguish references to
+standalone agents from the inline agents of a verified workflow. Return
+only per-comparison ordinals and step positions. Join a saved step to a
+local step only by a unique ID and identical label. Show moved steps in
+their respective positions. Never guess when the reference list is missing,
+ambiguous or malformed. A schema name and an ID are different keys unless
+the service resolves them. No identifier, agent definition or role text
+leaves the server. This read grants no permission to invoke or link an
+agent and cannot establish that it is available. A reference absent from
+the local workflow projection remains a difference and blocks kit export.
+
 ## Portable setup after comparison
 
 A reviewer may download a process kit from an exact comparison. Keep the

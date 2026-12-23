@@ -15,6 +15,31 @@ type Comparison = {
   changedSteps: number[]
   extraSteps: number
   checkedAt: string
+  standalone?: {
+    unresolved: boolean
+    agents: { number: number; positions: { saved: number; local?: number }[] }[]
+  }
+}
+
+function SavedAgents({ data }: { data: NonNullable<Comparison['standalone']> }) {
+  if (data.unresolved) return <p>Studio agent references could not be matched reliably. Check the saved process in Studio.</p>
+  return (
+    <details>
+      <summary>Standalone agent references in Studio · {data.agents.length}</summary>
+      <p>Numbers identify references in this comparison only. A saved reference does not confirm that an agent is available or ran.</p>
+      <ul>
+        {data.agents.map(agent => (
+          <li key={agent.number}>
+            <strong>Agent {agent.number}</strong>
+            {!agent.positions.length && <small>Linked to the process without a step</small>}
+            {agent.positions.map(({ saved, local }) => (
+              <small key={saved}>Studio step {saved} · {local ? 'Preview step ' + local : 'No reliable local match'}</small>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
 }
 
 function ComparisonSummary({ report }: { report: Comparison }) {
@@ -250,6 +275,7 @@ export function ProcessGrouping({
             confirm execution or results.
           </p>
           {preview.comparison && <ComparisonSummary report={preview.comparison} />}
+          {preview.comparison?.standalone && <SavedAgents data={preview.comparison.standalone} />}
           {compare && exactStudioMatch(preview.comparison) && (
             <div>
               <p>Take the setup steps to another team. This draft ZIP includes the comparison date, workflow count, blueprint evidence and default cost estimates. Review the excerpts before sharing.</p>
@@ -262,6 +288,10 @@ export function ProcessGrouping({
             {preview.draft.definition.steps.map((s, index) => (
               <li key={s.id}>
                 <strong>{s.label}</strong>
+                {preview.comparison?.standalone?.agents.map(agent =>
+                  agent.positions.some(p => p.local === index + 1) &&
+                    <small key={agent.number}>Studio references standalone agent {agent.number}</small>
+                )}
                 {preview.comparison?.changedSteps.includes(index + 1) && <small>Different or missing in Studio</small>}
                 <small>
                   {s.assets?.length

@@ -101,8 +101,11 @@ try {
     if (checks === 1) expect(input.agentId).toBeUndefined()
     else expect(input.agentId).toBe(other)
     const comparison = input.agentId ? {
-      displayName:true,name:true,goal:checks===2,references:true,structure:true,
-      changedSteps:checks===2 ? [] : [2],extraSteps:0,checkedAt:new Date().toISOString(),
+      displayName:true,name:true,goal:checks===2,references:checks===2,structure:true,
+      ...(checks===2 ? {} : {standalone:{unresolved:false, agents:[
+        {number:1,positions:[{saved:1,local:2},{saved:3}]}, {number:2,positions:[]},
+      ]}}),
+      changedSteps:checks===2 ? [] : [1,2],extraSteps:checks===2 ? 0 : 1,checkedAt:new Date().toISOString(),
     } : undefined
     await route.fulfill({json:{comparison,links:[{id,name:'Invoice brief',revision:'rev1'}],
       draft:{displayName:input.displayName,definition:{steps:[
@@ -149,11 +152,19 @@ try {
   await expect(grouping.getByText('Saved definition matches the preview')).toHaveCount(0)
   await button('Compare with Studio').click()
   await expect(grouping.getByText('Business goal',{exact:true})).toBeVisible()
-  await expect(grouping.getByText('Changed or missing steps at positions 2')).toBeVisible()
-  await expect(grouping.getByText('Different or missing in Studio')).toBeVisible()
+  await expect(grouping.getByText('Changed or missing steps at positions 1, 2')).toBeVisible()
+  await expect(grouping.getByText('Different or missing in Studio')).toHaveCount(2)
   await expect(kit).toHaveCount(0)
+  await grouping.getByText(/Standalone agent references in Studio/).click()
+  await expect(grouping.getByText('Studio step 1 · Preview step 2')).toBeVisible()
+  await expect(grouping.getByText('Studio step 3 · No reliable local match')).toBeVisible()
+  await expect(grouping.getByText('Linked to the process without a step')).toBeVisible()
+  await expect(grouping.locator('ol li').nth(1).getByText('Studio references standalone agent 1')).toBeVisible()
+  await expect(grouping.locator('ol li').first().getByText(/standalone agent/)).toHaveCount(0)
   await checkAccess(page,'Studio comparison')
+  console.log('Saved standalone references, moved steps and missing matches passed')
   await processId.clear()
+  await expect(grouping.getByText(/Standalone agent references in Studio/)).toHaveCount(0)
   await expect(grouping.getByText('Studio differs from the preview')).toHaveCount(0)
   await expect(grouping.getByText('No verified automation')).toHaveCount(0)
   expect(checks).toBe(3)
