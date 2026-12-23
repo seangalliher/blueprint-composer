@@ -607,6 +607,36 @@ describe('deterministic requirement parser', () => {
     expect(labels(`| # | Action |\n| --- | --- |\n| 1 | Open the invoice. <!-- Retired rows:${retired}`)).toEqual(['Open the invoice. <!-- Retired rows:', 'Record the review.'])
   })
 
+  it('keeps metadata and reference definitions out of the wrap width and preserves evidence offsets', () => {
+    const long = 'Long metadata '.repeat(30)
+    const content = [
+      '---', 'title: ' + long, 'examples:', '  - Sample step only', '---',
+      '[manual]: https://example.org/ ' + long,
+      '1. Read the invoice and check the purchase order in Dynamics 365',
+      'Finance before recording the variance.',
+    ].join('\n')
+    const result = parseRequirementDocument('Metadata', content)
+    const steps = result.nodes.filter(node => node.id.startsWith('step-'))
+    expect(steps.map(node => node.label)).toEqual(['Read the invoice and check the purchase order in Dynamics 365 Finance before recording the variance.'])
+    expect(steps[0].evidenceIds).toContain('requirement-line-7')
+  })
+
+  it('preserves steps after horizontal rules, unfinished metadata and literal comment markers', () => {
+    for (const before of ['---', '---\ntitle: Example', 'Use `<!--` to begin a comment.']) {
+      const result = parseRequirementDocument('Visible', before + '\n1. Read the invoice.\n---')
+      expect(result.nodes.some(node => node.label === 'Read the invoice.'), before).toBe(true)
+    }
+  })
+
+  it('recognizes a lowercase hanging indent despite wide prose but leaves labels and short items alone', () => {
+    const labels = (step: string, next: string) => parseRequirementDocument('Wrap',
+      'Long context '.repeat(30) + '\n1. ' + step + '\n   ' + next).nodes.filter(node => node.id.startsWith('step-')).map(node => node.label)
+    const action = 'Confirm the revised vendor account against the signed letter'
+    expect(labels(action, 'before posting.')).toEqual([action + ' before posting.'])
+    expect(labels(action, 'note: communicate separately.')).toEqual([action])
+    expect(labels('Check account', 'before posting.')).toEqual(['Check account'])
+  })
+
   it('counts only plain text lines toward the width, so a table, a code fence, raw HTML or an address with long lines changes nothing', () => {
     const wrapped = '1. AP Clerk opens the exception from the pending vendor invoices list in Dynamics 365\nFinance and records the variance type.'
     const long = 'Reviews incoming vendor invoices, validates references and records discrepancies in Dynamics 365 Finance before forwarding exceptions to the Controller.'

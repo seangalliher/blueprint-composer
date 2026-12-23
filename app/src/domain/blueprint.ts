@@ -214,6 +214,7 @@ function wrapWidth(lines: readonly string[], marks: LineMarks): number {
   const lengths = lines
     .filter((line, index) => (
       !marks.fenced[index] && !marks.raw[index] && !BLOCK_START.test(line) && !INDENTED_CODE.test(line) && !isRuleLine(line)
+      && !/^ {0,3}\[[^\]\r\n]+\]:[ \t]+\S/.test(line)
       && !line.includes('|') && /\s/.test(line.trim())
     ))
     .map(line => line.trim().length)
@@ -278,6 +279,11 @@ function commentOpenAfter(line: string, from: number): boolean {
   for (let position = from; ;) {
     const open = line.indexOf('<!--', position)
     if (open === -1) return false
+    // An explicitly quoted literal in Markdown prose cannot start a retired procedure.
+    if (open > from && line[open - 1] === '`' && line[open + 4] === '`') {
+      position = open + 5
+      continue
+    }
     const close = line.indexOf('-->', open + 4)
     if (close === -1) return true
     position = close + 3
@@ -308,13 +314,34 @@ interface LineMarks {
   readonly raw: readonly boolean[]
 }
 
+// Only recognize a closed initial mapping. A horizontal rule before a list
+// or an unfinished metadata header must not hide an SOP.
+function frontMatterEnd(lines: readonly string[]): number {
+  if (!/^\uFEFF?---[ \t]*$/.test(lines[0] ?? '')) return -1
+  let mapping = false
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i]
+    if (/^(?:---|\.\.\.)[ \t]*$/.test(line)) return mapping ? i : -1
+    if (!line.trim() || line.startsWith('#')) continue
+    if (/^[\w.-]+:(?:\s|$)/.test(line)) mapping = true
+    else if (!mapping || !/^[ \t]/.test(line)) return -1
+  }
+  return -1
+}
+
 /** Marks the lines of code fences and of raw HTML, in one pass over every line, whether or not it is read into a step later. */
 function markLines(lines: readonly string[]): LineMarks {
   const fenced: boolean[] = []
   const raw: boolean[] = []
   let fence: { marker: string; length: number } | undefined
   let state = NO_RAW_BLOCKS
+  const headerEnd = frontMatterEnd(lines)
   for (const line of lines) {
+    if (fenced.length <= headerEnd) {
+      fenced.push(true)
+      raw.push(false)
+      continue
+    }
     if (!fence && state.comment) {
       const found = rawBlockAt(state, line)
       state = found.state
@@ -350,9 +377,12 @@ const withoutEmphasis = (text: string): string => text.replace(/[*_~`]/g, '')
  * the sentence, or starts in lowercase. A short line that starts with a capital letter and has no full stop is a heading, such as
  * "Dynamics 365 Finance" or "2.1 Scope".
  */
-function continuesOnNextLine(current: string, next: string | undefined, width: number): boolean {
+function continuesOnNextLine(current: string, next: string | undefined, width: number, contentColumn: number): boolean {
   if (next === undefined || !next.trim()) return false
-  if (current.trim().length < Math.max(WRAPPED_LINE_LENGTH, WRAP_FILL * width) || SENTENCE_END.test(withoutEmphasis(current))) return false
+  const aligned = contentColumn >= 2 && contentColumn <= 4 && next.startsWith(' '.repeat(contentColumn))
+    && next.length > contentColumn && !/\s/.test(next[contentColumn]) && LOWERCASE_START.test(next.slice(contentColumn))
+  const minimum = aligned ? WRAPPED_LINE_LENGTH : Math.max(WRAPPED_LINE_LENGTH, WRAP_FILL * width)
+  if (current.trim().length < minimum || SENTENCE_END.test(withoutEmphasis(current))) return false
   const text = withoutEmphasis(next).trim()
   // STEP_LINE cannot cross a Unicode line separator, so trailing ones are dropped as whitespace before the match.
   if (STEP_LINE.test(next.trimEnd()) || BLOCK_START.test(next) || LABEL_OR_SECTION.test(text) || isRuleLine(next) || next.includes('|')) return false
@@ -583,8 +613,9 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
       continue
     }
     let last = index
+    const contentColumn = step[0].length - step[1].length
     let stepText = step[1].trimEnd()
-    while (!marks.fenced[last+1] && !marks.raw[last+1] && continuesOnNextLine(lines[last], lines[last + 1], width)) {
+    while (!marks.fenced[last+1] && !marks.raw[last+1] && continuesOnNextLine(lines[last], lines[last + 1], width, contentColumn)) {
       last += 1
       stepText = `${stepText} ${lines[last].trim()}`
     }
