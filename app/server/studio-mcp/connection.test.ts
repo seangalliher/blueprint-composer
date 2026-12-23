@@ -83,6 +83,21 @@ describe('studio connection', () => {
     expect((await connection.onlineToolList()).map(tool => tool.name)).toEqual(['get_consumption'])
   })
 
+  it('refuses a sandbox selection with a stale sign-in before contacting the selector', async () => {
+    const account = { username: 'alex@contoso.test', tenantId: '00000000-0000-4000-8000-000000000001' }
+    const otherTenant = { ...account, tenantId: '00000000-0000-4000-8000-000000000002' }
+    for (const during of [false, true]) {
+      const { connection, bridge } = connectionFor({
+        signedIn: true, account,
+        onCall: tool => { if (during && tool === BRIDGE_TOOLS.listEnvironments) bridge.setAccount(otherTenant) },
+      })
+      const key = (await connection.status()).signInKey!
+      if (!during) bridge.setAccount(otherTenant)
+      expect((await failure(connection.selectEnvironment('Contoso Dev', undefined, key))).code).toBe('STUDIO_SIGNIN_REQUIRED')
+      expect(bridge.calls.some(call => call.name === BRIDGE_TOOLS.selectEnvironment)).toBe(false)
+    }
+  })
+
   it('refuses production, unknown and unlisted types and never sends a select call for them', async () => {
     const { bridge, connection } = connectionFor({ signedIn: true })
     expect((await failure(connection.selectEnvironment('Contoso Prod'))).code).toBe('STUDIO_ENVIRONMENT_REFUSED')

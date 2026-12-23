@@ -137,7 +137,13 @@ describe('Copilot Studio connection routes', () => {
     expect(listed.status).toBe(200)
     expect((listed.data.environments as { name: string }[]).map(environment => environment.name)).toEqual(['Contoso Dev', 'Contoso Prod'])
 
-    const selected = await send('/api/studio/connection/environment', 'POST', { environment: 'Contoso Dev' })
+    const checked = await send('/api/studio/connection/environments?checked=true')
+    const key = (await send('/api/studio/connection')).data.signInKey
+    expect(key).toMatch(/^[a-f0-9]{32}$/)
+    expect(checked.data).toEqual({ environments: expect.any(Array), complete: true, signInKey: key })
+    const stale = await send('/api/studio/connection/environment', 'POST', { environment: 'Contoso Dev', signInKey: '0'.repeat(32) })
+    expect(stale.data.code).toBe('STUDIO_SIGNIN_REQUIRED')
+    const selected = await send('/api/studio/connection/environment', 'POST', { environment: 'Contoso Dev', signInKey: key })
     expect(selected).toMatchObject({ status: 200, data: { signedIn: true, ready: true, environment: { id: developmentId, type: 'Developer' } } })
     const after = await send('/api/studio/connection/disconnect', 'POST', {})
     expect(after).toMatchObject({ status: 200, data: { signedIn: false, ready: false } })

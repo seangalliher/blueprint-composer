@@ -224,10 +224,31 @@ try {
     const response=await route.fetch()
     await route.fulfill({response,json:{...await response.json(),enabled:true,bridge:'ready'}})
   })
-  await page.route('**/api/studio/connection**',route=>route.fulfill({json:{
-    signedIn:true,account:'review@example.org',signInKey:'fixture',contractVerified:true,
-    environments:[{id:environment,name:'Demo',type:'Sandbox'}],
-  }}))
+  let profile = 'first'
+  let disconnects = 0
+  let mismatched = true
+  await page.route('**/api/studio/connection**',route=>{
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/disconnect')) {
+      disconnects++
+      profile = 'second'
+      return route.fulfill({json:{signedIn:false}})
+    }
+    if (url.pathname.endsWith('/environments')) {
+      expect(url.searchParams.get('checked')).toBe('true')
+      const key = mismatched ? 'changed' : profile
+      mismatched = false
+      return route.fulfill({json:{complete:true,signInKey:key,environments:[
+        {id:environment,name:'Demo',type:'Sandbox'}, {id:other,name:'Other',type:'Sandbox'}, {id:'prod',name:'Live',type:'Production'},
+      ]}})
+    }
+    if (url.pathname.endsWith('/environment')) {
+      expect(route.request().postDataJSON()).toEqual({environment,signInKey:'second'})
+    }
+    return route.fulfill({json:{
+      signedIn:true,account:profile+'@example.org',signInKey:profile,contractVerified:true,
+    }})
+  })
   const steps=[]
   await page.route('**/api/guide/validate',route=>{
     steps.push('validate')
@@ -247,8 +268,30 @@ try {
   await button('Start with a procedure').click()
   await page.getByRole('button',{name:/Try vendor invoice exceptions/}).click()
   await button('Save and continue').click()
+  await page.getByText('Edge opened the wrong profile?').click()
+  await expect(page.getByText('Move tab to')).toBeVisible()
   await button('Connect to Studio').click()
+  await expect(page.getByText(/The account changed/)).toBeVisible()
+  await expect(field('Sandbox')).toHaveCount(0)
+  await button('Connect to Studio').click()
+  await expect(field('Sandbox').locator('option')).toHaveCount(3)
   await field('Sandbox').selectOption(environment)
+  await field('Legal entity').fill('old')
+  await field('Invoice number').fill('old-invoice')
+  await field('Purchase order').fill('old-order')
+  await field('Sandbox').selectOption(other)
+  for (const label of ['Legal entity','Invoice number','Purchase order']) await expect(field(label)).toHaveValue('')
+  await field('Invoice number').fill('private-invoice')
+  await button('Switch account').click()
+  await button('Connect to Studio').click()
+  await expect(page.getByText('second@example.org')).toBeVisible()
+  expect(disconnects).toBe(1)
+  expect(steps).toEqual([])
+  await expect(field('Sandbox')).toHaveValue('')
+  await field('Sandbox').selectOption(environment)
+  for (const label of ['Legal entity','Invoice number','Purchase order']) await expect(field(label)).toHaveValue('')
+  await checkAccess(page, 'Sandbox account recovery')
+  console.log('Profile mismatch refused and stale invoice details cleared on sandbox and account switches')
   await field('Legal entity').fill('demo')
   await field('Invoice number').fill('INV-1')
   await field('Purchase order').fill('PO-2')

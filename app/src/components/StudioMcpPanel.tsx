@@ -999,6 +999,7 @@ export function StudioMcpPanel({
                   <LogIn size={15} />Sign in to Copilot Studio
                 </button>
               )}
+              {status.signingIn && <p>Check the work profile in your browser before signing in. In Edge, right-click the sign-in tab and choose <strong>Move tab to</strong> to switch profiles, or cancel and retry. Keep the sign-in URL private.</p>}
               <span className="studio-mcp-meta">Bridge {status.bridgeVersion} ({status.ring})</span>
             </div>
           ) : (

@@ -105,6 +105,14 @@ If Edge opens a personal profile, pause before signing in. Right-click the
 Microsoft sign-in tab, choose **Move tab to**, and select the work profile
 for the sandbox. If that option is unavailable, cancel sign-in and start
 again with the intended profile. Never send anyone the sign-in URL.
+
+Check the account above the sandbox picker. If it is wrong, select
+**Switch account** before entering invoice information. Changing either
+the account or sandbox clears the legal entity, invoice and purchase
+order. Composer checks the sign-in associated with the list again at
+selection. If that sign-in changed, reconnect and pick the sandbox again.
+An incomplete list can omit a sandbox. Check Connections or select
+**Reload sandboxes** if no sandboxes appeared.
 Back in Composer, check **Signed in as**, select the intended sandbox by
 name, and verify the Finance host and legal entity before creating a draft.
 If the wrong account has already connected, use **Switch account** and

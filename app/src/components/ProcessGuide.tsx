@@ -15,9 +15,11 @@ type Sandbox = { id: string; name: string; type?: string }
 type Status = { signedIn: boolean; signingIn: boolean; account: string; signInKey: string; contractVerified: boolean }
 type Preview = { id: string; name: string; dataset: string; marker: string }
 type Result = { duplicate: boolean; disabled: boolean; outcome: string }
+class SignInChanged extends Error {}
 async function request<T>(path: string, body?: object): Promise<T> {
   const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
   const json = await res.json().catch(() => { throw new Error('Composer lost its connection. Reopen the guide and check Studio before repeating a cloud action.') })
+  if (!res.ok && json.code === 'STUDIO_SIGNIN_REQUIRED') throw new SignInChanged('Reconnect to Studio and choose the sandbox again.')
   if (!res.ok) throw new Error(json.message || 'Check the local Composer connection and your Studio settings.')
   return json
 }
@@ -86,7 +88,10 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
     wait(label)
     warn('')
     try { await action() }
-    catch (err) { warn(err instanceof Error ? err.message : 'Unable to finish this step.') }
+    catch (err) {
+      if (step === 2 && err instanceof SignInChanged) clearTarget()
+      warn(err instanceof Error ? err.message : 'Unable to finish this step.')
+    }
     finally { wait('') }
   }
   function load(file?: File) {
@@ -108,7 +113,15 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
       go(1)
     })
   }
+  function clearTarget() {
+    setAccount('')
+    identify('')
+    list([])
+    fill({ environment: '', company: '', invoice: '', order: '' })
+    review(undefined)
+  }
   function connect() {
+    clearTarget()
     void work('Waiting for Microsoft sign-in in your browser…', async () => {
       let s = await request<Status>(connection)
       if (!s.signedIn && !s.signingIn) s = await request<Status>(connection + '/sign-in', {})
@@ -122,11 +135,17 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
         s = await request<Status>(connection)
       }
       if (!s.signedIn) throw new Error('Sign-in did not finish. Try connecting again.')
+      if (!s.account || !s.signInKey) throw new Error('Composer could not verify the account. Disconnect in Connections and sign in again.')
       setAccount(s.account)
       identify(s.signInKey)
-      const { environments } = await request<{ environments: Sandbox[] }>(connection + '/environments')
-      const available = environments.filter(x => x.type?.toLowerCase() === 'sandbox')
-      if (!available.length) throw new Error('No sandbox found for this account. Check Studio access.')
+      const result = await request<{ environments: Sandbox[]; signInKey: string; complete: boolean }>(connection + '/environments?checked=true')
+      if (result.signInKey !== s.signInKey) {
+        clearTarget()
+        throw new Error('The account changed. Reconnect to load its sandboxes.')
+      }
+      const available = result.environments.filter(x => x.type?.toLowerCase() === 'sandbox')
+      if (!result.complete) warn('Studio returned a partial list. If your sandbox is missing, check Connections or switch accounts.')
+      else if (!available.length) throw new Error('No sandbox found for this account. Check Studio access or switch accounts.')
       list(available)
     })
   }
@@ -179,20 +198,27 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
       {step === 2 && <>
         <p>Your blueprint is saved. Choose a sandbox and a pending invoice with an existing Composer test note.</p>
         {missing && doc.enabled ? <p>To connect, run Setup again and select the Studio connector. Your local processes will be preserved.</p> : !doc.enabled ? <p>For connected testing, start Composer with <code>npm run guided</code> from the app folder using Studio MCP.</p>
-          : !account ? <p>Use your Microsoft account with an existing Finance connection you own. You can also stop here and explore your saved process locally.</p>
+          : !account ? <>
+            <p>Use the work account that owns your Finance connection. Check the browser profile before signing in.</p>
+            <details><summary>Edge opened the wrong profile?</summary>
+              <p>Before signing in, right-click the Microsoft sign-in tab, choose <strong>Move tab to</strong> and select your work profile. If unavailable, cancel sign-in and retry from the correct profile. Keep the sign-in URL private.</p>
+            </details>
+          </>
             : <><p>Signed in as <strong>{account}</strong></p>
               <button disabled={!!busy} onClick={()=>void work('Disconnecting…', async()=>{
                 await request(connection + '/disconnect', {})
-                setAccount('')
-                identify('')
-                list([])
-                fill({ ...fields, environment:'' })
-              })}>Switch account</button><div className="guide-fields">
-              <label>Sandbox<select aria-label="Sandbox" value={fields.environment} onChange={e => fill({ ...fields, environment: e.target.value })}>
+                clearTarget()
+              })}>Switch account</button>
+              {!busy && !options.length && <button type="button" onClick={connect}>Reload sandboxes</button>}
+              {!!options.length && <div className="guide-fields">
+              <label>Sandbox<select aria-label="Sandbox" value={fields.environment} disabled={!!busy} onChange={e => {
+                  fill({ environment: e.target.value, company: '', invoice: '', order: '' })
+                  review(undefined)
+                }}>
                 <option value="">Choose a sandbox</option>{options.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
               {(['company', 'invoice', 'order'] as const).map((k, i) => <label key={k}>{['Legal entity', 'Invoice number', 'Purchase order'][i]}
-                <input value={fields[k]} autoComplete="off" onChange={e => fill({ ...fields, [k]: k === 'company' ? e.target.value.toUpperCase() : e.target.value })}/></label>)}
-            </div><p>Validation checks the workflow and connections. It creates nothing in Studio.</p></>}
+                <input value={fields[k]} disabled={!!busy || !env} autoComplete="off" onChange={e => fill({ ...fields, [k]: k === 'company' ? e.target.value.toUpperCase() : e.target.value })}/></label>)}
+            </div>}<p>Validation checks the workflow and connections. It creates nothing in Studio.</p></>}
       </>}
       {step >= 3 && preview && <>
         <p><strong>{env?.name} · {fields.company}</strong> / {fields.invoice} / PO {fields.order}</p>
@@ -221,11 +247,15 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
       {step === 2 && !missing && doc.enabled && !busy && <button className="button button-secondary" onClick={close}>Finish locally</button>}
       {step === 2 && (missing || !doc.enabled ? next('Done', close) : !account ? next('Connect to Studio', connect)
         : next('Validate workflow', () => void work('Checking your sandbox and workflow…', async () => {
-          const s = await request<Status>(connection + '/environment', { environment: fields.environment })
+          const s = await request<Status>(connection + '/environment', { environment: fields.environment, signInKey })
+          if (!s.signedIn || s.signInKey !== signInKey || s.account !== account) {
+            clearTarget()
+            throw new Error('The account changed. Reconnect and choose the sandbox again.')
+          }
           if (!s.contractVerified) await request(connection + '/probe', {})
           review(await request<Preview>(guide + '/validate', { account, signInKey, ...fields }))
           go(3)
-        }), Object.values(fields).some(x => !x.trim())))}
+        }), !env || Object.values(fields).some(x => !x.trim())))}
       {step === 3 && !locked && next('Create unpublished draft', () => void work('Creating and checking the draft…', async () => {
         lock(true)
         link(await request(guide + '/create', { id: preview!.id }))

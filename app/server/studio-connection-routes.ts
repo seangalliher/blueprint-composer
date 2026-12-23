@@ -15,7 +15,7 @@ import { ProcessCatalogError, type BlueprintStore } from './store.js'
 import { draftPlanFailure } from './studio-draft-failure.js'
 import { StudioMcpWorkflowAuthor } from './studio-mcp/author.js'
 import { CONNECTION_CHANGE_DEADLINES_MS } from './studio-mcp/budgets.js'
-import type { ConnectionStatus, StudioConnection } from './studio-mcp/connection.js'
+import { signInKey, type ConnectionStatus, type StudioConnection } from './studio-mcp/connection.js'
 import { compareContracts, type ContractSnapshot } from './studio-mcp/contract.js'
 import { StudioMcpEvaluator } from './studio-mcp/evaluate.js'
 import { StudioMcpObserver } from './studio-mcp/observe.js'
@@ -24,7 +24,10 @@ import { StudioMcpPublisher, type StudioPublisherOptions } from './studio-mcp/pu
 
 const MAX_PROCESS_WORKFLOW_LINKS = 30
 const PUBLISH_APPROVAL_LIFETIME_MS = 5 * 60_000
-const selectionSchema = z.object({ environment: z.string().trim().min(1).max(512) }).strict()
+const selectionSchema = z.object({
+  environment: z.string().trim().min(1).max(512),
+  signInKey: z.string().regex(/^[a-f0-9]{32}$/).optional(),
+}).strict()
 const querySchema = z.string().trim().min(1).max(512)
 const environmentIdQuerySchema = z.string().trim().min(1).max(160)
 const jobIdSchema = z.string().trim().min(1).max(160).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/)
@@ -181,6 +184,11 @@ export function registerStudioConnectionRoutes(
     const raw = request.query.query
     const query = raw === undefined ? undefined : querySchema.safeParse(raw)
     if (query && !query.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    if (request.query.checked === 'true') {
+      const listing = await whileConnected(request, response, signal => connection.listEnvironmentsAs(query?.data ?? '', signal))
+      response.json({ environments: listing.environments, complete: listing.complete, signInKey: signInKey(listing.identity) })
+      return
+    }
     response.json({ environments: await connection.listEnvironments(query?.data) })
   })
 
@@ -190,7 +198,7 @@ export function registerStudioConnectionRoutes(
     request.socket.setTimeout(CONNECTION_CHANGE_DEADLINES_MS.environment)
     const parsed = selectionSchema.safeParse(request.body)
     if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
-    response.json(await reportStatus(await whileConnected(request, response, signal => connection.selectEnvironment(parsed.data.environment, signal))))
+    response.json(await reportStatus(await whileConnected(request, response, signal => connection.selectEnvironment(parsed.data.environment, signal, parsed.data.signInKey))))
   })
 
   app.post('/api/studio/connection/disconnect', async (request, response) => {

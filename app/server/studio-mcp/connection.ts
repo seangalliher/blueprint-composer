@@ -413,11 +413,15 @@ export class StudioConnection {
   }
 
   /** Selects one environment by exact identifier or unique name. Refuses types outside the allowlist. A `signal` ends the wait for the lock; it does not stop a selection that has started. */
-  async selectEnvironment(requested: string, signal?: AbortSignal): Promise<ConnectionStatus> {
+  async selectEnvironment(requested: string, signal?: AbortSignal, expectedSignIn?: string): Promise<ConnectionStatus> {
     return this.runExclusive(async () => {
       const wanted = requested.trim()
       if (!wanted) throw new DetailedApiError('STUDIO_ENVIRONMENT_NOT_FOUND', 'No environment was requested.')
-      const candidates = await this.listEnvironments(wanted)
+      const listing = await this.readEnvironments(wanted, signal)
+      if (expectedSignIn && (signInKey(listing.identity) !== expectedSignIn || signInKey(await this.identity(signal)) !== expectedSignIn)) {
+        throw new DetailedApiError('STUDIO_SIGNIN_REQUIRED', 'The account changed. Reconnect and choose the sandbox again.')
+      }
+      const candidates = listing.environments
       const byId = candidates.filter(environment => environment.id.toLowerCase() === wanted.toLowerCase())
       const byName = candidates.filter(environment => environment.name.toLowerCase() === wanted.toLowerCase())
       const matches = byId.length === 1 ? byId : byName
