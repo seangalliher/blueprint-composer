@@ -427,7 +427,13 @@ need a credential.
 - A host can send frames that are not valid JSON-RPC. The probe drops them without
   printing anything, because the protocol client would otherwise echo the first
   bytes of the frame to your terminal.
+
 ### Standalone host verification
+
+On 2026-12-23 UTC, the Windows 11 Pro probe found the running standalone
+VS Code 1.151.1 host with Node 24.14.0. It connected over Agent Host
+Protocol 1.0.0 and exited with code 0. The probe used the default local
+registry without an authentication flag.
 
 The [cross-platform run](https://github.com/seangalliher/blueprint-composer/actions/runs/51247748352)
 used the [VS Code standalone host](https://code.visualstudio.com/docs/agents/concepts/agent-host)
