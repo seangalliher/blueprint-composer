@@ -64,3 +64,27 @@ ordered list of source IDs to replay new extractions against the retained origin
 evidence to the input document, with line one at its start. Keep the combined text as a display
 source for compatibility. Titles never create tasks. Preserve the existing single-document
 replay for historical drafts and the procedure guide. Unstructured inputs remain review items.
+
+### Word table boundaries in local review (#9)
+
+Record table number and skipped grid columns on multi-cell segments. Include
+both in the text anchor consumed by local parsing, host generation and
+server replay. A table ends at a different table ID or a plain paragraph.
+Match numbered rows only when offsets agree. Leave existing untagged
+document text replayable. Treat metadata as source context, never proof
+of authority. Cell spans and nested layouts still need separate treatment.
+
+### Candidate passages
+
+Keep narrative recognition outside deterministic compilation. Offer a
+separate preview of candidate sentences with recognizable job roles and
+actions. Keep the full sentence as evidence, including qualifying conditions.
+Require a user action to add candidates, then the same editable review and
+confirmation as manual entry. Never change an existing row or infer that
+an approval has been granted. Measure this separately from raw extraction.
+
+Retain vertical merge start and continuation columns, horizontal spans and
+nested content flags with each row. Carry down only explicitly merged
+number and role cells. Reference the role's original line. Never copy an
+action from a previous row. Keep nested content available in the source,
+but never assign a nested or spanned cell as an accountable role.

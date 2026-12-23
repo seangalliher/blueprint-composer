@@ -167,6 +167,34 @@ const noise = (characters: number) => `<!--${randomBytes(characters / 2).toStrin
 const stepNodes = (blueprint: ReturnType<typeof extractLocalBlueprint>) => blueprint.nodes.filter(node => node.id.startsWith('step-'))
 
 describe('local defensive PDF and DOCX text extraction (#24)', () => {
+  it('keeps a Word table separate from adjacent prose and unrelated tables, including a grid offset',async()=>{
+    const table=wordTable([['Step','Action','Role'],['1','Verify invoice','Clerk']])
+    const paragraph='<w:p><w:r><w:t>2 | A note | Manager</w:t></w:r></w:p>'
+    for(const suffix of [paragraph,wordTable([['2','Other record','Manager']])]){
+      for(const offset of [0,1]){
+        const bodyXml=(table+suffix).replaceAll('<w:tr>','<w:tr><w:trPr><w:gridBefore w:val="'+offset+'"/></w:trPr>')
+        const doc=await extractDocumentText('boundaries.docx',await buildSyntheticDocx({bodyXml}))
+        expect(doc.segments[0].table).toEqual({id:1,offset})
+        const steps=stepNodes(extractLocalBlueprint({name:'Review',domain:'Finance',documents:[requirementDocument('boundaries.docx',doc.text)]}))
+        expect(steps.map(s=>[s.label,s.lane])).toEqual([['Verify invoice','Clerk']])
+      }
+    }
+  })
+
+  it('tracks visible vertical merges and does not assign nested table content as a role',async()=>{
+    const cell=(value:string,merge='')=>'<w:tc>'+(merge?'<w:tcPr><w:vMerge w:val="'+merge+'"/></w:tcPr>':'')+'<w:p><w:r><w:t>'+value+'</w:t></w:r></w:p></w:tc>'
+    const row=(...cells:string[])=>'<w:tr>'+cells.join('')+'</w:tr>'
+    const bodyXml='<w:tbl>'+row(cell('Step'),cell('Action'),cell('Role'))+
+      row(cell('1','restart'),cell('Check invoice'),cell('AP Clerk','restart'))+
+      row(cell('','continue'),cell('Compare receipts'),cell('','continue'))+
+      row(cell('2'),cell('Escalate'),'<w:tc>'+wordTable([['Director','Supervisor']])+'</w:tc>')+'</w:tbl>'
+    const doc=await extractDocumentText('groups.docx',await buildSyntheticDocx({bodyXml}))
+    const steps=stepNodes(extractLocalBlueprint({name:'Review',domain:'Finance',documents:[requirementDocument('groups.docx',doc.text)]}))
+    expect(steps.map(s=>[s.label,s.lane])).toEqual([['Check invoice','AP Clerk'],['Compare receipts','AP Clerk'],['Escalate','Unassigned']])
+    expect(steps[1].description).toContain('on line')
+    expect(doc.text).toContain('Director')
+  })
+
   it('extracts multi-page synthetic PDF text with explicit page anchors', async () => {
     const pdf = buildSyntheticPdf([
       '1. Receive vendor invoice exception in Dynamics 365 Finance.\n2. Validate purchase order match.',
@@ -950,7 +978,7 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect((await extractDocumentText('hollow-row.docx', hollow)).characters).toBeLessThan(21_000)
     const broken = (spaces: number) => `<w:tc><w:p><w:r><w:t>a</w:t></w:r><w:r><w:br/></w:r><w:r><w:t xml:space="preserve">${'\u00a0'.repeat(spaces)}</w:t></w:r><w:r><w:br/></w:r><w:r><w:t>b</w:t></w:r></w:p></w:tc>`
     const spaced = await buildSyntheticDocx({ compress: false, bodyXml: `<w:tbl><w:tr>${broken(30_000)}${broken(30_000)}</w:tr></w:tbl>` })
-    expect((await extractDocumentText('spaced-row.docx', spaced)).text).toBe('[Paragraphs 1-2]\na b | a b')
+    expect((await extractDocumentText('spaced-row.docx', spaced)).text).toBe('[Table 1 offset 0] [Paragraphs 1-2]\na b | a b')
   })
 
   it('reads the numbering of a style that is based on a long chain of styles in a time that grows with the chain', async () => {

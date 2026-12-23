@@ -197,7 +197,7 @@ const LOWERCASE_START = /^\p{Ll}/u
 const LABEL_OR_SECTION = /^\s*(?:\p{L}[\p{L} ]{0,19}:(?:\s|$)|\d+(?:\.\d+)+[.:)]?\s)/u
 // A line that starts one of these cannot continue the paragraph above it: a heading, a table row, a quote, a code fence, an HTML
 // block or an anchor of extracted text. A rule line is checked by isRuleLine, and a line with a pipe is a row of a table.
-const BLOCK_START = /^\s*(?:#{1,6}\s|[|>]|`{3,}|~{3,}|<|\[(?:page|paragraphs?)\s+\d+(?:-\d+)?\])/i
+const BLOCK_START = /^\s*(?:#{1,6}\s|[|>]|`{3,}|~{3,}|<|\[table \d+ offset \d+(?: cells [\dnscx,]+)?\]|\[(?:page|paragraphs?)\s+\d+(?:-\d+)?\])/i
 // A hard wrap leaves a long line. A short line is a complete item even without a full stop.
 const WRAPPED_LINE_LENGTH = 45
 // A line wrapped at a column fills it, so a line that stops well short of the width at which the document wraps ends its paragraph.
@@ -368,7 +368,7 @@ const ACTION_HEADER = /^(?:action|task|activity|procedure|instructions?|descript
 const ROLE_HEADER = /^(?:role|owner|responsible|responsible role|actor|who|performed by|assignee|assigned to)[:.]?$/i
 const SYSTEM_HEADER = /^(?:system|application|app|tool|platform|system of record)[:.]?$/i
 // Every block of text extracted from a Word file starts with an anchor line. PDF text has a page anchor only.
-const WORD_ANCHOR = /^\s*\[paragraphs?\s+\d+(?:-\d+)?\]\s*$/i
+const WORD_ANCHOR = /^\s*(?:\[table (\d{1,8}) offset (\d{1,2})(?: cells ([\dnscx,]+))?\] )?\[paragraphs?\s+\d+(?:-\d+)?\]\s*$/i
 
 interface StepTable {
   readonly width: number
@@ -389,6 +389,8 @@ function stepTable(cells: readonly string[] | undefined): StepTable | undefined 
 }
 
 interface TableRow {
+  readonly roleLine?:number
+  readonly reviewAction?:boolean
   readonly line: number
   readonly cells: readonly string[]
 }
@@ -428,16 +430,50 @@ function anchorAfter(lines: readonly string[], line: number): number | undefined
 function readStepTable(lines: readonly string[], index: number): ReadTable | undefined {
   const rows: TableRow[] = []
   if (WORD_ANCHOR.test(lines[index])) {
+    const group = WORD_ANCHOR.exec(lines[index])!
+    const offset = Number(group[2] ?? 0)
+    function cellsAt(line: number) {
+      const cells = splitTableRow(lines[line], false)
+      if (!cells || cells.length <= offset || cells.slice(0, offset).some(Boolean)) return undefined
+      return cells.slice(offset)
+    }
     const header = wordRowLine(lines, index)
-    const table = header === undefined ? undefined : stepTable(splitTableRow(lines[header], false))
+    const table = header === undefined ? undefined : stepTable(cellsAt(header))
     if (header === undefined || !table) return undefined
+    const flags = (anchor: RegExpExecArray) => new Set(anchor[3]?.split(',') ?? [])
+    const ambiguous = (markers: Set<string>, column: number) =>
+      markers.has(column + 'n') || Array.from(markers).some((marker) => marker.startsWith(column + 'x'))
+    const headerFlags = flags(group)
+    const reviewRole = table.role !== undefined && ambiguous(headerFlags, table.role)
+    const reviewAction = ambiguous(headerFlags, table.action)
+    let priorNumber = ''
+    let priorRole: { value: string; line: number } | undefined
     let last = header
     for (let anchor = anchorAfter(lines, last); anchor !== undefined; anchor = anchorAfter(lines, last)) {
+      const next = WORD_ANCHOR.exec(lines[anchor])!
+      if (next[1] !== group[1] || next[2] !== group[2]) break
       const line = wordRowLine(lines, anchor)
-      const cells = line === undefined ? undefined : splitTableRow(lines[line], false)
-      if (line === undefined || !cells || !STEP_NUMBER.test(cells[0])) break
+      const cells = line === undefined ? undefined : cellsAt(line)
+      if (line === undefined || !cells) break
+      const marks = flags(next)
+      if (!cells[0] && marks.has('0c')) cells[0] = priorNumber
+      if (!STEP_NUMBER.test(cells[0])) break
+      priorNumber = marks.has('0s') || marks.has('0c') ? cells[0] : ''
+      let roleLine: number | undefined
+      const role = table.role
+      if (role !== undefined) {
+        if (reviewRole || ambiguous(marks, role) || cells.length > table.width) {
+          cells[role] = ''
+          priorRole = undefined
+        } else if (marks.has(role + 'c') && !cells[role] && priorRole) {
+          cells[role] = priorRole.value
+          roleLine = priorRole.line
+        } else {
+          priorRole = marks.has(role + 's') && cells[role] ? { value: cells[role], line } : undefined
+        }
+      }
       last = line
-      rows.push({ line, cells })
+      rows.push({ line, cells, roleLine, reviewAction: reviewAction || ambiguous(marks, table.action) })
     }
     return { table, rows, last }
   }
@@ -446,7 +482,7 @@ function readStepTable(lines: readonly string[], index: number): ReadTable | und
   let last = index
   let row = index + 1
   const delimiter = row < lines.length ? splitTableRow(lines[row], true) : undefined
-  if (delimiter?.length && delimiter.every(cell => SEPARATOR_CELL.test(cell))) {
+  if (delimiter?.length && delimiter.every((cell) => SEPARATOR_CELL.test(cell))) {
     last = row
     row += 1
   }
@@ -515,6 +551,10 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
       for (const row of read.rows) {
         // More cells than the header has columns, even empty ones, means a pipe inside a cell may have shifted the row, so no
         // column can be trusted.
+        if(row.reviewAction){
+          pushStep(row.line,row.line,'','Unassigned',' Check the original table for nested or merged action cells.',true)
+          continue
+        }
         if (row.cells.length > read.table.width) {
           pushStep(row.line, row.line, '', 'Unassigned', ' The row has more cells than the table header, so its columns were not matched.', true)
           continue
@@ -523,7 +563,7 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
         if (!action) continue
         const role = plainCell(read.table.role === undefined ? undefined : row.cells[read.table.role])
         const system = plainCell(read.table.system === undefined ? undefined : row.cells[read.table.system])
-        pushStep(row.line, row.line, action, role, `${role ? ` The Role column names ${role}.` : ''}${system ? ` The System column names ${system}.` : ''}`)
+        pushStep(row.line, row.line, action, role, `${role ? ` The Role column${row.roleLine!==undefined?` on line ${row.roleLine+1}`:''} names ${role}.` : ''}${system ? ` The System column names ${system}.` : ''}`)
       }
       consumed = read.last
       continue

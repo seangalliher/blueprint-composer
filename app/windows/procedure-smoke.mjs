@@ -60,6 +60,13 @@ try {
   const original = page.getByRole('textbox', { name: 'Original procedure' })
   await expect(original).toBeVisible()
   await expect(button('Save process')).toBeDisabled()
+  await page.getByText('Preview 2 suggested steps').click()
+  await button('Use suggestions for review').click()
+  await expect(field('Responsible role').first()).toHaveValue('clerk')
+  await expect(page.getByRole('combobox',{name:'Classification'}).last()).toHaveValue('Approval')
+  await expect(button('Save process')).toBeDisabled()
+  await button('Remove').last().click()
+  await button('Remove').first().click()
   for (const [index, role] of ['Clerk', 'Manager'].entries()) {
     if (index) await page.getByText('Choose a sentence or line').click()
     await button(index ? 'A manager must approve the return.' : 'The clerk checks evidence.').click()

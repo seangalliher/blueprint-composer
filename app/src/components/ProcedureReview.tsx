@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { categories, type Passage } from '../domain/procedure-review'
+import { candidatePassages, categories, type Passage } from '../domain/procedure-review'
 export function ProcedureReview({
   source,
   rows,
@@ -25,6 +25,7 @@ export function ProcedureReview({
   const capture = (t: HTMLTextAreaElement) => {
     if (t.selectionEnd > t.selectionStart) select(t.value.slice(t.selectionStart, t.selectionEnd).trim())
   }
+  const suggestions = rows.length ? [] : candidatePassages(source)
   const usable = quote.length > 0 && quote.length <= 1200
   return (
     <section className="procedure-review">
@@ -43,6 +44,33 @@ export function ProcedureReview({
           onKeyUp={(e) => capture(e.currentTarget)}
         />
       </label>
+      {suggestions.length > 0 && (
+        <details>
+          <summary>Preview {suggestions.length} suggested steps</summary>
+          <p>
+            These are possible steps with explicit roles. Check the original for missed instructions,
+            conditions and exceptions.
+          </p>
+          {suggestions.map((s, i) => (
+            <blockquote key={i}>
+              <b>
+                {s.role} · {s.kind}
+              </b>
+              <br />
+              {s.quote}
+            </blockquote>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              select('')
+              change(suggestions)
+            }}
+          >
+            Use suggestions for review
+          </button>
+        </details>
+      )}
       {parts.length > 0 && (
         <details open={!rows.length}>
           <summary>Choose a sentence or line</summary>

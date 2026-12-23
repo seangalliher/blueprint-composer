@@ -24,6 +24,7 @@ const WORD_MAIN_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wo
 const HYPERLINK_RELATIONSHIP_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink'
 
 export interface ExtractedDocumentSegment {
+  table?: { id:number; offset:number; layout?:string[] }
   position: string
   text: string
 }
@@ -88,10 +89,14 @@ export function sanitizeExtractedText(raw: string): string {
   return out.trim()
 }
 
+function tableAnchor(table:ExtractedDocumentSegment['table']):string {
+  return table ? `[Table ${table.id} offset ${table.offset}${table.layout?.length?' cells '+table.layout.join(','):''}] ` : ''
+}
+
 function formatAnchoredDocument(segments: ExtractedDocumentSegment[], format: 'pdf' | 'docx'): ExtractedDocumentResult {
   const unit: 'page' | 'paragraph' = format === 'pdf' ? 'page' : 'paragraph'
   // Place anchors on their own line so numbered/bulleted procedure lines start at column 0 for local step extraction.
-  const blocks = segments.map(segment => `[${segment.position}]\n${segment.text}`)
+  const blocks = segments.map(segment => tableAnchor(segment.table) + `[${segment.position}]\n${segment.text}`)
   const text = blocks.join('\n\n')
   if (text.length > MAX_DOCUMENT_CHARACTERS) {
     throw new DocumentExtractError(
@@ -608,6 +613,10 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   const paragraphStack: ParagraphFrame[] = []
   const rowStack: { inTrPr: boolean; deleted: boolean }[] = []
   let inTable = 0
+  let tableNumber = 0
+  let layout:string[]=[]
+  let vertical:''|'start'|'continue'=''
+  let nested=false
   let cellDepth = 0
   let inNumPr = false
   let inText = false
@@ -674,20 +683,20 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
     return `${listCounters.next(numId, level, start)}. ${text}`
   }
 
-  const pushSegment = (position: string, rawText: string) => {
+  const pushSegment = (position: string, rawText: string, table?:ExtractedDocumentSegment['table']) => {
     const cleaned = sanitizeExtractedText(rawText)
     if (!cleaned) return
     if (segments.length >= MAX_DOCX_PARAGRAPHS) {
       throw new DocumentExtractError(`Document exceeds the ${MAX_DOCX_PARAGRAPHS.toLocaleString('en-US')}-paragraph limit.`, 413)
     }
-    approxChars += position.length + 3 + cleaned.length + 2
+    approxChars += tableAnchor(table).length + position.length + 3 + cleaned.length + 2
     if (approxChars - 2 > MAX_DOCUMENT_CHARACTERS) {
       throw new DocumentExtractError(
         `Document extracted text exceeds the ${MAX_DOCUMENT_CHARACTERS.toLocaleString('en-US')}-character limit.`,
         413,
       )
     }
-    segments.push({ position, text: cleaned })
+    segments.push({ position, text: cleaned, ...(table ? {table} : {}) })
   }
 
   parser.on('opentag', tag => {
@@ -705,6 +714,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
     if (skipDepth > 0) return
 
     if (localName === 'tbl') {
+      if(inTable===0)tableNumber++
       inTable += 1
     } else if (localName === 'tr' && inTable >= 1) {
       rowStack.push({ inTrPr: false, deleted: false })
@@ -715,6 +725,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
         currentRowFirstOrdinal = undefined
         currentRowLastOrdinal = undefined
         pendingRowChars = 0
+        layout=[]
       }
     } else if (localName === 'trPr' && currentRow && cellDepth < rowStack.length) {
       currentRow.inTrPr = true
@@ -729,7 +740,12 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
       if (inTable === 1 && cellDepth === 1) {
         currentCellGridSpan = 1
         currentCellParagraphs = []
+        vertical=''
+        nested=false
       }
+    } else if(localName==='vMerge' && inTable===1 && cellDepth===1){
+      const value=attrVal(tag.attributes,'val')??'continue'
+      vertical=value==='restart'?'start':value==='continue'?'continue':''
     } else if (localName === 'gridSpan' && inTable === 1 && cellDepth === 1) {
       const span = Number.parseInt(attrVal(tag.attributes, 'val') ?? '1', 10)
       if (Number.isInteger(span) && span >= 1 && span <= 64) currentCellGridSpan = span
@@ -787,6 +803,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
       const formatted = cleaned ? formatListPrefix(effectiveNumId, effectiveIlvl, cleaned) : ''
       if (inTable >= 1 && cellDepth >= 1) {
         if (formatted) {
+          if(inTable>1)nested=true
           currentCellParagraphs.push(formatted)
           // The row is written with this paragraph at least as long as `oneLine` makes it, so a row that is over the limit by this count is over it when it closes.
           pendingRowChars += oneLine(formatted).length
@@ -798,6 +815,10 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
     } else if (localName === 'tc' && inTable >= 1 && cellDepth >= 1) {
       if (inTable === 1 && cellDepth === 1) {
         // Retain empty cells and expand w:gridSpan so logical column positions stay aligned with headers.
+        const column=currentRowCells.length
+        if(nested)layout.push(column+'n')
+        if(currentCellGridSpan>1)layout.push(column+'x'+currentCellGridSpan)
+        if(vertical)layout.push(column+(vertical==='start'?'s':'c'))
         if(!currentRowCells.length) firstCellText=currentCellParagraphs.join('\n')
         currentRowCells.push(currentCellParagraphs.join(' / '))
         for (let extra = 1; extra < currentCellGridSpan; extra += 1) {
@@ -820,7 +841,8 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
           const first = currentRowFirstOrdinal ?? sourceParagraphOrdinal
           const last = currentRowLastOrdinal ?? first
           const position = first === last ? `Paragraph ${first}` : `Paragraphs ${first}-${last}`
-          pushSegment(position, fullRow.length===1?firstCellText:tableRowText(fullRow))
+          if(fullRow.length===1)pushSegment(position,firstCellText)
+          else pushSegment(position,tableRowText(fullRow),{id:tableNumber,offset:currentRowGridBefore,...(layout.length?{layout}:{})})
         }
         currentRowCells = []
         currentRowGridBefore = 0

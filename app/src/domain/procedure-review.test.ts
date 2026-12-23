@@ -36,3 +36,23 @@ it('keeps multiline selections and escaped cell boundaries, refusing unsupported
   ])
     expect(() => reconcileProcedure(title, text, [{ ...rows[0], ...patch }])).toThrow()
 })
+
+import { candidatePassages } from './procedure-review'
+import { EXTRACTION_SAMPLE_DOCUMENTS } from './extraction-eval-fixtures'
+
+it('offers only a review of explicit roles, preserving conditions and approval evidence', () => {
+  const sample = EXTRACTION_SAMPLE_DOCUMENTS.find((s) => s.shape === 'narrative-prose')!
+  const proposed = candidatePassages(sample.text)
+  expect(proposed.map((r) => [r.role, r.kind])).toEqual([
+    ['Receiving Clerk', 'Task'],
+    ['Quality Inspector', 'Task'],
+    ['Quality Inspector', 'Rule'],
+    ['Customer Finance Manager', 'Approval'],
+    ['Billing Specialist', 'Task'],
+  ])
+  expect(proposed[3].quote).toContain('2,500 USD')
+  expect(proposed.every((r) => sample.text.includes(r.quote))).toBe(true)
+  expect(candidatePassages('The clerk must not approve payments.')).toEqual([])
+  expect(candidatePassages('~~~\nThe manager approves the return.\n~~~')).toEqual([])
+  expect(candidatePassages(text)).toHaveLength(2)
+})

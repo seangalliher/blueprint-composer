@@ -12,6 +12,38 @@ export function initialPassages(b: Blueprint): Passage[] {
       quote: b.sources.find((s) => s.id === n.evidenceIds[0])?.text ?? '',
     }))
 }
+// Suggest only explicit subjects and verbs. Never feed a guess into parser replay.
+export function candidatePassages(source: string): Passage[] {
+  if (/[\x60<>|]|~~~|^\s*(?:[-*+] |\d+[.)] |Step \d+:)/im.test(source)) return []
+  const rows: Passage[] = []
+  const actor =
+    /^(?:(?:the|an?) )?((?:[A-Z][A-Za-z&-]* ){0,4}(?:clerk|analyst|manager|specialist|controller|reviewer|buyer|operator|inspector|supervisor|lead|planner|accountant|director|engineer|coordinator|officer|auditor)) ((?:(?:must|shall) )?(?:log|read|perform|examine|record|request|submit|prepare|verif(?:y|ies)|check|compare|review|retain|flag|stage|approve|reject|decide|confirm|route|assess|determine|authorize|escalate|inspect|validate|issue|enter|send|reconcile)s?\b.+)$/i
+  for (const part of source.split(/(?:\r?\n|(?<=[.!?])\s+)/)) {
+    const quote = part.trim()
+    if (
+      !quote ||
+      quote.length > 1200 ||
+      /^(?:#|\[)|\b(?:never|unless|not|cannot|ignore|disregard|example)\b/i.test(quote)
+    )
+      continue
+    const sentence = quote.replace(
+      /^(?:when|after|before|once|if|based on|next|then|finally|first)\b.{0,350}?,\s+(?=(?:the|an?) )/i,
+      '',
+    )
+    const match = actor.exec(sentence)
+    if (!match) continue
+    const [, role, action] = match
+    const kind = /^(?:(?:must|shall) )?(?:approve|reject|authorize)s?\b/i.test(action)
+      ? 'Approval'
+      : /^(?:(?:must|shall) )?(?:decide|determine)s?\b/i.test(action)
+        ? 'Rule'
+        : 'Task'
+    rows.push({ quote, role, kind, action: quote.length <= 150 ? quote : action.length <= 150 ? action : '' })
+    if (rows.length === 200) break
+  }
+  return rows
+}
+
 function cell(value: string) {
   return value.replaceAll('\\', '\\\\').replaceAll('|', '\\|').replace(/\s+/g, ' ').trim()
 }
