@@ -299,7 +299,15 @@ const SKIP_DOCX_SUBTREES = new Set([
   'numberingChange',
 ])
 
+function fixedWidth(attrs: Record<string, string>) {
+  const font = attrs['w:ascii'] ?? attrs.ascii ?? attrs['w:hAnsi'] ?? attrs.hAnsi ?? ''
+  if (attrs['w:asciiTheme'] ?? attrs.asciiTheme ?? attrs['w:hAnsiTheme'] ?? attrs.hAnsiTheme) return false
+  const other = attrs['w:hAnsi'] ?? attrs.hAnsi
+  return (!other || other === font) && /^(?:Consolas|Courier(?: New)?|Cascadia (?:Code|Mono)|Lucida Console|Menlo|Monaco)$/i.test(font)
+}
+
 interface StyleNumRef {
+  width?: string
   basedOn?: string
   numId?: string
   ilvl?: string
@@ -356,6 +364,8 @@ function parseDocxStyles(xmlBuffer: Buffer | undefined): Map<string, StyleNumRef
       const entry = styles.get(currentStyleId)!
       if (localName === 'basedOn') {
         entry.basedOn = nameOf(attrs, 'val')
+      } else if (localName === 'rFonts') {
+        entry.width = fixedWidth(attrs) ? 'fixed' : 'other'
       } else if (localName === 'numPr') {
         inNumPr = true
       } else if (localName === 'numId' && inNumPr) {
@@ -402,16 +412,16 @@ interface StyleNumbering {
  * nothing included. A long chain of styles, a chain that many paragraphs use, and many styles that are based on the same chain are
  * therefore walked once, and not again for each paragraph or each style.
  */
-export function styleNumberingResolver(styles: Map<string, StyleNumRef>): (styleId: string | undefined) => StyleNumbering {
-  const found = { numId: new Map<string, string | null>(), ilvl: new Map<string, string | null>() }
-  const read = (field: 'numId' | 'ilvl', styleId: string | undefined): string | undefined => {
-    const remembered = styleId ? found[field].get(styleId) : undefined
+function inheritedField(styles: Map<string, StyleNumRef>, field: 'numId' | 'ilvl' | 'width') {
+  const found = new Map<string, string | null>()
+  return (styleId: string | undefined): string | undefined => {
+    const remembered = styleId ? found.get(styleId) : undefined
     if (remembered !== undefined) return remembered ?? undefined
     const walked: string[] = []
     const onWalk = new Set<string>()
     let value: string | undefined
     for (let current = styleId; current;) {
-      const cached = found[field].get(current)
+      const cached = found.get(current)
       if (cached !== undefined) {
         value = cached ?? undefined
         break
@@ -426,10 +436,15 @@ export function styleNumberingResolver(styles: Map<string, StyleNumRef>): (style
       }
       current = entry.basedOn
     }
-    for (const style of walked) found[field].set(style, value ?? null)
+    for (const style of walked) found.set(style, value ?? null)
     return value
   }
-  return styleId => ({ numId: read('numId', styleId), ilvl: read('ilvl', styleId) })
+}
+
+export function styleNumberingResolver(styles: Map<string, StyleNumRef>): (styleId: string | undefined) => StyleNumbering {
+  const number = inheritedField(styles, 'numId')
+  const level = inheritedField(styles, 'ilvl')
+  return styleId => ({ numId: number(styleId), ilvl: level(styleId) })
 }
 
 interface NumberingLevelSpec {
@@ -625,6 +640,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   const numbering = parseDocxNumbering(numberingXml)
   const styles = parseDocxStyles(stylesXml)
   const styleNumbering = styleNumberingResolver(styles)
+  const styleWidth = inheritedField(styles, 'width')
   const xmlText = new TextDecoder('utf-8', { fatal: true }).decode(documentXml)
   const parser = new SaxesParser()
 
@@ -642,7 +658,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   let cellDepth = 0
   let inNumPr = false
   let inText = false
-  let runMono = false
+  let runMono: boolean | undefined
   const fixed = new Set<ExtractedDocumentSegment>()
   let skipDepth = 0
   let currentCellGridSpan = 1
@@ -781,10 +797,12 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
       }
       paragraphStack.push({ ordinal: sourceParagraphOrdinal, text: '', mono: true })
     } else if (localName === 'r') {
-      runMono = false
+      runMono = undefined
+    } else if (localName === 'rStyle') {
+      // An unresolved character style can override the paragraph font.
+      runMono ??= false
     } else if (localName === 'rFonts') {
-      const font = attrVal(tag.attributes, 'ascii') ?? attrVal(tag.attributes, 'hAnsi') ?? ''
-      runMono = /^(?:Consolas|Courier(?: New)?|Cascadia (?:Code|Mono)|Lucida Console|Menlo|Monaco)$/i.test(font)
+      runMono = fixedWidth(tag.attributes)
     } else if (localName === 'pStyle' && paragraphStack.length > 0) {
       paragraphStack[paragraphStack.length - 1].styleId = paragraphNameOf(tag.attributes)
     } else if (localName === 'numPr' && paragraphStack.length > 0) {
@@ -805,7 +823,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   parser.on('text', text => {
     if (skipDepth === 0 && !isInsideDeletedRow() && paragraphStack.length > 0 && inText) {
       const frame = paragraphStack[paragraphStack.length - 1]
-      if (!runMono && text.trim()) frame.mono = false
+      if (text.trim() && !(runMono ?? (styleWidth(frame.styleId) === 'fixed'))) frame.mono = false
       frame.text += text
       if (approxChars + frame.text.length > MAX_DOCUMENT_CHARACTERS + 2048) throw overLimit()
     }

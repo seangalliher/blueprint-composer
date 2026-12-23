@@ -168,6 +168,33 @@ const noise = (characters: number) => `<!--${randomBytes(characters / 2).toStrin
 const stepNodes = (blueprint: ReturnType<typeof extractLocalBlueprint>) => blueprint.nodes.filter(node => node.id.startsWith('step-'))
 
 describe('local defensive PDF and DOCX text extraction (#24)', () => {
+  it.each([
+    ['<w:rFonts w:ascii="Arial"/>', 'Code'],
+    ['<w:rStyle w:val="Unknown"/>', 'Code'],
+    ['', 'NormalText'],
+    ['', 'Loop'],
+  ])('respects Word paragraph font inheritance and overrides %s %s', async (override, style) => {
+    const styles = '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:style w:styleId="Fixed"><w:rPr><w:rFonts w:ascii="Consolas"/></w:rPr></w:style>' +
+      '<w:style w:styleId="Code"><w:basedOn w:val="Fixed"/></w:style>' +
+      '<w:style w:styleId="NormalText"><w:basedOn w:val="Code"/><w:rPr><w:rFonts w:ascii="Arial"/></w:rPr></w:style>' +
+      '<w:style w:styleId="Loop"><w:basedOn w:val="Loop"/></w:style></w:styles>'
+    const paragraph = (text: string, id = 'NormalText', run = '') =>
+      '<w:p><w:pPr><w:pStyle w:val="' + id + '"/></w:pPr><w:r><w:rPr>' + run +
+      '</w:rPr><w:t>' + text + '</w:t></w:r></w:p>'
+    const buffer = await buildSyntheticDocx({
+      bodyXml: paragraph('1. Review the invoice.') + paragraph('Example payload:') +
+        paragraph('1. Example line.', 'Code') + paragraph('2. Check the total.', style, override) +
+        paragraph('3. Record the review.'),
+      extraParts: { 'word/styles.xml': styles },
+    })
+    const result = await extractDocumentText('sample.docx', buffer)
+    const map = parseRequirementDocument('Invoice', result.text)
+    expect(map.nodes.filter(n => n.id.startsWith('step-')).map(n => n.label), result.text)
+      .toEqual(['Review the invoice.', 'Check the total.', 'Record the review.'])
+    expect(map.sources[0].text).toContain('1. Example line.')
+  })
+
   it.each(['pdf', 'docx'])('keeps captioned monospace payloads as evidence in %s', async format => {
     const texts = [
       '1. Review the invoice.',
