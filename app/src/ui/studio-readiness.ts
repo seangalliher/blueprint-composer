@@ -31,12 +31,12 @@ export interface EnvironmentAdvice {
  * Says which environment to start with and why each of the others is or is not suggested. The API decides what is allowed; this
  * reads the types that it reports, and never recommends an environment that it would refuse.
  */
-export function adviseEnvironments(environments: readonly StudioEnvironment[], allowedTypes?: readonly string[], selectedId?: string): EnvironmentAdvice {
+export function adviseEnvironments(environments: readonly StudioEnvironment[], allowedTypes?: readonly string[], selectedId?: string, blockers:ReadonlyMap<string,string>=new Map()): EnvironmentAdvice {
   const allowed = (allowedTypes ?? DEFAULT_ALLOWED_TYPES).map(type => type.toLowerCase())
   const isAllowed = (environment: StudioEnvironment): boolean => allowed.includes('any') || (lower(environment.type) !== undefined && allowed.includes(lower(environment.type)!))
   const rank = (environment: StudioEnvironment): number => SUGGESTED_TYPES.indexOf(lower(environment.type) ?? '')
   const recommended = environments
-    .filter(environment => isAllowed(environment) && rank(environment) >= 0)
+    .filter(environment => isAllowed(environment) && rank(environment) >= 0 && !environment.isDefault && environment.canAuthor!==false && !blockers.has(environment.id))
     .sort((first, second) => rank(first) - rank(second)
       || Number(second.id === selectedId) - Number(first.id === selectedId)
       || compareText(first.name.toLowerCase(), second.name.toLowerCase())
@@ -44,6 +44,9 @@ export function adviseEnvironments(environments: readonly StudioEnvironment[], a
 
   const note = (environment: StudioEnvironment): string => {
     const type = lower(environment.type)
+    if(environment.isDefault)return 'Shared default environment. Choose a dedicated test environment.'
+    if(environment.canAuthor===false)return 'No author access reported. Ask an administrator to check the maker role.'
+    if(blockers.has(environment.id))return blockers.get(environment.id)!
     if (recommended?.id === environment.id) {
       if (type === 'developer') return 'Suggested: a developer environment is for building and testing, apart from production.'
       if (type === 'sandbox') return 'Suggested: a sandbox is for trying things out and is kept apart from production.'
@@ -90,9 +93,9 @@ export type WorkflowsRead =
  * What a read of the workflows is true of: one sign-in in one environment of a connection that is ready. A connection that is not
  * ready, or that has no environment, has no such scope, and a read that was made in another is not its read.
  */
-export function connectionScope(status: Pick<StudioConnectionStatus, 'ready' | 'account' | 'environment'> | null | undefined): string | undefined {
+export function connectionScope(status: Pick<StudioConnectionStatus, 'ready' | 'account' | 'environment' | 'signInKey'> | null | undefined): string | undefined {
   if (!status?.ready || !status.environment) return undefined
-  return `${(status.account ?? '').toLowerCase()}|${status.environment.id.toLowerCase()}`
+  return `${(status.account ?? '').toLowerCase()}|${status.environment.id.toLowerCase()}${status.signInKey?'|'+status.signInKey:''}`
 }
 
 /**
@@ -119,6 +122,7 @@ export function evaluateReadiness(status: StudioConnectionStatus | null, capacit
   else checks.push({ id: 'environment', label: 'Environment selected', state: 'fail', detail: 'No environment is selected.', next: 'Choose an environment in the list and select Use environment.' })
 
   if (!signedIn || !environment) checks.push(unknown('allowed', 'Environment type allowed', 'Select an environment first.'))
+  else if (environment.canAuthor===false) checks.push({id:'allowed',label:'Author access',state:'fail',detail:'Maker access is unavailable.',next:'Ask an administrator to check the maker role or select another environment.'})
   else if (status?.environmentAllowed === true) checks.push({ id: 'allowed', label: 'Environment type allowed', state: 'pass', detail: `A ${environment.type ?? 'selected'} environment is allowed for authoring.` })
   else if (status?.environmentAllowed === false) checks.push({ id: 'allowed', label: 'Environment type allowed', state: 'fail', detail: `A ${environment.type ?? 'unknown'} environment is not allowed for authoring.`, next: `Choose ${allowedTypes.includes('any') ? 'another' : `a ${orList(allowedTypes)}`} environment.` })
   else checks.push(unknown('allowed', 'Environment type allowed', 'The API has not said whether this type is allowed.', 'Select Refresh.'))
@@ -160,6 +164,6 @@ export function evaluateReadiness(status: StudioConnectionStatus | null, capacit
   const capacityCheck = checks.find(check => check.id === 'capacity')!
   const summary = blocking
     ? `Not ready yet: ${blocking.next ?? blocking.detail}`
-    : `Ready to author in ${environment!.name}.${capacityCheck.state === 'unknown' ? ' Its Copilot Credit capacity has not been read.' : ''}`
+    : `Connected to ${environment!.name}.${capacityCheck.state === 'unknown' ? ' Its Copilot Credit capacity has not been read.' : ''}`
   return { checks, ready: !blocking, summary }
 }

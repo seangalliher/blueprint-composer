@@ -353,3 +353,8 @@
     gap: 0;
   }
 }
+
+.environment-comparison{margin-block:10px;overflow-wrap:anywhere}
+.environment-comparison summary{cursor:pointer;font-weight:600}
+.environment-comparison section{border-top:1px solid var(--pbc-border);padding-block:10px}
+.environment-comparison p{margin:5px 0;color:var(--pbc-text-muted)}

@@ -93,7 +93,7 @@ describe('readiness', () => {
     const readiness = evaluateReadiness(ready, capacity, workflowsRead)
     expect(readiness.ready).toBe(true)
     expect(states(readiness)).toBe('signed-in:pass environment:pass allowed:pass tools:pass contract:pass capacity:pass workflows:pass')
-    expect(readiness.summary).toBe('Ready to author in Finance Demo.')
+    expect(readiness.summary).toBe('Connected to Finance Demo.')
     expect(readiness.checks.map(check => check.detail)).toEqual([
       'Signed in as maker@example.test.',
       'Finance Demo (Sandbox).',
@@ -111,7 +111,7 @@ describe('readiness', () => {
       const readiness = evaluateReadiness(ready, unread, workflowsRead)
       expect(readiness.ready).toBe(true)
       expect(readiness.checks[5]).toMatchObject({ id: 'capacity', state: 'unknown', next: 'Select Check capacity.' })
-      expect(readiness.summary).toBe('Ready to author in Finance Demo. Its Copilot Credit capacity has not been read.')
+      expect(readiness.summary).toBe('Connected to Finance Demo. Its Copilot Credit capacity has not been read.')
     }
   })
 
@@ -124,7 +124,7 @@ describe('readiness', () => {
         detail: 'The workflows of this environment have not been read, so the Composer has not seen it answer.',
         next: 'Select Check environment workflows (read-only).',
       })
-      expect(readiness.summary).toBe('Ready to author in Finance Demo.')
+      expect(readiness.summary).toBe('Connected to Finance Demo.')
     }
   })
 
@@ -195,7 +195,7 @@ describe('readiness', () => {
     const readiness = evaluateReadiness(ready, { ...capacity, status: 'exhausted', available: 0, payAsYouGo: true })
     expect(readiness.ready).toBe(true)
     expect(readiness.checks[5]).toMatchObject({ id: 'capacity', state: 'pass', detail: 'The prepaid capacity is used up and pay-as-you-go is on, so billing may apply.' })
-    expect(readiness.summary).toBe('Ready to author in Finance Demo.')
+    expect(readiness.summary).toBe('Connected to Finance Demo.')
   })
 
   it('reads a capacity only for an environment that is ready, and tells the first problem first', () => {
@@ -245,4 +245,15 @@ describe('the readiness checklist', () => {
     expect(unread).toContain('Next: Select Refresh.')
     expect(renderToStaticMarkup(createElement(StudioReadiness, { readiness: evaluateReadiness(ready, capacity, workflowsRead) }))).toContain('studio-readiness-summary is-ready')
   })
+})
+
+it('skips explicit defaults, missing author rights and blocked candidates without probing',()=>{
+ const denied={...developer,canAuthor:false}
+ const fallback={...trial,isDefault:true}
+ const result=adviseEnvironments([denied,sandbox,fallback])
+ expect(result.recommended).toEqual(sandbox)
+ expect(result.notes.get(denied.id)).toContain('No author access')
+ expect(adviseEnvironments([denied,sandbox,fallback],undefined,undefined,new Map([[sandbox.id,'No credits']])).recommended).toBeUndefined()
+ expect(evaluateReadiness({...ready,environment:denied}).ready).toBe(false)
+ expect(connectionScope({...ready,signInKey:'new-session'})).not.toBe(connectionScope(ready))
 })

@@ -637,6 +637,7 @@ export function StudioMcpPanel({
     // What was read of the workflows is true of one sign-in in one environment. Once this page shows anything else it is gone, so a
     // connection that only looks the same later does not bring it back.
     const scope = connectionScope(value)
+    if (scope !== connectionScope(previous)) setReadinessCapacity(null)
     if (scope !== connectionScope(previous) && abandonInventoryRead()) {
       // A read that was started for another connection is not an answer for this one, and it does not keep holding the connection either.
       setInventoryError(CONNECTION_CHANGED_WHILE_READING)
@@ -768,11 +769,12 @@ export function StudioMcpPanel({
   async function readCapacity(epoch: number): Promise<string | undefined> {
     capacityAbortRef.current?.abort()
     const controller = new AbortController()
+    const scope=connectionScope(statusRef.current)
     capacityAbortRef.current = controller
     const timer = window.setTimeout(() => controller.abort(), CAPACITY_READ_MS)
     try {
       const next = await fetchStudioMcpCapacity(fetch, controller.signal)
-      if (connectionEpochRef.current === epoch) setReadinessCapacity(next)
+      if (connectionEpochRef.current === epoch && scope && scope===connectionScope(statusRef.current)) setReadinessCapacity(next)
       return undefined
     } catch (failure) {
       if (connectionEpochRef.current !== epoch) return undefined
@@ -936,7 +938,6 @@ export function StudioMcpPanel({
     }
   }
 
-  const advice = adviseEnvironments(environments, status?.allowedEnvironmentTypes, selectedEnvId)
   // The actions of the panel that use the connection wait while any of them runs, including the ones of the section that creates environments.
   const anythingBusy = !!busyAction || provisioningBusy
   const capacityForEnvironment = readinessCapacity && readyEnvironmentId && readinessCapacity.environmentId.toLowerCase() === readyEnvironmentId.toLowerCase() ? readinessCapacity : null
@@ -946,6 +947,10 @@ export function StudioMcpPanel({
   const scopeOfConnection = connectionScope(status)
   const workflowsRead: WorkflowsRead | null = workflowsOutcome && workflowsOutcome.scope === scopeOfConnection ? workflowsOutcome.read : null
   const readiness = evaluateReadiness(status, capacityForEnvironment, workflowsRead)
+  const failed=readiness.checks.find(c=>c.state==='fail')
+  const blocks=new Map<string,string>()
+  if(failed && status?.environment)blocks.set(status.environment.id,failed.next??failed.detail)
+  const advice = adviseEnvironments(environments, status?.allowedEnvironmentTypes, selectedEnvId,blocks)
 
   return (
     <section className="studio-mcp-panel" aria-labelledby="studio-mcp-title">
@@ -1027,6 +1032,22 @@ export function StudioMcpPanel({
                   Use environment
                 </button>
               </div>
+              {environments.length>0&&<details className="environment-comparison">
+                <summary>Compare environments · {environments.length}</summary>
+                <p>Suggestions use environment type and known blockers. Select an environment to check it. Reading workflows does not prove maker access.</p>
+                {environments.map(e=>{
+                  const active=status?.signedIn&&status.environment?.id===e.id
+                  const access=active?status?.environment?.canAuthor??e.canAuthor:e.canAuthor
+                  const isDefault=e.type?.toLowerCase()==='default'||e.isDefault===true
+                  const finding=(id:'capacity'|'workflows')=>active?readiness.checks.find(c=>c.id===id)?.detail:'Not checked'
+                  return <section key={e.id}>
+                    <b>{e.name} · {e.type??'Type unknown'}</b>
+                    <p>{e.location||'Region unknown'} · {isDefault?'Default':e.isDefault===false?'Non-default':'Default status unknown'} · {access===undefined?'Maker access unverified':access?'Maker access reported':'No maker access'}</p>
+                    <p>{advice.notes.get(e.id)}</p>
+                    <small>Credits · {finding('capacity')}<br/>Workflows · {finding('workflows')}</small>
+                  </section>
+                })}
+              </details>}
               <EnvironmentProvisioningPanel disabled={!!busyAction} signInKey={status.signInKey} onAvailable={() => setRefreshTick(tick => tick + 1)} onBusyChange={setProvisioningBusy} />
               {status.environment && status.environmentAllowed === false && (
                 <div className="inline-alert" role="alert">

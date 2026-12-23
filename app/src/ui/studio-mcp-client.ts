@@ -9,6 +9,8 @@ export const studioEnvironmentSchema = z.object({
   name: z.string().min(1),
   type: z.string().optional(),
   location: z.string().optional(),
+  isDefault:z.boolean().optional(),
+  canAuthor:z.boolean().optional(),
 })
 export type StudioEnvironment = z.infer<typeof studioEnvironmentSchema>
 

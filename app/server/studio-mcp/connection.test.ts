@@ -184,6 +184,8 @@ describe('studio connection', () => {
   it('maps environment entries of different shapes', () => {
     expect(summarizeEnvironment('abc')).toEqual({ id: 'abc', name: 'abc' })
     expect(summarizeEnvironment({ name: developmentId, properties: { displayName: 'Dev', environmentType: 'Sandbox', region: 'unitedstates' } })).toEqual({ id: developmentId, name: 'Dev', type: 'Sandbox', location: 'unitedstates' })
+    expect(summarizeEnvironment({id:'x',isDefault:true,canAuthor:false})).toMatchObject({isDefault:true,canAuthor:false})
+    expect(summarizeEnvironment({id:'x',isDefault:'true',canAuthor:'false'})).toEqual({id:'x',name:'x'})
     expect(summarizeEnvironment(42)).toBeUndefined()
     expect(summarizeEnvironment(null)).toBeUndefined()
     expect(summarizeEnvironment({})).toBeUndefined()

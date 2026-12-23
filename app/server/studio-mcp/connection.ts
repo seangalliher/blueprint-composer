@@ -16,6 +16,8 @@ export interface EnvironmentSummary {
   name: string
   type?: string
   location?: string
+  isDefault?: boolean
+  canAuthor?: boolean
 }
 
 export interface ConnectionStatus {
@@ -103,6 +105,8 @@ export function summarizeEnvironment(value: unknown): EnvironmentSummary | undef
   return {
     id,
     name: displayName ?? id,
+    ...(typeof merged.isDefault==='boolean'?{isDefault:merged.isDefault}:{}),
+    ...(typeof merged.canAuthor==='boolean'?{canAuthor:merged.canAuthor}:{}),
     ...(type ? { type } : {}),
     ...(location ? { location } : {}),
   }
@@ -119,6 +123,8 @@ function mergeEnvironment(reported: EnvironmentSummary, remembered: EnvironmentS
   const location = reported.location ?? remembered.location
   return {
     id: reported.id,
+    ...(reported.isDefault!==undefined?{isDefault:reported.isDefault}:{}),
+    ...(reported.canAuthor!==undefined?{canAuthor:reported.canAuthor}:{}),
     name: reported.name !== reported.id ? reported.name : remembered.name,
     ...(type ? { type } : {}),
     ...(location ? { location } : {}),

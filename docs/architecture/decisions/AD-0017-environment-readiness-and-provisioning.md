@@ -240,3 +240,12 @@ development is for another tenant and has expired. Until that live check, a refu
 shown as it is and nothing is assumed to have been made. The bridge tells an agent that uses it
 not to provision environments on its own. That does not apply here: the environment is made by
 `pac`, not through the bridge, and only after a person confirms a plan.
+
+## Read-only comparison
+
+Showing the environment list must never probe each tenant or change selection.
+Only display capacity or workflow totals for the active environment in the current
+connection. Mark other entries as unchecked. If the bridge omits explicit default
+or author access information, display that gap. Treat a successful read as evidence
+of connectivity only. A suggested sandbox is a candidate for checking, never proof
+of write access. Suppress recommendations with known blockers.

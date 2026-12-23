@@ -193,13 +193,21 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await uiExpect(environment).toHaveValue('prd-1')
       await environment.selectOption('sbx-1')
       await uiExpect(note).toHaveText('Allowed, but Maker Dev is suggested first.')
+      const comparison=page.locator('.environment-comparison')
+      await comparison.locator('summary').click()
+      await uiExpect(comparison.locator('section')).toHaveCount(3)
+      await uiExpect(comparison).toContainText('Maker access unverified')
+      await uiExpect(comparison).toContainText('Credits · Not checked')
       await noOverflow('environment advice')
       await expectNoAccessibilityViolations(page, `environment advice at ${viewport.width}px`)
 
       // Using the sandbox makes everything ready, with the capacity that the service reported.
       await page.getByRole('button', { name: 'Use environment' }).click()
-      await uiExpect(readiness.getByRole('status')).toHaveText('Ready to author in Finance Demo.')
+      await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo.')
       await uiExpect(readiness.locator('li').nth(5)).toContainText('539,624.28 credits available (entitlement 375.42; used 0).')
+      await uiExpect(comparison.locator('section').filter({hasText:'Finance Demo · Sandbox'})).toContainText('539,624.28')
+      await uiExpect(comparison.locator('section').filter({hasText:'Maker Dev · Developer'})).not.toContainText('539,624.28')
+      await comparison.locator('summary').click()
       expect(await checks()).toEqual([
         `Ready: Signed in. Signed in as ${account}.`,
         'Ready: Environment selected. Finance Demo (Sandbox).',
@@ -218,10 +226,14 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       status = { ...signedInAs, account: `${'a'.repeat(100)}@demo-tenant.example.org` }
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(page.locator('.studio-mcp-account')).toContainText('a'.repeat(100))
+      await uiExpect(readiness.locator('li').nth(5)).not.toContainText('539,624.28')
       await noOverflow('an account that is longer than the panel')
       status = signedInAs
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(page.locator('.studio-mcp-account')).toContainText(account)
+      await uiExpect(readiness.getByRole('status')).toContainText('has not been read')
+      await page.getByRole('button',{name:'Check capacity'}).click()
+      await uiExpect(readiness.locator('li').nth(5)).toContainText('539,624.28')
       await expectNoAccessibilityViolations(page, `ready at ${viewport.width}px`)
       await page.screenshot({ path: join(artifacts, `ready-${viewport.width}.png`) })
 
@@ -231,7 +243,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await page.getByRole('button', { name: 'Check environment workflows (read-only)' }).click()
       await uiExpect(readiness.locator('li').nth(6)).toContainText('16 workflows are in Finance Demo.')
       expect((await checks())[6]).toBe('Ready: Workflows can be read. 16 workflows are in Finance Demo. The list was read, which shows that the environment answers. It does not show that you can create workflows there.')
-      await uiExpect(readiness.getByRole('status')).toHaveText('Ready to author in Finance Demo.')
+      await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo.')
       inventoryMode = 'error'
       await page.getByRole('button', { name: 'Check environment workflows (read-only)' }).click()
       await uiExpect(readiness.getByRole('status')).toHaveText('Not ready yet: Check that you can make workflows in this environment, then select Check environment workflows (read-only).')
@@ -240,7 +252,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await expectNoAccessibilityViolations(page, `workflows that could not be read at ${viewport.width}px`)
       inventoryMode = 'known'
       await page.getByRole('button', { name: 'Check environment workflows (read-only)' }).click()
-      await uiExpect(readiness.getByRole('status')).toHaveText('Ready to author in Finance Demo.')
+      await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo.')
       await uiExpect(readiness.locator('li').nth(6)).toContainText('16 workflows are in Finance Demo.')
       await noOverflow('workflows that were read')
       // The summary of the list is above the list and as wide as the note that holds both, and is not a column of a few letters beside it.
@@ -276,7 +288,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await page.getByRole('button', { name: 'Refresh' }).click()
       inventoryMode = 'known'
       await page.getByRole('button', { name: 'Check environment workflows (read-only)' }).click()
-      await uiExpect(readiness.getByRole('status')).toHaveText('Ready to author in Finance Demo.')
+      await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo. Its Copilot Credit capacity has not been read.')
       await uiExpect(readiness.locator('li').nth(6)).toContainText('16 workflows are in Finance Demo.')
 
       // The read is for the environment that the page shows, and the service reads nothing when another tab has selected another since.
@@ -397,7 +409,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       expect((await checks())[5]).toBe('Needs attention: Copilot Credit capacity. The prepaid capacity is used up and pay-as-you-go is off. Next: Add capacity in the Power Platform admin center, turn on pay-as-you-go, or choose another environment.')
       capacityMode = 'payg'
       await page.getByRole('button', { name: 'Check capacity' }).click()
-      await uiExpect(readiness.getByRole('status')).toHaveText('Ready to author in Finance Demo.')
+      await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo.')
       expect((await checks())[5]).toBe('Ready: Copilot Credit capacity. The prepaid capacity is used up and pay-as-you-go is on, so billing may apply.')
 
       // Selecting the environment that is already selected reads its capacity again as the last step of the action, so that the
@@ -412,7 +424,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       capacityMode = 'error'
       await page.getByRole('button', { name: 'Check capacity' }).click()
       await uiExpect(page.getByRole('alert')).toContainText('The capacity could not be read.')
-      await uiExpect(readiness.getByRole('status')).toHaveText('Ready to author in Finance Demo. Its Copilot Credit capacity has not been read.')
+      await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo. Its Copilot Credit capacity has not been read.')
       expect((await checks())[5]).toBe('Not checked yet: Copilot Credit capacity. The capacity has not been read, so the service may refuse a run for lack of credits. Next: Select Check capacity.')
       await noOverflow('capacity unread')
       await expectNoAccessibilityViolations(page, `capacity unread at ${viewport.width}px`)
@@ -461,9 +473,9 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await environment.selectOption('sbx-1')
       capacityMode = 'held'
       await page.getByRole('button', { name: 'Use environment' }).click()
-      await uiExpect(readiness.getByRole('status')).toHaveText('Ready to author in Finance Demo. Its Copilot Credit capacity has not been read.')
+      await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo. Its Copilot Credit capacity has not been read.')
       held.splice(0).forEach(release => release())
-      await uiExpect(readiness.getByRole('status')).toHaveText('Ready to author in Finance Demo.')
+      await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo.')
       capacityMode = 'known'
 
       // No tools online: the list says what is wrong and what to do.
