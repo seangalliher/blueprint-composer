@@ -227,59 +227,6 @@
 .lane-index span {
   font-size: 10px;
 }
-.pf .process-diagram dialog.visual-editor {
-  width: 97vw;
-  height: 96dvh;
-  overflow: auto;
-}
-.draft-space {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(255px, 24%);
-  gap: 16px;
-  margin-top: 16px;
-}
-.visual-editor .lane-scroll {
-  max-height: calc(96dvh - 232px);
-}
-.visual-editor .lane-card {
-  cursor: grab;
-}
-.visual-editor .lane-card:active {
-  cursor: grabbing;
-}
-.draft-space fieldset {
-  min-width: 0;
-  max-height: calc(96dvh - 110px);
-  padding: 14px;
-  margin: 0;
-  border: 1px solid var(--pbc-border);
-  border-radius: 12px;
-  overflow: auto;
-  align-content: start;
-}
-.draft-space :is(input, textarea, select) {
-  width: 100%;
-  min-width: 0;
-  font-size: 14px;
-}
-.draft-space label {
-  min-width: 0;
-}
-.draft-space .lane-board {
-  align-self: start;
-}
-@media (max-width: 800px) {
-  .draft-space {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .visual-editor .lane-scroll {
-    max-height: 38vh;
-  }
-  .draft-space fieldset {
-    max-height: none;
-  }
-}
-
 .pf .lane-board button.lane-card[data-kind='decision'] .lane-kind > svg:first-child {
   color: var(--pbc-mark);
   stroke-width: 3;
@@ -314,7 +261,7 @@
 .pf .process-diagram dialog > .pf-between {
   margin-bottom: 10px;
 }
-.pf .process-diagram dialog:not(.visual-editor) .lane-scroll {
+.pf .process-diagram dialog:not(.embedded-studio) .lane-scroll {
   max-height: max(320px, calc(94dvh - 230px));
 }
 .pf .lane-board button.lane-card strong {
@@ -381,12 +328,10 @@
 .pf .lane-tools button:not(.modal *) {
   font-size: 13px;
 }
-.pf .process-diagram dialog:not(.visual-editor) .lane-scroll {
+.pf .process-diagram dialog:not(.embedded-studio) .lane-scroll {
   max-height: max(536px, calc(94dvh - 184px));
 }
-.visual-editor .lane-scroll {
-  max-height: max(536px, calc(96dvh - 214px));
-}
+
 .lane-index span {
   font-size: 12px;
 }

@@ -1,0 +1,375 @@
+.pf .process-diagram dialog.embedded-studio {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.pf.drawing-room > .process-diagram.studio,
+.pf .embedded-studio > .studio {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100dvh;
+  padding: 0;
+  margin: 0;
+  border: none;
+  overflow: hidden;
+}
+.pf .studio .sheet-head {
+  padding: 8px 14px;
+  gap: 8px;
+  max-height: 36dvh;
+  overflow: auto;
+}
+.studio .sheet-head :disabled {
+  opacity: 0.58;
+}
+.studio-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--pbc-drawing);
+}
+.studio-stage > .lane-board,
+.studio .studio-stage > .blueprint-canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+.studio[data-flow='true'] .studio-stage > .lane-board,
+.studio[data-flow='false'] .studio-stage > .blueprint-canvas {
+  visibility: hidden;
+  pointer-events: none;
+}
+.studio-stage > .lane-board {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+}
+.studio-stage :is(.lane-tools, .lane-scroll) {
+  grid-column: 1/-1;
+}
+.studio-stage .lane-tools {
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--pbc-line);
+}
+.studio-stage .lane-caption {
+  grid-row: 3;
+  align-self: stretch;
+  padding: 7px 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--pbc-rail);
+}
+.studio-stage .lane-index {
+  padding: 0 12px;
+  gap: 12px;
+}
+.studio-stage .lane-scroll,
+.pf .embedded-studio .studio-stage .lane-scroll {
+  display: flex;
+  flex-direction: column;
+  max-height: none;
+}
+.studio-stage .lane-paper {
+  flex: none;
+  margin-block: auto;
+  background: none;
+}
+.studio-stage .lane-scroll,
+.studio-stage .flow-wrap {
+  background-color: var(--pbc-drawing);
+  background-image:
+    linear-gradient(var(--pbc-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pbc-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.studio-stage .lane-board[data-edit='true'] .lane-card {
+  cursor: grab;
+}
+.studio-stage .lane-board[data-edit='true'] .lane-card:active {
+  cursor: grabbing;
+}
+.studio .studio-stage .canvas-heading {
+  background: var(--pbc-rail);
+  padding: 5px 14px;
+  min-height: 42px;
+}
+.studio .canvas-heading .segmented-control {
+  background: transparent;
+  border: none;
+}
+.studio .canvas-heading .segmented-control button {
+  color: var(--pbc-rail-ink);
+}
+.studio .canvas-heading .segmented-control button:is(:hover, [aria-pressed='true']) {
+  color: var(--pbc-mint);
+  background: var(--pbc-rail-active);
+}
+.studio-stage .flow-wrap {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+}
+.studio-stage .canvas-footer {
+  display: none;
+}
+.studio-stage .flow-wrap .react-flow {
+  background: transparent;
+}
+.studio-stage .process-node {
+  background: var(--pbc-paper);
+  border-color: var(--pbc-wire);
+  color: var(--pbc-rail-ink);
+}
+.studio-stage .process-node:is(.kind-approval, .kind-decision) {
+  border-color: var(--pbc-mark);
+}
+.studio-stage .process-node.kind-agent {
+  border-color: var(--pbc-mint);
+}
+.studio-stage .process-node.is-selected {
+  background: var(--pbc-rail-active);
+  border-color: var(--pbc-mint);
+  box-shadow:
+    0 0 0 3px var(--pbc-drawing),
+    0 0 0 5px var(--pbc-mint);
+  animation: none;
+}
+.studio-stage
+  .process-node
+  :is(.node-label, .node-model, .stage-gate, .node-footer, .node-eyebrow, .node-eyebrow span) {
+  color: var(--pbc-rail-ink);
+}
+.studio-stage .process-node .stage-expand {
+  color: var(--pbc-mint);
+  background: transparent;
+}
+.studio-stage .react-flow__edge path.react-flow__edge-path {
+  stroke: var(--pbc-wire);
+}
+.studio-stage .react-flow__arrowhead polyline {
+  stroke: var(--pbc-wire);
+  fill: var(--pbc-wire);
+}
+.studio-bottom {
+  max-height: 45dvh;
+  overflow: auto;
+  border-top: 1px solid var(--pbc-border);
+}
+.studio-bottom [role='alert'] {
+  color: var(--pbc-danger);
+  padding: 8px 16px;
+}
+.pf .studio-bottom .studio-dock,
+.studio-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 18px;
+  margin: 0;
+  padding: 10px 18px;
+  border: 0;
+  min-width: 0;
+}
+.studio-info {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto auto;
+  font-size: 14px;
+}
+.studio-info :is(strong, small) {
+  display: block;
+}
+.studio-info small,
+.pf .studio-dock label {
+  color: var(--pbc-link);
+  font-weight: 600;
+  font-size: 13px;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.studio-info > * {
+  overflow-wrap: anywhere;
+}
+.studio-info button {
+  max-width: 200px;
+  overflow-wrap: anywhere;
+}
+.pf .studio-dock :is(textarea, input, select) {
+  font:
+    400 15px/1.3 'Segoe UI',
+    sans-serif;
+  color: var(--pbc-text);
+  padding: 7px 10px;
+  min-width: 0;
+  width: 100%;
+}
+.pf .studio-dock > label > textarea,
+.pf .studio-dock > label > input {
+  height: 46px;
+  padding-block: 3px;
+}
+.studio-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pf .studio-actions button:not(.modal *) {
+  padding: 8px 11px;
+  font-size: 14px;
+}
+.studio-bottom :is(.studio-more, form.pf-form) {
+  display: grid;
+  grid-column: 1/-1;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  padding: 0;
+  align-items: start;
+}
+.studio-bottom .studio-cancel {
+  grid-column: 1/-1;
+  justify-self: end;
+}
+.studio-bottom .studio-more small {
+  grid-column: 1/-1;
+}
+.pf .studio-stage .lane-card:focus-visible {
+  outline: 3px solid var(--pbc-mark);
+}
+@media (max-width: 960px) {
+  .pf .studio .sheet-head {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .pf .studio .sheet-head button svg:only-child {
+    display: block;
+  }
+  .pf .studio .sheet-head button:not(.modal *) {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+  .pf .studio-bottom .studio-dock,
+  .studio-info {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .studio-actions {
+    grid-column: 1/-1;
+  }
+  .studio-info > button {
+    justify-self: end;
+  }
+  .studio-stage .lane-index span,
+  .studio-stage .lane-layers button span {
+    display: none;
+  }
+  .studio-stage .lane-tools {
+    padding: 3px;
+    flex-wrap: nowrap;
+    overflow: auto;
+  }
+  .studio-stage .lane-tools > div {
+    flex-wrap: nowrap;
+  }
+  .studio-stage .lane-tools > .lane-layers {
+    width: auto;
+  }
+  .studio .sheet-head .pf-actions {
+    flex-wrap: wrap;
+  }
+}
+@media (forced-colors: active) {
+  .studio-stage .lane-card[aria-pressed='true'],
+  .studio-stage .process-node.is-selected,
+  .studio [aria-pressed='true'] {
+    outline: 3px solid Highlight;
+  }
+  .studio-stage .lane-lines path,
+  .studio-stage .react-flow__edge path.react-flow__edge-path {
+    stroke: CanvasText;
+  }
+  .studio-stage .lane-lines marker path {
+    fill: CanvasText;
+  }
+  .studio-stage .lane-card[data-dim='true'] {
+    opacity: 1;
+    border-style: dashed;
+  }
+}
+.studio .studio-rename {
+  position: absolute;
+  z-index: 15;
+  min-height: 76px;
+  max-height: 40dvh;
+  border: 2px solid var(--pbc-mint);
+  border-radius: 9px;
+  background: var(--pbc-rail-active);
+  color: var(--pbc-rail-ink);
+  padding: 10px 12px;
+  box-shadow: var(--pbc-shadow);
+  font:
+    600 16px/1.4 'Segoe UI',
+    sans-serif;
+}
+.studio-stage .canvas-count {
+  color: var(--pbc-rail-ink);
+}
+.studio-stage .stage-route {
+  color: var(--pbc-rail-ink);
+  background: var(--pbc-drawing);
+}
+.studio-stage .lane-card strong {
+  overflow-wrap: anywhere;
+}
+.studio[data-editing='false'] .studio-bottom:has(.studio-info) {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  background: var(--pbc-surface);
+  box-shadow: var(--pbc-shadow);
+}
+.studio-stage .lane-board[data-edit='false'] .lane-scroll {
+  padding-bottom: 34px;
+}
+@media (max-height: 540px) {
+  .studio-stage .lane-index,
+  .studio-stage .lane-caption {
+    display: none;
+  }
+  .studio-stage .lane-board[data-edit='false'] .lane-scroll {
+    padding-bottom: 0;
+  }
+  .studio-stage .lane-tools {
+    max-height: 43px;
+  }
+  .pf .studio-bottom .studio-dock {
+    padding: 3px 8px;
+  }
+  .pf .studio-actions button:not(.modal *) {
+    font-size: 12px;
+    min-height: 28px;
+    padding: 4px 9px;
+  }
+  .pf .studio-dock > label > textarea,
+  .pf .studio-dock > label > input {
+    height: 32px;
+  }
+  .studio .sheet-title strong,
+  .pf .studio .sheet-title select {
+    font-size: 15px;
+  }
+  .studio-bottom {
+    max-height: 37dvh;
+  }
+}

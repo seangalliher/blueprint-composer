@@ -186,7 +186,7 @@ future live phases.
 | AD-0018 | In progress | Draft skill and Agent Skills check; record and review pending (#7)    |
 | AD-0028 | In progress | Company adoption and comparison |
 | AD-0029 | In progress | Invoice collection and app preview |
-| AD-0031 | Proposed | Design studies only, tracked in [#1](https://github.com/seangalliher/blueprint-composer/issues/1) |
+| AD-0031 | Proposed | Editing workspace implemented in #13. Remaining proposals tracked in [#1](https://github.com/seangalliher/blueprint-composer/issues/1) |
 | AD-0030 | In progress | Diagram edits and participation layers |
 | AD-0027 | In progress | Execution plans and personal copies |
 | AD-0026 | In progress | Catalog workflows |

@@ -24,7 +24,9 @@ export const cardWidth = 168
 export const cardHeight = 52
 
 // Order by dependency, using document order for siblings and loop entries.
-export function laneLayout(b: Blueprint, available = 850) {
+export function laneLayout(b: Blueprint, available = 850, extraHeight = 0) {
+  const laneHeight = 76 + extraHeight
+  const cardHeight = 52 + extraHeight
   const pending = new Set(b.nodes)
   const ordered: ProcessNode[] = []
   const incoming = new Map(b.nodes.map((n) => [n.id, 0]))

@@ -44,13 +44,14 @@ function StageRoute({ id, data, markerEnd, style, label }: EdgeProps<OverviewEdg
 
 const edgeTypes = { overview: StageRoute }
 
-function FlowTool({ blueprint, selectedId, onSelect, embedded }: { embedded?:boolean; blueprint: Blueprint; selectedId: string; onSelect: (id: string) => void }) {
+function FlowTool({ blueprint, selectedId, onSelect, embedded, studio }: { embedded?:boolean; studio?:boolean; blueprint: Blueprint; selectedId: string; onSelect: (id: string) => void }) {
   const [direction, setDirection] = useState<'LR' | 'TB'>('LR')
   const [display, setDisplay] = useState<'overview' | 'graph' | 'list'>('overview')
   const [zoom, setZoom] = useState(100)
   const flow = useReactFlow<StepNode>()
   const initialized = flow.viewportInitialized
   const flowElement = useRef<HTMLDivElement>(null)
+  const lastFrame = useRef('')
   const overview = display === 'overview'
   const graph = useMemo(() => arrangeBlueprintGraph(blueprint, overview ? 'LR' : direction, overview), [blueprint, direction, overview])
   const selectNode = (node: StepNode) => onSelect(node.data.members?.find(member => member.id === selectedId)?.id ?? node.id)
@@ -69,7 +70,7 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded }: { embedded?:boo
   }
 
   useEffect(() => {
-    if (display === 'list' || !initialized) return
+    if (display === 'list' || !initialized) {lastFrame.current='';return}
     const element = flowElement.current
     if (!element) return
     let frame = 0
@@ -78,6 +79,9 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded }: { embedded?:boo
       frame = requestAnimationFrame(() => {
         const step = graph.nodes.find(node => node.id === focusId) ?? graph.nodes[0]
         if (!step || !element.clientWidth || !element.clientHeight) return
+        const frameId = [display,direction,element.clientWidth,graph.nodes.map(n=>n.id).join(',')].join('|')
+        if(studio && lastFrame.current===frameId)return
+        lastFrame.current=frameId
         if (overview) {
           const viewport = getViewportForBounds(getOverviewBounds(graph.nodes, graph.edges), element.clientWidth, Math.max(1, element.clientHeight - 60), 0.1, 1.15, FRAME_PADDING_TIGHT)
           void flow.setViewport(element.clientWidth < 600 ? { x: 16 - step.position.x * 0.9, y: 24 - step.position.y * 0.9, zoom: 0.9 } : viewport, { duration: 0 })
@@ -94,7 +98,7 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded }: { embedded?:boo
     observer.observe(element)
     reframe()
     return () => { cancelAnimationFrame(frame); observer.disconnect() }
-  }, [graph, direction, display, initialized, flow, focusId, overview])
+  }, [graph, direction, display, initialized, flow, focusId, overview, studio])
 
   return (
     <section className="blueprint-canvas" aria-label="Process blueprint" data-viewport-ready={initialized}>
@@ -122,7 +126,7 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded }: { embedded?:boo
             minZoom={0.1} maxZoom={1.75}
             forceColorMode="light" elevateEdgesOnSelect={false} selectionOnDrag={false} zoomOnDoubleClick={false} zoomOnScroll={!embedded} zoomOnPinch preventScrolling={!embedded}
             aria-label="Directed process graph. Use the accessible step list for sequential keyboard navigation.">
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--pbc-border)" bgColor="var(--pbc-surface)" />
+            {!studio&&<Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--pbc-border)" bgColor="var(--pbc-surface)" />}
             {!overview && <MiniMap className="process-minimap" pannable zoomable ariaLabel="Full process overview"
               nodeColor={node => node.selected ? 'var(--pbc-accent)' : 'var(--pbc-border-strong)'}
               nodeStrokeColor="var(--pbc-border)" maskColor="var(--pbc-overlay)"
@@ -164,6 +168,6 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded }: { embedded?:boo
   )
 }
 
-export function BlueprintCanvas(props: { embedded?:boolean; blueprint: Blueprint; selectedId: string; onSelect: (id: string) => void }) {
+export function BlueprintCanvas(props: { embedded?:boolean; studio?:boolean; blueprint: Blueprint; selectedId: string; onSelect: (id: string) => void }) {
   return <ReactFlowProvider><FlowTool {...props} /></ReactFlowProvider>
 }

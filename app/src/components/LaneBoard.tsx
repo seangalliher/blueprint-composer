@@ -37,10 +37,12 @@ export function LaneBoard({
   selected,
   select,
   move,
+  studio = false,
 }: Context & {
   blueprint: Blueprint
   selected: string
   select: (id: string) => void
+  studio?: boolean
   move?: (id: string, lane: string) => void
 }) {
   const uid = useId().replaceAll(':', '')
@@ -50,10 +52,14 @@ export function LaneBoard({
   const [available, resize] = useState(850)
   const [drop, highlight] = useState(-1)
   const drag = useRef<{ id: string; y: number } | null>(null)
-  const graph = useMemo(() => laneLayout(b, available), [b, available])
+  const [height, setHeight] = useState(0)
+  const rows = new Set(b.nodes.map((n) => n.lane)).size
+  const extra = studio ? Math.min(68, Math.max(0, Math.floor((height - 228) / rows) - laneHeight)) : 0
+  const graph = useMemo(() => laneLayout(b, available, extra), [b, available, extra])
   const plan = useMemo(() => participation(b, collection, cadence), [b, collection, cadence])
   const matches = (l: Layer) => graph.ordered.filter((n) => plan.get(n.id)?.tags.includes(l))
-  const ratio = zoom ?? Math.min(1, Math.max(0.92, (available - 2) / graph.width))
+  const ratio =
+    zoom ?? Math.min(1, Math.max(studio && available >= 1050 ? 0.82 : 0.96, (available - 2) / graph.width))
   const reveal = (id: string) => {
     const node = graph.positions.get(id)
     const el = pane.current
@@ -65,7 +71,10 @@ export function LaneBoard({
   }
   useEffect(() => {
     const el = pane.current!
-    const observer = new ResizeObserver(() => resize(el.clientWidth))
+    const observer = new ResizeObserver(() => {
+      resize(el.clientWidth)
+      setHeight(el.closest('.studio')?.clientHeight ?? 0)
+    })
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
@@ -85,15 +94,15 @@ export function LaneBoard({
     if (
       (x - graph.taskWidth / 2) * ratio < el.scrollLeft + laneLabel * ratio ||
       (x + graph.taskWidth / 2) * ratio > el.scrollLeft + el.clientWidth ||
-      (y - 38) * ratio < el.scrollTop ||
-      (y + 38) * ratio > el.scrollTop + el.clientHeight
+      (y - (laneHeight + extra) / 2) * ratio < el.scrollTop ||
+      (y + (laneHeight + extra) / 2) * ratio > el.scrollTop + el.clientHeight
     ) {
       el.scrollTo({
         left: x * ratio - (el.clientWidth + laneLabel * ratio) / 2,
         top: y * ratio - el.clientHeight / 2,
       })
     }
-  }, [selected, ratio, position, graph.taskWidth])
+  }, [selected, ratio, position, graph.taskWidth, extra])
   const description =
     layer === 'Apps'
       ? app
@@ -113,7 +122,7 @@ export function LaneBoard({
                 ? ' · ' + (workflows.length - current.length) + ' on earlier revisions'
                 : '')
             : move
-              ? 'Drag a step to change its role, or edit the selected step.'
+              ? 'Drag to reassign · Double-click or F2 to rename'
               : 'Suggested · ' + summary + ' · ' + (b.nodes.find((n) => n.id === selected)?.label ?? '')
   return (
     <div className="lane-board" data-edit={!!move}>
@@ -187,7 +196,12 @@ export function LaneBoard({
           className="lane-paper"
         >
           {graph.roles.map((role, i) => (
-            <div key={role} className="lane-band" data-drop={drop === i} style={{ height: laneHeight }}>
+            <div
+              key={role}
+              className="lane-band"
+              data-drop={drop === i}
+              style={{ height: laneHeight + extra }}
+            >
               <div style={{ width: laneLabel }} title={role}>
                 <strong>{role}</strong>
               </div>
@@ -250,7 +264,7 @@ export function LaneBoard({
                   left: p.x,
                   top: p.y,
                   width: graph.taskWidth,
-                  height: cardHeight,
+                  height: cardHeight + extra,
                   touchAction: move ? 'none' : undefined,
                 }}
                 onPointerDown={(e) => {
@@ -265,7 +279,8 @@ export function LaneBoard({
                   const y = e.clientY - el.getBoundingClientRect().top
                   if (y < 28) el.scrollTop -= 12
                   if (y > el.clientHeight - 28) el.scrollTop += 12
-                  highlight(Math.floor((y + el.scrollTop) / (ratio * laneHeight)))
+                  const top = el.querySelector('.lane-paper')!.getBoundingClientRect().top
+                  highlight(Math.floor((e.clientY - top) / (ratio * (laneHeight + extra))))
                 }}
                 onLostPointerCapture={() => {
                   drag.current = null
@@ -278,6 +293,9 @@ export function LaneBoard({
                   }
                   drag.current = null
                   highlight(-1)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'F2') select(n.id)
                 }}
                 onClick={() => select(n.id)}
               >
@@ -298,7 +316,15 @@ export function LaneBoard({
                     })}
                   </span>
                 </span>
-                <strong>{n.label}</strong>
+                <strong
+                  style={
+                    studio
+                      ? { WebkitLineClamp: Math.max(3, Math.floor((cardHeight + extra - 5) / 17)) }
+                      : undefined
+                  }
+                >
+                  {n.label}
+                </strong>
               </button>
             )
           })}

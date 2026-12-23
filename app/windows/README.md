@@ -40,7 +40,14 @@ Select People, Agents, Apps or Workflows to highlight proposed participants.
 Counts show matching steps. App designs appear at their mapped approval.
 Workflow links are versioned separately. Nothing in the diagram runs a workflow.
 
-Choose Edit diagram on a saved process. Drag tasks to another row or type a
+Choose **Edit diagram** on a saved process. Switch between Swimlanes and Flow
+without leaving the draft. Each view remembers its zoom. Double-click a step
+in Swimlanes or select it and press F2 to rename it. Enter applies the name
+and Escape cancels. Select a step to see its full name. Close the inspector
+to reclaim the canvas. After a refresh in the same tab, reopen the same
+revision and choose Restore to recover unsaved edits. Save before quitting.
+
+Drag tasks to another row or type a
 responsible role. Inspect a branch, edit its label, or insert a rule, read or
 agent step using a source that supports it. Save revision creates a local draft
 for all processes sharing that blueprint. For company-specific changes, adopt

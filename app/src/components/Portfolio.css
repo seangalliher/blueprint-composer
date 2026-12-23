@@ -217,20 +217,6 @@
 .pf .sheet-head button:not(.modal *) {font-size:14px;padding:7px 11px;min-height:36px;gap:6px}
 .sheet-head .pf-actions {gap:3px}
 .pf .sheet-head button[aria-pressed=true]:not(.modal *) {background:var(--pbc-accent-soft);color:var(--pbc-link)}
-.drawing-room .process-diagram>.lane-board {
-  display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;
-  border-radius:0;border:0;margin:0;min-height:0;
-}
-.drawing-room .process-diagram>.lane-board>.lane-scroll {display:flex;flex-direction:column;max-height:none}
-.drawing-room .process-diagram>.lane-board>.lane-scroll>.lane-paper {margin-block:auto;flex:none}
-.drawing-room .process-diagram>.lane-board>.lane-caption {order:1}
-.drawing-room .process-diagram>.lane-board>:is(.lane-tools,.lane-index) {padding:5px 16px}
-.drawing-room .process-diagram>.blueprint-canvas {height:100%;min-height:0}
-.drawing-room .process-diagram>.diagram-detail {
- position:absolute;bottom:16px;right:16px;width:min(410px,calc(100% - 32px));max-height:45%;
- overflow:auto;background:var(--pbc-surface);box-shadow:0 6px 32px var(--pbc-overlay);z-index:10;
-}
-.drawing-room .diagram-detail>button {float:right}
 @media(max-width:850px){
  .sheet-head{padding:6px;gap:5px}
  .sheet-title{flex-basis:calc(100% - 125px)}

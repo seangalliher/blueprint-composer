@@ -6,10 +6,10 @@ status: Proposed
 # AD-0031 · Blueprint Composer design studio
 
 - Human decision owner: Project maintainer
-- Delivery status: Proposed, interactive design studies only
+- Delivery status: In progress. Alpha 12 implements the unified editing workspace (#13).
 - Dependencies: AD-0007, AD-0028, AD-0029, AD-0030
 
-The interactive studies use synthetic data. They do not change the installed app.
+The wider comparison, economics and operations proposals remain design studies.
 Track work in [roadmap #1](https://github.com/seangalliher/blueprint-composer/issues/1).
 
 ## Context

@@ -228,7 +228,7 @@ export function Portfolio() {
       !recovery?.pending && !localStorage.getItem('composer.activeCheck')) {
     return <main className="pf drawing-room">
       <ProcessDiagram key={subject.id} blueprint={sheet} {...visualProps(subject,sheet)}
-        workspace={{
+        workspace={{processId:subject.id,
           back:()=>{preview(subject.id);go(mapHome?{...view,drawing:false}:{page:'Portfolio',company:view.company})},
           details:()=>mapHome?open(subject):go({...view,drawing:false}),
           title:<div className="sheet-title">
@@ -262,8 +262,8 @@ export function Portfolio() {
         <div><small>{current.businessArea} / {current.ownerRole}</small><h3>{current.name}</h3></div>
         <button className="pf-primary" onClick={()=>open(current)}>Open process <ArrowRight/></button>
       </div>
-      {design && mapHome && design.nodes.length>0 && <button className="pf-primary" onClick={()=>go({...view,drawing:true})}><Network/>Open blueprint</button>}
-      {design && <ProcessDiagram key={current.id} blueprint={design} {...visualProps(current,design)}/>}
+      {design && !sample && design.nodes.length>0 && !recovery?.pending && !error && !localStorage.getItem('composer.activeCheck') && <button className="pf-primary" onClick={()=>mapHome?go({...view,drawing:true}):open(current,'Blueprint')}><Network/>Open blueprint</button>}
+      {design && <ProcessDiagram key={current.id} blueprint={design} {...visualProps(current,design)} save={sample?visualProps(current,design).save:undefined}/>}
       <div className="pf-tools">
         <button onClick={()=>open(current,'Workflows')}><Workflow/>{qty(current.workflows.length,'workflow')}</button>
         <button onClick={()=>open(current,'Agents')}><Bot/>{qty(agents(current).length,'agent step')}</button>
