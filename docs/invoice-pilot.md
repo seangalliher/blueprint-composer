@@ -19,6 +19,17 @@ continues routine review. Select 1% to route the same line to the buyer.
 Both policies flag a total price difference above $100. An exact match to
 a limit does not exceed it.
 
+Edit the synthetic USD prices and whole-unit quantities to compare both
+routes. Try $101 per unit for 101 units ordered, received and billed. Both
+rules send the $101 total difference to the buyer. Lower all three counts
+to 100 and both continue routine review. A prior posting takes precedence
+over quantity and price checks. A short receipt takes precedence over price.
+
+Expand **Use this example in Studio** to select the Case details JSON for
+a separately authorized supplied-data test. The preview does not read ERP
+records or start a run. It saves the selected policy only. Leave the price
+and quantity fields free of real business data.
+
 **Save 1% process** creates a separate blueprint and process for the
 supplied-data workflow. Reopening it preserves the stricter rule. Saving
 the same preset again reuses the unchanged process. Any edits to the

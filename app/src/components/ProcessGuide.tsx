@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, FileText, Upload, ShieldCheck, Workflow, UserRound, Sparkles, LoaderCircle } from 'lucide-react'
-import { invoicePricePolicy } from '../domain/invoice-price'
+import { InvoiceRehearsal } from './InvoiceRehearsal'
 import { parseRequirementDocument } from '../domain/blueprint'
 import {ProcedureReview} from './ProcedureReview'
 import {initialPassages,reconcileProcedure,type Passage} from '../domain/procedure-review'
@@ -73,7 +73,6 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
   const [confirmed,confirmReview]=useState(false)
   const [doc, setDoc] = useState({ title: '', source: '', pilot: false, enabled: false, steps: [] as string[] })
   const [strictPrice, setStrictPrice] = useState(false)
-  const pricePolicy = invoicePricePolicy(strictPrice)
   const [signInKey, identify] = useState('')
   const [account, setAccount] = useState('')
   const [options, list] = useState<Sandbox[]>([])
@@ -163,18 +162,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
             [UserRound, 'AP reviewer', 'Decide whether to add an internal note.'],
           ].map(([Icon, title, text]) => <div key={String(title)}><Icon size={21}/><strong>{String(title)}</strong>{String(text)}</div>)}</div>
           <p>AP still owns matching, posting and payment.</p>
-          <details><summary>Compare price rules for step 4</summary>
-            <p>One unit costs $100 on the order and $101.50 on the invoice. Quantities match and no prior posting was found.</p>
-            <label>Review price differences above
-              <select disabled={!!busy} value={strictPrice ? '1' : '2'} onChange={event => setStrictPrice(event.target.value === '1')}>
-                <option value="2">2% or $100 · Standard</option>
-                <option value="1">1% or $100 · Stricter</option>
-              </select>
-            </label>
-            <p role="status">{pricePolicy.needsBuyer(10000, 10150, 1)
-              ? `The buyer checks the price because 1.5% exceeds ${pricePolicy.percent}%.`
-              : `AP continues routine review because 1.5% is within ${pricePolicy.percent}%.`}</p>
-          </details>
+          <InvoiceRehearsal strict={strictPrice} select={setStrictPrice} busy={!!busy}/>
           {strictPrice && <p>Save a separate 1% process for supplied invoice data. The standard process and Finance sandbox check stay unchanged.</p>}</>
           : <p>Review the extracted steps. You can refine roles and decisions in Processes. Only the reviewed invoice example supports sandbox testing.</p>}
         {!doc.pilot&&!!doc.steps.length&&<button type="button" className="button button-secondary" onClick={()=>{correct(!editing);confirmReview(false);warn('')}}>{editing?'Use original extraction':'Correct steps and roles'}</button>}
