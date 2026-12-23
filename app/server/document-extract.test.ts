@@ -1539,6 +1539,38 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect(stepNodes(columnBlueprint).map(step => step.label)).toEqual(['Confirm the revised payment instructions with the supplier'])
   })
 
+  it.each([
+    [12, 24, 14, 'only after the controller approves.'],
+    [10, 18, 12, 'unless the order was cancelled.'],
+    [12, 24, 0, 'and record the decision.'],
+  ] as const)('keeps conditions on short, widely spaced PDF lists (%s, %s, %s)', async (size, pitch, indent, condition) => {
+    const first = '1. Release payment for the supplier invoice in the approved batch'
+    const lines = [
+      'BT /F1 ' + size + ' Tf 72 720 Td (' + first + ') Tj ET',
+      'BT /F1 ' + size + ' Tf ' + (72 + indent) + ' ' + (720 - pitch) + ' Td (' + condition + ') Tj ET',
+    ]
+    if (!indent) lines.push('BT /F1 12 Tf 72 672 Td (2. Save the decision.) Tj ET')
+    const { text } = await extractDocumentText('short.pdf', buildPdfWithContent(lines.join('\n')))
+    const map = parseRequirementDocument('Short', text)
+    expect(stepNodes(map)[0].label).toBe(first.slice(3) + ' ' + condition)
+    expect(map.sources.some(s => s.text === first + '\n' + condition)).toBe(true)
+  })
+
+  it.each([
+    ['F1', 86, 696, 'Review controls'],
+    ['F1', 86, 680, 'only after an unusually wide gap.'],
+    ['F1', 72, 696, 'unrelated paragraph.'],
+    ['F1', 280, 696, 'only in another column.'],
+    ['F2', 86, 696, 'only in another font.'],
+  ] as const)('preserves a separate short PDF paragraph for %s %s %s %s', async (font, x, y, next) => {
+    const stream = [
+      'BT /F1 12 Tf 72 720 Td (1. Release payment for the supplier invoice in the approved batch) Tj ET',
+      'BT /' + font + ' 12 Tf ' + x + ' ' + y + ' Td (' + next + ') Tj ET',
+    ].join('\n')
+    const { text } = await extractDocumentText('short.pdf', buildPdfWithContent(stream))
+    expect(text).toContain('batch\n\n' + next)
+  })
+
   it('lets a reviewer separate a same-font PDF heading without dropping the evidence', async () => {
     const action = 'Verify the price and quantity against the original purchase order'
     const buffer = buildSyntheticPdf(['1. ' + action + '\ncontrols\n2. Confirm receipt.'])

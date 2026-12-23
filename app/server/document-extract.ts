@@ -1729,6 +1729,26 @@ function endsPdfListItem(item: string, next: string, before: PdfLayout, after: P
     /^\s*\d+(?:\.\d+)+\s+\p{Lu}/u.test(next)
 }
 
+// Short lists may have fewer than three line pairs to measure pitch. Only
+// relax the gap for a lowercase continuation with a hanging indent or a
+// matching gap back to the next list marker. Other layout checks still apply.
+function shortListPitch(lines: readonly PdfLine[], layouts: readonly (PdfLayout | undefined)[], index: number) {
+  const previous = layouts[index - 1]
+  const current = layouts[index]
+  const marker = /^\s*(?:\d+[.)]|[-•])\s+/u
+  if (!previous || !current || !marker.test(lines[index - 1].text) || !/^\s*\p{Ll}/u.test(lines[index].text)) return
+  const gap = ordinaryRatio(previous, current)
+  if (!gap || gap <= PDF_PARAGRAPH_GAP || gap > 2.1 || previous.font !== current.font) return
+  const indent = (current.left - previous.left) / previous.size
+  if (indent >= 0.75 && indent <= 2.5) return gap
+  const next = layouts[index + 1]
+  if (!next || Math.abs(indent) > 0.2 || !marker.test(lines[index + 1].text) ||
+    next.font !== previous.font || Math.abs(next.left - previous.left) > previous.size * 0.2) return
+  const secondGap = ordinaryRatio(current, next)
+  if (secondGap && Math.abs(gap - secondGap) <= 0.1 &&
+    (current.baseline - previous.baseline) * (next.baseline - current.baseline) > 0) return gap
+}
+
 /** The text of a page: a line break between lines, and a blank line where the layout shows that a new paragraph starts. */
 function joinPdfLines(lines: readonly PdfLine[]): string {
   const layouts = lines.map(line => (line.spans.length > 0 ? layoutOf(line.spans) : undefined))
@@ -1738,7 +1758,7 @@ function joinPdfLines(lines: readonly PdfLine[]): string {
     const before = layouts[index - 1]
     const after = layouts[index]
     if (index > 0) {
-      const boundary = before && after && (startsPdfParagraph(before, after, pitchAt(index))
+      const boundary = before && after && (startsPdfParagraph(before, after, pitchAt(index) ?? shortListPitch(lines, layouts, index))
         || endsPdfListItem(lines[index - 1].text, line.text, before, after))
       text += boundary ? '\n\n' : '\n'
     }

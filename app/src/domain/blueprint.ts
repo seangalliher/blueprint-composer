@@ -485,6 +485,19 @@ function anchorAfter(lines: readonly string[], line: number): number | undefined
   return next < lines.length && WORD_ANCHOR.test(lines[next]) ? next : undefined
 }
 
+// Four spaces can belong to a Markdown list item. Require a real parent
+// and a delimiter row. Four additional spaces relative to the item are code.
+function nestedTableIndent(lines: readonly string[], marks: LineMarks, index: number): number | undefined {
+  const indent = /^ {4,16}(?=\S)/.exec(lines[index])?.[0].length
+  if (!indent) return
+  let parent = index - 1
+  if (parent >= 0 && !lines[parent].trim()) parent--
+  if (parent < 0 || marks.raw[parent] || marks.fenced[parent] || isRuleLine(lines[parent])) return
+  const content = /^ {0,3}(?:\d{1,9}[.)]|[-*+]) {1,4}(?=\S)/.exec(lines[parent])?.[0].length
+  if (!content || indent < content || indent >= content + 4) return
+  return indent
+}
+
 /**
  * Reads a step table that starts at `index`, or returns nothing. In Markdown a table is a run of lines: the header, an optional
  * delimiter row such as | --- | :-: |, and the rows, and it ends at the first line that does not start with a step number. In
@@ -492,9 +505,9 @@ function anchorAfter(lines: readonly string[], line: number): number | undefined
  * segment that is not a numbered row, and nothing after the last row can become part of it. Extracted Word text has no
  * delimiter row.
  */
-function readStepTable(lines: readonly string[], index: number): ReadTable | undefined {
+function readStepTable(lines: readonly string[], index: number, indent?: number): ReadTable | undefined {
   const rows: TableRow[] = []
-  if (WORD_ANCHOR.test(lines[index])) {
+  if (indent === undefined && WORD_ANCHOR.test(lines[index])) {
     const group = WORD_ANCHOR.exec(lines[index])!
     const offset = Number(group[2] ?? 0)
     function cellsAt(line: number) {
@@ -571,11 +584,14 @@ function readStepTable(lines: readonly string[], index: number): ReadTable | und
   let last = index
   let row = index + 1
   const delimiter = row < lines.length ? splitTableRow(lines[row], true) : undefined
+  const aligned = (line: string) => indent === undefined || /^ *(?=\S)/.exec(line)?.[0].length === indent
   if (delimiter?.length && delimiter.every((cell) => SEPARATOR_CELL.test(cell))) {
+    if (indent !== undefined && (!aligned(lines[row]) || delimiter.length !== table.width)) return
     last = row
     row += 1
-  }
+  } else if (indent !== undefined) return
   for (; row < lines.length; row += 1) {
+    if (!aligned(lines[row])) break
     const cells = splitTableRow(lines[row], true)
     if (!cells || !STEP_NUMBER.test(cells[0])) break
     last = row
@@ -684,8 +700,9 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
       consumed = end
       continue
     }
-    // Keep nested list handling separate from indented table recognition.
-    const read = marks.raw[index] || INDENTED_CODE.test(line) ? undefined : readStepTable(lines, index)
+    const indented = INDENTED_CODE.test(line)
+    const indent = indented ? nestedTableIndent(lines, marks, index) : undefined
+    const read = marks.raw[index] || (indented && indent === undefined) ? undefined : readStepTable(lines, index, indent)
     if (read) {
       for (const row of read.rows) {
         // More cells than the header has columns, even empty ones, means a pipe inside a cell may have shifted the row, so no

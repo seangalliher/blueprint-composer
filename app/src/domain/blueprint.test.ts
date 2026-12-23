@@ -598,6 +598,29 @@ describe('deterministic requirement parser', () => {
     expect(blueprint.nodes.filter(node => node.id.startsWith('step-')).map(node => node.label)).toEqual(['Record the review.'])
   })
 
+  it.each(['1. Review the following:', '- Review the following:', '10. Review the following:'])(
+    'reads an indented action table belonging to %s with original evidence', parent => {
+      const row = '    | 1 | Verify the receipt. | AP Clerk |'
+      const text = [parent, '', '    | # | Action | Role |', '    | --- | --- | --- |', row,
+        '    | 2 | Explain the mismatch. | Buyer |', '2. Save the decision.'].join('\r\n')
+      const map = parseRequirementDocument('Nested', text)
+      const steps = map.nodes.filter(n => n.id.startsWith('step-'))
+      expect(steps.map(step => step.label)).toEqual(['Review the following:', 'Verify the receipt.', 'Explain the mismatch.', 'Save the decision.'])
+      expect(steps[1].lane).toBe('AP Clerk')
+      expect(map.sources.find(s => s.id === steps[1].evidenceIds[0])?.text).toBe(row)
+    })
+
+  it.each([
+    ['1. Example', '       ', '       '],
+    ['Regular paragraph', '    ', '    '],
+    ['1. Example', '    ', '        '],
+    ['1. Example', '    ', ''],
+    ['1. Example', '\t', '\t'],
+  ])('does not promote an ambiguous table after %s (%#)', (parent, indent, rowIndent) => {
+    const text = [parent, '', indent + '| # | Action |', indent + '| --- | --- |', rowIndent + '| 1 | Sample posting. |'].join('\n')
+    expect(parseRequirementDocument('Code', text).nodes.some(n => n.label === 'Sample posting.')).toBe(false)
+  })
+
   it('still reads a table after a comment or a block of HTML that has ended, and one indented by up to three spaces', () => {
     const table = '| # | Action |\n| --- | --- |\n| 1 | Open the invoice. |'
     const labels = (content: string) => parseRequirementDocument('Visible', content).nodes.filter(node => node.id.startsWith('step-')).map(node => node.label)

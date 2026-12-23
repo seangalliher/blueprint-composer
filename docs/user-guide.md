@@ -190,19 +190,19 @@ totaling at most 50,000 characters (including catalog metadata):
   fonts from a parent of the same kind. Direct formatting takes precedence.
   Check examples with theme fonts or unresolved character styles manually.
 
-  A Word table row of several cells is written on one line with its
-  cells separated by ` | `: a line break in a cell becomes a space, so a list typed
-  with line breaks in a cell is not read as separate steps, and a pipe in a cell is
-  written `\|`, as in Markdown. A first cell that starts with three backticks or
-  tildes gets a backslash in front of them, so the row cannot open a code fence. A
-  table of one cell has no delimiter, so it is written as it is: a line break
-  inside a paragraph of the cell stays one, and the paragraphs of the cell are
-  joined with ` / `. PDF text has no
-  paragraphs of its own, so a blank line is written where the layout shows that a
-  new paragraph starts: a line that starts much further from the one above than
-  the ordinary line spacing, in clearly larger or smaller text, in a font that has
-  nothing in common with the line above, in another direction or in another
-  column, such as a heading. The ordinary line spacing is measured among lines of
+  A single-cell Word row keeps paragraph and line breaks. For multiple
+  cells the extractor separates columns with ` | ` and writes a literal
+  pipe as `\|`. It escapes a fence marker at the start of the first cell.
+  Explicit lists in a recognized action column can produce several steps
+  citing the same row. Check merged and nested cells against the original.
+
+  PDF text has no paragraph markers. Composer uses spacing, size, font,
+  direction and columns to identify paragraph breaks. In a short list
+  with too few lines to estimate spacing, a lowercase continuation may
+  belong to a long step if it is indented under the action or the next
+  list marker follows at the same spacing. Check **Correct steps and roles**
+  for conditions that may have been separated from an action or headings
+  that may have been joined to one. The ordinary line spacing is measured among lines of
   the same size and font in the same part of the page, around the line and over
   that part (a run of lines that are never more than six text heights apart), so a
   footer in small print, or set apart from the body, does not change it. The size,
@@ -927,8 +927,8 @@ keeps both strictly separate from **modeled economics**:
   taken for a heading, and a line that opens with a label and a colon such as
   "Note:" or "Invoice:", or with a section number such as "2.3", starts a new
   block, so none of them is joined. A continuation line that starts with `>` or
-  holds a pipe is not joined either, and a line that ends in `*`, as in "API v1.*",
-  is read as the end of a sentence. In a PDF the
+  holds a pipe is not joined either. A version wildcard such as `API v1.*`
+  can continue onto the next line. In a PDF the
   parser knows a paragraph break only where the layout shows one, so a heading or
   a note in the same size, font and spacing as the item above, under a line that
   fills the width, can still be joined to it; check long step labels. A
@@ -940,8 +940,12 @@ keeps both strictly separate from **modeled economics**:
   read, and a numbered or bulleted line of it that starts with a pipe is kept as
   a "Review source requirement" step. A table in an HTML comment (which runs from
   wherever it opens to its closing marker, over blank lines too), in a block of
-  HTML (up to the next blank line) or in code indented by four spaces is raw text,
-  so it is not read either. In Markdown a pipe inside a cell is written
+  HTML (up to the next blank line) or in indented code is raw text.
+  For a Markdown table indented four or more spaces under a list item,
+  put the header directly after the item or leave one blank line. Align
+  the header, separator and numbered rows with spaces. Four extra spaces
+  beyond the parent item's content column indicate code. In Markdown a
+  pipe inside a cell is written
   `\|`, as on GitHub. A row with more cells than the header has columns, an empty
   one included, becomes a "Review source requirement" step instead of being read
   into the wrong columns. In Word, a horizontally merged action, role or system
