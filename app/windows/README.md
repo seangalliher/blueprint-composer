@@ -23,6 +23,14 @@ Use **More layers** to highlight controls, estimated credit and human time
 on the normal path, or missing roles and sources. Estimates use default
 assumptions. They do not establish actual spending or deployment status.
 
+On the invoice exception blueprint, choose **Compare** to replay the same
+case across manual, assisted and prevention designs. Scrub through the
+steps or change staffing and cost assumptions. The assisted design is
+the source revision. The manual handoff is illustrative. A process owner
+can review and promote prevention as a local draft on an unshared design.
+To undo it before other edits, choose Assisted and confirm the restoration.
+This creates a new revision. The simulation does not deploy a workflow.
+
 Choose **Strategy** from the map or Design Studio. Set an objective, a numeric
 target in the process KPI units and a review period. Select a step to assign
 its human owner. Agent assignments also record authority, a per-case credit

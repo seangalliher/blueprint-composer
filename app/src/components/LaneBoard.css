@@ -5,13 +5,13 @@
 .pf .diagram-switch .pf-actions {
   gap: 4px;
 }
-.pf .process-diagram .diagram-switch button:not(.modal *) {
+.pf .process-diagram .diagram-switch button:is(.invoice-lab *, :not(.modal *)) {
   position: static;
   font-size: 13px;
   padding: 7px 10px;
   min-height: 36px;
 }
-.pf .diagram-switch button[aria-pressed='true']:not(.modal *) {
+.pf .diagram-switch button[aria-pressed='true']:is(.invoice-lab *, :not(.modal *)) {
   color: var(--pbc-link);
   background: var(--pbc-accent-soft);
 }
@@ -41,7 +41,7 @@
   padding: 8px 10px;
   background: var(--pbc-rail);
 }
-.pf .lane-board button:not(.modal *) {
+.pf .lane-board button:is(.invoice-lab *, :not(.modal *)) {
   background: transparent;
   border: 1px solid transparent;
   color: var(--pbc-rail-ink);
@@ -50,7 +50,7 @@
   gap: 5px;
   font-size: 12px;
 }
-.pf .lane-board button:not(.modal *):is(:hover, [aria-pressed='true']) {
+.pf .lane-board button:is(.invoice-lab *, :not(.modal *)):is(:hover, [aria-pressed='true']) {
   background: var(--pbc-rail-active);
   border-color: var(--pbc-wire);
   color: var(--pbc-rail-ink);
@@ -167,7 +167,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pf .lane-board button.lane-card:not(.modal *) {
+.pf .lane-board button.lane-card:is(.invoice-lab *, :not(.modal *)) {
   display: flex;
   align-items: stretch;
   flex-direction: column;
@@ -291,7 +291,7 @@
   -webkit-line-clamp: 3;
   font-weight: 600;
 }
-.pf .lane-board button.lane-card:not(.modal *) {
+.pf .lane-board button.lane-card:is(.invoice-lab *, :not(.modal *)) {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
@@ -325,7 +325,7 @@
   max-height: max(536px, 65vh);
 }
 .lane-caption,
-.pf .lane-tools button:not(.modal *) {
+.pf .lane-tools button:is(.invoice-lab *, :not(.modal *)) {
   font-size: 13px;
 }
 .pf .process-diagram dialog:not(.embedded-studio) .lane-scroll {
@@ -339,7 +339,7 @@
   font-size: 13px;
 }
 @container (min-width:950px) {
-  .pf .lane-board button.lane-card:not(.modal *) {
+  .pf .lane-board button.lane-card:is(.invoice-lab *, :not(.modal *)) {
     font-size: 16px;
     line-height: 17px;
     padding-inline: 9px;

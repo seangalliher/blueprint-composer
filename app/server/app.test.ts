@@ -196,6 +196,19 @@ describe('local Express API', () => {
       expect(generator.generate).not.toHaveBeenCalled()
     })
 
+    it('requires current owner review and preserves the invoice source on promotion and restoration', async () => {
+      const { send }=await startTestBackend()
+      const p=initialProcessCatalog(getSeedBlueprints()).find(item=>item.blueprintId==='invoice-exception-triage')!
+      const request={processId:p.id,processVersion:p.version,blueprintId:p.blueprintId,version:1,owner:p.ownerRole,reviewed:true,choice:'Prevention'}
+      const save=(input:unknown)=>send('/api/invoice-design','POST',input)
+      expect((await save({...request,owner:'Another role'})).status).toBe(409)
+      expect((await save({...request,reviewed:false})).status).toBeGreaterThanOrEqual(400)
+      expect((await save(request)).data).toMatchObject({version:2,reviewStatus:'draft'})
+      expect((await save(request)).status).toBe(409)
+      const snapshot=await send('/api/blueprints/'+p.blueprintId+'/revisions/1')
+      expect((await save({...request,version:2,choice:'Restore'})).data).toEqual({...((snapshot.data as {snapshot:Blueprint}).snapshot),version:3,reviewStatus:'draft'})
+    })
+
     it('keeps strategy local, rejects stale plans and unknown steps and persists across restart', async () => {
       const {send,server,runtime}=await startTestBackend()
       const p=process()

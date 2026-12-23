@@ -82,6 +82,17 @@ and reject stale saves. Show sibling targets for review without propagating them
 Changes to these planning records grant no permissions, change no runtime
 configuration and stay out of shared packs. Northwind uses memory only.
 
+## Invoice redesign and rehearsal (#15, #17)
+
+Pin the process, blueprint and revision for every comparison. Resolve the invoice
+roles through collection bindings or the seed IDs. Keep a hypothetical manual
+comparison distinct from the saved design. Derive alternatives from a fixed
+baseline, revalidate control paths and require recorded owner review before
+saving a new design draft. A review records an attestation, not authenticated
+approval or runtime consent. Use the existing revision store for recovery.
+Parallel and upstream alternatives are modeling proposals only. Offline
+rehearsal uses explicit assumptions and cannot make a service call.
+
 ## Delivery
 
 Start with issues #13–#17 for authoring, strategy, redesign, unit economics

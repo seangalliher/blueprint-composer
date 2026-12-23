@@ -1,0 +1,134 @@
+.pf .modal.invoice-lab {
+  width: min(1320px, 97vw);
+  max-width: 97vw;
+  height: auto;
+  max-height: 95dvh;
+  overflow: auto;
+  padding: 0;
+  color: var(--pbc-text);
+  background: var(--pbc-surface);
+}
+.invoice-lab .modal-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 16px 14px;
+  gap: 10px;
+}
+.pf .invoice-lab .modal-inner > header {
+  position: sticky;
+  top: 0;
+  background: var(--pbc-surface);
+  z-index: 6;
+  padding: 7px 0;
+}
+.invoice-lab .panel-heading h2 {
+  margin: 0;
+}
+.lab-head,
+.lab-controls,
+.lab-input,
+.lab-review {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.lab-variants {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.lab-variants button,
+.lab-controls button,
+.lab-review button {
+  padding: 9px 12px;
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  background: var(--pbc-surface);
+  border: 1px solid var(--pbc-border-strong);
+  border-radius: 10px;
+  color: var(--pbc-text);
+}
+.lab-variants button[aria-pressed='true'] {
+  background: var(--pbc-accent-soft);
+  border-color: var(--pbc-accent);
+  box-shadow: inset 0 3px var(--pbc-accent);
+}
+.lab-controls {
+  padding: 7px 12px;
+  background: var(--pbc-rail);
+  color: var(--pbc-rail-ink);
+  border-radius: 9px;
+  font-size: 14px;
+}
+.lab-controls input {
+  flex: 1 1 120px;
+  min-width: 80px;
+  accent-color: var(--pbc-mint);
+}
+.lab-controls strong {
+  color: var(--pbc-mint);
+}
+.pf .invoice-lab .lane-scroll {
+  height: auto;
+  max-height: 40dvh;
+}
+.pf .invoice-lab .lane-board {
+  margin: 0;
+}
+.invoice-lab details,
+.lab-review {
+  padding: 10px 14px;
+  background: var(--pbc-panel-strong);
+  border-radius: 8px;
+}
+.invoice-lab summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.lab-input input {
+  width: 105px;
+  display: block;
+}
+.lab-review input:not([type='checkbox']),
+.lab-input input,
+.lab-head select {
+  border: 1px solid var(--pbc-border-strong);
+  background: var(--pbc-surface);
+  color: var(--pbc-text);
+  padding: 7px 9px;
+  border-radius: 6px;
+}
+.lab-review button:not(:disabled) {
+  background: var(--pbc-rail);
+  color: var(--pbc-rail-ink);
+}
+.lab-review button:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 730px) {
+  .lab-variants {
+    grid-template-columns: 1fr;
+  }
+  .lab-variants button {
+    grid-template-columns: 1fr 2fr;
+  }
+  .lab-variants small {
+    grid-column: 1/-1;
+  }
+}
+.pf .invoice-lab .lane-tools button,
+.pf .invoice-lab .lane-index button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+}
+.pf .invoice-lab .lane-index {
+  position: static;
+}
+.pf .process-diagram .invoice-lab .lane-scroll {
+  max-height: 40dvh;
+}

@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
+import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
 import { z } from 'zod'
@@ -1367,6 +1368,38 @@ export class BlueprintStore {
       })
       this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
       this.appendRevision('process_revisions', saved, 'native-link', original.version, `Verified draft ${workflowId} again after it moved (rev ${input.previousRevision} to ${input.serviceRevision})`)
+      return saved
+    })
+  }
+
+  reviewInvoiceDesign(value: unknown) {
+    const input=z.strictObject({
+      processId:z.string(),processVersion:revisionVersion,blueprintId:z.string(),version:revisionVersion,
+      owner:z.string().trim().min(1).max(500),reviewed:z.literal(true),choice:z.enum(['Prevention','Restore']),
+    }).parse(value)
+    return this.transaction(()=>{
+      const p=this.getProcess(input.processId)
+      const b=this.getBlueprint(input.blueprintId)
+      if(!p||!b||p.ownerRole!==input.owner||p.version!==input.processVersion||p.blueprintId!==b.id||
+        b.version!==input.version||this.listProcesses().some(other=>other.id!==p.id&&other.blueprintId===b.id))throw new ApiError('VERSION_CONFLICT')
+      const c=this.blueprintOrigins()[b.id]?.collection
+      let candidate:Blueprint
+      const reverting=input.choice==='Restore'
+      if(reverting){
+        const last=this.getBlueprintRevision(b.id,b.version)
+        const parent=last?.parentVersion&&this.getBlueprintRevision(b.id,last.parentVersion)
+        if(!last?.changeReason.startsWith('Owner review recorded · Prevention · ')||!parent)throw new ApiError('VERSION_CONFLICT')
+        candidate=parent.snapshot
+        if(!validateBlueprint(candidate).valid)throw new ApiError('INVALID_BLUEPRINT')
+      }else{
+        if(!invoiceRoles(b,c))throw new ApiError('INVALID_BLUEPRINT')
+        candidate=fork(b,'Prevention',c)
+        if(controlLoss(b,candidate,c).length)throw new ApiError('INVALID_BLUEPRINT')
+      }
+      const saved:Blueprint={...candidate,reviewStatus:'draft',version:b.version+1}
+      this.database.prepare('UPDATE blueprints SET model = ? WHERE id = ?').run(JSON.stringify(saved),saved.id)
+      this.appendRevision('blueprint_revisions',saved,reverting?'revert':'edit',b.version,
+        ('Owner review recorded · '+input.choice+' · v'+b.version+' · '+p.id+' · '+p.ownerRole).slice(0,500),reverting?b.version-1:null)
       return saved
     })
   }

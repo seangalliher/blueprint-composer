@@ -21,6 +21,7 @@ import { Companies } from './Companies'
 import type { Directory } from '../domain/companies'
 import { ProcessGuide } from './ProcessGuide'
 import type { OutcomeSession } from '../ui/outcome-scorecard-helpers'
+import {InvoiceLab} from './InvoiceLab'
 import {StrategyLink} from './Strategy'
 import {exampleStrategy,type Strategy} from '../domain/strategy'
 import type {Focus,Trail} from './MapLayers'
@@ -87,6 +88,11 @@ export function Portfolio() {
   const { processes:records, blueprints } = data
   const companyOf = (p:ManagedProcess)=>directory.adoptions.find(a=>a.processId===p.id)?.companyId ?? 'shared'
   const label = (p:ManagedProcess)=>directory.companies.find(c=>c.id===companyOf(p))?.name ?? (directory.adoptions.some(a=>a.sourceId===p.id)?'Shared':'Unassigned')
+  function compare(p:ManagedProcess,b:Blueprint){
+    return <InvoiceLab key={p.id+'-'+b.version} p={p} b={b} c={data.origins?.[b.id]?.collection??(sample&&p.id===invoiceId?invoiceCollection():undefined)}
+      sample={sample} shared={records.filter(x=>x.blueprintId===b.id).length>1}
+      onSaved={saved=>setData(old=>({...old,blueprints:old.blueprints.map(x=>x.id===saved.id?saved:x)}))}/>
+  }
   function strategyLink(p:ManagedProcess,b:Blueprint,step?:string){
     if(!b.nodes.length)return null
     return <StrategyLink key={p.id} p={p} b={b} company={sample?'Northwind':label(p)} plans={plans} directory={directory} records={records} label={label} sample={sample} step={step??focuses[p.id]?.step}
@@ -271,7 +277,7 @@ export function Portfolio() {
       !recovery?.pending && !localStorage.getItem('composer.activeCheck')) {
     return <main className="pf drawing-room">
       <ProcessDiagram key={subject.id} trail={trail(subject)} blueprint={sheet} {...visualProps(subject,sheet)}
-        workspace={{processId:subject.id,strategy:strategyLink(subject,sheet),
+        workspace={{processId:subject.id,strategy:<>{strategyLink(subject,sheet)}{compare(subject,sheet)}</>,
           back:()=>{if(mapHome){preview(subject.id);go({...view,drawing:false})}else returnMap(subject)},
           details:()=>mapHome?open(subject):go({...view,drawing:false}),
           title:<div className="sheet-title">
@@ -307,7 +313,7 @@ export function Portfolio() {
           <small><button className="map-crumb" aria-expanded={!collapsed} onClick={()=>collapse(!collapsed)}>{collapsed?'Show areas':'Hide areas'}</button> · <button className="map-crumb" onClick={()=>go({company:sample?'':companyOf(current)})}>{sample?'Northwind':label(current)}</button> / <button className="map-crumb" onClick={()=>choose(current.businessArea)}>{current.businessArea}</button></small>
           <h3>{current.name}</h3><small>{current.ownerRole} · {design?'v'+design.version+' · '+design.reviewStatus:'No blueprint'}</small>
         </div>
-        <div className="pf-actions">{design && strategyLink(current,design)}<button onClick={()=>open(current)}>Open process <ArrowRight/></button>
+        <div className="pf-actions">{design && <>{strategyLink(current,design)}{compare(current,design)}</>}<button onClick={()=>open(current)}>Open process <ArrowRight/></button>
       {design && !sample && design.nodes.length>0 && !recovery?.pending && !error && !localStorage.getItem('composer.activeCheck') && <button className="pf-primary" onClick={()=>mapHome?go({...view,drawing:true}):open(current,'Blueprint')}><Network/>Open blueprint</button>}</div></div>
       {goal && <div className="strategy-strip"><Target/><span>{goal.objective}</span><strong>{goal.metric} · {goal.target} · {goal.period}</strong>
         {trail(current).step && <span>Accountable · {participant?.owner||'Unassigned'}</span>}</div>}
