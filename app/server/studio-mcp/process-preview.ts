@@ -5,11 +5,11 @@ import { isDeepStrictEqual } from 'node:util'
 const label = z.string().trim().min(1)
 const step = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/)
 const ref = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('Workflow'), id: z.uuid() }),
+  z.strictObject({ kind: z.literal('Workflow'), id: z.guid() }),
   z.strictObject({ kind: z.literal('Agent'), schemaName: label.max(200) }),
 ])
 const plan = z.strictObject({
-  environment: z.uuid(),
+  environment: z.guid(),
   environmentType: z.literal('Sandbox'),
   companyId: label.max(160),
   processId: label,
@@ -32,7 +32,7 @@ const plan = z.strictObject({
   assets: z
     .array(
       z.strictObject({
-        environment: z.uuid(),
+        environment: z.guid(),
         revision: label,
         status: z.literal('verified'),
         reference: ref,

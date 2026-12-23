@@ -609,7 +609,7 @@ export function registerStudioConnectionRoutes(
   })
 
   app.post('/api/studio/mcp/process-inspection', async (request, response) => {
-    const parsed = z.object({ signInKey: z.string().regex(/^[a-f0-9]{32}$/), environment: z.string().uuid(), agentId: z.string().uuid() }).strict().safeParse(request.body)
+    const parsed = z.object({ signInKey: z.string().regex(/^[a-f0-9]{32}$/), environment: z.guid(), agentId: z.guid() }).strict().safeParse(request.body)
     if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
     response.set('Cache-Control', 'no-store')
     response.json(await withDisconnectSignal(response, signal => observer.inspectProcess(

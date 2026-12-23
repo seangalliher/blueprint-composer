@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const agentSchemaName = z.string().max(200).regex(/^[a-zA-Z_][a-zA-Z0-9_.-]*$/)
 const reference = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('Workflow'), id: z.uuid() }),
+  z.strictObject({ kind: z.literal('Workflow'), id: z.guid() }),
   z.strictObject({ kind: z.literal('Agent'), schemaName: agentSchemaName }),
 ])
 const draftCall = z.strictObject({
@@ -166,7 +166,7 @@ export class StudioPolicy {
   decide(name: string, descriptor: ToolDescriptor | undefined, args: Readonly<Record<string, unknown>>): Decision {
     if (name === 'manage_agents' && args.action === 'get_definition' &&
         !z.strictObject({ action: z.literal('get_definition'), responseMode: z.literal('inline').optional(),
-          parameters: z.strictObject({ agentId: z.uuid(), view: z.literal('outline') }) }).safeParse(args).success)
+          parameters: z.strictObject({ agentId: z.guid(), view: z.literal('outline') }) }).safeParse(args).success)
       return { allowed: false, reason: 'Only a saved agent outline may be read.' }
     if (name === 'manage_processes' && args.action === 'create') {
       if (!draftCall.safeParse(args).success) {

@@ -13,7 +13,7 @@ const agent = z.union([
   }),
   z.object({
     kind: z.literal('Agent'),
-    agentId: z.uuid(),
+    agentId: z.guid(),
     schemaName: z.never().optional(),
     id: z.never().optional(),
   }),
@@ -76,7 +76,7 @@ export function standaloneReferences(saved: Saved, local: { id: string; label: s
 
 const workflow = z.object({
   kind: z.literal('Workflow'),
-  id: z.uuid(),
+  id: z.guid(),
   agentId: z.never().optional(),
   schemaName: z.never().optional(),
 })

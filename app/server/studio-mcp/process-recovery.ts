@@ -59,7 +59,7 @@ export function recoverGrouping(
           'match',
           intent.operation,
           fingerprint,
-          z.uuid().parse(readback.agentId).toLowerCase(),
+          z.guid().parse(readback.agentId).toLowerCase(),
           readback.revision,
         )
       : undefined

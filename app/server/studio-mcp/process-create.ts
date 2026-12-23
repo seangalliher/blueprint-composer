@@ -13,11 +13,11 @@ type Guidance = NonNullable<Awaited<ReturnType<StudioMcpObserver['checkProcessGu
 const consent = z.strictObject({
   id: z.uuid(),
   confirmed: z.literal(true),
-  environment: z.uuid(),
+  environment: z.guid(),
   displayName: z.string(),
   agents: z.array(agentSelection.extend({fingerprint:z.string().regex(/^[a-f0-9]{64}$/)})).min(1).max(4).optional(),
   workflows: z
-    .array(z.strictObject({ id: z.uuid(), revision: z.string() }))
+    .array(z.strictObject({ id: z.guid(), revision: z.string() }))
     .min(1)
     .max(10),
 })
@@ -99,7 +99,7 @@ export function prepareProcess(
         }, signal)
         const envelope = unwrapMcpEnvelope(result.json)
         const parsed = z
-          .object({ agentId: z.uuid(), environmentId: z.uuid().optional() })
+          .object({ agentId: z.guid(), environmentId: z.guid().optional() })
           .safeParse(envelope.payload)
         if (
           !parsed.success ||

@@ -8,7 +8,7 @@ import { standaloneReferences } from './standalone-references.js'
 import { previewGrouping } from './process-preview.js'
 
 export const agentSelection = z.strictObject({
-  agentId: z.uuid().toLowerCase(), sourceNodeId: z.string().min(1).max(160),
+  agentId: z.guid().toLowerCase(), sourceNodeId: z.string().min(1).max(160),
 })
 export type AgentReference = { agentId: string; schemaName: string; fingerprint: string }
 
@@ -17,10 +17,10 @@ export const groupRequest = z.strictObject({
   companyId: z.union([z.uuid(), z.literal('shared')]),
   processVersion: z.int().positive(),
   blueprintVersion: z.int().positive(),
-  environment: z.uuid().toLowerCase(),
-  workflowIds: z.array(z.uuid().toLowerCase()).min(1).max(10),
+  environment: z.guid().toLowerCase(),
+  workflowIds: z.array(z.guid().toLowerCase()).min(1).max(10),
   displayName: z.string().trim().min(1).max(30),
-  agentId: z.uuid().toLowerCase().optional(),
+  agentId: z.guid().toLowerCase().optional(),
   includeAssetStates: z.literal(true).optional(),
   inspectPerformance: z.literal(true).optional(),
   agents: z.array(agentSelection).min(1).max(4).optional(),

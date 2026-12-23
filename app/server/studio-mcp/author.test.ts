@@ -32,9 +32,10 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 })
 
-const SANDBOX_ENV_ID = '11111111-1111-4111-8111-111111111111'
-const SANDBOX_ENV_B_ID = '33333333-3333-4333-8333-333333333333'
-const CREATED_FLOW_ID = '22222222-2222-4222-8222-222222222222'
+// Studio issues GUIDs without RFC UUID version or variant bits.
+const SANDBOX_ENV_ID = '11111111-1111-f111-1111-111111111111'
+const SANDBOX_ENV_B_ID = '33333333-3333-a333-3333-333333333333'
+const CREATED_FLOW_ID = '22222222-2222-e222-2222-222222222222'
 
 const VERIFIED_AGENT_NODE_BINDING: AgentNodeConnectionBinding = {
   connectionName: 'shared_copilotstudioagentnode_1',
@@ -1147,7 +1148,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
 
   it.each(['verified','lost','changed','partial','agent','agentChanged','workflowChanged','workflowDrift','workflowUnreadable'])('reserves a single confirmed process draft before dispatch (%s)', async mode => {
     const {process, blueprint, plan} = samplePlan()
-    const agentId = '33333333-3333-4333-8333-333333333333'
+    const agentId = '33333333-3333-a333-3333-333333333333'
     const savedProcess = {payload:{} as Record<string, unknown>}
     const sent: Record<string, unknown>[] = []
     let changedSchema = false
@@ -1278,7 +1279,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         blueprintVersion: blueprint.version, workflowIds: [CREATED_FLOW_ID], environment: SANDBOX_ENV_ID, displayName: 'Review process' }
       const verified = created.json.process as typeof process
       const first = verified.workflows[0]
-      const second = '33333333-3333-4333-8333-333333333333'
+      const second = '33333333-3333-a333-3333-333333333333'
       const pair = { ...verified, workflows: [first, { ...first, url: first.url.replace(CREATED_FLOW_ID, second) }] }
       const request = { ...input, workflowIds: [CREATED_FLOW_ID, second] }
       const projection = projectWorkflowGroup(pair, blueprint, request, [plan, plan])
