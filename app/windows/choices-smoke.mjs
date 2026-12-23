@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -74,11 +75,12 @@ try {
   async function open() {
     await button('Process details').click()
     await page.locator('.pf-tabs').getByRole('button', { name: 'Overview', exact: true }).click()
-    await page.getByText('Step assignments',{exact:true}).click()
+    await page.getByText('Step assignments', { exact: true }).click()
     await button('Review step assignments').click()
     await expect(button('Export saved decisions')).toBeEnabled()
   }
   await open()
+  await checkAccess(page, 'Step assignments')
   const row = page.locator('.allocation details.pf-step').filter({ hasText: 'Execution method' }).nth(1)
   await row.locator('summary').first().click()
   await row.getByRole('combobox', { name: 'Execution method' }).selectOption('App')
@@ -93,14 +95,17 @@ try {
   await expect(row.locator('summary').first()).toContainText('Reviewed · App')
   await row.locator('summary').first().click()
   await row.getByText('Design assistant · Preview suggestion').click()
+  await checkAccess(page, 'Assistant preview')
   await row.getByLabel('Monthly cases').fill('100')
   await row.getByLabel(/Estimated model cost/).fill('0.02')
   await expect(row.getByText(/2\.00 per month/)).toBeVisible()
   await row.getByLabel(/Assignment ·/).check()
-  await row.getByRole('button',{name:'Apply to form'}).click()
-  await expect(row.getByLabel('Decision and approval conditions')).toHaveValue('Check receipts before sending for approval.')
+  await row.getByRole('button', { name: 'Apply to form' }).click()
+  await expect(row.getByLabel('Decision and approval conditions')).toHaveValue(
+    'Check receipts before sending for approval.',
+  )
   await expect(row.getByLabel(/I checked this allocation/)).not.toBeChecked()
-  await row.getByRole('button',{name:'Undo suggestion'}).click()
+  await row.getByRole('button', { name: 'Undo suggestion' }).click()
   await expect(row.getByLabel(/I checked this allocation/)).toBeChecked()
   await expect(row.getByLabel('Recipe, skill, app or agent reference')).toHaveValue('Exception inbox')
   const download = page.waitForEvent('download')

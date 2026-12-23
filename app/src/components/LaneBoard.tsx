@@ -174,7 +174,7 @@ export function LaneBoard({
           </button>
           <button
             title="Fit all lanes"
-            aria-label="Fit swimlanes"
+            aria-label={`Fit · ${Math.round(ratio*100)}% swimlanes`}
             onClick={() => {
               const el = pane.current!
               scale(

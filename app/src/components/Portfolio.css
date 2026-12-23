@@ -127,7 +127,7 @@
 .pf .area-tree button[aria-pressed=true]{box-shadow:inset 3px 0 var(--pbc-accent)}
 .area-tree small{margin-top:3px}
 .map-preview{padding:18px;min-width:0}
-.map-preview h3{font-size:21px;line-height:1.22;margin:3px 0}
+.map-preview h2{font-size:21px;line-height:1.22;margin:3px 0}
 .map-preview .pf-tools{margin:10px 0 0}
 .process-diagram{position:relative;background:var(--pbc-surface);border:1px solid var(--pbc-border);border-radius:14px;padding:0 16px 14px;margin-top:14px;min-width:0}
 .map-preview .process-diagram{border:0;padding:0;margin-top:4px}
@@ -190,7 +190,7 @@
 .pf .pf-main[data-map-home=true] .pf-map{margin-top:0}
 .pf .pf-main[data-map-home=true] .map-preview{padding:9px 12px}
 .pf .pf-main[data-map-home=true] .map-preview .diagram-switch{padding:3px 0 6px}
-.pf .pf-main[data-map-home=true] .map-preview h3{font-size:19px;margin:0}
+.pf .pf-main[data-map-home=true] .map-preview h2{font-size:19px;margin:0}
 .pf-main[data-map-home=true] .map-preview>.process-diagram>.lane-board{display:flex;flex-direction:column}
 .pf-main[data-map-home=true] .map-preview>.process-diagram>.lane-board>.lane-caption{order:1}
 .pf-main[data-map-home=true] .map-preview>.process-diagram>.lane-board>.lane-tools{padding-block:4px}

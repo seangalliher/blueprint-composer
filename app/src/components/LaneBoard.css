@@ -219,7 +219,7 @@
   background: var(--pbc-rail-active);
 }
 .lane-card[data-dim='true']:not(:hover, :focus) {
-  opacity: 0.42;
+  opacity: 0.74;
 }
 .lane-index {
   padding-block: 4px;

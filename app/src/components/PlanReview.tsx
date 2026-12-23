@@ -295,9 +295,9 @@ export function PlanReview({ p, b, mode }: { p: ManagedProcess; b: Blueprint; mo
   }
   return (
     <section>
-      <h4>
+      <h3>
         Review responsibilities · {reviewed}/{rows.length}
-      </h4>
+      </h3>
       <p>
         Choose who does each step. Costs are relative. The diagram and compiler still use the saved blueprint.
         Keep local notes private.

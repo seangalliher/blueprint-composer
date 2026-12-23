@@ -160,7 +160,13 @@ These are not checked:
   on Windows, with keyboard, 320 px reflow and forced-colors emulation checks, found
   seven kinds of defect on 2026-12-18 and they are fixed (#70 to #76). Nobody has
   tested with a screen reader such as NVDA, Narrator or VoiceOver, so the audit stays
-  open (#3).
+  open (#3). On 2026-12-22, Edge 159.0.4402.72 and axe-core 4.14.1 identified
+  label, heading and overlay contrast regressions (#106, #107, #108). After
+  fixes the automated checks passed at 320 and 1,280 CSS pixels for Community,
+  the portfolio map, Flow, step assignments, the assistant preview and
+  procedure review. To repeat, set PBC_A11Y=1 and run the portfolio-map,
+  choices and procedure smoke scripts under app/windows after building.
+  Browser width emulation does not establish usability at native zoom.
 * The Copilot host on macOS, Linux and `copilotd`.
 
 ## What to expect from 0.1

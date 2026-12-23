@@ -40,7 +40,6 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) console.error(r.status(), r.url())
   })
-  const button = (name) => page.getByRole('button', { name, exact: true })
   const field = (name) => page.getByLabel(name, { exact: true })
   const violations = []
   page.on('console', (message) => {
@@ -61,7 +60,7 @@ try {
     }
   }
   await page.emulateMedia({ forcedColors: 'active' })
-  await button('Strategy').click()
+  await page.getByRole('button',{name:/^Strategy( ·|$)/}).click()
   await expect(field('Company objective')).toBeVisible()
   expect(violations).toEqual([])
   console.log('Compiled-server theme startup, reload, overrides and forced colors passed')

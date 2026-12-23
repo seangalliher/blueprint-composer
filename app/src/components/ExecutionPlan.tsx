@@ -15,7 +15,7 @@ export function ExecutionPlan({ blueprint, owner, cadence, change, process }: {
   const rows = executionPlan(blueprint, owner, cadence)
   const [status, say] = useState('')
   return <article className="allocation">
-    <div className="pf-between"><h3>Who should do each step?</h3>
+    <div className="pf-between"><h2>Who should do each step?</h2>
       <div className="pf-tools">{(['One case','Recurring'] as const).map(option=>
         <button type="button" key={option} aria-pressed={cadence===option} onClick={()=>{ change(option); say('') }}>{option}</button>)}</div></div>
     <p>{cadence==='Recurring' ? 'Compare reusable skills and workflow steps for your team.' : 'See what a person can do with Cowork for a single case.'} Expand a step to see why.</p>

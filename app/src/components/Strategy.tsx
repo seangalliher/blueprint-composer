@@ -41,7 +41,6 @@ export function StrategyLink(props: Props) {
     <>
       <button
         className="strategy-link"
-        aria-label="Strategy"
         onClick={() => show(true)}
         title={plan?.objective ?? 'Set a company objective'}
       >

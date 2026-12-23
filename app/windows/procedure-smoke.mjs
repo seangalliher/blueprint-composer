@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -62,8 +63,9 @@ try {
   await expect(button('Save process')).toBeDisabled()
   await page.getByText('Preview 2 suggested steps').click()
   await button('Use suggestions for review').click()
+  await checkAccess(page, 'Procedure review')
   await expect(field('Responsible role').first()).toHaveValue('clerk')
-  await expect(page.getByRole('combobox',{name:'Classification'}).last()).toHaveValue('Approval')
+  await expect(page.getByRole('combobox', { name: 'Classification' }).last()).toHaveValue('Approval')
   await expect(button('Save process')).toBeDisabled()
   await button('Remove').last().click()
   await button('Remove').first().click()

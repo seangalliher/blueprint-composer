@@ -318,7 +318,7 @@ export function Portfolio() {
       <div className="pf-between">
         <div className="map-heading">
           <small><button className="map-crumb" aria-expanded={!collapsed} onClick={()=>collapse(!collapsed)}>{collapsed?'Show areas':'Hide areas'}</button> · <button className="map-crumb" onClick={()=>go({company:sample?'':companyOf(current)})}>{sample?'Northwind':label(current)}</button> / <button className="map-crumb" onClick={()=>choose(current.businessArea)}>{current.businessArea}</button></small>
-          <h3>{current.name}</h3><small>{current.ownerRole} · {design?'v'+design.version+' · '+design.reviewStatus:'No blueprint'}</small>
+          <h2>{current.name}</h2><small>{current.ownerRole} · {design?'v'+design.version+' · '+design.reviewStatus:'No blueprint'}</small>
         </div>
         <div className="pf-actions">{design && <>{strategyLink(current,design)}{compare(current,design)}</>}<button onClick={()=>open(current)}>Open process <ArrowRight/></button>
       {design && !sample && design.nodes.length>0 && !recovery?.pending && !error && !localStorage.getItem('composer.activeCheck') && <button className="pf-primary" onClick={()=>mapHome?go({...view,drawing:true}):open(current,'Blueprint')}><Network/>Open blueprint</button>}</div></div>

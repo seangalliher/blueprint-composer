@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -56,6 +57,7 @@ try {
   }
   await library()
   await button('Community').click()
+  await checkAccess(page, 'Community starters')
   await page.getByRole('button', { name: /Complete collection/ }).click()
   const cases = page.getByRole('combobox', { name: /Try a case/ })
   await expect(page.getByText(/Quantities differ/)).toBeVisible()
@@ -91,6 +93,7 @@ try {
   }
   await overlay.selectOption('')
   await shot('map13')
+  await checkAccess(page, 'Portfolio map')
   await page.locator('.area-heading').first().click()
   await overlay.selectOption('Controls')
   await expect(page.locator('.lane-caption')).toContainText('approval')
@@ -98,6 +101,7 @@ try {
   const chosen = await page.locator('.diagram-detail strong').innerText()
   await button('Flow').click()
   await shot('flow13')
+  await checkAccess(page, 'Flow with controls')
   await expect(overlay).toHaveValue('Controls')
   await overlay.selectOption('Cost')
   await expect(page.locator('.canvas-count')).toContainText('Cost unknown')
