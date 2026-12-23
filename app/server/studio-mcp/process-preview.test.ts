@@ -1,5 +1,5 @@
-import { it, expect } from 'vitest'
-import { previewGrouping, sameGrouping } from './process-preview.js'
+import { it, expect, vi } from 'vitest'
+import { previewGrouping, sameGrouping, reviewGrouping } from './process-preview.js'
 const environment = '10000000-0000-4000-8000-000000000001'
 const other = '20000000-0000-4000-8000-000000000002'
 const workflow = {
@@ -19,6 +19,7 @@ const agent = {
 const fixture = {
   environment,
   environmentType: 'Sandbox',
+  companyId: 'demo',
   processId: 'ap',
   processRevision: 3,
   blueprintId: 'inv',
@@ -67,4 +68,43 @@ it('rejects unsafe or ambiguous groupings', () => {
     ].map((delta) => ({ assets: [{ ...workflow, ...delta }, agent] })),
   ])
     expect(() => previewGrouping({ ...fixture, ...change })).toThrow()
+})
+
+it('confirms one unpublished draft with an isolated company scope', () => {
+  const review = reviewGrouping(fixture, 'session')
+  const confirmation = { id: review.id, confirmed: true }
+  const draft = review.confirm(confirmation, 'session', fixture)
+  expect(draft).toEqual(previewGrouping(fixture).draft)
+  expect(JSON.stringify(draft)).not.toContain('companyId')
+  expect(() => review.confirm(confirmation, 'session', fixture)).toThrow('consumed')
+})
+
+it('invalidates a review after any mismatch, refusal or timeout', () => {
+  vi.useFakeTimers()
+  try {
+    for (const mismatch of [
+      { answer: { confirmed: false } },
+      { answer: { id: 'different' } },
+      { answer: { publish: true } },
+      { session: 'another-session' },
+      { delta: { companyId: 'other' } },
+      { delta: { processRevision: 4 } },
+      { delta: { assets: [workflow, { ...agent, revision: 'b2' }] } },
+      { elapsed: 180000 },
+      { elapsed: -1 },
+    ]) {
+      const review = reviewGrouping(fixture, 'session')
+      const answer = { id: review.id, confirmed: true }
+      vi.setSystemTime(Date.now() + (mismatch.elapsed ?? 0))
+      expect(() =>
+        review.confirm({ ...answer, ...mismatch.answer }, mismatch.session ?? 'session', {
+          ...fixture,
+          ...mismatch.delta,
+        }),
+      ).toThrow()
+      expect(() => review.confirm(answer, 'session', fixture)).toThrow('consumed')
+    }
+  } finally {
+    vi.useRealTimers()
+  }
 })

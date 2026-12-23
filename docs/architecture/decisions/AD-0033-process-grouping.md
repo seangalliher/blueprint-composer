@@ -34,6 +34,15 @@ reconcile unknown outcomes by readback before retrying. Verify the saved
 asset list against the preview. Keep operational inspection separate from
 business outcome verification under AD-0007.
 
+## Offline confirmation
+
+Pin the local company identifier alongside the process and blueprint revisions.
+Keep the company identifier and sign-in key out of the Studio payload. The
+in-memory review expires after three minutes. Consume it on the first attempt,
+including a refusal or a mismatch. A successful local confirmation returns
+only an unpublished draft. A service adapter still needs fresh server evidence,
+a separate policy grant and durable reconciliation.
+
 ## Validation
 
 Use synthetic references to verify that the preview matches the discovered

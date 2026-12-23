@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -10,6 +11,7 @@ const ref = z.discriminatedUnion('kind', [
 const plan = z.strictObject({
   environment: z.uuid(),
   environmentType: z.literal('Sandbox'),
+  companyId: label.max(160),
   processId: label,
   processRevision: z.int().positive(),
   blueprintId: label,
@@ -78,4 +80,28 @@ export function previewGrouping(input: unknown) {
 /** Compare re-read projections, with no approval side effect. */
 export function sameGrouping(reviewed: ReturnType<typeof previewGrouping>, fresh: unknown) {
   return isDeepStrictEqual(reviewed, previewGrouping(fresh))
+}
+
+/** Local review only. The resulting draft is not a StudioPolicy grant.
+ * Pass the server's current sign-in key, never the user-facing account label.
+ * Invalidation precedes every check, so failures require a fresh review. */
+export function reviewGrouping(input: unknown, signInKey: string) {
+  const session = z.string().regex(/^\S+$/u).parse(signInKey)
+  const reviewed = previewGrouping(input)
+  const id = randomUUID()
+  const started = Date.now()
+  let consumed = false
+  return {
+    id,
+    preview: structuredClone(reviewed),
+    confirm(confirmation: unknown, currentSignInKey: string, fresh: unknown) {
+      if (consumed) throw Error('Review already consumed')
+      consumed = true
+      const elapsed = Date.now() - started
+      z.strictObject({ id: z.literal(id), confirmed: z.literal(true) }).parse(confirmation)
+      if (elapsed < 0 || elapsed >= 180_000 || currentSignInKey !== session || !sameGrouping(reviewed, fresh))
+        throw Error('Review the current company, session and asset revisions again')
+      return structuredClone(reviewed.draft)
+    },
+  }
 }
