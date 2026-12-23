@@ -451,7 +451,11 @@ correction request with consent v2. The request contains only fixed instructions
 and the rule. It shares the first turn's session and deadline. A host error
 does not qualify. The sample evaluation reports initial failures, corrections
 and final failures separately. The JSON report retains a category and elapsed
-milliseconds for failures. Never upload the raw terminal or server logs.
+milliseconds for failures. For evaluation requests only, the local API
+can return a fixed category such as quota, timeout or rate-limit in
+`X-Composer-Host-Kind`. Unrecognized headers are discarded. A category
+describes the error type supplied by the host and cannot establish the cause
+of older failures. Never upload the raw terminal or server logs.
 
 The page gets a fixed answer when the host does not give back a blueprint, and the
 reason stays on the server. A blueprint that was rejected is `AGENT_HOST_OUTPUT_REJECTED`,

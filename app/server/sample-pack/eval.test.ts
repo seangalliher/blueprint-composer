@@ -168,6 +168,10 @@ describe('sample pack evaluation (#105)', () => {
           response.end(JSON.stringify({ available: true, consent: { workspaceId, accepted: false, acknowledgedDisclosure: false } }))
         } else if (request.url === '/api/agent-host/consent') {
           response.end(JSON.stringify({ consent: { accepted: true } }))
+        } else if (request.url === '/api/agent-host/generate' && (body as { name?: string }).name?.startsWith('Turn failure')) {
+          response.statusCode = 502
+          response.setHeader('X-Composer-Host-Kind', (body as { name: string }).name === 'Turn failure' ? 'quota' : 'private detail')
+          response.end(JSON.stringify({ error: 'private response', code: 'AGENT_HOST_TURN_FAILED' }))
         } else if (request.url === '/api/agent-host/generate' && (body as { name?: string }).name === 'Refused') {
           response.statusCode = 409
           response.end(JSON.stringify({ error: 'Consent is required.', code: 'AGENT_HOST_CONSENT_REQUIRED' }))
@@ -212,6 +216,17 @@ describe('sample pack evaluation (#105)', () => {
         path: '/api/agent-host/generate',
         body: { name: rendition.expectations.title, domain: rendition.expectations.domain, documents: [{ id: 'requirement-document', text: rendition.text, kind: 'requirement', provenance: 'user' }] },
       })
+    })
+
+    it('retains only recognized turn categories from the local API and never retries', async () => {
+      const count = received.length
+      const samples = ['Turn failure', 'Turn failure untrusted'].map(title => ({
+        ...renditions[0], expectations: { ...renditions[0].expectations, title },
+      }))
+      const result = await evaluateRenditions('copilot-host', samples, sample => generateWithHost(base, sample))
+      expect(received.length - count).toBe(2)
+      expect(result.failures.map(f => f.reason)).toEqual(['Host turn failed (quota)', 'Host turn failed'])
+      expect(JSON.stringify(reportOf(result))).not.toContain('private')
     })
 
     it('names the API error code when the host refuses', async () => {

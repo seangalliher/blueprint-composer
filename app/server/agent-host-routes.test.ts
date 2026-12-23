@@ -15,7 +15,7 @@ const domain = { blueprintJsonSchema, getSeedBlueprints, seedScenario, validateB
 const target = explicitTarget({ type: 'tcp', host: '127.0.0.1', port: 43224 })
 const DOCUMENT = '1. The AP clerk opens the invoice exception in Dynamics 365 Finance and records the reason code.\n2. The controller approves any write-off above 2,500 USD before the clerk posts it.'
 
-interface Reply { status: number; text: string; data: Record<string, any> }
+interface Reply { hostKind?: string | string[]; status: number; text: string; data: Record<string, any> }
 
 describe('the route that generates a blueprint with the Copilot host (#112)', () => {
   let directory: string
@@ -62,24 +62,24 @@ describe('the route that generates a blueprint with the Copilot host (#112)', ()
     servers.push(server)
     await new Promise<void>(resolveListen => server.listen(0, '127.0.0.1', resolveListen))
     const port = (server.address() as AddressInfo).port
-    const send = (path: string, method = 'GET', body?: unknown): Promise<Reply> => new Promise((resolveReply, rejectReply) => {
+    const send = (path: string, method = 'GET', body?: unknown, evaluation = false): Promise<Reply> => new Promise((resolveReply, rejectReply) => {
       const payload = body === undefined ? undefined : JSON.stringify(body)
       const clientRequest = httpRequest({
         hostname: '127.0.0.1', port, path, method,
-        headers: { Host: `127.0.0.1:${runtime.configuration.port}`, Connection: 'close', ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        headers: { ...(evaluation ? { 'X-Composer-Evaluation': '1' } : {}), Host: `127.0.0.1:${runtime.configuration.port}`, Connection: 'close', ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }) },
       }, response => {
         const chunks: Buffer[] = []
         response.on('data', (chunk: Buffer) => chunks.push(chunk))
         response.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8')
-          resolveReply({ status: response.statusCode!, text, data: text ? JSON.parse(text) as Record<string, any> : {} })
+          resolveReply({ hostKind: response.headers['x-composer-host-kind'], status: response.statusCode!, text, data: text ? JSON.parse(text) as Record<string, any> : {} })
         })
       })
       clientRequest.setTimeout(15_000, () => clientRequest.destroy(new Error('Test HTTP deadline exceeded.')))
       clientRequest.on('error', rejectReply)
       clientRequest.end(payload)
     })
-    const generate = () => send('/api/agent-host/generate', 'POST', { name: 'Invoice exceptions', domain: 'Finance', documents: [{ id: 'doc-1', title: 'Invoice exception SOP', kind: 'requirement', provenance: 'user', text: DOCUMENT }] })
+    const generate = (evaluation = false) => send('/api/agent-host/generate', 'POST', { name: 'Invoice exceptions', domain: 'Finance', documents: [{ id: 'doc-1', title: 'Invoice exception SOP', kind: 'requirement', provenance: 'user', text: DOCUMENT }] }, evaluation)
     const agree = () => send('/api/agent-host/consent', 'POST', { accepted: true, acknowledgedDisclosure: true, disclosureVersion:2 })
     return { send, generate, agree, lines }
   }
@@ -110,11 +110,20 @@ describe('the route that generates a blueprint with the Copilot host (#112)', ()
     const reply = await generate()
     expect(reply.status).toBe(502)
     expect(reply.data.code).toBe('AGENT_HOST_TURN_FAILED')
+    expect(reply.hostKind).toBeUndefined()
     expect(reply.data.error).toMatch(/^The Copilot host stopped with an error before it finished the blueprint, and nothing was saved\./)
     expect(reply.text).not.toMatch(/rate|Too many|invoice/i)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain('AGENT_HOST_TURN_FAILED, check turn-failed. The host ended the turn with outcome error, error kind rate-limit, and a message of 71 character(s) that is not kept.')
     expect(lines[0]).not.toMatch(/Too many|invoice/i)
+  })
+
+  it('returns only the bounded host category for an evaluation request', async () => {
+    const { agree, generate } = await start(() => '{}', { errorType: 'rate_limit_sensitive', message: 'private data' })
+    await agree()
+    const reply = await generate(true)
+    expect(reply.hostKind).toBe('rate-limit')
+    expect(reply.text).not.toMatch(/private|sensitive|rate-limit/)
   })
 
   it('refuses legacy consent and requires the new disclosure before host access',async()=>{

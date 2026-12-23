@@ -24,10 +24,13 @@ export type HostGenerationCheck = (typeof HOST_GENERATION_CHECKS)[number]
 export class HostGenerationError extends DetailedApiError {
   readonly check: HostGenerationCheck
 
-  constructor(code: ErrorCode, check: HostGenerationCheck, detail: string) {
+  readonly hostKind?: HostErrorKind
+
+  constructor(code: ErrorCode, check: HostGenerationCheck, detail: string, kind?: HostErrorKind) {
     super(code, detail)
     this.name = 'HostGenerationError'
     this.check = check
+    if (kind !== undefined) this.hostKind = kind
   }
 }
 

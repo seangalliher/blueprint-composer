@@ -5,6 +5,7 @@ import type { Blueprint } from '../../src/domain/contracts.js'
 import { scoreExtractedBlueprint, type DocumentEvaluationScore } from '../../src/domain/extraction-eval.js'
 import type { ExtractionSampleDocument } from '../../src/domain/extraction-eval-fixtures.js'
 import { extractDocumentText } from '../document-extract.js'
+import { HostedTurnFailure } from './eval-host.js'
 import { PACK_DIRECTORY } from './pack-files.js'
 import { toSampleDocument, type PackExpectations } from './spec.js'
 
@@ -58,6 +59,7 @@ export function selectRenditions(renditions: readonly PackRendition[], filter: R
 
 // Never persist API response text, model output or exception details in a hosted report.
 function hostedFailure(error: unknown): string {
+  if (error instanceof HostedTurnFailure && error.category) return 'Host turn failed (' + error.category + ')'
   const message = error instanceof Error ? error.message : ''
   const code = /^\/api\/agent-host\/generate answered \d{3} AGENT_HOST_([A-Z_]+)(?::|$)/.exec(message)?.[1]
   switch (code) {

@@ -3,6 +3,15 @@ import { join, resolve } from 'node:path'
 import type { Blueprint } from '../../src/domain/contracts.js'
 import { DEFAULT_DATA_DIRECTORY } from '../paths.js'
 import type { PackRendition } from './eval.js'
+import { HOST_ERROR_KINDS } from '../agent-host/generation-diagnostic.js'
+
+export class HostedTurnFailure extends Error {
+  readonly category
+  constructor(status: number, header: string | null) {
+    super(`/api/agent-host/generate answered ${status} AGENT_HOST_TURN_FAILED`)
+    this.category = HOST_ERROR_KINDS.find(kind => kind === header)
+  }
+}
 
 interface HostStatus {
   readonly available: boolean
@@ -13,12 +22,15 @@ async function call<T>(apiBase: string, path: string, init?: { method: 'POST'; b
   // The address is resolved as a URL, so a trailing slash on the base never doubles the one that starts the path.
   const response = await fetch(new URL(path, apiBase), {
     method: init?.method ?? 'GET',
-    headers: init ? { 'Content-Type': 'application/json' } : undefined,
+    headers: init ? { 'Content-Type': 'application/json', 'X-Composer-Evaluation': '1' } : undefined,
     body: init ? JSON.stringify(init.body) : undefined,
     signal: AbortSignal.timeout(init?.timeoutMs ?? 20_000),
   })
   if(response.headers.get('X-Composer-Correction')==='1')init?.onCorrection?.()
   const payload = await response.json().catch(() => ({})) as T & { error?: string; code?: string }
+  if (!response.ok && path === '/api/agent-host/generate' && payload.code === 'AGENT_HOST_TURN_FAILED') {
+    throw new HostedTurnFailure(response.status, response.headers.get('X-Composer-Host-Kind'))
+  }
   if (!response.ok) throw new Error(`${path} answered ${response.status}${payload.code ? ` ${payload.code}` : ''}${payload.error ? `: ${payload.error}` : ''}`)
   return payload
 }

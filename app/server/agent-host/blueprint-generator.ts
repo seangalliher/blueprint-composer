@@ -367,7 +367,8 @@ export class AgentHostBlueprintGenerator implements BlueprintGenerator {
       }
       if (turn.outcome !== 'completed') {
         // The type and the message that the host wrote are its words and can hold what it was sent, so the log gets a kind of error, and the length of the message.
-        throw new HostGenerationError('AGENT_HOST_TURN_FAILED', 'turn-failed', `The host ended the turn with outcome ${turn.outcome}${turn.errorType === undefined ? '' : `, error kind ${hostErrorKind(turn.errorType)}`}${turn.error ? `, and a message of ${turn.error.length} character(s) that is not kept` : ''}.`)
+        const kind = hostErrorKind(turn.errorType)
+        throw new HostGenerationError('AGENT_HOST_TURN_FAILED', 'turn-failed', `The host ended the turn with outcome ${turn.outcome}${turn.errorType === undefined ? '' : `, error kind ${kind}`}${turn.error ? `, and a message of ${turn.error.length} character(s) that is not kept` : ''}.`, kind)
       }
       if (containsSecretEcho(turn.text)) {
         throw new HostGenerationError('NATIVE_OUTPUT_INVALID', 'secret-echo', 'Copilot host output echoed a credential or GitHub token; rejected without saving.')

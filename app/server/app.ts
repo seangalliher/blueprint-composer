@@ -25,7 +25,7 @@ import { BRIDGE_SERVER_NAME, createBridgeTransport, SUPPORTED_BRIDGE_VERSIONS } 
 import { AGENT_HOST_CONSENT_DISCLOSURE, AgentHostBlueprintGenerator } from './agent-host/blueprint-generator.js'
 import { AgentHostConnection } from './agent-host/connection.js'
 import { parseCredentialSource, readCredential, type GitHubCredential } from './agent-host/credential.js'
-import { formatHostGenerationDiagnostic } from './agent-host/generation-diagnostic.js'
+import { formatHostGenerationDiagnostic, HostGenerationError, HOST_ERROR_KINDS } from './agent-host/generation-diagnostic.js'
 import { classifyHosts, pickHost, readRegistry } from './agent-host/registry.js'
 import { handleComposerMcpMessage } from './composer-mcp/server.js'
 import { StudioConnection, signInKey } from './studio-mcp/connection.js'
@@ -459,6 +459,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
       const saved = store.saveHostGeneratedBlueprint(blueprint)
       response.status(201).json({ blueprint: saved })
     } catch (error) {
+      if (request.get('X-Composer-Evaluation') === '1' && !response.headersSent
+        && error instanceof HostGenerationError && error.code === 'AGENT_HOST_TURN_FAILED'
+        && error.hostKind && HOST_ERROR_KINDS.includes(error.hostKind)) {
+        response.setHeader('X-Composer-Host-Kind', error.hostKind)
+      }
       next(error)
     } finally {
       agentHostGenerationInFlight = false
