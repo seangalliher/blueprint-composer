@@ -369,7 +369,12 @@ function markLines(lines: readonly string[]): LineMarks {
 }
 
 /** The text without inline emphasis marks, so that "**Note:**" is a label and "verified.**" ends a sentence. */
-const withoutEmphasis = (text: string): string => text.replace(/[*_~`]/g, '')
+// In a version such as v1.* the star is data. Preserve it when checking sentence
+// boundaries so the dot before it cannot terminate the instruction.
+const withoutEmphasis = (text: string): string => text
+  .replace(/\b(v?\d+)\.\*(?!\*)/gi, (token, version: string, index: number) =>
+    text[index - 1] === '*' ? version + '.' : token.slice(0, -1) + 'x')
+  .replace(/[*_~`]/g, '')
 
 /**
  * An item that wraps onto the next line, as in a PDF or a Markdown file wrapped at 80 columns, is still one item. The line has to

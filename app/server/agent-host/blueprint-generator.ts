@@ -89,6 +89,7 @@ export function buildHostProseInstructions(request: GenerationRequest, freshness
     'VERBATIM_EVIDENCE_REQUIREMENTS:',
     '- In `sources`, include one quoted evidence entry for each cited passage (with id such as `quote-1`, `quote-2`, ...), where `text` is an EXACT verbatim quote copied word-for-word (preserving punctuation and numbers) from the supplied documents.',
     '- Every node in `nodes` MUST reference at least one verbatim quote source ID in `evidenceIds` whose `text` appears verbatim in the supplied documents.',
+    '- Copy table escape characters exactly as supplied. Keep the backslash before a literal pipe or fence marker and escape the backslash in JSON.',
     '- Never paraphrase or alter numbers/punctuation inside quoted `sources[].text`. Any step without verifiable verbatim evidence will be rejected.',
     '',
     'ROLE_AND_SYSTEM_REQUIREMENTS:',

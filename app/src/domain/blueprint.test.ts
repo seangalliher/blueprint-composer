@@ -453,6 +453,16 @@ describe('deterministic requirement parser', () => {
     }
   })
 
+  it('keeps the condition after a wrapped version wildcard and respects a final period', () => {
+    const item = 'Check whether the deployed connector uses the supported API v1.*'
+    const condition = 'before releasing the invoice.'
+    const labels = (line: string) => parseRequirementDocument('Version', '1. ' + line + '\n' + condition)
+      .nodes.filter(node => node.id.startsWith('step-')).map(node => node.label)
+    expect(labels(item)).toEqual([item + ' ' + condition])
+    expect(labels(item + '.')).toEqual([item + '.'])
+    expect(labels('**' + item.slice(0, -1) + '**')).toEqual(['**' + item.slice(0, -1) + '**'])
+  })
+
   it('looks past inline emphasis when it tests whether a sentence has ended', () => {
     const labels = (content: string) => parseRequirementDocument('Emphasis', content).nodes.filter(node => node.id.startsWith('step-')).map(node => node.label)
     const unrelated = 'This guide applies to Dynamics 365 Finance and to the regional ledgers.'

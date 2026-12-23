@@ -178,6 +178,22 @@ describe('Copilot agent host prose-to-blueprint generator (#23)', () => {
     expect(report.summary.overallScore).toBe(1)
   })
 
+  it.each(['A\\|B', '\\~~~'])('keeps the staged escape in a Word table quote with %s', marker => {
+    const sample = EXTRACTION_SAMPLE_DOCUMENTS.find(d => d.shape === 'narrative-prose')!
+    const freshness = 'table-escape'
+    const passage = 'Code | Activity | Role\n' + marker + ' | Verify the invoice number | Clerk'
+    const request: GenerationRequest = {
+      name: sample.title, domain: sample.domain,
+      documents: [{ id: 'doc-1', title: sample.title, kind: 'requirement', text: sample.text + '\n' + passage }],
+    }
+    const output = JSON.parse(makeVerifiedModelJsonForSample(sample, freshness))
+    output.sources[0].text = passage
+    expect(verifyHostBlueprintOutput(JSON.stringify(output), request, freshness).sources.some(s => s.text === passage)).toBe(true)
+    output.sources[0].text = passage.replace('\\', '')
+    expect(() => verifyHostBlueprintOutput(JSON.stringify(output), request, freshness)).toThrow(
+      expect.objectContaining({ check: 'quote-not-in-documents' }))
+  })
+
   it('rejects any step whose cited quote does not appear verbatim in the source (never repairs)', () => {
     const proseSample = EXTRACTION_SAMPLE_DOCUMENTS.find(d => d.shape === 'narrative-prose')!
     const request: GenerationRequest = {
