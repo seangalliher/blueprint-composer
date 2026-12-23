@@ -78,6 +78,16 @@ try {
   await page.getByRole('textbox', { name: /Matching skill prompt/ }).fill('Compare the regional warehouse receipts.')
   await button('Apply to preview').click()
   await expect(page.getByRole('heading', { name: 'Regional workbench' })).toBeVisible()
+  await page.getByText('Compare a library update').click()
+  const original=join(process.cwd(),'../samples/collections/vendor-invoice-exceptions.blueprint.json')
+  const update=JSON.parse((await import('node:fs')).readFileSync(original,'utf8'))
+  const c=update.extensions['x-pbc-collection-v1']
+  c.revision++
+  c.assets.skill.prompt='Compare receipts with updated policy.'
+  await page.getByLabel('Original collection').setInputFiles(original)
+  await page.getByLabel('New library revision').setInputFiles({name:'update.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(update))})
+  await button('Compare designs').click()
+  await expect(page.getByText('Skill · Conflict',{exact:true})).toBeVisible()
   await page.getByRole('checkbox').check()
   const download = page.waitForEvent('download')
   await button('Download collection').click()

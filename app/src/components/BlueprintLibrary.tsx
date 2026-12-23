@@ -6,6 +6,7 @@ import { getSeedBlueprints } from '../domain/seeds'
 import { originFor, libraryUrl as hub, type Origin } from '../domain/lineage'
 import { portableHash, encodeProcessPack } from '../domain/process-packs'
 import { ProcessDiagram } from './ProcessDiagram'
+import {CollectionComparison} from './CollectionComparison'
 import { CollectionPanel } from './CollectionPanel'
 import { collectionKey } from '../domain/collections'
 import { libraryPack, creditExport, invoiceStarter, customizePack } from '../domain/library-pack'
@@ -125,6 +126,7 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
       </section>}
       <ProcessDiagram key={b.id} blueprint={b} collection={collection}/>
       {collection && <CollectionPanel key={preview.key} collection={collection} apply={preview.sharing?apply:undefined} dirty={()=>{setDirty(true);say('Apply changes before saving or downloading.')}} busy={busy}/>}
+      {collection&&preview.sharing&&!dirty&&<CollectionComparison key={'compare-'+preview.key} local={preview.pack}/>}
       {collection && <p role="status">{status}</p>}
       <details><summary>All step descriptions</summary>{b.nodes.map(n=><details key={n.id}><summary>{n.label} · {n.kind}</summary><p>{n.description}</p><p>{n.instructions}</p></details>)}</details>
       {preview.sharing && <>

@@ -34,3 +34,15 @@ from unknown revisions and private derivatives. An optional expected digest
 must match before saving. Validation alone does not authenticate an author.
 Show package scope, version, rights, destination and host boundaries while
 reviewing. Retain the separate canonical digest for portable lineage.
+
+## Compare a fork with a library update (#19)
+
+Keep the existing source digest scoped to the workflow graph. Compare the
+entire validated collection independently before deciding what to adopt.
+Verify the base file against the direct parent digest of the local fork.
+Use the same collection ID for updates and require a higher revision.
+Show overlapping changes at asset granularity, including skill prompts
+and app changes that leave the workflow graph unchanged. Normalize rebased
+step IDs by graph position. Treat reorderings as changes. Keep the three
+files separate. This review never applies edits, merges changes, proves
+publisher identity or automatically accepts upstream instructions.
