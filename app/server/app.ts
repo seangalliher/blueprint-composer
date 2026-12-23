@@ -36,6 +36,7 @@ import { approvedPublishGrants } from './studio-mcp/policy.js'
 import type { StudioPublisherOptions } from './studio-mcp/publish.js'
 import { StudioMcpSession } from './studio-mcp/session.js'
 import { blueprintSchema, catalogUploadSchema, documentExtractUploadSchema, generationRequestSchema, hasUnsafeNarrative, identifierSchema, MAX_CATALOG_BYTES, MAX_CATALOG_JSON_BYTES, MAX_DOCUMENT_EXTRACT_BYTES, MAX_DOCUMENT_EXTRACT_JSON_BYTES, MAX_JSON_BYTES, proofEvidenceListSchema } from './validation.js'
+import { checkInvoiceOutcomes, inspectionRequest } from './invoice-verification.js'
 import { loadOidcAuthenticatorFromEnv } from './oidc-auth.js'
 import { handleWorkspaceError, registerIntakeRoutes, registerWorkspaceRoutes, type WorkspaceTestDependencies } from './workspace-routes.js'
 
@@ -501,6 +502,13 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.post('/api/execution-choices',(req,res)=>res.json(store.saveChoice(req.body)))
   app.get('/api/business-skills/:id',(req,res)=>res.json(store.skills(req.params.id)))
   app.post('/api/business-skills',(req,res)=>res.json(store.changeSkill(req.body)))
+  app.post('/api/invoice-journal/:id/check', async (req,res) => {
+    res.set('Cache-Control','no-store')
+    const request = inspectionRequest.safeParse(req.body)
+    const result = request.success && await checkInvoiceOutcomes(store.invoiceJournal(req.params.id),request.data)
+    if (!result) { res.status(400).json({code:'INVALID_INVOICE_RECEIPT'}); return }
+    res.json(result)
+  })
   app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
   app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
   app.post('/api/invoice-design', (req,res)=>res.json(store.reviewInvoiceDesign(req.body)))

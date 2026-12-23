@@ -149,6 +149,26 @@ acceptance protocol; an exported fixture worksheet cannot supply them. AD-0007
 remains in progress. The separately authorized observed-outcome pilot and human
 acceptance also remain open despite the completed technical checks.
 
+## Invoice outcome reconciliation (#22)
+
+A workflow run does not establish that the invoice decision was correct.
+Allow an independent controls system to attest a cohort's verdicts. The
+Windows machine administrator must first register a company-specific
+Ed25519 public key controlled by that system outside the personal workspace.
+The operator must have no access to the signing key or the machine policy.
+A self-administered installation cannot establish that separation.
+
+Compare a detached, signed report with one retained observed cohort. Bind
+the company, process and blueprint revisions, published deployment and
+service revision, population, pseudonymous case IDs, scenarios and ordered
+event steps and timestamps. Show mismatches and missing verdicts separately.
+Only a matching case verdict can corroborate reported quality. No signature
+verifies cost, duration, causality or a business goal. Never promote the
+underlying operator submission, a synthetic sample or an entire improvement.
+Do not persist uploaded receipts or copy verdicts into reusable patterns.
+A new check must read current machine policy again. Without an independently
+administered source the observation remains unverified.
+
 ## Validation and Reconsideration
 
 A reviewer must trace a displayed outcome to the case, action, human authority

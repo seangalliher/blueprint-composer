@@ -91,6 +91,43 @@ try {
   await page.getByLabel(/Save this de-identified/).check()
   await button('Record follow-up').click()
   await expect(page.getByText(/After · Synthetic/)).toBeVisible()
+  await expect(page.getByText('Check case outcomes against independent review')).toHaveCount(0)
+  // Browser fixture only. Exercise the observed-report controls without installing a machine key.
+  const matcher = '**/api/invoice-journal/**'
+  await page.route(matcher, async route => {
+    if (route.request().url().endsWith('/check')) {
+      const body = route.request().postDataJSON()
+      if (body.cohort !== 'baseline') throw Error('wrong cohort')
+      if (!body.receipt) return route.fulfill({json:{scope:{company:'demo'}}})
+      return route.fulfill({json:{issuedAt:'2026-01-31T00:00:00Z',results:[
+        {case:'demo-0',status:'matched',verdict:true},
+        {case:'demo-1',status:'disputed',verdict:false},
+        {case:'demo-2',status:'missing',verdict:null},
+      ]}})
+    }
+    const response = await route.fetch()
+    const json = await response.json()
+    json.history[0].baseline.trace.source = 'observed'
+    json.history[0].baseline.summary.source = 'observed'
+    await route.fulfill({response,json})
+  })
+  await page.reload()
+  await button('Compare').click()
+  await journal()
+  await page.getByText('Check case outcomes against independent review').click()
+  const download = page.waitForEvent('download')
+  await button('Download review scope').click()
+  expect((await download).suggestedFilename()).toBe('invoice-baseline-scope.json')
+  const report = page.getByLabel('Signed reviewer report (before)')
+  const upload = text => report.setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(text)})
+  await upload('{"message":"fixture"}')
+  await expect(page.getByText(/1 of 3 reported outcomes corroborated/)).toBeVisible()
+  await expect(page.getByText(/Disagrees with reported result/)).toBeVisible()
+  await expect(page.getByText(/Reviewer decision missing/)).toBeVisible()
+  await upload('invalid')
+  await expect(page.getByText(/Unable to verify/)).toBeVisible()
+  await expect(page.getByText(/reported outcomes corroborated/)).toHaveCount(0)
+  await page.unroute(matcher)
   await button('Close dialog').click()
   await button('Portfolio').click()
   await field('Company').selectOption({ label: 'Parent' })

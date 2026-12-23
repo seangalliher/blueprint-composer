@@ -1098,6 +1098,28 @@ Clearing browser storage removes them. They are outside the workspace backup.
    the receiving owner's review before saving. Company filters organize a
    local workspace. They do not provide access control between users.
 
+### Check an observed invoice decision
+
+Open **Compare → Optimize & Reuse**. Under a saved observed sample, expand
+**Check case outcomes against independent review**. Synthetic samples have no
+verification control. Use **Download review scope** only if you can share the
+company and deployment identifiers, case references, ordered steps and UTC
+timestamps with your independent controls team. The file omits operator
+verdicts, minutes and credits. Nothing is sent to a reviewer automatically.
+
+The reviewer must check the scope against independent records and return a
+signed report using the [reviewer format](invoice-outcome-review.md).
+Select the report under the matching before or after sample. Composer checks
+the signature using the current machine policy. Each case shows agreement,
+disagreement, a missing reviewer decision or a missing operator result.
+Agreement that a decision was incorrect is still a quality failure.
+
+The comparison is temporary. Checking a file leaves saved observations and
+reusable patterns unchanged. A mismatch does not change the reported score.
+Investigate it with your controls team. This feature cannot establish that
+the reviewer was independent if the operator controls the computer policy,
+the signing key or the review system.
+
 ## Start from the business process catalog
 
 Open **Process catalog**. Choose **Vendor invoice exceptions** or

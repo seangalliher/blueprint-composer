@@ -1,3 +1,4 @@
+import { InvoiceOutcomeCheck } from './InvoiceOutcomeCheck'
 import { useEffect, useState } from 'react'
 import type { Feedback, Journal, Sample } from '../domain/improvements'
 import type { Blueprint } from '../domain/contracts'
@@ -6,13 +7,13 @@ import type { Collection } from '../domain/collections'
 import { traceExample } from '../domain/invoice-trace'
 import { requestJson } from '../ui/workbench'
 
-function Results({ sample: s, label }: { sample: Sample; label: string }) {
+function Results({ sample: s, label, url, reference }: { sample: Sample; label: 'Before'|'After'; url:string; reference:string }) {
   const r = s.summary
   const per = (n: number | null) => (n === null ? 'Missing' : (n / r.count).toFixed(2))
   return (
     <div>
       <strong>
-        {label} · {r.source === 'synthetic' ? 'Synthetic' : 'Observed, unverified'}
+        {label} · {r.source === 'synthetic' ? 'Synthetic' : 'Observed · operator report'}
       </strong>
       <p>
         {r.count} of {r.population} cases · {r.deviations} path deviations · {r.repeats} repeated visits
@@ -41,6 +42,7 @@ function Results({ sample: s, label }: { sample: Sample; label: string }) {
           </p>
         ))}
       </details>
+      {s.trace.source==='observed' && <InvoiceOutcomeCheck url={url} reference={reference} cohort={label==='Before'?'baseline':'later'} />}
     </div>
   )
 }
@@ -128,15 +130,15 @@ export function ImprovementJournal({
           {row.baseline && (
             <>
               <div className="journal-results">
-                <Results sample={row.baseline} label="Before" />
+                <Results url={url} reference={row.id} sample={row.baseline} label="Before" />
                 {row.later ? (
-                  <Results sample={row.later} label="After" />
+                  <Results url={url} reference={row.id} sample={row.later} label="After" />
                 ) : (
                   <strong>After · No evidence yet</strong>
                 )}
               </div>
               <p>
-                Case mix and missing records can bias comparisons. No independent verification. Review source
+                Case mix and missing records can bias comparisons. Uploaded observations alone do not establish independent verification. Review source
                 records before attributing gains.
               </p>
               {!row.later && row.after === b.version && base.version === row.before && (

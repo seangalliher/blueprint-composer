@@ -78,6 +78,18 @@ describe('local Express API', () => {
     return { runtime, server, send }
   }
 
+  it('rejects attempts to pass a company key, observations or a verdict to the journal check',async()=>{
+    const {send}=await startTestBackend()
+    for (const extra of [{publicKey:'local'}, {trace:{source:'observed'}}, {verified:true}, {receipt:null}]) {
+      const result=await send('/api/invoice-journal/sample/check','POST',{
+        reference:'10000000-1000-4000-8000-000000000001',cohort:'baseline',...extra,
+      })
+      expect(result.status).toBe(400)
+      expect(result.headers['cache-control']).toBe('no-store')
+      expect(result.data).toEqual({code:'INVALID_INVOICE_RECEIPT'})
+    }
+  })
+
   it('requires an explicit Studio check to clear a persisted operation after restart', async () => {
     writeFileSync(join(directory, 'guided-operation.json'), JSON.stringify({ operation: 'test', url: 'private' }))
     const { send } = await startTestBackend()
