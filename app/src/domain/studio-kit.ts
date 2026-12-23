@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
+import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog.js'
 import type { Blueprint } from './contracts'
 
 const match = z.strictObject({

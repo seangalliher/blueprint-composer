@@ -122,6 +122,16 @@ unknown. Return only per-kind ordinals and bounded states. This separate
 snapshot cannot alter the definition comparison, enter a kit or authorize
 execution. Never retry an unread asset automatically.
 
+## Performance from the portfolio
+
+With separate opt-in, inspect a saved process only after a fresh exact
+comparison. Read the definition again after inspection. Reject revision,
+identity, account or definition changes. Recheck the local projection before
+returning aggregates. Never attach the seven-day window to a specific
+workflow version. It may include executions before the current design.
+Keep the results ephemeral and out of portable kits. Inspection confers no
+authority to run or modify an asset.
+
 ## Validation
 
 Use synthetic references to verify that the preview matches the discovered

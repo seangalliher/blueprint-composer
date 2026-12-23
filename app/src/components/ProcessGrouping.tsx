@@ -4,6 +4,7 @@ import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-c
 import { exactStudioMatch } from '../domain/studio-kit'
 import type { Blueprint } from '../domain/contracts'
 import { downloadBytes } from '../ui/workbench'
+import { PerformanceSummary, type PerformanceSnapshot } from './ProcessInspection'
 import './ProcessGrouping.css'
 
 type Comparison = {
@@ -86,6 +87,7 @@ function LinkedStates({ data }: { data: Availability }) {
 
 type Preview = {
   availability?: Availability
+  performance?: PerformanceSnapshot
   comparison?: Comparison
   draft: {
     displayName: string
@@ -117,6 +119,7 @@ export function ProcessGrouping({
   const [name, setName] = useState(process.name.slice(0, 30).trim())
   const [selected, setSelected] = useState<string[]>([])
   const [agentId, setAgentId] = useState('')
+  const [inspect, setInspect] = useState(false)
   const [checkAssets, setCheckAssets] = useState(false)
   const compare = agentId.trim() !== ''
   const invalidId = compare && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(agentId.trim())
@@ -152,7 +155,7 @@ export function ProcessGrouping({
       const response = await fetch('/api/studio/mcp/process-preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(180_000)]),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(inspect ? 360_000 : 180_000)]),
         body: JSON.stringify({
           processId: process.id,
           processVersion: process.version,
@@ -160,6 +163,7 @@ export function ProcessGrouping({
           companyId,
           environment,
           displayName: name.trim(),
+          ...(compare && inspect ? { inspectPerformance: true } : {}),
           ...(compare && checkAssets ? { includeAssetStates: true } : {}),
           ...(compare ? { agentId: agentId.trim() } : {}),
           workflowIds: picked.map((c) => c.identity.workflowId),
@@ -245,6 +249,7 @@ export function ProcessGrouping({
                 disabled={!!blocked || (!checked && picked.length >= 10)}
                 onChange={() => {
                   reset()
+                  setInspect(false)
                   setCheckAssets(false)
                   setSelected(checked ? selected.filter((url) => url !== link.url) : [...selected, link.url])
                 }}
@@ -277,7 +282,7 @@ export function ProcessGrouping({
             Saved process agent ID (optional)
             <input type="text" autoComplete="off" spellCheck={false} maxLength={64}
               placeholder="Compare with a Studio process" value={agentId} aria-invalid={invalidId}
-              onChange={event => { reset(); setCheckAssets(false); setAgentId(event.target.value) }} />
+              onChange={event => { reset(); setInspect(false); setCheckAssets(false); setAgentId(event.target.value) }} />
           </label>
         )}
         {eligible && compare && !invalidId && (
@@ -285,6 +290,13 @@ export function ProcessGrouping({
             <input type="checkbox" checked={checkAssets}
               onChange={event => { reset(); setCheckAssets(event.target.checked) }} />
             <span>Check linked assets in Studio (reads up to 500 agents and workflows without running them)</span>
+          </label>
+        )}
+        {eligible && compare && !invalidId && (
+          <label>
+            <input type="checkbox" checked={inspect}
+              onChange={event => { reset(); setInspect(event.target.checked) }} />
+            <span>Check performance if the process matches (last 7 days, first 8 assets, up to 20 runs per workflow)</span>
           </label>
         )}
         {invalidId && <small>Enter a complete process agent UUID or clear it to check workflow coverage only.</small>}
@@ -309,6 +321,16 @@ export function ProcessGrouping({
             confirm execution or results.
           </p>
           {preview.comparison && <ComparisonSummary report={preview.comparison} />}
+          {inspect && preview.comparison && (
+            preview.performance && exactStudioMatch(preview.comparison) ? (
+              <section aria-label="Studio performance">
+                <h4>Last 7 days in Studio</h4>
+                <p>Runs may include earlier versions of this process.</p>
+                {!preview.performance.complete && <p>Partial or unconfirmed coverage. Some linked assets may be missing.</p>}
+                <PerformanceSummary report={preview.performance} />
+              </section>
+            ) : <p>Performance check skipped. Compare an exact match to see run data.</p>
+          )}
           {preview.availability !== undefined && <LinkedStates data={preview.availability} />}
           {preview.comparison?.standalone && <SavedAgents data={preview.comparison.standalone} />}
           {compare && exactStudioMatch(preview.comparison) && (

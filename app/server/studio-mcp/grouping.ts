@@ -17,7 +17,8 @@ export const groupRequest = z.strictObject({
   displayName: z.string().trim().min(1).max(30),
   agentId: z.uuid().toLowerCase().optional(),
   includeAssetStates: z.literal(true).optional(),
-}).refine(input => !input.includeAssetStates || !!input.agentId)
+  inspectPerformance: z.literal(true).optional(),
+}).refine(input => !!input.agentId || (!input.includeAssetStates && !input.inspectPerformance))
 
 const savedDefinition = z.object({
   revision: z.string().min(1).max(500).regex(/\S/),

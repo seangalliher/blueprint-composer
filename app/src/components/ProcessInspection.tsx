@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-type Report = {
-  agentId: string
-  environmentId: string
+export type PerformanceSnapshot = {
   checkedAt: string
   complete: boolean
   coverage: number | null
@@ -11,6 +9,24 @@ type Report = {
 
 function percent(value: number | null) {
   return value === null ? 'Unavailable' : value.toLocaleString(undefined, { maximumFractionDigits: 2 }) + '%'
+}
+
+type Report = PerformanceSnapshot & { agentId: string; environmentId: string }
+
+export function PerformanceSummary({ report }: { report: PerformanceSnapshot }) {
+  return (
+    <>
+      <p>
+        Evidence coverage · {percent(report.coverage)}
+        <br />
+        Within the time target · {percent(report.withinTarget)}
+      </p>
+      <small>
+        Checked {new Date(report.checkedAt).toLocaleString()}. These measures describe execution. Verify
+        the business outcome separately.
+      </small>
+    </>
+  )
 }
 
 export function ProcessInspection({
@@ -97,19 +113,7 @@ export function ProcessInspection({
       </div>
       <div role="status">
         {id.trim() && !valid ? 'Enter a complete process agent UUID.' : message}
-        {report && (
-          <>
-            <p>
-              Evidence coverage · {percent(report.coverage)}
-              <br />
-              Within the time target · {percent(report.withinTarget)}
-            </p>
-            <small>
-              Checked {new Date(report.checkedAt).toLocaleString()}. These measures describe execution. Verify
-              the business outcome separately.
-            </small>
-          </>
-        )}
+        {report && <PerformanceSummary report={report} />}
       </div>
     </details>
   )

@@ -90,7 +90,7 @@ const groupingTools: ToolDescriptor[] = [
 function makeMcpHarness(options: {
   grouping?: boolean
   savedProcess?: { payload: Record<string, unknown>; unsafe?: boolean }
-  inspection?: { payload: Record<string, unknown>, unsafe?: boolean }
+  inspection?: { payload: Record<string, unknown>, unsafe?: boolean, onRead?: () => void }
   validationValid?: boolean
   tamperReadback?: boolean
   failReadbackOnce?: boolean
@@ -151,7 +151,11 @@ function makeMcpHarness(options: {
       },
       manage_processes: args => {
         calls.push({ action: String(args.action), parameters: args })
-        return { json: options.savedProcess?.payload ?? options.inspection?.payload ?? {} }
+        if (args.action === 'inspect') {
+          options.inspection?.onRead?.()
+          return { json: options.inspection?.payload ?? {} }
+        }
+        return { json: options.savedProcess?.payload ?? {} }
       },
       get_copilot_studio_skills: args => {
         if (!options.grouping || args.name !== 'process-operations' || args.path !== 'SKILL.md') return { isError: true, text: 'Unavailable' }
@@ -166,7 +170,7 @@ function makeMcpHarness(options: {
             return {json:{actions:[{action:'get', readOnly:!options.savedProcess.unsafe, destructive:false,
               inputSchema:{properties:{agentId:{format:'uuid'},includeAssetStates:{type:'boolean'}}}}]}}
           }
-          if (options.inspection) return { json: { actions: [{
+          if (options.inspection && (args.parameters as {actions:string[]}).actions[0] === 'inspect') return { json: { actions: [{
             action: 'inspect', readOnly: true, destructive: !!options.inspection.unsafe,
             inputSchema: { properties: { agentId: {format:'uuid'}, windowDays:{type:'integer'}, runLimit:{type:'integer'} } },
           }] } }
@@ -1119,7 +1123,8 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
   it('previews a verified process from fresh workflow reads without invoking or publishing assets', async () => {
     const { process, blueprint, plan } = samplePlan()
     const savedProcess = { payload: {} as Record<string,unknown>, unsafe:false }
-    const harness = makeMcpHarness({ grouping: true, savedProcess, publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    const inspection = { payload: {} as Record<string,unknown>, onRead: () => {} }
+    const harness = makeMcpHarness({ grouping: true, savedProcess, inspection, publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
     await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
     const { postJson, close } = await startPublishRoutes(harness, makeTempDir())
     const path = '/api/studio/mcp/process-preview'
@@ -1141,7 +1146,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(projection.draft.definition.steps[projection.sourceIds.indexOf(plan.agents[0].sourceNodeId)])
         .toMatchObject({ assets: [{ id: CREATED_FLOW_ID }, { id: second }] })
       expect(() => projectWorkflowGroup(pair, blueprint, request, [plan, { ...plan, agents: [], decisions: [] }])).toThrow()
-      for (const invalid of [{ publish: true }, { companyId: CREATED_FLOW_ID }, { workflowIds: [CREATED_FLOW_ID, CREATED_FLOW_ID] },
+      for (const invalid of [{ inspectPerformance:true }, { publish: true }, { companyId: CREATED_FLOW_ID }, { workflowIds: [CREATED_FLOW_ID, CREATED_FLOW_ID] },
         { environment: SANDBOX_ENV_B_ID }, { processVersion: process.version }, { blueprintVersion: blueprint.version + 1 }]) {
         expect((await postJson(path, { ...input, ...invalid })).status).toBeGreaterThanOrEqual(400)
       }
@@ -1159,12 +1164,30 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       const matched = await postJson(path,compare)
       expect(matched.json.comparison).toMatchObject({goal:true, displayName:true, name:true, references:true, structure:true, changedSteps:[], extraSteps:0})
       expect(harness.calls.at(-1)?.parameters).toEqual({action:'get',parameters:{agentId:second,includeAssetStates:false}})
+      expect(matched.json).not.toHaveProperty('performance')
+      const withRuns = { ...compare, inspectPerformance:true }
+      inspection.payload = { environmentId:SANDBOX_ENV_ID, agentId:second, dataComplete:true,
+        evidenceCoveragePercent:82, withinTimeTargetPercent:91, runDetails:'PRIVATE_RUN' }
+      const performance = await postJson(path,withRuns)
+      expect(performance.json.performance).toEqual({checkedAt:expect.any(String),complete:true,coverage:82,withinTarget:91})
+      expect(JSON.stringify(performance.json)).not.toContain('PRIVATE_RUN')
+      expect(performance.json.comparison).not.toHaveProperty('performance')
+      expect(harness.calls.slice(-5).map(c=>c.action)).toEqual(['get','describe_actions','inspect','describe_actions','get'])
+      for (const patch of [{revision:'later'}, {displayName:'Changed'}]) {
+        inspection.onRead = () => { savedProcess.payload = {...saved,...patch} }
+        expect((await postJson(path,withRuns)).status).toBeGreaterThanOrEqual(400)
+        savedProcess.payload = saved
+      }
+      inspection.onRead = () => {}
       const standalone = { kind:'Agent', schemaName:'PRIVATE_SCHEMA' }
       const grouped = structuredClone(saved)
       grouped.definition.assets.push({...standalone,role:'PRIVATE_ROLE'})
       grouped.definition.steps[0].assets = [...(grouped.definition.steps[0].assets ?? []), standalone]
       savedProcess.payload = grouped
-      const groupedRead = await postJson(path,compare)
+      const priorInspections = harness.calls.filter(c=>c.action==='inspect').length
+      const groupedRead = await postJson(path,withRuns)
+      expect(groupedRead.json).not.toHaveProperty('performance')
+      expect(harness.calls.filter(c=>c.action==='inspect')).toHaveLength(priorInspections)
       expect(groupedRead.json.comparison).toMatchObject({
         references:false, changedSteps:[1],
         standalone:{unresolved:false,agents:[{number:1,positions:[{saved:1,local:1}]}]},

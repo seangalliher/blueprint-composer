@@ -562,6 +562,14 @@ Composer could not confirm the state. The response format still needs
 sandbox validation. Check permissions and actual runs in Studio. Availability
 stays outside the comparison and the downloaded kit.
 
+Select **Check performance if the process matches** to see how much
+run evidence Studio has and how often work met its time target. Composer
+checks the saved definition and revision again after reading. If either
+changes, compare again. A mismatch skips inspection. Studio reports the
+last seven days for up to eight linked assets and 20 runs per workflow.
+These numbers can span multiple versions. Review partial coverage before
+drawing conclusions. No run details or performance figures enter the kit.
+
 After an exact match, select **Download process kit with Studio setup**.
 The ZIP includes a historical comparison date and reference count in
 `kit.yaml` and a receiving-team checklist in `references/studio-setup.md`.

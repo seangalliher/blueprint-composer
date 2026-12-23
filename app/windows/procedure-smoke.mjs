@@ -98,6 +98,7 @@ try {
     expect(input.workflowIds).toEqual([id])
     expect(input.environment).toBe(environment)
     checks++
+    expect(input.inspectPerformance).toBe(checks > 1 ? true : undefined)
     expect(input.includeAssetStates).toBe(checks === 3 ? true : undefined)
     if (checks === 1) expect(input.agentId).toBeUndefined()
     else expect(input.agentId).toBe(other)
@@ -109,6 +110,7 @@ try {
       changedSteps:checks===2 ? [] : [1,2],extraSteps:checks===2 ? 0 : 1,checkedAt:new Date().toISOString(),
     } : undefined
     await route.fulfill({json:{comparison,
+      ...(checks===2?{performance:{checkedAt:new Date().toISOString(),complete:false,coverage:92,withinTarget:null}}:{}),
       ...(checks===3?{availability:{agents:['draft','unknown'],workflows:['ok']}}:{}),links:[{id,name:'Invoice brief',revision:'rev1'}],
       draft:{displayName:input.displayName,definition:{steps:[
         {id:'step-1',label:'Prepare brief',mode:'assisted',assets:[{id}]},
@@ -136,8 +138,13 @@ try {
   await expect(button('Compare with Studio')).toBeDisabled()
   await expect(grouping.getByText('No verified automation')).toHaveCount(0)
   await processId.fill(other)
+  await grouping.getByLabel(/Check performance if/).check()
   await button('Compare with Studio').click()
   await expect(grouping.getByText('Saved definition matches the preview')).toBeVisible()
+  const snapshot = grouping.getByRole('region',{name:'Studio performance'})
+  await expect(snapshot).toContainText('Evidence coverage · 92%')
+  await expect(snapshot).toContainText('Within the time target · Unavailable')
+  await expect(snapshot).toContainText('Partial or unconfirmed coverage')
   await checkAccess(page,'Process kit handoff')
   const downloading = page.waitForEvent('download', {timeout:10000})
   await kit.click()
@@ -151,9 +158,11 @@ try {
   console.log('Downloaded matched process kit with Studio setup and no remote IDs in kit metadata')
   await grouping.getByLabel('Studio name').fill('Changed')
   await expect(kit).toHaveCount(0)
+  await expect(snapshot).toHaveCount(0)
   await expect(grouping.getByText('Saved definition matches the preview')).toHaveCount(0)
   await grouping.getByLabel(/Check linked assets/).check()
   await button('Compare with Studio').click()
+  await expect(grouping.getByText(/Performance check skipped/)).toBeVisible()
   await grouping.getByText('Linked assets · 1 of 3 confirmed available').click()
   await expect(grouping.getByText('Agent 1 · Draft')).toBeVisible()
   await expect(grouping.getByText('Agent 2 · Unknown')).toBeVisible()

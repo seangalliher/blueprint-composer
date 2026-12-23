@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { targetScopeSchema } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
 import { studioWorkflowIdentity } from '../src/domain/process-catalog.js'
+import { exactStudioMatch } from '../src/domain/studio-kit.js'
 import { linkedAvailability } from './studio-mcp/standalone-references.js'
 import { compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup } from './studio-mcp/grouping.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
@@ -615,7 +616,7 @@ export function registerStudioConnectionRoutes(
   })
 
   app.post('/api/studio/mcp/process-preview', async (request, response) => {
-    request.socket.setTimeout(180_000)
+    request.socket.setTimeout(360_000)
     const parsed = groupRequest.safeParse(request.body)
     if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
     const input = parsed.data
@@ -657,6 +658,17 @@ export function registerStudioConnectionRoutes(
       const saved = input.agentId
         ? await observer.readProcessDefinition(input.environment, input.agentId, account, signal, input.includeAssetStates)
         : undefined
+      let performance
+      if (input.inspectPerformance && input.agentId && saved) {
+        const before = projectWorkflowGroup(initial.process, initial.blueprint, input, initial.retained.map(r => r.plan))
+        if (exactStudioMatch(compareSavedProcess(before.draft, saved))) {
+          const report = await observer.inspectProcess(input.environment, input.agentId, account, signal)
+          const after = await observer.readProcessDefinition(input.environment, input.agentId, account, signal)
+          if (after.revision !== saved.revision || !exactStudioMatch(compareSavedProcess(before.draft, after))) groupingRefused()
+          const { complete, checkedAt, coverage, withinTarget } = report
+          performance = { complete, checkedAt, coverage, withinTarget }
+        }
+      }
       if (account !== await session()) groupingRefused()
       const fresh = current()
       if (initial.company?.version !== fresh.company?.version ||
@@ -667,6 +679,7 @@ export function registerStudioConnectionRoutes(
       if (!saved) return preview
       return {
         ...preview, comparison: compareSavedProcess(preview.draft, saved),
+        ...(performance ? { performance } : {}),
         ...(input.includeAssetStates ? { availability: linkedAvailability(saved.definition, saved.assets) } : {}),
       }
     })
