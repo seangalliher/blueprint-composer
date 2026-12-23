@@ -13,6 +13,25 @@ const bindings = ['shared_dynamicsax', 'shared_teams'].map(connectorId => ({
 }))
 const target = { dataset: 'demo.operations.dynamics.com', invoice: 'DEMO-1', company: 'DEMO', order: 'PO-2', reviewer: 'reviewer@example.org' }
 
+it.each(['', 'Fresh_'])('checks returned company and record keys at %sCheck_identity', prefix => {
+  const { actions } = compileInvoiceNote(base, bindings, target, true).definition
+  const key = prefix + 'Check_identity'
+  const gate = actions[key] as { expression: { and: { equals: [string, boolean] }[] } }
+  const tests = gate.expression.and
+  for (const row of ['Invoice', 'Status']) {
+    const field = `body('${prefix}${row}')?['value']?[0]?['dataAreaId']`
+    expect(tests).toContainEqual({ equals: [`@equals(toLower(coalesce(${field},'')),'demo')`, true] })
+  }
+  for (const [row, field, value] of [
+    ['Invoice', 'InvoiceNumber', target.invoice], ['Status', 'Num', target.invoice],
+    ['Status', 'PurchId', target.order], ['Order', 'PurchaseOrderNumber', target.order],
+  ]) {
+    expect(tests).toContainEqual({ equals: [`@equals(body('${prefix}${row}')?['value']?[0]?['${field}'],'${value}')`, true] })
+  }
+  expect(actions[key]).toMatchObject({ else: { actions: { [key + '_stop']: { type: 'Terminate', inputs: { runStatus: 'Cancelled' } } } } })
+  expect(actions[prefix + 'Lines']).toMatchObject({ runAfter: { [key]: ['Succeeded'] } })
+})
+
 it('requires a named human, fresh evidence and a single non-retrying note write', () => {
   const { actions } = compileInvoiceNote(base, bindings, target).definition
   expect(JSON.stringify(actions).match(/"operationId":"PostItem"/g)).toHaveLength(1)

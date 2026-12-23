@@ -12,10 +12,24 @@ include the time to check the brief. Count corrections as well as minutes.
 
 ## Connected pilot · supervised note
 
-In the local process overview, open **PBC Vendor invoice resolution - supervised note v1**
-under linked workflows. Use the Studio run history to inspect the saved manual
-workflow. It is disabled after testing. Leave it disabled during walkthroughs.
-The original snapshot example below remains available separately.
+For a guided duplicate check, choose a sandbox invoice that already has a
+Composer test note. Review the signed-in account, environment, legal entity,
+invoice, order and Finance host. After validation, create one manual draft.
+Only with separate permission to use credits and activate that draft, choose
+**Activate, check once and disable**. Keep Composer open.
+
+The guided input is `CHECK/<invoice>`. An existing marker ends the run before
+approval. If no marker matches, the separate live-input condition stops CHECK.
+Confirm the result and **Workflow disabled · Draft**. If interrupted, inspect
+the named workflow in Studio, disable it if active, and reconcile its run
+history before clearing recovery. Never repeat a test to resolve an unknown
+outcome. A duplicate check does not verify the supervised write path.
+
+Newly compiled definitions filter Finance reads by legal entity and check
+the returned header and processing status company codes, invoice identifiers
+and order numbers before proceeding. Missing or conflicting identifiers stop
+the review. The same checks apply again after approval. Existing Studio drafts
+retain the definition they were created with.
 
 This sandbox specialization covers a pending USD draft with a processing error,
 one PO line, no returned invoice lines and no returned receipt. Missing rows

@@ -101,6 +101,11 @@ export function compileInvoiceNote(base: CompiledWorkflowPayload, bindings: Bind
     read(po, 'PurchaseOrderLinesV2', `PurchaseOrderNumber eq '${order}'`, 'PurchaseOrderNumber,OrderedPurchaseQuantity,PurchasePrice,InventoryLotId')
     requireCheck(prefix + 'Check_identity', [
       single(header), single(status), single(po),
+      ...[header, status].map(key => `equals(toLower(coalesce(${field(key, 'dataAreaId')},'')),'${company.toLowerCase()}')`),
+      `equals(${field(header, 'InvoiceNumber')},'${invoice}')`,
+      `equals(${field(status, 'Num')},'${invoice}')`,
+      `equals(${field(status, 'PurchId')},'${order}')`,
+      `equals(${field(po, 'PurchaseOrderNumber')},'${order}')`,
       `not(empty(${field(header, 'HeaderReference')}))`,
       `not(empty(${field(header, 'InvoiceAccount')}))`,
       `equals(${field(header, 'InvoiceAccount')},${field(status, 'InvoiceAccount')})`,
