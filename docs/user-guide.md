@@ -186,8 +186,9 @@ totaling at most 50,000 characters (including catalog metadata):
   or footer can sit between the parts. A blank page, a recognized step
   table or a switch back to regular text ends the example. Check the
   boundary when there are other running headers or the following steps
-  use the same fixed-width font. Word paragraph fonts can be inherited
-  from a parent style. Review theme and character styles manually.
+  use the same fixed-width font. Word paragraph and character styles can inherit
+  fonts from a parent of the same kind. Direct formatting takes precedence.
+  Check examples with theme fonts or unresolved character styles manually.
 
   A Word table row of several cells is written on one line with its
   cells separated by ` | `: a line break in a cell becomes a space, so a list typed

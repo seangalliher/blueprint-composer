@@ -199,6 +199,38 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect(map.sources[0].text).toContain('1. Example line.')
   })
 
+  it.each([
+    '<w:rStyle w:val="Prose"/>',
+    '<w:rStyle w:val="Sample"/><w:rFonts w:ascii="Arial"/>',
+    '<w:rFonts w:ascii="Arial"/><w:rStyle w:val="Sample"/>',
+    '<w:rStyle w:val="Cycle"/>',
+    '<w:rStyle w:val="WrongKind"/>',
+    '<w:rStyle w:val="Theme"/>',
+  ])('reads inherited Word character fonts and stops the example at %s', async next => {
+    const styles = '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:style w:type="paragraph" w:styleId="Fixed"><w:rPr><w:rFonts w:ascii="Consolas"/></w:rPr></w:style>' +
+      '<w:style w:type="character" w:styleId="Base"><w:rPr><w:rFonts w:ascii="Courier New"/></w:rPr></w:style>' +
+      '<w:style w:type="character" w:styleId="Sample"><w:basedOn w:val="Base"/></w:style>' +
+      '<w:style w:type="character" w:styleId="Prose"><w:basedOn w:val="Base"/><w:rPr><w:rFonts w:ascii="Arial"/></w:rPr></w:style>' +
+      '<w:style w:type="character" w:styleId="Cycle"><w:basedOn w:val="Cycle"/></w:style>' +
+      '<w:style w:type="character" w:styleId="WrongKind"><w:basedOn w:val="Fixed"/></w:style>' +
+      '<w:style w:type="character" w:styleId="Theme"><w:rPr><w:rFonts w:asciiTheme="minorHAnsi"/></w:rPr></w:style></w:styles>'
+    const run = (text: string, properties = '') =>
+      '<w:r><w:rPr>' + properties + '</w:rPr><w:t>' + text + '</w:t></w:r>'
+    const sample = '<w:rStyle w:val="Sample"/>'
+    const buffer = await buildSyntheticDocx({
+      bodyXml: '<w:p>' + run('Example payload:') + '</w:p><w:p>' + run('1. Sample posting.', sample) +
+        '</w:p><w:p><w:pPr><w:pStyle w:val="Fixed"/></w:pPr>' + run('1. ', sample) + run('Check the total.', next) +
+        '</w:p><w:p>' + run('2. Record the review.') + '</w:p>',
+      extraParts: { 'word/styles.xml': styles },
+    })
+    const result = await extractDocumentText('sample.docx', buffer)
+    const map = parseRequirementDocument('Invoice', result.text)
+    expect(map.nodes.filter(n => n.id.startsWith('step-')).map(n => n.label), result.text)
+      .toEqual(['Check the total.', 'Record the review.'])
+    expect(map.sources[0].text).toContain('1. Sample posting.')
+  })
+
   it('keeps page-spanning PDF example rows out of the process and preserves source pages', async () => {
     const pages = [
       'BT /F1 12 Tf 72 720 Td (1. Review the invoice.) Tj 0 -18 Td (Example payload for step 1:) Tj 0 -600 Td (Page 1 of 3) Tj ET',

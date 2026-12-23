@@ -330,9 +330,12 @@ function nameOf(attrs: Record<string, string>, local: string): string | undefine
   return value
 }
 
-function parseDocxStyles(xmlBuffer: Buffer | undefined): Map<string, StyleNumRef> {
+function parseDocxStyles(xmlBuffer: Buffer | undefined) {
   const styles = new Map<string, StyleNumRef>()
-  if (!xmlBuffer) return styles
+  const characters = new Map<string, StyleNumRef>()
+  const result = { styles, characters }
+  if (!xmlBuffer) return result
+  let active = styles
   const xmlText = new TextDecoder('utf-8', { fatal: true }).decode(xmlBuffer)
   const parser = new SaxesParser()
   let currentStyleId: string | undefined
@@ -353,15 +356,16 @@ function parseDocxStyles(xmlBuffer: Buffer | undefined): Map<string, StyleNumRef
     const attrs = tag.attributes
     if (localName === 'style') {
       const styleType = attrVal(attrs, 'type')
-      const styleId = !styleType || styleType === 'paragraph' ? nameOf(attrs, 'styleId') : undefined
+      active = styleType === 'character' ? characters : styles
+      const styleId = !styleType || styleType === 'paragraph' || styleType === 'character' ? nameOf(attrs, 'styleId') : undefined
       if (styleId) {
         currentStyleId = styleId
-        if (!styles.has(styleId)) styles.set(styleId, {})
+        if (!active.has(styleId)) active.set(styleId, {})
       } else {
         currentStyleId = undefined
       }
     } else if (currentStyleId) {
-      const entry = styles.get(currentStyleId)!
+      const entry = active.get(currentStyleId)!
       if (localName === 'basedOn') {
         entry.basedOn = nameOf(attrs, 'val')
       } else if (localName === 'rFonts') {
@@ -395,9 +399,9 @@ function parseDocxStyles(xmlBuffer: Buffer | undefined): Map<string, StyleNumRef
     parser.write(xmlText).close()
   } catch (error) {
     if (error instanceof DocumentExtractError) throw error
-    return styles
+    return result
   }
-  return styles
+  return result
 }
 
 interface StyleNumbering {
@@ -655,7 +659,8 @@ interface ParagraphFrame {
 export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocumentResult> {
   const { documentXml, numberingXml, stylesXml } = await validateAndReadDocxXml(buffer)
   const numbering = parseDocxNumbering(numberingXml)
-  const styles = parseDocxStyles(stylesXml)
+  const { styles, characters } = parseDocxStyles(stylesXml)
+  const characterWidth = inheritedField(characters, 'width')
   const styleNumbering = styleNumberingResolver(styles)
   const styleWidth = inheritedField(styles, 'width')
   const xmlText = new TextDecoder('utf-8', { fatal: true }).decode(documentXml)
@@ -816,8 +821,9 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
     } else if (localName === 'r') {
       runMono = undefined
     } else if (localName === 'rStyle') {
-      // An unresolved character style can override the paragraph font.
-      runMono ??= false
+      // Direct formatting wins in either XML order. An unresolved character
+      // style may override the paragraph font, so keep that run visible.
+      runMono ??= characterWidth(nameOf(tag.attributes, 'val')) === 'fixed'
     } else if (localName === 'rFonts') {
       runMono = fixedWidth(tag.attributes)
     } else if (localName === 'pStyle' && paragraphStack.length > 0) {
