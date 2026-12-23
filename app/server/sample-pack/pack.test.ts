@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import { candidatePassages } from '../../src/domain/procedure-review.js'
 import { parseRequirementDocument } from '../../src/domain/blueprint.js'
 import { evaluateExtractionSuite } from '../../src/domain/extraction-eval.js'
 import { getSeedBlueprints } from '../../src/domain/seeds.js'
@@ -64,6 +65,25 @@ describe('sample process document pack (#104)', () => {
     const first = await buildDocument(spec)
     const second = await buildDocument(spec)
     expect(second.files.map(file => file.content.toString('base64'))).toEqual(first.files.map(file => file.content.toString('base64')))
+  })
+
+  it('offers only sourced narrative procedure sentences for optional review across six renditions', async () => {
+    let total = 0
+    let renditions = 0
+    for (const document of pack.documents.filter(d => d.spec.shape === 'narrative-prose')) {
+      const expected = document.expectations.expectedSteps.map(step => collapse(step.sourcePassage))
+      for (const file of document.files.filter(candidate => /\.(md|docx|pdf)$/.test(candidate.path))) {
+        const source = file.path.endsWith('.md') ? markdownOf(document)
+          : (await extractDocumentText(file.path.split('/').at(-1)!, file.content)).text
+        const rows = candidatePassages(source)
+        expect(rows.map(row => collapse(row.quote)), file.path).toEqual(expected.filter(t => !/\bnot\b/i.test(t)))
+        expect(rows.every(row => source.includes(row.quote))).toBe(true)
+        expect(parseRequirementDocument('Review', source).nodes.some(node => node.id.startsWith('step-'))).toBe(false)
+        total += rows.length
+        renditions++
+      }
+    }
+    expect({ total, renditions }).toEqual({ total: 48, renditions: 6 })
   })
 
   it('keeps every expected passage verbatim in the Markdown source', () => {

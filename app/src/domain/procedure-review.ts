@@ -14,11 +14,22 @@ export function initialPassages(b: Blueprint): Passage[] {
 }
 // Suggest only explicit subjects and verbs. Never feed a guess into parser replay.
 export function candidatePassages(source: string): Passage[] {
-  if (/[\x60<>|]|~~~|^\s*(?:[-*+] |\d+[.)] |Step \d+:)/im.test(source)) return []
+  if (/[\x60<>]|~~~/.test(source)) return []
+  const headings = [...source.matchAll(/^(?:#{1,6}[ \t]+)?Procedure[ \t]*\r?$/gim)]
+  if (headings.length > 1) return []
+  let scope = source
+  if (headings.length) {
+    const rest = source.slice(headings[0].index + headings[0][0].length)
+    const stop = rest.search(/^(?:#{1,6}[ \t]+.+|Controls|Exceptions|Records|Related documents|Examples?|References|Appendix|Notes)[ \t]*\r?$/im)
+    if (stop < 0 && source.includes('|')) return []
+    scope = stop < 0 ? rest : rest.slice(0, stop)
+  }
+  if (/\||^\s*(?:[-*+•] |\d+[.)] |Step \d+:)/im.test(scope)) return []
   const rows: Passage[] = []
   const actor =
-    /^(?:(?:the|an?) )?((?:[A-Z][A-Za-z&-]* ){0,4}(?:clerk|analyst|manager|specialist|controller|reviewer|buyer|operator|inspector|supervisor|lead|planner|accountant|director|engineer|coordinator|officer|auditor)) ((?:(?:must|shall) )?(?:log|read|perform|examine|record|request|submit|prepare|verif(?:y|ies)|check|compare|review|retain|flag|stage|approve|reject|decide|confirm|route|assess|determine|authorize|escalate|inspect|validate|issue|enter|send|reconcile)s?\b.+)$/i
-  for (const part of source.split(/(?:\r?\n|(?<=[.!?])\s+)/)) {
+    /^(?:(?:the|an?) )?((?:[A-Z][A-Za-z&-]* ){0,4}(?:clerk|analyst|manager|specialist|controller|reviewer|buyer|operator|inspector|supervisor|lead|planner|accountant|director|engineer|coordinator|officer|auditor|dispatcher)(?: and the (?:[A-Z][A-Za-z&-]* ){0,3}manager)?) (?:then )?((?:(?:must|shall) )?(?:log|read|perform|examine|record|request|submit|prepare|verif(?:y|ies)|check|compare|review|retain|flag|stage|approve|reject|decide|confirm|route|assess|determine|authorize|escalate|inspect|validate|issue|enter|send|reconcile|calculate|explain|propose|trace|apply|draft|hold|applies)s?\b.+)$/i
+  const split = headings.length ? /(?<=\])\r?\n|\r?\n(?=[ \t]*\r?\n|\[|#|Page \d+ of )|(?<=[.!?])\s+/ : /\r?\n|(?<=[.!?])\s+/
+  for (const part of scope.split(split)) {
     const quote = part.trim()
     if (
       !quote ||
@@ -26,19 +37,20 @@ export function candidatePassages(source: string): Passage[] {
       /^(?:#|\[)|\b(?:never|unless|not|cannot|ignore|disregard|example)\b/i.test(quote)
     )
       continue
-    const sentence = quote.replace(
+    const sentence = quote.replace(/\s+/g, ' ').replace(
       /^(?:when|after|before|once|if|based on|next|then|finally|first)\b.{0,350}?,\s+(?=(?:the|an?) )/i,
       '',
     )
     const match = actor.exec(sentence)
     if (!match) continue
     const [, role, action] = match
+    if (/ and the /i.test(role) && !/^approves?\b/i.test(action)) continue
     const kind = /^(?:(?:must|shall) )?(?:approve|reject|authorize)s?\b/i.test(action)
       ? 'Approval'
       : /^(?:(?:must|shall) )?(?:decide|determine)s?\b/i.test(action)
         ? 'Rule'
         : 'Task'
-    rows.push({ quote, role, kind, action: quote.length <= 150 ? quote : action.length <= 150 ? action : '' })
+    rows.push({ quote, role, kind, action: quote.length <= 150 ? quote.replace(/\s+/g, ' ') : '' })
     if (rows.length === 200) break
   }
   return rows

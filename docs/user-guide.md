@@ -369,6 +369,15 @@ In **Blueprint library → Start with a procedure**, choose your own file.
 For numbered lists and tables you can use the original extraction or select
 **Correct steps and roles**. Prose opens in review automatically.
 
+If **Preview suggested steps** appears, compare each suggestion with its
+source. Choose **Use suggestions for review** to edit them. A clearly marked
+Procedure section can be read separately from a preceding table of roles.
+Suggestions use explicit English roles and actions. They can miss exceptions
+and deliberately skip sentences containing words such as “not” or “never”.
+Add missing passages manually. Write a short action for any long excerpt
+and retain its conditions. The automatic extraction scores below exclude
+these optional suggestions.
+
 Choose a sentence or highlight text in the original, then select **Add selected passage**.
 Check the boundaries, edit the action, name the role and classify the step. Move the steps
 into the right order. Verify rules and approvals explicitly. Changes clear confirmation.

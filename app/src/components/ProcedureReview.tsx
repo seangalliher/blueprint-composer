@@ -48,8 +48,8 @@ export function ProcedureReview({
         <details>
           <summary>Preview {suggestions.length} suggested steps</summary>
           <p>
-            These are possible steps with explicit roles. Check the original for missed instructions,
-            conditions and exceptions.
+            Check the original for missing steps, especially exceptions and sentences containing “not” or
+            “never”. Add those passages manually. Give long excerpts a short action name before saving.
           </p>
           {suggestions.map((s, i) => (
             <blockquote key={i}>

@@ -40,6 +40,19 @@ it('keeps multiline selections and escaped cell boundaries, refusing unsupported
 import { candidatePassages } from './procedure-review'
 import { EXTRACTION_SAMPLE_DOCUMENTS } from './extraction-eval-fixtures'
 
+it('keeps role descriptions and examples outside a narrative procedure out of suggestions', () => {
+  const scope = 'Role | Responsibility\nThe buyer submits a proposal.\n## Procedure\n'
+  const approval = 'The Quality Manager and the Finance Manager approve the transfer.'
+  const end = '\n## Examples\nThe manager approves a transfer.'
+  expect(candidatePassages(scope + approval + end)).toEqual([
+    { role:'Quality Manager and the Finance Manager', kind:'Approval', quote:approval, action:approval },
+  ])
+  for (const ambiguous of [scope + approval, scope + scope + approval + end, scope + '1. ' + approval + end,
+    scope + 'Role | Task\n' + approval + end, '~~~\n' + scope + approval + end + '\n~~~']) {
+    expect(candidatePassages(ambiguous)).toEqual([])
+  }
+})
+
 it('offers only a review of explicit roles, preserving conditions and approval evidence', () => {
   const sample = EXTRACTION_SAMPLE_DOCUMENTS.find((s) => s.shape === 'narrative-prose')!
   const proposed = candidatePassages(sample.text)
