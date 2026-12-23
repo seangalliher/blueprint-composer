@@ -911,6 +911,8 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('checks exact context, prefli
       await replacement.getByRole('button', { name: 'Keep inputs', exact: true }).click()
       await drawer.getByRole('button', { name: 'Extract steps', exact: true }).click()
       await uiExpect(page.locator('.model-heading h2')).toHaveText('Preserve generation draft')
+      await uiExpect(page.locator('.blueprint-context-bar').getByText('New draft',{exact:true})).toBeVisible()
+      await uiExpect(page.locator('#blueprint-revision')).toHaveCount(0)
       const extractedId = new URL(page.url()).searchParams.get('blueprintId')!
       const beforeTemplateUse = writes.length
       expect(templates.some(template => template.id === extractedId)).toBe(false)
@@ -927,6 +929,8 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('checks exact context, prefli
       await uiExpect.poll(() => localSaves.length).toBe(1)
       await uiExpect(page.locator('.save-state')).toHaveText('Saved')
       await uiExpect(page.getByRole('button', { name: 'Use template', exact: true })).toBeEnabled()
+      await uiExpect(page.locator('#blueprint-revision')).toHaveCount(1)
+      await uiExpect(page.locator('.blueprint-context-bar').getByText('New draft',{exact:true})).toHaveCount(0)
       expect(localSaves[0].sources.some(source => source.text === sourceText)).toBe(true)
       expect(localSaves[0].nodes.some(node => node.label.startsWith('Review source requirement on line'))).toBe(true)
       const savedSources = canonicalArtifactJson(templates)
