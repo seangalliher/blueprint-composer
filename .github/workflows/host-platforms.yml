@@ -1,0 +1,61 @@
+name: Standalone host compatibility
+on:
+  workflow_dispatch:
+  push:
+    branches: [verify/host-platforms]
+permissions:
+  contents: read
+jobs:
+  attach:
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - run: npm ci --prefix app --no-audit --no-fund
+      - name: Verify loopback discovery and attach without authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          case "$(uname -sm)" in
+            'Linux x86_64') platform=cli-alpine-x64 ;;
+            'Darwin arm64') platform=cli-darwin-arm64 ;;
+            'Darwin x86_64') platform=cli-darwin-x64 ;;
+            *) exit 2 ;;
+          esac
+          node --version
+          uname -sm
+          dir=$(mktemp -d)
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 "https://update.code.visualstudio.com/latest/$platform/stable" -o "$dir/cli.tar.gz"
+          tar -xzf "$dir/cli.tar.gz" -C "$dir" code
+          "$dir/code" --version
+          "$dir/code" agent host --host 127.0.0.1 --user-data-dir "$dir/profile" > "$dir/host.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..100}; do
+            if compgen -G "$dir/profile/agent-host/local-endpoint/*.json" >/dev/null; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "Host stopped before registration."
+              exit 1
+            fi
+            sleep 2
+          done
+          code=0
+          npm run --silent host:probe --prefix app -- --user-data-dir "$dir/profile" --timeout 90 --json > "$dir/result.json" 2>"$dir/probe.log" || code=$?
+          echo "Probe exit $code"
+          node - "$dir/result.json" <<'NODE'
+          const result = JSON.parse(require('node:fs').readFileSync(process.argv[2],'utf8') || '{}')
+          if(result.status !== 'connected') process.exit(1)
+          const version = result.connection.protocolVersion
+          console.log('Connected', /^[0-9.]+$/.test(version) ? version : '')
+          NODE
+          exit "$code"
