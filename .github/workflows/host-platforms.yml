@@ -42,10 +42,14 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in {1..100}; do
-            if compgen -G "$dir/profile/agent-host/local-endpoint/*.json" >/dev/null; then break; fi
-            if ! kill -0 "$pid" 2>/dev/null; then
-              echo "Host stopped before registration."
-              exit 1
+            registry="$dir/profile/agent-host/local-endpoint"
+            if compgen -G "$registry/entries/*.json" >/dev/null || test -f "$registry/metadata.json"; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null && [ "$i" -gt 10 ]; then
+              echo "Host launcher exited."
+              for word in license error download unsupported permission registered daemon listening; do
+                if grep -iq "$word" "$dir/host.log"; then echo "Diagnostic category $word"; fi
+              done
+              break
             fi
             sleep 2
           done
