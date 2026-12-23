@@ -6,6 +6,7 @@ import { isDeepStrictEqual as equal } from 'node:util'
 import type { Express } from 'express'
 import { z } from 'zod'
 import { createExactScopeApproval } from '../../src/domain/service-evaluation.js'
+import { studioWorkflowIdentity } from '../../src/domain/process-catalog.js'
 import { parseRequirementDocument } from '../../src/domain/blueprint.js'
 import { REPO_ROOT } from '../paths.js'
 import type { BlueprintStore } from '../store.js'
@@ -89,15 +90,34 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
   const marker = join(directory, 'guided-operation.json')
   let busy = false
   const drain = async () => { while (busy) await pause(200) }
+  const session = randomUUID()
+  const referenceFor = (bytes: Buffer) => createHash('sha256').update(session).update(bytes).digest('hex')
   app.get('/api/guide/recovery', (_, res) => {
+    res.set('Cache-Control', 'no-store')
     if (!existsSync(marker)) return res.json({ pending: false })
+    const bytes = readFileSync(marker)
     let operation = 'workflow change'
-    try { operation = JSON.parse(readFileSync(marker,'utf8')).operation === 'create' ? 'draft creation' : 'activation and test' } catch { /* incomplete journal */ }
-    return res.json({ pending: true, busy, operation })
+    let name: string | undefined
+    let url: string | undefined
+    try {
+      const entry = JSON.parse(bytes.toString('utf8'))
+      if (entry.operation === 'create' || entry.operation === 'test') {
+        operation = entry.operation === 'create' ? 'draft creation' : 'activation and test'
+        if (typeof entry.name === 'string' && /^PBC Finance marker check [a-f0-9]{8}$/.test(entry.name)) name = entry.name
+        if (entry.operation === 'test' && typeof entry.url === 'string' && studioWorkflowIdentity(entry.url)) {
+          url = new URL(entry.url).href
+        }
+      }
+    } catch { /* A truncated journal still requires manual reconciliation. */ }
+    return res.json({ pending: true, busy, operation, name, url, reference: busy ? undefined : referenceFor(bytes) })
   })
   app.post('/api/guide/recovery/acknowledge', (req,res) => {
-    if (busy || req.body?.checkedInStudio !== true) return res.status(409).json({ message: 'Check the operation in Studio before continuing.' })
-    if (existsSync(marker)) unlinkSync(marker)
+    res.set('Cache-Control', 'no-store')
+    if (busy || req.body?.checkedInStudio !== true || !existsSync(marker) ||
+      req.body.reference !== referenceFor(readFileSync(marker))) {
+      return res.status(409).json({ message: 'Refresh and check the current operation in Studio before continuing.' })
+    }
+    unlinkSync(marker)
     return res.json({ pending: false })
   })
   app.get('/api/guide', (_, response) => response.json({ source: sop(), enabled: Boolean(c), bridge: bridgeStatus().state }))
@@ -181,6 +201,8 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
 
   const verify = async (r: Review, ref: z.infer<typeof revision>) => {
     const back = details.parse(await call('get_definition', { workflowId: ref.workflowId }))
+    const identity = studioWorkflowIdentity(back.editUrl)
+    ensure(identity && identity.workflowId === ref.workflowId.toLowerCase() && identity.environmentId === r.target.environment.toLowerCase())
     ensure(back.revision === ref.revision && back.workflowId === ref.workflowId && back.environmentId === r.target.environment
       && back.displayName === r.flow.displayName && equal(strip(back.definition), strip(r.flow.definition))
       && equal(back.connections, r.flow.connections))
@@ -306,7 +328,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           await recheck(r)
           ensure(equal(record(), r.snapshot))
           stage = 'Check Studio for the named draft before creating another.'
-          writeFileSync(marker, JSON.stringify({ operation: 'create', name: r.flow.displayName }), { flag: 'wx', flush: true })
+          writeFileSync(marker, JSON.stringify({ operation: 'create', id: randomUUID(), name: r.flow.displayName }), { flag: 'wx', flush: true })
           const created = revision.parse(await call('create', r.flow))
           return verify(r, created)
         })
@@ -321,7 +343,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
         return res.json({ id: next, url: draft.editUrl })
       }
       ensure(req.params.step === 'test' && draft)
-      writeFileSync(marker, JSON.stringify({ operation: 'test', url: draft.editUrl }), { flag: 'wx', flush: true })
+      writeFileSync(marker, JSON.stringify({ operation: 'test', id: randomUUID(), name: draft.displayName, url: draft.editUrl }), { flag: 'wx', flush: true })
       last = { id: req.body.id, url: draft.editUrl }
       try {
         last.result = await test(r, draft)

@@ -58,8 +58,14 @@ may confirm revision through a post-dispatch check rather than an executed
 revision receipt. No second run is started to resolve missing evidence.
 Confirm the result and **Workflow disabled · Draft**. If interrupted, inspect
 the named workflow in Studio, disable it if active, and reconcile its run
-history before clearing recovery. Never repeat a test to resolve an unknown
-outcome. A duplicate check does not verify the supervised write path.
+history before clearing recovery. **Portfolio** shows the generated name
+when available and links to the workflow if its saved Studio address is
+valid. For a missing or incomplete entry, check the sandbox directly.
+If the earlier check is still busy, keep Composer open. Choose **Refresh**
+when it finishes. A restart or a newer interruption invalidates an old
+confirmation. Review the latest entry before confirming again. This only
+clears the local reminder. It does not disable anything or verify a run.
+Never repeat a test to resolve an unknown outcome. A duplicate check does not verify the supervised write path.
 
 ## Experimental supervised note
 

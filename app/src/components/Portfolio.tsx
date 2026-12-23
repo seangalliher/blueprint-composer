@@ -85,7 +85,8 @@ export function Portfolio() {
   const [mapView,rememberMap]=useState<View>()
   const [paused,pause]=useState<{view:View;result:typeof result;received:string;prior:boolean}>()
   const [collapsed,collapse]=useState(false)
-  const [recovery, recover] = useState<{ pending: boolean; operation?: string; busy?: boolean }>()
+  const [recovery, recover] = useState<{ pending: boolean; operation?: string; busy?: boolean; name?: string; url?: string; reference?: string }>()
+  const [checkingRecovery, setCheckingRecovery] = useState(false)
   const [returnView, setReturnView] = useState<View>()
   const { page, area, id, tab, search, mode, gap } = view
   const { processes:records, blueprints } = data
@@ -140,7 +141,8 @@ export function Portfolio() {
   useEffect(() => {
     if (sample) return
     let cancelled = false
-    void requestJson<{pending:boolean}>('/api/guide/recovery').then(value=>{ if(!cancelled) recover(value) }).catch(()=>{})
+    void requestJson<NonNullable<typeof recovery>>('/api/guide/recovery').then(value=>{ if(!cancelled) recover(value) })
+      .catch(()=>{ if(!cancelled) recover({pending:true}) })
     void Promise.all([requestJson<BootstrapData>('/api/bootstrap'), requestJson<ManagedProcess[]>('/api/process-catalog'),requestJson<Directory>('/api/companies'),requestJson<Strategy[]>('/api/strategy')]).then(([boot, records, directory,loadedPlans]) => {
       if (cancelled) return
       setDirectory(directory)
@@ -358,12 +360,22 @@ export function Portfolio() {
           {active && <button onClick={()=>pause({view,result,received,prior})}>Pause</button>}
           {tour && !active && <button onClick={() => {if(paused){go(paused.view);report(paused.result);setReceived(paused.received);setPrior(paused.prior);pause(undefined);collapse(false)}else tourStep(0)}}>Resume tour</button>}</div>}
         {!sample && recovery?.pending && <article role="alert"><h2>Check Studio before continuing</h2>
-          <p>{recovery.busy ? 'Your guided check is running. Keep Composer open and refresh for status.' : 'An earlier ' + recovery.operation + ' was interrupted. Check the named workflow and its run history in Studio. Confirm it is disabled before another test.'}</p>
-          <a href="https://copilotstudio.microsoft.com/" target="_blank" rel="noreferrer">Open Studio ↗</a>
-          {!recovery.busy && <button onClick={async () => {
-            try { await requestJson('/api/guide/recovery/acknowledge',{method:'POST',body:JSON.stringify({checkedInStudio:true})}); recover({pending:false}); localStorage.removeItem('composer.activeCheck') }
-            catch { warn('Refresh to check the current operation.') }
-          }}>I verified the workflow is inactive</button>}</article>}
+          <p>{recovery.busy ? 'Your guided check is running. Keep Composer open and refresh for status.'
+            : !recovery.reference ? 'Refresh to check the current operation before another test.'
+            : 'An earlier ' + recovery.operation + ' was interrupted. Check the sandbox and run history. Disable the workflow if active. Do not repeat an uncertain request.'}</p>
+          {recovery.name && <p><strong>{recovery.name}</strong></p>}
+          {recovery.url && studioWorkflowIdentity(recovery.url)
+            ? <a href={recovery.url} target="_blank" rel="noreferrer">Open workflow in Studio ↗</a>
+            : <a href="https://copilotstudio.microsoft.com/" target="_blank" rel="noreferrer">Open Studio ↗</a>}
+          {!recovery.busy && recovery.reference && <button disabled={checkingRecovery} onClick={async () => {
+            setCheckingRecovery(true)
+            try {
+              await requestJson('/api/guide/recovery/acknowledge',{method:'POST',body:JSON.stringify({checkedInStudio:true, reference:recovery.reference})})
+              recover({pending:false})
+              localStorage.removeItem('composer.activeCheck')
+            } catch { recover({pending:true}) }
+            finally { setCheckingRecovery(false) }
+          }}>{recovery.operation === 'draft creation' ? 'I checked Studio and confirmed no active workflow' : 'I verified the workflow is inactive'}</button>}</article>}
         {active && stage === 2 && <section className="pf-welcome"><strong>Who should decide whether to accept a discrepancy?</strong>
           <div className="pf-tools"><button onClick={()=>feedback('The agent gathers evidence. The AP reviewer owns this decision.')}>The agent</button>
           <button onClick={()=>feedback('Correct. The agent prepares evidence for Accounts payable. Find its role on the Blueprint tab.')}>Accounts payable</button></div>

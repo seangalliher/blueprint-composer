@@ -17,6 +17,7 @@ it.each([
   'absent',
   'lost response',
   'wrong run',
+  'wrong link',
   'changed revision',
   'stale connection',
   'wrong company',
@@ -93,7 +94,7 @@ it.each([
           environmentId,
           revision: started && mode === 'readback drift' ? 'other' : revision,
           editUrl:
-            'https://copilotstudio.microsoft.com/environments/' + environmentId + '/flows/' + workflowId,
+            'https://copilotstudio.microsoft.com/environments/' + environmentId + '/flows/' + (mode === 'wrong link' ? randomUUID() : workflowId),
         }
       case 'list_runs':
         return {
@@ -200,6 +201,13 @@ it.each([
     if (stale) {
       expect(draft.status).toBe(409)
       expect(calls).not.toContain('create')
+      return
+    }
+    if (mode === 'wrong link') {
+      expect(draft.status).toBe(409)
+      expect(existsSync(join(dir, 'guided-operation.json'))).toBe(true)
+      expect(publish).not.toHaveBeenCalled()
+      expect(test).not.toHaveBeenCalled()
       return
     }
     expect(draft.status, JSON.stringify(draft.data)).toBe(200)

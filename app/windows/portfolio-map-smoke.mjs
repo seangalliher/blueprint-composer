@@ -3,7 +3,7 @@ import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
@@ -172,6 +172,31 @@ try {
   await page.getByRole('link', { name: 'Exit sample' }).click()
   await expect(page.locator('.drawing-room .lane-board')).toBeVisible()
   console.log('Portfolio, overlays, implementation, return path and sample tour passed.')
+  const journal = join(dir, 'source', 'guided-operation.json')
+  const url = 'https://copilotstudio.microsoft.com/environments/00000000-0000-4000-8000-000000000001/flows/00000000-0000-4000-8000-000000000002'
+  const marker = { operation: 'test', url, name: 'PBC Finance marker check abcdef12' }
+  writeFileSync(journal, JSON.stringify({ ...marker, id: 'first' }))
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('http://127.0.0.1:48979/?view=portfolio')
+  await expect(page.getByText(marker.name, { exact: true })).toBeVisible()
+  const workflow = page.getByRole('link', { name: /Open workflow in Studio/ })
+  await expect(workflow).toHaveAttribute('href', url)
+  const acknowledge = button('I verified the workflow is inactive')
+  await expect(acknowledge).toBeVisible()
+  writeFileSync(journal, JSON.stringify({ ...marker, id: 'second' }))
+  const denied = page.waitForResponse(r => r.url().endsWith('/recovery/acknowledge'))
+  await acknowledge.click()
+  expect((await denied).status()).toBe(409)
+  await expect(acknowledge).toHaveCount(0)
+  await expect(workflow).toHaveCount(0)
+  expect(existsSync(journal)).toBe(true)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await button('Refresh').click()
+  await expect(workflow).toHaveAttribute('href', url)
+  await acknowledge.click()
+  await expect(page.getByText('Check Studio before continuing')).toHaveCount(0)
+  expect(existsSync(journal)).toBe(false)
+  console.log('Stale acknowledgement refused and refreshed recovery confirmed locally.')
 } finally {
   await browser?.close()
   if (app.exitCode === null) {
