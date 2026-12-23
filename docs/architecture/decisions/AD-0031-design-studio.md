@@ -155,3 +155,14 @@ pre-application form until the next manual edit or save. Save only through
 the existing checked planning route, with review reset. Estimate model
 cost from explicit assumptions and label exclusions. Future hosted
 suggestions require separate consent and the same review boundary.
+
+### Operate · reconcile evidence without control of the tenant (#23)
+
+Use the existing permission-filtered inventory projection and separate scoped
+fixture observations for Studio assets. Match exact tenant, environment,
+kind and runtime identifier to versioned company process steps. Keep the
+package pin and business mandate as distinct evidence. Do not join by name.
+Only expose observed assets from the selected scope. Unknown visibility,
+partial reads, conflicting owners, drift and absent evidence must remain
+explicit. A session classification may help identify relevant work, but it
+does not assign value to an agent. No proposal grants lifecycle rights.

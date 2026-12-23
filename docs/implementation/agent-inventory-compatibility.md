@@ -230,3 +230,65 @@ Official public references already reviewed on 2026-09-11:
 [package-detail]: https://learn.microsoft.com/microsoft-365-copilot/extensibility/api/admin-settings/package/copilotpackagedetail-get
 [registry-convergence]: https://learn.microsoft.com/entra/agent-id/agent-registry-convergence
 [agent-node]: https://learn.microsoft.com/microsoft-copilot-studio/workflows-experience/agent-node-workflow
+
+## Design Studio reconciliation prototype (#23)
+
+The [read-only comparison](../../app/src/domain/runtime-review.ts) and its
+[invoice fixtures](../../app/src/domain/runtime-review.test.ts) are a domain
+prototype. They run without credentials, a model or an external endpoint.
+From app, run `npx vitest run src/domain/runtime-review.test.ts`.
+
+The AP lead owns an objective to bring review time down to ten minutes.
+An agent can explain mismatches from read-only evidence and escalate to the
+controller. Its observed activity count is zero for the sample period.
+That observation alone tells us nothing about review time. Use the process
+measurement and conformance path in #22 to investigate actual case outcomes.
+
+| Design | Observation needed | When evidence is insufficient |
+| --- | --- | --- |
+| Company, process and step | Exact workspace, tenant, environment, company and approved process and blueprint revisions | Reject a scope mismatch. A company is a local adoption scope and need not have a legal entity. |
+| Agent mandate | Package and element pin, runtime instance, accountable owner, authority and role | Flag a changed pin, missing mandate or inconsistent owner. A template can have multiple instances. |
+| Workflow | Environment and flow ID plus service revision and state from a fresh read | Keep a saved link distinct from observed activation. |
+| App | Reviewed runtime app ID and revision for the selected environment | Keep a preview design unbound until a supported read is verified. |
+| Skill | Versioned installation or binding evidence from the relevant host | An exported file or catalog reference alone leaves use unknown. |
+
+The caller supplies the approved scope, a strategy revision, explicit bindings,
+a filtered inventory view and a synthetic Studio snapshot for that scope.
+A real adapter would have to authorize those projections server-side, check
+the current strategy and establish an independent mapping for each runtime
+ID. Never accept client-declared access as proof. A missing or stale read
+does not prove deletion. An unlinked asset may belong to another process.
+Review unlinked items within the visible scope. Neither duplicate names
+nor matching descriptions are identity evidence.
+
+### Supported surfaces and gaps
+
+- [Microsoft Graph package inventory](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/api/admin-settings/package/copilotpackages-list)
+  documents CopilotPackages.Read.All for package reads. Keep that grant
+  separate from execution rights and from observing runtime usage.
+- [Agent details](https://learn.microsoft.com/en-us/microsoft-365/admin/manage/agent-details?view=o365-worldwide)
+  distinguishes templates and instances. A package, an identity and an
+  environment binding need separate evidence.
+- [Frontier use case classification](https://learn.microsoft.com/en-us/microsoft-agent-365/admin/business-use-cases-for-agents-taxonomy)
+  describes classification of work by session. Compare an expected category
+  with an observed category for a bounded window. In practice, split mixed
+  populations by category before comparison. Never add overlapping counts
+  for a shared agent. No category write-back, custom OKR registration,
+  attribution API or live reporting feed has been verified.
+- [Studio MCP](https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/copilot-studio-mcp)
+  describes discoverable capabilities for agents and workflows. Verify
+  the actual bridge contract, schema, environment and caller before use.
+  The prototype assumes no equivalent lifecycle interface for apps or
+  skills. #10 and #102 own separate Studio and dependency verification.
+
+### Approval boundary
+
+Every comparison returns no attributed monetary value and no authority to
+execute. Before **create**, show the target, design revision, owner,
+connections and permissions. Require specific one-use approval. Before
+**update**, read back the exact asset and expected version, disclose the diff
+and reapprove if anything changed. Before **disable**, review active cases,
+dependencies and recovery with the owner. Require separate approval for the
+named instance, then verify its state independently. No implicit publish,
+activation, sharing, deletion or business operation follows any of these
+decisions. The comparison implements none of these mutations.
