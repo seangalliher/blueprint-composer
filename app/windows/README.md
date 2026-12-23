@@ -118,7 +118,7 @@ and PowerShell 7.
 The Windows build reads the release version from the compiled Tauri shell.
 Update the composer-desktop version in Cargo.toml and its lockfile together.
 The installer includes RUST-NOTICES.txt for the Windows dependency set and
-THIRD-PARTY-NOTICES.txt for application dependencies. Review flagged entries
+THIRD-PARTY-NOTICES.txt for application dependencies. Review the inventory
 and the actual dependency terms before promoting a public release.
 
 This is Sean Galliher’s independent open-source project. Microsoft does not

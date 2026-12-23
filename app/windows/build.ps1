@@ -43,21 +43,7 @@ if ($LASTEXITCODE) {throw 'Windows crate inventory failed'}
 $crates = ($metadata | ConvertFrom-Json -Depth 100 -AsHashtable).packages | Where-Object { $_.source } | Sort-Object name,version
 if (!($crates | Where-Object name -eq 'tauri')) {throw 'Tauri missing from the Windows crate inventory'}
 $native = Join-Path $pkg 'RUST-NOTICES.txt'
-$writer = [IO.StreamWriter]::new($native, $false, [Text.Encoding]::UTF8)
-try {
-    $writer.WriteLine('Windows Rust dependencies including build tools. Review any entry without bundled notice text before release.')
-    foreach ($crate in $crates) {
-        $writer.WriteLine()
-        $writer.WriteLine("Package $($crate.name) $($crate.version) · $($crate.license)")
-        $files = Get-ChildItem -File -LiteralPath (Split-Path -Parent $crate.manifest_path) |
-          Where-Object { $_.Name -match '^(LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT)([-_.].*)?$' } | Sort-Object Name
-        if (!$files) { $writer.WriteLine('Review required · No top-level notice found.'); continue }
-        foreach ($file in $files) {
-            $writer.WriteLine($file.Name)
-            $writer.WriteLine([IO.File]::ReadAllText($file.FullName))
-        }
-    }
-} finally { $writer.Dispose() }
+& "$PSScriptRoot/write-native-notices.ps1" -Crates $crates -OutputPath $native
 $icon = Join-Path $stage 'icon.ico'
 $bmp=New-Object Drawing.Bitmap(64,64)
 $g=[Drawing.Graphics]::FromImage($bmp)
