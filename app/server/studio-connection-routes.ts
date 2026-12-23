@@ -218,6 +218,13 @@ export function registerStudioConnectionRoutes(
     }
   }
 
+  app.post('/api/studio/mcp/collection-support', async (request, response) => {
+    if (!z.strictObject({}).safeParse(request.body).success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    request.socket.setTimeout(120_000)
+    response.setHeader('Cache-Control', 'no-store')
+    response.json(await withDisconnectSignal(response, signal => observer.collectionSupport(signal)))
+  })
+
   app.get('/api/studio/mcp/inventory', async (request, response) => {
     request.socket.setTimeout(60_000)
     const rawEnvironmentId = request.query.environmentId

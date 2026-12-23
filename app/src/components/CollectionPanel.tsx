@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CollectionSupport } from './CollectionSupport'
 import type { Blueprint } from '../domain/contracts'
 import { matchInvoice, type Collection } from '../domain/collections'
 import type { customizePack } from '../domain/library-pack'
@@ -14,6 +15,7 @@ const labels = {
 }
 
 export function CollectionPanel({
+  checkStudio,
   collection: c,
   blueprint,
   owner,
@@ -23,6 +25,7 @@ export function CollectionPanel({
   dirty,
   busy,
 }: {
+  checkStudio?: boolean
   owner?: string
   blueprint: Blueprint
   collection: Collection
@@ -32,6 +35,7 @@ export function CollectionPanel({
   dirty?: () => void
   busy?: boolean
 }) {
+  const [expanded, expand] = useState(false)
   const [index, select] = useState(0)
   const [decision, decide] = useState('')
   const row = c.cases[index] ?? c.cases[0]
@@ -58,7 +62,7 @@ export function CollectionPanel({
           ? 'Manual evidence · no ERP required'
           : 'Dynamics 365 Finance · connection required for live data'}
       </p>
-      <details className="pf-step">
+      <details className="pf-step" onToggle={event => expand(event.currentTarget.open)}>
         <summary>Review access and deployment</summary>
         <p>
           Exportable · All seven designs travel together in a collection file. Import grants no access. Review
@@ -92,10 +96,7 @@ export function CollectionPanel({
           Design only · The app, agent and skills cannot be installed from this collection. No managed runtime
           or Studio connection is required to try the preview.
         </p>
-        <p>
-          Workflow · Open the blueprint and check Studio readiness separately. No deployment has been verified
-          here.
-        </p>
+        {checkStudio && expanded && <CollectionSupport assets={c.assets} />}
       </details>
       {apply && (
         <form

@@ -8,7 +8,7 @@ import { StudioConnection } from './connection.js'
 import { contractFingerprint, snapshotTool, type ContractSnapshot } from './contract.js'
 import { FakeBridge } from './fake-bridge.js'
 import { parseEnvironmentModelList, StudioMcpObserver, validateUtcDateRange } from './observe.js'
-import { authoringGrants, StudioPolicy, type ToolDescriptor } from './policy.js'
+import { approvedPublishGrants, authoringGrants, StudioPolicy, type ToolDescriptor } from './policy.js'
 import { StudioMcpSession } from './session.js'
 import { compileStudioWorkflowDefinition, type AgentNodeConnectionBinding } from './workflow-compiler.js'
 
@@ -50,6 +50,57 @@ function baseline(tools: readonly ToolDescriptor[] = [manageWorkflowsTool, getCo
 }
 
 describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
+  it('checks collection creation contracts via discovery only and separates changed and missing support', async () => {
+    const tool = (name: string, action: string): ToolDescriptor => ({
+      name, inputSchema: { type: 'object', properties: { action: { type: 'string', enum: [action] } } },
+    })
+    const onlineTools = [tool('discover_resources', 'describe_actions'), tool('manage_agents', 'create'), tool('manage_workflows', 'create')]
+    const payload = (changed: boolean) => ({ actions: [{ action: 'create', inputSchema: {
+      properties: { definition: { type: 'object', description: changed ? 'changed' : 'reviewed' } }, required: ['definition'],
+    } }] })
+    const contract = baseline(onlineTools)
+    contract.calls = ['manage_agents', 'manage_workflows'].map(tool => ({
+      tool: 'discover_resources', outcome: 'ok', arguments: { action: 'describe_actions', parameters: { tool, actions: ['create'] } },
+      text: JSON.stringify({ status: 'succeeded', data: payload(false) }),
+    }))
+    const calls: unknown[] = []
+    const bridge = new FakeBridge({
+      signedIn: true, account: { username: 'observer@example.test' }, onlineTools,
+      environments: [{ id: SANDBOX_ENV_ID, displayName: 'Finance', type: 'Sandbox' }],
+      handlers: {
+        copilot_studio_clear_read_cache: () => ({ json: { cleared: true } }),
+        discover_resources: args => {
+          calls.push(args)
+          return { json: payload((args.parameters as {tool: string}).tool === 'manage_agents') }
+        },
+      },
+    })
+    const connection = new StudioConnection({
+      allowedEnvironmentTypes: ['sandbox'],
+      openSession: async () => {
+        await bridge.start()
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: approvedPublishGrants, negotiation: 'legacy' })
+      },
+    })
+    try {
+      await connection.selectEnvironment(SANDBOX_ENV_ID)
+      const observer = new StudioMcpObserver(connection, async () => contract)
+      expect(await observer.collectionSupport()).toMatchObject({
+        workflow: 'matched', agent: 'unverified', process: 'absent', environment: 'Finance',
+      })
+      expect(calls).toEqual(['manage_workflows', 'manage_agents'].map(tool => ({
+        action: 'describe_actions', parameters: { tool, actions: ['create'] },
+      })))
+      contract.calls = []
+      expect(await observer.collectionSupport()).toMatchObject({ workflow: 'unverified', agent: 'unverified' })
+      contract.onlineTools.pop()
+      await expect(observer.collectionSupport()).rejects.toMatchObject({ code: 'STUDIO_CONTRACT_CHANGED' })
+      expect(calls).toHaveLength(2)
+    } finally {
+      await connection.close()
+    }
+  })
+
   it('validates UTC date ranges up to 366 days and scopes observation grants strictly to used read-only actions', () => {
     expect(() => validateUtcDateRange('2026-01-01', '2026-12-31')).not.toThrow()
     expect(() => validateUtcDateRange('2025-01-01', '2026-01-02')).toThrow()

@@ -145,7 +145,26 @@ try {
   await expect(page.locator('dd').filter({hasText:'Finance systems lead'})).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Regional workbench' })).toBeVisible()
   await expect(page.getByText(/Seven linked designs/)).toBeVisible()
-  await page.getByText('Skill · Three-way matching', { exact: true }).click()
+  const support = page.getByRole('region', { name: 'Studio support' })
+  let checks = 0
+  await page.route('**/api/studio/mcp/collection-support', async route => {
+    expect(route.request().postDataJSON()).toEqual({})
+    checks++
+    if (checks === 1) await route.fulfill({ json: {
+      environment: 'Sample sandbox', checkedAt: '2026-12-23T06:00:00.000Z',
+      workflow: 'matched', agent: 'unverified', process: 'absent',
+    } })
+    else await route.fulfill({ status: 502, json: { code: 'STUDIO_CONTRACT_CHANGED' } })
+  })
+  await button('Check Studio support').click()
+  await expect(support.getByText(/Creation schema matches/)).toBeVisible()
+  await expect(support.getByText(/Creation schema unverified/)).toBeVisible()
+  await expect(support.getByText(/Create action unavailable/)).toBeVisible()
+  await button('Check again').click()
+  await expect(support.getByRole('alert')).toContainText('Verify the updated service contract')
+  await expect(support.getByText(/Creation schema matches/)).toHaveCount(0)
+  await page.getByText('Review access and deployment', { exact: true }).click()
+  await page.locator('summary').filter({hasText:'Skill · Three-way matching'}).click()
   await expect(page.getByText('Compare the regional warehouse receipts.', { exact: true })).toBeVisible()
   if(process.env.PBC_PUBLIC_PACK){
     await library()

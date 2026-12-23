@@ -6,7 +6,8 @@ import { assertPortableContent, portableSecretField, portableTextIssue } from '.
 import { environmentModelListSchema, type EnvironmentModelEntry, type EnvironmentModelList, type EnvironmentModelPublicStatus } from '../../src/domain/environment-models.js'
 import type { StudioDraftPlan } from '../../src/domain/studio-draft.js'
 import type { StudioConnection } from './connection.js'
-import { assertUsedToolsUnchanged, inlineResponseMode, unwrapMcpEnvelope, type ContractSnapshot } from './contract.js'
+import { examineCreation } from './collection-support.js'
+import { compareContracts, assertUsedToolsUnchanged, inlineResponseMode, unwrapMcpEnvelope, type ContractSnapshot } from './contract.js'
 import type { ToolDescriptor } from './policy.js'
 import { verifyWorkflowDefinitionReadback, type AgentNodeConnectionBinding } from './workflow-compiler.js'
 
@@ -621,6 +622,42 @@ export class StudioMcpObserver {
         truncated,
         checkedAt: this.now().toISOString(),
       }
+    }, signal)
+  }
+
+  async collectionSupport(signal?: AbortSignal) {
+    return this.connection.runExclusive(async () => {
+      const environment = await this.requireSignedInEnvironment(signal)
+      const identity = async () => {
+        const status = await this.connection.status(signal)
+        if (!status.ready || !status.signedIn || !status.signInKey || status.environment?.id !== environment.id ||
+          status.environment.type?.toLowerCase() !== 'sandbox') {
+          throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Select an authorized sandbox in Connections.')
+        }
+        return status.signInKey
+      }
+      const account = await identity()
+      const baseline = await this.loadContractBaseline()
+      if (!baseline) throw new DetailedApiError('STUDIO_CONTRACT_CHANGED', 'Verify the service contract first.')
+      const tools = await this.connection.onlineToolDescriptors(signal)
+      const diff = compareContracts(baseline.onlineTools, tools)
+      if (diff.changed.length || diff.added.length || diff.removed.length ||
+        tools.filter(t => t.name === 'discover_resources').length !== 1) {
+        throw new DetailedApiError('STUDIO_CONTRACT_CHANGED', 'Review the updated Studio contract in Connections.')
+      }
+      await this.connection.clearReadCache(signal)
+      const check = (tool: Parameters<typeof examineCreation>[0]) => examineCreation(tool, tools, baseline, async target => {
+        const result = await this.connection.callOnlineTool('discover_resources', {
+          action: 'describe_actions', parameters: { tool: target, actions: ['create'] },
+          ...inlineResponseMode(tools, 'discover_resources'),
+        }, { timeoutMs: 30_000, signal })
+        return result.isError ? undefined : result.json
+      })
+      const workflow = await check('manage_workflows')
+      const agent = await check('manage_agents')
+      const process = await check('manage_processes')
+      if (account !== await identity()) throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Studio account changed.')
+      return { environment: environment.name, checkedAt: this.now().toISOString(), workflow, agent, process }
     }, signal)
   }
 

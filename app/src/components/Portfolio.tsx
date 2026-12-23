@@ -392,7 +392,7 @@ export function Portfolio() {
               {!sample && <a href={workbench({ ...scope, view:'processes' })}>Edit process details <ArrowRight/></a>}</>}
             {tab === 'Blueprint' && <><div className="pf-between"><h2>Process steps · v{blueprint.version}</h2></div>
               {data.origins?.[blueprint.id] && <Attribution origin={data.origins[blueprint.id]}/>}
-              {data.origins?.[blueprint.id]?.collection && <CollectionPanel owner={process.ownerRole} blueprint={blueprint} key={blueprint.id} reviewer={directory.adoptions.find(a=>a.processId===process.id)?.reviewer} metric={process.outcome.metric} collection={data.origins[blueprint.id].collection!}/>}
+              {data.origins?.[blueprint.id]?.collection && <CollectionPanel checkStudio={!sample} owner={process.ownerRole} blueprint={blueprint} key={blueprint.id} reviewer={directory.adoptions.find(a=>a.processId===process.id)?.reviewer} metric={process.outcome.metric} collection={data.origins[blueprint.id].collection!}/>}
               <ExecutionPlan process={sample?undefined:process} blueprint={blueprint} owner={process.ownerRole} cadence={cadence} change={change}/></>}
             {tab === 'Agents' && <>{!sample&&<SkillEditor key={'skill-'+sessionKey} p={process} b={blueprint}/>} <InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/><h2>Agent responsibilities</h2>{agents(process).map(n => roleRow({ p:process,n }))}{!agents(process).length && <p>No agent steps in this blueprint.</p>}</>}
             {tab==='Workflows' && selectedStep && <div className="map-step">

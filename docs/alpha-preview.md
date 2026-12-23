@@ -79,6 +79,16 @@ Company and app designs are previews. After reviewing, enter an owner role
 and confirm to save an independent local draft. You can open the file,
 review it and model offline without a Copilot account or host.
 
+In a source build with the Studio support check, open the saved process
+under **Blueprint → Review access and deployment → Check Studio support**.
+The optional check compares the selected sandbox's workflow, standalone
+agent and process creation schemas with the reviewed service snapshot.
+It sends no collection data. A match does not establish maker permissions,
+connection access or eligibility to deploy the selected design. Open the
+workflow separately to review deployment requirements. The app and managed
+runtime remain design targets. The two skill designs travel as instructions.
+Closing the panel discards the check.
+
 Use **Process details → Overview → Step assignments → Review step assignments**.
 Expand a step and open **Design assistant**. Compare the suggested assignment,
 review conditions and reference with your entries. For a model-assisted

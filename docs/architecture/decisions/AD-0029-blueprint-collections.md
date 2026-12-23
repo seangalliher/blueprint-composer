@@ -35,6 +35,22 @@ must match before saving. Validation alone does not authenticate an author.
 Show package scope, version, rights, destination and host boundaries while
 reviewing. Retain the separate canonical digest for portable lineage.
 
+## Checking Studio support (#102)
+
+Keep export, service contract evidence and deployment readiness independent.
+An explicit check in the saved portfolio reads the selected sandbox's tool
+descriptors and compares fresh creation schemas with the reviewed snapshot.
+Send only fixed discovery parameters. Never derive a tool or its arguments
+from imported content. Require the same sign-in and environment throughout.
+Discard results on navigation or a failed refresh. Do not persist them in
+collections or infer maker rights from metadata.
+
+Only workflow, standalone agent and process creation have recognized
+management contracts in the reviewed bridge. An inline agent belongs to its
+workflow. Studio guidance files do not install skills. Unrecognized app,
+managed runtime and skill contracts remain unverified until reviewed and
+implemented separately. No collection action creates or publishes assets.
+
 ## App ownership (#102)
 
 A collection can name the role accountable for the app. Keep this optional

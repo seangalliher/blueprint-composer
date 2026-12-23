@@ -1047,6 +1047,22 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     }
   })
 
+  it('refuses collection instructions and reports missing action evidence without creating assets', async () => {
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, makeTempDir())
+    const endpoint = '/api/studio/mcp/collection-support'
+    try {
+      harness.calls.length = 0
+      expect((await postJson(endpoint, { tool: 'manage_workflows', action: 'create' })).status).toBe(400)
+      const result = await postJson(endpoint, {})
+      expect(result.status).toBe(200)
+      expect(result.json).toMatchObject({ workflow: 'unverified', agent: 'absent', process: 'absent' })
+      expect(harness.calls).toHaveLength(0)
+      expect(harness.persisted.size).toBe(0)
+    } finally { await close() }
+  })
+
   it('previews a verified process from fresh workflow reads without invoking or publishing assets', async () => {
     const { process, blueprint, plan } = samplePlan()
     const harness = makeMcpHarness({ grouping: true, publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
