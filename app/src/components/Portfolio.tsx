@@ -21,6 +21,8 @@ import { Companies } from './Companies'
 import type { Directory } from '../domain/companies'
 import { ProcessGuide } from './ProcessGuide'
 import type { OutcomeSession } from '../ui/outcome-scorecard-helpers'
+import {StrategyLink} from './Strategy'
+import {exampleStrategy,type Strategy} from '../domain/strategy'
 import type {Focus,Trail} from './MapLayers'
 import {participation} from '../ui/swimlanes'
 import './Portfolio.css'
@@ -57,6 +59,7 @@ function rehearsalResult() { return invoiceRehearsal(true, 10, 10) }
 export function Portfolio() {
   const sample = new URLSearchParams(location.search).get('org') === 'sample'
   const [data, setData] = useState<{ processes: ManagedProcess[]; blueprints: Blueprint[]; origins?: BootstrapData['origins']; mode?: BootstrapData['capabilities']['mode'] }>(() => sample ? sampleOrganization() : { processes: [], blueprints: [] })
+  const [plans,setPlans]=useState<Strategy[]>(()=>sample?[exampleStrategy(data.processes.find(p=>p.id===invoiceId)!,data.blueprints.find(b=>b.id===example)!)]:[])
   const [directory,setDirectory] = useState<Directory>({companies:[],adoptions:[]})
   const [ready, setReady] = useState(sample)
   const [error, warn] = useState('')
@@ -84,6 +87,15 @@ export function Portfolio() {
   const { processes:records, blueprints } = data
   const companyOf = (p:ManagedProcess)=>directory.adoptions.find(a=>a.processId===p.id)?.companyId ?? 'shared'
   const label = (p:ManagedProcess)=>directory.companies.find(c=>c.id===companyOf(p))?.name ?? (directory.adoptions.some(a=>a.sourceId===p.id)?'Shared':'Unassigned')
+  function strategyLink(p:ManagedProcess,b:Blueprint,step?:string){
+    if(!b.nodes.length)return null
+    return <StrategyLink key={p.id} p={p} b={b} company={sample?'Northwind':label(p)} plans={plans} directory={directory} records={records} label={label} sample={sample} step={step??focuses[p.id]?.step}
+      save={async plan=>{
+        const saved=sample?{...plan,version:plan.version+1}:await requestJson<Strategy>('/api/strategy',{method:'POST',body:JSON.stringify(plan)})
+        setPlans(old=>[...old.filter(x=>x.processId!==saved.processId),saved])
+      }}
+      jump={node=>{trail(p).update({step:node,flow:false,lens:undefined}); preview(p.id);go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'})}}/>
+  }
   const processes = view.company ? records.filter(p=>companyOf(p)===view.company) : records
   const shared = records.filter(p=>companyOf(p)==='shared')
   const templates = blueprints.filter(b=>!directory.adoptions.some(a=>a.blueprintId===b.id))
@@ -91,7 +103,7 @@ export function Portfolio() {
   const blueprint = blueprints.find(b => b.id === process?.blueprintId)
   const flow = process?.workflows.find(w => w.url === view.workflow)
   const rows = processes.filter(p => (!area || p.businessArea === area) && (!gap || !p.workflows.length) &&
-    [p.name, p.ownerRole, p.businessArea, label(p), ...p.workflows.map(w => w.name), ...(blueprints.find(b=>b.id===p.blueprintId)?.nodes.flatMap(n=>[n.label,n.lane])??[])].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+    [p.name, p.ownerRole, p.businessArea, label(p), ...plans.filter(s=>s.processId===p.id).flatMap(s=>[s.objective,s.capability,...s.assignments.flatMap(a=>[a.owner,a.contribution])]), ...p.workflows.map(w => w.name), ...(blueprints.find(b=>b.id===p.blueprintId)?.nodes.flatMap(n=>[n.label,n.lane])??[])].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
   const areas = summarizeAreas(rows)
   const workflows = rows.flatMap(p => p.workflows.map(w => ({ p, w })))
   const roles = rows.flatMap(p => agents(p).map(n => ({ p, n })))
@@ -99,7 +111,7 @@ export function Portfolio() {
   const active = tour && !paused && !create && !draft && (id ? id === invoiceId && tab !== 'Agents' : area ? area === 'Source to pay' : page === 'Portfolio')
   function trail(p:ManagedProcess):Trail {
     const term=search.trim().toLowerCase()
-    const match=term?blueprints.find(b=>b.id===p.blueprintId)?.nodes.find(n=>(n.label+' '+n.lane).toLowerCase().includes(term))?.id:undefined
+    const match=term?plans.find(s=>s.processId===p.id)?.assignments.find(a=>(a.owner+' '+a.contribution).toLowerCase().includes(term))?.stepId??blueprints.find(b=>b.id===p.blueprintId)?.nodes.find(n=>(n.label+' '+n.lane).toLowerCase().includes(term))?.id:undefined
     const update=(patch:Focus)=>focus(all=>({...all,[p.id]:{...all[p.id],...patch}}))
     return {...focuses[p.id],step:focuses[p.id]?.step??match,update,implementation:step=>{
       update({step})
@@ -120,9 +132,10 @@ export function Portfolio() {
     if (sample) return
     let cancelled = false
     void requestJson<{pending:boolean}>('/api/guide/recovery').then(value=>{ if(!cancelled) recover(value) }).catch(()=>{})
-    void Promise.all([requestJson<BootstrapData>('/api/bootstrap'), requestJson<ManagedProcess[]>('/api/process-catalog'),requestJson<Directory>('/api/companies')]).then(([boot, records, directory]) => {
+    void Promise.all([requestJson<BootstrapData>('/api/bootstrap'), requestJson<ManagedProcess[]>('/api/process-catalog'),requestJson<Directory>('/api/companies'),requestJson<Strategy[]>('/api/strategy')]).then(([boot, records, directory,loadedPlans]) => {
       if (cancelled) return
       setDirectory(directory)
+      setPlans(loadedPlans)
       setData({ processes: organizationRecords(records, boot.blueprints), blueprints: boot.blueprints, origins:boot.origins, mode: boot.capabilities.mode })
       setReady(true)
       warn('')
@@ -249,6 +262,8 @@ export function Portfolio() {
   const starter = !sample && !records.length && blueprints.find(b=>b.id===example)
   const current = rows.find(p=>p.id===previewId) ?? (sample && rows.find(p=>p.id===invoiceId) || areas[0]?.rows[0])
   const design = blueprints.find(b=>b.id===current?.blueprintId)
+  const goal=plans.find(s=>s.processId===current?.id)
+  const participant=goal?.assignments.find(a=>a.stepId===trail(current).step)
   const mapHome=page==='Portfolio' && mode==='Map' && !id && !!current && ready && !sample
   const subject = mapHome ? current : tab==='Blueprint' ? process : undefined
   const sheet = mapHome ? design : blueprint
@@ -256,7 +271,7 @@ export function Portfolio() {
       !recovery?.pending && !localStorage.getItem('composer.activeCheck')) {
     return <main className="pf drawing-room">
       <ProcessDiagram key={subject.id} trail={trail(subject)} blueprint={sheet} {...visualProps(subject,sheet)}
-        workspace={{processId:subject.id,
+        workspace={{processId:subject.id,strategy:strategyLink(subject,sheet),
           back:()=>{if(mapHome){preview(subject.id);go({...view,drawing:false})}else returnMap(subject)},
           details:()=>mapHome?open(subject):go({...view,drawing:false}),
           title:<div className="sheet-title">
@@ -292,8 +307,10 @@ export function Portfolio() {
           <small><button className="map-crumb" aria-expanded={!collapsed} onClick={()=>collapse(!collapsed)}>{collapsed?'Show areas':'Hide areas'}</button> · <button className="map-crumb" onClick={()=>go({company:sample?'':companyOf(current)})}>{sample?'Northwind':label(current)}</button> / <button className="map-crumb" onClick={()=>choose(current.businessArea)}>{current.businessArea}</button></small>
           <h3>{current.name}</h3><small>{current.ownerRole} · {design?'v'+design.version+' · '+design.reviewStatus:'No blueprint'}</small>
         </div>
-        <div className="pf-actions"><button onClick={()=>open(current)}>Open process <ArrowRight/></button>
+        <div className="pf-actions">{design && strategyLink(current,design)}<button onClick={()=>open(current)}>Open process <ArrowRight/></button>
       {design && !sample && design.nodes.length>0 && !recovery?.pending && !error && !localStorage.getItem('composer.activeCheck') && <button className="pf-primary" onClick={()=>mapHome?go({...view,drawing:true}):open(current,'Blueprint')}><Network/>Open blueprint</button>}</div></div>
+      {goal && <div className="strategy-strip"><Target/><span>{goal.objective}</span><strong>{goal.metric} · {goal.target} · {goal.period}</strong>
+        {trail(current).step && <span>Accountable · {participant?.owner||'Unassigned'}</span>}</div>}
       {design && <ProcessDiagram key={current.id} trail={trail(current)} blueprint={design} {...visualProps(current,design)} save={sample?visualProps(current,design).save:undefined}/>}
       <div className="pf-tools">
         <button onClick={()=>open(current,'Workflows')}><Workflow/>{qty(current.workflows.length,'workflow')}</button>
@@ -313,7 +330,7 @@ export function Portfolio() {
     </aside>
     <main className="pf-main" data-map-home={mapHome}><header className="pf-between">{sample ? <span><Building2/> Northwind · Sample organization</span> : companies()}
       {mapHome && actions}
-      {sample ? <div><button onClick={() => { if (confirm('Reset all sample changes?')) { setData(sampleOrganization()); teach(false); go(start);pause(undefined);focus({});preview('');setPrior(true);setReceived('8') } }}>Reset sample</button>
+      {sample ? <div><button onClick={() => { if (confirm('Reset all sample changes?')) { const fresh=sampleOrganization();setData(fresh);setPlans([exampleStrategy(fresh.processes.find(p=>p.id===invoiceId)!,fresh.blueprints.find(b=>b.id===example)!)]); teach(false); go(start);pause(undefined);focus({});preview('');setPrior(true);setReceived('8') } }}>Reset sample</button>
         <a href="?view=portfolio">Exit sample <X/></a></div> : <button onClick={() => reload(x => x+1)} disabled={busy}>Refresh</button>}</header>
       <div className="pf-content">
         {sample && <div className="pf-hint" role="status"><Compass/><span>{active ? <><strong>Tour · {stage + 1} of 8</strong> {hints[stage]}</> : 'Fictional data · Changes last for this visit. Cloud actions are off.'}</span>
@@ -345,7 +362,7 @@ export function Portfolio() {
             <button className="pf-link" onClick={() => {preview(process.id);choose(process.businessArea)}}>{process.businessArea}</button></div>
             {process.bpc && <button className="pf-link" onClick={()=>go({page:'Business Process Catalog'})}>Business Process Catalog / {process.bpc.bpcAreaTitle} · {process.bpc.bpcSequenceId}</button>}
           </div>
-          <div className="pf-between"><h1>{process.name}</h1><div className="pf-actions">{!sample && <a href={workbench({ ...scope, view:'blueprint' })}>Open blueprint editor <ArrowRight/></a>}<button className="pf-primary" disabled={busy} onClick={() => setDraft(1)}><Plus/>Create workflow</button></div></div>
+          <div className="pf-between"><h1>{process.name}</h1><div className="pf-actions">{strategyLink(process,blueprint)}{!sample && <a href={workbench({ ...scope, view:'blueprint' })}>Open blueprint editor <ArrowRight/></a>}<button className="pf-primary" disabled={busy} onClick={() => setDraft(1)}><Plus/>Create workflow</button></div></div>
           <p>{process.ownerRole} · {qty(process.workflows.length,'workflow')} · {qty(agents(process).length,'agent step')}</p>
           <div className="pf-tabs">{tabs.map(t => <button key={t} data-focus={active && ((stage === 2 && t === 'Blueprint') || (stage === 3 && t === 'Workflows') || (stage === 6 && t === 'Outcomes'))} disabled={busy} aria-pressed={t === tab} onClick={() => open(process, t)}>{t}</button>)}</div>
           {!sample && (tab==='Overview'||tab==='Blueprint') && blueprint.nodes.length>0 && <button className="pf-primary" onClick={()=>open(process,'Blueprint')}><Network/>Open blueprint</button>}

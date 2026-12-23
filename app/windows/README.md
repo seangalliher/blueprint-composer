@@ -23,6 +23,13 @@ Use **More layers** to highlight controls, estimated credit and human time
 on the normal path, or missing roles and sources. Estimates use default
 assumptions. They do not establish actual spending or deployment status.
 
+Choose **Strategy** from the map or Design Studio. Set an objective, a numeric
+target in the process KPI units and a review period. Select a step to assign
+its human owner. Agent assignments also record authority, a per-case credit
+budget, quality and escalation. Blank budgets are unknown. Zero is explicit.
+**Show on map** locates the selected step. Review differing sibling targets
+before adoption. Plans are local, separate from permissions and billing.
+
 Choose **Explore Northwind** or **Help & tours → Start tour**. Follow the
 highlighted controls through Source to pay and Vendor invoice exceptions.
 Pause and resume within this visit. Exit sample to return to local work.

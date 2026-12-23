@@ -1,0 +1,214 @@
+.pf .strategy-link:not(.modal *) {
+  color: var(--pbc-link);
+  background: var(--pbc-accent-soft);
+}
+.pf .modal.strategy {
+  height: auto;
+  padding: 0;
+  width: min(970px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  color: var(--pbc-text);
+  background: var(--pbc-surface);
+  font-size: 14px;
+}
+.pf .strategy .modal-inner > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--pbc-surface);
+  border-bottom: 1px solid var(--pbc-border);
+}
+.pf .strategy form {
+  padding: 12px 18px 0;
+}
+.strategy form,
+.strategy fieldset,
+.strategy-work > div {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.strategy-path,
+.strategy footer,
+.strategy-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.strategy-path {
+  padding: 12px 16px;
+  color: var(--pbc-rail-ink);
+  background: var(--pbc-rail);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.strategy-path svg,
+.strategy-list svg {
+  color: var(--pbc-mint);
+}
+.strategy-goal,
+.strategy-result,
+.strategy-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  align-items: start;
+}
+.strategy-result {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr);
+  background: var(--pbc-accent-soft);
+  padding: 14px;
+  border-radius: 9px;
+}
+.strategy-result strong,
+.strategy small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.strategy label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.strategy :is(input, textarea) {
+  border: 1px solid var(--pbc-border-strong);
+  background: var(--pbc-surface);
+  color: var(--pbc-text);
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.strategy h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+}
+.strategy .strategy-list {
+  display: grid;
+  max-height: 41vh;
+  overflow: auto;
+  gap: 4px;
+  background: var(--pbc-drawing);
+  padding: 6px;
+  border-radius: 10px;
+}
+.strategy .strategy-list button {
+  background: transparent;
+  color: var(--pbc-rail-ink);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  flex-wrap: nowrap;
+  text-align: left;
+  padding: 9px;
+  overflow-wrap: anywhere;
+}
+.strategy-list button[aria-pressed='true'],
+.strategy-list button:hover {
+  background: var(--pbc-rail-active);
+  border-color: var(--pbc-mint);
+}
+.strategy .strategy-list small {
+  color: var(--pbc-mint);
+}
+.strategy footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--pbc-surface);
+  padding: 10px 0;
+  border-top: 1px solid var(--pbc-border);
+}
+.strategy footer small {
+  flex: 1;
+}
+.strategy footer button,
+.strategy details {
+  border-radius: 8px;
+  padding: 9px 14px;
+  background: var(--pbc-accent-soft);
+  color: var(--pbc-link);
+  border: 1px solid var(--pbc-border);
+}
+.strategy footer button[type='submit'] {
+  color: var(--pbc-rail-ink);
+  background: var(--pbc-rail);
+}
+.strategy summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+@media (max-width: 740px) {
+  .strategy-work,
+  .strategy-goal,
+  .strategy-result {
+    grid-template-columns: 1fr;
+  }
+  .strategy .strategy-list {
+    max-height: 150px;
+  }
+  .strategy footer {
+    position: static;
+  }
+}
+.strategy-strip {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: var(--pbc-accent-soft);
+  color: var(--pbc-link);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.strategy-strip span:first-of-type {
+  flex: 1 1 190px;
+}
+.strategy-strip strong {
+  color: var(--pbc-text);
+}
+.pf .modal.strategy {
+  scroll-padding-block: 65px 80px;
+}
+.pf .strategy .modal-inner > header {
+  padding: 8px 18px;
+}
+.pf .strategy .modal-inner > header h2 {
+  margin: 0;
+}
+.pf .strategy :is(input, textarea, button) {
+  scroll-margin-block: 8px;
+}
+.pf .strategy input {
+  padding: 6px 9px;
+  min-height: 32px;
+}
+.pf .strategy textarea {
+  padding: 6px 9px;
+  min-height: 44px;
+}
+.strategy .strategy-work > div {
+  gap: 7px;
+  align-content: start;
+}
+.strategy .strategy-work h3 {
+  line-height: 1.2;
+}
+.strategy .strategy-result {
+  padding: 10px 12px;
+}
+@media (max-height: 600px) {
+  .pf .strategy .modal-inner > header,
+  .pf .strategy footer {
+    position: static;
+  }
+}

@@ -72,6 +72,16 @@ raises accessibility and rendering costs. A shared model requires stable IDs,
 revision-aware bindings, explicit evidence provenance and synchronized views.
 Defer runtime integrations and spatial rendering until each demonstrates value.
 
+## Local strategy records (#14)
+
+Store an objective and numeric key result per process in the local workspace.
+Use the process adoption to resolve company identity even without an ERP
+connection. The process outcome supplies the KPI and direction. Link participant
+commitments by stable step ID, retain the reviewed process and design revisions
+and reject stale saves. Show sibling targets for review without propagating them.
+Changes to these planning records grant no permissions, change no runtime
+configuration and stay out of shared packs. Northwind uses memory only.
+
 ## Delivery
 
 Start with issues #13–#17 for authoring, strategy, redesign, unit economics

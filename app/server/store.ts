@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
+import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
 import { z } from 'zod'
 import { parseRequirementDocument, validateBlueprint } from '../src/domain/blueprint.js'
@@ -162,6 +163,7 @@ export class BlueprintStore {
           id TEXT PRIMARY KEY,
           model TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_profiles (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_adoptions (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), source TEXT NOT NULL, record TEXT NOT NULL, UNIQUE(company,source));
         CREATE TABLE IF NOT EXISTS process_catalog (
@@ -476,6 +478,27 @@ export class BlueprintStore {
   getBlueprint(id: string): Blueprint | undefined {
     const row = this.database.prepare('SELECT model FROM blueprints WHERE id = ?').get(id)
     return row ? JSON.parse(row.model as string) as Blueprint : undefined
+  }
+
+  listStrategies() {
+    return this.database.prepare('SELECT record FROM process_strategy').all().map(r=>strategy.parse(JSON.parse(r.record as string)))
+  }
+
+  saveStrategy(value:unknown) {
+    const parsed=strategy.safeParse(value)
+    if(!parsed.success) throw new ProcessCatalogError('invalid')
+    const plan=parsed.data
+    return this.transaction(()=>{
+      const process=this.getProcess(plan.processId)
+      const design=process && this.getBlueprint(process.blueprintId)
+      const previous=this.database.prepare('SELECT record FROM process_strategy WHERE id=?').get(plan.processId)
+      const version=previous?strategy.parse(JSON.parse(previous.record as string)).version:0
+      if(!process || !design || !currentStrategy(plan,process,design) || version!==plan.version)throw new ProcessCatalogError('conflict')
+      if(plan.assignments.some(a=>!design.nodes.some(n=>n.id===a.stepId)))throw new ProcessCatalogError('invalid')
+      const saved={...plan,version:version+1}
+      this.database.prepare('INSERT INTO process_strategy VALUES (?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record').run(plan.processId,JSON.stringify(saved))
+      return saved
+    })
   }
 
   directory(): Directory {

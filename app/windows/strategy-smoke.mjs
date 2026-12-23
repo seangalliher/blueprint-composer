@@ -1,0 +1,128 @@
+// Run after npm run build. Only a disposable local workspace is used.
+import { chromium, expect } from '@playwright/test'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const dir = mkdtempSync(join(tmpdir(), 'company-browser-'))
+const installed = process.argv.includes('--installed')
+const root = join(process.env.LOCALAPPDATA, 'ProcessBlueprintComposer', 'current')
+const app = spawn(
+  installed ? join(root, 'runtime', 'node.exe') : process.execPath,
+  ['dist-server/index.js'],
+  {
+    cwd: installed ? join(root, 'app') : process.cwd(),
+    env: {
+      SYSTEMROOT: process.env.SYSTEMROOT,
+      USERPROFILE: process.env.USERPROFILE,
+      LOCALAPPDATA: process.env.LOCALAPPDATA,
+      PORT: '48974',
+      PBC_DESKTOP: '1',
+      PBC_DATA_DIR: dir,
+      PBC_DEV_ORIGINS: '',
+    },
+  },
+)
+app.stderr.pipe(process.stderr)
+let browser
+try {
+  await Promise.race([
+    once(app.stdout, 'data'),
+    once(app, 'exit').then(() => {
+      throw Error('Startup failed')
+    }),
+  ])
+  browser = await chromium.launch({ channel: 'msedge' })
+  const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
+  page.setDefaultTimeout(4000)
+  page.on('pageerror', (e) => console.error(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) console.error(r.status(), r.url())
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  const field = (name) => page.getByLabel(name, { exact: true })
+  const add = async (name) => {
+    await button('Manage companies').click()
+    await page.getByRole('dialog').getByText('Add company').click()
+    await field('Company name').fill(name)
+    await button('Save company').click()
+    await expect(field('Company').locator('option:checked')).toHaveText(name)
+  }
+  await page.goto('http://127.0.0.1:48974/?view=portfolio')
+  await button('New process').click()
+  await page.locator('select[name=blueprint]').selectOption('invoice-exception-triage')
+  await field('Business area').fill('Source to pay')
+  await field('Owner role').fill('Group finance')
+  await button('Save process').click()
+  await expect(button('Edit process details').or(page.getByText('Edit process details'))).toBeVisible()
+  for (const name of ['Parent', 'Joint venture']) {
+    await add(name)
+    await button('Use shared process').click()
+    await field('Process owner').fill(name + ' finance')
+    await field('Reviewer role').fill(name + ' lead')
+    await field('What changes').fill(name + ' policy')
+    await button('Create company draft').click()
+    await expect(page.locator('.company-context').getByText(name + ' policy')).toBeVisible()
+    await expect(field('Company').locator('option:checked')).toHaveText(name)
+  }
+  await page.goto('http://127.0.0.1:48974/?view=portfolio')
+  await button('Portfolio').click()
+  for (const [company, target] of [
+    ['Parent', '8'],
+    ['Joint venture', '12'],
+  ]) {
+    await field('Company').selectOption({ label: company })
+    await page.locator('.lane-card[data-kind=agent]').first().click()
+    await button('Strategy').click()
+    await expect(field('KPI target')).toHaveValue('')
+    await field('Company objective').fill('Pay suppliers on time')
+    await field('KPI target').fill(target)
+    await field('Review period').fill('Q1')
+    await field('Accountable person or role').fill(company + ' controller')
+    await field('Agent objective').fill('Explain variances')
+    await field('Authority limits').fill('Read only')
+    await field('Credits per case').fill('0')
+    await field('Quality target').fill('98% evidence coverage')
+    await field('Escalation to a human').fill('Controller investigates any missing receipt')
+    if (company === 'Joint venture') {
+      await expect(page.getByText(/KPI target conflict/)).toBeVisible()
+      if (process.argv.includes('--screens')) await page.screenshot({ path: 'build/strategy.png' })
+    }
+    await button('Save strategy').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await page.reload()
+  await button('Portfolio').click()
+  await field('Company').selectOption({ label: 'Parent' })
+  await field('Search portfolio').fill('Pay suppliers on time')
+  await button('Strategy').click()
+  await expect(field('KPI target')).toHaveValue('8')
+  await expect(field('Credits per case')).toHaveValue('0')
+  await expect(field('Accountable person or role')).toHaveValue('Parent controller')
+  await button('Show on map').click()
+  await expect(page.locator('.lane-card[aria-pressed=true]')).toHaveAttribute('data-kind', 'agent')
+  await button('Open blueprint').click()
+  await button('Strategy').click()
+  await expect(page.getByRole('textbox', { name: 'Agent objective' })).toHaveValue('Explain variances')
+  await button('Close dialog').click()
+  await button('Portfolio').click()
+  await button('Explore Northwind').click()
+  await button('Strategy').click()
+  await expect(field('Company objective')).toHaveValue(/Pay suppliers/)
+  await field('KPI target').fill('4')
+  await button('Save sample plan').click()
+  await page.reload()
+  await button('Strategy').click()
+  await expect(field('KPI target')).toHaveValue('8')
+  console.log(
+    'Verified strategy persistence, two companies, conflicting targets, navigation and sample isolation',
+  )
+} finally {
+  await browser?.close()
+  if (app.exitCode === null) {
+    app.stdin.end()
+    await once(app, 'exit')
+  }
+  rmSync(dir, { recursive: true, force: true })
+}

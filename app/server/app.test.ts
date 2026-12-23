@@ -196,6 +196,25 @@ describe('local Express API', () => {
       expect(generator.generate).not.toHaveBeenCalled()
     })
 
+    it('keeps strategy local, rejects stale plans and unknown steps and persists across restart', async () => {
+      const {send,server,runtime}=await startTestBackend()
+      const p=process()
+      await send('/api/process-catalog','POST',p)
+      const input={version:0,processId:p.id,processVersion:1,blueprintId:p.blueprintId,blueprintVersion:1,
+        metric:p.outcome.metric,direction:p.outcome.direction,objective:'Faster reviews',capability:'Review',period:'Q1',target:0,assignments:[]}
+      const saved=await send('/api/strategy','POST',input)
+      expect(saved.status).toBe(200)
+      expect((await send('/api/strategy','POST',input)).status).toBe(409)
+      const unknown={stepId:'not-a-step',owner:'AP',contribution:'Review',quality:'',budget:null,authority:'',escalation:''}
+      expect((await send('/api/strategy','POST',{...input,version:1,assignments:[unknown]})).status).toBe(422)
+      await send('/api/process-catalog','POST',{...p,ownerRole:'New manager'})
+      expect((await send('/api/strategy','POST',{...input,version:1})).status).toBe(409)
+      await new Promise<void>(resolveClose=>server.close(()=>resolveClose()))
+      await runtime.close()
+      const restarted=await startTestBackend()
+      expect((await restarted.send('/api/strategy')).data).toEqual([saved.data])
+    })
+
     it('creates version one, increments exact base versions, and preserves records across API restart', async () => {
       const { send, server, runtime } = await startTestBackend()
       const input = process()

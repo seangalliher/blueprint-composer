@@ -489,6 +489,8 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     response.json(data)
   })
 
+  app.get('/api/strategy', (_,res)=>res.json(store.listStrategies()))
+  app.post('/api/strategy', (req,res)=>res.json(store.saveStrategy(req.body)))
   app.get('/api/companies', (_,res)=>res.json(store.directory()))
   app.post('/api/companies', (req,res)=>{
     try { res.json(store.saveCompany(req.body)) }
