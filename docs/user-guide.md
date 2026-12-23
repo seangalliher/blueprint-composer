@@ -733,7 +733,9 @@ state back. A published workflow is turned on, so it can be run, but publishing
 does not run it. Nothing reaches Dynamics 365 until someone runs it, and each run
 spends Copilot Credits. The confirmation is good for that revision only and for
 five minutes, and it works once. A link you typed in yourself is never published
-here, and the Composer does not run, turn off or delete a workflow. Copilot Studio
+here. This panel has no run, disable or delete command. The separate
+[guided invoice check](invoice-pilot.md) can activate its own workflow,
+run one check and attempt to disable it. Copilot Studio
 cannot be told to publish one particular revision, so a change made in Copilot
 Studio in the same instant could be published. The Composer reads the workflow back
 afterwards, and if it no longer matches what the Composer created it says so and
@@ -893,7 +895,8 @@ keeps both strictly separate from **modeled economics**:
   suite each require a separate, single-use, exact-scope approval (AD-0014).
   Publishing is built (`POST /api/studio/mcp/publish`, `#83`); the live service
   publishes and turns a workflow on in one call, so it needs no separate enable.
-  The test runner and the evaluation suite are not offered in the app yet.
+  The app has no general test runner or evaluation suite. The guided invoice
+  check is limited to its own manual workflow.
   Rule-based evaluation cases (`POST /api/studio/mcp/eval-cases`) are proposed
   locally for human review (capped at 25 cases and 6 turns per case) without
   saving or running. Read-only run diagnostics
@@ -960,8 +963,8 @@ keeps both strictly separate from **modeled economics**:
   rejected, for a step with no way forward and for a decision without distinct
   labeled branches, and other runs found a step with no word-for-word quote and a
   turn that ran out of time. Nothing is saved when that happens, the drawer says
-  so, and trying again sends your documents to GitHub Copilot again and usually
-  passes (`#86`). The terminal where the Composer runs says which check failed.
+  so, and retrying sends the documents to GitHub Copilot again and uses your
+  entitlement. Check the [evaluation results](status.md) before relying on the draft. The terminal where the Composer runs says which check failed.
 - **Copilot Studio browser** uses the optional browser generator workflow when
   `COPILOT_GENERATOR_URL` is configured.
 

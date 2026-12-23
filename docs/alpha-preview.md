@@ -38,10 +38,17 @@ modeling do not need a tenant or Microsoft sign-in.
 | Step assignments | Explanations, alternatives and local overrides by step and cadence | Private JSON report. Changing an assignment does not rewire a workflow. |
 | Process kits | ZIP with prompts, checksums, evidence and modeled estimates. Built-in templates include a synthetic case. | Read the source excerpts before sharing. Rerun estimates with your own assumptions. |
 | Business skills | Local attestation, four file formats, standalone recipe and skills-only plugin packaging | No tenant installation, publication or authenticated sign-off. |
-| Studio | Guided invoice pilot and optional connected check | A separate connector, permissions and an authorized sandbox are required. Service use can consume credits. Other designs require independent validation. |
+| Copilot document interpretation | With workspace consent, a local agent host sends staged text to GitHub Copilot and proposes steps with source quotes. | Uses your Copilot entitlement. Check for extra or missing steps. Choose local extraction to keep the text on your device. |
+| Studio workflow | Validate a design, create a review draft and separately confirm publication of a verified revision. | Publishing turns the workflow on. Check omitted actions and connections in Studio before use. |
+| Studio process | Compare workflows and optional standalone agent references. Review and request one unpublished sandbox process draft. | Draft creation changes Studio. Live verification of grouping is [still open](https://github.com/seangalliher/blueprint-composer/issues/10). References do not create agents or install apps. |
+| Guided invoice check | Create a manual sandbox workflow. With separate confirmation, activate it, check for a previous test note once and attempt to disable it. | Reads Finance and may use credits. Current checks contain no Teams or Finance write action. Confirm deactivation in Studio if interrupted. |
 | Operations | Local observations tied to invoice revisions and before/after comparisons | User-supplied results and synthetic examples are not independently verified telemetry. |
 
 ## Before any connected test
+
+Use the separate Studio connector with an authorized sandbox and the intended
+work account. You can stop after validation before creating a draft. A successful
+read does not establish permission to create workflows.
 
 Read the [invoice guide](invoice-pilot.md) and [recovery notes](../app/windows/README.md).
 Do not use production records for rehearsal. Do not infer activation, successful

@@ -50,7 +50,7 @@ read-only execution observation. Both are independent community projects and are
 not affiliated with or endorsed by Microsoft.
 
 > [!WARNING]
-> Use a sandbox and synthetic data. Review the target, permissions, costs and proposed actions before authorizing any connected operation. The invoice pilot can request approval and write a note. See [Status and limitations](docs/status.md).
+> Use a sandbox and synthetic data. Review the target, permissions, costs and proposed actions before authorizing any connected operation. The guided invoice check creates a Studio workflow and can activate it for one Finance read-only test. Older supervised drafts can request approval and write a note. [Check which path you have](docs/invoice-pilot.md).
 
 ## Capabilities
 
@@ -98,16 +98,16 @@ not affiliated with or endorsed by Microsoft.
   `[Page N]` and `[Paragraph N]` evidence anchors locally (5 MiB binary, 100
   pages, 50,000 characters, decompression-ratio, macro/DTD, and PDF active-content
   guards) so agents read plain text and never raw binary files.
-- **Persistent Copilot host.** Helper agents are planned to run on a Copilot agent
-  host that keeps running after VS Code and the Agents app close. Host discovery and
-  a probe (`npm run host:probe --prefix app`) are in place. The probe reads what a
-  host offers and, only when you name a credential and agree, lends it for a moment
-  to list the models and revokes it. No helper agent or model turn exists yet.
+- **Optional Copilot document interpretation.** The local parser works offline.
+  If you choose the Copilot agent host and consent for the workspace, Composer
+  sends staged document text to GitHub Copilot using your entitlement. Review
+  the proposed steps against the original procedure. The separate discovery
+  probe (`npm run host:probe --prefix app`) does not generate a blueprint.
 - **Governance services.** Revision-bound review, source-change proposals,
   isolated exact-action execution, correlated evidence, Agent 365 inventory and
-  reuse mapping, and catalog releases have tested offline contracts. Production
-  governance denies access until organizational authentication is separately
-  implemented.
+  reuse mapping, and catalog releases have tested offline contracts. Governed
+  production routes require separately configured organizational authentication.
+  See [Status and limitations](docs/status.md).
 - **Outcome scorecards.** Baseline and target plans keep revision history, with
   imported-unverified evidence previews and review hand-off exports. No
   baseline approval, verified result, or realized ROI is inferred.
@@ -169,8 +169,8 @@ verification.
 
 ### Guided invoice walkthrough
 
-After setup, run `npm run guided` from `app` and open the local URL.
-Choose **Start with a procedure** on Home. Upload a numbered procedure to save
+In the installed Windows app, open **Blueprint library → Start with a procedure**.
+From source, run `npm run guided` from `app` and open the local URL. Upload a numbered procedure to save
 a local blueprint or choose **Try vendor invoice exceptions** to walk through
 the reviewed AP-SOP-014 example. Compare the extracted steps with the source
 and see where the review agent and accounts payable share the work.
@@ -187,7 +187,8 @@ The check looks for an earlier resolution note. It does not determine whether
 a vendor billed twice. New guided definitions contain only Finance reads
 and local control actions. Earlier guided drafts may still contain a supervised
 note path. Inspect existing drafts before running them.
-Standard startup leaves guided activation and testing disabled.
+The desktop launcher and `npm run guided` enable this option with the Studio
+connector. Ordinary development startup leaves guided testing disabled.
 
 ## Documentation
 

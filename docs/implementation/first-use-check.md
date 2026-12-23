@@ -52,5 +52,32 @@ high contrast. Record the screen reader version, focus order, announced names,
 any clipping and lost focus. Report reproducible findings under #3. Keep the
 [optional impact comparison](impact-study.md) separate from first-use timing.
 
-Record the release decision under #21. These checks do not authorize any live
-Studio operation or tenant access.
+## Separate sandbox readiness exercise
+
+Keep this exercise outside the local ten-minute task. Only use an explicitly
+authorized test account and sandbox with permission for read-only checks.
+Skip it otherwise. With the Studio connector installed, give a first-time
+participant the sandbox name and this task. Keep the setup guide closed.
+
+> Find out whether you can connect to this sandbox. Show how you know which
+> account and environment you are using. Explain what you can verify about
+> capacity and access. Stop before creating or running anything.
+
+Record the first place the participant needs help. Check the **Readiness**
+summary and each line against what the participant says. Record the outcome
+as ready without help, ready with help, blocked or untested. A missing
+permission or unavailable service is a separate finding from a confusing
+control. A workflow list read alone cannot prove authoring rights.
+
+After the independent attempt, test profile recovery with the same authorized
+work account. Start with a different Edge profile in front. If the browser
+opens the wrong profile, move the sign-in tab before authenticating or cancel
+and retry from the correct profile. Never authenticate the personal account.
+Verify the installed Tauri window returns to the intended work identity and
+sandbox. Recheck readiness after reconnecting. Do not retain account names,
+tenant identifiers, sign-in URLs, inventory or screenshots of tenant data.
+
+Record the anonymous first-attempt outcome, any hint, the failed or unknown
+check and profile recovery result under #5. Record the tested build and
+release decision under #21. These checks grant no tenant access or permission
+to create, publish, activate or run anything.
