@@ -13,8 +13,10 @@ using System.IO.Compression;
 [assembly: AssemblyProduct("Process Blueprint Composer")]
 [assembly: AssemblyCompany("Sean Galliher")]
 [assembly: AssemblyVersion("0.1.0.5")]
+[assembly: AssemblyInformationalVersion(Composer.ReleaseVersion)]
 
 class Composer {
+    internal const string ReleaseVersion = "0.1.0-alpha.34";
     const string Title = "Process Blueprint Composer";
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer";
     const string Url = "http://127.0.0.1:48173/?view=portfolio";
@@ -143,7 +145,7 @@ class Composer {
                 Dependencies(stage,Path.Combine(stage,@"tools\studio-bridge"));
             }
             Directory.Delete(Path.Combine(stage,"cache"),true);
-            File.WriteAllText(Path.Combine(stage,"composer.install"),"0.1.0-alpha.33");
+            File.WriteAllText(Path.Combine(stage,"composer.install"),ReleaseVersion);
             update("Moving the verified installation into place…");
             bool replaced = false, installed = false;
             if (Directory.Exists(Current)) {
@@ -163,7 +165,7 @@ class Composer {
                 shortcut.Save();
                 using (var key = Registry.CurrentUser.CreateSubKey(Key)) {
                     key.SetValue("DisplayName", Title+" Alpha");
-                    key.SetValue("DisplayVersion","0.1.0-alpha.33");
+                    key.SetValue("DisplayVersion",ReleaseVersion);
                     key.SetValue("Publisher","Sean Galliher");
                     key.SetValue("DisplayIcon",Exe);
                     key.SetValue("UninstallString","\""+Path.Combine(Root,"Remove.exe")+"\" /remove");

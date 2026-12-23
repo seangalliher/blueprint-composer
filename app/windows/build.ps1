@@ -62,7 +62,9 @@ if ($LASTEXITCODE) {throw 'Setup move checks failed'}
 & $compiler @flags "/out:$pkg\Composer.exe" "$PSScriptRoot\Composer.cs"
 if ($LASTEXITCODE) {throw 'Launcher failed'}
 [IO.Compression.ZipFile]::CreateFromDirectory($pkg,"$stage\payload.zip",[IO.Compression.CompressionLevel]::Fastest,$false)
-$name='ProcessBlueprintComposer-0.1.0-alpha.33-win-x64.exe'
+$release=[Diagnostics.FileVersionInfo]::GetVersionInfo("$pkg\Composer.exe").ProductVersion
+if ($release -cnotmatch '^\d+\.\d+\.\d+-alpha\.\d+$') {throw 'Unexpected launcher release version'}
+$name="ProcessBlueprintComposer-$release-win-x64.exe"
 & $compiler @flags /define:SETUP "/resource:$stage\payload.zip,payload" "/out:$out\$name" "$PSScriptRoot\Composer.cs"
 if ($LASTEXITCODE) {throw 'Setup failed'}
 ((Get-FileHash "$out\$name").Hash.ToLowerInvariant() + '  '+$name) | Set-Content -Encoding Ascii "$out/SHA256SUMS.txt"
