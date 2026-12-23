@@ -58,7 +58,7 @@ integrity. The preview has no publisher signature.
 
 A passing build does not constitute public release approval. The remaining
 [release checks](https://github.com/seangalliher/blueprint-composer/issues/21)
-include independent usability sessions, assistive technology testing and
+include [three independent first-use sessions](implementation/first-use-check.md), assistive technology testing and
 verification of the eventual public download.
 
 ## Bringing a download into My library

@@ -6,7 +6,7 @@ status: Proposed
 # AD-0032 · One bounded correction in the existing host session
 
 - Human decision owner: Project maintainer
-- Delivery status: Fixture implementation. Live evaluation pending under #11.
+- Delivery status: Fixture verification and a 16-sample evaluation under #11. Six host failures, no live correction triggered. See #109.
 - Dependencies: Local Copilot host, validation rules and workspace consent
 
 ## First Implementation Slice
