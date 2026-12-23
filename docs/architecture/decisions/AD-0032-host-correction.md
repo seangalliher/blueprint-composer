@@ -1,0 +1,28 @@
+---
+title: Bounded correction in the existing Copilot host session
+status: Proposed
+---
+
+# AD-0032 · One bounded correction in the existing host session
+
+- Human decision owner: Project maintainer
+- Delivery status: Fixture implementation. Live evaluation pending under #11.
+- Dependencies: Local Copilot host, validation rules and workspace consent
+
+## First Implementation Slice
+
+Proposed for #11. Keep the default one-turn contract for all other clients.
+Require a new version of the workspace disclosure before enabling a
+correction. On a complete turn only, a generator may request one fresh
+answer after a known validation failure. Recheck consent before dispatch.
+Send fixed wording and a rule from the closed vocabulary only. Keep the
+same session, isolated directory, deadline and permission denials.
+
+## Validation
+
+Discard first-turn text before collecting the next answer. Preserve the
+original request ID, check the new answer independently and publish only
+the final valid blueprint. Do not follow up on host errors, cancellation,
+refusals, secret echoes, tools, unsafe narrative or unknown failures. The
+UI reports the extra attempt even if the answer fails. Re-run the evaluation
+only with explicit authorization for credits and document disclosure.

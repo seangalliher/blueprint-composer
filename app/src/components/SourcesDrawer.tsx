@@ -29,7 +29,7 @@ interface SourcesDrawerProps {
   monitoring: boolean
   onGenerate: () => void
   onExtract: () => void
-  onHostBlueprintGenerated?: (blueprint: Blueprint) => void
+  onHostBlueprintGenerated?: (blueprint: Blueprint, corrected:boolean) => void
   onRetry: () => void
   onMonitor: (monitor: boolean) => void
   onReconnect: () => void
@@ -137,7 +137,7 @@ export function SourcesDrawer({ mode = 'inspect', blueprint, onStage, request, r
       const response = await fetch('/api/agent-host/consent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accepted, acknowledgedDisclosure: accepted }),
+        body: JSON.stringify({ accepted, acknowledgedDisclosure: accepted, disclosureVersion:2 }),
       })
       if (!response.ok) throw new Error('Could not update Copilot host consent.')
       const data = await response.json() as { consent: { accepted: boolean; acknowledgedDisclosure: boolean }; consentDisclosure: string }
@@ -169,9 +169,9 @@ export function SourcesDrawer({ mode = 'inspect', blueprint, onStage, request, r
       })
       const body = await response.json().catch(() => ({})) as { blueprint?: Blueprint; error?: string }
       if (!response.ok || !body.blueprint) {
-        throw new Error(body.error ?? 'Copilot host generation failed.')
+        throw new Error((response.headers.get('X-Composer-Correction')==='1'?'A second answer was requested in this session. ':'')+(body.error ?? 'Copilot host generation failed.'))
       }
-      if (alive.current) onHostBlueprintGenerated?.(body.blueprint)
+      if (alive.current) onHostBlueprintGenerated?.(body.blueprint,response.headers.get('X-Composer-Correction')==='1')
     } catch (failure) {
       if (!controller.signal.aborted && alive.current) {
         setHostError(failure instanceof Error ? failure.message : 'Copilot host generation failed.')
@@ -272,7 +272,7 @@ export function SourcesDrawer({ mode = 'inspect', blueprint, onStage, request, r
           </fieldset>
           {generatorChoice === 'copilot-host' && (
             <div className="boundary-note boundary-note-stack">
-              <p>{hostStatus?.consentDisclosure ?? 'Document content is sent to GitHub Copilot endpoints under your signed-in GitHub account and uses its Copilot entitlement. Declining consent sends nothing.'}</p>
+              <p>{hostStatus?.consentDisclosure ?? 'Document content is sent to GitHub Copilot endpoints under your signed-in GitHub account and uses its Copilot entitlement. A validation failure may request one extra answer in the same session and consume additional credits. Declining consent sends nothing.'}</p>
               <label className="review-acknowledgement">
                 <input
                   type="checkbox"

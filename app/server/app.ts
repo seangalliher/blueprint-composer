@@ -394,7 +394,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
 
   app.post('/api/agent-host/consent', express.json({ limit: 8_192, strict: true, inflate: false }), (request, response) => {
     const body = request.body as Record<string, unknown> | undefined
-    if (!body || typeof body.accepted !== 'boolean' || typeof body.acknowledgedDisclosure !== 'boolean') {
+    if (!body || typeof body.accepted !== 'boolean' || typeof body.acknowledgedDisclosure !== 'boolean' || (body.accepted && body.disclosureVersion!==2)) {
       throw new ApiError('INVALID_REQUEST')
     }
     const saved = store.setAgentHostConsent(agentHostWorkspaceId, body.accepted, body.acknowledgedDisclosure)
@@ -448,6 +448,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
       const generator = new AgentHostBlueprintGenerator({
         openConnection: openDefaultAgentHost,
         getConsent: () => store.getAgentHostConsent(agentHostWorkspaceId),
+        onCorrection:()=>{if(!response.headersSent)response.setHeader('X-Composer-Correction','1')},
         credential,
         onFailure: diagnostic => (options.TEST_ONLY?.agentHostLog ?? console.warn)(formatHostGenerationDiagnostic(diagnostic)),
       })

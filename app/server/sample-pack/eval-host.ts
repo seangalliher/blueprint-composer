@@ -9,7 +9,7 @@ interface HostStatus {
   readonly consent: { readonly workspaceId: string; readonly accepted: boolean; readonly acknowledgedDisclosure: boolean }
 }
 
-async function call<T>(apiBase: string, path: string, init?: { method: 'POST'; body: unknown; timeoutMs?: number }): Promise<T> {
+async function call<T>(apiBase: string, path: string, init?: { method: 'POST'; body: unknown; timeoutMs?: number; onCorrection?:()=>void }): Promise<T> {
   // The address is resolved as a URL, so a trailing slash on the base never doubles the one that starts the path.
   const response = await fetch(new URL(path, apiBase), {
     method: init?.method ?? 'GET',
@@ -17,6 +17,7 @@ async function call<T>(apiBase: string, path: string, init?: { method: 'POST'; b
     body: init ? JSON.stringify(init.body) : undefined,
     signal: AbortSignal.timeout(init?.timeoutMs ?? 20_000),
   })
+  if(response.headers.get('X-Composer-Correction')==='1')init?.onCorrection?.()
   const payload = await response.json().catch(() => ({})) as T & { error?: string; code?: string }
   if (!response.ok) throw new Error(`${path} answered ${response.status}${payload.code ? ` ${payload.code}` : ''}${payload.error ? `: ${payload.error}` : ''}`)
   return payload
@@ -50,15 +51,15 @@ export async function acceptEvaluationConsent(apiBase: string, status: HostStatu
   if (!await isEvaluationWorkspace(workspace)) {
     throw new Error(`Refusing to record consent in ${workspace}, which is not marked as an evaluation workspace. Create an empty ${EVALUATION_WORKSPACE_MARKER} file in a separate data directory, start the API with it, and point --api at it (see --help).`)
   }
-  await call(apiBase, '/api/agent-host/consent', { method: 'POST', body: { accepted: true, acknowledgedDisclosure: true } })
+  await call(apiBase, '/api/agent-host/consent', { method: 'POST', body: { accepted: true, acknowledgedDisclosure: true, disclosureVersion:2 } })
 }
 
 /** Generates a blueprint from one sample file with the Copilot-hosted generator, the way the Sources drawer would. */
-export async function generateWithHost(apiBase: string, rendition: PackRendition): Promise<Blueprint> {
+export async function generateWithHost(apiBase: string, rendition: PackRendition, onCorrection?:()=>void): Promise<Blueprint> {
   const title = rendition.expectations.title
   const { blueprint } = await call<{ blueprint: Blueprint }>(apiBase, '/api/agent-host/generate', {
     method: 'POST',
-    timeoutMs: 240_000,
+    timeoutMs: 240_000, onCorrection,
     body: {
       name: title,
       domain: rendition.expectations.domain,

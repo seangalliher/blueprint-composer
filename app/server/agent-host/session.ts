@@ -65,6 +65,9 @@ export const denyAllToolPermissions: ToolPermissionHandler = (action) => ({
 export interface AgentHostTurnOptions {
   /** Prompt text sent as a single user turn. */
   readonly prompt: string
+  /** Optional validation-only follow-up within the same time and tool boundary. */
+  readonly correction?: (text:string)=>string|undefined
+  readonly onCorrection?:()=>void
   /** Agent provider ID on the host (defaults to `'copilot'`). */
   readonly provider?: string
   /** Optional model ID to request for the session/message. */
@@ -179,7 +182,8 @@ export async function runAgentHostTurn(
 
   const sessionUri: URI = `ahp-session:/${randomUUID()}`
   const chatUri: URI = `ahp-chat:/${randomUUID()}`
-  const turnId = `turn-${randomUUID()}`
+  let corrected=false
+  let turnId = `turn-${randomUUID()}`
   const workingDirectory = createEmptyTempWorkingDirectory()
   const workingDirUri: URI = pathToFileURL(workingDirectory).href
 
@@ -687,6 +691,22 @@ export async function runAgentHostTurn(
                         outcome = 'error'
                         errorDetail = 'Containment failure: unverified confirmed=not-needed tool call.'
                         break
+                      }
+                      if(!corrected && !timedOut && !cancelSent && !sessionInitFailure && !options.signal?.aborted &&
+                         !toolCallsObserved.length && !toolNamesByCallId.size && totalChars<MAX_TURN_TEXT_CHARS && options.correction){
+                        const correction=options.correction([...markdownParts.values()].join(''))
+                        if(correction && Date.now()-startedAtMs<turnTimeoutMs && !options.signal?.aborted){
+                          corrected=true
+                          markdownParts.clear()
+                          totalChars=0
+                          deltas.length=0
+                          toolOutputText=''
+                          turnId='turn-'+randomUUID()
+                          client.dispatch(activeChatUri,{type:'chat/turnStarted' as ActionType.ChatTurnStarted,
+                            turnId,startedAt:new Date().toISOString(),message:{...message,text:correction}})
+                          options.onCorrection?.()
+                          continue
+                        }
                       }
                       outcome = timedOut ? 'timeout' : 'completed'
                       break

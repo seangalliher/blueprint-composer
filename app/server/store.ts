@@ -1080,13 +1080,15 @@ export class BlueprintStore {
     return Number(result.changes) > 0
   }
 
-  getAgentHostConsent(workspaceId: string): { workspaceId: string; accepted: boolean; acknowledgedDisclosure: boolean; updatedAt: string } | undefined {
+  getAgentHostConsent(workspaceId: string): { disclosureVersion:number; workspaceId: string; accepted: boolean; acknowledgedDisclosure: boolean; updatedAt: string } | undefined {
     const row = this.database.prepare('SELECT workspace_id, accepted, acknowledged_disclosure, updated_at FROM agent_host_consent WHERE workspace_id = ?').get(workspaceId)
     if (!row) return undefined
     return {
       workspaceId: String(row.workspace_id),
-      accepted: Number(row.accepted) === 1,
-      acknowledgedDisclosure: Number(row.acknowledged_disclosure) === 1,
+      // Legacy acknowledgements were 1. Version 2 discloses one corrective turn.
+      disclosureVersion:Number(row.acknowledged_disclosure),
+      accepted: Number(row.accepted) === 1 && Number(row.acknowledged_disclosure)===2,
+      acknowledgedDisclosure: Number(row.acknowledged_disclosure) === 2,
       updatedAt: String(row.updated_at),
     }
   }
@@ -1096,7 +1098,7 @@ export class BlueprintStore {
     const effectiveAccepted = accepted && acknowledgedDisclosure
     this.database.prepare(
       'INSERT OR REPLACE INTO agent_host_consent (workspace_id, accepted, acknowledged_disclosure, updated_at) VALUES (?, ?, ?, ?)',
-    ).run(workspaceId, effectiveAccepted ? 1 : 0, acknowledgedDisclosure ? 1 : 0, updatedAt)
+    ).run(workspaceId, effectiveAccepted ? 1 : 0, acknowledgedDisclosure ? 2 : 0, updatedAt)
     return { workspaceId, accepted: effectiveAccepted, acknowledgedDisclosure, updatedAt }
   }
 

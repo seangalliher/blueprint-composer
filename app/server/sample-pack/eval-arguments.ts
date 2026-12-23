@@ -15,7 +15,7 @@ export interface EvalArguments {
 }
 
 const VALUE_OPTIONS = new Set(['--generators', '--formats', '--documents', '--api', '--json'])
-const FLAG_OPTIONS = new Set(['--accept-consent', '--help', '-h'])
+const FLAG_OPTIONS = new Set(['--accept-consent-v2', '--help', '-h'])
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
 function items(option: string, value: string): string[] {
@@ -75,7 +75,7 @@ export function parseEvalArguments(args: readonly string[]): EvalArguments {
     formats: formats as PackFormat[] | undefined,
     documents: values.has('--documents') ? items('--documents', values.get('--documents')!) : undefined,
     api: values.has('--api') ? apiOrigin(values.get('--api')!) : DEFAULT_HOST_EVAL_API,
-    acceptConsent: flags.has('--accept-consent'),
+    acceptConsent: flags.has('--accept-consent-v2'),
     json: values.get('--json'),
   }
 }

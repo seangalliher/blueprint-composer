@@ -473,3 +473,43 @@ describe('reporting a failed Copilot-hosted generation (#112)', () => {
     expect(declined.diagnostics).toEqual([])
   })
 })
+
+it.each(['valid','invalid','old','refusal','credential','revoked'] as const)('limits in-session correction and verifies final output (%s)',async mode=>{
+ const sample=EXTRACTION_SAMPLE_DOCUMENTS[0]
+ const request:GenerationRequest={name:sample.title,domain:sample.domain,documents:[{id:'doc-1',title:sample.title,kind:'requirement',text:sample.text}]}
+ const prompts:string[]=[],channels:string[]=[]
+ let valid='',rejected='',attempts=0
+ const host=new FakeAgentHost({sessions:{onDispatchAction:(channel,action,emit)=>{
+ if(action.type!=='chat/turnStarted')return
+ const text=String((action.message as {text:string}).text)
+ prompts.push(text)
+ channels.push(String(channel))
+ if(prompts.length===1){
+ const id=extractFreshnessId(text)
+ valid=makeVerifiedModelJsonForSample(sample,id)
+ rejected='{"id":"'+id+'","name":"PRIVATE-FIRST-ANSWER","nodes":['
+ if(mode==='credential')rejected+='{"label":"ghp_abcdefghijklmnop"'
+ if(mode==='refusal')rejected='{"id":"'+id+'","refusal":"cannot comply"}'
+ }
+ const turnId=String(action.turnId)
+ emit({type:'chat/responsePart',turnId,part:{kind:'markdown',id:'p1',content:prompts.length===2&&mode==='valid'?valid:rejected}})
+ emit({type:'chat/turnComplete',turnId,duration:15})
+ }}})
+ const generator=new AgentHostBlueprintGenerator({
+ openConnection:()=>AgentHostConnection.open(target,{connectTransport:async()=>host.client}),
+ getConsent:()=>({workspaceId:'test',accepted:mode!=='revoked'||!prompts.length,acknowledgedDisclosure:true,disclosureVersion:mode==='old'?1:2,updatedAt:'2026-12-14T10:00:00Z'}),
+ onCorrection:()=>{attempts++},turnTimeoutMs:3000,
+ })
+ try{
+ const result=generator.generate(request,{signal:new AbortController().signal,onStage:()=>undefined})
+ if(mode==='valid')expect(validateBlueprint(await result).valid).toBe(true)
+ else await expect(result).rejects.toThrow()
+ const retry=mode==='valid'||mode==='invalid'
+ expect(prompts).toHaveLength(retry?2:1)
+ expect(attempts).toBe(retry?1:0)
+ if(retry){
+ expect(channels[0]).toBe(channels[1])
+ expect(prompts[1]).toBe('Return a complete replacement JSON using the original request, same id and verbatim evidence. Fix this validation check: output-truncated')
+ }
+ }finally{await host.stop()}
+})

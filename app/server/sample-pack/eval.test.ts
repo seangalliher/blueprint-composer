@@ -219,7 +219,7 @@ describe('sample pack evaluation (#105)', () => {
 describe('sample evaluation command line (#105)', () => {
   it('reads the defaults, and each option with its value', () => {
     expect(parseEvalArguments([])).toEqual({ help: false, generators: ['local'], formats: undefined, documents: undefined, api: DEFAULT_HOST_EVAL_API, acceptConsent: false, json: undefined })
-    expect(parseEvalArguments(['--generators', 'local, host', '--formats', 'md,pdf', '--documents', 'a,b', '--api', 'http://localhost:4181/', '--accept-consent', '--json', 'out.json'])).toEqual({
+    expect(parseEvalArguments(['--generators', 'local, host', '--formats', 'md,pdf', '--documents', 'a,b', '--api', 'http://localhost:4181/', '--accept-consent-v2', '--json', 'out.json'])).toEqual({
       help: false, generators: ['local', 'host'], formats: ['md', 'pdf'], documents: ['a', 'b'], api: 'http://localhost:4181', acceptConsent: true, json: 'out.json',
     })
     expect(parseEvalArguments(['-h']).help).toBe(true)
@@ -228,7 +228,7 @@ describe('sample evaluation command line (#105)', () => {
   it('refuses an option that has no value, so that a mistake never widens what runs', () => {
     for (const option of ['--documents', '--formats', '--generators', '--api', '--json']) {
       expect(() => parseEvalArguments([option]), option).toThrow(EvalUsageError)
-      expect(() => parseEvalArguments([option, '--accept-consent']), option).toThrow(/needs a value/)
+      expect(() => parseEvalArguments([option, '--accept-consent-v2']), option).toThrow(/needs a value/)
       expect(() => parseEvalArguments([option, '  ']), option).toThrow(/needs a value/)
     }
     // The case that would have sent every document to GitHub Copilot.

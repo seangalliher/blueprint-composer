@@ -95,6 +95,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0028](AD-0028-company-portfolio.md) | Company portfolios | P1 | Independent local drafts |
 | [AD-0029](AD-0029-blueprint-collections.md) | Unified Blueprint Composer collections | P1 | Portable designs |
 | [AD-0031](AD-0031-design-studio.md) | Design studio and process economics | P1 | Proposed shared model |
+| [AD-0032](AD-0032-host-correction.md) | One bounded host correction | P2 | Proposed |
 | [AD-0030](AD-0030-visual-authoring.md) | Visual blueprint authoring | P1 | Role swimlanes |
 | [AD-0027](AD-0027-execution-plans.md) | Step recommendations and sharing | P1 | Review-only packs |
 | [AD-0026](AD-0026-catalog-drafts.md) | Recommendations | P1 | Review-only drafts |
@@ -187,6 +188,7 @@ future live phases.
 | AD-0028 | In progress | Company adoption and comparison |
 | AD-0029 | In progress | Invoice collection and app preview |
 | AD-0031 | Proposed | Editing workspace implemented in #13. Remaining proposals tracked in [#1](https://github.com/seangalliher/blueprint-composer/issues/1) |
+| AD-0032 | Proposed | Offline verification under #11. Live evaluation pending. |
 | AD-0030 | In progress | Diagram edits and participation layers |
 | AD-0027 | In progress | Execution plans and personal copies |
 | AD-0026 | In progress | Catalog workflows |

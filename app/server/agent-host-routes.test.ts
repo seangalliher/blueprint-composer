@@ -80,7 +80,7 @@ describe('the route that generates a blueprint with the Copilot host (#112)', ()
       clientRequest.end(payload)
     })
     const generate = () => send('/api/agent-host/generate', 'POST', { name: 'Invoice exceptions', domain: 'Finance', documents: [{ id: 'doc-1', title: 'Invoice exception SOP', kind: 'requirement', provenance: 'user', text: DOCUMENT }] })
-    const agree = () => send('/api/agent-host/consent', 'POST', { accepted: true, acknowledgedDisclosure: true })
+    const agree = () => send('/api/agent-host/consent', 'POST', { accepted: true, acknowledgedDisclosure: true, disclosureVersion:2 })
     return { send, generate, agree, lines }
   }
 
@@ -115,6 +115,13 @@ describe('the route that generates a blueprint with the Copilot host (#112)', ()
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain('AGENT_HOST_TURN_FAILED, check turn-failed. The host ended the turn with outcome error, error kind rate-limit, and a message of 71 character(s) that is not kept.')
     expect(lines[0]).not.toMatch(/Too many|invoice/i)
+  })
+
+  it('refuses legacy consent and requires the new disclosure before host access',async()=>{
+    const {send,generate}=await start(()=>{throw Error('No host call expected')})
+    const legacy=await send('/api/agent-host/consent','POST',{accepted:true,acknowledgedDisclosure:true})
+    expect(legacy.status).toBe(400)
+    expect((await generate()).status).toBe(409)
   })
 
   it('writes nothing when consent is declined, because nothing was sent', async () => {

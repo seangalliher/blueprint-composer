@@ -24,12 +24,13 @@ import {
 } from './generation-diagnostic.js'
 
 export const AGENT_HOST_CONSENT_DISCLOSURE =
-  'Document content is sent to GitHub Copilot endpoints under your signed-in GitHub account and uses its Copilot entitlement. Built-in host tools remain denied by default. Declining consent sends nothing and leaves deterministic local extraction available.'
+  'Document content is sent to GitHub Copilot endpoints under your signed-in GitHub account and uses its Copilot entitlement. An eligible validation failure can prompt one extra answer in the same session, which can use more credits. The correction sends only a rule and does not resend documents. Built-in host tools remain denied by default. Declining consent sends nothing and leaves deterministic local extraction available.'
 
 export interface AgentHostWorkspaceConsent {
   readonly workspaceId: string
   readonly accepted: boolean
   readonly acknowledgedDisclosure: boolean
+  readonly disclosureVersion?:number
   readonly updatedAt: string
 }
 
@@ -49,6 +50,7 @@ export interface AgentHostGeneratorOptions {
   /** Optional streaming delta callback for live progress display. */
   readonly onDelta?: (chunk: string) => void
   /** Called once with a record of a failed generation, that holds no text of a document, for the log of the server. */
+  readonly onCorrection?:()=>void
   readonly onFailure?: (diagnostic: HostGenerationDiagnostic) => void
 }
 
@@ -310,6 +312,27 @@ export class AgentHostBlueprintGenerator implements BlueprintGenerator {
     context.onStage('Running native Agent')
     const freshnessId = `fresh-${randomUUID()}`
     const prompt = buildHostProseInstructions(request, freshnessId)
+    const containsSecretEcho = (text: string) => (
+      Boolean(this.options.credential && this.options.credential.redact(text) !== text)
+      || /\b(?:gh[opusr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,})\b/.test(text)
+    )
+    const correction=(text:string)=>{
+      const current=this.options.getConsent()
+      if(consent.disclosureVersion!==2 || current?.disclosureVersion!==2 || !current.accepted || !current.acknowledgedDisclosure ||
+         current.workspaceId!==consent.workspaceId || current.updatedAt!==consent.updatedAt || !text.includes(freshnessId) ||
+         !stripOptionalJsonFence(text).trim().startsWith('{') || /\\u[0-9a-f]{4}|\\x[0-9a-f]{2}|"refusal"\s*:|cannot (?:help|comply)|unable to (?:help|comply)/i.test(text) ||
+         containsSecretEcho(text))return
+      try{
+        verifyHostBlueprintOutput(text,request,freshnessId)
+      }catch(error){
+        if(!(error instanceof HostGenerationError))return
+        const check=error.check
+        if(!['structure','schema','quote-not-in-documents','step-without-quote','step-unknown-source','step-without-evidence','output-truncated','output-not-json','invalid-step','no-steps'].includes(check))return
+        const rule=check==='structure'?error.detail.split(': ')[1]??check:check
+        if(/other|credentials/.test(rule))return
+        return 'Return a complete replacement JSON using the original request, same id and verbatim evidence. Fix this validation check: '+rule
+      }
+    }
     const connection = await this.options.openConnection()
     try {
       context.onStage('Reading native outputs')
@@ -323,6 +346,8 @@ export class AgentHostBlueprintGenerator implements BlueprintGenerator {
           signal: context.signal,
           onDelta: this.options.onDelta,
           permissionHandler: handler,
+          correction:this.options.onDelta?undefined:correction,
+          onCorrection:this.options.onCorrection,
         },
         this.options.credential,
       )
@@ -344,10 +369,6 @@ export class AgentHostBlueprintGenerator implements BlueprintGenerator {
         // The type and the message that the host wrote are its words and can hold what it was sent, so the log gets a kind of error, and the length of the message.
         throw new HostGenerationError('AGENT_HOST_TURN_FAILED', 'turn-failed', `The host ended the turn with outcome ${turn.outcome}${turn.errorType === undefined ? '' : `, error kind ${hostErrorKind(turn.errorType)}`}${turn.error ? `, and a message of ${turn.error.length} character(s) that is not kept` : ''}.`)
       }
-      const containsSecretEcho = (text: string) => (
-        Boolean(this.options.credential && this.options.credential.redact(text) !== text)
-        || /\b(?:gh[opusr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,})\b/.test(text)
-      )
       if (containsSecretEcho(turn.text)) {
         throw new HostGenerationError('NATIVE_OUTPUT_INVALID', 'secret-echo', 'Copilot host output echoed a credential or GitHub token; rejected without saving.')
       }

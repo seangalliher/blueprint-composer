@@ -2,7 +2,7 @@
  * Scores blueprint generation on the sample process documents in samples/process-documents/.
  *
  * Usage: npm run samples:eval --prefix app -- [--generators local,host] [--formats md,docx,pdf]
- *                                              [--documents slug,slug] [--api <url>] [--accept-consent] [--json <file>]
+ *                                              [--documents slug,slug] [--api <url>] [--accept-consent-v2] [--json <file>]
  */
 import { writeFile } from 'node:fs/promises'
 import { DEFAULT_HOST_EVAL_API, EvalUsageError, parseEvalArguments } from './eval-arguments.js'
@@ -20,14 +20,15 @@ import { acceptEvaluationConsent, generateWithHost, readHostStatus } from './eva
 const usage = `Score blueprint generation on the sample process documents.
 
 Usage: npm run samples:eval --prefix app -- [--generators local,host] [--formats md,docx,pdf]
-                                             [--documents slug,slug] [--api <url>] [--accept-consent] [--json <file>]
+                                             [--documents slug,slug] [--api <url>] [--accept-consent-v2] [--json <file>]
 
   --generators      local (default) is the offline list parser. host is the Copilot-hosted generator.
   --formats         Which renditions to read. Default: ${PACK_FORMATS.join(',')}. Word and PDF files go through the same
                     extraction as the Sources drawer.
   --documents       Only these documents, by slug.
   --api             The Composer API that talks to the Copilot agent host, a loopback address. Default: ${DEFAULT_HOST_EVAL_API}.
-  --accept-consent  Record the Copilot-host consent for the evaluation workspace behind --api, a data directory that
+  --accept-consent-v2  Allow one extra answer in the same session after a validation failure. Additional credits may apply.
+                    Record the Copilot-host consent for the evaluation workspace behind --api, a data directory that
                     holds a .pbc-sample-eval file. Refused for any other workspace, including your own.
   --json            Also write the reports to this file.
 
@@ -36,7 +37,7 @@ An option that takes a value must have one, and an unknown option is an error, s
 The local parser runs offline and sends nothing anywhere.
 
 The host generator sends each sample document to GitHub Copilot under your signed-in GitHub account and uses its
-Copilot entitlement, one request per file. The documents are invented. Run it against a separate API that has its own
+Copilot entitlement, one generation per file with up to two model turns. The documents are invented. Run it against a separate API that has its own
 data directory with a .pbc-sample-eval file in it, so the consent is recorded there and not in your workspace.
 From app/, in PowerShell:
 
@@ -78,16 +79,27 @@ async function main(): Promise<number> {
     }
     if (!status.consent.accepted || !status.consent.acknowledgedDisclosure) {
       if (!options.acceptConsent) {
-        process.stderr.write(`No Copilot-host consent is recorded for the workspace behind ${api} (${status.consent.workspaceId}). Pass --accept-consent to record it, which is allowed only for an evaluation workspace: a data directory that holds a .pbc-sample-eval file (see --help).\n`)
+        process.stderr.write(`No Copilot-host consent is recorded for the workspace behind ${api} (${status.consent.workspaceId}). Pass --accept-consent-v2 to record it, which is allowed only for an evaluation workspace: a data directory that holds a .pbc-sample-eval file (see --help).\n`)
         return 1
       }
       await acceptEvaluationConsent(api, status)
     }
     process.stderr.write(`Sending ${renditions.length} invented sample files to GitHub Copilot through ${api}.\n`)
-    const evaluation = await evaluateRenditions('copilot-host', renditions, rendition => generateWithHost(api, rendition), progress => {
+    let firstFailures=0,finalFailures=0,corrections=0
+    const evaluation = await evaluateRenditions('copilot-host', renditions, async rendition => {
+      let retried=false
+      try {
+        return await generateWithHost(api,rendition,()=>{retried=true;corrections++;firstFailures++})
+      }catch(error){
+        if(!retried)firstFailures++
+        finalFailures++
+        throw error
+      }
+    }, progress => {
       const outcome = progress.failure ? `failed: ${progress.failure}` : `${progress.score.matchedStepCount}/${progress.score.expectedStepCount} matched, ${progress.score.extractedStepCount} extracted`
       process.stderr.write(`[${progress.position}/${progress.total}] ${progress.sampleId} ${progress.seconds.toFixed(0)}s ${outcome}\n`)
     })
+    process.stderr.write(`Of ${renditions.length} requests, ${firstFailures} failed initially, ${corrections} had a correction turn and ${finalFailures} failed finally.\n`)
     reports.push(reportOf(evaluation))
   }
 
