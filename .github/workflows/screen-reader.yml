@@ -1,0 +1,31 @@
+name: Windows screen reader
+on:
+  workflow_dispatch:
+  push:
+    branches: [verify/nvda]
+permissions:
+  contents: read
+jobs:
+  speech:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - run: npm ci --prefix app --no-audit --no-fund
+      - run: npm run build --prefix app
+      - run: npm ci --prefix tools/screen-reader --ignore-scripts --no-audit --no-fund
+      - uses: guidepup/setup-action@acf1a64cc26292ebe0db6a28d1341bd1bae93c65 # 0.21.0
+        with:
+          nvdaInstallDir: ${{ runner.temp }}\composer-nvda
+      - name: Verify NVDA announcements on synthetic local data
+        shell: pwsh
+        run: |
+          $reader = Get-ChildItem -LiteralPath "$env:RUNNER_TEMP\composer-nvda" -Filter nvda.exe -Recurse | Select-Object -First 1
+          if (!$reader) { throw 'Portable NVDA missing' }
+          Write-Output "NVDA $($reader.VersionInfo.ProductVersion)"
+          node tools/screen-reader/check.mjs
