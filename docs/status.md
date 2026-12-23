@@ -124,12 +124,12 @@ It then revokes the credential and checks that the host let go.
 
 | Gap | Today | Planned |
 | --- | --- | --- |
-| Understanding a document written as prose | The built-in local parser reads numbered and bulleted lines, wrapped items and numbered step tables offline. It makes no agent step, and a Copilot Studio draft needs one to four, so the step inspector adds an advisory review agent after a step (`#94`). With explicit per-workspace consent, a helper agent on a persistent Copilot host (`#29`) interprets prose and tabular documents into draft blueprints with verified verbatim source quotes (rejecting unverified steps), alongside the optional Copilot Studio browser route. On the 16 sample documents it found 96% of the expected steps (`#82`), and 6 of 41 first attempts failed and succeeded on retry. A later run had 2 failures in 16, both a graph rule that the model broke, and a failed attempt now says so and saves nothing (`#86`). | A retry that tells the model the rule it broke and sends no document again (`#86`). |
+| Understanding a document written as prose | The built-in local parser reads numbered and bulleted lines, wrapped items and numbered step tables offline. It makes no agent step, and a Copilot Studio draft needs one to four, so the step inspector adds an advisory review agent after a step (`#94`). With explicit per-workspace consent, a helper agent on a persistent Copilot host (`#29`) interprets prose and tabular documents into draft blueprints with verified verbatim source quotes (rejecting unverified steps), alongside the optional Copilot Studio browser route. The [latest synthetic evaluation](https://github.com/seangalliher/blueprint-composer/issues/11) returned 10 valid drafts from 16 files. Six host turns failed before a blueprint was returned. The run recovered 78 of 137 expected steps when failed documents count as zero. No document qualified for the new one-turn correction. | Investigate reliability under #109. Do not assume that a draft passing validation covers the complete procedure. |
 | Helper agents | Session/turn client (`#27`), live Windows-verified deny-by-default containment (`#28`), and verbatim-quote prose blueprint generation (`#29`) are implemented on the persistent Copilot host. | Session reattach after restart and SDK `empty`-mode fallback (`AD-0015`). |
 | Sign-in and several users | Local loopback single-user mode works without sign-in. Organizational OIDC Bearer JWT authentication (`AD-0016`, `#32`) is available via `PBC_OIDC_*` for governed review & approval routes with `RS256`/`ES256` JWKS verification and deny-by-default unauthenticated behavior. | Remote HTTPS JWKS key-rotation refresh and interactive browser OIDC sign-in flow. |
 | Running or publishing workflows | A reviewed draft that the Composer created can be published after the person confirms its exact revision in the app (AD-0014, `#83`). Publishing turns the workflow on and does not run it. The Composer does not run, turn off or delete a workflow, and model review does not authorize an ERP transaction. | Test runs and evaluation suites in the app, each with its own exact-scope confirmation (AD-0014). |
 | Creating an environment | The Copilot Studio panel can create a Sandbox or Developer environment through the Power Platform CLI (`pac`) that you installed and signed in: you review a plan that names the account and tenant, type the environment's name to confirm, and the request is sent once as the account and tenant in the plan (AD-0017, `#6`). It is tested against a fake `pac`, and has not been run against a real tenant, because that needs your own `pac auth create`. Finance and Operations environments are not offered. | A live check with a real `pac` sign-in, then the community Power Platform admin MCP for Finance and Operations environments. |
-| Other platforms for the Copilot host | Verified on Windows. | macOS, Linux and GitHub's `copilotd`. |
+| Other platforms for the Copilot host | Windows and [standalone macOS and Linux attachment](https://github.com/seangalliher/blueprint-composer/actions/runs/51247748352). Both hosted runners used VS Code 1.151.1, Node 24.24.0 and protocol 1.0.0. | GitHub's registered `copilotd` host and authenticated non-Windows generation. |
 
 ## How it is checked
 
@@ -167,7 +167,7 @@ These are not checked:
   procedure review. To repeat, set PBC_A11Y=1 and run the portfolio-map,
   choices and procedure smoke scripts under app/windows after building.
   Browser width emulation does not establish usability at native zoom.
-* The Copilot host on macOS, Linux and `copilotd`.
+* GitHub's registered `copilotd` host and authenticated Copilot generation on macOS and Linux.
 
 ## What to expect from 0.1
 

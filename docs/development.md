@@ -266,15 +266,14 @@ the browser signs it out, so sign in again after a restart.
 
 ### Optional Helper Agents on a Persistent Copilot Host
 
-Planned helper agents run on a persistent Copilot agent host instead of inside the
+Helper agents run on a persistent Copilot agent host instead of inside the
 Composer. That host is a separate process that keeps running after VS Code and the
 Agents app close. The decision record is
 [AD-0015](architecture/decisions/AD-0015-service-first-hosting.md). This release
 finds a host, reads what it offers and, only when you ask, lends it one GitHub
 credential for a moment to read the models it lists. It creates no session, starts
-no model turn, and the Composer works fully without a host. Later releases will ask
-before any content goes to a model, because it would be processed by GitHub Copilot
-under the account whose credential the host uses and would use that account's Copilot
+no model turn, and the Composer works fully without a host. The separate generation feature requires consent before
+sending any document to a model. It uses the signed-in account's Copilot
 entitlement.
 
 Start a standalone host with the VS Code command line, then probe it:
@@ -428,10 +427,31 @@ need a credential.
 - A host can send frames that are not valid JSON-RPC. The probe drops them without
   printing anything, because the protocol client would otherwise echo the first
   bytes of the frame to your terminal.
-- GitHub's Copilot host, `copilotd`, speaks the same protocol. It is documented for
-  Linux machines and codespaces and is not verified with this probe yet.
+### Standalone host verification
+
+The [cross-platform run](https://github.com/seangalliher/blueprint-composer/actions/runs/51247748352)
+used the [VS Code standalone host](https://code.visualstudio.com/docs/agents/concepts/agent-host)
+on fresh GitHub runners. Both macOS and Linux used VS Code 1.151.1 and
+Node 24.24.0. The probe found each local registry entry, connected over
+Agent Host Protocol 1.0.0 and exited with code 0. No GitHub credential,
+model session or document was used. This checks attachment only.
+
+To repeat, run **Standalone host compatibility** in GitHub Actions.
+Each job uses an isolated user data directory and discards host logs on
+runner teardown. Check both per-instance entries and legacy metadata.
+A launcher may exit after starting its host.
+
+GitHub's [registered Copilot host](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/create-a-custom-environment)
+requires separate setup. No `copilotd` version has been verified.
 
 ### When a Copilot-Hosted Generation Fails
+
+A complete answer that fails an eligible validation rule can receive one
+correction request with consent v2. The request contains only fixed instructions
+and the rule. It shares the first turn's session and deadline. A host error
+does not qualify. The sample evaluation reports initial failures, corrections
+and final failures separately. The JSON report retains a category and elapsed
+milliseconds for failures. Never upload the raw terminal or server logs.
 
 The page gets a fixed answer when the host does not give back a blueprint, and the
 reason stays on the server. A blueprint that was rejected is `AGENT_HOST_OUTPUT_REJECTED`,

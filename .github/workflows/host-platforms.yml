@@ -1,8 +1,6 @@
 name: Standalone host compatibility
 on:
   workflow_dispatch:
-  push:
-    branches: [verify/host-platforms]
 permissions:
   contents: read
 jobs:
