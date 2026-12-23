@@ -73,7 +73,7 @@ export function creditExport(pack:ProcessPack, name:string, changes:string) {
 }
 
 export async function customizePack(input:ProcessPack, edits:{
-  title:string,app:string,reviewer:string,source:'manual'|'dynamics365',prompt:string
+  title:string,app:string,appOwnerRole?:string,reviewer:string,source:'manual'|'dynamics365',prompt:string
 }){
   const pack=validateProcessPack(input)
   const c=pack.extensions[collectionKey]
@@ -82,6 +82,11 @@ export async function customizePack(input:ProcessPack, edits:{
   c.name=edits.title.trim()
   c.revision++
   app.name=edits.app.trim()
+  if (edits.appOwnerRole !== undefined) {
+    const role = edits.appOwnerRole.trim()
+    if (role) app.ownerRole = role
+    else delete app.ownerRole
+  }
   workflow.reviewer=edits.reviewer.trim()
   company.source=edits.source
   skill.prompt=edits.prompt.trim()

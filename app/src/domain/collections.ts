@@ -31,6 +31,7 @@ export const collectionSchema = z.strictObject({
     }),
     app: z.strictObject({
       ...base,
+      ownerRole: name.optional(),
       target: z.literal('Copilot Studio Apps'),
       screen: z.literal('invoice-review'),
       reviewStep: step,

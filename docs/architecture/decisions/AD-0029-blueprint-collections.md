@@ -35,6 +35,15 @@ must match before saving. Validation alone does not authenticate an author.
 Show package scope, version, rights, destination and host boundaries while
 reviewing. Retain the separate canonical digest for portable lineage.
 
+## App ownership (#102)
+
+A collection can name the role accountable for the app. Keep this optional
+and separate from the local process owner and the workflow reviewer. Leave
+older collections unassigned. Never infer permissions or populate the field
+from the signed-in user. The role travels with the design and is visible
+before export. Older strict readers reject the additional property. Clear
+the field and reapply to omit it when exchanging with an earlier Alpha.
+
 ## Compare a fork with a library update (#19)
 
 Keep the existing source digest scoped to the workflow graph. Compare the

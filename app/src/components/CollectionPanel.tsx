@@ -67,8 +67,11 @@ export function CollectionPanel({
         <dl>
           <dt>Accountability</dt>
           <dd>
-            {owner ? 'Local process owner · ' + owner : 'Assign a local process owner on import.'} Confirm who
-            owns the app separately.
+            {owner ? 'Local process owner · ' + owner : 'Assign a local process owner on import.'}
+          </dd>
+          <dt>App owner role</dt>
+          <dd>
+            {app.ownerRole ?? 'Unassigned'} · This role grants no access or approval rights.
           </dd>
           <dt>Evidence · {businessSkill.name}</dt>
           <dd>
@@ -105,6 +108,7 @@ export function CollectionPanel({
             apply({
               title: field('title'),
               app: field('app'),
+              appOwnerRole: field('appOwnerRole'),
               reviewer: field('reviewer'),
               source: field('source') === 'manual' ? 'manual' : 'dynamics365',
               prompt: field('prompt'),
@@ -121,6 +125,11 @@ export function CollectionPanel({
               <input name="app" required maxLength={100} defaultValue={app.name} />
             </label>
             <label>
+              App owner role
+              <input name="appOwnerRole" maxLength={100} defaultValue={app.ownerRole ?? ''}
+                placeholder="e.g. Finance systems lead" aria-describedby="app-owner-hint" />
+            </label>
+            <label>
               Reviewer role
               <input name="reviewer" required maxLength={80} defaultValue={workflow.reviewer} />
             </label>
@@ -132,6 +141,9 @@ export function CollectionPanel({
               </select>
             </label>
           </div>
+          <small id="app-owner-hint">
+            The optional app owner role is exported. Use a job title and leave it blank for older Composer versions.
+          </small>
           <label>
             Matching skill prompt
             <textarea name="prompt" rows={3} required maxLength={1200} defaultValue={skill.prompt} />

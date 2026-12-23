@@ -39,6 +39,7 @@ it('imports the complete sample, forks it, reopens and adopts it without an ERP'
     const fork = await customizePack(shared, {
       title: 'Supplier review',
       app: 'Receiving desk',
+      appOwnerRole: ' Finance systems lead ',
       source: 'manual',
       reviewer: 'Controller',
       prompt: 'Compare receipts by warehouse.',
@@ -53,6 +54,13 @@ it('imports the complete sample, forks it, reopens and adopts it without an ERP'
     expect(origin.credits[0].parent).toEqual(s.blueprintOrigins()[b.id].hash)
     const c = origin.collection!
     expect(c.assets.app.name).toBe('Receiving desk')
+    expect(c.assets.app.ownerRole).toBe('Finance systems lead')
+    expect(s.blueprintOrigins()[b.id].collection?.assets.app.ownerRole).toBeUndefined()
+    const cleared = await customizePack(fork, {
+      title: c.name, app: c.assets.app.name, appOwnerRole: ' ', source: 'manual',
+      reviewer: 'Controller', prompt: c.assets.skill.prompt,
+    })
+    expect(cleared.extensions['x-pbc-collection-v1']!.assets.app).not.toHaveProperty('ownerRole')
     expect(c.assets.skill.prompt).toContain('warehouse')
     expect(c.assets.company.source).toBe('manual')
     expect(second.blueprints[0].nodes.find((n) => n.id === c.assets.app.reviewStep)?.label).toContain(
