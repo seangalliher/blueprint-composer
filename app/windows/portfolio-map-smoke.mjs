@@ -130,6 +130,28 @@ try {
   await page.locator('.pf-row[data-focus=true]').click()
   await button('Accounts payable').first().click()
   await button('Blueprint').click()
+  // A sticky role column must never hide the focused step, including on reverse Tab.
+  const paper = page.locator('.lane-scroll:visible').first()
+  const before = paper.locator('.lane-card[aria-pressed=true]')
+  const selection = await before.getAttribute('aria-label')
+  await expect(paper).toHaveAttribute('data-pinned', 'true')
+  await page.setViewportSize({ width: 320, height: 450 })
+  await expect(paper).toHaveAttribute('data-pinned', 'false')
+  const last = paper.locator('.lane-card').last()
+  const prior = paper.locator('.lane-card').nth(-2)
+  await prior.focus()
+  for (const [key, target] of [['Tab', last], ['Shift+Tab', prior]]) {
+    await page.keyboard.press(key)
+    await expect(target).toBeFocused()
+    await expect.poll(() => target.evaluate(el => {
+      const rect = el.getBoundingClientRect()
+      const pane = el.closest('.lane-scroll').getBoundingClientRect()
+      return rect.left >= pane.left && rect.right <= pane.right &&
+        el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+    })).toBe(true)
+  }
+  await expect(before).toHaveAttribute('aria-label', selection)
+  await page.setViewportSize({ width: 1280, height: 800 })
   await button('Pause').click()
   await button('Portfolio').click()
   await button('Resume tour').click()

@@ -171,8 +171,12 @@ These are not checked:
   traversed all eight sample tour stages, a catalog starter, the invoice
   outcome scorecard and Decision Lab. Arrow keys switched lab tabs.
   No page-level horizontal overflow was observed at these checkpoints.
-  Field entry was automated. Screen reader behavior, focus visibility
-  and the full keyboard-only audit remain open.
+  At 320 CSS pixels the pinned role column hid the focused escalation
+  step (#111). After the fix, the focus outline and card center were
+  present in normal and emulated forced colors at 200% zoom. The Edge
+  portfolio walkthrough checks Tab and Shift+Tab across the last two
+  steps and verifies selection stays unchanged. Field entry was automated.
+  Screen reader behavior and a full keyboard and focus audit remain open.
 * GitHub's registered `copilotd` host and authenticated Copilot generation on macOS and Linux.
 
 ## What to expect from 0.1

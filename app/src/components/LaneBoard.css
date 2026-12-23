@@ -99,6 +99,12 @@
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
+.lane-scroll[data-pinned='false'] .lane-band > div {
+  position: relative;
+}
+.lane-scroll .lane-card {
+  scroll-margin: 6px;
+}
 .lane-paper {
   position: relative;
   isolation: isolate;

@@ -66,12 +66,14 @@ export function LaneBoard({
   const matches = (l: Layer) => graph.ordered.filter((n) => plan.get(n.id)?.tags.includes(l))
   const ratio =
     zoom ?? Math.min(1, Math.max(studio && available >= 1050 ? 0.82 : 0.96, (available - 2) / graph.width))
+  // Reserve space for the focus ring. On a narrow pane the role column scrolls with the paper.
+  const pinnedWidth = available >= (laneLabel + graph.taskWidth) * ratio + 18 ? laneLabel * ratio : 0
   const reveal = (id: string) => {
     const node = graph.positions.get(id)
     const el = pane.current
     if (!node || !el) return
     el.scrollTo({
-      left: node.x * ratio - (el.clientWidth + laneLabel * ratio) / 2,
+      left: node.x * ratio - (el.clientWidth + pinnedWidth) / 2,
       top: node.y * ratio - el.clientHeight / 2,
     })
   }
@@ -98,17 +100,17 @@ export function LaneBoard({
     if (!el || !position) return
     const { x, y } = position
     if (
-      (x - graph.taskWidth / 2) * ratio < el.scrollLeft + laneLabel * ratio ||
+      (x - graph.taskWidth / 2) * ratio < el.scrollLeft + pinnedWidth ||
       (x + graph.taskWidth / 2) * ratio > el.scrollLeft + el.clientWidth ||
       (y - (laneHeight + extra) / 2) * ratio < el.scrollTop ||
       (y + (laneHeight + extra) / 2) * ratio > el.scrollTop + el.clientHeight
     ) {
       el.scrollTo({
-        left: x * ratio - (el.clientWidth + laneLabel * ratio) / 2,
+        left: x * ratio - (el.clientWidth + pinnedWidth) / 2,
         top: y * ratio - el.clientHeight / 2,
       })
     }
-  }, [selected, ratio, position, graph.taskWidth, extra])
+  }, [selected, ratio, position, graph.taskWidth, extra, pinnedWidth])
   const description =
     layer === 'Cost' || layer === 'Controls' || layer === 'Readiness'
       ? overlay?.caption
@@ -204,7 +206,7 @@ export function LaneBoard({
       >
         {description}
       </div>
-      <div ref={pane} className="lane-scroll" role="region" aria-label="Process swimlanes" tabIndex={0}>
+      <div ref={pane} className="lane-scroll" data-pinned={pinnedWidth > 0} style={{scrollPaddingLeft: pinnedWidth + 6}} role="region" aria-label="Process swimlanes" tabIndex={0}>
         <div
           style={{ zoom: ratio, width: graph.width, minWidth: '100%', height: graph.height }}
           className="lane-paper"
@@ -271,6 +273,10 @@ export function LaneBoard({
                 aria-label={prices?n.label+' · '+(prices.get(n.id)??'No modeled charge'):n.label}
                 aria-pressed={selected === n.id}
                 className="lane-card"
+                onFocus={(event) => {
+                  const card = event.currentTarget
+                  if (card.matches(':focus-visible')) card.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'})
+                }}
                 data-kind={n.kind}
                 data-dim={layer && !(overlay ? overlay.hits.has(n.id) : tags.includes(layer as Layer))}
                 data-layer={layer && tags.includes(layer as Layer) ? layer : tags[0]}
