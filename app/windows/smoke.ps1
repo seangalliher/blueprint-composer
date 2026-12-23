@@ -9,7 +9,7 @@ $name="ProcessBlueprintComposer-$release-win-x64.exe"
 if ([IO.Path]::GetFileName($installer) -cne $name) {throw 'Installer filename mismatch'}
 $checksum=(Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
 if ((Get-Content -Raw -LiteralPath 'build/SHA256SUMS.txt').TrimEnd() -cne "$checksum  $name") {throw 'Installer checksum mismatch'}
-$run=Start-Process -FilePath $installer -ArgumentList '/quiet' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/setup-out.log" -RedirectStandardError "$env:RUNNER_TEMP/setup-err.log"
+$run=Start-Process -FilePath $installer -ArgumentList '/quiet-local' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/setup-out.log" -RedirectStandardError "$env:RUNNER_TEMP/setup-err.log"
 Get-Content "$env:RUNNER_TEMP/setup-out.log","$env:RUNNER_TEMP/setup-err.log"
 if ($run.ExitCode) {throw "Setup failed with exit $($run.ExitCode)"}
 $link=Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk'
@@ -43,11 +43,24 @@ foreach ($package in $locks.GetEnumerator()) {
   }
 }
 Write-Output 'Verified installed application dependency inventory'
+if (Test-Path "$root/current/tools/studio-bridge/node_modules") {throw 'Unexpected connector in local setup'}
 foreach($attempt in 1..2) {
+  if ($attempt -eq 2) {
+    $database = "$root/workspace/blueprints.sqlite"
+    $before = (Get-FileHash -LiteralPath $database).Hash
+    $upgrade = Start-Process -FilePath $installer -ArgumentList '/quiet' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/upgrade-out.log" -RedirectStandardError "$env:RUNNER_TEMP/upgrade-err.log"
+    if ($upgrade.ExitCode) {throw "Adding connector failed with exit $($upgrade.ExitCode)"}
+    if ((Get-FileHash -LiteralPath $database).Hash -cne $before) {throw 'Setup changed the local workspace database'}
+    if ((Get-Content -Raw -LiteralPath "$root/current/composer.build.json") -cne $installedRecord) {throw 'Reinstall changed the build record'}
+    $bridge = Get-Content -Raw -LiteralPath "$root/current/tools/studio-bridge/node_modules/@microsoft/copilot-studio-mcp/package.json" | ConvertFrom-Json
+    $bridgeLock = Get-Content -Raw -LiteralPath '../tools/studio-bridge/package-lock.json' | ConvertFrom-Json -AsHashtable
+    if ($bridge.version -cne $bridgeLock.packages['node_modules/@microsoft/copilot-studio-mcp'].version) {throw 'Unexpected bridge version'}
+    Write-Output "Added connector $($bridge.version) with unchanged workspace database"
+  }
   $process=Start-Process -FilePath $exe -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
   if (!$process.WaitForExit(90000) -or $process.ExitCode) {throw 'Installed desktop did not reach the portfolio'}
   if (!(Test-Path "$root/workspace/blueprints.sqlite")) {throw 'Missing workspace'}
   if (Get-NetTCPConnection -LocalPort 48173 -State Listen -ErrorAction SilentlyContinue) {throw 'API still running'}
 }
-if (!(Test-Path "$root/current/tools/studio-bridge/node_modules")) {throw 'Bridge missing'}
+Write-Output 'Verified portfolio launch without and with the Studio connector'
 if (!(Select-String -Path "$root/current/samples/process-documents/source-to-pay/invoice-exception-triage.md" -SimpleMatch 'AP-SOP-014')) {throw 'Missing invoice procedure'}

@@ -221,7 +221,10 @@ partial class Composer {
 #endif
                 }
 #if SETUP
-                if (args.Length==1 && args[0]=="/quiet") { Install(true,Console.WriteLine); return 0; }
+                if (args.Length==1 && (args[0]=="/quiet" || args[0]=="/quiet-local")) {
+                    Install(args[0]=="/quiet",Console.WriteLine);
+                    return 0;
+                }
                 if (!Setup()) return 0;
                 mutex.ReleaseMutex();
                 Process.Start(Exe);
@@ -233,7 +236,7 @@ partial class Composer {
             }
             return 0;
         } catch (Exception ex) {
-            if(args.Length==1 && args[0]=="/quiet") Console.Error.WriteLine(ex.Message);
+            if(args.Length==1 && (args[0]=="/quiet" || args[0]=="/quiet-local")) Console.Error.WriteLine(ex.Message);
             else MessageBox.Show(ex.Message,Title);
             return 1;
         }

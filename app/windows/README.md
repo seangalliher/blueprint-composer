@@ -10,6 +10,11 @@ Run Setup as your normal Windows user. Setup includes Node.js and uses npm
 to download pinned runtime dependencies. Internet access is needed during
 setup. Leave the Studio connector selected for optional sandbox testing.
 The Microsoft connector is installed separately and subject to its own terms.
+For local design only, clear the connector checkbox. Setup still needs npm
+access for application dependencies. Close Composer and rerun the same
+installer with the checkbox selected to add the connector later. Back up
+your workspace before reinstalling. For unattended tests, `/quiet-local`
+omits the connector and `/quiet` includes it. Neither starts the app.
 
 Open **Process Blueprint Composer** from Start. With a saved process, the
 blueprint fills the window. Select a step to see its details and follow a branch.
