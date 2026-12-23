@@ -4,6 +4,8 @@ using System.IO;
 // Compiled separately with Composer.cs. No setup, registry or user workspace access.
 class SetupMoveTests {
     static void Main() {
+        if (Composer.SignInFlag(null,false)!="0" || Composer.SignInFlag("1",false)!="0" || Composer.SignInFlag(2,false)!="0" ||
+            Composer.SignInFlag(1,true)!="0" || Composer.SignInFlag(1,false)!="1") throw new Exception("Invalid sign-in preference");
         string root = Path.Combine(Path.GetTempPath(),"composer-move-"+Guid.NewGuid().ToString("N"));
         string stage = Path.Combine(root,"stage");
         string current = Path.Combine(root,"current");

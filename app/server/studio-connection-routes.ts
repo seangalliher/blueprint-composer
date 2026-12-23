@@ -122,6 +122,8 @@ export function registerStudioConnectionRoutes(
     }
     return {
       ...status,
+      ...(process.env.PBC_DESKTOP === '1' && process.platform === 'win32'
+        ? { rememberStudio: process.env.PBC_STUDIO_PERSIST_SIGN_IN?.trim() === '1' } : {}),
       contractVerified,
       ...(baseline && contractVerified ? { contractCapturedAt: baseline.capturedAt } : {}),
     }

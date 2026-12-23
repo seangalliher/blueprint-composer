@@ -22,6 +22,7 @@ partial class Composer {
     static string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProcessBlueprintComposer");
     static string Current = Path.Combine(Root, "current");
     static string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Title+".lnk");
+    static string StudioShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Composer Studio sign-in.lnk");
     static string Work = Path.Combine(Root, "workspace");
     static string Exe = Path.Combine(Current, "Composer.exe");
 
@@ -38,10 +39,34 @@ partial class Composer {
         info.EnvironmentVariables["PATH"] = Path.Combine(folder, "runtime")+";"+Environment.SystemDirectory;
         return info;
     }
+    internal static string SignInFlag(object choice, bool smoke) {
+        return !smoke && choice is int && (int)choice == 1 ? "1" : "0";
+    }
+    static string SignInFlag(bool smoke) {
+        if (smoke) return "0";
+        using (var key = Registry.CurrentUser.OpenSubKey(Key)) {
+            return SignInFlag(key == null ? null : key.GetValue("RememberStudio"), false);
+        }
+    }
+    static bool ConfigureStudio() {
+        var prompt = "Remember your Copilot Studio sign-in on this PC?\n\nCurrent setting: " +
+            (SignInFlag(false)=="1" ? "Remember" : "Session only") +
+            "\n\nYes lets Microsoft’s connector reuse an encrypted sign-in across apps under your Windows account. Only use this on a private PC. Check the account and environment before working." +
+            "\n\nNo uses this session only. To clear an existing saved sign-in, first choose Disconnect in Composer while Remember is on. This also signs out other connected clients." +
+            "\n\nYes or No opens Composer. Cancel leaves the setting unchanged.";
+        var choice = MessageBox.Show(prompt, Title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button3);
+        if (choice != DialogResult.Yes && choice != DialogResult.No) return false;
+        using (var key = Registry.CurrentUser.OpenSubKey(Key, true)) {
+            if (key == null) throw new Exception("Install Composer first.");
+            key.SetValue("RememberStudio", choice == DialogResult.Yes ? 1 : 0, RegistryValueKind.DWord);
+        }
+        return true;
+    }
     static int Desktop(bool smoke) {
         var info = new ProcessStartInfo(Path.Combine(Current,"composer-desktop.exe"), smoke ? "--smoke" : "");
         info.UseShellExecute=false;
         info.WorkingDirectory=Current;
+        info.EnvironmentVariables["PBC_STUDIO_PERSIST_SIGN_IN"] = SignInFlag(smoke);
         info.CreateNoWindow=true;
         try {
             using (var desktop = Process.Start(info)) {
@@ -54,6 +79,7 @@ partial class Composer {
     }
     static void Launch() {
         var info = Node(Current, "dist-server/index.js", Path.Combine(Current,"app"));
+        info.EnvironmentVariables["PBC_STUDIO_PERSIST_SIGN_IN"] = SignInFlag(false);
         info.EnvironmentVariables["PBC_DATA_DIR"] = Work;
         info.EnvironmentVariables["PBC_DESKTOP"] = "1";
         info.EnvironmentVariables["PBC_DEV_ORIGINS"] = "";
@@ -91,6 +117,7 @@ partial class Composer {
         if (!File.Exists(Path.Combine(Current, "composer.install"))) return;
         if (MessageBox.Show("Remove Composer? Your processes will stay in "+Work, Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
         File.Delete(Shortcut);
+        File.Delete(StudioShortcut);
         Directory.Delete(Current, true);
         Registry.CurrentUser.DeleteSubKeyTree(Key, false);
     }
@@ -162,6 +189,11 @@ partial class Composer {
                 shortcut.TargetPath = Exe;
                 shortcut.WorkingDirectory = Current;
                 shortcut.Save();
+                dynamic settings = shell.CreateShortcut(StudioShortcut);
+                settings.TargetPath = Exe;
+                settings.WorkingDirectory = Current;
+                settings.Arguments = "/studio";
+                settings.Save();
                 using (var key = Registry.CurrentUser.CreateSubKey(Key)) {
                     key.SetValue("DisplayName", Title+" Alpha");
                     key.SetValue("DisplayVersion",ReleaseVersion);
@@ -231,6 +263,7 @@ partial class Composer {
 #else
                 if (args.Length==1 && args[0]=="/remove") Remove();
                 else if(args.Length==1 && args[0]=="/browser") Launch();
+                else if(args.Length==1 && args[0]=="/studio") return ConfigureStudio() ? Desktop(false) : 0;
                 else return Desktop(args.Length==1 && args[0]=="--smoke");
 #endif
             }

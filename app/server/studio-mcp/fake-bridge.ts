@@ -49,6 +49,7 @@ export interface FakeBridgeOptions {
   serverName?: string
   serverVersion?: string
   /** The bridge remembers the sign-in (1.0.4, opt-in): disconnecting then says whether the remembered sign-in was removed, as the real one does. */
+  credentialsPersisted?: boolean
   rememberedSignIn?: { cleared: boolean }
 }
 
@@ -212,7 +213,7 @@ export class FakeBridge {
       this.reply(message.id, this.text({ json: {
         bridgeVersion: '1.0.2', ring: 'prod', signedIn: this.signedIn, account,
         environment: this.environment === null ? null : (this.options.statusEnvironment?.(this.environment) ?? this.environment),
-        setupInProgress: false, activeRequests: 0, credentialsPersisted: false, nativeSkills: { available: false, refreshRequired: false },
+        setupInProgress: false, activeRequests: 0, credentialsPersisted: this.options.credentialsPersisted ?? false, nativeSkills: { available: false, refreshRequired: false },
         ...(this.signedIn && this.options.serverInstructions ? { serverInstructions: this.options.serverInstructions } : {}),
       } }))
     } else if (name === 'copilot_studio_connect') {

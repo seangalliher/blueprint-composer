@@ -988,6 +988,14 @@ export function StudioMcpPanel({
 
       {status && (
         <div className="studio-mcp-connection">
+          {status.rememberStudio !== undefined && (
+            <details className="studio-mcp-meta">
+              <summary>{status.credentialsPersisted ? "Sign-in saved by Microsoft" : !status.rememberStudio ? "Session only" :
+                status.credentialsPersisted === false ? "Sign-in could not be saved" : "Remember sign-in enabled"}</summary>
+              <p>Close Composer and open <strong>Composer Studio sign-in</strong> from Windows Start to change this setting. Use Remember only on a private PC.</p>
+              <p>Microsoft’s connector can reuse an encrypted sign-in across apps under your Windows account. Verify your account and environment before working. To clear a saved sign-in, choose Disconnect while Remember is on. Other clients using it will also sign out.</p>
+            </details>
+          )}
           {!status.signedIn ? (
             <div className="tool-group">
               {status.signingIn ? (

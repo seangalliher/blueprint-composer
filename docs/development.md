@@ -124,9 +124,9 @@ again; no restart is needed. The decision record is
 - Sign-in is your Microsoft work-account prompt in your own browser. By default the
   bridge keeps credentials in memory only, so sign in again after each API restart. The
   bridge (1.0.4 and later) can remember the sign-in in an encrypted cache for your user
-  account on this computer (`~/.copilot-studio-mcp`), but the Composer always tells it
-  not to unless you set `PBC_STUDIO_PERSIST_SIGN_IN=1` in the root environment file and
-  restart the API. Nothing is written before you sign in, and **Disconnect** signs out
+  account on this computer (`~/.copilot-studio-mcp`). Windows users can opt in with
+  [Composer Studio sign-in](../app/windows/README.md#desktop-alpha). For a source build,
+  set `PBC_STUDIO_PERSIST_SIGN_IN=1` in the root environment file and restart the API. Nothing is written before you sign in, and **Disconnect** signs out
   and removes what was remembered, also on an API that was just restarted, where the
   bridge restores a remembered sign-in as it starts. If the bridge says that it could not
   remove what it remembered, the panel says so: you are signed out all the same, and it

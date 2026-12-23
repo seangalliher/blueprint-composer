@@ -16,6 +16,11 @@ $link=Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Co
 $exe=(New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
 if ($exe -ne (Join-Path $root 'current\Composer.exe')) {throw 'Start menu target mismatch'}
 
+$studioLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'Composer Studio sign-in.lnk'
+$settings = (New-Object -ComObject WScript.Shell).CreateShortcut($studioLink)
+if (!(Test-Path $studioLink) -or $settings.TargetPath -ne $exe -or $settings.Arguments -cne '/studio') {throw 'Studio preference shortcut mismatch'}
+$prefKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer'
+if ($null -ne (Get-Item $prefKey).GetValue('RememberStudio')) {throw 'Setup must not opt in'}
 $installedRecord = Get-Content -Raw -LiteralPath "$root/current/composer.build.json"
 if ($installedRecord -cne (Get-Content -Raw -LiteralPath 'build/composer.build.json')) {throw 'Build record differs'}
 $identity = $installedRecord | ConvertFrom-Json
@@ -48,7 +53,10 @@ foreach($attempt in 1..2) {
   if ($attempt -eq 2) {
     $database = "$root/workspace/blueprints.sqlite"
     $before = (Get-FileHash -LiteralPath $database).Hash
+    New-ItemProperty -Path $prefKey -Name RememberStudio -PropertyType DWord -Value 1 | Out-Null
     $upgrade = Start-Process -FilePath $installer -ArgumentList '/quiet' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/upgrade-out.log" -RedirectStandardError "$env:RUNNER_TEMP/upgrade-err.log"
+    if ((Get-Item $prefKey).GetValue('RememberStudio') -ne 1) {throw 'Upgrade lost sign-in preference'}
+    Remove-ItemProperty -Path $prefKey -Name RememberStudio
     if ($upgrade.ExitCode) {throw "Adding connector failed with exit $($upgrade.ExitCode)"}
     if ((Get-FileHash -LiteralPath $database).Hash -cne $before) {throw 'Setup changed the local workspace database'}
     if ((Get-Content -Raw -LiteralPath "$root/current/composer.build.json") -cne $installedRecord) {throw 'Reinstall changed the build record'}

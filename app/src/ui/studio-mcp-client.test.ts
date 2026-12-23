@@ -337,3 +337,13 @@ describe('verifying a draft again after its revision moved (#119)', () => {
     expect(describeReverifyFailure('nothing useful')).toBe('Verifying the draft again failed.')
   })
 })
+
+it('keeps the desktop preference after disconnect without claiming a saved account', async () => {
+  const status = await fetchStudioConnectionStatus(async () => jsonResponse({
+    ...readyStatus, rememberStudio: true, credentialsPersisted: false,
+  }))
+  expect(status.credentialsPersisted).toBe(false)
+  const cleared = signedOutStatus({ ...status, credentialsPersisted: true }, readyStatus.checkedAt)
+  expect(cleared.rememberStudio).toBe(true)
+  expect(cleared).not.toHaveProperty('credentialsPersisted')
+})

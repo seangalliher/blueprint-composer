@@ -67,6 +67,9 @@ fn start() -> Result<LocalServer, Box<dyn std::error::Error>> {
             command.env(key, value);
         }
     }
+    let remember = env::var("PBC_STUDIO_PERSIST_SIGN_IN").as_deref() == Ok("1")
+        && !env::args().any(|arg| arg == "--smoke");
+    command.env("PBC_STUDIO_PERSIST_SIGN_IN", if remember { "1" } else { "0" });
     command.env(
         "PATH",
         env::join_paths([

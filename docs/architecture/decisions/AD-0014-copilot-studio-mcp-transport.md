@@ -523,3 +523,19 @@ the [workflow agent node documentation](https://learn.microsoft.com/microsoft-co
 the [transport foundation](../../../app/server/studio-mcp/), the existing
 [browser adapter](../../../app/server/studio-author.ts) and
 [AD-0005](AD-0005-capability-aware-generation.md).
+
+### Windows desktop opt-in for connector 1.0.4
+
+The installed launcher offers a separate Start menu command, **Composer Studio sign-in**.
+The native dialog explains that the bridge cache is shared by compatible clients under
+the same Windows account. Choosing Remember is explicit. Cancel leaves the setting
+alone. A missing preference means session only. The launcher reads a single per-user
+DWORD under its uninstall key and passes a fixed boolean through the Tauri launcher
+or browser fallback. Quiet upgrades preserve the choice. Smoke tests always opt out.
+No web request, blueprint, workspace file or restore can change this preference.
+
+The preference allows the connector to use its cache. It does not certify that a
+credential was saved. Show the connector's reported persistence separately. Disconnect
+clears the connector sign-in and can affect other clients. Turning off the preference
+or removing Composer alone does not erase an existing Microsoft cache. Keep account
+selection and environment verification distinct from authorization for any write.

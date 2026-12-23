@@ -104,6 +104,20 @@ The Start shortcut opens the installed Tauri window with WebView2. The local
 service uses port 48173. Use a trusted single-user machine. Microsoft sign-in
 opens in the system browser. Return to the app after selecting your account.
 
+To stay signed in on a private PC, close Composer. From Windows Start,
+open **Composer Studio sign-in** and choose **Yes**. Composer opens with
+the preference enabled. Check the account and sandbox in Connections.
+If Microsoft asks, sign in there. The connector may restore an existing
+sign-in from another client under your Windows account. The preference
+survives upgrades. Microsoft may still ask you to authenticate again.
+
+To forget a saved account, choose **Disconnect** in Connections while
+remembering is enabled. This affects other clients using the same cache.
+Then close Composer, reopen **Composer Studio sign-in** and choose **No**.
+Turning off the preference or uninstalling Composer alone leaves Microsoft's
+encrypted cache in place. If the connector cannot save credentials, the
+current session can still work.
+
 If Edge opens a personal profile, pause before signing in. Right-click the
 Microsoft sign-in tab, choose **Move tab to**, and select the work profile
 for the sandbox. If that option is unavailable, cancel sign-in and start

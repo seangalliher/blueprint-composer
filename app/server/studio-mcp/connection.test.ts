@@ -547,3 +547,10 @@ describe('studio connection', () => {
     expect(bridges[1]!.calls.some(call => call.name === 'manage_agents')).toBe(false)
   })
 })
+
+it.each([true, false])('reports actual connector persistence (%s) only while signed in', async credentialsPersisted => {
+  const { connection } = connectionFor({ signedIn: true, credentialsPersisted })
+  expect((await connection.status()).credentialsPersisted).toBe(credentialsPersisted)
+  await connection.disconnect()
+  expect(await connection.status()).not.toHaveProperty('credentialsPersisted')
+})

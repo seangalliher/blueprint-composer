@@ -25,6 +25,7 @@ export interface ConnectionStatus {
   bridgeVersion: string
   /** The service deployment the bridge is fixed to. The public package reports `prod`. */
   ring: string
+  credentialsPersisted?: boolean
   signedIn: boolean
   /** True while the person is completing the Microsoft sign-in prompt. */
   signingIn: boolean
@@ -324,6 +325,8 @@ export class StudioConnection {
       bridgeVersion: parsed.data.bridgeVersion,
       ring: parsed.data.ring,
       signedIn: parsed.data.signedIn,
+      ...(parsed.data.signedIn && typeof parsed.data.credentialsPersisted === "boolean"
+        ? { credentialsPersisted: parsed.data.credentialsPersisted } : {}),
       signingIn: this.signInRun !== undefined,
       ...(account ? { account } : {}),
       ...(key ? { signInKey: key } : {}),
