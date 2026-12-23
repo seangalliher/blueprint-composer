@@ -56,8 +56,13 @@ try {
     await expect(page.getByText('Open blueprint editor')).toBeVisible()
   }
   await library()
-  await button('Community').click()
-  await page.getByRole('button', { name: /Complete collection/ }).click()
+  if (process.env.PBC_PUBLIC_COLLECTION) {
+    await page.locator('input[type=file]').setInputFiles(process.env.PBC_PUBLIC_COLLECTION)
+    await expect(page.getByText(/Exact match to the public invoice collection/)).toBeVisible()
+  } else {
+    await button('Community').click()
+    await page.getByRole('button', { name: /Complete collection/ }).click()
+  }
   const access = page.getByText('Review access and deployment', { exact: true })
   await access.click()
   await expect(page.getByText(/Exportable · All seven/)).toBeVisible()
@@ -86,7 +91,7 @@ try {
   await button('Apply to preview').click()
   await expect(page.getByRole('heading', { name: 'Regional workbench' })).toBeVisible()
   await page.getByText('Compare a library update').click()
-  const original=join(process.cwd(),'../samples/collections/vendor-invoice-exceptions.blueprint.json')
+  const original=process.env.PBC_PUBLIC_COLLECTION ?? join(process.cwd(),'../samples/collections/vendor-invoice-exceptions.blueprint.json')
   const update=JSON.parse((await import('node:fs')).readFileSync(original,'utf8'))
   const c=update.extensions['x-pbc-collection-v1']
   c.revision++

@@ -117,7 +117,7 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
         <strong>{collection?'Full collection · Seven designs':'Process only · No companion app or skills included'}</strong>
         <small>{preview.pack.schemaVersion} · Revision {preview.pack.revision} · {b.nodes.length} steps · {b.bpc?.bpcAreaTitle??'No catalog area'} · {preview.pack.processes[0].process.outcome?.metric}</small>
         <p>Destination · My library on this computer. Creates a draft without requesting permissions, calling Copilot or connecting to business systems.</p>
-        {preview.file?<><p><bdi>{preview.file.name}</bdi> · {preview.file.digest===publicInvoice?'Exact match to the public invoice process at eb9edf9':'Source unverified. Confirm the sender and review the contents.'}</p>
+        {preview.file?<><p><bdi>{preview.file.name}</bdi> · {preview.file.digest==='sha256:9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c'?'Exact match to the public invoice collection at 9dfc68c':preview.file.digest===publicInvoice?'Exact match to the public invoice process at eb9edf9':'Source unverified. Confirm the sender and review the contents.'}</p>
           <details><summary>Check the file checksum</summary>
           <p style={{overflowWrap:'anywhere'}}>{preview.file.digest}</p>
           <label>Expected SHA-256 (optional)<input value={expected} onChange={e=>checkDigest(e.target.value)} maxLength={80}/></label>
@@ -165,7 +165,7 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
     <article>
       <h2>{community?'Starter designs included with Composer':'Start a process from an existing design'}</h2>
       <div className="pf-tools"><input type="search" placeholder="Find a blueprint" aria-label="Find a blueprint" value={query} onChange={e=>search(e.target.value)}/>
-        {!sample && <label>Import blueprint.json <input disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/></label>}
+        {!sample && <label>Import blueprint.json or collection.json <input disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/></label>}
       </div>
       {starter && <button className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>Complete collection · 7 designs including the Invoice Exception Workbench app</small></span>Preview</button>}
       {community && <p>Preview a starter to make your own copy. For the invoice agent, skill and Cowork prompts, <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">open the invoice collection ↗</a>.</p>}

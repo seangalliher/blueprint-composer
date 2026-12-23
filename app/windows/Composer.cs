@@ -126,7 +126,7 @@ class Composer {
                 Dependencies(stage,Path.Combine(stage,@"tools\studio-bridge"));
             }
             Directory.Delete(Path.Combine(stage,"cache"),true);
-            File.WriteAllText(Path.Combine(stage,"composer.install"),"0.1.0-alpha.31");
+            File.WriteAllText(Path.Combine(stage,"composer.install"),"0.1.0-alpha.32");
             update("Creating your Start menu shortcut…");
             if (Directory.Exists(Current)) {
                 if (!File.Exists(Path.Combine(Current,"composer.install"))) throw new Exception("The install folder contains an unrecognized application.");
@@ -142,7 +142,7 @@ class Composer {
                 shortcut.Save();
                 using (var key = Registry.CurrentUser.CreateSubKey(Key)) {
                     key.SetValue("DisplayName", Title+" Alpha");
-                    key.SetValue("DisplayVersion","0.1.0-alpha.31");
+                    key.SetValue("DisplayVersion","0.1.0-alpha.32");
                     key.SetValue("Publisher","Sean Galliher");
                     key.SetValue("DisplayIcon",Exe);
                     key.SetValue("UninstallString","\""+Path.Combine(Root,"Remove.exe")+"\" /remove");

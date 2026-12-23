@@ -66,14 +66,15 @@ verification of the eventual public download.
 Without Composer, you can read the [invoice example](https://github.com/seangalliher/process-blueprints/tree/eb9edf92befe467cb487f37af87faeac62ed7a55/vendor-invoice-exceptions)
 and save the JSON for later. Downloading a file never asks your browser to
 open a local program. In Composer, choose **Blueprint library → Import
-blueprint.json**. Check the source, scope, revision, steps, attribution,
+blueprint.json or collection.json**. Check the source, scope, revision, steps, attribution,
 outcome and full text. Compare SHA-256 with a trusted copy if available.
 The file checksum includes whitespace. The separate lineage digest describes
 the normalized pack. An unverified file can be a legitimate local edit.
 Ask its author about unexpected differences before saving.
 
-The pinned public invoice file contains the process. For all seven connected
-designs, choose **Community → Vendor invoice exceptions → Complete collection**.
+For the process alone, use blueprint.json. For all seven designs, choose
+collection.json in the [Blueprint Explorer](https://composerblueprints.com/#explorer)
+or use **Community → Vendor invoice exceptions → Complete collection**.
 Company and app designs are previews. After reviewing, enter an owner role
 and confirm to save an independent local draft. You can open the file,
 review it and model offline without a Copilot account or host.
