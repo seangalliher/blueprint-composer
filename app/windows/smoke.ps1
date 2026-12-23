@@ -16,6 +16,17 @@ $link=Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Co
 $exe=(New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
 if ($exe -ne (Join-Path $root 'current\Composer.exe')) {throw 'Start menu target mismatch'}
 
+$installedRecord = Get-Content -Raw -LiteralPath "$root/current/composer.build.json"
+if ($installedRecord -cne (Get-Content -Raw -LiteralPath 'build/composer.build.json')) {throw 'Build record differs'}
+$identity = $installedRecord | ConvertFrom-Json
+if ($identity.source -cne 'actions' -or $identity.version -cne $release -or
+    $identity.commit -cne $env:GITHUB_SHA -or $identity.repository -cne $env:GITHUB_REPOSITORY -or
+    $identity.runId -cne $env:GITHUB_RUN_ID -or $identity.attempt -cne $env:GITHUB_RUN_ATTEMPT -or
+    $identity.unsigned -ne $true -or (Get-AuthenticodeSignature -LiteralPath $installer).Status -ne 'NotSigned') {
+  throw 'Unexpected installer identity or signature status'
+}
+if ($env:GITHUB_REF_TYPE -ceq 'tag' -and $identity.tag -cne $env:GITHUB_REF_NAME) {throw 'Installed tag mismatch'}
+Write-Output "Verified installed build $($identity.commit) from run $($identity.runId) attempt $($identity.attempt)"
 $registration='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer'
 if ((Get-ItemPropertyValue -LiteralPath $registration -Name DisplayVersion) -cne $release) {throw 'Installed version mismatch'}
 if ((Get-Content -Raw -LiteralPath "$root/current/composer.install") -cne $release) {throw 'Install marker mismatch'}

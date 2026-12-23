@@ -63,6 +63,20 @@ $bmp.Dispose()
 # Tauri inherits the package version from Cargo.toml. Stamp both .NET executables from the compiled shell.
 $release=[Diagnostics.FileVersionInfo]::GetVersionInfo("$pkg\composer-desktop.exe").ProductVersion
 if ($release -cnotmatch '^\d+\.\d+\.\d+-alpha\.\d+$') {throw 'Unexpected desktop release version'}
+. "$PSScriptRoot/build-record.ps1"
+$runInfo = $null
+if ($env:GITHUB_ACTIONS -ceq 'true') {
+  if ($SkipBuild) {throw 'Actions must build the checked-out sources'}
+  $headCommit = git rev-parse HEAD
+  if ($LASTEXITCODE) {throw 'Missing checkout identity'}
+  $runInfo = @{
+    head = $headCommit; commit = $env:GITHUB_SHA; repository = $env:GITHUB_REPOSITORY
+    id = $env:GITHUB_RUN_ID; attempt = $env:GITHUB_RUN_ATTEMPT; ref = $env:GITHUB_REF
+  }
+}
+New-ComposerBuildRecord -Release $release -Run $runInfo | ConvertTo-Json |
+  Set-Content -Encoding Ascii -LiteralPath "$pkg/composer.build.json"
+Copy-Item -LiteralPath "$pkg/composer.build.json" -Destination "$out/composer.build.json"
 $stamp=Join-Path $stage 'Release.cs'
 ('partial class Composer { internal const string ReleaseVersion = "' + $release + '"; }') | Set-Content -LiteralPath $stamp -Encoding Ascii
 $compiler="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"

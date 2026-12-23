@@ -49,10 +49,18 @@ execution or approval from an exported package or workflow link.
 
 ## Release verification
 
-The build identifier is recorded by Setup in `current/composer.install` beneath the
-per-user installation. Use the exact commit and artifact linked from
-[the build baseline](https://github.com/seangalliher/blueprint-composer/issues/12)
-when comparing a candidate. Check the installer against its accompanying
+Setup records the version in `current/composer.install`. Multiple candidates
+can have the same version. To identify a recent build, run this in PowerShell.
+
+```powershell
+Get-Content "$env:LOCALAPPDATA/ProcessBlueprintComposer/current/composer.build.json"
+```
+
+For a GitHub Actions build, compare the repository, commit, run ID and attempt
+with the candidate linked from [the release checklist](https://github.com/seangalliher/blueprint-composer/issues/21).
+The same file ships beside the installer in the build artifact. Local builds
+say `local`. Earlier builds may have only the version marker. Verification tags
+under `checks/windows/` are for testing and do not announce a release. Check the installer against its accompanying
 `SHA256SUMS.txt` with `Get-FileHash -Algorithm SHA256`. A matching hash checks file
 integrity. The preview has no publisher signature.
 

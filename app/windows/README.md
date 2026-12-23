@@ -121,6 +121,18 @@ The installer includes RUST-NOTICES.txt for the Windows dependency set and
 THIRD-PARTY-NOTICES.txt for application dependencies. Review the inventory
 and the actual dependency terms before promoting a public release.
 
+### Checking a tagged candidate
+
+After a commit passes CI on main, create a lightweight verification tag named
+`checks/windows/<desktop-version>/<positive-sequence>` at that exact commit.
+Choose a new sequence for each candidate. Never move an existing tag.
+The tag triggers the same read-only CI workflow as main. Compare the tag
+target with the checkout SHA and the installed `composer.build.json`. The
+Windows job also checks the unsigned status and the copy beside the installer.
+A matching record is useful for support, but cannot prove publisher identity.
+Keep the checksum for the exact tagged artifact. Rebuilding the same commit
+can change the installer bytes. No release or public download is created.
+
 This is Sean Galliher’s independent open-source project. Microsoft does not
 publish or support this application. Report issues without credentials,
 business data or screenshots containing sensitive information.
