@@ -1644,6 +1644,16 @@ function startsPdfParagraph(before: PdfLayout, after: PdfLayout, pitch: number |
   return !sharesFont(before, after)
 }
 
+// An outdent back past a list marker separates a new section from the item.
+// Also recognize a section number in the body font followed by a different title font.
+function endsPdfListItem(item: string, next: string, before: PdfLayout, after: PdfLayout): boolean {
+  if (!/^\s*(?:\d+[.)]|[-•])\s+/u.test(item)) return false
+  const size = Math.max(before.size, after.size)
+  if (before.left - after.left >= size * 1.5) return true
+  return before.font !== after.font && (after.fonts.get(after.font) ?? 0) >= 0.75 &&
+    /^\s*\d+(?:\.\d+)+\s+\p{Lu}/u.test(next)
+}
+
 /** The text of a page: a line break between lines, and a blank line where the layout shows that a new paragraph starts. */
 function joinPdfLines(lines: readonly PdfLine[]): string {
   const layouts = lines.map(line => (line.spans.length > 0 ? layoutOf(line.spans) : undefined))
@@ -1652,7 +1662,11 @@ function joinPdfLines(lines: readonly PdfLine[]): string {
   lines.forEach((line, index) => {
     const before = layouts[index - 1]
     const after = layouts[index]
-    if (index > 0) text += before && after && startsPdfParagraph(before, after, pitchAt(index)) ? '\n\n' : '\n'
+    if (index > 0) {
+      const boundary = before && after && (startsPdfParagraph(before, after, pitchAt(index))
+        || endsPdfListItem(lines[index - 1].text, line.text, before, after))
+      text += boundary ? '\n\n' : '\n'
+    }
     text += line.text
   })
   return text

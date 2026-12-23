@@ -1340,6 +1340,21 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect(stepNodes(columnBlueprint).map(step => step.label)).toEqual(['Confirm the revised payment instructions with the supplier'])
   })
 
+  it('separates outdented and mixed-font section headings from unfinished PDF list items', async () => {
+    const stream = [
+      'BT /F1 12 Tf 100 720 Td (1. Check purchase order quantities against the original receipt) Tj ET',
+      'BT /F1 12 Tf 72 706 Td (Receipt exceptions) Tj ET',
+      'BT /F1 12 Tf 72 692 Td (2. Verify the supplier payment details with the account owner) Tj ET',
+      'BT /F1 12 Tf 72 678 Td (3.1 ) Tj /F2 12 Tf (Approval matrix) Tj ET',
+      'BT /F1 12 Tf 72 664 Td (3. Verify supplier records in the system for) Tj ET',
+      'BT /F1 12 Tf 71 650 Td (the requested date.) Tj ET',
+    ].join('\n')
+    const { text } = await extractDocumentText('sections.pdf', buildPdfWithContent(stream))
+    expect(text).toContain('receipt\n\nReceipt exceptions')
+    expect(text).toContain('owner\n\n3.1 Approval matrix')
+    expect(text).toContain('system for\nthe requested date.')
+  })
+
   it('keeps the lines of a PDF item together when a phrase in bold sits in them, and breaks only where the fonts of two lines have nothing in common', async () => {
     const stream = [
       'BT /F1 12 Tf 72 720 Td (1. Verify records in ) Tj /F2 12 Tf (Dynamics 365 Supply Chain Management) Tj ET',
