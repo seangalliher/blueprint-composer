@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { expect, it, vi } from 'vitest'
 import { createServer, request } from 'node:http'
@@ -62,8 +63,7 @@ function fixture() {
   const select = { reference: id, cohort: 'baseline' as const }
   return { journal, select, trace }
 }
-async function signedFixture() {
-  const { journal, select, trace } = fixture()
+async function signedFixture({ journal, select, trace } = fixture()) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const read = async (id: string) =>
     id === trace.company ? publicKey.export({ type: 'spki', format: 'der' }).toString('base64') : undefined
@@ -94,61 +94,175 @@ it('reads only a single machine policy value with the expected format', async ()
   expect(policy.parseReviewPolicy(value.replace('REG_SZ', 'REG_EXPAND_SZ'))).toBeUndefined()
   expect(await policy.installedReviewerKey('shared')).toBeUndefined()
 })
-it('checks the local API against a retained cohort and re-reads policy after key removal', async () => {
-  const { journal, select, trace, read, signed, scope } = await signedFixture()
-  const directory = mkdtempSync(join(tmpdir(), 'composer-verification-'))
-  const runtime = createApp(domain, { dataDirectory: directory })
-  const server = createServer(runtime.app)
-  const journalRead = vi.spyOn(BlueprintStore.prototype, 'invoiceJournal').mockImplementation((id) => {
-    if (id !== trace.process) throw Error('Wrong process')
-    return journal
-  })
-  const keyRead = vi.spyOn(policy, 'installedReviewerKey').mockImplementation(read)
+function retained(directory: string) {
+  const store = new BlueprintStore(directory, getSeedBlueprints())
   try {
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    const address = server.address()
-    if (!address || typeof address === 'string') throw Error('No test server')
-    const post = (value: unknown) =>
-      new Promise<{ status: number | undefined; body: unknown }>((resolve, reject) => {
-        const req = request(
-          {
-            host: '127.0.0.1',
-            port: address.port,
-            method: 'POST',
-            path: '/api/invoice-journal/' + trace.process + '/check',
-            headers: {
-              Host: '127.0.0.1:' + runtime.configuration.port,
-              'Content-Type': 'application/json',
-              Connection: 'close',
-            },
-          },
-          (res) => {
-            let raw = ''
-            res.on('data', (chunk) => (raw += chunk))
-            res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(raw) }))
-          },
-        )
-        req.on('error', reject)
-        req.end(JSON.stringify(value))
-      })
-    expect(await post(select)).toEqual({ status: 200, body: { scope } })
-    expect(keyRead).not.toHaveBeenCalled()
-    const input = signed()
-    expect(await post(input)).toMatchObject({
-      status: 200,
-      body: { results: expect.arrayContaining([expect.objectContaining({ status: 'disputed' })]) },
+    const company = store.saveCompany({ name: 'Fixture', entity: '', version: 1 })
+    const source = store.listProcesses().find((x) => x.blueprintId === 'invoice-exception-triage')!
+    const process = store.adoptProcess({
+      companyId: company.id,
+      companyVersion: company.version,
+      processId: source.id,
+      processVersion: source.version,
+      blueprintVersion: store.getBlueprint(source.blueprintId)!.version,
+      owner: 'Finance',
+      reviewer: '',
+      metric: 'Time',
+      goal: 'Resolve invoices',
+      today: '',
+      changes: '',
+      direction: 'reduce',
     })
-    expect(await post({ ...input, cohort: 'later' })).toMatchObject({ status: 400 })
-    keyRead.mockResolvedValue(undefined)
-    expect(await post(input)).toEqual({ status: 200, body: { unconfigured: true } })
-    expect(keyRead).toHaveBeenCalledTimes(2)
+    const b = store.getBlueprint(process.blueprintId)!
+    // Simulate a publication in the disposable database only. No Studio calls.
+    const trace = traceExample(company.id, process, b)
+    trace.source = 'observed'
+    trace.deployment =
+      'https://copilotstudio.microsoft.com/environments/' + randomUUID() + '/flows/' + randomUUID()
+    trace.revision = 'rev1'
+    trace.records[2].correct = null
+    store['database'].prepare('UPDATE process_catalog SET record=? WHERE id=?').run(
+      JSON.stringify({
+        ...process,
+        workflows: [
+          {
+            name: 'Invoice',
+            url: trace.deployment,
+            blueprintVersion: b.version,
+            linkedAt: '2025-12-01T00:00:00Z',
+            lifecycle: 'published',
+            verification: 'service-verified',
+            serviceRevision: trace.revision,
+          },
+        ],
+      }),
+      process.id,
+    )
+    store.reviewInvoiceDesign({
+      processId: process.id,
+      processVersion: process.version,
+      blueprintId: b.id,
+      version: b.version,
+      owner: process.ownerRole,
+      reviewed: true,
+      choice: 'Prevention',
+      feedback: { kind: 'Optimize', share: false, consent: true, trace, rates: exampleRates() },
+    })
+    const journal = store.invoiceJournal(process.id)
+    return { journal, trace, select: { reference: journal.history[0].id, cohort: 'baseline' as const } }
   } finally {
-    journalRead.mockRestore()
-    keyRead.mockRestore()
-    await new Promise<void>((done) => server.close(() => done()))
-    await runtime.close()
+    store.close()
+  }
+}
+async function exercise(managed: boolean) {
+  const directory = mkdtempSync(join(tmpdir(), 'composer-verification-'))
+  try {
+    const data = retained(directory)
+    const { journal, select, trace, read, signed, scope } = await signedFixture(data)
+    const runtime = createApp(domain, { dataDirectory: directory })
+    const server = createServer(runtime.app)
+    const keyRead = managed ? undefined : vi.spyOn(policy, 'installedReviewerKey').mockImplementation(read)
+    try {
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const address = server.address()
+      if (!address || typeof address === 'string') throw Error('No test server')
+      const post = (value: unknown) =>
+        new Promise<{ status: number | undefined; body: unknown }>((resolve, reject) => {
+          const req = request(
+            {
+              host: '127.0.0.1',
+              port: address.port,
+              method: 'POST',
+              path: '/api/invoice-journal/' + trace.process + '/check',
+              headers: {
+                Host: '127.0.0.1:' + runtime.configuration.port,
+                'Content-Type': 'application/json',
+                Connection: 'close',
+              },
+            },
+            (res) => {
+              let raw = ''
+              res.on('data', (chunk) => (raw += chunk))
+              res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(raw) }))
+            },
+          )
+          req.on('error', reject)
+          req.end(JSON.stringify(value))
+        })
+      expect(await post(select)).toEqual({ status: 200, body: { scope } })
+      if (keyRead) expect(keyRead).not.toHaveBeenCalled()
+      if (managed) {
+        const unconfigured = { status: 200, body: { unconfigured: true } }
+        expect(await post(signed())).toEqual(unconfigured)
+        const key = 'HKLM\\SOFTWARE\\Policies\\BlueprintComposer\\InvoiceReview\\' + trace.company
+        const reg = (...args: string[]) =>
+          execFileSync('C:\\Windows\\System32\\reg.exe', [...args, '/reg:64'], {
+            windowsHide: true,
+            stdio: 'ignore',
+            timeout: 5000,
+          })
+        const set = async (reader: typeof read) =>
+          reg('add', key, '/v', 'Ed25519SPKI', '/t', 'REG_SZ', '/d', (await reader(trace.company))!, '/f')
+        expect(() => reg('query', key)).toThrow()
+        await set(read)
+        try {
+          expect(await post(signed())).toMatchObject({ status: 200, body: { results: expect.any(Array) } })
+          const rotated = await signedFixture(data)
+          await set(rotated.read)
+          expect(await post(signed())).toMatchObject({ status: 400 })
+          expect(await post(rotated.signed())).toMatchObject({
+            status: 200,
+            body: { results: expect.any(Array) },
+          })
+        } finally {
+          reg('delete', key, '/f')
+        }
+        expect(await post(signed())).toEqual(unconfigured)
+        return
+      }
+      const input = signed()
+      expect(await post(input)).toMatchObject({
+        status: 200,
+        body: { results: expect.arrayContaining([expect.objectContaining({ status: 'disputed' })]) },
+      })
+      expect(await post({ ...input, cohort: 'later' })).toMatchObject({ status: 400 })
+      keyRead!.mockResolvedValue(undefined)
+      expect(await post(input)).toEqual({ status: 200, body: { unconfigured: true } })
+      expect(keyRead).toHaveBeenCalledTimes(2)
+    } finally {
+      keyRead?.mockRestore()
+      await new Promise<void>((done) => server.close(() => done()))
+      await runtime.close()
+      const reopened = new BlueprintStore(directory, getSeedBlueprints())
+      try {
+        expect(reopened.invoiceJournal(trace.process)).toEqual(journal)
+      } finally {
+        reopened.close()
+      }
+    }
+  } finally {
     rmSync(directory, { recursive: true, force: true })
   }
+}
+it('checks the local API against a retained cohort and re-reads policy after key removal', () =>
+  exercise(false))
+if (process.env.PBC_TEST_REVIEW_POLICY === '1') {
+  it('rechecks managed Windows reviewer policy across rotation and removal', async () => {
+    expect(process.platform).toBe('win32')
+    expect(process.env.GITHUB_ACTIONS).toBe('true')
+    expect(process.env.RUNNER_ENVIRONMENT).toBe('github-hosted')
+    await exercise(true)
+  }, 30000)
+}
+it('rejects a baseline saved under a different process revision or evidence class', async () => {
+  const { journal, select } = fixture()
+  const row = journal.history[0]
+  row.revision++
+  expect(await checkInvoiceOutcomes(journal, select)).toBeUndefined()
+  row.revision--
+  if (row.action.kind !== 'Optimize') throw Error('Unexpected fixture')
+  row.action.trace = { ...row.action.trace, source: 'synthetic' }
+  expect(await checkInvoiceOutcomes(journal, select)).toBeUndefined()
 })
 it('compares independent case decisions with the exact observed cohort without changing stored results', async () => {
   const { journal, scope, read, signed } = await signedFixture()

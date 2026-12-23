@@ -65,3 +65,15 @@ A report covers only the stated historical verdicts. It does not certify
 deployment safety, causal effects, cost, duration, sampling fairness or
 the current state of the business. Composer does not persist the comparison.
 Keep the signed evidence and the source review in the controls system.
+
+## Automated coverage
+
+On pushes to main, the GitHub-hosted Windows runner creates a temporary
+company and simulates publication in a disposable SQLite workspace.
+The test records a synthetic cohort shaped like an observed submission
+through the owner review path. It checks the local HTTP API before key
+installation, after installation, after rotation with both the previous
+and current signatures, and after removal. Only a random test company’s
+public key is installed. The test reopens the database to check that the
+journal is unchanged. This exercise supplies no evidence about real
+invoices or an organization's independent review system.

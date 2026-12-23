@@ -50,6 +50,9 @@ export async function checkInvoiceOutcomes(
   const t = schema.parse(sample.trace)
   if (
     t.source !== 'observed' ||
+    row.action.trace.source !== 'observed' ||
+    (input.cohort === 'baseline' && t.processVersion !== row.revision) ||
+    (input.cohort === 'later' && t.processVersion < row.revision) ||
     t.company !== row.company ||
     t.process !== row.process ||
     t.blueprint !== row.blueprint ||

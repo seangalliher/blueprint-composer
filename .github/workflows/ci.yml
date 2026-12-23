@@ -43,6 +43,11 @@ jobs:
       - run: npm test
         env:
           PBC_REQUIRE_STUDIO_BRIDGE: '1'
+      - name: Verify managed invoice review policy on disposable Windows
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: npx vitest run server/invoice-verification.test.ts -t "rechecks managed Windows reviewer policy" --reporter=verbose
+        env:
+          PBC_TEST_REVIEW_POLICY: '1'
       - run: npm run build
       - name: Verify compiled API package health check
         run: node scripts/verify-api-package.mjs
