@@ -48,6 +48,11 @@
   visibility: hidden;
   pointer-events: none;
 }
+/* React Flow sets explicit visibility and pointer events on measured nodes. */
+.studio[data-flow='false'] .studio-stage > .blueprint-canvas * {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 .studio-stage > .lane-board {
   display: grid;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;

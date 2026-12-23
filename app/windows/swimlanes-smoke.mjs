@@ -92,6 +92,7 @@ try {
   )
   await button('Redo edit').click()
   await button('Swimlanes').click()
+  await expect(page.locator('.react-flow__node:visible')).toHaveCount(0)
   expect(await button('Fit swimlanes').innerText()).toBe(zoom)
   await expect(agent).toHaveAttribute('aria-pressed', 'true')
   await button('Close inspector').click()
