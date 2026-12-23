@@ -196,6 +196,37 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect(new Set(b.sources.map(s=>s.id)).size).toBe(b.sources.length)
   })
 
+  it('reads matching Word column spans and keeps inconsistent actions for review', async () => {
+    const cell = (text: string, width = 1) =>
+      '<w:tc><w:tcPr><w:gridSpan w:val="' + width + '"/></w:tcPr><w:p><w:r><w:t>' + text + '</w:t></w:r></w:p></w:tc>'
+    const row = (...cells: string[]) => '<w:tr><w:trPr><w:gridBefore w:val="1"/></w:trPr>' + cells.join('') + '</w:tr>'
+    const bodyXml = '<w:tbl>' +
+      row(cell('Step'), cell('Action', 2), cell('Role', 2), cell('System', 2)) +
+      row(cell('1'), cell('Check invoice', 2), cell('AP Clerk', 2), cell('Finance', 2)) +
+      row(cell('2'), cell('Check'), cell('Cancel'), cell('Buyer', 2), cell('ERP', 2)) +
+      row(cell('3'), cell('Verify amount', 2), cell('Buyer'), cell('Clerk'), cell('ERP'), cell('CRM')) +
+      row(cell('4'), cell('1. Read</w:t><w:br/><w:t>2. Compare', 2), cell('Manager', 2), cell('Finance', 2)) +
+      row(cell('5'), cell('Review', 2), cell('Manager', 2), '<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>' +
+        wordTable([['Internal', 'External']]) + '</w:tc>') + '</w:tbl>'
+    const doc = await extractDocumentText('spans.docx', await buildSyntheticDocx({ bodyXml }))
+    const blueprint = extractLocalBlueprint({ name: 'Compare', domain: 'Finance',
+      documents: [requirementDocument('spans.docx', doc.text)] })
+    const steps = stepNodes(blueprint)
+    expect(steps.map(s => [s.label, s.lane])).toEqual([
+      ['Check invoice', 'AP Clerk'], [expect.stringMatching(/^Review source requirement/), 'Unassigned'],
+      ['Verify amount', 'Unassigned'], ['Read', 'Manager'], ['Compare', 'Manager'], ['Review', 'Manager'],
+    ])
+    expect(steps[0].description).toContain('System column names Finance')
+    expect(steps[2].description).not.toContain('System column')
+    expect(steps[5].description).not.toContain('System column')
+    expect(steps[3].evidenceIds).toEqual(steps[4].evidenceIds)
+    for (const step of steps) {
+      const quote = blueprint.sources.find(source => source.id === step.evidenceIds[0])?.text
+      expect(quote).toBeTruthy()
+      expect(doc.text).toContain(quote)
+    }
+  })
+
   it('tracks visible vertical merges and does not assign nested table content as a role',async()=>{
     const cell=(value:string,merge='')=>'<w:tc>'+(merge?'<w:tcPr><w:vMerge w:val="'+merge+'"/></w:tcPr>':'')+'<w:p><w:r><w:t>'+value+'</w:t></w:r></w:p></w:tc>'
     const row=(...cells:string[])=>'<w:tr>'+cells.join('')+'</w:tr>'

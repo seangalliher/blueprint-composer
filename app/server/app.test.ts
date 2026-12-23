@@ -550,6 +550,25 @@ describe('local Express API', () => {
     expect(((await restarted.send('/api/bootstrap')).data as BootstrapData).blueprints.find(blueprint => blueprint.id === saved.id)).toEqual(nextSave.data)
   })
 
+  it('replays a staged Word list across matching merged columns and keeps its shared evidence', async () => {
+    const { send } = await startTestBackend()
+    const request = testRequest()
+    const row = '1 | 1. Read / 2. Compare |  | Manager'
+    request.documents[0].text = [
+      '[Table 1 offset 0 cells 1x2] [Paragraphs 1-3]', 'Step | Action |  | Role',
+      '[Table 1 offset 0 cells 1x2,1l2] [Paragraphs 4-6]', row,
+    ].join('\n')
+    request.documents[0].provenance = 'user'
+    const draft = extractLocalBlueprint(request)
+    const result = await send('/api/blueprints', 'POST', draft)
+    expect(result.status).toBe(201)
+    const saved = (await send('/api/blueprints/' + draft.id)).data as Blueprint
+    const steps = saved.nodes.filter(node => node.lane === 'Manager')
+    expect(steps.map(node => node.label)).toEqual(['Read', 'Compare'])
+    expect(steps[0].evidenceIds).toEqual(steps[1].evidenceIds)
+    expect(saved.sources.find(source => source.id === steps[0].evidenceIds[0])?.text).toBe(row)
+  })
+
   it('persists edited local extractions at version one and keeps repeated extractions independent', async () => {
     const { send } = await startTestBackend()
     const request = testRequest()

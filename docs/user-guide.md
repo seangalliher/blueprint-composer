@@ -835,9 +835,13 @@ keeps both strictly separate from **modeled economics**:
   so it is not read either. In Markdown a pipe inside a cell is written
   `\|`, as on GitHub. A row with more cells than the header has columns, an empty
   one included, becomes a "Review source requirement" step instead of being read
-  into the wrong columns. It does not interpret merged or nested Word cells, does
-  not read prose or a table drawn in a PDF file, and never works out a role or a
-  decision from a sentence. Further limits are tracked in `#9`.
+  into the wrong columns. In Word, a horizontally merged action, role or system
+  must cover the same grid columns as its heading. Explicit lists in a matching
+  action cell can produce multiple steps with the same evidence. Nested or
+  mismatched actions need review. Ambiguous roles stay unassigned and ambiguous
+  systems are omitted. Explicit vertical continuations can carry a number or
+  role into the following row. Check the source before relying on assignments.
+  Prose suggestions require a separate review. Further limits are tracked in `#9`.
 - **Copilot agent host (prose)** (`#29`) uses a running local `code agent host`
   with deny-by-default tool permissions to interpret prose and tabular documents
   into draft blueprints. It displays a plain disclosure that staged document

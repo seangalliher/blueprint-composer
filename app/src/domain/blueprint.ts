@@ -474,14 +474,32 @@ function readStepTable(lines: readonly string[], index: number): ReadTable | und
       return cells.slice(offset)
     }
     const header = wordRowLine(lines, index)
-    const table = header === undefined ? undefined : stepTable(cellsAt(header))
-    if (header === undefined || !table) return undefined
+    const headings = header === undefined ? undefined : cellsAt(header)
+    const table = stepTable(headings)
+    if (header === undefined || !headings || !table) return undefined
     const flags = (anchor: RegExpExecArray) => new Set(anchor[3]?.split(',') ?? [])
-    const ambiguous = (markers: Set<string>, column: number) =>
-      markers.has(column + 'n') || Array.from(markers).some((marker) => marker.startsWith(column + 'x'))
+    // Word expands a horizontal span to a value followed by empty grid slots.
+    // Only a cell with the same boundaries as its heading can inherit that meaning.
+    function widthAt(markers: Set<string>, cells: string[], column: number) {
+      if (markers.has(column + 'n')) return 0
+      let width = 1
+      for (const marker of markers) {
+        const span = /^(\d+)x(\d+)$/.exec(marker)
+        if (!span) continue
+        const start = Number(span[1])
+        const size = Number(span[2])
+        if (start < column && start + size > column) return 0
+        if (start !== column) continue
+        if (width !== 1 || size < 2 || size > 64 || column + size > cells.length ||
+            cells.slice(column + 1, column + size).some(Boolean)) return 0
+        width = size
+      }
+      return width
+    }
     const headerFlags = flags(group)
-    const reviewRole = table.role !== undefined && ambiguous(headerFlags, table.role)
-    const reviewAction = ambiguous(headerFlags, table.action)
+    const actionWidth = widthAt(headerFlags, headings, table.action)
+    const roleWidth = table.role === undefined ? 0 : widthAt(headerFlags, headings, table.role)
+    const systemWidth = table.system === undefined ? 0 : widthAt(headerFlags, headings, table.system)
     let priorNumber = ''
     let priorRole: { value: string; line: number } | undefined
     let last = header
@@ -498,7 +516,7 @@ function readStepTable(lines: readonly string[], index: number): ReadTable | und
       let roleLine: number | undefined
       const role = table.role
       if (role !== undefined) {
-        if (reviewRole || ambiguous(marks, role) || cells.length > table.width) {
+        if (!roleWidth || widthAt(marks, cells, role) !== roleWidth || cells.length > table.width) {
           cells[role] = ''
           priorRole = undefined
         } else if (marks.has(role + 'c') && !cells[role] && priorRole) {
@@ -508,12 +526,14 @@ function readStepTable(lines: readonly string[], index: number): ReadTable | und
           priorRole = marks.has(role + 's') && cells[role] ? { value: cells[role], line } : undefined
         }
       }
+      const system = table.system
+      if (system !== undefined && (!systemWidth || widthAt(marks, cells, system) !== systemWidth)) cells[system] = ''
       last = line
       const list = [...marks].find(m=>m.startsWith(table.action+'l'))
       const parts = list ? cells[table.action]?.split(' / ') : undefined
       const labels = parts?.map(part => STEP_LINE.exec(part)?.[1] ?? '')
       const items = labels && labels.length > 1 && labels.every(Boolean) && list === table.action+'l'+labels.length ? labels : undefined
-      rows.push({ line, cells, roleLine, items, reviewAction: reviewAction || ambiguous(marks, table.action) })
+      rows.push({ line, cells, roleLine, items, reviewAction: !actionWidth || widthAt(marks, cells, table.action) !== actionWidth })
     }
     return { table, rows, last }
   }
