@@ -4,8 +4,9 @@ export type Cadence = 'Recurring' | 'One case'
 export const invoiceRecipe = 'https://coworkcookbook.com/recipes/vendor-invoice-three-way-match-status'
 
 export function executionPlan(blueprint: Blueprint, owner: string, cadence: Cadence) {
-  const invoice = blueprint.nodes.some(n => n.label === 'Check matching facts and duplicates') &&
-    blueprint.nodes.some(n => n.label === 'Explain the invoice exception')
+  const invoice = blueprint.nodes.some(n => n.kind==='rule' && n.id==='invoice-check') &&
+    blueprint.nodes.some(n => n.kind==='agent' && n.id==='invoice-explain')
+  const held = new Set(blueprint.edges.filter(e=>blueprint.nodes.some(n=>n.id===e.from&&n.kind==='approval')&&/reject|timeout|timed out/i.test(e.label??'')).map(e=>e.to))
   const once = cadence === 'One case'
   return blueprint.nodes.map((node: ProcessNode) => {
     const { kind, label, lane } = node
@@ -13,12 +14,12 @@ export function executionPlan(blueprint: Blueprint, owner: string, cadence: Cade
       ({ node, method, reason, handoff, responsible })
     if (kind === 'approval') return choice('Person', 'An independent reviewer must be able to reject the proposal.',
       invoice ? 'Compare the exact note with the invoice, PO and receipts. Reject or time out to a hold. Approval covers the note only.' : 'Review the evidence and exact scope. Hold on rejection or timeout.', invoice ? 'Independent AP reviewer' : lane)
-    if (kind === 'end' && /hold|stop|unresolved|escalat|reject/i.test(label))
+    if (kind === 'end' && (held.has(node.id)||node.id==='invoice-stop'||/hold|stop|unresolved|escalat|reject/i.test(label)))
       return choice('Person', 'An exception still needs an accountable owner.', 'Keep the case open and request missing evidence. Do not assume success.')
     if (kind === 'rule' || kind === 'decision')
       return choice('Workflow', 'Use explicit rules so the same evidence produces the same result.',
         invoice ? kind === 'decision' ? 'Require complete, supported evidence. Route every unknown to the AP owner.'
-          : /reviewer/.test(label) ? 'Use the approved routing table. Stop if no independent reviewer is mapped.'
+          : node.id==='invoice-route' ? 'Use the approved routing table. Stop if no independent reviewer is mapped.'
           : 'Use authoritative Dynamics matching results, configured tolerances and duplicate checks. Hold missing or conflicting results.'
           : 'Apply the approved rule and route unknown results to a person.')
     if (kind === 'action') return choice('Person', 'A change needs a separate authorization and a verified target.',

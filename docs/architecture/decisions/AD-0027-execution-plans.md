@@ -34,3 +34,16 @@ licenses intact. Names and changes are contributor declarations, not verified
 identities. Never infer authorship from a workspace owner. Require explicit
 permission before exporting. Keep internal packs out of public sharing.
 Validate legacy imports and multi-generation exports across a restart.
+## Process-level execution choices
+
+Store a revisioned plan per local process and cadence. Bind choices by stable node ID and
+keep them through label changes. Flag any change to the process or blueprint for review.
+The reviewed plan is a local design attachment. Export as a separate JSON record so private
+roles, notes and review status never leak into the public v1 pack. Require matching revision
+and step IDs, reject stale edits and forbid treating a recommendation as an authorization.
+
+Keep deterministic rules, human decisions and potential writes explicit. Rank alternatives
+using evidence coverage, whether a step must be deterministic, risk and qualitative cost.
+Separate recommendations from user choices. Record sources and show gaps for reconciliation.
+Never infer a process sequence from narrative prose without review. The compiler still reads
+the executable graph. The plan must explain unsupported mappings and cannot deploy changes.

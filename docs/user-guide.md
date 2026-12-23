@@ -344,6 +344,21 @@ For ERP enter the name and description separately. Review permissions and activa
 in the target yourself. Source quotes, review records and agent bindings stay local.
 The export count records files prepared, not successful uploads or executions.
 
+### Review step assignments
+
+Open **Process details → Overview → Step assignments**. Select **One case** or
+**Recurring**, then **Review step assignments**. Expand a step to compare methods,
+check evidence, and record the accountable role and approval conditions. Save a
+draft if evidence is missing. Use **Needs review** to find unchecked decisions.
+
+Use **Export saved decisions** for a private JSON report including local notes.
+Decisions stay with the process, cadence and step ID through renames. A revision
+requires rechecking. Removed steps are listed separately. These choices guide
+design discussions. They do not change the executable blueprint, set permissions
+or configure Studio. Edit the diagram and review the compiled workflow separately.
+For narrative procedures, verify the sequence and reimport numbered tasks before
+relying on the local parser.
+
 ## Outcome Scorecards
 
 Open **Scorecard** on a Home process row or **Outcome scorecard** in process

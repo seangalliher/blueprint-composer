@@ -196,7 +196,25 @@ describe('local Express API', () => {
       expect(generator.generate).not.toHaveBeenCalled()
     })
 
-    it('checks exact passages and binds local skill approval to one content revision',async()=>{
+    it('keeps execution decisions local to one process and cadence with optimistic updates', async()=>{
+    const {send}=await startTestBackend()
+    const b=getSeedBlueprints().find(x=>x.id==='invoice-exception-triage')!
+    const p=initialProcessCatalog([b])[0]
+    const scope={process:p.id,processVersion:p.version,blueprint:b.id,blueprintVersion:b.version,previous:0,cadence:'Recurring'}
+    const node='invoice-evidence'
+    const choice={node,method:'App',owner:'AP',reason:'Review in an exception inbox',checked:true,reference:'Invoice review app'}
+    const post=(body:object)=>send('/api/execution-choices','POST',{...scope,node,choice,...body})
+    expect((await post({choice:{...choice,reference:''}})).status).toBe(422)
+    expect((await post({node:'invoice-approval',choice:{...choice,node:'invoice-approval'}})).status).toBe(422)
+    expect((await post({})).status).toBe(200)
+    expect((await post({})).status).toBe(409)
+    const read=(mode:string)=>send('/api/execution-choices/'+p.id+'?blueprint='+b.id+'&cadence='+encodeURIComponent(mode),'GET')
+    expect((await read('Recurring')).data).toMatchObject({revision:1,choices:[choice]})
+    expect((await read('One case')).data).toBeNull()
+    expect((await post({previous:1,choice:null})).data).toMatchObject({revision:2,choices:[]})
+  })
+
+  it('checks exact passages and binds local skill approval to one content revision',async()=>{
       const {send}=await startTestBackend()
       const {proposeSkill}=await import('../src/domain/skill-record.js')
       const b=getSeedBlueprints().find(x=>x.id==='invoice-exception-triage')!

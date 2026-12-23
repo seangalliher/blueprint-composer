@@ -1,3 +1,5 @@
+import type { ManagedProcess } from '../domain/process-catalog'
+import {PlanReview} from './PlanReview'
 import { useState } from 'react'
 import { Bot, ClipboardList, UserRound, Workflow } from 'lucide-react'
 import type { Blueprint } from '../domain/contracts'
@@ -5,9 +7,11 @@ import { executionPlan, invoiceRecipe, type Cadence } from '../domain/execution-
 import { draftBusinessSkill, renderAgentSkill } from '../domain/business-skill'
 import { downloadText } from '../ui/workbench'
 
-export function ExecutionPlan({ blueprint, owner, cadence, change }: {
+export function ExecutionPlan({ blueprint, owner, cadence, change, process }: {
+  process?:ManagedProcess;
   blueprint:Blueprint; owner:string; cadence:Cadence; change:(value:Cadence)=>void
 }) {
+  const [review,showReview]=useState(false)
   const rows = executionPlan(blueprint, owner, cadence)
   const [status, say] = useState('')
   return <article className="allocation">
@@ -15,7 +19,8 @@ export function ExecutionPlan({ blueprint, owner, cadence, change }: {
       <div className="pf-tools">{(['One case','Recurring'] as const).map(option=>
         <button type="button" key={option} aria-pressed={cadence===option} onClick={()=>{ change(option); say('') }}>{option}</button>)}</div></div>
     <p>{cadence==='Recurring' ? 'Compare reusable skills and workflow steps for your team.' : 'See what a person can do with Cowork for a single case.'} Expand a step to see why.</p>
-    {rows.map(({node:n,method,reason,handoff,responsible},i)=>{
+    {process&&<button type="button" aria-pressed={review} onClick={()=>showReview(!review)}>{review?'Back to suggestions':'Review step assignments'}</button>}
+    {review&&process?<PlanReview key={JSON.stringify([process.id,process.version,blueprint.id,blueprint.version,cadence])} p={process} b={blueprint} mode={cadence}/>:rows.map(({node:n,method,reason,handoff,responsible},i)=>{
       const Icon = method==='Person'?UserRound:method==='Business skill'?ClipboardList:method==='Workflow'?Workflow:Bot
       return <details key={n.id} className="pf-step">
         <summary><span>{i+1}. {n.label}</span><strong><Icon/> {method}</strong></summary>

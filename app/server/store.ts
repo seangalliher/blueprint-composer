@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
+import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
@@ -166,6 +167,7 @@ export class BlueprintStore {
           id TEXT PRIMARY KEY,
           model TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS execution_choices(process TEXT NOT NULL, blueprint TEXT NOT NULL, cadence TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(process,blueprint,cadence));
         CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
@@ -1373,6 +1375,33 @@ export class BlueprintStore {
       this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
       this.appendRevision('process_revisions', saved, 'native-link', original.version, `Verified draft ${workflowId} again after it moved (rev ${input.previousRevision} to ${input.serviceRevision})`)
       return saved
+    })
+  }
+
+  executionChoices(process:string,blueprint:unknown,mode:unknown):Plan|null {
+    const cadence=planCadence.parse(mode)
+    const row=this.database.prepare('SELECT record FROM execution_choices WHERE process=? AND blueprint=? AND cadence=?').get(process,z.string().parse(blueprint),cadence)
+    return row ? JSON.parse(String(row.record)) as Plan : null
+  }
+  saveChoice(value:unknown) {
+    const input=stepChange.parse(value)
+    return this.transaction(()=>{
+      const p=this.getProcess(input.process),b=this.getBlueprint(input.blueprint)
+      const current=this.executionChoices(input.process,b?.id??input.blueprint,input.cadence)
+      if(!p||!b||p.blueprintId!==b.id||p.version!==input.processVersion||b.version!==input.blueprintVersion||
+        (current?.revision??0)!==input.previous)throw new ApiError('VERSION_CONFLICT')
+      const choices=current?.blueprint===b.id?current.choices.filter(c=>c.node!==input.node):[]
+      const c=input.choice
+      if(c){
+        const row=planRows(b,p.ownerRole,input.cadence).find(r=>r.node.id===input.node)
+        if(!row||c.node!==input.node||!row.choices.some(m=>m.method===c.method&&!m.blocked)||
+          (c.checked&&(row.missing||/^unassigned$/i.test(c.owner)||(!['Person','Rule','Workflow'].includes(c.method)&&!c.reference))))
+          throw new ApiError('INVALID_BLUEPRINT')
+        choices.push({...c,processVersion:p.version,blueprintVersion:b.version,kind:row.node.kind})
+      }
+      const plan:Plan={process:p.id,processVersion:p.version,blueprint:b.id,blueprintVersion:b.version,cadence:input.cadence,revision:input.previous+1,choices}
+      this.database.prepare('INSERT OR REPLACE INTO execution_choices(process,blueprint,cadence,record) VALUES (?,?,?,?)').run(p.id,b.id,input.cadence,JSON.stringify(plan))
+      return plan
     })
   }
 
