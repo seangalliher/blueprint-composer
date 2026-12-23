@@ -16,7 +16,7 @@ import { extractAgentNodeConnections, parseValidationFindings, StudioMcpWorkflow
 import { StudioConnection } from './connection.js'
 import { contractFingerprint, snapshotTool, type ContractSnapshot } from './contract.js'
 import { FakeBridge, type FakeResult } from './fake-bridge.js'
-import { approvedPublishGrants, authoringGrants, BRIDGE_TOOLS, StudioPolicy, type Grant, type ToolDescriptor } from './policy.js'
+import { reviewedProcessDraft, approvedPublishGrants, authoringGrants, BRIDGE_TOOLS, StudioPolicy, type Grant, type ToolDescriptor } from './policy.js'
 import type { StudioPublisherOptions } from './publish.js'
 import { StudioMcpSession } from './session.js'
 import { compileStudioWorkflowDefinition, escapeLogicAppsLiteral, verifyWorkflowDefinitionReadback, type AgentNodeConnectionBinding } from './workflow-compiler.js'
@@ -84,6 +84,11 @@ function samplePlan() {
   return { blueprint, process, plan: buildStudioDraftPlan(process, blueprint) }
 }
 
+const creationDescriptor = {
+  action:'create', readOnly:false, destructive:false, inputSchema: {
+    required:['displayName','definition'], properties:{ displayName:{type:'string'}, definition:{type:'object'},publish:{type:'boolean'} },
+  },
+}
 const groupingTools: ToolDescriptor[] = [
   { name: 'get_copilot_studio_skills', description: 'Read guidance', inputSchema: { type: 'object', properties: { name: {type:'string'}, path: {type:'string'} } } },
   { name: 'manage_processes', description: 'Process operations', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['create','get','inspect'] } } } },
@@ -91,6 +96,8 @@ const groupingTools: ToolDescriptor[] = [
 
 function makeMcpHarness(options: {
   grouping?: boolean
+  changedProcessSchema?: () => boolean
+  createProcess?: (parameters: Record<string, unknown>) => unknown
   savedProcess?: { payload: Record<string, unknown>; unsafe?: boolean }
   inspection?: { payload: Record<string, unknown>, unsafe?: boolean, onRead?: () => void }
   validationValid?: boolean
@@ -153,6 +160,7 @@ function makeMcpHarness(options: {
       },
       manage_processes: args => {
         calls.push({ action: String(args.action), parameters: args })
+        if (args.action === 'create' && options.createProcess) return { json: options.createProcess(args.parameters as Record<string, unknown>) }
         if (args.action === 'inspect') {
           options.inspection?.onRead?.()
           return { json: options.inspection?.payload ?? {} }
@@ -176,7 +184,8 @@ function makeMcpHarness(options: {
             action: 'inspect', readOnly: true, destructive: !!options.inspection.unsafe,
             inputSchema: { properties: { agentId: {format:'uuid'}, windowDays:{type:'integer'}, runLimit:{type:'integer'} } },
           }] } }
-          return {json:{actions:[{action:'create',inputSchema:{properties:{definition:{type:'object'},publish:{type:'boolean'}}}}]}}
+          return {json:{actions:[options.changedProcessSchema?.()
+            ? {...creationDescriptor,inputSchema:{...creationDescriptor.inputSchema,extra:true}} : creationDescriptor]}}
         }
         if (action === 'list_connections') {
           if (options.omitAgentNodeConnection) return { json: { connections: [] } }
@@ -287,7 +296,11 @@ async function startPublishRoutes(harness: ReturnType<typeof makeMcpHarness>, da
     env: { PORT: '4174', COPILOT_STUDIO_TRANSPORT: 'mcp' },
     TEST_ONLY: {
       studioConnection: harness.connection,
-      studioContractBaseline: async () => approvedBaseline([publishableManageWorkflowsTool, discoverResourcesTool, ...(harness.grouping ? groupingTools : [])]),
+      studioContractBaseline: async () => ({
+        ...approvedBaseline([publishableManageWorkflowsTool, discoverResourcesTool, ...(harness.grouping ? groupingTools : [])]),
+        calls: harness.grouping ? [{ tool:'discover_resources', arguments:{action:'describe_actions',parameters:{tool:'manage_processes'}},
+          outcome:'ok', text:JSON.stringify({actions:[creationDescriptor]}) }] : [],
+      }),
       ...(publisher ? { studioPublisherOptions: publisher } : {}),
     },
   })
@@ -1120,6 +1133,74 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect((await postJson(path,input)).status).toBeGreaterThanOrEqual(400)
       expect(harness.calls.map(c=>c.action)).toEqual(['describe_actions'])
     } finally { await close() }
+  })
+
+  it.each(['verified','lost','changed','partial'])('reserves a single confirmed process draft before dispatch (%s)', async mode => {
+    const {process, blueprint, plan} = samplePlan()
+    const agentId = '33333333-3333-4333-8333-333333333333'
+    const savedProcess = {payload:{} as Record<string, unknown>}
+    const sent: Record<string, unknown>[] = []
+    let changedSchema = false
+    const harness = makeMcpHarness({grouping:true,savedProcess, changedProcessSchema:()=>changedSchema,
+      publishing:{grants:[...approvedPublishGrants,reviewedProcessDraft],tool:publishableManageWorkflowsTool},
+      createProcess(parameters) {
+        sent.push(parameters)
+        savedProcess.payload = { ...parameters, environmentId:SANDBOX_ENV_ID, agentId, revision:'p1',
+          ...(mode==='changed'?{displayName:'Changed'}:{}) }
+        return mode==='lost' ? {} : mode==='partial' ? {status:'failed', data:{agentId},error:{message:'private'}} : {agentId}
+      },
+    })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const {postJson,close} = await startPublishRoutes(harness,makeTempDir())
+    const preview = '/api/studio/mcp/process-preview'
+    const create = '/api/studio/mcp/process-create'
+    try {
+      const created = await postJson('/api/studio/mcp/create',{
+        processId:process.id,processVersion:process.version,blueprintVersion:blueprint.version,
+        confirmEnvironmentId:SANDBOX_ENV_ID,confirmDisplayName:plan.name,
+      })
+      const input = {processId:process.id,companyId:'shared',processVersion:created.json.process.version,
+        blueprintVersion:blueprint.version, workflowIds:[CREATED_FLOW_ID], environment:SANDBOX_ENV_ID,displayName:'Invoice review'}
+      const prepare = async () => {
+        const result=await postJson(preview,{...input,prepareDraft:true})
+        expect(result.status, JSON.stringify(result.json.code)).toBe(200)
+        expect(result.json.review).toMatchObject({environment:SANDBOX_ENV_ID,sandbox:'Contoso Sandbox A'})
+        return {id:result.json.review.id,confirmed:true,displayName:input.displayName,environment:input.environment,
+          workflows:[{id:CREATED_FLOW_ID,revision:'rev-1'}]}
+      }
+      expect((await postJson(create,input)).status).toBeGreaterThanOrEqual(400)
+      if(mode==='verified') {
+        for(const patch of [{publish:true},{confirmed:false},{environment:SANDBOX_ENV_B_ID},{workflows:[]},
+          {workflows:[{id:CREATED_FLOW_ID,revision:'rev-2'}]},{displayName:'Other'},{id:agentId}]) {
+          const review=await prepare()
+          expect((await postJson(create,{...review,...patch})).status).toBeGreaterThanOrEqual(400)
+          expect((await postJson(create,review)).status).toBeGreaterThanOrEqual(400)
+        }
+        const replaced=await prepare()
+        await prepare()
+        expect((await postJson(create,replaced)).status).toBeGreaterThanOrEqual(400)
+        const changed=await prepare()
+        changedSchema=true
+        expect((await postJson(create,changed)).status).toBeGreaterThanOrEqual(400)
+        changedSchema=false
+        const stale=await prepare()
+        harness.tamper()
+        expect((await postJson(create,stale)).status).toBeGreaterThanOrEqual(400)
+        harness.tamper(false)
+      }
+      expect(sent).toHaveLength(0)
+      const review=await prepare()
+      const result=await postJson(create,review)
+      expect(result.json).toEqual({verified:mode==='verified',...(mode==='lost'?{}:{agentId})})
+      expect(sent).toEqual([{displayName:input.displayName,publish:false,definition:expect.objectContaining({
+        assets:[{kind:'Workflow',id:CREATED_FLOW_ID}],
+      })}])
+      expect((await postJson(create,review)).status).toBeGreaterThanOrEqual(400)
+      expect((await postJson(preview,{...input,prepareDraft:true})).status).toBeGreaterThanOrEqual(400)
+      const match=await postJson(preview,{...input,agentId})
+      expect(match.json.recovery.state).toBe(mode==='verified'?'verified':'pending')
+      expect(sent).toHaveLength(1)
+    } finally {await close()}
   })
 
   it('previews a verified process from fresh workflow reads without invoking or publishing assets', async () => {

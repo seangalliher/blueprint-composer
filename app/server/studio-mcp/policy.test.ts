@@ -1,10 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { BRIDGE_TOOLS, authoringGrants, connectionGrants, probeGrants, StudioPolicy, type ToolDescriptor } from './policy.js'
+import { BRIDGE_TOOLS, reviewedProcessDraft, authoringGrants, connectionGrants, probeGrants, StudioPolicy, type ToolDescriptor } from './policy.js'
 
 const descriptor = (name: string, annotations?: Record<string, unknown>): ToolDescriptor => ({ name, inputSchema: { type: 'object' }, ...(annotations ? { annotations } : {}) })
 
 describe('studio policy', () => {
-  it('limits process access to inspection and definition reads in the connected app', () => {
+  it('limits the interactive grant to unpublished workflow references', () => {
+    const tool = 'manage_processes'
+    const policy = new StudioPolicy([...authoringGrants, reviewedProcessDraft])
+    const assets = [{kind:'Workflow', id:'11111111-1111-4111-8111-111111111111'}]
+    const definition = {schemaVersion:'1.0',goal:'Check',name:'Review',assets,
+      steps:[{id:'step-1',label:'Check',mode:'assisted',assets}]}
+    const parameters = {displayName:'Review', definition, publish:false}
+    const call = {action:'create', parameters}
+    expect(policy.decide(tool,descriptor(tool),call)).toEqual({allowed:true,sideEffect:'authoring-write'})
+    for (const change of [{publish:true},{publish:undefined},{confirmAuthenticationChange:true},
+      {confirmAgentWorkIqDefaults:true},{agentDefinition:{}},{definition:{...definition,workIqSources:[]}},
+      {definition:{...definition,assets:[{kind:'Agent',schemaName:'standalone'}]}}])
+      expect(policy.decide(tool,descriptor(tool),{action:'create',parameters:{...parameters,...change}}).allowed).toBe(false)
+    for (const action of ['publish','delete','update','link','share','unlink'])
+      expect(policy.decide(tool,descriptor(tool),{action,parameters}).allowed).toBe(false)
+    for (const grants of [authoringGrants,probeGrants])
+      expect(new StudioPolicy(grants).decide(tool,descriptor(tool),call).allowed).toBe(false)
+  })
+  it('limits process access to inspection and definition reads in generic authoring', () => {
     const tool = 'manage_processes'
     const policy = new StudioPolicy(authoringGrants)
     expect(policy.decide(tool, descriptor(tool), {action:'inspect'})).toEqual({allowed:true, sideEffect:'read'})

@@ -49,6 +49,13 @@ is listed in its snapshot but never called. Probe snapshots stay in the ignored
 `local-data/` directory and may contain service tool descriptions, skill text and
 guidance, so review them before sharing.
 
+The experimental sandbox process draft action sends the reviewed process
+name, goal, ordered steps and workflow references to Studio after explicit
+confirmation. It requests an unpublished draft. A durable local reservation
+blocks repeat creation for the same sandbox and local process. Check Studio
+manually if the result is uncertain. Other workspaces do not share the
+reservation. The action has been tested against a simulated bridge only.
+
 The Composer can create a Sandbox or Developer environment, and only after you review a
 plan and type the name of the environment to confirm it. It does that by running the
 Power Platform CLI (`pac`) that you installed and signed in yourself, as the account that

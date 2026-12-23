@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import type { Express } from 'express'
+import type { Express, RequestHandler } from 'express'
 import { z } from 'zod'
 import { targetScopeSchema } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
 import { studioWorkflowIdentity } from '../src/domain/process-catalog.js'
 import { exactStudioMatch } from '../src/domain/studio-kit.js'
+import { prepareProcess } from './studio-mcp/process-create.js'
 import { recoverGrouping } from './studio-mcp/process-recovery.js'
 import { linkedAvailability } from './studio-mcp/standalone-references.js'
 import { compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup, workflowGroupingPlan } from './studio-mcp/grouping.js'
@@ -616,11 +617,27 @@ export function registerStudioConnectionRoutes(
     )))
   })
 
-  app.post('/api/studio/mcp/process-preview', async (request, response) => {
+  let pendingProcess: ReturnType<typeof prepareProcess> | undefined
+  let reviewGeneration = 0
+  let expiry: ReturnType<typeof setTimeout> | undefined
+  function clearReview() {
+    clearTimeout(expiry)
+    pendingProcess = undefined
+    return ++reviewGeneration
+  }
+  const processRoute = (dispatch: boolean): RequestHandler => async (request, response) => {
     request.socket.setTimeout(360_000)
-    const parsed = groupRequest.safeParse(request.body)
+    const approval = dispatch ? pendingProcess : undefined
+    if (dispatch) {
+      clearReview()
+      if (!approval) groupingRefused()
+      approval.check(request.body)
+      if (createInFlight) throw new ApiError('NATIVE_BUSY')
+    }
+    const parsed = groupRequest.safeParse(approval ? approval.input : request.body)
     if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
     const input = parsed.data
+    const generation = input.prepareDraft && !dispatch ? clearReview() : reviewGeneration
     const current = () => {
       const process = store.getProcess(input.processId)
       const blueprint = process && store.getBlueprint(process.blueprintId)
@@ -639,7 +656,15 @@ export function registerStudioConnectionRoutes(
       return { process, blueprint, company, links, retained }
     }
     const initial = current()
-    const result = await withDisconnectSignal(response, async signal => {
+    const refresh = () => {
+      const fresh = current()
+      if (initial.company?.version !== fresh.company?.version ||
+          !isDeepStrictEqual(initial.links, fresh.links) || !isDeepStrictEqual(initial.retained, fresh.retained)) {
+        throw new ApiError('VERSION_CONFLICT')
+      }
+      return workflowGroupingPlan(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan))
+    }
+    const evaluate = () => withDisconnectSignal(response, async signal => {
       const session = async () => {
         const status = await connection.status(signal)
         if (!status.ready || !status.signInKey || status.environment?.id.toLowerCase() !== input.environment
@@ -647,7 +672,7 @@ export function registerStudioConnectionRoutes(
         return status.signInKey
       }
       const account = await session()
-      await observer.checkProcessGuidance(input.environment, signal)
+      const guidance = await observer.checkProcessGuidance(input.environment, signal)
       for (const [index, link] of initial.links.entries()) {
         const { plan, connectionBinding, modelSeriesMap } = initial.retained[index]
         if (account !== await session()) groupingRefused()
@@ -671,15 +696,19 @@ export function registerStudioConnectionRoutes(
         }
       }
       if (account !== await session()) groupingRefused()
-      const fresh = current()
-      if (initial.company?.version !== fresh.company?.version ||
-          !isDeepStrictEqual(initial.links, fresh.links) || !isDeepStrictEqual(initial.retained, fresh.retained)) {
-        throw new ApiError('VERSION_CONFLICT')
-      }
-      const { scope, preview } = workflowGroupingPlan(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan))
+      const { scope, preview } = refresh()
       signal.throwIfAborted()
       const recovery = recoverGrouping(store, scope, account,
         saved && input.agentId ? { ...saved, agentId: input.agentId } : undefined, input.reconcile)
+      if (input.prepareDraft) {
+        if (!guidance || recovery || connection.uncertainWrite || generation !== reviewGeneration) groupingRefused()
+        const target = { ...guidance, companyVersion: initial.company?.version }
+        if (approval) return approval.send(connection, observer, target, refresh, signal)
+        pendingProcess = prepareProcess(store, input, { scope, preview }, account, target)
+        expiry = setTimeout(clearReview, 180_000)
+        expiry.unref()
+        return { ...preview, review: pendingProcess.review }
+      }
       const result = { ...preview, ...(recovery ? { recovery } : {}) }
       if (!saved) return result
       return {
@@ -689,8 +718,15 @@ export function registerStudioConnectionRoutes(
       }
     })
     response.setHeader('Cache-Control', 'no-store')
-    response.json(result)
-  })
+    if (dispatch) createInFlight = true
+    try {
+      response.json(await evaluate())
+    } finally {
+      if (dispatch) createInFlight = false
+    }
+  }
+  app.post('/api/studio/mcp/process-preview', processRoute(false))
+  app.post('/api/studio/mcp/process-create', processRoute(true))
 
   app.post('/api/studio/mcp/publish', async (request, response) => {
     // Covers the drift read (45s), the state reads, the publish call (90s), the read-back polling and the final drift read.

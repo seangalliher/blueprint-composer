@@ -18,8 +18,10 @@ export const groupRequest = z.strictObject({
   agentId: z.uuid().toLowerCase().optional(),
   includeAssetStates: z.literal(true).optional(),
   inspectPerformance: z.literal(true).optional(),
+  prepareDraft: z.literal(true).optional(),
   reconcile: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-}).refine(input => !!input.agentId || (!input.includeAssetStates && !input.inspectPerformance && !input.reconcile))
+}).refine(input => !input.prepareDraft || !input.agentId)
+  .refine(input => !!input.agentId || (!input.includeAssetStates && !input.inspectPerformance && !input.reconcile))
 
 const savedDefinition = z.object({
   revision: z.string().min(1).max(500).regex(/\S/),

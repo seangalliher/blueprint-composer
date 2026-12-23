@@ -89,6 +89,12 @@ Company and app designs are previews. After reviewing, enter an owner role
 and confirm to save an independent local draft. You can open the file,
 review it and model offline without a Copilot account or host.
 
+The experimental **Preview a Studio process** panel can request one
+unpublished process draft in a sandbox after review. This uses workflows
+already verified for the current blueprint. It has only been tested with a
+simulated bridge. See the [draft and recovery guide](user-guide.md) before
+trying this with any connected environment.
+
 In a source build with the Studio support check, open the saved process
 under **Blueprint → Review access and deployment → Check Studio support**.
 The optional check compares the selected sandbox's workflow, standalone

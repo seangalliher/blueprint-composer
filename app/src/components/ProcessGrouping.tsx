@@ -86,6 +86,7 @@ function LinkedStates({ data }: { data: Availability }) {
 }
 
 type Preview = {
+  review?: { id: string; sandbox: string; environment: string }
   availability?: Availability
   performance?: PerformanceSnapshot
   recovery?: { state: 'pending' | 'verified'; sameScope: boolean; challenge?: string; currentMatch?: boolean }
@@ -124,6 +125,9 @@ export function ProcessGrouping({
   const [checkAssets, setCheckAssets] = useState(false)
   const compare = agentId.trim() !== ''
   const invalidId = compare && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(agentId.trim())
+  const [approved, setApproved] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [created, setCreated] = useState<{verified: boolean; agentId?: string}>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [preview, setPreview] = useState<Preview>()
@@ -143,10 +147,12 @@ export function ProcessGrouping({
   const environment = picked[0]?.identity.environmentId
   const eligible = choices.some((c) => !c.reason)
   function reset() {
+    setApproved(false)
+    setCreated(undefined)
     setError('')
     setPreview(undefined)
   }
-  async function check(reconcile?: string) {
+  async function check(reconcile?: string, prepareDraft = false) {
     if (!environment || busy || invalidId) return
     reset()
     const controller = new AbortController()
@@ -164,6 +170,7 @@ export function ProcessGrouping({
           companyId,
           environment,
           displayName: name.trim(),
+          ...(prepareDraft ? { prepareDraft: true } : {}),
           ...(reconcile ? { reconcile } : {}),
           ...(compare && inspect ? { inspectPerformance: true } : {}),
           ...(compare && checkAssets ? { includeAssetStates: true } : {}),
@@ -185,6 +192,38 @@ export function ProcessGrouping({
         active.current = null
         setBusy(false)
       }
+    }
+  }
+  async function createDraft() {
+    if (active.current || busy || !approved || !preview?.review || compare) return
+    const controller = new AbortController()
+    active.current = controller
+    setBusy(true)
+    setCreating(true)
+    reset()
+    try {
+      const response = await fetch('/api/studio/mcp/process-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(360_000)]),
+        body: JSON.stringify({
+          id: preview.review.id, confirmed: true, environment: preview.review.environment,
+          displayName: preview.draft.displayName,
+          workflows: preview.links.map(({id, revision}) => ({id, revision})),
+        }),
+      })
+      if (!response.ok) throw Error()
+      const result = await response.json()
+      if (!controller.signal.aborted) {
+        if (result.agentId) setAgentId(result.agentId)
+        setCreated(result)
+      }
+    } catch {
+      if (!controller.signal.aborted) setError('Creation could not be confirmed. Check Studio for an existing draft before starting another review.')
+    } finally {
+      active.current = null
+      setCreating(false)
+      setBusy(false)
     }
   }
   async function downloadSetup(builtAt: string) {
@@ -230,8 +269,8 @@ export function ProcessGrouping({
         <Network aria-hidden="true" /> Preview a Studio process
       </summary>
       <p>
-        See how workflows contribute to one business goal. Composer reads the selected sandbox. Nothing is
-        created, run or published.
+        See how workflows contribute to one business goal. Preview and comparison are read-only.
+        Creating a sandbox draft requires a separate confirmation.
       </p>
       <strong>
         {companyName} · {process.name}
@@ -313,7 +352,11 @@ export function ProcessGrouping({
           {compare ? 'Compare with Studio' : 'Check workflow coverage'}
         </button>
       )}
-      {busy && <p role="status">{preview ? 'Preparing local kit…' : 'Checking the process guide and workflow definitions…'}</p>}
+      {created && <p role="status">
+        {created.verified ? 'Studio returned a matching process definition.' : 'Creation is unconfirmed. Check Studio before continuing. Do not retry.'}
+        {created.agentId && <> Process ID · {created.agentId}</>}
+      </p>}
+      {busy && <p role="status">{creating ? 'Saving the draft and checking Studio…' : preview ? 'Preparing local kit…' : 'Checking the process guide and workflow definitions…'}</p>}
       {error && <p role="alert">{error}</p>}
       {preview && (
         <section aria-label="Workflow coverage">
@@ -380,6 +423,28 @@ export function ProcessGrouping({
               </li>
             ))}
           </ol>
+          {!compare && !preview.recovery && !preview.review && (
+            <button type="button" className="pf-primary" disabled={busy} onClick={() => void check(undefined, true)}>
+              Review draft creation
+            </button>
+          )}
+          {preview.review && (
+            <fieldset disabled={busy}>
+              <legend>Create one Studio process draft</legend>
+              <p>{preview.review.sandbox} · {preview.review.environment}</p>
+              <p>{companyName} · {process.name} · Process revision {process.version} · Blueprint revision {blueprintVersion}</p>
+              <p>Studio name · {preview.draft.displayName}</p>
+              <p>Goal · {preview.draft.definition.goal}</p>
+              <ul>{preview.links.map(link =>
+                <li key={link.id}>{link.name} · {link.id} · Revision {link.revision}</li>)}</ul>
+              <p>Studio will receive the goal, steps and workflow references. Check for existing drafts and sensitive text first. This review expires in three minutes.</p>
+              <label>
+                <input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} />
+                <span>I approve creating this draft in the named sandbox. No publication, sharing or execution.</span>
+              </label>
+              <button type="button" className="pf-primary" disabled={!approved} onClick={() => void createDraft()}>Create sandbox draft</button>
+            </fieldset>
+          )}
         </section>
       )}
     </details>

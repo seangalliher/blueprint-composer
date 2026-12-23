@@ -1,3 +1,27 @@
+import { z } from 'zod'
+
+const reference = z.strictObject({ kind: z.literal('Workflow'), id: z.uuid() })
+const draftCall = z.strictObject({
+  action: z.literal('create'),
+  responseMode: z.literal('inline').optional(),
+  parameters: z.strictObject({
+    publish: z.literal(false),
+    displayName: z.string().min(1).max(30),
+    definition: z.strictObject({
+      schemaVersion: z.literal('1.0'),
+      name: z.string().min(1).max(100),
+      goal: z.string().min(1).max(2000),
+      assets: z.array(reference).min(1).max(10),
+      steps: z.array(z.strictObject({
+        id: z.string().regex(/^step-[1-9][0-9]?$/),
+        label: z.string().min(1).max(120),
+        mode: z.enum(['manual', 'assisted', 'automated']),
+        assets: z.array(reference).min(1).max(10).optional(),
+      })).min(1).max(30),
+    }),
+  }),
+})
+
 /**
  * What a call can do. `session` calls occupy or change the bridge's connection state (sign-in, environment
  * selection, discovery) and are serialized with each other, because the bridge rejects overlapping ones.
@@ -78,6 +102,10 @@ export const probeGrants: readonly Grant[] = [
  * Includes only read-only discovery/validation/readback plus non-destructive unpublished draft `create`.
  * Destructive actions (`delete`, `publish`, `set_enabled`, `test`, `update`) and connection setup stay denied.
  */
+export const reviewedProcessDraft: Grant = {
+  tool: 'manage_processes', actions: ['create'], sideEffect: 'authoring-write',
+}
+
 export const authoringGrants: readonly Grant[] = [
   ...connectionGrants,
   { skills: 'read' },
@@ -128,6 +156,11 @@ export class StudioPolicy {
   }
 
   decide(name: string, descriptor: ToolDescriptor | undefined, args: Readonly<Record<string, unknown>>): Decision {
+    if (name === 'manage_processes' && args.action === 'create') {
+      if (!draftCall.safeParse(args).success) {
+        return { allowed: false, reason: 'Only an explicitly unpublished process draft is permitted.' }
+      }
+    }
     if (name === 'manage_workflows' && args.action === 'set_enabled'
       && (args.parameters as { enabled?: unknown } | undefined)?.enabled !== false) {
       return { allowed: false, reason: 'Only deactivation is permitted.' }

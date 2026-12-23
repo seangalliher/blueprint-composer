@@ -575,8 +575,25 @@ process in Studio. Enter its ID and compare the same company, design,
 name and workflows. Review the ID and choose **Recheck and record match**
 only if this is the process to keep. Composer reads Studio again before
 recording the match locally. A mismatch leaves the original attempt
-unresolved. No retry is sent. The current preview can check existing
-processes. It cannot create them in Studio.
+unresolved. No retry is sent. The check only records a matching process. It cannot establish who created it.
+
+**Create a sandbox draft** is experimental and has only been exercised with
+a simulated service. Leave the saved process ID empty and check workflow
+coverage. Verify that no equivalent process already exists in Studio.
+Choose **Review draft creation** to recheck the workflow revisions and
+the creation contract. Review the sandbox, company, process, goal, steps,
+workflow IDs and revisions. These steps and their labels will be sent to
+Studio. Remove confidential information before proceeding. Only approve
+the named draft if you have permission. Select **Create sandbox draft**
+within three minutes. This requests one unpublished process and references
+the selected workflows. It does not run, share or publish them.
+
+Copy the process ID when available. Composer reads the saved definition
+back. A definition match does not prove publication state. Check Studio
+if the result is uncertain. Never repeat an uncertain request. The local
+reservation prevents duplicate attempts for that workspace, sandbox and
+process. Other workspaces may still create duplicates. Standalone agent
+creation and linking existing process agents are outside this preview.
 
 After an exact match, select **Download process kit with Studio setup**.
 The ZIP includes a historical comparison date and reference count in

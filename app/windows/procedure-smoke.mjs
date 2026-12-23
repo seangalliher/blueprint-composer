@@ -93,10 +93,26 @@ try {
     await route.fulfill({response,json})
   })
   let checks = 0
+  let drafts = 0
+  const reviewId='77777777-7777-4777-8777-777777777777'
+  await page.route('**/api/studio/mcp/process-create',async route=>{
+    const input=route.request().postDataJSON()
+    expect(input).toEqual({id:reviewId,confirmed:true,environment,displayName:'Invoice draft',workflows:[{id,revision:'rev1'}]})
+    drafts++
+    await route.fulfill({json:{verified:true,agentId:other}})
+  })
   await page.route('**/api/studio/mcp/process-preview', async route=>{
     const input = route.request().postDataJSON()
     expect(input.workflowIds).toEqual([id])
     expect(input.environment).toBe(environment)
+    if (input.prepareDraft) {
+      expect(input.agentId).toBeUndefined()
+      return route.fulfill({json:{review:{id:reviewId,environment,sandbox:'Practice sandbox'},
+        links:[{id,name:'Invoice brief',revision:'rev1'}],
+        draft:{displayName:input.displayName,definition:{goal:'Review invoices',steps:[
+          {id:'step-1',label:'Prepare brief',mode:'assisted',assets:[{id}]},
+        ]}}}})
+    }
     if (input.reconcile) {
       expect(input.reconcile).toBe('b'.repeat(64))
       expect(checks).toBe(2)
@@ -138,6 +154,24 @@ try {
   await expect(kit).toHaveCount(0)
   await checkAccess(page,'Workflow coverage')
   const processId = grouping.getByLabel(/Saved process agent ID/)
+  await button('Review draft creation').click()
+  await expect(button('Create sandbox draft')).toBeDisabled()
+  await grouping.getByLabel(/I approve creating/).check()
+  await grouping.getByLabel('Studio name').fill('Invoice draft')
+  await expect(button('Create sandbox draft')).toHaveCount(0)
+  checks=0
+  await button('Check workflow coverage').click()
+  await button('Review draft creation').click()
+  await expect(grouping.getByText('Practice sandbox · '+environment)).toBeVisible()
+  await expect(button('Create sandbox draft')).toBeDisabled()
+  await checkAccess(page,'Sandbox process review')
+  expect(drafts).toBe(0)
+  await grouping.getByLabel(/I approve creating/).check()
+  await button('Create sandbox draft').click()
+  await expect(grouping.getByText(/Studio returned a matching process definition/)).toBeVisible()
+  await expect(processId).toHaveValue(other)
+  expect(drafts).toBe(1)
+  console.log('Simulated process approval, invalidation and returned ID passed')
   await processId.fill('invalid')
   await expect(button('Compare with Studio')).toBeDisabled()
   await expect(grouping.getByText('No verified automation')).toHaveCount(0)

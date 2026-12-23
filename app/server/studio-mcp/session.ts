@@ -215,6 +215,8 @@ export class StudioMcpSession {
   async call(name: string, args: Record<string, unknown> = {}, options: CallOptions = {}): Promise<ToolOutcome> {
     if (this.closed) throw new DetailedApiError('STUDIO_MCP_UNAVAILABLE', 'The bridge session is closed.')
     const sideEffect = this.authorize(name, args)
+    if (name === 'manage_processes' && args.action === 'create' && (!options.beforeSend || sideEffect !== 'authoring-write'))
+      throw new DetailedApiError('STUDIO_CALL_REFUSED', 'A confirmed process reservation is required.')
     if (sideEffect === 'read') {
       if (options.prepare || options.beforeSend) throw new Error('prepare and beforeSend apply only to a call that waits for its turn.')
       return this.execute(name, args, sideEffect, options)

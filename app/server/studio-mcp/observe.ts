@@ -751,6 +751,11 @@ export class StudioMcpObserver {
       const create = Array.isArray(actions) && actions.length === 1 ? asRecord(actions[0]) : undefined
       const props = asRecord(asRecord(create?.inputSchema)?.properties)
       if (create?.action !== 'create' || !props?.definition || asRecord(props?.publish)?.type !== 'boolean') throw refuse()
+      const baseline = await this.loadContractBaseline()
+      if (!baseline || create.readOnly !== false || create.destructive !== false ||
+          asRecord(props.displayName)?.type !== 'string' ||
+          await examineCreation('manage_processes', tools, baseline, async () => ({ actions })) !== 'matched') return
+      return { name: environment.name, mode: inlineResponseMode(tools, 'manage_processes') }
     }, signal)
   }
 

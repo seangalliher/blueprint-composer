@@ -6,7 +6,7 @@ status: Proposed
 # AD-0033 · Process agent references
 
 - Human decision owner: Project maintainer
-- Delivery status: Read-only workflow preview for #10
+- Delivery status: Sandbox draft adapter under validation for #10
 
 - Dependencies: AD-0014, exact environment and asset identity, read-only service discovery
 
@@ -28,7 +28,7 @@ changes, Work IQ, execution and sharing. Do not infer a write grant from a
 successful read. Read the process-operations guide and action schemas in the
 selected environment before preparing a definition.
 
-This slice provides no write grant or service adapter. The future adapter
+The preview provides no write authority. The separate adapter
 must persist intent before sending a request, consume authorization once and
 reconcile unknown outcomes by readback before retrying. Verify the saved
 asset list against the preview. Keep operational inspection separate from
@@ -40,7 +40,7 @@ Pin the local company identifier alongside the process and blueprint revisions.
 Keep the company identifier and sign-in key out of the Studio payload. The
 in-memory review expires after three minutes. Consume it on the first attempt,
 including a refusal or a mismatch. A successful local confirmation returns
-only an unpublished draft. A service adapter still needs fresh server evidence,
+only an unpublished draft. The service adapter requires fresh server evidence,
 a separate policy grant and durable reconciliation.
 
 ## Connected preview
@@ -55,8 +55,8 @@ fields to match. A pending publication blocks the preview.
 The ordered view shows coverage by inline agents and configured decision
 rules. Uncovered steps may still have automation outside the retained
 plans. This view does not certify execution or replace the branching
-blueprint. Standalone agent references and service creation remain pending.
-Changing the selection or name discards the result. Future writes must
+blueprint. Standalone creation remains pending.
+Changing the selection or name discards the result. Draft writes must
 repeat verification and obtain a separate confirmation.
 
 ## Independent process inspection
@@ -148,7 +148,26 @@ receipt binds the supplied process ID and returned revision. It proves
 the selected equivalent exists, without attributing its creation to a
 specific request. A different or missing record leaves the slot blocked.
 A confirmed match also blocks duplicate creation. This version provides
-no reset or automatic retry. No cloud creation adapter or grant is enabled.
+no reset or automatic retry. The reservation must succeed synchronously before sending a creation request.
+
+## Unpublished draft dispatch
+
+Only the interactive application can request one workflow-backed draft.
+Keep probe, generic authoring and evaluation grants unchanged. Require a
+separate explicit review request and one confirmation naming the sandbox,
+process and all workflow IDs and revisions. Bind the rendered definition,
+company, process, account and workflow scope to a server-held review. A
+new review replaces the prior one. Consume it before any repeat checks.
+Recheck the guidance, creation schema, account, workflow revisions and
+workspace. Use the policy and synchronous before-send reservation. Refuse
+additional fields, publication, account setup, invocation and linking
+after creation. Standalone agents still need independent identity checks.
+
+Use the returned ID for fresh readback. Record an exact definition match
+without implying publication state or successful execution. Keep an
+unconfirmed result blocked even after an error. A returned ID is a lead
+for reconciliation, never evidence on its own. No actual sandbox write
+is authorized by this decision. A live test needs separate approval.
 
 ## Validation
 
