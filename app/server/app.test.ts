@@ -196,6 +196,29 @@ describe('local Express API', () => {
       expect(generator.generate).not.toHaveBeenCalled()
     })
 
+    it('checks exact passages and binds local skill approval to one content revision',async()=>{
+      const {send}=await startTestBackend()
+      const {proposeSkill}=await import('../src/domain/skill-record.js')
+      const b=getSeedBlueprints().find(x=>x.id==='invoice-exception-triage')!
+      const p=initialProcessCatalog([b])[0]
+      const scope={process:p.id,processVersion:p.version,blueprint:b.id,blueprintVersion:b.version,previous:0}
+      const form={...proposeSkill(b,p.ownerRole),objects:'Receipt',instructions:'Compare ordered and received units.',example:'Missing receipt requires review.'}
+      const post=(body:object)=>send('/api/business-skills','POST',{...scope,...body})
+      expect((await post({kind:'draft',form:{...form,quote:'This is invented.'}})).status).toBe(422)
+      const first=await post({kind:'draft',form})
+      expect(first.status).toBe(200)
+      const {hash}=first.data as {hash:string}
+      const download={kind:'export',format:'ERP Markdown',hash,previous:1}
+      expect((await post(download)).status).toBe(409)
+      const review={kind:'approve',previous:1,reviewer:'Test reviewer',tested:true,hash}
+      expect((await post({...review,hash:'wrong'})).status).toBe(409)
+      expect((await post(review)).status).toBe(200)
+      expect((await post(download)).status).toBe(200)
+      expect((await post({kind:'draft',previous:1,form:{...form,title:'Changed'}})).data).toMatchObject({revision:2,reviewer:null})
+      expect((await post(download)).status).toBe(409)
+      expect((await send('/api/business-skills/'+p.id)).data).toHaveLength(2)
+    })
+
     it('requires current owner review and preserves the invoice source on promotion and restoration', async () => {
       const { send }=await startTestBackend()
       const p=initialProcessCatalog(getSeedBlueprints()).find(item=>item.blueprintId==='invoice-exception-triage')!

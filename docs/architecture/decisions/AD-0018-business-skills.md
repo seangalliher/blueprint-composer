@@ -10,7 +10,7 @@ ms.date: 2026-12-18
 - Status: Proposed (awaiting accountable human acceptance)
 - Priority: P1
 - Human decision owner: Sean Galliher (@seangalliher)
-- Delivery status: In progress. Issue [#7](https://github.com/seangalliher/blueprint-composer/issues/7). Built so far: a draft skill derived from one blueprint, written in the Agent Skills format and checked against that format's limits, downloaded inside a process kit (AD-0019) and on its own as a `.skill` file. Not built: the skill record, its revisions and review, authoring in the app, the ERP, Dataverse and plugin exporters.
+- Delivery status: Local authoring, review and four file exports implemented for [#7](https://github.com/seangalliher/blueprint-composer/issues/7). Plugin packaging is tracked under #8.
 - Dependencies: AD-0002 versioned process knowledge; AD-0003 human authority and review; AD-0008 interoperable process packs
 
 ## Context
@@ -101,3 +101,25 @@ its ideas are used.
 * A skill authored from a sample document keeps evidence links that resolve verbatim, and an
   edit invalidates its review.
 * No test uploads to a real service.
+
+## Local authoring implementation
+
+Store the source blueprint and process revisions, selected verbatim passage,
+named owner, instructions, inputs, outputs, objects, constraints, example,
+agent reference and content digest in a local SQLite journal. Every edit
+appends a new draft. Review pins one digest, records local reviewer
+attestation and never changes earlier content. A stale revision must be
+reviewed again. Export preparation records target and time, with no claim
+that a download was saved or a service accepted the file.
+
+- [Cowork](https://learn.microsoft.com/en-us/microsoft-365/copilot/cowork/cowork-customize)
+  consumes a single Markdown file or an archive with SKILL.md at its root.
+  The named folder remains inside a full process kit only.
+- [ERP](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/copilot/mcp/erp-business-skills)
+  receives Markdown instructions. Enter the name, description and access
+  settings in the application.
+- [Dataverse](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/data-platform-business-skills)
+  receives a single-skill ZIP. Set sharing and activation with the maker.
+- All outputs omit source quotations, reviewer identity, local review
+  history and runtime permissions. The original blueprint-derived draft
+  remains a separate unapproved preview. No exporter uploads or executes.

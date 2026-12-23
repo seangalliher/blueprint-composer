@@ -230,3 +230,7 @@
 .pf .catalog-starts .pf-link {min-height:30px;padding:0}
 .catalog-flow {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
 .catalog-flow>div {display:grid;align-content:start;gap:6px;padding:12px;background:var(--pbc-surface);border-radius:10px}
+.skill-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.skill-fields label:has(textarea){grid-column:1/-1}
+.skill-editor textarea{width:100%}
+.skill-editor summary{overflow-wrap:anywhere}

@@ -17,6 +17,7 @@ import { Attribution, BlueprintLibrary } from './BlueprintLibrary'
 import { executionPlan, type Cadence } from '../domain/execution-plan'
 import { BusinessCatalog } from './BusinessCatalog'
 import {InvoiceTask} from './InvoiceTask'
+import { SkillEditor } from './SkillEditor'
 import { CookbookTask } from './CookbookTask'
 import { Companies } from './Companies'
 import type { Directory } from '../domain/companies'
@@ -391,7 +392,7 @@ export function Portfolio() {
               {data.origins?.[blueprint.id] && <Attribution origin={data.origins[blueprint.id]}/>}
               {data.origins?.[blueprint.id]?.collection && <CollectionPanel key={blueprint.id} reviewer={directory.adoptions.find(a=>a.processId===process.id)?.reviewer} metric={process.outcome.metric} collection={data.origins[blueprint.id].collection!}/>}
               <ExecutionPlan blueprint={blueprint} owner={process.ownerRole} cadence={cadence} change={change}/></>}
-            {tab === 'Agents' && <><InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/><h2>Agent responsibilities</h2>{agents(process).map(n => roleRow({ p:process,n }))}{!agents(process).length && <p>No agent steps in this blueprint.</p>}</>}
+            {tab === 'Agents' && <>{!sample&&<SkillEditor key={'skill-'+sessionKey} p={process} b={blueprint}/>} <InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/><h2>Agent responsibilities</h2>{agents(process).map(n => roleRow({ p:process,n }))}{!agents(process).length && <p>No agent steps in this blueprint.</p>}</>}
             {tab==='Workflows' && selectedStep && <div className="map-step">
               <div><small>Selected step · {selectedStep.lane}</small><strong>{selectedStep.label}</strong>
               <p>Suggested method · {method??'Unknown'}. Workflow links cover the process. Step execution is unverified.</p></div>

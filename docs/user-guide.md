@@ -302,7 +302,7 @@ a plugin package, a Cookbook recipe export and a stale-kit check are not built y
 ### The business skill on its own
 
 **Download business skill (`.skill`)** gives the draft skill of the saved revision without
-the rest of the kit: a ZIP with one folder, named as the skill, that holds `SKILL.md`. It
+the rest of the kit. The ZIP contains `SKILL.md` at the archive root. It
 is the same `SKILL.md` that the kit holds, written by the same code and checked against
 the same limits, so a skill that Copilot Cowork would refuse (more than 1 MB) is refused
 here and is not cut. Upload it in Copilot Cowork as a skill, after a person has read it.
@@ -310,9 +310,24 @@ Like the kit, it is built in your browser from a copy of the blueprint made when
 the button, writes a file and nothing else, and gives the same bytes for the same
 blueprint on any day. What the file does not carry is said when it is downloaded: the
 prompts, the evidence excerpts and the modeled cost and value stay in the process kit;
-the skill is a draft that has not been reviewed as a skill, whether or not its blueprint
-was, and the Composer does not yet record who reviews a skill; and who may use it is set
-in the service that it is uploaded to.
+this shortcut always generates a fresh draft. To export a reviewed version, use the skill editor.
+
+### Review a business skill
+
+Open a process with a saved blueprint and select **Agents**. Choose the source,
+highlight the relevant passage and use the draft action. Check the procedure
+against that passage. Fill in the business objects, owner and a worked example.
+Select an agent if you want a reference to include in its instructions.
+
+Save the draft, try the example yourself and record who reviewed it. This records
+a local attestation. Composer cannot authenticate the reviewer or run the example
+in the destination. Changes require a new review. Previous versions stay in the
+local history for this process.
+
+Download SKILL.md, a Cowork .skill archive, ERP Markdown or a Dataverse ZIP.
+For ERP enter the name and description separately. Review permissions and activate
+in the target yourself. Source quotes, review records and agent bindings stay local.
+The export count records files prepared, not successful uploads or executions.
 
 ## Outcome Scorecards
 

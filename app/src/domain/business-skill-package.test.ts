@@ -11,15 +11,15 @@ const blueprints = getSeedBlueprints()
 afterEach(() => vi.useRealTimers())
 
 describe('business skill package (.skill)', () => {
-  it('holds the skill that the process kit holds, alone in a folder that is named as the skill, for every template', async () => {
+  it('holds the skill that the process kit holds, at the Cowork archive root, for every template', async () => {
     for (const blueprint of blueprints) {
       const made = await packageAgentSkill(blueprint)
       const kit = await buildProcessKit(blueprint, { builtAt: '2026-12-18T12:00:00.000Z' })
       expect(made.skillName, blueprint.id).toBe(kit.skillName)
       expect(made.fileName, blueprint.id).toBe(`${kit.skillName}.skill`)
       const archive = await JSZip.loadAsync(made.bytes)
-      expect(Object.keys(archive.files), blueprint.id).toEqual([`${kit.skillName}/SKILL.md`])
-      const text = await archive.file(`${kit.skillName}/SKILL.md`)!.async('string')
+      expect(Object.keys(archive.files), blueprint.id).toEqual(['SKILL.md'])
+      const text = await archive.file('SKILL.md')!.async('string')
       expect(text, blueprint.id).toBe(kit.files.find(file => file.path === `skills/${kit.skillName}/SKILL.md`)!.content)
       expect(validateAgentSkill(text).valid, blueprint.id).toBe(true)
     }
@@ -42,7 +42,7 @@ describe('business skill package (.skill)', () => {
     blueprint.nodes[0].label = 'A label that was changed after the call'
     blueprint.name = 'A name that was changed after the call'
     const made = await pending
-    const text = await (await JSZip.loadAsync(made.bytes)).file(`${made.skillName}/SKILL.md`)!.async('string')
+    const text = await (await JSZip.loadAsync(made.bytes)).file('SKILL.md')!.async('string')
     expect(text).not.toContain('was changed after the call')
     expect(text).toContain(blueprints[1].nodes[0].label)
   })

@@ -419,8 +419,8 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('downloads a self-contained H
     const skillName = skillPath!.split('/')[1]
     expect(skillDownload.suggestedFilename()).toBe(`${skillName}.skill`)
     const skillArchive = await JSZip.loadAsync(await readFile(await skillDownload.path() ?? ''))
-    expect(Object.keys(skillArchive.files)).toEqual([`${skillName}/SKILL.md`])
-    expect(await skillArchive.file(`${skillName}/SKILL.md`)!.async('string')).toBe(skillText)
+    expect(Object.keys(skillArchive.files)).toEqual(['SKILL.md'])
+    expect(await skillArchive.file('SKILL.md')!.async('string')).toBe(skillText)
     await uiExpect(page.getByRole('status').filter({ hasText: 'Business skill (.skill) downloaded' })).toBeVisible()
     // A kit records the revision it was built from, so it cannot be built from edits that are not saved.
     await page.getByLabel('Step label', { exact: true }).fill('A step that is not saved yet')

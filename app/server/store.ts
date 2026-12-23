@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
+import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
@@ -165,6 +166,7 @@ export class BlueprintStore {
           id TEXT PRIMARY KEY,
           model TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_profiles (id TEXT PRIMARY KEY, record TEXT NOT NULL);
@@ -1371,6 +1373,38 @@ export class BlueprintStore {
       this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
       this.appendRevision('process_revisions', saved, 'native-link', original.version, `Verified draft ${workflowId} again after it moved (rev ${input.previousRevision} to ${input.serviceRevision})`)
       return saved
+    })
+  }
+
+  skills(process:string) {
+    return this.database.prepare('SELECT record FROM business_skill_history WHERE process=? ORDER BY revision DESC').all(process).map(row=>JSON.parse(String(row.record)) as SkillRecord)
+  }
+  changeSkill(value:unknown) {
+    const input=skillAction.parse(value)
+    return this.transaction(()=>{
+      const p=this.getProcess(input.process),b=this.getBlueprint(input.blueprint)
+      const current=this.skills(input.process)[0]
+      if(!p||!b||p.blueprintId!==b.id||p.version!==input.processVersion||b.version!==input.blueprintVersion||
+        (current?.revision??0)!==input.previous)throw new ApiError('VERSION_CONFLICT')
+      if(input.kind==='draft'){
+        const revision=input.previous+1
+        const data={process:p.id,processVersion:p.version,blueprint:b.id,blueprintVersion:b.version,form:input.form,version:'1.0.'+(revision-1),revision}
+        try{checkSource(b,input.form);renderSkill(input.form,data.version)}catch{throw new ApiError('INVALID_BLUEPRINT')}
+        const record:SkillRecord={...data,hash:createHash('sha256').update(JSON.stringify(data)).digest('hex'),reviewer:null,tested:false,exports:[]}
+        this.database.prepare('INSERT INTO business_skill_history VALUES (?,?,?)').run(p.id,revision,JSON.stringify(record))
+        return record
+      }
+      if(!current||current.hash!==input.hash||current.blueprint!==b.id||current.blueprintVersion!==b.version||current.processVersion!==p.version)throw new ApiError('VERSION_CONFLICT')
+      if(input.kind==='approve'){
+        if(current.reviewer)throw new ApiError('VERSION_CONFLICT')
+        current.reviewer=input.reviewer
+        current.tested=true
+      }else{
+        if(!current.reviewer||!current.tested)throw new ApiError('VERSION_CONFLICT')
+        current.exports.push({format:input.format,at:new Date().toISOString()})
+      }
+      this.database.prepare('UPDATE business_skill_history SET record=? WHERE process=? AND revision=?').run(JSON.stringify(current),p.id,current.revision)
+      return current
     })
   }
 

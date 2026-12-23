@@ -10,7 +10,7 @@ const ARCHIVE_DATE = new Date('2000-01-01T00:00:00.000Z')
 /** What a `.skill` file does not carry, in words for the person who downloads it. */
 const LEFT_OUT: readonly string[] = [
   'Only the skill is in this file. The prompts, the evidence excerpts and the modeled cost and value are in the process kit.',
-  'The skill is a draft that has not been reviewed as a skill, whether or not its blueprint was, and the file says so in its front matter. The Composer does not yet record who reviews a skill.',
+  'The skill is a draft that has not been reviewed as a skill, whether or not its blueprint was, and the file says so in its front matter. Use the Agents tab to author and review a separate version.',
   'Who may use the skill is set in the service that it is uploaded to, and not in this file.',
 ]
 
@@ -18,7 +18,7 @@ export interface AgentSkillPackage {
   /** The name of the file, which is the name of the skill and `.skill`. */
   readonly fileName: string
   readonly skillName: string
-  /** A ZIP archive with one folder, named as the skill, that holds `SKILL.md`. */
+  /** A Cowork archive with SKILL.md at the root. */
   readonly bytes: Uint8Array
   readonly leftOut: readonly string[]
 }
@@ -37,7 +37,7 @@ export async function packageAgentSkill(source: Blueprint): Promise<AgentSkillPa
   const archive = new JSZip()
   // The file is encoded as a whole before it is given to JSZip, which would otherwise encode a string in chunks and could split a
   // character outside the Basic Multilingual Plane.
-  archive.file(`${skill.name}/SKILL.md`, encoder.encode(text), { date: ARCHIVE_DATE, createFolders: false })
+  archive.file('SKILL.md', encoder.encode(text), { date: ARCHIVE_DATE, createFolders: false })
   const bytes = await archive.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 9 }, platform: 'UNIX' })
   return { fileName: `${skill.name}.skill`, skillName: skill.name, bytes, leftOut: LEFT_OUT }
 }
