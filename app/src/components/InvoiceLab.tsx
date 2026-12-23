@@ -10,6 +10,8 @@ import { Modal } from '../ui/Controls'
 import { LayerContext } from './MapLayers'
 import { LaneBoard } from './LaneBoard'
 import './InvoiceLab.css'
+import { ImprovementJournal } from './ImprovementJournal'
+import type { Feedback } from '../domain/improvements'
 import { InvoiceEconomics } from './InvoiceEconomics'
 
 type Props = {
@@ -36,6 +38,16 @@ export function InvoiceLab(props: Props) {
   )
 }
 function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { close: () => void }) {
+  const [feedback, attach] = useState<Feedback>()
+  function stage(f?: Feedback) {
+    attach(f)
+    review(false)
+    sign('')
+    if (f) {
+      choose('Prevention')
+      reset()
+    }
+  }
   const [costing, costView] = useState(false)
   const [mode, choose] = useState<Mode>('Prevention')
   const [scenario, scenarioTo] = useState<Scenario>('Short receipt')
@@ -112,6 +124,7 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
           version: b.version,
           owner,
           reviewed,
+          feedback,
           choice: restore ? 'Restore' : 'Prevention',
         }),
       })
@@ -172,6 +185,7 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
           </div>
           {costing ? (
             <InvoiceEconomics
+              stage={company !== 'shared' && !shared && !sample && !restore ? stage : undefined}
               company={company}
               p={p}
               key={base.id}
@@ -323,6 +337,28 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
             ))}
             <p>{losses.length ? losses.join(' · ') : 'Approval and existing control steps retained.'}</p>
           </details>
+          {!sample && company !== 'shared' && (
+            <ImprovementJournal p={p} b={b} base={base} company={company} c={c} stage={stage} />
+          )}
+          {feedback && (
+            <div className="lab-head" role="status">
+              <strong>
+                {feedback.kind} ·{' '}
+                {feedback.kind === 'Optimize'
+                  ? feedback.trace.source +
+                    ' · ' +
+                    feedback.trace.records.length +
+                    ' cases · ' +
+                    feedback.rates.effective +
+                    (feedback.share ? ' · Share pattern' : ' · Private')
+                  : 'Receipt check ' + feedback.reference.slice(0, 8)}
+              </strong>
+              <span>Review the pinned change in Prevention before saving.</span>
+              <button className="button button-secondary" onClick={() => stage()}>
+                Detach
+              </button>
+            </div>
+          )}
           {canReview ? (
             <div className="lab-review">
               <label>

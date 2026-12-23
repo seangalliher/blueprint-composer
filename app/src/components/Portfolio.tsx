@@ -77,7 +77,7 @@ export function Portfolio() {
   const [explain, feedback] = useState('')
   const [prior, setPrior] = useState(true)
   const [received, setReceived] = useState('8')
-  const [previewId, preview] = useState('')
+  const [previewId, preview] = useState<string>(()=>sample?'':history.state?.companyDrawing??'')
   const [focuses,focus]=useState<Record<string,Focus>>({})
   const [mapView,rememberMap]=useState<View>()
   const [paused,pause]=useState<{view:View;result:typeof result;received:string;prior:boolean}>()
@@ -273,6 +273,11 @@ export function Portfolio() {
   const mapHome=page==='Portfolio' && mode==='Map' && !id && !!current && ready && !sample
   const subject = mapHome ? current : tab==='Blueprint' ? process : undefined
   const sheet = mapHome ? design : blueprint
+  const companyDrawing = !sample && view.drawing && subject && companyOf(subject)!=='shared' ? subject.id : undefined
+  useEffect(()=>{
+    if(!ready||sample)return
+    history.replaceState({...history.state,companyDrawing},'',location.href)
+  },[ready,sample,companyDrawing,view])
   if (view.drawing && subject && sheet?.nodes.length && !sample && !create && !draft && !error &&
       !recovery?.pending && !localStorage.getItem('composer.activeCheck')) {
     return <main className="pf drawing-room">

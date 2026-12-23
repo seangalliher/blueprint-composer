@@ -110,3 +110,14 @@ capacity separately from realizable cash. Keep dated assumptions and results
 together, scoped to company, process and source revision. A scenario may use a
 future rate without changing a pinned estimate. Treat evidence as read-only,
 retain its provenance and never promote simulated results to observed usage.
+
+### Local improvement journal (#22)
+
+Tie review evidence to immutable revision IDs in the same SQLite transaction
+as a prevention draft. Keep de-identified event history only on explicit
+consent. A separate opt-in permits another company in this workspace to
+adopt the reviewed pattern. Only an opaque reference, source evidence class
+and fixed pattern identifier cross that boundary. Rebuild from the recipient
+blueprint and require its owner to review the change. Append follow-up samples
+against the new revision without modifying original observations. A local
+attestation cannot independently verify a result.

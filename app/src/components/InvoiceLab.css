@@ -138,3 +138,7 @@
  font-size:12px;
 }
 .invoice-lab .lab-input + .lab-input {margin-top:12px}
+.journal article { margin-top: 12px; padding: 12px; border:1px solid var(--pbc-border-strong); border-radius:10px; overflow-wrap:anywhere }
+.journal-results {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+.journal textarea {display:block; width:100%; min-height:96px}
+.journal button {margin:6px}

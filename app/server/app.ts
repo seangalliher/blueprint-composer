@@ -489,6 +489,8 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     response.json(data)
   })
 
+  app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
+  app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
   app.post('/api/invoice-design', (req,res)=>res.json(store.reviewInvoiceDesign(req.body)))
   app.get('/api/strategy', (_,res)=>res.json(store.listStrategies()))
   app.post('/api/strategy', (req,res)=>res.json(store.saveStrategy(req.body)))

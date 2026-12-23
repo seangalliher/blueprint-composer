@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
+import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
@@ -164,6 +165,7 @@ export class BlueprintStore {
           id TEXT PRIMARY KEY,
           model TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_profiles (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_adoptions (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), source TEXT NOT NULL, record TEXT NOT NULL, UNIQUE(company,source));
@@ -1372,10 +1374,34 @@ export class BlueprintStore {
     })
   }
 
+  invoiceJournal(id:string) {
+    const p=this.getProcess(id)
+    const company=this.directory().adoptions.find(a=>a.processId===id&&a.blueprintId===p?.blueprintId)?.companyId
+    if(!company||!p)throw new ApiError('VERSION_CONFLICT')
+    const rows=this.database.prepare('SELECT record FROM invoice_journal ORDER BY rowid DESC').all()
+    return journal(rows.map(row=>JSON.parse(String(row.record)) as Improvement),company,p)
+  }
+
+  recordFollowup(id:string,value:unknown) {
+    const input=followup.parse(value)
+    return this.transaction(()=>{
+      const row=this.invoiceJournal(id).history.find(x=>x.id===input.reference)
+      const p=this.getProcess(id)
+      const b=p&&this.getBlueprint(p.blueprintId)
+      const prior=b&&row&&this.getBlueprintRevision(b.id,row.before)?.snapshot
+      if(!p||!b||!prior||!row||row.action.kind!=='Optimize'||!row.baseline||row.later||b.version!==row.after)throw new ApiError('VERSION_CONFLICT')
+      try{
+        row.later=measure(input.trace,row.company,p,prior,row.action.rates,this.blueprintOrigins()[b.id]?.collection,b,row.baseline)
+      }catch{throw new ApiError('VERSION_CONFLICT')}
+      this.database.prepare('UPDATE invoice_journal SET record=? WHERE id=?').run(JSON.stringify(row),row.id)
+      return this.invoiceJournal(id)
+    })
+  }
+
   reviewInvoiceDesign(value: unknown) {
     const input=z.strictObject({
       processId:z.string(),processVersion:revisionVersion,blueprintId:z.string(),version:revisionVersion,
-      owner:z.string().trim().min(1).max(500),reviewed:z.literal(true),choice:z.enum(['Prevention','Restore']),
+      owner:z.string().trim().min(1).max(500),reviewed:z.literal(true),choice:z.enum(['Prevention','Restore']),feedback:feedback.optional(),
     }).parse(value)
     return this.transaction(()=>{
       const p=this.getProcess(input.processId)
@@ -1395,6 +1421,17 @@ export class BlueprintStore {
         if(!invoiceRoles(b,c))throw new ApiError('INVALID_BLUEPRINT')
         candidate=fork(b,'Prevention',c)
         if(controlLoss(b,candidate,c).length)throw new ApiError('INVALID_BLUEPRINT')
+      }
+      if(input.feedback){
+        const action=input.feedback
+        const company=this.directory().adoptions.find(a=>a.processId===p.id&&a.blueprintId===b.id)?.companyId
+        if(reverting||!company)throw new ApiError('VERSION_CONFLICT')
+        const row:Improvement={id:randomUUID(),company,process:p.id,revision:p.version,blueprint:b.id,before:b.version,after:b.version+1,owner:p.ownerRole,recorded:new Date().toISOString(),action}
+        if(action.kind==='Optimize'){
+          try{row.baseline=measure(action.trace,company,p,b,action.rates,c)}
+          catch{throw new ApiError('VERSION_CONFLICT')}
+        }else if(!this.invoiceJournal(p.id).patterns.some(x=>x.id===action.reference))throw new ApiError('VERSION_CONFLICT')
+        this.database.prepare('INSERT INTO invoice_journal VALUES (?,?)').run(row.id,JSON.stringify(row))
       }
       const saved:Blueprint={...candidate,reviewStatus:'draft',version:b.version+1}
       this.database.prepare('UPDATE blueprints SET model = ? WHERE id = ?').run(JSON.stringify(saved),saved.id)

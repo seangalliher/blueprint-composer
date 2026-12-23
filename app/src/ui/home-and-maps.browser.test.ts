@@ -525,7 +525,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('keeps workspace links contex
         const expand = page.getByRole('button', { name: 'Expand navigation', exact: true })
         await uiExpect(expand).toBeFocused()
         await uiExpect(expand).toHaveAttribute('aria-expanded', 'false')
-        expect((await page.locator('.app-sidebar').boundingBox())!.width).toBe(64)
+        await uiExpect.poll(async () => (await page.locator('.app-sidebar').boundingBox())?.width).toBe(64)
         expect(expandedWidth).toBeGreaterThan(64)
         expect(page.url()).toBe(catalogLocation)
         for (const label of ['Home', 'Processes', 'Templates', 'Guided demo', 'Observations']) {

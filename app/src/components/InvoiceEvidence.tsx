@@ -1,3 +1,4 @@
+import type { Feedback } from '../domain/improvements'
 import { useState } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint } from '../domain/contracts'
@@ -6,6 +7,7 @@ import type { Rates } from '../domain/invoice-cost'
 import { reconcile, traceExample } from '../domain/invoice-trace'
 
 export function InvoiceEvidence({
+  stage,
   company,
   p,
   b,
@@ -13,6 +15,7 @@ export function InvoiceEvidence({
   rates,
   sample,
 }: {
+  stage?: (f: Feedback) => void
   company: string
   p: ManagedProcess
   b: Blueprint
@@ -20,6 +23,7 @@ export function InvoiceEvidence({
   rates: Rates
   sample: boolean
 }) {
+  const [share, publish] = useState(false)
   const [text, set] = useState('')
   let report
   try {
@@ -33,7 +37,7 @@ export function InvoiceEvidence({
       <summary>Compare with case evidence</summary>
       <p>
         Check the assisted source v{b.version} against the same mix of invoices. Only paste consented,
-        de-identified JSON. Data stays in this view. Clear before leaving.
+        de-identified JSON. Only a reviewed Optimize draft saves this evidence locally.
       </p>
       <button
         className="button button-secondary"
@@ -92,6 +96,29 @@ export function InvoiceEvidence({
               </>
             )}
           </p>
+          {stage &&
+            (report.volumes[1] + report.volumes[2] > 0 ? (
+              <>
+                <p>
+                  Optimize · {report.volumes[1] + report.volumes[2]} cases involve shortages or missing
+                  evidence. Move receipt checks upstream and keep AP approval.
+                </p>
+                <label>
+                  <input type="checkbox" checked={share} onChange={(e) => publish(e.target.checked)} /> Offer
+                  just this pattern for reuse by other companies in this workspace.
+                </label>
+                <button
+                  className="button button-secondary"
+                  onClick={() =>
+                    stage({ kind: 'Optimize', trace: JSON.parse(text), rates, share, consent: true })
+                  }
+                >
+                  Attach evidence for local storage on approval
+                </button>
+              </>
+            ) : (
+              <p>No shortage or missing evidence supports a receipt check here.</p>
+            ))}
         </div>
       )}
     </details>

@@ -942,3 +942,44 @@ or multi-design imports cannot be shared from the library.
 The [community library](https://github.com/seangalliher/process-blueprints#licensing)
 uses CC BY 4.0 for content and MIT for implementation files. Composer itself
 and its other bundled starters remain Apache 2.0.
+
+## Compare an invoice design and learn from cases
+
+Open the vendor invoice triage blueprint and choose **Compare**. The lab
+recognizes the invoice template by its structure. It does not infer the
+meaning of arbitrary imported procedures. Walk through a case with the
+slider, or play it. A hold is a possible correct outcome.
+
+Choose **Monthly economics** to compare the same volume across three
+designs. Enter mutually exclusive monthly counts, first-pass accuracy, rates,
+license allocation and the fraction of released hours that can actually
+reduce cash outlay. All starting values are examples. The replay's one-case
+settings are separate. Pin a dated estimate before changing your assumptions.
+Pins stay in local web storage for that company and revision on this device.
+Clearing browser storage removes them. They are outside the workspace backup.
+
+### Optimize and Reuse
+
+1. Use the shared invoice process in a company. Open its blueprint and go to
+   **Compare → Monthly economics → Compare with case evidence**.
+2. Try synthetic cases to see the JSON format. An observed sample must match
+   a linked published workflow, service revision, company, process and design.
+   Use de-identified case IDs, UTC timestamps, one event per step visit and
+   null for unavailable readings. Include retry credits in the visit total.
+   The lab does not query Dynamics or verify the source independently.
+3. If shortages or missing receipts justify earlier checks, attach the
+   evidence. Only attach information cleared for local retention. Sharing
+   the receipt-check pattern with other companies is optional. Review
+   Prevention and confirm the owner role. Saving creates a local draft
+   and stores the attached sample and rates in the workspace. No deployment
+   occurs. The owner confirmation is a local attestation.
+4. Reopen **Compare → Optimize & Reuse** to inspect case paths. After a
+   separately reviewed deployment, use a later sample of the same evidence
+   class with distinct case IDs. The synthetic example works offline.
+   Compare coverage, case mix, repeated work and correctness before drawing
+   conclusions. Missing measurements remain unknown.
+5. In another company's invoice blueprint, open the same history and choose
+   **Review for reuse**. This builds the check from the receiving design.
+   Only the reference and evidence class travel with the pattern. Confirm
+   the receiving owner's review before saving. Company filters organize a
+   local workspace. They do not provide access control between users.

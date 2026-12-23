@@ -1,3 +1,4 @@
+import type { Feedback } from '../domain/improvements'
 import { InvoiceEvidence } from './InvoiceEvidence'
 import type { ManagedProcess } from '../domain/process-catalog'
 import { useState } from 'react'
@@ -36,6 +37,7 @@ function read(key: string) {
   }
 }
 export function InvoiceEconomics({
+  stage,
   company,
   p,
   base,
@@ -45,6 +47,7 @@ export function InvoiceEconomics({
   scope,
   sample,
 }: {
+  stage?: (f: Feedback) => void
   company: string
   p: ManagedProcess
   base: Blueprint
@@ -233,7 +236,7 @@ export function InvoiceEconomics({
         rework outside the map. A ±20% credit price change gives {money(x.low)} to {money(x.high)} per month.
         Exception cost includes equal overhead per case.
       </small>
-      <InvoiceEvidence company={company} p={p} b={base} c={c} sample={sample} rates={rates} />
+      <InvoiceEvidence stage={stage} company={company} p={p} b={base} c={c} sample={sample} rates={rates} />
       {!!history?.length && (
         <details>
           <summary>Saved estimates ({history.length})</summary>

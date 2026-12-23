@@ -6,7 +6,7 @@ import { cases, replay } from './invoice-replay'
 import { invoiceCosts, type Rates } from './invoice-cost'
 const id = z.string().min(1).max(160)
 const reading = z.number().nonnegative().max(1e8).nullable()
-const schema = z.strictObject({
+export const schema = z.strictObject({
   source: z.enum(['synthetic', 'observed']),
   company: id,
   process: id,
@@ -31,23 +31,29 @@ const schema = z.strictObject({
     .min(1)
     .max(200),
 })
-type Trace = z.infer<typeof schema>
-export function traceExample(company: string, p: ManagedProcess, b: Blueprint, c?: Collection) {
+export type Trace = z.infer<typeof schema>
+export function traceExample(
+  company: string,
+  p: ManagedProcess,
+  b: Blueprint,
+  c?: Collection,
+  after?: Blueprint,
+) {
   const sample: Trace = {
     source: 'synthetic',
     company,
     process: p.id,
     processVersion: p.version,
     blueprint: b.id,
-    version: b.version,
+    version: (after ?? b).version,
     deployment: 'local',
     revision: 'fixture',
     population: 20,
     records: cases.map((scenario, i) => {
-      const path = replay(b, 'Assisted', scenario, undefined, c)
+      const path = replay(b, after ? 'Prevention' : 'Assisted', scenario, undefined, c)
       const events = path.map((f, j) => ({
         step: f.id,
-        at: new Date(Date.UTC(2026, 0, i + 1, 12, j)).toISOString(),
+        at: new Date(Date.UTC(2026, after ? 1 : 0, i + 1, 12, j)).toISOString(),
         minutes: f.minutes - (path[j - 1]?.minutes ?? 0),
         credits: b.nodes.find((n) => n.id === f.id)?.kind === 'agent' ? 60 : 0,
       }))
@@ -57,8 +63,8 @@ export function traceExample(company: string, p: ManagedProcess, b: Blueprint, c
           events[j - 1].credits += events[j].credits
           events.splice(j, 1)
         }
-      if (i === 1) events.splice(2, 0, { ...events[1], minutes: 3 })
-      return { case: 'demo-' + i, scenario, correct: i !== 1, events }
+      if (!after && i === 1) events.splice(2, 0, { ...events[1], minutes: 3 })
+      return { case: (after ? 'later-' : 'demo-') + i, scenario, correct: !!after || i !== 1, events }
     }),
   }
   return sample
@@ -70,14 +76,16 @@ export function reconcile(
   b: Blueprint,
   rates: Rates,
   c?: Collection,
+  after?: Blueprint,
 ) {
   const t = schema.parse(trace)
+  const target = after ?? b
   if (
     t.company !== company ||
     t.process !== p.id ||
     t.processVersion !== p.version ||
     t.blueprint !== b.id ||
-    t.version !== b.version ||
+    t.version !== target.version ||
     b.id !== p.blueprintId
   )
     throw Error('Different revision')
@@ -87,7 +95,7 @@ export function reconcile(
       !p.workflows.some(
         (w) =>
           w.url === t.deployment &&
-          w.blueprintVersion === b.version &&
+          w.blueprintVersion === target.version &&
           w.lifecycle === 'published' &&
           w.serviceRevision === t.revision,
       ))
@@ -97,27 +105,34 @@ export function reconcile(
   if (t.population < count || new Set(t.records.map((r) => r.case)).size !== count)
     throw Error('Duplicate cases or invalid sample')
   const volumes = cases.map((s) => t.records.filter((r) => r.scenario === s).length)
-  const model = invoiceCosts(b, { ...rates, volumes }, c)[1]
+  const model = invoiceCosts(b, { ...rates, volumes }, c)[after ? 2 : 1]
+  const paths: { caseId: string; deviation: boolean; rework: number }[] = []
   let deviations = 0,
     repeats = 0
   for (const r of t.records) {
-    const path = replay(b, 'Assisted', r.scenario, undefined, c)
+    const path = replay(b, after ? 'Prevention' : 'Assisted', r.scenario, undefined, c)
     const ids = r.events.map((e) => e.step)
     if (
       r.events.some(
         (e, i) =>
-          !b.nodes.some((n) => n.id === e.step) ||
+          !target.nodes.some((n) => n.id === e.step) ||
           (i > 0 && Date.parse(e.at) < Date.parse(r.events[i - 1].at)),
       )
     )
       throw Error('Invalid step or order')
     const distinct = (steps: string[]) => steps.filter((v, i) => v !== steps[i - 1])
-    if (JSON.stringify(distinct(ids)) !== JSON.stringify(distinct(path.map((f) => f.id)))) deviations++
+    const actual = distinct(ids)
+    if (after && actual[1] === 'early-receipt' && actual[2] === 'early-order')
+      actual.splice(1, 2, 'early-order', 'early-receipt')
+    const deviation = JSON.stringify(actual) !== JSON.stringify(distinct(path.map((f) => f.id)))
+    if (deviation) deviations++
+    const previous = repeats
     const seen = new Set<string>()
     r.events.forEach((e, i) => {
       if (seen.has(e.step) && (e.step !== ids[i - 1] || e.minutes || e.credits)) repeats++
       seen.add(e.step)
     })
+    paths.push({ caseId: r.case, deviation, rework: repeats - previous })
   }
   const events = t.records.flatMap((r) => r.events)
   const sum = (key: 'credits' | 'minutes') =>
@@ -125,6 +140,8 @@ export function reconcile(
   return {
     source: t.source,
     count,
+    volumes,
+    paths,
     population: t.population,
     deviations,
     repeats,
