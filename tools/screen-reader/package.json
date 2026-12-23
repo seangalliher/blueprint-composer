@@ -1,1 +1,1 @@
-{"name":"composer-screen-reader-check","private":true,"type":"module","dependencies":{"@guidepup/guidepup":"0.41.1"},"overrides":{"plist":"5.0.1"}}
+{"name":"composer-screen-reader-check","private":true,"type":"module","dependencies":{"@guidepup/guidepup":"0.41.1","@guidepup/setup":"0.30.0"},"overrides":{"plist":"5.0.1"}}
