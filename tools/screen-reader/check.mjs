@@ -39,16 +39,14 @@ try {
     await page.keyboard.press('Shift+Tab')
     await wait(300)
     if(started)await nvda.clearSpokenPhraseLog()
-    await page.keyboard.press('Tab')
-    if(!await target.evaluate(el=>el===document.activeElement))throw Error('Tab missed '+phrase)
+    if(started)await nvda.press('Tab',{capture:'all',captureOptions:{initialTimeout:1800}})
+    else await page.keyboard.press('Tab')
+    await wait(150)
+    if(!await target.evaluate(el=>el===document.activeElement && document.hasFocus()))throw Error('Tab missed '+phrase)
     if(started){
-      let matched=false
-      for(let i=0;i<20;i++){
-        await wait(150)
-        const words=(await nvda.spokenPhraseLog()).join(' ').toLowerCase().replace(/[^a-z0-9]+/g,' ')
-        if(words.includes(phrase)){matched=true;break}
-      }
-      console.log(phrase,matched?'announced':'missing')
+      const words=(await nvda.spokenPhraseLog()).join(' ').toLowerCase().replace(/[^a-z0-9]+/g,' ')
+      const matched=words.includes(phrase)
+      console.log(phrase,matched?'announced':words.trim()?'unexpected announcement':'missing')
       if(!matched) failures++
     } else console.log('Focused',phrase)
     if(key)await page.keyboard.press(key)
