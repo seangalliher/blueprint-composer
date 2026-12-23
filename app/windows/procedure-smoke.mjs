@@ -83,7 +83,13 @@ try {
     expect(input.workflowIds).toEqual([id])
     expect(input.environment).toBe(environment)
     checks++
-    await route.fulfill({json:{links:[{id,name:'Invoice brief',revision:'rev1'}],
+    if (checks === 1) expect(input.agentId).toBeUndefined()
+    else expect(input.agentId).toBe(other)
+    const comparison = input.agentId ? {
+      displayName:true,name:true,goal:checks===2,references:true,structure:true,
+      changedSteps:checks===2 ? [] : [2],extraSteps:0,checkedAt:new Date().toISOString(),
+    } : undefined
+    await route.fulfill({json:{comparison,links:[{id,name:'Invoice brief',revision:'rev1'}],
       draft:{displayName:input.displayName,definition:{steps:[
         {id:'step-1',label:'Prepare brief',mode:'assisted',assets:[{id}]},
         {id:'step-2',label:'Human decision',mode:'manual'},
@@ -103,9 +109,24 @@ try {
   await expect(grouping.getByText(/Inline agent · Invoice brief/)).toBeVisible()
   await expect(grouping.getByText('No verified automation')).toBeVisible()
   await checkAccess(page,'Workflow coverage')
-  await grouping.getByLabel('Studio name').fill('Changed')
+  const processId = grouping.getByLabel(/Saved process agent ID/)
+  await processId.fill('invalid')
+  await expect(button('Compare with Studio')).toBeDisabled()
   await expect(grouping.getByText('No verified automation')).toHaveCount(0)
-  expect(checks).toBe(1)
+  await processId.fill(other)
+  await button('Compare with Studio').click()
+  await expect(grouping.getByText('Saved definition matches the preview')).toBeVisible()
+  await grouping.getByLabel('Studio name').fill('Changed')
+  await expect(grouping.getByText('Saved definition matches the preview')).toHaveCount(0)
+  await button('Compare with Studio').click()
+  await expect(grouping.getByText('Business goal',{exact:true})).toBeVisible()
+  await expect(grouping.getByText('Changed or missing steps at positions 2')).toBeVisible()
+  await expect(grouping.getByText('Different or missing in Studio')).toBeVisible()
+  await checkAccess(page,'Studio comparison')
+  await processId.clear()
+  await expect(grouping.getByText('Studio differs from the preview')).toHaveCount(0)
+  await expect(grouping.getByText('No verified automation')).toHaveCount(0)
+  expect(checks).toBe(3)
   await button('Portfolio').click()
   await library()
   await button('Start with a procedure').click()

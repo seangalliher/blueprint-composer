@@ -4,11 +4,13 @@ import { BRIDGE_TOOLS, authoringGrants, connectionGrants, probeGrants, StudioPol
 const descriptor = (name: string, annotations?: Record<string, unknown>): ToolDescriptor => ({ name, inputSchema: { type: 'object' }, ...(annotations ? { annotations } : {}) })
 
 describe('studio policy', () => {
-  it('limits process access to inspection in the connected app', () => {
+  it('limits process access to inspection and definition reads in the connected app', () => {
     const tool = 'manage_processes'
     const policy = new StudioPolicy(authoringGrants)
     expect(policy.decide(tool, descriptor(tool), {action:'inspect'})).toEqual({allowed:true, sideEffect:'read'})
-    for (const action of ['create','delete','get','link','list','prepare','unlink','update']) {
+    expect(policy.decide(tool, descriptor(tool), {action:'get'})).toEqual({allowed:true, sideEffect:'read'})
+    expect(new StudioPolicy(probeGrants).decide(tool, descriptor(tool), {action:'get'}).allowed).toBe(false)
+    for (const action of ['create','delete','link','list','prepare','unlink','update']) {
       expect(policy.decide(tool, descriptor(tool), {action}).allowed).toBe(false)
     }
     expect(new StudioPolicy(probeGrants).decide(tool, descriptor(tool), {action:'inspect'}).allowed).toBe(false)

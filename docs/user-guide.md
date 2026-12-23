@@ -516,6 +516,16 @@ Workflows that have not been read do not block; a list that could not be read do
 the line says what to do. Reading the list changes nothing in the
 environment.
 
+**Compare with Studio** is available in **Preview a Studio process**. Select the
+verified workflows, enter the saved process agent ID from the connected sandbox
+and choose **Compare with Studio**. Leave the ID empty to check coverage alone.
+
+Composer reads the current definition and compares the names, goal, schema,
+ordered steps and asset references. Positions start at 1. An inserted step can
+cause several later positions to differ. A match says nothing about deployment,
+availability or run history. Editing the inputs clears the result. This check
+doesn't save a link, edit Studio or run a workflow.
+
 **Inspect an existing Studio process** appears in a connected sandbox.
 Paste the saved process agent ID from Studio and choose **Check performance**.
 Use the process agent ID rather than a linked workflow ID. Composer checks

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { studioWorkflowIdentity, type ManagedProcess } from '../../src/domain/process-catalog.js'
 import type { Blueprint } from '../../src/domain/contracts.js'
@@ -13,7 +14,39 @@ export const groupRequest = z.strictObject({
   environment: z.uuid().toLowerCase(),
   workflowIds: z.array(z.uuid().toLowerCase()).min(1).max(10),
   displayName: z.string().trim().min(1).max(30),
+  agentId: z.uuid().toLowerCase().optional(),
 })
+
+const savedDefinition = z.object({
+  revision: z.string().min(1).max(500).regex(/\S/),
+  displayName: z.string().min(1).max(500),
+  definition: z.looseObject({
+    schemaVersion: z.string().min(1),
+    name: z.string().min(1),
+    goal: z.string().min(1),
+    steps: z.array(z.looseObject({id:z.string().min(1)})).max(500),
+    assets: z.array(z.looseObject({kind:z.string().min(1)})).max(500),
+  }),
+})
+
+export function compareSavedProcess(draft: ReturnType<typeof previewGrouping>['draft'], input: unknown) {
+  const saved = savedDefinition.safeParse(input)
+  if (!saved.success) return groupingRefused()
+  const expected = draft.definition
+  const actual = saved.data.definition
+  const changedSteps = expected.steps.flatMap((step, index) =>
+    isDeepStrictEqual(step, actual.steps[index]) ? [] : [index + 1])
+  return {
+    displayName: saved.data.displayName === draft.displayName,
+    name: actual.name === expected.name,
+    goal: actual.goal === expected.goal,
+    references: isDeepStrictEqual(actual.assets, expected.assets),
+    structure: actual.schemaVersion === expected.schemaVersion &&
+      isDeepStrictEqual(Object.keys(actual).sort(), Object.keys(expected).sort()),
+    changedSteps, extraSteps: Math.max(0, actual.steps.length - expected.steps.length),
+    checkedAt: new Date().toISOString(),
+  }
+}
 
 export function groupingRefused(): never {
   throw new DetailedApiError(

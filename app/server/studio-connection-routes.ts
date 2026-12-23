@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { targetScopeSchema } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
 import { studioWorkflowIdentity } from '../src/domain/process-catalog.js'
-import { groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup } from './studio-mcp/grouping.js'
+import { compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup } from './studio-mcp/grouping.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
 import { createExactScopeApproval, generateEvaluationCasesFromBlueprint } from '../src/domain/service-evaluation.js'
@@ -645,13 +645,17 @@ export function registerStudioConnectionRoutes(
         })
         if (report.status !== 'aligned' || report.revision !== link.revision) groupingRefused()
       }
+      const saved = input.agentId
+        ? await observer.readProcessDefinition(input.environment, input.agentId, account, signal)
+        : undefined
       if (account !== await session()) groupingRefused()
       const fresh = current()
       if (initial.company?.version !== fresh.company?.version ||
           !isDeepStrictEqual(initial.links, fresh.links) || !isDeepStrictEqual(initial.retained, fresh.retained)) {
         throw new ApiError('VERSION_CONFLICT')
       }
-      return projectWorkflowGroup(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan))
+      const preview = projectWorkflowGroup(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan))
+      return saved ? { ...preview, comparison: compareSavedProcess(preview.draft, saved) } : preview
     })
     response.setHeader('Cache-Control', 'no-store')
     response.json(result)

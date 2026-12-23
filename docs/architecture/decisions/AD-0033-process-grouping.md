@@ -70,6 +70,19 @@ through assets. Flag partial evidence and unknown values. Keep only aggregate
 percentages in the transient view. Never infer business success, bind a
 local process, or retain raw runs, credit figures or diagnostic messages.
 
+## Compare a saved Studio definition
+
+An optional saved process agent ID requests a fresh read in the selected
+sandbox. Require an unchanged tool descriptor, a non-destructive read-only
+get action, and the same account and environment throughout. Read only the
+definition and revision. Recheck the local company assignment, process,
+blueprint, and each workflow revision under the same conditions as preview.
+Compare display name, process name, goal, ordered steps, references and
+schema. Treat extra fields as a difference. Do not return remote definition
+text, step labels or instructions to the browser. A match is a point-in-time
+comparison, never evidence of execution, ownership, publication or permission.
+No association is stored and no process is created or updated.
+
 ## Validation
 
 Use synthetic references to verify that the preview matches the discovered

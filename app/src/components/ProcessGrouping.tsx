@@ -3,7 +3,38 @@ import { Network } from 'lucide-react'
 import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
 import './ProcessGrouping.css'
 
+type Comparison = {
+  displayName: boolean
+  name: boolean
+  goal: boolean
+  references: boolean
+  structure: boolean
+  changedSteps: number[]
+  extraSteps: number
+  checkedAt: string
+}
+
+function ComparisonSummary({ report }: { report: Comparison }) {
+  const differences = [
+    !report.displayName && 'Studio display name',
+    !report.name && 'Process name',
+    !report.goal && 'Business goal',
+    !report.references && 'Linked assets or their order',
+    !report.structure && 'Definition version or additional fields',
+    report.changedSteps.length > 0 && 'Changed or missing steps at positions ' + report.changedSteps.join(', '),
+    report.extraSteps > 0 && 'Additional Studio steps · ' + report.extraSteps,
+  ].filter((item): item is string => Boolean(item))
+  return (
+    <div role="status">
+      <strong>{differences.length ? 'Studio differs from the preview' : 'Saved definition matches the preview'}</strong>
+      {differences.length > 0 && <ul>{differences.map(d => <li key={d}>{d}</li>)}</ul>}
+      <small>Checked {new Date(report.checkedAt).toLocaleString()}. Asset availability and run history are outside this comparison.</small>
+    </div>
+  )
+}
+
 type Preview = {
+  comparison?: Comparison
   draft: {
     displayName: string
     definition: {
@@ -32,6 +63,9 @@ export function ProcessGrouping({
 }) {
   const [name, setName] = useState(process.name.slice(0, 30).trim())
   const [selected, setSelected] = useState<string[]>([])
+  const [agentId, setAgentId] = useState('')
+  const compare = agentId.trim() !== ''
+  const invalidId = compare && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(agentId.trim())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [preview, setPreview] = useState<Preview>()
@@ -55,7 +89,7 @@ export function ProcessGrouping({
     setPreview(undefined)
   }
   async function check() {
-    if (!environment || busy) return
+    if (!environment || busy || invalidId) return
     reset()
     const controller = new AbortController()
     active.current = controller
@@ -72,11 +106,13 @@ export function ProcessGrouping({
           companyId,
           environment,
           displayName: name.trim(),
+          ...(compare ? { agentId: agentId.trim() } : {}),
           workflowIds: picked.map((c) => c.identity.workflowId),
         }),
       })
       if (!response.ok) throw Error()
       const result: Preview = await response.json()
+      if (compare && !result.comparison) throw Error()
       if (!controller.signal.aborted) setPreview(result)
     } catch {
       if (!controller.signal.aborted)
@@ -152,6 +188,15 @@ export function ProcessGrouping({
             />
           </label>
         )}
+        {eligible && (
+          <label>
+            Saved process agent ID (optional)
+            <input type="text" autoComplete="off" spellCheck={false} maxLength={64}
+              placeholder="Compare with a Studio process" value={agentId} aria-invalid={invalidId}
+              onChange={event => { reset(); setAgentId(event.target.value) }} />
+          </label>
+        )}
+        {invalidId && <small>Enter a complete process agent UUID or clear it to check workflow coverage only.</small>}
       </fieldset>
       {!eligible ? (
         <p>
@@ -159,8 +204,8 @@ export function ProcessGrouping({
           alone cannot establish step coverage.
         </p>
       ) : (
-        <button className="pf-primary" disabled={!name.trim() || !picked.length || busy} onClick={check}>
-          Check workflow coverage
+        <button className="pf-primary" disabled={!name.trim() || !picked.length || busy || invalidId} onClick={check}>
+          {compare ? 'Compare with Studio' : 'Check workflow coverage'}
         </button>
       )}
       {busy && <p role="status">Checking the process guide and workflow definitions…</p>}
@@ -172,10 +217,12 @@ export function ProcessGrouping({
             Checked {preview.links.length} workflow revisions. This preview describes the design. It cannot
             confirm execution or results.
           </p>
+          {preview.comparison && <ComparisonSummary report={preview.comparison} />}
           <ol>
-            {preview.draft.definition.steps.map((s) => (
+            {preview.draft.definition.steps.map((s, index) => (
               <li key={s.id}>
                 <strong>{s.label}</strong>
+                {preview.comparison?.changedSteps.includes(index + 1) && <small>Different or missing in Studio</small>}
                 <small>
                   {s.assets?.length
                     ? (s.mode === 'assisted' ? 'Inline agent' : 'Decision rule') +

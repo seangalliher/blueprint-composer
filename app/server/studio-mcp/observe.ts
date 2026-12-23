@@ -661,7 +661,7 @@ export class StudioMcpObserver {
     }, signal)
   }
 
-  async inspectProcess(environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal) {
+  private async readProcess(action: 'get' | 'inspect', environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal) {
     return this.connection.runExclusive(async () => {
       const refuse = (): never => { throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Could not verify this process inspection in the selected sandbox.') }
       const session = async () => {
@@ -676,7 +676,7 @@ export class StudioMcpObserver {
       const tools = await this.assertToolsApproved(['discover_resources', 'manage_processes'], signal)
       const schema = tools.find(tool => tool.name === 'manage_processes')?.inputSchema
       const actions = asRecord(asRecord(schema?.properties)?.action)?.enum
-      if (!Array.isArray(actions) || !actions.includes('inspect')) return refuse()
+      if (!Array.isArray(actions) || !actions.includes(action)) return refuse()
       await this.connection.clearReadCache(signal)
       const read = async (name: string, action: string, parameters: Record<string, unknown>) => {
         if (account !== await session()) return refuse()
@@ -687,24 +687,36 @@ export class StudioMcpObserver {
         if (result.isError || value.failed) return refuse()
         return asRecord(value.payload) ?? refuse()
       }
-      const list = (await read('discover_resources', 'describe_actions', { tool: 'manage_processes', actions: ['inspect'] })).actions
-      const inspect = Array.isArray(list) && list.length === 1 ? asRecord(list[0]) : undefined
-      const props = asRecord(asRecord(inspect?.inputSchema)?.properties)
-      if (inspect?.action !== 'inspect' || inspect.readOnly !== true || inspect.destructive !== false
-        || asRecord(props?.agentId)?.format !== 'uuid' || asRecord(props?.windowDays)?.type !== 'integer'
-        || asRecord(props?.runLimit)?.type !== 'integer') return refuse()
-      const data = await read('manage_processes', 'inspect', { agentId, windowDays: 7, runLimit: 20 })
+      const list = (await read('discover_resources', 'describe_actions', { tool: 'manage_processes', actions: [action] })).actions
+      const descriptor = Array.isArray(list) && list.length === 1 ? asRecord(list[0]) : undefined
+      const props = asRecord(asRecord(descriptor?.inputSchema)?.properties)
+      if (descriptor?.action !== action || descriptor.readOnly !== true || descriptor.destructive !== false
+        || asRecord(props?.agentId)?.format !== 'uuid') return refuse()
+      if (action === 'get' ? asRecord(props?.includeAssetStates)?.type !== 'boolean'
+        : asRecord(props?.windowDays)?.type !== 'integer' || asRecord(props?.runLimit)?.type !== 'integer') return refuse()
+      const data = await read('manage_processes', action, action === 'get'
+        ? { agentId, includeAssetStates: false } : { agentId, windowDays: 7, runLimit: 20 })
       if (account !== await session() || typeof data.environmentId !== 'string' || data.environmentId.toLowerCase() !== environmentId
         || typeof data.agentId !== 'string' || data.agentId.toLowerCase() !== agentId) return refuse()
-      const percent = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 100 ? value : null
-      return {
-        environmentId, agentId, checkedAt: this.now().toISOString(),
-        complete: data.dataComplete === true && (!('incompleteReasons' in data)
-          || (Array.isArray(data.incompleteReasons) && data.incompleteReasons.length === 0)),
-        coverage: percent(data.evidenceCoveragePercent),
-        withinTarget: percent(data.withinTimeTargetPercent),
-      }
+      return data
     }, signal)
+  }
+
+  async readProcessDefinition(environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal) {
+    const { revision, definition, displayName } = await this.readProcess('get', environmentId, agentId, signInKey, signal)
+    return { revision, definition, displayName }
+  }
+
+  async inspectProcess(environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal) {
+    const data = await this.readProcess('inspect', environmentId, agentId, signInKey, signal)
+    const percent = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 100 ? value : null
+    return {
+      environmentId, agentId, checkedAt: this.now().toISOString(),
+      complete: data.dataComplete === true && (!('incompleteReasons' in data)
+        || (Array.isArray(data.incompleteReasons) && data.incompleteReasons.length === 0)),
+      coverage: percent(data.evidenceCoveragePercent),
+      withinTarget: percent(data.withinTimeTargetPercent),
+    }
   }
 
   /** Inspect the selected sandbox's authoring contract without invoking manage_processes. */

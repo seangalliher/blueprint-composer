@@ -89,6 +89,7 @@ const groupingTools: ToolDescriptor[] = [
 
 function makeMcpHarness(options: {
   grouping?: boolean
+  savedProcess?: { payload: Record<string, unknown>; unsafe?: boolean }
   inspection?: { payload: Record<string, unknown>, unsafe?: boolean }
   validationValid?: boolean
   tamperReadback?: boolean
@@ -150,7 +151,7 @@ function makeMcpHarness(options: {
       },
       manage_processes: args => {
         calls.push({ action: String(args.action), parameters: args })
-        return { json: options.inspection?.payload ?? {} }
+        return { json: options.savedProcess?.payload ?? options.inspection?.payload ?? {} }
       },
       get_copilot_studio_skills: args => {
         if (!options.grouping || args.name !== 'process-operations' || args.path !== 'SKILL.md') return { isError: true, text: 'Unavailable' }
@@ -161,6 +162,10 @@ function makeMcpHarness(options: {
         const action = String(args.action ?? '')
         if (options.grouping && action === 'describe_actions') {
           calls.push({action, parameters:args})
+          if (options.savedProcess && (args.parameters as {actions:string[]}).actions[0] === 'get') {
+            return {json:{actions:[{action:'get', readOnly:!options.savedProcess.unsafe, destructive:false,
+              inputSchema:{properties:{agentId:{format:'uuid'},includeAssetStates:{type:'boolean'}}}}]}}
+          }
           if (options.inspection) return { json: { actions: [{
             action: 'inspect', readOnly: true, destructive: !!options.inspection.unsafe,
             inputSchema: { properties: { agentId: {format:'uuid'}, windowDays:{type:'integer'}, runLimit:{type:'integer'} } },
@@ -1112,7 +1117,8 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
 
   it('previews a verified process from fresh workflow reads without invoking or publishing assets', async () => {
     const { process, blueprint, plan } = samplePlan()
-    const harness = makeMcpHarness({ grouping: true, publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    const savedProcess = { payload: {} as Record<string,unknown>, unsafe:false }
+    const harness = makeMcpHarness({ grouping: true, savedProcess, publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
     await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
     const { postJson, close } = await startPublishRoutes(harness, makeTempDir())
     const path = '/api/studio/mcp/process-preview'
@@ -1145,6 +1151,31 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(result.json.sourceIds).toContain(plan.agents[0].sourceNodeId)
       expect(result.json.draft.definition.steps[result.json.sourceIds.indexOf(plan.agents[0].sourceNodeId)]).toMatchObject({mode:'assisted'})
       expect(harness.calls.map(c => c.action)).toEqual(['guide','describe_actions','get_definition'])
+      const compare = { ...input, agentId:second }
+      const saved = { environmentId:SANDBOX_ENV_ID, agentId:second, revision:'process-1',
+        displayName:result.json.draft.displayName, definition:result.json.draft.definition }
+      savedProcess.payload = saved
+      const matched = await postJson(path,compare)
+      expect(matched.json.comparison).toMatchObject({goal:true, displayName:true, name:true, references:true, structure:true, changedSteps:[], extraSteps:0})
+      expect(harness.calls.at(-1)?.parameters).toEqual({action:'get',parameters:{agentId:second,includeAssetStates:false}})
+      const changed = structuredClone(saved)
+      changed.definition.goal = 'REMOTE CONTENT'
+      changed.definition.extra = 'REMOTE CONTENT'
+      changed.definition.assets = []
+      changed.definition.steps[0].label = 'REMOTE CONTENT'
+      changed.definition.steps.push({...changed.definition.steps[0],id:'extra'})
+      savedProcess.payload = changed
+      const drift = await postJson(path,compare)
+      expect(drift.json.comparison).toMatchObject({goal:false, references:false, structure:false, changedSteps:[1],extraSteps:1})
+      expect(JSON.stringify(drift.json)).not.toContain('REMOTE CONTENT')
+      for(const patch of [{agentId:CREATED_FLOW_ID},{environmentId:SANDBOX_ENV_B_ID},{revision:''},{definition:null}]){
+        savedProcess.payload={...saved,...patch}
+        expect((await postJson(path,compare)).json.code).toBe('STUDIO_CALL_REFUSED')
+      }
+      savedProcess.payload=saved
+      savedProcess.unsafe=true
+      expect((await postJson(path,compare)).json.code).toBe('STUDIO_CALL_REFUSED')
+      expect(harness.calls.at(-1)?.action).toBe('describe_actions')
       harness.tamper()
       expect((await postJson(path,input)).json.code).toBe('STUDIO_CALL_REFUSED')
       harness.tamper(false)
