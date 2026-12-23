@@ -40,11 +40,13 @@ export function LaneBoard({
   select,
   move,
   studio = false,
+  prices,
 }: Context & {
   blueprint: Blueprint
   selected: string
   select: (id: string) => void
   studio?: boolean
+  prices?:Map<string,string>
   move?: (id: string, lane: string) => void
 }) {
   const uid = useId().replaceAll(':', '')
@@ -58,7 +60,7 @@ export function LaneBoard({
   const drag = useRef<{ id: string; y: number } | null>(null)
   const [height, setHeight] = useState(0)
   const rows = new Set(b.nodes.map((n) => n.lane)).size
-  const extra = studio ? Math.min(68, Math.max(0, Math.floor((height - 228) / rows) - laneHeight)) : 0
+  const extra = prices ? 24 : studio ? Math.min(68, Math.max(0, Math.floor((height - 228) / rows) - laneHeight)) : 0
   const graph = useMemo(() => laneLayout(b, available, extra), [b, available, extra])
   const plan = useMemo(() => participation(b, collection, cadence), [b, collection, cadence])
   const matches = (l: Layer) => graph.ordered.filter((n) => plan.get(n.id)?.tags.includes(l))
@@ -265,8 +267,8 @@ export function LaneBoard({
               <button
                 type="button"
                 key={n.id}
-                title={n.label + ' · ' + n.lane}
-                aria-label={n.label}
+                title={n.label + ' · ' + n.lane + (prices?' · '+(prices.get(n.id)??'No modeled charge'):'')}
+                aria-label={prices?n.label+' · '+(prices.get(n.id)??'No modeled charge'):n.label}
                 aria-pressed={selected === n.id}
                 className="lane-card"
                 data-kind={n.kind}
@@ -339,7 +341,7 @@ export function LaneBoard({
                       : undefined
                   }
                 >
-                  {n.label}
+                  {prices && <span className="step-price">{prices.get(n.id)??'—'}</span>}{n.label}
                 </strong>
               </button>
             )

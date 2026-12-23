@@ -121,6 +121,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     | "copilotstudio.microsoft.com"
                                     | "make.powerautomate.com"
                                     | "coworkcookbook.com"
+                                    | "nptnlopppecostweb.azurewebsites.net"
                                     | "aka.ms"
                             )
                         )

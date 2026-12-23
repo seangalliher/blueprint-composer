@@ -10,8 +10,10 @@ import { Modal } from '../ui/Controls'
 import { LayerContext } from './MapLayers'
 import { LaneBoard } from './LaneBoard'
 import './InvoiceLab.css'
+import { InvoiceEconomics } from './InvoiceEconomics'
 
 type Props = {
+  company: string
   b: Blueprint
   p: ManagedProcess
   c?: Collection
@@ -33,7 +35,8 @@ export function InvoiceLab(props: Props) {
     </>
   )
 }
-function Lab({ b, c, p, sample, shared, onSaved, close }: Props & { close: () => void }) {
+function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { close: () => void }) {
+  const [costing, costView] = useState(false)
   const [mode, choose] = useState<Mode>('Prevention')
   const [scenario, scenarioTo] = useState<Scenario>('Short receipt')
   const [options, set] = useState(defaults)
@@ -140,127 +143,167 @@ function Lab({ b, c, p, sample, shared, onSaved, close }: Props & { close: () =>
               </strong>
               <small>Offline simulation · Illustrative inputs · No ERP activity</small>
             </div>
-            <label>
-              Case{' '}
-              <select
-                value={scenario}
-                onChange={(e) => {
-                  reset()
-                  scenarioTo(e.target.value as Scenario)
-                }}
-              >
-                {cases.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="lab-variants">
-            {all.map((x) => {
-              const end = x.frames.at(-1)!
-              return (
-                <button
-                  key={x.name}
-                  aria-pressed={mode === x.name}
-                  onClick={() => {
-                    choose(x.name)
-                    reset()
-                    sign('')
-                    review(false)
-                  }}
-                >
-                  <strong>{x.name}</strong>
-                  <span>
-                    {end.minutes} min work · {end.queue} min wait · ${end.cost.toFixed(2)}
-                  </span>
-                  <small>{end.title}</small>
-                </button>
-              )
-            })}
-          </div>
-          <div className="lab-controls">
             <button
-              aria-label={playing ? 'Pause replay' : 'Play replay'}
+              className="button button-secondary"
+              aria-pressed={costing}
               onClick={() => {
-                if (cursor === last) seek(0)
-                play(!playing)
+                reset()
+                costView(!costing)
               }}
             >
-              {playing ? <Pause /> : <Play />}
+              {costing ? 'Case replay' : 'Monthly economics'}
             </button>
-            <button aria-label="Reset replay" onClick={reset}>
-              <RotateCcw />
-            </button>
-            <input
-              type="range"
-              aria-label="Replay position"
-              min={0}
-              max={last}
-              value={cursor}
-              onChange={(e) => {
-                play(false)
-                seek(+e.target.value)
-              }}
-            />
-            <span aria-live="polite">
-              {cursor + 1}/{last + 1} · {frame.failure ? 'Control stop · ' : ''}
-              {frame.title}
-            </span>
-            <strong>
-              {frame.waiting} ahead · {frame.minutes + frame.queue} min · ${frame.cost.toFixed(2)}
-            </strong>
+            {!costing && (
+              <label>
+                Case{' '}
+                <select
+                  value={scenario}
+                  onChange={(e) => {
+                    reset()
+                    scenarioTo(e.target.value as Scenario)
+                  }}
+                >
+                  {cases.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
-          <LayerContext.Provider value={null}>
-            <LaneBoard
-              key={mode}
-              blueprint={selected.design}
-              selected={frame.id}
-              collection={mode === 'Manual' ? undefined : c}
-              select={(id) => {
-                const i = frames.findIndex((f) => f.id === id)
-                if (i >= 0) {
-                  play(false)
-                  seek(i)
-                }
+          {costing ? (
+            <InvoiceEconomics
+              company={company}
+              p={p}
+              key={base.id}
+              scope={JSON.stringify([
+                sample,
+                company,
+                p.id,
+                p.version,
+                base.id,
+                base.version,
+                base.createdAt,
+              ])}
+              base={base}
+              c={c}
+              sample={sample}
+              mode={mode}
+              choose={(next) => {
+                choose(next)
+                sign('')
+                review(false)
               }}
             />
-          </LayerContext.Provider>
-          <details>
-            <summary>Change assumptions</summary>
-            <div className="lab-input">
-              {(Object.keys(defaults) as (keyof typeof defaults)[]).map((key) => (
-                <label key={key}>
-                  {
-                    {
-                      staff: 'Reviewers',
-                      ahead: 'Cases ahead',
-                      hourly: 'Labor USD/hour',
-                      agentCost: 'AI USD/case',
-                      preventMinutes: 'Precheck minutes',
-                    }[key]
-                  }
-                  <input
-                    type="number"
-                    min={key === 'staff' ? 1 : 0}
-                    max={100000}
-                    step={['staff', 'ahead'].includes(key) ? 1 : 'any'}
-                    value={options[key]}
-                    onChange={(e) => {
-                      if (e.target.value !== '' && e.target.validity.valid) {
+          ) : (
+            <>
+              <div className="lab-variants">
+                {all.map((x) => {
+                  const end = x.frames.at(-1)!
+                  return (
+                    <button
+                      key={x.name}
+                      aria-pressed={mode === x.name}
+                      onClick={() => {
+                        choose(x.name)
                         reset()
-                        set({ ...options, [key]: +e.target.value })
+                        sign('')
+                        review(false)
+                      }}
+                    >
+                      <strong>{x.name}</strong>
+                      <span>
+                        {end.minutes} min work · {end.queue} min wait · ${end.cost.toFixed(2)}
+                      </span>
+                      <small>{end.title}</small>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="lab-controls">
+                <button
+                  aria-label={playing ? 'Pause replay' : 'Play replay'}
+                  onClick={() => {
+                    if (cursor === last) seek(0)
+                    play(!playing)
+                  }}
+                >
+                  {playing ? <Pause /> : <Play />}
+                </button>
+                <button aria-label="Reset replay" onClick={reset}>
+                  <RotateCcw />
+                </button>
+                <input
+                  type="range"
+                  aria-label="Replay position"
+                  min={0}
+                  max={last}
+                  value={cursor}
+                  onChange={(e) => {
+                    play(false)
+                    seek(+e.target.value)
+                  }}
+                />
+                <span aria-live="polite">
+                  {cursor + 1}/{last + 1} · {frame.failure ? 'Control stop · ' : ''}
+                  {frame.title}
+                </span>
+                <strong>
+                  {frame.waiting} ahead · {frame.minutes + frame.queue} min · ${frame.cost.toFixed(2)}
+                </strong>
+              </div>
+              <LayerContext.Provider value={null}>
+                <LaneBoard
+                  key={mode}
+                  blueprint={selected.design}
+                  selected={frame.id}
+                  collection={mode === 'Manual' ? undefined : c}
+                  select={(id) => {
+                    const i = frames.findIndex((f) => f.id === id)
+                    if (i >= 0) {
+                      play(false)
+                      seek(i)
+                    }
+                  }}
+                />
+              </LayerContext.Provider>
+              <details>
+                <summary>Change assumptions</summary>
+                <div className="lab-input">
+                  {(Object.keys(defaults) as (keyof typeof defaults)[]).map((key) => (
+                    <label key={key}>
+                      {
+                        {
+                          staff: 'Reviewers',
+                          ahead: 'Cases ahead',
+                          hourly: 'Labor USD/hour',
+                          agentCost: 'AI USD/case',
+                          preventMinutes: 'Precheck minutes',
+                        }[key]
                       }
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
-            <p>
-              Review takes four minutes per case. A timeout adds 60 minutes. Prechecks add work to every
-              invoice. The shortage example assumes Receiving catches 8 units against 10 before billing.
-              Estimates exclude implementation, licenses and overhead.
-            </p>
-          </details>
+                      <input
+                        type="number"
+                        min={key === 'staff' ? 1 : 0}
+                        max={100000}
+                        step={['staff', 'ahead'].includes(key) ? 1 : 'any'}
+                        value={options[key]}
+                        onChange={(e) => {
+                          if (e.target.value !== '' && e.target.validity.valid) {
+                            reset()
+                            set({ ...options, [key]: +e.target.value })
+                          }
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <p>
+                  Review takes four minutes per case. A timeout adds 60 minutes. Prechecks add work to every
+                  invoice. The shortage example assumes Receiving catches 8 units against 10 before billing.
+                  Estimates exclude implementation, licenses and overhead.
+                </p>
+              </details>
+            </>
+          )}
           <details>
             <summary>Redesign steps and control review</summary>
             <ol>

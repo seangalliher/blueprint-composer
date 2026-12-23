@@ -101,3 +101,12 @@ and simulation. Connect #18–#19 for extraction and library reuse. Keep
 asset lifecycle, company design, spatial evaluation and assisted editing.
 Record evidence on each issue. Promote this proposal only after review.
 
+
+### Invoice economics and evidence (#16, #22)
+
+Use the same case paths and stable step identities for replay and costing. Price
+each visit once and allocate shared fixed costs once per process. Track modeled
+capacity separately from realizable cash. Keep dated assumptions and results
+together, scoped to company, process and source revision. A scenario may use a
+future rate without changing a pinned estimate. Treat evidence as read-only,
+retain its provenance and never promote simulated results to observed usage.

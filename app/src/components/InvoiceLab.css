@@ -132,3 +132,9 @@
 .pf .process-diagram .invoice-lab .lane-scroll {
   max-height: 40dvh;
 }
+.invoice-lab .step-price {
+ display:block;
+ color:var(--pbc-mint);
+ font-size:12px;
+}
+.invoice-lab .lab-input + .lab-input {margin-top:12px}

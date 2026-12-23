@@ -89,7 +89,7 @@ export function Portfolio() {
   const companyOf = (p:ManagedProcess)=>directory.adoptions.find(a=>a.processId===p.id)?.companyId ?? 'shared'
   const label = (p:ManagedProcess)=>directory.companies.find(c=>c.id===companyOf(p))?.name ?? (directory.adoptions.some(a=>a.sourceId===p.id)?'Shared':'Unassigned')
   function compare(p:ManagedProcess,b:Blueprint){
-    return <InvoiceLab key={p.id+'-'+b.version} p={p} b={b} c={data.origins?.[b.id]?.collection??(sample&&p.id===invoiceId?invoiceCollection():undefined)}
+    return <InvoiceLab company={companyOf(p)} key={p.id+'-'+b.version} p={p} b={b} c={data.origins?.[b.id]?.collection??(sample&&p.id===invoiceId?invoiceCollection():undefined)}
       sample={sample} shared={records.filter(x=>x.blueprintId===b.id).length>1}
       onSaved={saved=>setData(old=>({...old,blueprints:old.blueprints.map(x=>x.id===saved.id?saved:x)}))}/>
   }
