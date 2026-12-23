@@ -27,6 +27,26 @@ const input = [
     provenance: 'user' as const,
   },
 ]
+it('limits an unfinished literal example to one document on save and replay', () => {
+  const text = '1. Open case\n<pre>\n\n2. Example only\n</style>\n- Still an example'
+  const draft = parseDocumentSet('Review', [{ ...input[0], text }, input[1]])
+  const dir = mkdtempSync(join(tmpdir(), 'pbc-literal-'))
+  const db = new BlueprintStore(dir, [])
+  try {
+    db.saveEditedBlueprint(draft)
+    const saved = db.getBlueprint(draft.id)!
+    const replay = replaySet('Review', saved.sources)
+    expect(replay.sources).toEqual(saved.sources)
+    expect(replay.sources.find(s => s.id === 'doc-2-line-1')?.text).toBe('1. Review details')
+    expect(replay.nodes.filter(n => n.id.startsWith('step-')).map(n => n.label)).toEqual([
+      'Open case', 'Review details', 'Close case',
+    ])
+  } finally {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 it('restarts document parsing and line numbers without mixing source evidence', () => {
   const b = parseDocumentSet('Review', input)
   expect(b.nodes.filter((n) => n.id.startsWith('step-')).map((n) => n.label)).toEqual([

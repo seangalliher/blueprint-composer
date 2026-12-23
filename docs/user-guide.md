@@ -808,7 +808,13 @@ keeps both strictly separate from **modeled economics**:
 
 - **Local parser (offline)** extracts explicit numbered and bulleted lines
   deterministically without calling any AI model or sending data off your
-  machine. An item that wraps onto the next line stays one step when its line
+  machine. When a line starts a `<pre>`, `<script>`, `<style>` or `<textarea>`
+  block, the parser retains the example in the source and skips its contents
+  when building steps. Close the block with its matching tag before resuming
+  the procedure on a new line. An unclosed block extends to the end of that
+  document. Each additional document starts fresh.
+
+  An item that wraps onto the next line stays one step when its line
   fills the width at which the document wraps (taken from its plain text lines, so
   a heading, a table, code, raw HTML, a long address or the length of a file name
   does not change it; a line that

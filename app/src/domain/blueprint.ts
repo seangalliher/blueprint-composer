@@ -335,6 +335,7 @@ function markLines(lines: readonly string[]): LineMarks {
   const raw: boolean[] = []
   let fence: { marker: string; length: number } | undefined
   let state = NO_RAW_BLOCKS
+  let literalEnd: string | undefined
   const headerEnd = frontMatterEnd(lines)
   for (const line of lines) {
     if (fenced.length <= headerEnd) {
@@ -348,6 +349,18 @@ function markLines(lines: readonly string[]): LineMarks {
       fenced.push(true)
       raw.push(found.inside)
       continue
+    }
+    // Literal blocks may contain blank lines, example lists and unmatched Markdown
+    // markers. Consume them before interpreting any of those as structure.
+    if (!fence) {
+      const tag = !literalEnd && /^ {0,3}<(pre|script|style|textarea)(?=[ \t>]|$)/i.exec(line)
+      if (tag) literalEnd = '</' + tag[1].toLowerCase() + '>'
+      if (literalEnd) {
+        if (line.toLowerCase().includes(literalEnd)) literalEnd = undefined
+        fenced.push(true)
+        raw.push(true)
+        continue
+      }
     }
     const delimiter = line.match(/^\s*(`{3,}|~{3,})/)
     if (delimiter && (fence || opensFence(delimiter[1], line.slice(delimiter[0].length)))) {

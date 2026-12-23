@@ -631,6 +631,37 @@ describe('deterministic requirement parser', () => {
     expect(steps[0].evidenceIds).toContain('requirement-line-7')
   })
 
+  it.each(['pre', 'style', 'script', 'textarea'])('keeps literal <%s> examples out of process steps across blank lines', tag => {
+    const content = [
+      '1. Review the invoice.',
+      '  <' + tag.toUpperCase() + ' class="example">',
+      '1. Example payment.',
+      '',
+      '| # | Action |',
+      '| --- | --- |',
+      '| 1 | Example transfer. |',
+      '</div>',
+      '- Example reminder.',
+      '~~~',
+      '<!--',
+      '</' + tag + '>',
+      '2. Record the review.',
+    ].join('\n')
+    const result = parseRequirementDocument('Literal example', content)
+    const steps = result.nodes.filter(node => node.id.startsWith('step-'))
+    expect(steps.map(node => node.label)).toEqual(['Review the invoice.', 'Record the review.'])
+    expect(result.sources[0].text).toContain('Example payment.')
+    expect(steps[1].evidenceIds).toContain('requirement-line-13')
+  })
+
+  it('resumes tables immediately after literal blocks and ignores openers in fences and comments', () => {
+    const table = '| # | Action |\n| --- | --- |\n| 1 | Open the invoice. |'
+    for (const before of ['<pre>sample</pre>', '<script>\n</SCRIPT>', '<!--\n<textarea>\n-->', '~~~\n<style>\n~~~']) {
+      const result = parseRequirementDocument('Example', before + '\n' + table)
+      expect(result.nodes.filter(n => n.id.startsWith('step-')).map(n => n.label), before).toEqual(['Open the invoice.'])
+    }
+  })
+
   it('preserves steps after horizontal rules, unfinished metadata and literal comment markers', () => {
     for (const before of ['---', '---\ntitle: Example', 'Use `<!--` to begin a comment.']) {
       const result = parseRequirementDocument('Visible', before + '\n1. Read the invoice.\n---')
