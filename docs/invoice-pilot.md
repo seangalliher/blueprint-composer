@@ -26,7 +26,7 @@ reviewed mapping require a new review. This local comparison does not
 connect to Finance or change an existing Studio workflow. The guided
 Finance duplicate check remains separate and uses the standard pilot.
 
-## Connected pilot · supervised note
+## Connected pilot · read-only Finance check
 
 For a guided duplicate check, choose a sandbox invoice that already has a
 Composer test note. Review the signed-in account, environment, legal entity,
@@ -34,14 +34,25 @@ invoice, order and Finance host. After validation, create one manual draft.
 Only with separate permission to use credits and activate that draft, choose
 **Activate, check once and disable**. Keep Composer open.
 
-The guided input is `CHECK/<invoice>`. An existing marker ends the run before
-approval. If no marker matches, the separate live-input condition stops CHECK.
+The only accepted input is `CHECK/<invoice>`. The new definition reads the
+invoice header, status, order line and matching internal note. It checks company
+and identity before accepting a match. Zero notes is a negative result.
+Multiple matches, conflicting fields or incomplete run evidence cannot confirm
+a result. The definition contains no agent, approval or write operation.
+Use one owned Finance connection. An agent or Teams connection is unnecessary.
+
+A confirmed result needs the matching run ID, revision checks, successful
+reads, passed guards and exactly one successful marker branch. The service
+may confirm revision through a post-dispatch check rather than an executed
+revision receipt. No second run is started to resolve missing evidence.
 Confirm the result and **Workflow disabled · Draft**. If interrupted, inspect
 the named workflow in Studio, disable it if active, and reconcile its run
 history before clearing recovery. Never repeat a test to resolve an unknown
 outcome. A duplicate check does not verify the supervised write path.
 
-Newly compiled definitions filter Finance reads by legal entity and check
+## Experimental supervised note
+
+Earlier supervised definitions filter Finance reads by legal entity and check
 the returned header and processing status company codes, invoice identifiers
 and order numbers before proceeding. Missing or conflicting identifiers stop
 the review. The same checks apply again after approval. Existing Studio drafts

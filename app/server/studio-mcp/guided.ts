@@ -9,14 +9,12 @@ import { createExactScopeApproval } from '../../src/domain/service-evaluation.js
 import { parseRequirementDocument } from '../../src/domain/blueprint.js'
 import { REPO_ROOT } from '../paths.js'
 import type { BlueprintStore } from '../store.js'
-import { StudioMcpWorkflowAuthor } from './author.js'
 import type { StudioConnection } from './connection.js'
 import { assertUsedToolsUnchanged, unwrapMcpEnvelope, type ContractSnapshot } from './contract.js'
 import { bridgeStatus } from './bridge.js'
 import { StudioMcpEvaluator } from './evaluate.js'
-import { compileInvoiceNote } from './invoice-note.js'
+import { compileInvoiceCheck } from './invoice-note.js'
 import { invoicePilot, buildMappedStudioPlan } from './invoice-pilot.js'
-import { StudioMcpObserver } from './observe.js'
 import { approvedPublishGrants, approvedTestExecutionGrants, type Grant } from './policy.js'
 import { StudioMcpPublisher } from './publish.js'
 
@@ -46,14 +44,18 @@ function confirmed(actions: RunAction[], key: string, expected: string) {
   return matches.length === 1 && matches[0]?.status === expected
 }
 
-function skippedWrites(actions: RunAction[]) {
-  return ['Approval', 'Create_note'].every(k => confirmed(actions, k, 'Skipped'))
-}
-
-export function duplicateEvidence(actions: RunAction[]) {
-  return ['Existing', 'Already_recorded'].every(k => confirmed(actions, k, 'Succeeded'))
-    && !actions.some(a => a.actionName === 'No_prior_note' && a.status !== 'Skipped')
-    && skippedWrites(actions)
+export function markerEvidence(actions: RunAction[]): 'present' | 'absent' | undefined {
+  const reads = ['Invoice', 'Status', 'Order', 'Existing', 'Check_request_passed', 'Check_identity_passed', 'Check_marker_passed']
+  if (!reads.every(key => confirmed(actions, key, 'Succeeded'))) return
+  const allowed = new Set([...reads, 'Already_recorded', 'No_prior_note', 'Check_duplicate',
+    ...['Check_request', 'Check_identity', 'Check_marker'].flatMap(k => [k, k + '_passed', k + '_stop'])])
+  if (new Set(actions.map(a => a.actionName)).size !== actions.length || actions.some(a =>
+    !allowed.has(a.actionName) || (a.status !== 'Succeeded' && a.status !== 'Skipped') ||
+    (a.actionName.endsWith('_stop') ? a.status !== 'Skipped' :
+      !['Already_recorded','No_prior_note'].includes(a.actionName) && a.status !== 'Succeeded'))) return
+  const present = confirmed(actions,'Already_recorded','Succeeded')
+  const absent = confirmed(actions,'No_prior_note','Succeeded')
+  return present === absent ? undefined : present ? 'present' : 'absent'
 }
 
 type ReviewedConnection = { connectorId: string; connectionId: string; reference: string }
@@ -64,7 +66,7 @@ export async function invoiceConnections(environmentName: string, discover: (key
   const bindings = connections.map(x => ({ ...x, connectionReferenceLogicalName: x.connectionReferenceLogicalName ?? '' }))
   const connectorId = 'shared_dynamicsax'
   const operationId = 'GetItems'
-  const selected = [connectorId, 'shared_teams'].map(id => {
+  const selected = [connectorId].map(id => {
     const matches = bindings.filter(x => x.connectorId === id && x.isOwner && x.status === 'Connected')
     const binding = matches[0]
     ensure(matches.length === 1 && binding?.connectionReferenceLogicalName)
@@ -150,18 +152,14 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     const target = targetSchema.parse(input)
     await c!.runExclusive(() => guard(target))
     const { process, blueprint } = record()
-    const models = await new StudioMcpObserver(c!, baseline).readEnvironmentModels()
-    const environmentModels = models.status === 'live' ? models.list : undefined
-    const plan = buildMappedStudioPlan(process, blueprint, { includeDecisions: true, environmentModels })
-    stage = 'Check the AP blueprint and Studio agent connection.'
-    const base = await new StudioMcpWorkflowAuthor(c!, baseline).validateDraft(plan, { environmentModels })
-    ensure(base.valid)
+    stage = 'Check the reviewed AP blueprint.'
+    const plan = buildMappedStudioPlan(process, blueprint, { includeDecisions: true })
     return c!.runExclusive(async () => {
       const env = await guard(target)
-      stage = 'Check your Finance and Teams connections and the matching Finance hostname.'
+      stage = 'Check your Finance connection and the matching Finance hostname.'
       const {bindings, dataset, selected} = await invoiceConnections(env.name, discover)
-      const flow = compileInvoiceNote(base.payload, bindings, { ...target, dataset, reviewer: target.account }, true)
-      flow.displayName = 'PBC Guided invoice review ' + randomUUID().slice(0, 8)
+      const flow = compileInvoiceCheck(bindings, { company: target.company, invoice: target.invoice, order: target.order, dataset })
+      flow.displayName = 'PBC Finance marker check ' + randomUUID().slice(0, 8)
       stage = 'Studio could not verify the workflow. Check the connection and invoice identifiers.'
       const check = z.object({ valid: z.literal(true), findings: z.array(z.unknown()).max(0), definition, connections: z.unknown() })
         .parse(await call('validate', flow))
@@ -172,7 +170,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
   type Review = Awaited<ReturnType<typeof validate>>
   const recheck = async (r: Review) => {
     const env = await guard(r.target)
-    stage = 'Check that the reviewed Finance and Teams connections are still available. Validate again.'
+    stage = 'Check that the reviewed Finance connection is still available. Validate again.'
     const current = await invoiceConnections(env.name, discover, r.selected)
     ensure(current.dataset === r.dataset)
   }
@@ -212,7 +210,8 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     try {
       stage = 'Studio could not confirm activation. Verify the workflow state before continuing.'
       const pub = await new StudioMcpPublisher(c!, baseline, undefined, store).publishApproved(scope, approve('publish-workflow'))
-      ensure(pub.state === 'Activated' && pub.revision)
+      ensure(pub.state === 'Activated' && pub.revision && pub.workflowId.toLowerCase() === workflowId.toLowerCase()
+        && pub.environmentId.toLowerCase() === environmentId.toLowerCase())
       scope.expectedRevision = pub.revision
       await c!.runExclusive(async () => {
         await recheck(r)
@@ -221,6 +220,9 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       const evaluator = new StudioMcpEvaluator(c!, baseline, undefined, store)
       const start = await evaluator.executeApprovedTestRun({ ...scope, triggerInputs: { caseDetails: 'CHECK/' + r.target.invoice } },
         approve('run-workflow-test')).catch(() => undefined)
+      ensure(start?.status === 'matched' && start.runId && start.workflowId.toLowerCase() === workflowId.toLowerCase()
+        && start.environmentId.toLowerCase() === environmentId.toLowerCase()
+        && (!start.executedRevision || start.executedRevision === scope.expectedRevision))
       for (let i = 0; i < 20; i++) {
         const run = await c!.runExclusive(async () => {
           await guard(r.target)
@@ -228,25 +230,29 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           ensure(list.length <= 1)
           const item = list[0]
           if (!item || !['Succeeded', 'Failed', 'Cancelled', 'Canceled', 'TimedOut'].includes(item.status)) return
-          if (start?.runId) ensure(start.runId === item.runId)
+          ensure(start.runId === item.runId)
           const { actions } = z.object({ actions: z.array(z.object({ actionName: str, status: str })) })
             .parse(await call('list_run_actions', { workflowId, runId: item.runId }))
           return { actions, item }
         })
         if (run) {
           evaluator.reconcileUncertainTestStart(environmentId, workflowId)
-          duplicate = run.item.status === 'Succeeded' && duplicateEvidence(run.actions)
+          await c!.runExclusive(async () => {
+            await guard(r.target)
+            await verify(r, { workflowId, revision: scope.expectedRevision })
+          })
+          const finding = run.item.status === 'Succeeded' ? markerEvidence(run.actions) : undefined
+          duplicate = finding === 'present'
           const failed = run.actions.find(x => x.status === 'Failed')
-          const skipped = skippedWrites(run.actions)
-          if (duplicate) outcome = 'Existing note found. Teams approval and note creation were skipped.'
+          if (duplicate) outcome = 'Existing internal note confirmed. Finance was read only.'
           else {
             outcome = failed ? 'The workflow failed at ' + failed.actionName + '. Inspect the run in Studio.'
-              : run.actions.some(x => x.actionName === 'No_prior_note' && x.status === 'Succeeded')
+              : finding === 'absent'
                 ? 'No matching note found.' : 'Duplicate check inconclusive. Inspect run history.'
-            if (skipped) outcome += ' Approval and note creation were skipped.'
           }
           break
         }
+        if (i === 19) throw Error('Run did not complete within the check window.')
         await pause(2500)
       }
     } finally {
@@ -264,7 +270,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           await pause(1500)
         }
       })
-      if (disabled) stage = 'Workflow disabled. Inspect the run in Studio.'
+      if (disabled) stage = 'Workflow disabled. Inspect the run in Studio before another check.'
     }
     ensure(disabled)
     return { duplicate, disabled, outcome }
@@ -290,7 +296,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
         next = randomUUID()
         expires = Date.now() + 900000
         return res.json({ id: next, name: review.flow.displayName, dataset: review.dataset,
-          note: (review.flow.definition.actions.Note as { inputs: string }).inputs })
+          marker: 'PBC TEST ' + review.target.invoice })
       }
       ensure(review && next && token.parse(req.body).id === next && Date.now() < expires)
       next = ''

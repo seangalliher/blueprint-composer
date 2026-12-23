@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { REPO_ROOT } from '../paths.js'
 import { invoicePilot } from './invoice-pilot.js'
-import { compileInvoiceNote } from './invoice-note.js'
+import { compileInvoiceNote, compileInvoiceCheck } from './invoice-note.js'
 import { compileStudioWorkflowDefinition, EMBEDDED_AGENT_NODE_BINDING } from './workflow-compiler.js'
 
 const { plan } = invoicePilot(readFileSync(join(REPO_ROOT, 'samples/process-documents/source-to-pay/invoice-exception-triage.md'), 'utf8'))
@@ -57,6 +57,31 @@ it('requires a named human, fresh evidence and a single non-retrying note write'
 it('rejects ambiguous bindings and query text in operator input', () => {
   expect(() => compileInvoiceNote(base, [...bindings, bindings[0]!], target)).toThrow()
   expect(() => compileInvoiceNote(base, bindings, { ...target, invoice: "x' or true" })).toThrow()
+})
+it('emits only read operations for the guide, even with Teams available', () => {
+  const flow = compileInvoiceCheck(bindings,target)
+  expect(flow).toEqual(compileInvoiceCheck(bindings.slice(0,1),target))
+  expect(Object.keys(flow.connections)).toEqual(['shared_dynamicsax'])
+  const {actions}=flow.definition
+  expect(actions.Check_request).toMatchObject({
+    expression:{and:[{equals:["@equals(triggerBody()?['caseDetails'],'CHECK/DEMO-1')",true]}]},
+  })
+  const text=JSON.stringify(flow)
+  expect(text.match(/"operationId":"GetItems"/g)).toHaveLength(4)
+  expect(text.match(/"operationId":/g)).toHaveLength(4)
+  expect(text).not.toMatch(/PostItem|Create_note|Approval|shared_teams|agentnode|reviewer@|Webhook/i)
+  for(const id of ['Invoice','Status','Order','Existing']){
+    expect(actions[id]).toMatchObject({inputs:{parameters:{
+      dataset:target.dataset,$top:2,$filter:expect.stringContaining("dataAreaId eq 'demo'"),
+    }}})
+    expect(JSON.stringify(actions[id==='Existing'?'Check_marker':'Check_identity'])).toContain("body('"+id+"')?['value']?[0]?['dataAreaId']")
+  }
+  for(const field of ['Name','HeaderReference','Restriction','TypeId','PBC TEST DEMO-1','Internal'])
+    expect(JSON.stringify(actions.Check_marker)).toContain(field)
+  expect(actions.Check_duplicate).toMatchObject({runAfter:{Check_marker:['Succeeded']},
+    actions:{Already_recorded:{type:'Compose'}},else:{actions:{No_prior_note:{type:'Compose'}}}})
+  expect(()=>compileInvoiceCheck([],target)).toThrow()
+  expect(()=>compileInvoiceCheck(bindings,{...target,company:"X'"})).toThrow()
 })
 it('isolates a check-only request from both approval and writing, including when the marker is absent', () => {
   const { actions } = compileInvoiceNote(base, bindings, target, true).definition

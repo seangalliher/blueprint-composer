@@ -1,0 +1,235 @@
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import express from 'express'
+import { expect, it, vi } from 'vitest'
+import { BlueprintStore } from '../store.js'
+import { REPO_ROOT } from '../paths.js'
+import { contractFingerprint, snapshotTool, type ContractSnapshot } from './contract.js'
+import { registerGuide } from './guided.js'
+import type { StudioConnection } from './connection.js'
+import { StudioMcpPublisher } from './publish.js'
+import { StudioMcpEvaluator } from './evaluate.js'
+
+it.each([
+  'present',
+  'absent',
+  'lost response',
+  'wrong run',
+  'changed revision',
+  'stale connection',
+  'wrong company',
+  'previous activity',
+  'readback drift',
+])('runs a Finance-only guide through local HTTP with simulated Studio: %s', async (mode) => {
+  const dir = mkdtempSync(join(tmpdir(), 'guided-check-'))
+  const store = new BlueprintStore(dir, [])
+  const environmentId = randomUUID()
+  const workflowId = randomUUID()
+  const account = 'ap@example.org'
+  const target = {
+    account,
+    environment: environmentId,
+    signInKey: 'test',
+    invoice: 'DEMO-1',
+    order: 'PO-2',
+    company: 'DEMO',
+  }
+  const tools = ['manage_workflows', 'discover_resources'].map((name) => ({
+    name,
+    inputSchema: { type: 'object' },
+  }))
+  const snapshot: ContractSnapshot = {
+    schemaVersion: 1,
+    capturedAt: '2026-12-12T00:00:00.000Z',
+    bridge: { version: '1.0.2', protocol: '2025-11-25' },
+    ring: 'prod',
+    environment: { type: 'Sandbox' },
+    localTools: [],
+    onlineTools: tools.map(snapshotTool),
+    calls: [],
+    fingerprint: contractFingerprint(tools),
+  }
+  let state = 'Draft',
+    revision = 'v1',
+    started = false,
+    disabled = 0,
+    stale = false
+  const calls: string[] = []
+  let flow: Record<string, unknown> = {}
+  const answer = (action: string, params: Record<string, unknown>) => {
+    calls.push(action)
+    switch (action) {
+      case 'list_connections':
+        return {
+          connections: [
+            {
+              connectorId: 'shared_dynamicsax',
+              connectionId: stale ? 'changed' : 'own',
+              connectionReferenceLogicalName: 'ref',
+              status: 'Connected',
+              isOwner: true,
+            },
+          ],
+        }
+      case 'get_operation_schema':
+        return {
+          result: {
+            Properties: { InputsDefinition: { properties: { dataset: { 'x-ms-dynamic-list': {} } } } },
+          },
+        }
+      case 'resolve_parameter_values':
+        return { result: { value: [{ value: 'demo.operations.dynamics.com' }] } }
+      case 'validate':
+        return { ...params, valid: true, findings: [] }
+      case 'create':
+        flow = structuredClone(params)
+        return { workflowId, revision }
+      case 'get_definition':
+        return {
+          ...flow,
+          workflowId,
+          environmentId,
+          revision: started && mode === 'readback drift' ? 'other' : revision,
+          editUrl:
+            'https://copilotstudio.microsoft.com/environments/' + environmentId + '/flows/' + workflowId,
+        }
+      case 'list_runs':
+        return {
+          items:
+            started || mode === 'previous activity'
+              ? [{ status: 'Succeeded', runId: mode === 'wrong run' ? 'different' : 'run' }]
+              : [],
+        }
+      case 'list_run_actions':
+        return {
+          actions: [
+            'Invoice',
+            'Status',
+            'Order',
+            'Existing',
+            'Check_request_passed',
+            'Check_identity_passed',
+            'Check_marker_passed',
+            mode === 'absent' ? 'No_prior_note' : 'Already_recorded',
+          ].map((actionName) => ({
+            actionName,
+            status:
+              mode === 'wrong company' && actionName === 'Check_identity_passed' ? 'Skipped' : 'Succeeded',
+          })),
+        }
+      case 'get_summary':
+        return { summary: { workflowId, state, displayName: flow.displayName } }
+      case 'set_enabled':
+        if (params.enabled !== false) throw Error('Unexpected activation')
+        disabled++
+        state = 'Draft'
+        return {}
+      default:
+        throw Error('Unexpected operation ' + action)
+    }
+  }
+  const connection = {
+    runExclusive: async (fn: () => Promise<unknown>) => fn(),
+    status: async () => ({
+      ready: true,
+      account,
+      signInKey: 'test',
+      environment: { id: environmentId, type: 'Sandbox', name: 'Demo' },
+    }),
+    onlineToolDescriptors: async () => tools,
+    clearReadCache: async () => {},
+    callOnlineTool: async (_name: string, args: { action: string; parameters: Record<string, unknown> }) => ({
+      json: answer(args.action, args.parameters),
+    }),
+  } as unknown as StudioConnection
+  const publish = vi.spyOn(StudioMcpPublisher.prototype, 'publishApproved').mockImplementation(async () => {
+    state = 'Activated'
+    revision = 'v2'
+    return {
+      status: 'published',
+      state,
+      workflowId,
+      environmentId,
+      revision,
+      note: 'fixture',
+      checkedAt: new Date().toISOString(),
+    }
+  })
+  const test = vi
+    .spyOn(StudioMcpEvaluator.prototype, 'executeApprovedTestRun')
+    .mockImplementation(async () => {
+      started = true
+      if (mode === 'lost response') throw Error('Lost response')
+      return {
+        status: mode === 'changed revision' ? 'revision-mismatch' : 'matched',
+        environmentId,
+        workflowId,
+        runId: 'run',
+        executedRevision: revision,
+        note: 'fixture',
+        checkedAt: new Date().toISOString(),
+      }
+    })
+  const app = express()
+  app.use(express.json({ limit: '512kb' }))
+  registerGuide(app, store, connection, async () => snapshot, dir)
+  const server = app.listen(0, '127.0.0.1')
+  try {
+    await new Promise<void>((done) => server.once('listening', done))
+    const address = server.address()
+    if (!address || typeof address === 'string') throw Error('Missing local server')
+    const post = async (path: string, input: object) => {
+      const res = await fetch('http://127.0.0.1:' + address.port + '/api/guide/' + path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      return { status: res.status, data: (await res.json()) as Record<string, unknown> }
+    }
+    const source = readFileSync(
+      join(REPO_ROOT, 'samples/process-documents/source-to-pay/invoice-exception-triage.md'),
+      'utf8',
+    )
+    expect((await post('save', { source, title: 'Invoice' })).data.pilot).toBe(true)
+    const review = await post('validate', target)
+    expect(review.data).toMatchObject({ marker: 'PBC TEST DEMO-1', dataset: 'demo.operations.dynamics.com' })
+    stale = mode === 'stale connection'
+    const draft = await post('create', { id: review.data.id })
+    if (stale) {
+      expect(draft.status).toBe(409)
+      expect(calls).not.toContain('create')
+      return
+    }
+    expect(draft.status, JSON.stringify(draft.data)).toBe(200)
+    expect(JSON.stringify(flow)).not.toMatch(/PostItem|shared_teams|Approval|agentnode/)
+    const run = await post('test', { id: draft.data.id })
+    const uncertain = [
+      'previous activity',
+      'changed revision',
+      'lost response',
+      'wrong run',
+      'readback drift',
+    ].includes(mode)
+    expect(run.status, JSON.stringify(run.data)).toBe(uncertain ? 409 : 200)
+    expect(existsSync(join(dir, 'guided-operation.json'))).toBe(uncertain)
+    if (!uncertain) expect(run.data).toMatchObject({ duplicate: mode === 'present', disabled: true })
+    if (mode === 'absent') expect(run.data.outcome).toContain('No matching')
+    if (mode === 'wrong company') expect(run.data.outcome).toContain('inconclusive')
+    expect((await post('test', { id: draft.data.id })).status).toBe(409)
+    const expected = mode === 'previous activity' ? 0 : 1
+    expect(publish).toHaveBeenCalledTimes(expected)
+    expect(test).toHaveBeenCalledTimes(expected)
+    if (expected) expect(test.mock.calls[0][0].triggerInputs).toEqual({ caseDetails: 'CHECK/DEMO-1' })
+    expect(disabled).toBe(expected)
+    expect(state).toBe('Draft')
+  } finally {
+    test.mockRestore()
+    publish.mockRestore()
+    server.closeAllConnections()
+    await new Promise<void>((done) => server.close(() => done()))
+    store.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -13,7 +13,7 @@ const sample = 'Vendor invoice exception resolution'
 const stages = ['Procedure', 'Process', 'Sandbox', 'Draft', 'Test', 'Results']
 type Sandbox = { id: string; name: string; type?: string }
 type Status = { signedIn: boolean; signingIn: boolean; account: string; signInKey: string; contractVerified: boolean }
-type Preview = { id: string; name: string; dataset: string; note: string }
+type Preview = { id: string; name: string; dataset: string; marker: string }
 type Result = { duplicate: boolean; disabled: boolean; outcome: string }
 async function request<T>(path: string, body?: object): Promise<T> {
   const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
@@ -154,7 +154,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
         <button className="button button-secondary" style={{ marginTop: 16 }} onClick={close}>Go to my workspace</button>
       </>}
       {step > 0 && <><small>{doc.pilot ? 'Source to pay  /  Accounts payable' : 'Local process'}</small>
-        <h3>{step === 5 ? result?.duplicate ? 'Duplicate note prevented' : result ? 'Review the run' : 'Process saved' : doc.title}</h3></>}
+        <h3>{step === 5 ? result?.duplicate ? 'Existing note confirmed' : result ? 'Review the run' : 'Process saved' : doc.title}</h3></>}
       {step === 1 && <>
         {doc.pilot ? <><p>Give AP a documented next step when invoice lines and receipts are missing. Track minutes to a review-ready brief.</p>
           <div className="guide-map">{[
@@ -186,7 +186,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
       {step === 2 && <>
         <p>Your blueprint is saved. Choose a sandbox and a pending invoice with an existing Composer test note.</p>
         {missing && doc.enabled ? <p>To connect, run Setup again and select the Studio connector. Your local processes will be preserved.</p> : !doc.enabled ? <p>For connected testing, start Composer with <code>npm run guided</code> from the app folder using Studio MCP.</p>
-          : !account ? <p>Use your Microsoft account with existing Finance, Teams and agent connections. You can also stop here and explore your saved process locally.</p>
+          : !account ? <p>Use your Microsoft account with an existing Finance connection you own. You can also stop here and explore your saved process locally.</p>
             : <><p>Signed in as <strong>{account}</strong></p>
               <button disabled={!!busy} onClick={()=>void work('Disconnecting…', async()=>{
                 await request(connection + '/disconnect', {})
@@ -205,10 +205,10 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
         <p><strong>{env?.name} · {fields.company}</strong> / {fields.invoice} / PO {fields.order}</p>
         {result ? <div className="guide-callout" role="status"><ShieldCheck/>{result.outcome}<strong>{result.disabled ? 'Workflow disabled · Draft' : 'Verify deactivation immediately in Studio.'}</strong></div>
           : <><div className="guide-callout"><ShieldCheck/><strong>{draft ? 'Manual draft verified' : 'Validated with Studio'}</strong>{preview.name}<br/>{preview.dataset}</div>
-            <p>The test checks for an existing note and stops. It cannot send an approval or write to Finance.</p>
-            <details><summary>What could this workflow do outside the test?</summary>
-              <p>A separate manual run with the invoice number can request approval from {account} in Teams. After approval it rechecks the records before adding this note.</p>
-              <blockquote>{preview.note}</blockquote></details>
+            <p>Read-only Finance check · Look for the internal note named <strong>{preview.marker}</strong>.</p>
+            <details><summary>What will the workflow read?</summary>
+              <p>Invoice header, processing status, purchase order line and matching attachment in the selected legal entity.
+                This workflow has no agent, approval or write action. It cannot determine whether the vendor billed twice.</p></details>
             {draft && <p>Activation and one test may use Copilot credits. Composer will then disable the workflow. Keep this window open.</p>}</>}
         {draft && <a href={draft.url} target="_blank" rel="noreferrer">Open workflow in Studio ↗</a>}
       </>}

@@ -54,9 +54,9 @@ Use **New process** to start from an existing blueprint. Choose **Blueprint
 library → Start with a procedure** to upload a numbered procedure.
 Uploaded procedures become local drafts. Only the reviewed invoice example
 has a guided connected rehearsal. The rehearsal reads Finance, checks for an
-existing test note and stops before sending approval or writing. Activating
-and running the published workflow separately with a bare invoice number can
-send a Teams request and add an approved internal note. Use a sandbox only.
+existing test note and stops. Newly generated checks use one Finance
+connection and have no Teams or write action. Older drafts may still
+include a supervised write path. Inspect them separately. Use a sandbox only.
 Connected tests need existing permissions, connections and may use credits.
 
 Keep Composer running until the result confirms deactivation. If interrupted,

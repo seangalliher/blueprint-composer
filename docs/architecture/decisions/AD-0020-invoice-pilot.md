@@ -10,6 +10,19 @@ description: A bounded process-to-workflow pilot for an isolated environment.
 - Delivery status: Sandbox pilot
 - Dependencies: AD-0014
 
+## Guided Finance boundary (#20)
+
+Generate a separate read-only manual workflow for the guided duplicate
+check. Bind only the reviewed Finance connection. Accept only the specific
+CHECK input, verify source and company, and compare the returned marker
+identity before reporting a match. The generated definition has no agent,
+approval, message, ERP create or update operation. Treat missing or
+contradictory action evidence as inconclusive. A negative result confers
+no permission to write. Retain the experimental AD-0021 compiler separately
+for prior supervised-note scenarios. Do not upgrade existing Studio assets
+implicitly. Continue to require confirmation for Studio changes, readback
+and deactivation. Service validation of this definition remains pending.
+
 ## First Implementation Slice
 
 Use an explicit, reviewed SOP mapping for the single-line Procure to Pay pilot.

@@ -41,12 +41,20 @@ const host = (id: string, operationId: string) => ({
 
 /** Manual, single-invoice sandbox specialization. No model output reaches a connector input. */
 export function compileInvoiceNote(base: CompiledWorkflowPayload, bindings: Binding[], target: InvoiceTarget, guided = false) {
+  return compileInvoice(base, bindings, target, guided)
+}
+
+export function compileInvoiceCheck(bindings: Binding[], target: Omit<InvoiceTarget, 'reviewer'>) {
+  return compileInvoice(undefined, bindings, { ...target, reviewer: '' }, false)
+}
+
+function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Binding[], target: InvoiceTarget, guided: boolean) {
   const { dataset, company, invoice, order, reviewer } = target
   if (!/^[a-z0-9-]+\.operations\.dynamics\.com$/i.test(dataset)
     || !/^[A-Z0-9]{2,4}$/.test(company) || ![order, invoice].every(x => /^[a-zA-Z0-9_-]{1,30}$/.test(x))
-    || !/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(reviewer)) throw new Error('Invalid sandbox target.')
-  const connections: Record<string, unknown> = { ...base.connectionReferences }
-  for (const id of [finance, teams]) {
+    || base && !/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(reviewer)) throw new Error('Invalid sandbox target.')
+  const connections: Record<string, unknown> = { ...base?.connectionReferences }
+  for (const id of base ? [finance, teams] : [finance]) {
     const matches = bindings.filter(x => x.connectorId === id && x.status === 'Connected' && x.isOwner)
     const binding = matches[0]
     if (matches.length !== 1 || !binding?.connectionReferenceLogicalName || !binding.connectionId) throw new Error('Missing or ambiguous connection.')
@@ -55,9 +63,6 @@ export function compileInvoiceNote(base: CompiledWorkflowPayload, bindings: Bind
       connection: { connectionReferenceLogicalName: binding.connectionReferenceLogicalName }, runtimeSource: 'embedded',
     }
   }
-  const agent = base.definition.actions.step_1_review_agent
-  if (agent?.type !== 'OpenApiConnection' || agent.inputs.host.apiId !== '/providers/Microsoft.PowerApps/apis/shared_agentnode'
-    || agent.metadata.pbcProcessId !== 'procure-to-pay-invoice-review') throw new Error('Expected the AP review agent.')
   const actions: Record<string, unknown> = {}
   let prior = ''
   function add(key: string, action: object) {
@@ -85,7 +90,7 @@ export function compileInvoiceNote(base: CompiledWorkflowPayload, bindings: Bind
   const none = (key: string) => `equals(length(${values(key)}),0)`
   const live = `equals(triggerBody()?['caseDetails'],'${invoice}')`
   const rehearsal = `equals(triggerBody()?['caseDetails'],'CHECK/${invoice}')`
-  requireCheck('Check_request', [guided ? `or(${live},${rehearsal})` : live])
+  requireCheck('Check_request', [!base ? rehearsal : guided ? `or(${live},${rehearsal})` : live])
   // GetItems generates a new ItemInternalId on every fetch, even for unchanged rows.
   // Compare all returned ERP fields and the OData version, omitting only that transport ID.
   const stableRow = (key: string) => `removeProperty(first(${values(key)}),'ItemInternalId')`
@@ -98,10 +103,10 @@ export function compileInvoiceNote(base: CompiledWorkflowPayload, bindings: Bind
     const existing = prefix + 'Existing'
     read(header, 'VendorInvoiceHeaders', `InvoiceNumber eq '${invoice}'`, 'dataAreaId,InvoiceNumber,HeaderReference,PurchaseOrderNumber,VendorInvoiceReviewStatus,Currency,InvoiceAccount')
     read(status, 'VendInvoiceInfoTableBiEntities', `Num eq '${invoice}' and PurchId eq '${order}'`, 'dataAreaId,Num,PurchId,VendInvoiceSaveStatus,ParmJobStatus,InvoiceAccount')
-    read(po, 'PurchaseOrderLinesV2', `PurchaseOrderNumber eq '${order}'`, 'PurchaseOrderNumber,OrderedPurchaseQuantity,PurchasePrice,InventoryLotId')
+    read(po, 'PurchaseOrderLinesV2', `PurchaseOrderNumber eq '${order}'`, base ? 'PurchaseOrderNumber,OrderedPurchaseQuantity,PurchasePrice,InventoryLotId' : 'dataAreaId,PurchaseOrderNumber')
     requireCheck(prefix + 'Check_identity', [
       single(header), single(status), single(po),
-      ...[header, status].map(key => `equals(toLower(coalesce(${field(key, 'dataAreaId')},'')),'${company.toLowerCase()}')`),
+      ...(base ? [header, status] : [header, status, po]).map(key => `equals(toLower(coalesce(${field(key, 'dataAreaId')},'')),'${company.toLowerCase()}')`),
       `equals(${field(header, 'InvoiceNumber')},'${invoice}')`,
       `equals(${field(status, 'Num')},'${invoice}')`,
       `equals(${field(status, 'PurchId')},'${order}')`,
@@ -115,6 +120,24 @@ export function compileInvoiceNote(base: CompiledWorkflowPayload, bindings: Bind
       `equals(${field(status, 'VendInvoiceSaveStatus')},'Pending')`,
       `equals(${field(status, 'ParmJobStatus')},'ContainErrors')`,
     ])
+    if (!base) {
+      read(existing, noteTable, noteFilter, 'dataAreaId,HeaderReference,Name,Notes,TypeId,Restriction')
+      const identity = [
+        single(existing),
+        `equals(toLower(coalesce(${field(existing,'dataAreaId')},'')),'${company.toLowerCase()}')`,
+        `equals(${field(existing,'HeaderReference')},${headerRef})`,
+        `equals(${field(existing,'Name')},'${marker}')`,
+        `equals(${field(existing,'TypeId')},'Note')`,
+        `equals(${field(existing,'Restriction')},'Internal')`,
+      ]
+      requireCheck('Check_marker', [`or(${none(existing)},and(${identity.join(',')}))`])
+      add('Check_duplicate', {
+        type: 'If', expression: { and: [{ equals: ['@' + single(existing), true] }] },
+        actions: { Already_recorded: { type: 'Compose', metadata: { nodeId: 'Already_recorded' }, runAfter: {}, inputs: 'Existing marker found' } },
+        else: { actions: { No_prior_note: { type: 'Compose', metadata: { nodeId: 'No_prior_note' }, runAfter: {}, inputs: 'No matching marker' } } },
+      })
+      return
+    }
     read(lines, 'VendorInvoiceLines', `HeaderReference eq '@{${headerRef}}'`, 'HeaderReference,InvoiceLineNumber,ReceiveNow')
     read(receipts, 'VendPackingSlipTransBiEntities', `OrigPurchid eq '${order}'`, 'OrigPurchid,Qty')
     // Finance validates required attachment fields only when at least one row is returned.
@@ -133,6 +156,25 @@ export function compileInvoiceNote(base: CompiledWorkflowPayload, bindings: Bind
     ])
   }
   evidence('')
+  if (!base) return {
+    displayName: 'PBC Finance marker check',
+    connections,
+    definition: {
+      $schema: 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#',
+      contentVersion: '1.0.0.0',
+      parameters: {
+        $authentication: { defaultValue: {}, type: 'SecureObject' },
+        $connections: { defaultValue: {}, type: 'Object' },
+      },
+      triggers: { manual: { type: 'Request', kind: 'Button', inputs: { schema: {
+        type: 'object', properties: { caseDetails: { type: 'string', title: 'Check request' } }, required: ['caseDetails'],
+      } } } },
+      actions, outputs: {},
+    },
+  }
+  const agent = base.definition.actions.step_1_review_agent
+  if (agent?.type !== 'OpenApiConnection' || agent.inputs.host.apiId !== '/providers/Microsoft.PowerApps/apis/shared_agentnode'
+    || agent.metadata.pbcProcessId !== 'procure-to-pay-invoice-review') throw new Error('Expected the AP review agent.')
   add('Review', { ...agent, metadata: { ...agent.metadata, nodeId: 'Review' }, inputs: { ...agent.inputs, parameters: {
     ...agent.inputs.parameters,
     'body/message': `AP-SOP-014 step 4. A pending USD invoice has a processing error. No invoice lines or receipt were returned. PO quantity @{${field('Order', 'OrderedPurchaseQuantity')}}. Draft a short AP review question. Never authorize, post, send or pay. Require human review and mark executionState not-executed.`,

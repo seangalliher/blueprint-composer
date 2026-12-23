@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { invoiceConnections, duplicateEvidence, pilotGrants } from './guided.js'
+import { invoiceConnections, markerEvidence, pilotGrants } from './guided.js'
 import { StudioPolicy, approvedPublishGrants } from './policy.js'
 
 it('limits the guided session to disable and keeps normal sessions unchanged', () => {
@@ -15,15 +15,20 @@ it('limits the guided session to disable and keeps normal sessions unchanged', (
 })
 
 it('only claims prevention with explicit run evidence', () => {
-  const evidence = ['Existing', 'Already_recorded', 'Approval', 'Create_note'].map((actionName, i) => ({
-    actionName, status: i < 2 ? 'Succeeded' : 'Skipped',
-  }))
-  expect(duplicateEvidence(evidence)).toBe(true)
-  expect(duplicateEvidence([...evidence, {actionName:'No_prior_note',status:'Succeeded'}])).toBe(false)
-  for (const item of evidence) {
-    expect(duplicateEvidence([...evidence, {...item,status:'Succeeded'}])).toBe(false)
-    expect(duplicateEvidence(evidence.filter(x => x !== item))).toBe(false)
-    expect(duplicateEvidence(evidence.map(x => x === item ? { ...x, status: 'Failed' } : x))).toBe(false)
+  const reads = ['Invoice','Status','Order','Existing','Check_request_passed','Check_identity_passed','Check_marker_passed']
+    .map(actionName => ({actionName,status:'Succeeded'}))
+  expect(markerEvidence(reads)).toBeUndefined()
+  for (const [key, other, expected] of [['Already_recorded','No_prior_note','present'],['No_prior_note','Already_recorded','absent']] as const) {
+    const evidence = [...reads,{actionName:key,status:'Succeeded'}]
+    expect(markerEvidence(evidence)).toBe(expected)
+    expect(markerEvidence([...evidence,{actionName:other,status:'Skipped'}])).toBe(expected)
+    for (const actionName of [other,'Check_marker_stop','Approval','Create_note','unknown'])
+      expect(markerEvidence([...evidence,{actionName,status:'Succeeded'}])).toBeUndefined()
+    for(const item of evidence){
+      expect(markerEvidence([...evidence,item])).toBeUndefined()
+      expect(markerEvidence(evidence.filter(x=>x!==item))).toBeUndefined()
+      expect(markerEvidence(evidence.map(x=>x===item?{...x,status:'Failed'}:x))).toBeUndefined()
+    }
   }
 })
 
@@ -44,7 +49,9 @@ it('rechecks the exact owned connections and Finance dataset without changing th
   const { selected } = await invoiceConnections('Demo', read(rows))
   expect((await invoiceConnections('Demo', read([...rows].reverse()), selected)).selected).toEqual(selected)
   await expect(invoiceConnections('Other', read(rows), selected)).rejects.toThrow()
-  for (const row of rows) {
+  expect(selected.map(x=>x.connectorId)).toEqual(['shared_dynamicsax'])
+  expect((await invoiceConnections('Demo',read(rows.slice(0,1)),selected)).selected).toEqual(selected)
+  for (const row of rows.slice(0,1)) {
     await expect(invoiceConnections('Demo', read([...rows,row]), selected)).rejects.toThrow()
     for (const change of [{ isOwner:false }, { status:'Expired' }, { connectionId:'new' }, { connectionReferenceLogicalName:'changed' }]) {
       const changed = rows.map(item => item === row ? {...item,...change} : item)

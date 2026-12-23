@@ -176,8 +176,7 @@ the reviewed AP-SOP-014 example. Compare the extracted steps with the source
 and see where the review agent and accounts payable share the work.
 
 For a connected rehearsal, use a Studio sandbox with the same name as the
-Finance hostname prefix, an available agent model and existing owned Finance
-and Teams connections. Use a pending USD demo invoice with a processing error,
+Finance hostname prefix and an existing Finance connection you own. Use a pending USD demo invoice with a processing error,
 its PO and a prior internal note named `PBC TEST <invoice number>`.
 Validation precedes draft creation. The final button authorizes activation,
 one manual check that can consume credits, and deactivation. Keep Composer
@@ -185,9 +184,9 @@ running until the result confirms Draft. If interrupted, open the named
 workflow in Studio to verify its state and run history before taking action.
 
 The check looks for an earlier resolution note. It does not determine whether
-a vendor billed twice. Outside the guide, activating the draft and submitting
-the bare invoice number can request a real Teams decision and add an internal
-note after approval and a fresh record check. Treat that as a separate operation.
+a vendor billed twice. New guided definitions contain only Finance reads
+and local control actions. Earlier guided drafts may still contain a supervised
+note path. Inspect existing drafts before running them.
 Standard startup leaves guided activation and testing disabled.
 
 ## Documentation

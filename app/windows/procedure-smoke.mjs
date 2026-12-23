@@ -148,6 +148,56 @@ try {
   )
   await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
   console.log('Narrative selection, roles, classification, reorder, confirmation and local save passed')
+
+  // Stub Studio at the browser boundary. No account, remote tool or tenant here.
+  await button('Done').click()
+  await page.unrouteAll({behavior:'wait'})
+  await page.route('**/api/guide',async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,json:{...await response.json(),enabled:true,bridge:'ready'}})
+  })
+  await page.route('**/api/studio/connection**',route=>route.fulfill({json:{
+    signedIn:true,account:'review@example.org',signInKey:'fixture',contractVerified:true,
+    environments:[{id:environment,name:'Demo',type:'Sandbox'}],
+  }}))
+  const steps=[]
+  await page.route('**/api/guide/validate',route=>{
+    steps.push('validate')
+    expect(route.request().postDataJSON()).toMatchObject({company:'DEMO',invoice:'INV-1',order:'PO-2',environment})
+    return route.fulfill({json:{id:'preview',name:'Demo check',dataset:'demo.operations.dynamics.com',marker:'PBC TEST INV-1'}})
+  })
+  await page.route('**/api/guide/create',route=>{
+    steps.push('create')
+    expect(route.request().postDataJSON()).toEqual({id:'preview'})
+    return route.fulfill({json:{id:'draft',url:'https://example.org/draft'}})
+  })
+  await page.route('**/api/guide/test',route=>{
+    steps.push('test')
+    expect(route.request().postDataJSON()).toEqual({id:'draft'})
+    return route.fulfill({json:{duplicate:true,disabled:true,outcome:'Existing internal note confirmed. Finance was read only.'}})
+  })
+  await button('Start with a procedure').click()
+  await page.getByRole('button',{name:/Try vendor invoice exceptions/}).click()
+  await button('Save and continue').click()
+  await button('Connect to Studio').click()
+  await field('Sandbox').selectOption(environment)
+  await field('Legal entity').fill('demo')
+  await field('Invoice number').fill('INV-1')
+  await field('Purchase order').fill('PO-2')
+  await button('Validate workflow').click()
+  await expect(page.getByText('PBC TEST INV-1')).toBeVisible()
+  await page.getByText('What will the workflow read?').click()
+  await expect(page.getByText(/no agent, approval or write action/)).toBeVisible()
+  await checkAccess(page,'Read-only guided review')
+  expect(steps).toEqual(['validate'])
+  await button('Create unpublished draft').click()
+  await expect(page.getByText('Manual draft verified')).toBeVisible()
+  expect(steps).toEqual(['validate','create'])
+  await button('Activate, check once and disable').click()
+  await expect(page.getByText('Existing note confirmed')).toBeVisible()
+  await expect(page.getByText('Workflow disabled · Draft')).toBeVisible()
+  expect(steps).toEqual(['validate','create','test'])
+  console.log('Simulated Finance check and explicit confirmation boundaries passed')
 } finally {
   await browser?.close()
   if (app.exitCode === null) {
