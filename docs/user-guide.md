@@ -554,7 +554,13 @@ mapping. Agent names, IDs and instructions are excluded from this summary.
 
 The local preview still describes workflow coverage. A standalone reference
 remains a difference, even when it serves the same step as an inline agent.
-Check availability, permissions and actual runs separately in Studio.
+To check availability, select **Check linked assets in Studio** before
+comparing. This asks Studio to read up to 500 linked assets without running
+them. Expand **Linked assets** to see statuses in saved order within each
+type. Missing means Studio reported a deleted reference. Unknown means
+Composer could not confirm the state. The response format still needs
+sandbox validation. Check permissions and actual runs in Studio. Availability
+stays outside the comparison and the downloaded kit.
 
 After an exact match, select **Download process kit with Studio setup**.
 The ZIP includes a historical comparison date and reference count in

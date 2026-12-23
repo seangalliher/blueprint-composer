@@ -11,7 +11,12 @@ const agent = z.union([
     agentId: z.never().optional(),
     id: z.never().optional(),
   }),
-  z.object({ kind: z.literal('Agent'), agentId: z.uuid(), schemaName: z.never().optional(), id: z.never().optional() }),
+  z.object({
+    kind: z.literal('Agent'),
+    agentId: z.uuid(),
+    schemaName: z.never().optional(),
+    id: z.never().optional(),
+  }),
 ])
 const item = z.object({ kind: z.string() })
 const list = z.array(z.unknown()).max(12)
@@ -67,4 +72,51 @@ export function standaloneReferences(saved: Saved, local: { id: string; label: s
   if (saved.schemaVersion !== '1.0' || saved.assets.some((a) => !['Workflow', 'Agent'].includes(a.kind)))
     return unknown
   return { unresolved: false, agents: [...refs.values()] }
+}
+
+const workflow = z.object({
+  kind: z.literal('Workflow'),
+  id: z.uuid(),
+  agentId: z.never().optional(),
+  schemaName: z.never().optional(),
+})
+const assetKey = (value: unknown) => {
+  const w = workflow.safeParse(value)
+  return w.success ? 'workflow:' + w.data.id.toLowerCase() : keyOf(value)
+}
+const rows = z.array(z.unknown()).max(500)
+const state = z.object({
+  status: z.enum(['ok', 'draft', 'notPublished', 'dangling', 'noAccess']),
+  unread: z.literal(false).optional(),
+})
+type Status = z.infer<typeof state>['status'] | 'unknown'
+
+// The guide specifies the status vocabulary but offers no typed output schema.
+// Accept only identifiable flat rows. A failed join says nothing about deletion.
+export function linkedAvailability(definition: unknown, assets: unknown) {
+  const saved = z.object({ schemaVersion: z.literal('1.0'), assets: rows }).safeParse(definition)
+  const live = rows.safeParse(assets)
+  if (!saved.success || !live.success) return null
+  const keys = saved.data.assets.map(assetKey)
+  if (new Set(keys.map((k) => k?.toLowerCase())).size !== keys.length) return null
+  const values = new Map<string, { key: string; status: Status }>()
+  for (const row of live.data) {
+    const key = assetKey(row)
+    if (!key) return null
+    const normalized = key.toLowerCase()
+    const result = state.safeParse(row)
+    values.set(normalized, {
+      key,
+      status: !values.has(normalized) && result.success ? result.data.status : 'unknown',
+    })
+  }
+  const agents: Status[] = []
+  const workflows: Status[] = []
+  for (const key of keys) {
+    if (!key) return null
+    const match = values.get(key.toLowerCase())
+    const statuses = key.startsWith('workflow:') ? workflows : agents
+    statuses.push(match?.key === key ? match.status : 'unknown')
+  }
+  return { agents, workflows }
 }

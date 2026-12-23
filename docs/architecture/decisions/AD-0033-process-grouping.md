@@ -74,7 +74,7 @@ local process, or retain raw runs, credit figures or diagnostic messages.
 
 An optional saved process agent ID requests a fresh read in the selected
 sandbox. Require an unchanged tool descriptor, a non-destructive read-only
-get action, and the same account and environment throughout. Read only the
+get action, and the same account and environment throughout. By default read only the
 definition and revision. Recheck the local company assignment, process,
 blueprint, and each workflow revision under the same conditions as preview.
 Compare display name, process name, goal, ordered steps, references and
@@ -111,6 +111,16 @@ The receiving owner must recreate or locate the process in their own
 environment and check references again. The note carries no service
 authority. It provides neither proof of current state nor instructions
 for an agent to invoke a workflow.
+
+## Optional linked asset check
+
+An explicit selection for a particular saved process can include asset
+states in that same sandbox get request. Use the recorded guide's status
+vocabulary. Treat the response layout as provisional until a live check.
+Join by unique typed identity only. Incomplete or ambiguous evidence stays
+unknown. Return only per-kind ordinals and bounded states. This separate
+snapshot cannot alter the definition comparison, enter a kit or authorize
+execution. Never retry an unread asset automatically.
 
 ## Validation
 

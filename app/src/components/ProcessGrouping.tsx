@@ -61,7 +61,31 @@ function ComparisonSummary({ report }: { report: Comparison }) {
   )
 }
 
+const statusLabels = {
+  ok: 'Available', draft: 'Draft', notPublished: 'Unpublished', dangling: 'Missing',
+  noAccess: 'Access unavailable', unknown: 'Unknown',
+}
+type Status = keyof typeof statusLabels
+type Availability = { agents: Status[]; workflows: Status[] } | null
+
+function LinkedStates({ data }: { data: Availability }) {
+  if (!data) return <p>Couldn’t verify linked assets. Check them in Studio.</p>
+  const rows = [...data.agents, ...data.workflows]
+  if (!rows.length) return <p>No assets in the saved process.</p>
+  return (
+    <details>
+      <summary>Linked assets · {rows.filter(s => s === 'ok').length} of {rows.length} confirmed available</summary>
+      <p>Numbers follow the saved process within each type. Unknown means the check was inconclusive.</p>
+      <ul>
+        {data.agents.map((s, i) => <li key={i}>Agent {i + 1} · {statusLabels[s]}</li>)}
+        {data.workflows.map((s, i) => <li key={i}>Workflow {i + 1} · {statusLabels[s]}</li>)}
+      </ul>
+    </details>
+  )
+}
+
 type Preview = {
+  availability?: Availability
   comparison?: Comparison
   draft: {
     displayName: string
@@ -93,6 +117,7 @@ export function ProcessGrouping({
   const [name, setName] = useState(process.name.slice(0, 30).trim())
   const [selected, setSelected] = useState<string[]>([])
   const [agentId, setAgentId] = useState('')
+  const [checkAssets, setCheckAssets] = useState(false)
   const compare = agentId.trim() !== ''
   const invalidId = compare && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(agentId.trim())
   const [busy, setBusy] = useState(false)
@@ -135,6 +160,7 @@ export function ProcessGrouping({
           companyId,
           environment,
           displayName: name.trim(),
+          ...(compare && checkAssets ? { includeAssetStates: true } : {}),
           ...(compare ? { agentId: agentId.trim() } : {}),
           workflowIds: picked.map((c) => c.identity.workflowId),
         }),
@@ -219,6 +245,7 @@ export function ProcessGrouping({
                 disabled={!!blocked || (!checked && picked.length >= 10)}
                 onChange={() => {
                   reset()
+                  setCheckAssets(false)
                   setSelected(checked ? selected.filter((url) => url !== link.url) : [...selected, link.url])
                 }}
               />
@@ -250,7 +277,14 @@ export function ProcessGrouping({
             Saved process agent ID (optional)
             <input type="text" autoComplete="off" spellCheck={false} maxLength={64}
               placeholder="Compare with a Studio process" value={agentId} aria-invalid={invalidId}
-              onChange={event => { reset(); setAgentId(event.target.value) }} />
+              onChange={event => { reset(); setCheckAssets(false); setAgentId(event.target.value) }} />
+          </label>
+        )}
+        {eligible && compare && !invalidId && (
+          <label>
+            <input type="checkbox" checked={checkAssets}
+              onChange={event => { reset(); setCheckAssets(event.target.checked) }} />
+            <span>Check linked assets in Studio (reads up to 500 agents and workflows without running them)</span>
           </label>
         )}
         {invalidId && <small>Enter a complete process agent UUID or clear it to check workflow coverage only.</small>}
@@ -275,6 +309,7 @@ export function ProcessGrouping({
             confirm execution or results.
           </p>
           {preview.comparison && <ComparisonSummary report={preview.comparison} />}
+          {preview.availability !== undefined && <LinkedStates data={preview.availability} />}
           {preview.comparison?.standalone && <SavedAgents data={preview.comparison.standalone} />}
           {compare && exactStudioMatch(preview.comparison) && (
             <div>

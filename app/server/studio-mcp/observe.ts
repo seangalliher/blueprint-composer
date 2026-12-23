@@ -667,7 +667,7 @@ export class StudioMcpObserver {
     }, signal)
   }
 
-  private async readProcess(action: 'get' | 'inspect', environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal) {
+  private async readProcess(action: 'get' | 'inspect', environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal, includeAssetStates = false) {
     return this.connection.runExclusive(async () => {
       const refuse = (): never => { throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Could not verify this process inspection in the selected sandbox.') }
       const session = async () => {
@@ -701,16 +701,16 @@ export class StudioMcpObserver {
       if (action === 'get' ? asRecord(props?.includeAssetStates)?.type !== 'boolean'
         : asRecord(props?.windowDays)?.type !== 'integer' || asRecord(props?.runLimit)?.type !== 'integer') return refuse()
       const data = await read('manage_processes', action, action === 'get'
-        ? { agentId, includeAssetStates: false } : { agentId, windowDays: 7, runLimit: 20 })
+        ? { agentId, includeAssetStates } : { agentId, windowDays: 7, runLimit: 20 })
       if (account !== await session() || typeof data.environmentId !== 'string' || data.environmentId.toLowerCase() !== environmentId
         || typeof data.agentId !== 'string' || data.agentId.toLowerCase() !== agentId) return refuse()
       return data
     }, signal)
   }
 
-  async readProcessDefinition(environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal) {
-    const { revision, definition, displayName } = await this.readProcess('get', environmentId, agentId, signInKey, signal)
-    return { revision, definition, displayName }
+  async readProcessDefinition(environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal, includeAssetStates = false) {
+    const { revision, definition, displayName, assets } = await this.readProcess('get', environmentId, agentId, signInKey, signal, includeAssetStates)
+    return { revision, definition, displayName, ...(includeAssetStates ? { assets } : {}) }
   }
 
   async inspectProcess(environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal) {

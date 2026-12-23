@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { standaloneReferences } from './standalone-references.js'
+import { linkedAvailability, standaloneReferences } from './standalone-references.js'
 
 const local = [
   { id: 'one', label: 'Check' },
@@ -64,4 +64,21 @@ it('withholds mappings on ambiguous, missing or malformed links', () => {
     expect(standaloneReferences({ ...saved, steps: [{ ...local[0], assets }] }, local)).toEqual(unknown)
   }
   expect(standaloneReferences({ ...saved, schemaVersion: 'unknown' }, local)).toEqual(unknown)
+})
+
+it('joins live statuses by typed identity in saved order and never assumes absence means deleted', () => {
+  const flow = { kind: 'Workflow', id: second.agentId }
+  const saved = { schemaVersion: '1.0', assets: [first, second, flow] }
+  const active = { ...first, status: 'ok' }
+  expect(linkedAvailability(saved, [{ ...flow, status: 'dangling' }, active])).toEqual({
+    agents: ['ok', 'unknown'], workflows: ['dangling'],
+  })
+  for (const row of [{ unread: true }, { status: 'private' }, { schemaName: 'PRIVATE_BOT' }])
+    expect(linkedAvailability(saved, [{ ...active, ...row }])?.agents[0]).toBe('unknown')
+  expect(linkedAvailability(saved, [active, active])?.agents[0]).toBe('unknown')
+  expect(linkedAvailability(saved, [{ ...first, status: 'noAccess' }])?.agents[0]).toBe('noAccess')
+  expect(linkedAvailability(saved, [{ ...first, status: 'notPublished' }])?.agents[0]).toBe('notPublished')
+  expect(linkedAvailability(saved, undefined)).toBeNull()
+  expect(linkedAvailability(saved, [{ ...active, agentId: second.agentId }])).toBeNull()
+  expect(linkedAvailability({ ...saved, assets: [first, first] }, [active])).toBeNull()
 })

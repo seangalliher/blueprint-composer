@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { targetScopeSchema } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
 import { studioWorkflowIdentity } from '../src/domain/process-catalog.js'
+import { linkedAvailability } from './studio-mcp/standalone-references.js'
 import { compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup } from './studio-mcp/grouping.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
@@ -654,7 +655,7 @@ export function registerStudioConnectionRoutes(
         if (report.status !== 'aligned' || report.revision !== link.revision) groupingRefused()
       }
       const saved = input.agentId
-        ? await observer.readProcessDefinition(input.environment, input.agentId, account, signal)
+        ? await observer.readProcessDefinition(input.environment, input.agentId, account, signal, input.includeAssetStates)
         : undefined
       if (account !== await session()) groupingRefused()
       const fresh = current()
@@ -663,7 +664,11 @@ export function registerStudioConnectionRoutes(
         throw new ApiError('VERSION_CONFLICT')
       }
       const preview = projectWorkflowGroup(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan))
-      return saved ? { ...preview, comparison: compareSavedProcess(preview.draft, saved) } : preview
+      if (!saved) return preview
+      return {
+        ...preview, comparison: compareSavedProcess(preview.draft, saved),
+        ...(input.includeAssetStates ? { availability: linkedAvailability(saved.definition, saved.assets) } : {}),
+      }
     })
     response.setHeader('Cache-Control', 'no-store')
     response.json(result)

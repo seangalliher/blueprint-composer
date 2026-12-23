@@ -98,6 +98,7 @@ try {
     expect(input.workflowIds).toEqual([id])
     expect(input.environment).toBe(environment)
     checks++
+    expect(input.includeAssetStates).toBe(checks === 3 ? true : undefined)
     if (checks === 1) expect(input.agentId).toBeUndefined()
     else expect(input.agentId).toBe(other)
     const comparison = input.agentId ? {
@@ -107,7 +108,8 @@ try {
       ]}}),
       changedSteps:checks===2 ? [] : [1,2],extraSteps:checks===2 ? 0 : 1,checkedAt:new Date().toISOString(),
     } : undefined
-    await route.fulfill({json:{comparison,links:[{id,name:'Invoice brief',revision:'rev1'}],
+    await route.fulfill({json:{comparison,
+      ...(checks===3?{availability:{agents:['draft','unknown'],workflows:['ok']}}:{}),links:[{id,name:'Invoice brief',revision:'rev1'}],
       draft:{displayName:input.displayName,definition:{steps:[
         {id:'step-1',label:'Prepare brief',mode:'assisted',assets:[{id}]},
         {id:'step-2',label:'Human decision',mode:'manual'},
@@ -150,7 +152,11 @@ try {
   await grouping.getByLabel('Studio name').fill('Changed')
   await expect(kit).toHaveCount(0)
   await expect(grouping.getByText('Saved definition matches the preview')).toHaveCount(0)
+  await grouping.getByLabel(/Check linked assets/).check()
   await button('Compare with Studio').click()
+  await grouping.getByText('Linked assets · 1 of 3 confirmed available').click()
+  await expect(grouping.getByText('Agent 1 · Draft')).toBeVisible()
+  await expect(grouping.getByText('Agent 2 · Unknown')).toBeVisible()
   await expect(grouping.getByText('Business goal',{exact:true})).toBeVisible()
   await expect(grouping.getByText('Changed or missing steps at positions 1, 2')).toBeVisible()
   await expect(grouping.getByText('Different or missing in Studio')).toHaveCount(2)
@@ -164,6 +170,7 @@ try {
   await checkAccess(page,'Studio comparison')
   console.log('Saved standalone references, moved steps and missing matches passed')
   await processId.clear()
+  await expect(grouping.getByText(/confirmed available/)).toHaveCount(0)
   await expect(grouping.getByText(/Standalone agent references in Studio/)).toHaveCount(0)
   await expect(grouping.getByText('Studio differs from the preview')).toHaveCount(0)
   await expect(grouping.getByText('No verified automation')).toHaveCount(0)

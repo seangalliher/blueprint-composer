@@ -16,7 +16,8 @@ export const groupRequest = z.strictObject({
   workflowIds: z.array(z.uuid().toLowerCase()).min(1).max(10),
   displayName: z.string().trim().min(1).max(30),
   agentId: z.uuid().toLowerCase().optional(),
-})
+  includeAssetStates: z.literal(true).optional(),
+}).refine(input => !input.includeAssetStates || !!input.agentId)
 
 const savedDefinition = z.object({
   revision: z.string().min(1).max(500).regex(/\S/),
