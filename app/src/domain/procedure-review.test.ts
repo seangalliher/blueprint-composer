@@ -1,0 +1,38 @@
+import { planRows } from './choices'
+import { expect, it } from 'vitest'
+import { initialPassages, reconcileProcedure, type Passage } from './procedure-review'
+import { parseRequirementDocument } from './blueprint'
+const title = 'Returns'
+const text = 'The clerk checks evidence. A manager must approve the return.'
+const rows: Passage[] = [
+  { quote: 'The clerk checks evidence.', action: 'Check evidence', role: 'Clerk', kind: 'Task' },
+  { quote: 'A manager must approve the return.', action: 'Review return', role: 'Manager', kind: 'Approval' },
+]
+it('leaves prose unsequenced until a user supplies a reviewed interpretation', () => {
+  expect(initialPassages(parseRequirementDocument(title, text))).toHaveLength(0)
+  const table = reconcileProcedure(title, text, rows)
+  const b = parseRequirementDocument(title, table)
+  expect(initialPassages(b).map((r) => [r.action, r.role])).toEqual(rows.map((r) => [r.action, r.role]))
+  expect(
+    b.sources.find((s) => s.text.includes('Review return') && s.id.startsWith('requirement-line'))?.text,
+  ).toContain('Approval')
+  expect(
+    planRows(b, 'AP', 'Recurring')
+      .find((r) => r.node.id === 'step-2')
+      ?.choices.filter((c) => !c.blocked)
+      .map((c) => c.method),
+  ).toEqual(['Person'])
+  expect(b.nodes.some((n) => n.kind === 'action' || n.kind === 'agent')).toBe(false)
+})
+it('keeps multiline selections and escaped cell boundaries, refusing unsupported edits', () => {
+  const raw = 'Account | Order\r\nUse this record.'
+  const table = reconcileProcedure(title, raw, [{ ...rows[0], quote: raw.replace('\r', '') }])
+  expect(initialPassages(parseRequirementDocument(title, table))).toHaveLength(1)
+  for (const patch of [
+    { quote: 'Made up' },
+    { role: 'Unassigned' },
+    { action: 'A\n2. Extra step' },
+    { quote: '' },
+  ])
+    expect(() => reconcileProcedure(title, text, [{ ...rows[0], ...patch }])).toThrow()
+})

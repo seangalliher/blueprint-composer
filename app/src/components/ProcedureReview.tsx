@@ -1,0 +1,129 @@
+import { useState } from 'react'
+import { categories, type Passage } from '../domain/procedure-review'
+export function ProcedureReview({
+  source,
+  rows,
+  change,
+}: {
+  source: string
+  rows: Passage[]
+  change: (r: Passage[]) => void
+}) {
+  const [quote, select] = useState('')
+  const update = (i: number, d: Partial<Passage>) =>
+    change(rows.map((r, j) => (i === j ? { ...r, ...d } : r)))
+  function move(i: number, offset: number) {
+    const next = rows.slice()
+    next.splice(i + offset, 0, ...next.splice(i, 1))
+    change(next)
+  }
+  const [limit, more] = useState(10)
+  const parts = source
+    .split(/(?:\r?\n|(?<=[.!?])\s+)/)
+    .map((t) => t.trim())
+    .filter((t) => t && t.length <= 1200)
+  const capture = (t: HTMLTextAreaElement) => {
+    if (t.selectionEnd > t.selectionStart) select(t.value.slice(t.selectionStart, t.selectionEnd).trim())
+  }
+  const usable = quote.length > 0 && quote.length <= 1200
+  return (
+    <section className="procedure-review">
+      <p>
+        Highlight a passage to add a step. Check the sequence, name each responsible role and identify rules
+        and approvals. Nothing runs from this review.
+      </p>
+      <label>
+        Original procedure
+        <textarea
+          rows={6}
+          readOnly
+          value={source}
+          onSelect={(e) => capture(e.currentTarget)}
+          onMouseUp={(e) => capture(e.currentTarget)}
+          onKeyUp={(e) => capture(e.currentTarget)}
+        />
+      </label>
+      {parts.length > 0 && (
+        <details open={!rows.length}>
+          <summary>Choose a sentence or line</summary>
+          <p>Check the boundaries before adding a step.</p>
+          {parts.slice(0, limit).map((part, i) => (
+            <button
+              key={i}
+              type="button"
+              className="button button-secondary"
+              aria-pressed={quote === part}
+              onClick={() => select(part)}
+            >
+              {part}
+            </button>
+          ))}
+          {parts.length > limit && (
+            <button type="button" onClick={() => more(limit + 10)}>
+              Show more lines
+            </button>
+          )}
+        </details>
+      )}
+      {usable && <blockquote>Selection · {quote}</blockquote>}
+      {quote.length > 1200 && <p>Choose up to 1,200 characters.</p>}
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={!usable || rows.length >= 200}
+        onClick={() => {
+          change([...rows, { action: quote.length <= 120 ? quote : '', role: '', quote, kind: 'Task' }])
+          select('')
+        }}
+      >
+        Add selected passage
+      </button>
+      <p>
+        {rows.length} steps · {rows.filter((r) => !r.role.trim() || !r.action.trim()).length} incomplete
+      </p>
+      {rows.map((r, i) => (
+        <fieldset key={i}>
+          <legend>Step {i + 1}</legend>
+          <blockquote>{r.quote}</blockquote>
+          <label>
+            Action
+            <input maxLength={150} value={r.action} onChange={(e) => update(i, { action: e.target.value })} />
+          </label>
+          <label>
+            Responsible role
+            <input maxLength={120} value={r.role} onChange={(e) => update(i, { role: e.target.value })} />
+          </label>
+          <label>
+            Classification
+            <select value={r.kind} onChange={(e) => update(i, { kind: e.target.value as Passage['kind'] })}>
+              {categories.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <div className="pf-tools">
+            <button
+              type="button"
+              disabled={!usable}
+              onClick={() => {
+                update(i, { quote })
+                select('')
+              }}
+            >
+              Replace excerpt
+            </button>
+            <button type="button" disabled={!i} onClick={() => move(i, -1)}>
+              Move up
+            </button>
+            <button type="button" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
+              Move down
+            </button>
+            <button type="button" onClick={() => change(rows.filter((_, j) => i !== j))}>
+              Remove
+            </button>
+          </div>
+        </fieldset>
+      ))}
+    </section>
+  )
+}

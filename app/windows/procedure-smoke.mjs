@@ -1,0 +1,92 @@
+// Run after npm run build. Uses a disposable workspace.
+import { chromium, expect } from '@playwright/test'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
+// Pass --installed to exercise the shipped runtime, API and UI without touching user data.
+const installed = process.argv.includes('--installed')
+const root = installed ? join(process.env.LOCALAPPDATA, 'ProcessBlueprintComposer', 'current') : ''
+const runtime = installed ? join(root, 'runtime', 'node.exe') : process.execPath
+const launch = (workspace) =>
+  spawn(runtime, ['dist-server/index.js'], {
+    cwd: installed ? join(root, 'app') : process.cwd(),
+    env: {
+      SYSTEMROOT: process.env.SYSTEMROOT,
+      USERPROFILE: process.env.USERPROFILE,
+      LOCALAPPDATA: process.env.LOCALAPPDATA,
+      PORT: '48968',
+      PBC_DESKTOP: '1',
+      PBC_DATA_DIR: join(dir, workspace),
+      PBC_DEV_ORIGINS: '',
+    },
+  })
+let app
+async function start(workspace) {
+  app = launch(workspace)
+  app.stderr.pipe(process.stderr)
+  await Promise.race([
+    once(app.stdout, 'data'),
+    once(app, 'exit').then(() => {
+      throw Error('Startup failed')
+    }),
+  ])
+}
+let browser
+try {
+  await start('source')
+  browser = await chromium.launch({ channel: 'msedge' })
+  const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
+  page.setDefaultTimeout(4000)
+  page.on('pageerror', (e) => console.error(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) console.error(r.status(), r.url())
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await page.goto('http://127.0.0.1:48968/?view=portfolio')
+  const field = (name) => page.getByLabel(name, { exact: true })
+  const library = () => button('Blueprint library').click()
+
+  await library()
+  await button('Start with a procedure').click()
+  const text = 'The clerk checks evidence. A manager must approve the return.'
+  await field('Choose procedure').setInputFiles({
+    name: 'Returns.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(text),
+  })
+  const original = page.getByRole('textbox', { name: 'Original procedure' })
+  await expect(original).toBeVisible()
+  await expect(button('Save process')).toBeDisabled()
+  for (const [index, role] of ['Clerk', 'Manager'].entries()) {
+    if (index) await page.getByText('Choose a sentence or line').click()
+    await button(index ? 'A manager must approve the return.' : 'The clerk checks evidence.').click()
+    await button('Add selected passage').click()
+    await field('Responsible role').nth(index).fill(role)
+  }
+  await page.getByRole('combobox', { name: 'Classification' }).nth(1).selectOption('Approval')
+  await page.getByLabel(/I checked the order/).check()
+  await button('Move up').last().click()
+  await expect(button('Save process')).toBeDisabled()
+  await button('Move down').first().click()
+  await page.getByLabel(/I checked the order/).check()
+  const response = page.waitForResponse((r) => r.url().endsWith('/api/guide/save'), { timeout: 6000 })
+  await button('Save process').click()
+  const r = await response
+  expect(r.ok()).toBe(true)
+  expect((await r.json()).pilot).toBe(false)
+  expect(r.request().postDataJSON().source).toContain(
+    '| 2 | Approval | A manager must approve the return. | Manager |',
+  )
+  await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
+  console.log('Narrative selection, roles, classification, reorder, confirmation and local save passed')
+} finally {
+  await browser?.close()
+  if (app.exitCode === null) {
+    app.stdin.end()
+    await once(app, 'exit')
+  }
+  rmSync(dir, { recursive: true, force: true })
+}

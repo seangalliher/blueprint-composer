@@ -47,3 +47,12 @@ using evidence coverage, whether a step must be deterministic, risk and qualitat
 Separate recommendations from user choices. Record sources and show gaps for reconciliation.
 Never infer a process sequence from narrative prose without review. The compiler still reads
 the executable graph. The plan must explain unsupported mappings and cannot deploy changes.
+## Reconcile a procedure before saving a draft
+
+In the local import guide show extracted tasks next to the original evidence. Let a person
+select exact passages and assign tasks, controls and approvals. Unstructured prose is
+evidence, never an inferred executable sequence. The original file remains with its owner.
+Store reviewed wording, roles, control category and source excerpts in a derived step table
+only after explicit confirmation. Label the table as human interpretation. Check the
+parser round trip before saving. No control category may convert a document into an
+authorized Studio operation. Preserve the existing exact sample check and its separate path.

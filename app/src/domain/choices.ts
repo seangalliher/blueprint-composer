@@ -50,7 +50,7 @@ export type Plan = {
   choices: SavedDecision[]
 }
 
-export function candidates(n: ProcessNode, preferred: string, hasEvidence: boolean) {
+export function candidates(n: ProcessNode, preferred: string, hasEvidence: boolean, conserve = false) {
   const control = ['approval', 'action'].includes(n.kind)
   const rule = !n.evidenceIds.includes('local-parser-policy') && ['rule', 'decision'].includes(n.kind)
   const first =
@@ -66,7 +66,7 @@ export function candidates(n: ProcessNode, preferred: string, hasEvidence: boole
       const human = method === 'Person'
       const blocked = (!human && control) || (!human && rule && !['Rule', 'Workflow'].includes(method))
       const assist = ['Skill', 'Business skill', 'Cowork recipe', 'Workflow + inline agent'].includes(method)
-      const rank = blocked
+      const fit = blocked
         ? 99
         : method === first
           ? 0
@@ -81,6 +81,8 @@ export function candidates(n: ProcessNode, preferred: string, hasEvidence: boole
                   : method === 'Rule'
                     ? 5
                     : 3
+      // Compare model calls qualitatively. Do not infer financial savings.
+      const rank = fit + (conserve && assist && !blocked ? 6 : 0)
       const cost = human
         ? 'Staff time'
         : assist
@@ -110,7 +112,7 @@ export function candidates(n: ProcessNode, preferred: string, hasEvidence: boole
     .sort((a, b) => a.rank - b.rank)
 }
 
-export function planRows(b: Blueprint, owner: string, mode: Cadence, plan?: Plan) {
+export function planRows(b: Blueprint, owner: string, mode: Cadence, plan?: Plan, conserve = false) {
   const byId = new Map(b.sources.map((s) => [s.id, s]))
   return executionPlan(b, owner, mode).map((row) => {
     const n = row.node
@@ -119,11 +121,39 @@ export function planRows(b: Blueprint, owner: string, mode: Cadence, plan?: Plan
       .filter((s) => s !== undefined)
       .filter((s) => s.id !== 'local-parser-policy' && !!s.text.trim())
     const missing = !evidence.length || n.id === 'unstructured-review'
-    const choices = candidates(n, row.method, !missing)
+    const category = n.evidenceIds.includes('local-parser-policy')
+      ? evidence[0]?.text.match(/^\| \d+ \| (Approval|Rule|Task) \| /)?.[1]
+      : undefined
+    const allocationNode =
+      category === 'Approval'
+        ? { ...n, kind: 'approval' as const }
+        : category === 'Rule'
+          ? {
+              ...n,
+              kind: 'rule' as const,
+              evidenceIds: n.evidenceIds.filter((id) => id !== 'local-parser-policy'),
+            }
+          : n
+    const choices = candidates(allocationNode, row.method, !missing, conserve)
     const selected = plan?.choices.find((c) => c.node === n.id)
     const method = selected?.method ?? choices[0].method
     const { connector, mapping } = guidance(n, method)
-    return { ...row, preferred: row.method, selected, choices, method, missing, evidence, connector, mapping }
+    return {
+      ...row,
+      reason:
+        conserve && choices[0].method === 'Person' && row.method !== 'Person'
+          ? 'A person can check the evidence without a model call. Compare staff time before adopting this choice.'
+          : row.reason,
+      category,
+      preferred: row.method,
+      selected,
+      choices,
+      method,
+      missing,
+      evidence,
+      connector,
+      mapping,
+    }
   })
 }
 

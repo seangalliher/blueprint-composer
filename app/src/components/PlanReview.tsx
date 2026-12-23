@@ -45,7 +45,7 @@ function Choice({
       </summary>
       <div className="step-body">
         <small>
-          {n.kind} · {n.lane}
+          {row.category ?? n.kind} · {n.lane}
         </small>
         <p>{n.description}</p>
         <b>Recommended · {choices[0].method}</b>
@@ -177,6 +177,7 @@ function Choice({
 }
 
 export function PlanReview({ p, b, mode }: { p: ManagedProcess; b: Blueprint; mode: Cadence }) {
+  const [conserve, compare] = useState(false)
   const [filter, filterRows] = useState(false)
   const [plan, set] = useState<Plan>()
   const [busy, lock] = useState(true)
@@ -224,7 +225,7 @@ export function PlanReview({ p, b, mode }: { p: ManagedProcess; b: Blueprint; mo
       lock(false)
     }
   }
-  const rows = planRows(b, p.ownerRole, mode, plan)
+  const rows = planRows(b, p.ownerRole, mode, plan, conserve)
   const stale = ({ node, selected: c }: Row) =>
     !!c && (c.kind !== node.kind || c.processVersion !== p.version || c.blueprintVersion !== b.version)
   const reviewed = rows.filter((r) => !stale(r) && r.selected?.checked && !r.missing).length
@@ -235,6 +236,7 @@ export function PlanReview({ p, b, mode }: { p: ManagedProcess; b: Blueprint; mo
       id: r.node.id,
       label: r.node.label,
       kind: r.node.kind,
+      classification: r.category,
       evidence: r.node.evidenceIds,
       missing: r.missing,
       proposed: r.choices[0].method,
@@ -251,6 +253,7 @@ export function PlanReview({ p, b, mode }: { p: ManagedProcess; b: Blueprint; mo
           ...scope,
           revision: plan?.revision ?? 0,
           planningOnly: true,
+          preferFewerModelCalls: conserve,
           steps,
           removed,
         },
@@ -269,6 +272,14 @@ export function PlanReview({ p, b, mode }: { p: ManagedProcess; b: Blueprint; mo
         Choose who does each step. Costs are relative. The diagram and compiler still use the saved blueprint.
         Keep local notes private.
       </p>
+      <label>
+        <input type="checkbox" checked={conserve} onChange={(e) => compare(e.target.checked)} /> Prefer fewer
+        model calls in suggestions
+      </label>
+      <small>
+        Compare staff time, licensing and model usage. This reorders suggestions only. Your choices and form
+        entries stay in place.
+      </small>
       <div className="pf-tools">
         <button type="button" aria-pressed={filter} onClick={() => filterRows(!filter)}>
           Needs review · {pending.length}

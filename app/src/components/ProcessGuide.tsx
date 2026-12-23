@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, FileText, Upload, ShieldCheck, Workflow, UserRound, Sparkles, LoaderCircle } from 'lucide-react'
 import { parseRequirementDocument } from '../domain/blueprint'
+import {ProcedureReview} from './ProcedureReview'
+import {initialPassages,reconcileProcedure,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
 import './ProcessGuide.css'
 
@@ -65,6 +67,9 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
   const [step, go] = useState(0)
   const [busy, wait] = useState('')
   const [error, warn] = useState('')
+  const [rows,assign]=useState<Passage[]>([])
+  const [editing,correct]=useState(false)
+  const [confirmed,confirmReview]=useState(false)
   const [doc, setDoc] = useState({ title: '', source: '', pilot: false, enabled: false, steps: [] as string[] })
   const [signInKey, identify] = useState('')
   const [account, setAccount] = useState('')
@@ -90,8 +95,11 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
         ? await (await import('./SourcesDrawer')).extractBinaryRequirementFile(file) : await file.text() : config.source
       const pilot = source.replaceAll('\r\n', '\n').trim() === config.source.replaceAll('\r\n', '\n').trim()
       const title = pilot ? sample : file!.name.replace(/\.[^.]+$/, '')
-      const steps = parseRequirementDocument(title, source).nodes.filter(n => n.id.startsWith('step-')).map(n => n.label)
-      if (!steps.length) throw new Error('Add numbered steps or bullets to the procedure and choose the file again.')
+      const extracted=initialPassages(parseRequirementDocument(title,source))
+      const steps=extracted.map(s=>s.action)
+      assign(extracted)
+      correct(!pilot&&!steps.length)
+      confirmReview(false)
       setDoc({ source, pilot, title, steps, enabled: config.enabled })
       go(1)
     })
@@ -152,8 +160,11 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
           ].map(([Icon, title, text]) => <div key={String(title)}><Icon size={21}/><strong>{String(title)}</strong>{String(text)}</div>)}</div>
           <p>Step 4 is the automation point. AP still owns matching, posting and payment.</p></>
           : <p>Review the extracted steps. You can refine roles and decisions in Processes. Only the reviewed invoice example supports sandbox testing.</p>}
+        {!doc.pilot&&!!doc.steps.length&&<button type="button" className="button button-secondary" onClick={()=>{correct(!editing);confirmReview(false);warn('')}}>{editing?'Use original extraction':'Correct steps and roles'}</button>}
+        {editing?<><ProcedureReview source={doc.source} rows={rows} change={r=>{assign(r);confirmReview(false);warn('')}}/>
+        <label><input type="checkbox" checked={confirmed} onChange={e=>confirmReview(e.target.checked)}/> I checked the order, roles and controls. Save my table and excerpts as the source for this local draft. The full document stays in my original file.</label></>:<>
         <details open={!doc.pilot}><summary>Review {doc.steps.length} procedure steps</summary><ol>{doc.steps.map((s, i) => <li key={i}>{s}</li>)}</ol></details>
-        <details><summary>Original procedure</summary><pre>{doc.source}</pre></details>
+        <details><summary>Original procedure</summary><pre>{doc.source}</pre></details></>}
       </>}
       {step === 2 && <>
         <p>Your blueprint is saved. Choose a sandbox and a pending invoice with an existing Composer test note.</p>
@@ -192,10 +203,10 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
     {step > 0 && <footer>
       {step <= 3 && !locked ? <button className="button button-secondary" disabled={!!busy} onClick={() => { warn(''); go(step - 1) }}>Back</button> : <span/>}
       {step === 1 && next(doc.pilot ? 'Save and continue' : 'Save process', () => void work('Saving locally…', async () => {
-        const saved = await request<{ pilot: boolean }>(guide + '/save', { title: doc.title, source: doc.source })
+        const saved = await request<{ pilot: boolean }>(guide + '/save', { title: doc.title, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
         go(saved.pilot ? 2 : 5)
         refresh()
-      }))}
+      }),editing&&(!confirmed||!rows.length))}
       {step === 2 && !missing && doc.enabled && !busy && <button className="button button-secondary" onClick={close}>Finish locally</button>}
       {step === 2 && (missing || !doc.enabled ? next('Done', close) : !account ? next('Connect to Studio', connect)
         : next('Validate workflow', () => void work('Checking your sandbox and workflow…', async () => {

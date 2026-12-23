@@ -363,6 +363,21 @@ proposal. This does not undo activity in an ERP. The latest 30 proposals are
 displayed. Company and dependency changes require fresh review. No wizard step
 creates environments, changes access or writes configuration to Dynamics 365.
 
+### Turn a narrative procedure into steps
+
+In **Blueprint library → Start with a procedure**, choose your own file.
+For numbered lists and tables you can use the original extraction or select
+**Correct steps and roles**. Prose opens in review automatically.
+
+Choose a sentence or highlight text in the original, then select **Add selected passage**.
+Check the boundaries, edit the action, name the role and classify the step. Move the steps
+into the right order. Verify rules and approvals explicitly. Changes clear confirmation.
+
+The corrected draft uses your table and selected excerpts as its source. Whitespace is
+normalized. Keep the original file separately. Labels describe the intended process and
+do not create executable rules or send approval requests. Only the built-in invoice
+example offers the separate sandbox path.
+
 ### Review step assignments
 
 Open **Process details → Overview → Step assignments**. Select **One case** or

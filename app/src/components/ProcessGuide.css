@@ -37,3 +37,9 @@
   .guide-choice { padding: 14px; }
   .guide-fields input, .guide-fields select { font-size: 16px; }
 }
+
+.procedure-review label {display:grid;gap:4px;margin-block:10px;font-weight:600}
+.procedure-review textarea,.procedure-review input,.procedure-review select {width:100%;box-sizing:border-box;padding:9px;color:var(--pbc-text);background:var(--pbc-surface);border:1px solid var(--pbc-border);border-radius:6px;font:inherit;font-weight:400}
+.procedure-review fieldset{min-width:0;margin-block:12px;border:1px solid var(--pbc-border);border-radius:10px}
+.procedure-review blockquote{margin:4px;padding-inline-start:10px;border-inline-start:3px solid var(--pbc-accent)}
+.procedure-review details button{display:block;text-align:left;white-space:normal;width:100%;height:auto;margin-block:5px}

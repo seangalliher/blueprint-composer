@@ -58,3 +58,15 @@ it('distinguishes explicit table roles from narrative gaps and flags unstructure
     expect(task.method).toBe('Person')
   }
 })
+
+it('can prefer fewer model calls without weakening human approvals', () => {
+  const b = getSeedBlueprints().find((x) => x.id === 'invoice-exception-triage')!
+  for (const mode of ['Recurring', 'One case'] as const) {
+    const rows = planRows(b, 'AP', mode, undefined, true)
+    expect(rows.find((r) => r.node.id === 'invoice-explain')?.choices[0].method).toBe('Person')
+    expect(
+      rows.find((r) => r.node.id === 'invoice-approval')?.choices.filter((c) => !c.blocked),
+    ).toHaveLength(1)
+    expect(rows.find((r) => r.node.id === 'invoice-check')?.method).toBe('Rule')
+  }
+})
