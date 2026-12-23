@@ -87,15 +87,19 @@ function buildSyntheticPdf(pages: string[], options: { openActionJs?: string; en
   return Buffer.from(pdf, 'latin1')
 }
 
-/** A one-page PDF 1.4 with the given content stream, Helvetica as /F1 and a selectable second font as /F2. */
-function buildPdfWithContent(stream: string, secondFont = 'Helvetica-Bold'): Buffer {
+/** PDF 1.4 with one stream per page, Helvetica as /F1 and a selectable second font as /F2. */
+function buildPdfWithContent(content: string | string[], secondFont = 'Helvetica-Bold'): Buffer {
+  const pages = typeof content === 'string' ? [content] : content
+  const kids = pages.map((_, i) => (5 + i * 2) + ' 0 R').join(' ')
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [5 0 R] /Count 1 >>',
+    '<< /Type /Pages /Kids [' + kids + '] /Count ' + pages.length + ' >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     `<< /Type /Font /Subtype /Type1 /BaseFont /${secondFont} >>`,
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>',
-    `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`,
+    ...pages.flatMap((stream, i) => [
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (6 + i * 2) + ' 0 R >>',
+      `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`,
+    ]),
   ]
   let pdf = '%PDF-1.4\n'
   const offsets = [0]
@@ -193,6 +197,68 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect(map.nodes.filter(n => n.id.startsWith('step-')).map(n => n.label), result.text)
       .toEqual(['Review the invoice.', 'Check the total.', 'Record the review.'])
     expect(map.sources[0].text).toContain('1. Example line.')
+  })
+
+  it('keeps page-spanning PDF example rows out of the process and preserves source pages', async () => {
+    const pages = [
+      'BT /F1 12 Tf 72 720 Td (1. Review the invoice.) Tj 0 -18 Td (Example payload for step 1:) Tj 0 -600 Td (Page 1 of 3) Tj ET',
+      'BT /F2 12 Tf 72 720 Td (1. Sample payment.) Tj 0 -18 Td (- Sample posting.) Tj 0 -600 Td /F1 12 Tf (Page 2 of 3) Tj ET',
+      'BT /F2 12 Tf 72 720 Td (~~~~) Tj 0 -18 Td (2. Sample reversal.) Tj 0 -18 Td /F1 12 Tf (2. Check the total.) Tj ET',
+    ]
+    const result = await extractDocumentText('invoice.pdf', buildPdfWithContent(pages, 'Courier'))
+    const map = parseRequirementDocument('Invoice', result.text)
+    expect(stepNodes(map).map(n => n.label), result.text).toEqual(['Review the invoice.', 'Check the total.'])
+    expect(result.segments.map(s => s.position)).toEqual(['Page 1', 'Page 2', 'Page 3'])
+    expect(result.segments[1].text).toContain('1. Sample payment.')
+    expect(result.segments[1].text).toContain('Page 2 of 3')
+    expect(result.segments[2].text).toContain('2. Sample reversal.')
+    expect(result.characters).toBe(result.text.length)
+  })
+
+  it.each([
+    ['a blank page', ''],
+    ['a new heading', 'BT /F1 14 Tf 72 720 Td (Procedure) Tj ET'],
+    ['an unrelated page number', 'BT /F1 12 Tf 72 720 Td (Page 2 of 7) Tj ET'],
+  ])('ends a PDF example at %s before a real fixed-width action', async (_, middle) => {
+    const result = await extractDocumentText('invoice.pdf', buildPdfWithContent([
+      'BT /F1 12 Tf 72 720 Td (1. Read the invoice.) Tj 0 -18 Td (Sample payload:) Tj 0 -18 Td /F2 12 Tf (1. Fake entry.) Tj ET',
+      middle,
+      'BT /F2 12 Tf 72 720 Td (2. Record the review.) Tj ET',
+    ], 'Courier'))
+    const map = parseRequirementDocument('Invoice', result.text)
+    expect(stepNodes(map).map(n => n.label), result.text).toEqual(['Read the invoice.', 'Record the review.'])
+  })
+
+  it('carries a fixed-width example across a PDF header and keeps each page independently fenced', async () => {
+    const result = await extractDocumentText('invoice.pdf', buildPdfWithContent([
+      'BT /F1 12 Tf 72 720 Td (1. Read the invoice.) Tj 0 -18 Td (Sample payload:) Tj 0 -18 Td /F2 12 Tf (1. Fake entry.) Tj ET',
+      'BT /F1 12 Tf 72 720 Td (Page 2 of 2) Tj 0 -18 Td /F2 12 Tf (2. Fake entry.) Tj 0 -18 Td /F1 12 Tf (2. Record the review.) Tj ET',
+    ], 'Courier'))
+    const map = extractLocalBlueprint({ name:'Invoice', domain:'Finance', documents:[requirementDocument('invoice.pdf',result.text)] })
+    expect(stepNodes(map).map(n => n.label), result.text).toEqual(['Read the invoice.', 'Record the review.'])
+    for (const page of result.segments) expect(page.text.match(/^~~~$/gm)).toHaveLength(2)
+    expect(result.segments[1].text).toMatch(/^Page 2 of 2\s+~~~/)
+  })
+
+  it('breaks example carry at a structured PDF table even when the last row ends a page', async () => {
+    const result = await extractDocumentText('invoice.pdf', buildPdfWithContent([
+      'BT /F1 12 Tf 72 720 Td (Sample payload:) Tj 0 -18 Td /F2 12 Tf (1. Fake entry.) Tj ET',
+      'BT /F1 12 Tf 72 720 Td (#) Tj 60 0 Td (Role) Tj 100 0 Td (Action) Tj 180 0 Td (System) Tj ET ' +
+        'BT /F1 12 Tf 72 700 Td (1) Tj 60 0 Td (Clerk) Tj 100 0 Td (Verify) Tj 180 0 Td (ERP) Tj ET',
+      'BT /F2 12 Tf 72 720 Td (2. Record the review.) Tj ET',
+    ], 'Courier'))
+    expect(result.segments[1].text).toContain('1 | Clerk | Verify | ERP')
+    expect(result.segments[2].text).toBe('2. Record the review.')
+  })
+
+  it('preserves explicit PDF example fences that start after a page break', async () => {
+    const result = await extractDocumentText('invoice.pdf', buildPdfWithContent([
+      'BT /F1 12 Tf 72 720 Td (1. Read the invoice.) Tj 0 -18 Td (Sample payload:) Tj ET',
+      'BT /F2 12 Tf 72 720 Td (~~~text) Tj 0 -18 Td (1. Fake entry.) Tj 0 -18 Td (~~~) Tj 0 -18 Td (2. Record the review.) Tj ET',
+    ], 'Courier'))
+    const map = parseRequirementDocument('Invoice', result.text)
+    expect(stepNodes(map).map(n => n.label), result.text).toEqual(['Read the invoice.', 'Record the review.'])
+    expect(result.text.match(/~~~/g)).toHaveLength(2)
   })
 
   it.each(['pdf', 'docx'])('keeps captioned monospace payloads as evidence in %s', async format => {

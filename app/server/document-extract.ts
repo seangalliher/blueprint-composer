@@ -609,21 +609,38 @@ export class ListCounters {
 // A fixed-width font by itself can be ordinary procedure text. Require a
 // separate caption and a switch to consistently fixed-width text. Keep the
 // original payload visible and use a fence longer than any marker it contains.
-function markExamplePayloads<T extends { text: string }>(rows: readonly T[], mono: (row: T) => boolean) {
+type ExampleCarry = 'caption' | 'payload' | undefined
+
+function markExamplePayloads<T extends { text: string }>(
+  rows: readonly T[], mono: (row: T) => boolean, carry?: ExampleCarry,
+): ExampleCarry {
   const visible = rows.filter(row => row.text.trim())
-  for (let i = 0; i + 1 < visible.length; i++) {
-    const caption = visible[i]
-    if (!/^(?:example|sample) payload(?: for step \d+)?\s*:$/i.test(caption.text.trim()) || mono(caption)) continue
-    const first = visible[i + 1]
-    if (!mono(first) || /^\s*(?:~{3,}|\x60{3,})/.test(first.text)) continue
+  for (let i = 0; i < visible.length; i++) {
+    const first = visible[i]
+    if (!mono(first)) {
+      carry = /^(?:example|sample) payload(?: for step \d+)?\s*:$/i.test(first.text.trim()) ? 'caption' : undefined
+      continue
+    }
+    if (!carry) continue
+    // Respect an explicit opening fence. A marker inside an already established
+    // payload, even at the top of a new page, is part of the example.
+    if (carry === 'caption' && /^\s*(?:~{3,}|\x60{3,})/.test(first.text)) {
+      carry = undefined
+      continue
+    }
     let width = 3
-    while (i + 1 < visible.length && mono(visible[i + 1])) {
-      for (const marker of visible[++i].text.matchAll(/~+/g)) width = Math.max(width, marker[0].length + 1)
+    let last = i
+    while (last < visible.length && mono(visible[last])) {
+      for (const marker of visible[last].text.matchAll(/~+/g)) width = Math.max(width, marker[0].length + 1)
+      last++
     }
     const fence = '~'.repeat(width)
     first.text = fence + '\n' + first.text
+    i = last - 1
     visible[i].text += '\n' + fence
+    carry = 'payload'
   }
+  return visible.length ? carry : undefined
 }
 
 interface ParagraphFrame {
@@ -1780,6 +1797,7 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
     const segments: ExtractedDocumentSegment[] = []
     let approxChars = 0
 
+    let priorExample: ExampleCarry
     let priorGrid: ReturnType<typeof pdfStepTables>['carry']
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber)
@@ -1877,10 +1895,24 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
         }
         const monoFonts = new Set(Object.entries(textContent.styles)
           .filter(([, style]) => style.fontFamily === 'monospace').map(([name]) => name))
+        // Carry only between adjacent plain-text blocks at a page boundary.
+        // Keep page numbers in the evidence, outside each page's own fences.
+        const visible = lines.filter(line => line.text.trim())
+        const pageLabel = 'page ' + pageNumber + ' of ' + pdf.numPages
+        const header = visible[0]?.text.trim().toLowerCase() === pageLabel ? visible.shift() : undefined
+        const footer = visible.at(-1)?.text.trim().toLowerCase() === pageLabel ? visible.pop() : undefined
+        let nextExample: ExampleCarry
         const layout = pdfStepTables(lines, part => {
-          markExamplePayloads(part, line => line.spans.length > 0 && line.spans.every(span => monoFonts.has(span.font)))
+          const body = part.filter(line => line !== header && line !== footer && line.text.trim())
+          if (body.length) {
+            const incoming = body[0] === visible[0] ? priorExample : undefined
+            const outgoing = markExamplePayloads(body, line =>
+              line.spans.length > 0 && line.spans.every(span => monoFonts.has(span.font)), incoming)
+            if (body.at(-1) === visible.at(-1)) nextExample = outgoing
+          }
           return joinPdfLines(part)
         }, priorGrid)
+        priorExample = nextExample
         priorGrid = layout.carry
         const cleaned = sanitizeExtractedText(layout.text)
         if (!cleaned) continue

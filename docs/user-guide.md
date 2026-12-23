@@ -180,9 +180,14 @@ totaling at most 50,000 characters (including catalog metadata):
   ending in a colon, the extractor recognizes a switch to fixed-width text
   immediately below it. The caption may include “for step 1” or another
   step number. The extractor adds visible code fences around that example
-  so numbered data stays out of the process map. Review the boundary if
-  the example crosses PDF pages, uses inherited Word styles or shares
-  its font with the steps that follow.
+  so numbered data stays out of the process map. For PDFs, this works
+  across adjacent pages, including a caption at the bottom of a page.
+  Each page keeps its own source text. A matching “Page 2 of 3” header
+  or footer can sit between the parts. A blank page, a recognized step
+  table or a switch back to regular text ends the example. Check the
+  boundary when there are other running headers or the following steps
+  use the same fixed-width font. Word paragraph fonts can be inherited
+  from a parent style. Review theme and character styles manually.
 
   A Word table row of several cells is written on one line with its
   cells separated by ` | `: a line break in a cell becomes a space, so a list typed
