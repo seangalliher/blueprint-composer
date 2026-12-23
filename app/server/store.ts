@@ -11,6 +11,7 @@ import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-re
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
 import { z } from 'zod'
+import {replaySet,documentIndex} from '../src/domain/document-set.js'
 import { parseRequirementDocument, validateBlueprint } from '../src/domain/blueprint.js'
 import { buildStudioDraftHistory, compareArtifactReadback, createGenerationManifest, type GenerationSnapshot, type TargetScope } from '../src/domain/capabilities.js'
 import type { Blueprint, GenerationJob, GenerationRequest } from '../src/domain/contracts.js'
@@ -1563,10 +1564,11 @@ export class BlueprintStore {
         if (!document) throw new ApiError('INVALID_BLUEPRINT')
         let parsed: Blueprint
         try {
-          parsed = parseRequirementDocument(document.title, document.text)
+          parsed = input.sources.some(s=>s.id===documentIndex)?replaySet(document.title,input.sources):parseRequirementDocument(document.title, document.text)
         } catch {
           throw new ApiError('INVALID_BLUEPRINT')
         }
+        if(input.sources.some(s=>s.id===documentIndex)&&!isDeepStrictEqual(parsed.sources,input.sources))throw new ApiError('INVALID_BLUEPRINT')
         if (parsed.sources.some(source => !isDeepStrictEqual(source, input.sources.find(candidate => candidate.id === source.id)))) {
           throw new ApiError('INVALID_BLUEPRINT')
         }

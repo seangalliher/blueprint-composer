@@ -861,6 +861,13 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect(stepNodes(blueprint).map(step => step.label)).toEqual(['Verify the invoice.'])
   })
 
+  it('preserves paragraph boundaries within a single-cell Word list',async()=>{
+    const docx=await buildSyntheticDocx({bodyXml:'<w:tbl><w:tr><w:tc><w:p><w:r><w:t>1. Find invoice.</w:t></w:r></w:p><w:p><w:r><w:t>2. Verify receipt.</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'})
+    const {text}=await extractDocumentText('invoice.docx',docx)
+    const b=extractLocalBlueprint({name:'AP',domain:'Finance',documents:[requirementDocument('invoice.docx',text)]})
+    expect(stepNodes(b).map(n=>n.label)).toEqual(['Find invoice.','Verify receipt.'])
+  })
+
   it('keeps the line breaks and pipes of a Word table of one cell, so that list items in it stay separate steps', async () => {
     const docx = await buildSyntheticDocx({ bodyXml: wordTable([['1. Verify the invoice.\n2. Compare A | B in the case.']]) })
     const { text } = await extractDocumentText('callout.docx', docx)
@@ -1106,7 +1113,7 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     const listed = await extractDocumentText('many-lists.docx', lists)
     expect(performance.now() - started).toBeLessThan(1000)
     // Every paragraph is the first of its own list.
-    expect(listed.text).toContain('1. x / 1. x / 1. x')
+    expect(listed.text).toContain('1. x\n1. x\n1. x')
     expect(listed.text).not.toContain('2. x')
 
     // Tens of thousands of things are said about one level, in the abstract list and in the override of a numbered list, and the last of each counts.
@@ -1122,7 +1129,7 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     started = performance.now()
     const counted = await extractDocumentText('says-a-great-deal.docx', much)
     expect(performance.now() - started).toBeLessThan(1000)
-    expect(counted.text).toContain('3. x / 4. x / 5. x')
+    expect(counted.text).toContain('3. x\n4. x\n5. x')
   })
 
   it('keeps reading after a deleted row, however many tables are nested in it', async () => {

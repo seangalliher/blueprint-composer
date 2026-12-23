@@ -1,0 +1,62 @@
+# Blueprint Composer Windows Alpha
+
+Use the desktop preview to answer one question about a process. Where could an agent
+help, and which decisions should stay with a person?
+
+The public repository contains source under Apache 2.0. It has no promoted public
+installer yet. Follow [Windows build and setup](../README.md) to build locally.
+Setup downloads runtime dependencies. After setup, the sample tour and local
+modeling do not need a tenant or Microsoft sign-in.
+
+## A first walkthrough
+
+1. Select **Explore Northwind** or open **Help & tours → Start tour**.
+   In **Source to pay**, open the vendor invoice exception process.
+2. Follow the invoice evidence into the matching decision. Try a short receipt.
+   Check which person is responsible when evidence is missing. Look at the
+   explanation an agent can provide and the decision it cannot make.
+3. Inspect the steps in Swimlanes and Flow. Change a label, undo it and return to
+   the portfolio. Exit the sample. The sample resets when you leave.
+4. For a persistent design, open **Blueprint library → Community** and preview the
+   complete vendor invoice collection. Review its attribution, choose a local
+   owner and add it to your library. Work on a company copy if you need different
+   rules for different operating units.
+5. Open **Process details → Overview → Step assignments**. Compare one case with a
+   recurring review. Open **Review step assignments**. Pick an evidence step, name
+   the accountable role, add an app reference and explain the decision. Save it.
+   Reopen the process and export the saved decisions.
+6. In **Agents**, compare the invoice recipe with the scope of your process. Use
+   synthetic inputs for rehearsal. Stop here for a local evaluation.
+
+## What travels with a design
+
+| Area | Available in this preview | Boundary |
+| --- | --- | --- |
+| Portfolio | Company copies, business areas, map, strategy, outcomes and agent responsibilities | Company identity is local. A legal entity code grants no access. |
+| Company design | Acquisition, joint venture and professional services proposals, conflicts and local version history | No provisioning, configuration writes or ERP rollback. |
+| Source documents | Review excerpts, roles and controls before saving a local draft. Multiple sources in the workbench are parsed independently. | Check complex tables and PDF reading order manually. Prose requires human interpretation. |
+| Step assignments | Explanations, alternatives and local overrides by step and cadence | Private JSON report. Changing an assignment does not rewire a workflow. |
+| Process kits | ZIP with prompts, checksums, evidence and modeled estimates. Built-in templates include a synthetic case. | Read the source excerpts before sharing. Rerun estimates with your own assumptions. |
+| Business skills | Local attestation, four file formats, standalone recipe and skills-only plugin packaging | No tenant installation, publication or authenticated sign-off. |
+| Studio | Guided invoice pilot and optional connected check | A separate connector, permissions and an authorized sandbox are required. Service use can consume credits. Other designs require independent validation. |
+| Operations | Local observations tied to invoice revisions and before/after comparisons | User-supplied results and synthetic examples are not independently verified telemetry. |
+
+## Before any connected test
+
+Read the [invoice guide](invoice-pilot.md) and [recovery notes](../app/windows/README.md).
+Do not use production records for rehearsal. Do not infer activation, successful
+execution or approval from an exported package or workflow link.
+
+## Release verification
+
+The build identifier is recorded by Setup in `current/composer.install` beneath the
+per-user installation. Use the exact commit and artifact linked from
+[the build baseline](https://github.com/seangalliher/blueprint-composer/issues/12)
+when comparing a candidate. Check the installer against its accompanying
+`SHA256SUMS.txt` with `Get-FileHash -Algorithm SHA256`. A matching hash checks file
+integrity. The preview has no publisher signature.
+
+A passing build does not constitute public release approval. The remaining
+[release checks](https://github.com/seangalliher/blueprint-composer/issues/21)
+include independent usability sessions, assistive technology testing and
+verification of the eventual public download.

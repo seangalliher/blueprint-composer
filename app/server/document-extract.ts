@@ -617,6 +617,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   let currentRowGridAfter = 0
   let currentCellParagraphs: string[] = []
   let currentRowCells: string[] = []
+  let firstCellText = ''
   let currentRowFirstOrdinal: number | undefined
   let currentRowLastOrdinal: number | undefined
 
@@ -797,6 +798,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
     } else if (localName === 'tc' && inTable >= 1 && cellDepth >= 1) {
       if (inTable === 1 && cellDepth === 1) {
         // Retain empty cells and expand w:gridSpan so logical column positions stay aligned with headers.
+        if(!currentRowCells.length) firstCellText=currentCellParagraphs.join('\n')
         currentRowCells.push(currentCellParagraphs.join(' / '))
         for (let extra = 1; extra < currentCellGridSpan; extra += 1) {
           currentRowCells.push('')
@@ -818,7 +820,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
           const first = currentRowFirstOrdinal ?? sourceParagraphOrdinal
           const last = currentRowLastOrdinal ?? first
           const position = first === last ? `Paragraph ${first}` : `Paragraphs ${first}-${last}`
-          pushSegment(position, tableRowText(fullRow))
+          pushSegment(position, fullRow.length===1?firstCellText:tableRowText(fullRow))
         }
         currentRowCells = []
         currentRowGridBefore = 0

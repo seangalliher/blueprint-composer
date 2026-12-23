@@ -9,7 +9,7 @@ description: Turn enterprise process documentation into evidence-linked blueprin
 
 [Roadmap](https://github.com/seangalliher/blueprint-composer/issues/1) · [Architecture decisions](docs/architecture/decisions/README.md) · [Invoice walkthrough](docs/invoice-pilot.md)
 
-The first application in Blueprint Composer is Process Blueprint Composer. This public source snapshot includes the Alpha 11 desktop workspace. The design studio in AD-0031 is a proposal.
+The first application in Blueprint Composer is Process Blueprint Composer. The Windows preview opens a visual Design Studio. Start with a company and its processes, follow the work across swimlanes and review the people, agents and applications involved. [See the Alpha capability matrix and local walkthrough](docs/alpha-preview.md).
 
 Design Copilot Studio workflows for Dynamics 365 Finance and Supply Chain
 Management. Browse the Microsoft Business Process Catalog, adapt a process

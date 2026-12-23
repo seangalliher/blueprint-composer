@@ -120,7 +120,7 @@ export function planRows(b: Blueprint, owner: string, mode: Cadence, plan?: Plan
       .map((id) => byId.get(id))
       .filter((s) => s !== undefined)
       .filter((s) => s.id !== 'local-parser-policy' && !!s.text.trim())
-    const missing = !evidence.length || n.id === 'unstructured-review'
+    const missing = !evidence.length || n.id === 'unstructured-review'||n.id.startsWith('review-source-')
     const category = n.evidenceIds.includes('local-parser-policy')
       ? evidence[0]?.text.match(/^\| \d+ \| (Approval|Rule|Task) \| /)?.[1]
       : undefined

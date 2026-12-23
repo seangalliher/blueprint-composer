@@ -12,6 +12,9 @@ see where the line falls before you invest time. The [README](../README.md) list
 capabilities, and the [architecture decisions](architecture/decisions/README.md)
 explain the reasoning.
 
+See the [Windows Alpha walkthrough](alpha-preview.md) for the current desktop entry points.
+The older guided demo below remains a separate example.
+
 ## What works today
 
 ### Offline, with no account
@@ -38,9 +41,10 @@ it needs a tenant, a sign-in or a network connection.
   hashes, for performing the process with Copilot Cowork. Everything in it is draft
   and modeled, and the kit writes a file and nothing else. It is built for a blueprint
   of at most 512 KiB of JSON. The draft skill can also be downloaded on its own as a
-  `.skill` file. The skill record and its
-  review, the plugin export and a sample case are not built (`#7`,
-  `#8`).
+  `.skill` file. Built-in templates include a matching synthetic case. Use the Agents tab
+  to author a skill, review it locally and package a standalone Cookbook draft or a
+  skills-only Cowork plugin. The local review is self-reported. Upload and validation
+  in the destination are separate steps.
 * The process catalog, including XLSX catalog upload and registered workflow links.
 * Decision Lab projections for operating models, role/rate economics, Copilot
   Credit / token / Dynamics 365 ERP MCP Server consumption and ROI, and model

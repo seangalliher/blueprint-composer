@@ -56,3 +56,11 @@ Store reviewed wording, roles, control category and source excerpts in a derived
 only after explicit confirmation. Label the table as human interpretation. Check the
 parser round trip before saving. No control category may convert a document into an
 authorized Studio operation. Preserve the existing exact sample check and its separate path.
+
+## Local multi-document review
+
+Parse each original source separately to isolate Markdown and layout state. Use a synthetic
+ordered list of source IDs to replay new extractions against the retained originals. Scope line
+evidence to the input document, with line one at its start. Keep the combined text as a display
+source for compatibility. Titles never create tasks. Preserve the existing single-document
+replay for historical drafts and the procedure guide. Unstructured inputs remain review items.

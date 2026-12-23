@@ -2,6 +2,10 @@
 
 Public Alpha candidate · Windows x64 · Apache 2.0
 
+[Capabilities, limitations and a local walkthrough](../../docs/alpha-preview.md).
+The preview installer is unsigned. Check the build's SHA-256 before use. Follow your
+organization's software policies.
+
 Run Setup as your normal Windows user. Setup includes Node.js and uses npm
 to download pinned runtime dependencies. Internet access is needed during
 setup. Leave the Studio connector selected for optional sandbox testing.

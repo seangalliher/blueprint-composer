@@ -469,7 +469,7 @@ describe('deterministic requirement parser', () => {
     // Three backticks and another one on the line are inline code, which is text.
     expect(labels('```js `x` ```\n1. Open the invoice.')).toEqual(['Open the invoice.'])
     expect(labels('```json\n1. Hidden step\n```\n2. Shown step')).toEqual(['Shown step'])
-    expect(labels('~~~\n1. Hidden step\n~~~ | closes it\n2. Shown step')).toEqual(['Shown step'])
+    expect(labels('~~~\n1. Hidden step\n~~~ | still code\n2. Hidden too\n~~~   \n3. Shown step')).toEqual(['Shown step'])
     // The extractor writes a backslash before the marker that starts the first cell of a Word row, and that row is text.
     expect(labels('\\~~~json {} ~~~ | Example\n1. Open the invoice.')).toEqual(['Open the invoice.'])
   })

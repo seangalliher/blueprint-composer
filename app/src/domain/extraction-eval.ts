@@ -72,7 +72,7 @@ function tokenize(value: string): Set<string> {
 }
 
 function isSubstantiveNode(blueprint: Blueprint, node: ProcessNode): boolean {
-  if (blueprint.generator === 'local-parser' && LOCAL_PARSER_SCAFFOLD_IDS.has(node.id)) return false
+  if (blueprint.generator === 'local-parser' && (LOCAL_PARSER_SCAFFOLD_IDS.has(node.id)||/^review-source-\d+$/.test(node.id))) return false
   if (node.evidenceIds.length === 1 && node.evidenceIds[0] === 'local-parser-policy') return false
   return true
 }

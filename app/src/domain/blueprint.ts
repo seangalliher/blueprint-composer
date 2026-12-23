@@ -302,7 +302,7 @@ function rawBlockAt(state: RawBlocks, line: string): { readonly inside: boolean;
 }
 
 interface LineMarks {
-  /** The lines in a code fence, the lines of the fence itself included. */
+  /** Comment continuation lines and lines in a code fence, the lines of the fence itself included. */
   readonly fenced: readonly boolean[]
   /** The lines in a comment or a block of HTML. */
   readonly raw: readonly boolean[]
@@ -315,10 +315,17 @@ function markLines(lines: readonly string[]): LineMarks {
   let fence: { marker: string; length: number } | undefined
   let state = NO_RAW_BLOCKS
   for (const line of lines) {
+    if (!fence && state.comment) {
+      const found = rawBlockAt(state, line)
+      state = found.state
+      fenced.push(true)
+      raw.push(found.inside)
+      continue
+    }
     const delimiter = line.match(/^\s*(`{3,}|~{3,})/)
     if (delimiter && (fence || opensFence(delimiter[1], line.slice(delimiter[0].length)))) {
       if (!fence) fence = { marker: delimiter[1][0], length: delimiter[1].length }
-      else if (delimiter[1][0] === fence.marker && delimiter[1].length >= fence.length) fence = undefined
+      else if (delimiter[1][0] === fence.marker && delimiter[1].length >= fence.length && /^[ \t]*$/.test(line.slice(delimiter[0].length))) fence = undefined
       fenced.push(true)
       raw.push(false)
     } else if (fence) {
@@ -502,7 +509,7 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
   for (let index = 0; index < lines.length; index += 1) {
     if (marks.fenced[index] || index <= consumed) continue
     const line = lines[index]
-    // A table in raw HTML or in indented code is not a step table. Lists are read as ever.
+    // Keep nested list handling separate from indented table recognition.
     const read = marks.raw[index] || INDENTED_CODE.test(line) ? undefined : readStepTable(lines, index)
     if (read) {
       for (const row of read.rows) {
@@ -532,7 +539,7 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
     }
     let last = index
     let stepText = step[1].trimEnd()
-    while (continuesOnNextLine(lines[last], lines[last + 1], width)) {
+    while (!marks.fenced[last+1] && !marks.raw[last+1] && continuesOnNextLine(lines[last], lines[last + 1], width)) {
       last += 1
       stepText = `${stepText} ${lines[last].trim()}`
     }

@@ -1,4 +1,5 @@
-import { agentModelSelectionSchema, combineRequirementDocuments, parseRequirementDocument } from '../domain/blueprint'
+import { agentModelSelectionSchema } from '../domain/blueprint'
+import {parseDocumentSet} from '../domain/document-set'
 import { sameAgentModelSelection } from '../domain/agent-models'
 import type { Blueprint, GenerationRequest, PlanEvaluation, ProcessNodeEdits, RecoveryScenario } from '../domain/contracts'
 
@@ -46,14 +47,12 @@ export function updateBlueprintPersistence(state: { dirtyIds: Set<string>; saved
 }
 
 export function extractLocalBlueprint(request: GenerationRequest): Blueprint {
-  const text = combineRequirementDocuments(request.documents)
-  const parsed = parseRequirementDocument(request.name, text)
-  const sourceIds = new Set(parsed.sources.map(source => source.id))
+  const parsed = parseDocumentSet(request.name,request.documents)
   return {
     ...parsed,
     id: `local-${crypto.randomUUID()}`,
     domain: request.domain.trim(),
-    sources: [...parsed.sources, ...request.documents.filter(source => !sourceIds.has(source.id))],
+
   }
 }
 
