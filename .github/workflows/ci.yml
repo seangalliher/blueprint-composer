@@ -63,6 +63,8 @@ jobs:
       - name: Build and smoke test the per-user installer
         shell: pwsh
         run: |
+          node --test windows/app-notices.check.mjs
+          if ($LASTEXITCODE) {throw 'Application notice tests failed'}
           ./windows/build-record.tests.ps1
           ./windows/build.ps1
           ./windows/smoke.ps1

@@ -29,13 +29,8 @@ Copy-Item -LiteralPath ../tools/studio-bridge/package.json,../tools/studio-bridg
 Copy-Item -LiteralPath ../samples/process-documents/source-to-pay/invoice-exception-triage.md -Destination "$pkg/samples/process-documents/source-to-pay"
 Copy-Item -LiteralPath ../LICENSE,../NOTICE,windows/README.md -Destination $pkg
 $notices = Join-Path $pkg 'THIRD-PARTY-NOTICES.txt'
-'Runtime notices are also included under runtime. Dependency licenses remain with the installed modules.' | Set-Content $notices
-$locks=(Get-Content package-lock.json -Raw | ConvertFrom-Json -AsHashtable).packages
-foreach($package in $locks.GetEnumerator()) {
-  if (!$package.Key -or $package.Value.dev) {continue}
-  ($package.Key + ' ' + $package.Value.version + ' ' + $package.Value.license) | Add-Content $notices
-  Get-ChildItem -LiteralPath $package.Key -File | Where-Object Name -Match '^(license|notice|copyright)(\..*)?$' | ForEach-Object {Get-Content -LiteralPath $_.FullName -Raw | Add-Content $notices}
-}
+node windows/write-app-notices.mjs $notices
+if ($LASTEXITCODE) {throw 'Review application dependency notices'}
 # Include the locked Windows dependency set, including build-time crates.
 # Keep machine-specific Cargo paths out of the distributable.
 $metadata = cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc --manifest-path src-tauri/Cargo.toml

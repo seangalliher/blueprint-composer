@@ -34,6 +34,15 @@ if ([Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion -cne $rel
 if ([Diagnostics.FileVersionInfo]::GetVersionInfo("$root\current\composer-desktop.exe").ProductVersion -cne $release) {throw 'Installed desktop version mismatch'}
 Write-Output "Verified $release installer, checksum, launcher, desktop, registration and install marker"
 if (!(Select-String -LiteralPath "$root/current/RUST-NOTICES.txt" -Pattern '^Package tauri 2\.')) {throw 'Native notices missing'}
+$appNotices = Get-Content -Raw -LiteralPath "$root/current/THIRD-PARTY-NOTICES.txt"
+$locks = (Get-Content package-lock.json -Raw | ConvertFrom-Json -AsHashtable).packages
+foreach ($package in $locks.GetEnumerator()) {
+  if (!$package.Key -or $package.Value.dev) {continue}
+  if (!$appNotices.Contains("Package $($package.Key) $($package.Value.version) · $($package.Value.license)")) {
+    throw "Missing notice for $($package.Key)"
+  }
+}
+Write-Output 'Verified installed application dependency inventory'
 foreach($attempt in 1..2) {
   $process=Start-Process -FilePath $exe -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
   if (!$process.WaitForExit(90000) -or $process.ExitCode) {throw 'Installed desktop did not reach the portfolio'}
