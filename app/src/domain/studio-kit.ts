@@ -17,6 +17,12 @@ export function exactStudioMatch(report: unknown) {
   return match.safeParse(report).success
 }
 
+// A matched agent map can support inspection. Kit export still requires workflow-only evidence.
+export function inspectionMatch(report: unknown) {
+  const parsed = match.extend({standalone:z.object({ unresolved:z.literal(false) }).optional()}).safeParse(report)
+  return parsed.success
+}
+
 export interface StudioKitInput {
   processId: string
   processVersion: number

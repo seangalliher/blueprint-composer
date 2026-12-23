@@ -94,10 +94,13 @@ try {
   })
   let checks = 0
   let drafts = 0
+  const agentId = '44444444-4444-4444-8444-444444444444'
+  let agentReview
   const reviewId='77777777-7777-4777-8777-777777777777'
   await page.route('**/api/studio/mcp/process-create',async route=>{
     const input=route.request().postDataJSON()
-    expect(input).toEqual({id:reviewId,confirmed:true,environment,displayName:'Invoice draft',workflows:[{id,revision:'rev1'}]})
+    expect(agentReview).toBeDefined()
+    expect(input).toEqual({id:reviewId,confirmed:true,environment,displayName:'Invoice draft',agents:[agentReview],workflows:[{id,revision:'rev1'}]})
     drafts++
     await route.fulfill({json:{verified:true,agentId:other}})
   })
@@ -107,7 +110,11 @@ try {
     expect(input.environment).toBe(environment)
     if (input.prepareDraft) {
       expect(input.agentId).toBeUndefined()
-      return route.fulfill({json:{review:{id:reviewId,environment,sandbox:'Practice sandbox'},
+      if (input.agents) {
+        expect(input.agents).toEqual([{agentId,sourceNodeId:expect.any(String)}])
+        agentReview={...input.agents[0],fingerprint:'c'.repeat(64)}
+      }
+      return route.fulfill({json:{...(agentReview?{agents:[agentReview],sourceIds:[agentReview.sourceNodeId]}:{}),review:{id:reviewId,environment,sandbox:'Practice sandbox'},
         links:[{id,name:'Invoice brief',revision:'rev1'}],
         draft:{displayName:input.displayName,definition:{goal:'Review invoices',steps:[
           {id:'step-1',label:'Prepare brief',mode:'assisted',assets:[{id}]},
@@ -159,11 +166,17 @@ try {
   await grouping.getByLabel(/I approve creating/).check()
   await grouping.getByLabel('Studio name').fill('Invoice draft')
   await expect(button('Create sandbox draft')).toHaveCount(0)
+  await grouping.getByText(/Reference standalone agents/).click()
+  const agentInput=grouping.getByLabel(/Standalone agent ID/).first()
+  await agentInput.fill('invalid')
+  await expect(button('Check workflow coverage')).toBeDisabled()
+  await agentInput.fill(agentId)
   checks=0
   await button('Check workflow coverage').click()
   await button('Review draft creation').click()
   await expect(grouping.getByText('Practice sandbox · '+environment)).toBeVisible()
   await expect(button('Create sandbox draft')).toBeDisabled()
+  await expect(grouping.getByText(/Standalone reference .*cccccccccccc/)).toBeVisible()
   await checkAccess(page,'Sandbox process review')
   expect(drafts).toBe(0)
   await grouping.getByLabel(/I approve creating/).check()
@@ -171,6 +184,7 @@ try {
   await expect(grouping.getByText(/Studio returned a matching process definition/)).toBeVisible()
   await expect(processId).toHaveValue(other)
   expect(drafts).toBe(1)
+  await agentInput.clear()
   console.log('Simulated process approval, invalidation and returned ID passed')
   await processId.fill('invalid')
   await expect(button('Compare with Studio')).toBeDisabled()

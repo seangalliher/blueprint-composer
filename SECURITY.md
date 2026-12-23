@@ -50,8 +50,11 @@ is listed in its snapshot but never called. Probe snapshots stay in the ignored
 guidance, so review them before sharing.
 
 The experimental sandbox process draft action sends the reviewed process
-name, goal, ordered steps and workflow references to Studio after explicit
-confirmation. It requests an unpublished draft. A durable local reservation
+name, goal, ordered steps and selected workflow and standalone agent references
+to Studio after explicit confirmation. Entering an agent ID and checking
+coverage reads the saved agent's outline for identity and revision checks.
+The review displays the supplied ID and a revision fingerprint. It does not
+display the outline or request skill files. Creation requests an unpublished draft. A durable local reservation
 blocks repeat creation for the same sandbox and local process. Check Studio
 manually if the result is uncertain. Other workspaces do not share the
 reservation. The action has been tested against a simulated bridge only.

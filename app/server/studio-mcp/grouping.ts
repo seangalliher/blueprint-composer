@@ -7,6 +7,11 @@ import { ApiError, DetailedApiError } from '../errors.js'
 import { standaloneReferences } from './standalone-references.js'
 import { previewGrouping } from './process-preview.js'
 
+export const agentSelection = z.strictObject({
+  agentId: z.uuid().toLowerCase(), sourceNodeId: z.string().min(1).max(160),
+})
+export type AgentReference = { agentId: string; schemaName: string; fingerprint: string }
+
 export const groupRequest = z.strictObject({
   processId: z.string().min(1).max(160),
   companyId: z.union([z.uuid(), z.literal('shared')]),
@@ -18,6 +23,7 @@ export const groupRequest = z.strictObject({
   agentId: z.uuid().toLowerCase().optional(),
   includeAssetStates: z.literal(true).optional(),
   inspectPerformance: z.literal(true).optional(),
+  agents: z.array(agentSelection).min(1).max(4).optional(),
   prepareDraft: z.literal(true).optional(),
   reconcile: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }).refine(input => !input.prepareDraft || !input.agentId)
@@ -99,6 +105,7 @@ export function workflowGroupingPlan(
   blueprint: Blueprint,
   request: z.infer<typeof groupRequest>,
   plans: readonly StudioDraftPlan[],
+  verifiedAgents: AgentReference[] = [],
 ) {
   const links = linkedWorkflows(process, blueprint, request)
   if (plans.length !== links.length) groupingRefused()
@@ -115,7 +122,7 @@ export function workflowGroupingPlan(
     }
   }
   const keys = new Map(ordered.map((n, index) => [n.id, 'step-' + (index + 1)]))
-  const assets = links.map(({ id, revision }, index) => {
+  const workflowAssets = links.map(({ id, revision }, index) => {
     const plan = plans[index]
     if (
       plan.processId !== process.id ||
@@ -135,6 +142,14 @@ export function workflowGroupingPlan(
       steps: sources.map((source) => keys.get(source) ?? groupingRefused()),
     }
   })
+  const agentAssets = (request.agents ?? []).map(({agentId,sourceNodeId}, index) => {
+    const verified = verifiedAgents[index]
+    if (agentId !== verified?.agentId || !plans.some(plan => plan.agents.some(a => a.sourceNodeId === sourceNodeId)) ||
+        ordered.find(n => n.id === sourceNodeId)?.kind !== 'agent') return groupingRefused()
+    return { environment: request.environment, status: 'verified', revision: verified.fingerprint,
+      reference: {kind:'Agent', schemaName:verified.schemaName}, steps:[keys.get(sourceNodeId) ?? groupingRefused()] }
+  })
+  const assets = [...workflowAssets,...agentAssets]
   const steps = ordered.map((n) => {
     const id = keys.get(n.id)!
     const mapped = assets.some((a) => a.steps.includes(id))
@@ -155,10 +170,21 @@ export function workflowGroupingPlan(
       steps,
       assets,
     })
-    return { scope, preview: { draft, links, sourceIds: ordered.map((n) => n.id) } }
+    const agents = request.agents?.map((a, i) => ({ ...a, fingerprint:verifiedAgents[i].fingerprint }))
+    return { scope, preview: { draft, links, sourceIds: ordered.map((n) => n.id), ...(agents ? {agents} : {}) } }
   } catch {
     return groupingRefused()
   }
+}
+
+// Only the server and Studio need the schema names. Keep public bindings separate.
+export function visibleGrouping(preview: ReturnType<typeof workflowGroupingPlan>['preview']) {
+  if (!preview.agents) return preview
+  const {definition} = preview.draft
+  return {...preview, draft:{...preview.draft, definition:{...definition,
+    assets:definition.assets.filter(a => a.kind === 'Workflow'),
+    steps:definition.steps.map(s => 'assets' in s ? {...s,assets:s.assets.filter(a => a.kind === 'Workflow')} : s),
+  }}}
 }
 
 export function projectWorkflowGroup(...args: Parameters<typeof workflowGroupingPlan>) {

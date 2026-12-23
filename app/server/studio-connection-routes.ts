@@ -5,11 +5,11 @@ import { z } from 'zod'
 import { targetScopeSchema } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
 import { studioWorkflowIdentity } from '../src/domain/process-catalog.js'
-import { exactStudioMatch } from '../src/domain/studio-kit.js'
+import { inspectionMatch } from '../src/domain/studio-kit.js'
 import { prepareProcess } from './studio-mcp/process-create.js'
 import { recoverGrouping } from './studio-mcp/process-recovery.js'
 import { linkedAvailability } from './studio-mcp/standalone-references.js'
-import { compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup, workflowGroupingPlan } from './studio-mcp/grouping.js'
+import { compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup, workflowGroupingPlan, visibleGrouping, type AgentReference } from './studio-mcp/grouping.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
 import { createExactScopeApproval, generateEvaluationCasesFromBlueprint } from '../src/domain/service-evaluation.js'
@@ -656,13 +656,14 @@ export function registerStudioConnectionRoutes(
       return { process, blueprint, company, links, retained }
     }
     const initial = current()
+    const agents: AgentReference[] = []
     const refresh = () => {
       const fresh = current()
       if (initial.company?.version !== fresh.company?.version ||
           !isDeepStrictEqual(initial.links, fresh.links) || !isDeepStrictEqual(initial.retained, fresh.retained)) {
         throw new ApiError('VERSION_CONFLICT')
       }
-      return workflowGroupingPlan(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan))
+      return workflowGroupingPlan(fresh.process, fresh.blueprint, input, fresh.retained.map(r => r.plan), agents)
     }
     const evaluate = () => withDisconnectSignal(response, async signal => {
       const session = async () => {
@@ -681,16 +682,24 @@ export function registerStudioConnectionRoutes(
         })
         if (report.status !== 'aligned' || report.revision !== link.revision) groupingRefused()
       }
+      const selected = input.agents ?? []
+      if (selected.length + initial.links.length > 10 ||
+          new Set(selected.map(a => a.sourceNodeId)).size !== selected.length ||
+          new Set(selected.map(a => a.agentId)).size !== selected.length) groupingRefused()
+      for (const {agentId, sourceNodeId} of selected) {
+        if (agentId === input.agentId || !initial.retained.some(r => r.plan.agents.some(a => a.sourceNodeId === sourceNodeId))) groupingRefused()
+        agents.push(await observer.readAgentReference(input.environment,agentId,account,signal))
+      }
       const saved = input.agentId
         ? await observer.readProcessDefinition(input.environment, input.agentId, account, signal, input.includeAssetStates)
         : undefined
       let performance
       if (input.inspectPerformance && input.agentId && saved) {
-        const before = projectWorkflowGroup(initial.process, initial.blueprint, input, initial.retained.map(r => r.plan))
-        if (exactStudioMatch(compareSavedProcess(before.draft, saved))) {
+        const before = projectWorkflowGroup(initial.process, initial.blueprint, input, initial.retained.map(r => r.plan), agents)
+        if (inspectionMatch(compareSavedProcess(before.draft, saved))) {
           const report = await observer.inspectProcess(input.environment, input.agentId, account, signal)
           const after = await observer.readProcessDefinition(input.environment, input.agentId, account, signal)
-          if (after.revision !== saved.revision || !exactStudioMatch(compareSavedProcess(before.draft, after))) groupingRefused()
+          if (after.revision !== saved.revision || !inspectionMatch(compareSavedProcess(before.draft, after))) groupingRefused()
           const { complete, checkedAt, coverage, withinTarget } = report
           performance = { complete, checkedAt, coverage, withinTarget }
         }
@@ -707,9 +716,9 @@ export function registerStudioConnectionRoutes(
         pendingProcess = prepareProcess(store, input, { scope, preview }, account, target)
         expiry = setTimeout(clearReview, 180_000)
         expiry.unref()
-        return { ...preview, review: pendingProcess.review }
+        return { ...visibleGrouping(preview), review: pendingProcess.review }
       }
-      const result = { ...preview, ...(recovery ? { recovery } : {}) }
+      const result = { ...visibleGrouping(preview), ...(recovery ? { recovery } : {}) }
       if (!saved) return result
       return {
         ...result, comparison: compareSavedProcess(preview.draft, saved),

@@ -5,7 +5,7 @@ import type { BlueprintStore } from '../store.js'
 import type { StudioConnection } from './connection.js'
 import type { StudioMcpObserver } from './observe.js'
 import { unwrapMcpEnvelope } from './contract.js'
-import { groupRequest, groupingRefused, workflowGroupingPlan } from './grouping.js'
+import { agentSelection, groupRequest, groupingRefused, workflowGroupingPlan } from './grouping.js'
 import { recoverGrouping, reviewForCreation } from './process-recovery.js'
 
 type Plan = ReturnType<typeof workflowGroupingPlan>
@@ -15,6 +15,7 @@ const consent = z.strictObject({
   confirmed: z.literal(true),
   environment: z.uuid(),
   displayName: z.string(),
+  agents: z.array(agentSelection.extend({fingerprint:z.string().regex(/^[a-f0-9]{64}$/)})).min(1).max(4).optional(),
   workflows: z
     .array(z.strictObject({ id: z.uuid(), revision: z.string() }))
     .min(1)
@@ -45,6 +46,7 @@ export function prepareProcess(
     confirmed: true,
     environment: scope.environment,
     displayName: scope.displayName,
+    ...(preview.agents ? { agents:preview.agents } : {}),
     workflows: preview.links.map(({ id, revision }) => ({ id, revision })),
   }
   return {
@@ -106,6 +108,11 @@ export function prepareProcess(
         agentId = parsed.data.agentId.toLowerCase()
         if (result.isError || envelope.failed) groupingRefused()
         const saved = await observer.readProcessDefinition(scope.environment, agentId, account, signal)
+        signal.throwIfAborted()
+        for (const agent of preview.agents ?? []) {
+          const checked = await observer.readAgentReference(scope.environment,agent.agentId,account,signal)
+          if (checked.fingerprint !== agent.fingerprint) groupingRefused()
+        }
         signal.throwIfAborted()
         const current = refresh()
         const readback = { ...saved, agentId }

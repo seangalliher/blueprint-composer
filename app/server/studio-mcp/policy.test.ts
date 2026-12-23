@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { BRIDGE_TOOLS, reviewedProcessDraft, authoringGrants, connectionGrants, probeGrants, StudioPolicy, type ToolDescriptor } from './policy.js'
+import { BRIDGE_TOOLS, processAgentOutline, reviewedProcessDraft, authoringGrants, connectionGrants, probeGrants, StudioPolicy, type ToolDescriptor } from './policy.js'
 
 const descriptor = (name: string, annotations?: Record<string, unknown>): ToolDescriptor => ({ name, inputSchema: { type: 'object' }, ...(annotations ? { annotations } : {}) })
 
 describe('studio policy', () => {
-  it('limits the interactive grant to unpublished workflow references', () => {
+  it('only reads saved agent outlines for the interactive process review', () => {
+    const tool = 'manage_agents'
+    const policy = new StudioPolicy([processAgentOutline])
+    const parameters = { agentId:'11111111-1111-4111-8111-111111111111', view:'outline' }
+    const read = {action:'get_definition', parameters}
+    expect(policy.decide(tool,descriptor(tool),read)).toEqual({allowed:true,sideEffect:'read'})
+    for(const patch of [{view:'full'},{view:undefined},{agentId:'name'},{includeSkillFiles:true},{components:[]}])
+      expect(policy.decide(tool,descriptor(tool),{...read,parameters:{...parameters,...patch}}).allowed).toBe(false)
+    for(const action of ['create','update','delete','publish','get_summary','list','search','test'])
+      expect(policy.decide(tool,descriptor(tool),{...read,action}).allowed).toBe(false)
+  })
+  it('limits the interactive grant to unpublished process references', () => {
     const tool = 'manage_processes'
     const policy = new StudioPolicy([...authoringGrants, reviewedProcessDraft])
     const assets = [{kind:'Workflow', id:'11111111-1111-4111-8111-111111111111'}]

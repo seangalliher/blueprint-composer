@@ -169,6 +169,21 @@ unconfirmed result blocked even after an error. A returned ID is a lead
 for reconciliation, never evidence on its own. No actual sandbox write
 is authorized by this decision. A live test needs separate approval.
 
+## Standalone agents selected for a step
+
+The operator can name a saved agent ID for a local agent step. Read the
+outline only through a reviewed read-only action in the same sandbox.
+Require matching environment and agent IDs, an unambiguous bot schema name
+and a revision. The outline response format still needs sandbox validation.
+Refuse unrecognized responses. Never forward instructions or skill files.
+
+Use the schema name for Studio references. Show only the operator-provided
+ID, a revision fingerprint and local step mapping in the review. Bind all
+three and the resolved schema to the one-use confirmation. Recheck before
+sending and after creation. A reference confers no invocation rights. Do
+not imply that the referenced agent replaces the workflow's inline agent.
+Keep standalone references out of workflow-only portable kits.
+
 ## Validation
 
 Use synthetic references to verify that the preview matches the discovered

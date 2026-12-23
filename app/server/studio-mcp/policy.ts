@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-const reference = z.strictObject({ kind: z.literal('Workflow'), id: z.uuid() })
+export const agentSchemaName = z.string().max(200).regex(/^[a-zA-Z_][a-zA-Z0-9_.-]*$/)
+const reference = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('Workflow'), id: z.uuid() }),
+  z.strictObject({ kind: z.literal('Agent'), schemaName: agentSchemaName }),
+])
 const draftCall = z.strictObject({
   action: z.literal('create'),
   responseMode: z.literal('inline').optional(),
@@ -11,7 +15,7 @@ const draftCall = z.strictObject({
       schemaVersion: z.literal('1.0'),
       name: z.string().min(1).max(100),
       goal: z.string().min(1).max(2000),
-      assets: z.array(reference).min(1).max(10),
+      assets: z.array(reference).min(1).max(10).refine(items => items.some(item => item.kind === 'Workflow')),
       steps: z.array(z.strictObject({
         id: z.string().regex(/^step-[1-9][0-9]?$/),
         label: z.string().min(1).max(120),
@@ -102,6 +106,10 @@ export const probeGrants: readonly Grant[] = [
  * Includes only read-only discovery/validation/readback plus non-destructive unpublished draft `create`.
  * Destructive actions (`delete`, `publish`, `set_enabled`, `test`, `update`) and connection setup stay denied.
  */
+export const processAgentOutline: Grant = {
+  tool: 'manage_agents', actions: ['get_definition'], sideEffect: 'read',
+}
+
 export const reviewedProcessDraft: Grant = {
   tool: 'manage_processes', actions: ['create'], sideEffect: 'authoring-write',
 }
@@ -156,6 +164,10 @@ export class StudioPolicy {
   }
 
   decide(name: string, descriptor: ToolDescriptor | undefined, args: Readonly<Record<string, unknown>>): Decision {
+    if (name === 'manage_agents' && args.action === 'get_definition' &&
+        !z.strictObject({ action: z.literal('get_definition'), responseMode: z.literal('inline').optional(),
+          parameters: z.strictObject({ agentId: z.uuid(), view: z.literal('outline') }) }).safeParse(args).success)
+      return { allowed: false, reason: 'Only a saved agent outline may be read.' }
     if (name === 'manage_processes' && args.action === 'create') {
       if (!draftCall.safeParse(args).success) {
         return { allowed: false, reason: 'Only an explicitly unpublished process draft is permitted.' }

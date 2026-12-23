@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Network } from 'lucide-react'
 import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
-import { exactStudioMatch } from '../domain/studio-kit'
+import { exactStudioMatch, inspectionMatch } from '../domain/studio-kit'
 import type { Blueprint } from '../domain/contracts'
 import { downloadBytes } from '../ui/workbench'
 import { PerformanceSummary, type PerformanceSnapshot } from './ProcessInspection'
 import './ProcessGrouping.css'
+
+async function buildDownload(blueprint: Blueprint, options: Omit<import('../domain/process-kit').ProcessKitOptions, 'builtAt'>) {
+  const { buildProcessKit } = await import('../domain/process-kit')
+  return buildProcessKit(blueprint, { ...options, builtAt: new Date().toISOString() })
+}
 
 type Comparison = {
   displayName: boolean
@@ -86,6 +91,8 @@ function LinkedStates({ data }: { data: Availability }) {
 }
 
 type Preview = {
+  agents?: { agentId:string; sourceNodeId:string; fingerprint:string }[]
+  sourceIds?: string[]
   review?: { id: string; sandbox: string; environment: string }
   availability?: Availability
   performance?: PerformanceSnapshot
@@ -121,6 +128,12 @@ export function ProcessGrouping({
   const [name, setName] = useState(process.name.slice(0, 30).trim())
   const [selected, setSelected] = useState<string[]>([])
   const [agentId, setAgentId] = useState('')
+  const [bindings,setBindings] = useState<Record<string,string>>({})
+  const agentSteps = blueprint.nodes.filter(node => node.kind === 'agent')
+  const agents = agentSteps.flatMap(node => {
+    const value = bindings[node.id]?.trim().toLowerCase()
+    return value ? [{agentId:value,sourceNodeId:node.id}] : []
+  })
   const [inspect, setInspect] = useState(false)
   const [checkAssets, setCheckAssets] = useState(false)
   const compare = agentId.trim() !== ''
@@ -144,6 +157,9 @@ export function ProcessGrouping({
     return { link, identity, reason }
   })
   const picked = choices.filter((c) => selected.includes(c.link.url))
+  const invalidAgents = agents.length + picked.length > 10 || agents.length > 4 ||
+    new Set(agents.map(a => a.agentId)).size !== agents.length ||
+    agents.some(a => !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(a.agentId) || a.agentId === agentId.trim().toLowerCase())
   const environment = picked[0]?.identity.environmentId
   const eligible = choices.some((c) => !c.reason)
   function reset() {
@@ -153,7 +169,7 @@ export function ProcessGrouping({
     setPreview(undefined)
   }
   async function check(reconcile?: string, prepareDraft = false) {
-    if (!environment || busy || invalidId) return
+    if (!environment || busy || invalidId || invalidAgents) return
     reset()
     const controller = new AbortController()
     active.current = controller
@@ -175,6 +191,7 @@ export function ProcessGrouping({
           ...(compare && inspect ? { inspectPerformance: true } : {}),
           ...(compare && checkAssets ? { includeAssetStates: true } : {}),
           ...(compare ? { agentId: agentId.trim() } : {}),
+          ...(agents.length ? { agents } : {}),
           workflowIds: picked.map((c) => c.identity.workflowId),
         }),
       })
@@ -209,6 +226,7 @@ export function ProcessGrouping({
         body: JSON.stringify({
           id: preview.review.id, confirmed: true, environment: preview.review.environment,
           displayName: preview.draft.displayName,
+          ...(preview.agents ? { agents:preview.agents } : {}),
           workflows: preview.links.map(({id, revision}) => ({id, revision})),
         }),
       })
@@ -226,18 +244,16 @@ export function ProcessGrouping({
       setBusy(false)
     }
   }
-  async function downloadSetup(builtAt: string) {
+  async function downloadSetup() {
     if (busy || !environment || !preview?.comparison || !compare || !exactStudioMatch(preview.comparison)) return
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
     setError('')
     try {
-      const [{ buildProcessKit }, { zipProcessKit }] = await Promise.all([
-        import('../domain/process-kit'), import('../domain/process-kit-zip'),
-      ])
-      const kit = await buildProcessKit(blueprint, {
-        process, builtAt,
+      const { zipProcessKit } = await import('../domain/process-kit-zip')
+      const kit = await buildDownload(blueprint, {
+        process,
         studioMatch: {
           processId: process.id, processVersion: process.version, blueprintId: blueprint.id, blueprintVersion,
           environment, comparison: preview.comparison, links: preview.links,
@@ -292,6 +308,7 @@ export function ProcessGrouping({
                   reset()
                   setInspect(false)
                   setCheckAssets(false)
+                  setBindings({})
                   setSelected(checked ? selected.filter((url) => url !== link.url) : [...selected, link.url])
                 }}
               />
@@ -304,6 +321,21 @@ export function ProcessGrouping({
             </label>
           )
         })}
+        {!!picked.length && agentSteps.length > 0 && (
+          <details>
+            <summary>Reference standalone agents (optional) · {agents.length} selected</summary>
+            <p>Enter a saved Studio agent ID beside a step covered by a selected workflow. Composer reads its outline and checks its revision. Referencing an agent does not run it or replace the inline agent.</p>
+            {agentSteps.map(node => (
+              <label key={node.id}>
+                <span>{node.label} · Standalone agent ID</span>
+                <input type="text" autoComplete="off" spellCheck={false} maxLength={64}
+                  placeholder="Saved agent UUID" value={bindings[node.id] ?? ''}
+                  onChange={event => { reset(); setBindings({...bindings,[node.id]:event.target.value}) }} />
+              </label>
+            ))}
+          </details>
+        )}
+        {invalidAgents && <small>Use distinct agent IDs, each different from the process ID. Select up to four agents and ten assets in total.</small>}
         {eligible && (
           <label>
             Studio name
@@ -348,7 +380,7 @@ export function ProcessGrouping({
           alone cannot establish step coverage.
         </p>
       ) : (
-        <button className="pf-primary" disabled={!name.trim() || !picked.length || busy || invalidId} onClick={() => void check()}>
+        <button className="pf-primary" disabled={!name.trim() || !picked.length || busy || invalidId || invalidAgents} onClick={() => void check()}>
           {compare ? 'Compare with Studio' : 'Check workflow coverage'}
         </button>
       )}
@@ -385,7 +417,7 @@ export function ProcessGrouping({
           )}
           {preview.comparison && <ComparisonSummary report={preview.comparison} />}
           {inspect && preview.comparison && (
-            preview.performance && exactStudioMatch(preview.comparison) ? (
+            preview.performance && inspectionMatch(preview.comparison) ? (
               <section aria-label="Studio performance">
                 <h4>Last 7 days in Studio</h4>
                 <p>Runs may include earlier versions of this process.</p>
@@ -399,7 +431,7 @@ export function ProcessGrouping({
           {compare && exactStudioMatch(preview.comparison) && (
             <div>
               <p>Take the setup steps to another team. This draft ZIP includes the comparison date, workflow count, blueprint evidence and default cost estimates. Review the excerpts before sharing.</p>
-              <button type="button" className="pf-primary" disabled={busy} onClick={() => void downloadSetup(new Date().toISOString())}>
+              <button type="button" className="pf-primary" disabled={busy} onClick={downloadSetup}>
                 Download process kit with Studio setup
               </button>
             </div>
@@ -408,6 +440,9 @@ export function ProcessGrouping({
             {preview.draft.definition.steps.map((s, index) => (
               <li key={s.id}>
                 <strong>{s.label}</strong>
+                {preview.agents?.filter(a => a.sourceNodeId === preview.sourceIds?.[index]).map(a =>
+                  <small key={a.agentId}>Standalone reference · {a.agentId} · Revision fingerprint {a.fingerprint.slice(0,12)}</small>
+                )}
                 {preview.comparison?.standalone?.agents.map(agent =>
                   agent.positions.some(p => p.local === index + 1) &&
                     <small key={agent.number}>Studio references standalone agent {agent.number}</small>
@@ -437,7 +472,10 @@ export function ProcessGrouping({
               <p>Goal · {preview.draft.definition.goal}</p>
               <ul>{preview.links.map(link =>
                 <li key={link.id}>{link.name} · {link.id} · Revision {link.revision}</li>)}</ul>
-              <p>Studio will receive the goal, steps and workflow references. Check for existing drafts and sensitive text first. This review expires in three minutes.</p>
+              {preview.agents?.map(a => <p key={a.agentId}>
+                {agentSteps.find(n => n.id === a.sourceNodeId)?.label} · Standalone agent {a.agentId} · Revision fingerprint {a.fingerprint.slice(0,12)}
+              </p>)}
+              <p>Studio will receive the goal, steps and selected references. Check for existing drafts and sensitive text first. This review expires in three minutes.</p>
               <label>
                 <input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} />
                 <span>I approve creating this draft in the named sandbox. No publication, sharing or execution.</span>

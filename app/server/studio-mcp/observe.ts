@@ -8,7 +8,9 @@ import type { StudioDraftPlan } from '../../src/domain/studio-draft.js'
 import type { StudioConnection } from './connection.js'
 import { deliveryEvidence, examineCreation } from './collection-support.js'
 import { compareContracts, assertUsedToolsUnchanged, inlineResponseMode, unwrapMcpEnvelope, type ContractSnapshot } from './contract.js'
-import type { ToolDescriptor } from './policy.js'
+import { agentSchemaName, type ToolDescriptor } from './policy.js'
+import { createHash } from 'node:crypto'
+import { z } from 'zod'
 import { verifyWorkflowDefinitionReadback, type AgentNodeConnectionBinding } from './workflow-compiler.js'
 
 /**
@@ -664,6 +666,52 @@ export class StudioMcpObserver {
       await sameAccount()
       return { environment: environment.name, checkedAt: this.now().toISOString(), workflow, agent, process,
         evidence: deliveryEvidence(tools) }
+    }, signal)
+  }
+
+  async readAgentReference(environment: string, agentId: string, account: string, signal?: AbortSignal) {
+    return this.connection.runExclusive(async () => {
+      const refuse = (): never => { throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Could not verify the saved agent identity and revision in this sandbox.') }
+      const check = async () => {
+        const status = await this.connection.status(signal)
+        if (!status.ready || !status.signedIn || status.signInKey !== account ||
+            status.environment?.id.toLowerCase() !== environment || status.environment.type?.toLowerCase() !== 'sandbox') refuse()
+      }
+      await check()
+      const tools = await this.assertToolsApproved(['discover_resources', 'manage_agents'], signal)
+      const actions = asRecord(asRecord(tools.find(t => t.name === 'manage_agents')?.inputSchema.properties)?.action)?.enum
+      if (!Array.isArray(actions) || !actions.includes('get_definition')) return refuse()
+      await this.connection.clearReadCache(signal)
+      const read = async (tool: string, action: string, parameters: Record<string, unknown>) => {
+        await check()
+        const result = await this.connection.callOnlineTool(tool, { action, parameters, ...inlineResponseMode(tools, tool) }, { signal, timeoutMs: 45000 })
+        const response = unwrapMcpEnvelope(result.json)
+        if (response.failed || result.isError) return refuse()
+        return asRecord(response.payload) ?? refuse()
+      }
+      const list = (await read('discover_resources','describe_actions',{tool:'manage_agents',actions:['get_definition']})).actions
+      const descriptor = Array.isArray(list) && list.length === 1 ? asRecord(list[0]) : undefined
+      const props = asRecord(asRecord(descriptor?.inputSchema)?.properties)
+      const views = asRecord(props?.view)?.enum
+      if (descriptor?.action !== 'get_definition' || descriptor.readOnly !== true || descriptor.destructive !== false ||
+          asRecord(props?.agentId)?.format !== 'uuid' || !Array.isArray(views) || !views.includes('outline')) return refuse()
+      const data = await read('manage_agents','get_definition',{agentId,view:'outline'})
+      await check()
+      const outline = asRecord(data.outline)
+      if (!outline || data.definition !== undefined || data.skillFiles !== undefined) return refuse()
+      const parts = [data, outline, asRecord(outline.settings) ?? {}]
+      const fields = (key: string) => parts.filter(p => Object.hasOwn(p,key)).map(p => p[key])
+      const identity = (key: string, expected: string) => {
+        const values = fields(key)
+        return values.length && values.every(v => typeof v === 'string' && v.toLowerCase() === expected)
+      }
+      const names = fields('botSchemaName')
+      const name = agentSchemaName.safeParse(names[0])
+      const revision = z.string().min(1).max(500).regex(/\S/).safeParse(data.revision)
+      if (!identity('environmentId',environment) || !identity('agentId',agentId) || !name.success ||
+          !names.every(n => n === name.data) || !revision.success || !fields('revision').every(r => r === revision.data)) return refuse()
+      return { agentId, schemaName: name.data,
+        fingerprint: createHash('sha256').update(JSON.stringify([environment,agentId,name.data,revision.data])).digest('hex') }
     }, signal)
   }
 

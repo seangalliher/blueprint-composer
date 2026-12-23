@@ -552,8 +552,19 @@ step has no unique match, check the saved process in Studio. You can also
 see references assigned to no step. Ambiguous references suppress the
 mapping. Agent names, IDs and instructions are excluded from this summary.
 
-The local preview still describes workflow coverage. A standalone reference
-remains a difference, even when it serves the same step as an inline agent.
+To include a saved agent, choose the workflows first and open **Reference
+standalone agents**. Enter the Studio agent ID beside a step covered by
+an inline agent in one of those workflows. Use a different ID for each
+step. You can choose up to four agents and ten total references. Changing
+the workflow selection clears these entries.
+
+Composer asks for the agent outline and checks its ID, sandbox, schema
+name and revision. The review shows a short revision fingerprint. The
+full fingerprint is checked again before creation and after readback.
+If Studio omits the identity or the agent changes, recheck the design.
+This capability has only been tested with simulated responses. The
+standalone agent is a reference. The workflow keeps its inline agent.
+Designs with standalone references cannot use the workflow-only kit.
 To check availability, select **Check linked assets in Studio** before
 comparing. This asks Studio to read up to 500 linked assets without running
 them. Expand **Linked assets** to see statuses in saved order within each
@@ -586,7 +597,8 @@ workflow IDs and revisions. These steps and their labels will be sent to
 Studio. Remove confidential information before proceeding. Only approve
 the named draft if you have permission. Select **Create sandbox draft**
 within three minutes. This requests one unpublished process and references
-the selected workflows. It does not run, share or publish them.
+the selected workflows and any verified standalone agents. It does not
+run, share or publish them.
 
 Copy the process ID when available. Composer reads the saved definition
 back. A definition match does not prove publication state. Check Studio

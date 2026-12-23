@@ -32,7 +32,7 @@ import { StudioConnection, signInKey } from './studio-mcp/connection.js'
 import { loadLatestSnapshot, type ContractSnapshot } from './studio-mcp/contract.js'
 import { registerMicrosoftCatalog } from './microsoft-catalog.js'
 import { registerGuide, pilotGrants } from './studio-mcp/guided.js'
-import { approvedPublishGrants, reviewedProcessDraft } from './studio-mcp/policy.js'
+import { approvedPublishGrants, processAgentOutline, reviewedProcessDraft } from './studio-mcp/policy.js'
 import type { StudioPublisherOptions } from './studio-mcp/publish.js'
 import { StudioMcpSession } from './studio-mcp/session.js'
 import { blueprintSchema, catalogUploadSchema, documentExtractUploadSchema, generationRequestSchema, hasUnsafeNarrative, identifierSchema, MAX_CATALOG_BYTES, MAX_CATALOG_JSON_BYTES, MAX_DOCUMENT_EXTRACT_BYTES, MAX_DOCUMENT_EXTRACT_JSON_BYTES, MAX_JSON_BYTES, proofEvidenceListSchema } from './validation.js'
@@ -283,7 +283,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     ? options.TEST_ONLY?.studioConnection ?? new StudioConnection({
       allowedEnvironmentTypes: configuration.mcp.allowedEnvironmentTypes,
       openSession: () => StudioMcpSession.open({
-        transport: createBridgeTransport(), grants: [...(guided ? pilotGrants : approvedPublishGrants), reviewedProcessDraft],
+        transport: createBridgeTransport(), grants: [...(guided ? pilotGrants : approvedPublishGrants), processAgentOutline, reviewedProcessDraft],
         expectServer: { name: BRIDGE_SERVER_NAME, versions: SUPPORTED_BRIDGE_VERSIONS },
       }),
     })

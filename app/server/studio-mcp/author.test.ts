@@ -16,7 +16,7 @@ import { extractAgentNodeConnections, parseValidationFindings, StudioMcpWorkflow
 import { StudioConnection } from './connection.js'
 import { contractFingerprint, snapshotTool, type ContractSnapshot } from './contract.js'
 import { FakeBridge, type FakeResult } from './fake-bridge.js'
-import { reviewedProcessDraft, approvedPublishGrants, authoringGrants, BRIDGE_TOOLS, StudioPolicy, type Grant, type ToolDescriptor } from './policy.js'
+import { processAgentOutline, reviewedProcessDraft, approvedPublishGrants, authoringGrants, BRIDGE_TOOLS, StudioPolicy, type Grant, type ToolDescriptor } from './policy.js'
 import type { StudioPublisherOptions } from './publish.js'
 import { StudioMcpSession } from './session.js'
 import { compileStudioWorkflowDefinition, escapeLogicAppsLiteral, verifyWorkflowDefinitionReadback, type AgentNodeConnectionBinding } from './workflow-compiler.js'
@@ -90,6 +90,7 @@ const creationDescriptor = {
   },
 }
 const groupingTools: ToolDescriptor[] = [
+  { name:'manage_agents',inputSchema:{type:'object',properties:{action:{type:'string',enum:['get_definition']}}} },
   { name: 'get_copilot_studio_skills', description: 'Read guidance', inputSchema: { type: 'object', properties: { name: {type:'string'}, path: {type:'string'} } } },
   { name: 'manage_processes', description: 'Process operations', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['create','get','inspect'] } } } },
 ]
@@ -97,6 +98,7 @@ const groupingTools: ToolDescriptor[] = [
 function makeMcpHarness(options: {
   grouping?: boolean
   changedProcessSchema?: () => boolean
+  outline?: { data:Record<string, unknown>; unsafe:boolean }
   createProcess?: (parameters: Record<string, unknown>) => unknown
   savedProcess?: { payload: Record<string, unknown>; unsafe?: boolean }
   inspection?: { payload: Record<string, unknown>, unsafe?: boolean, onRead?: () => void }
@@ -158,6 +160,10 @@ function makeMcpHarness(options: {
         activeEnvId = String(args.environment ?? SANDBOX_ENV_ID)
         return { json: { selected: activeEnvId } }
       },
+      manage_agents: args => {
+        calls.push({action:'outline',parameters:args})
+        return { json: options.outline?.data ?? {} }
+      },
       manage_processes: args => {
         calls.push({ action: String(args.action), parameters: args })
         if (args.action === 'create' && options.createProcess) return { json: options.createProcess(args.parameters as Record<string, unknown>) }
@@ -176,6 +182,9 @@ function makeMcpHarness(options: {
         const action = String(args.action ?? '')
         if (options.grouping && action === 'describe_actions') {
           calls.push({action, parameters:args})
+          if ((args.parameters as {tool:string}).tool==='manage_agents')
+            return {json:{actions:[{action:'get_definition',readOnly:!options.outline?.unsafe,destructive:false,
+              inputSchema:{properties:{agentId:{format:'uuid'},view:{enum:['full','outline']}}}}]}}
           if (options.savedProcess && (args.parameters as {actions:string[]}).actions[0] === 'get') {
             return {json:{actions:[{action:'get', readOnly:!options.savedProcess.unsafe, destructive:false,
               inputSchema:{properties:{agentId:{format:'uuid'},includeAssetStates:{type:'boolean'}}}}]}}
@@ -1135,16 +1144,23 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     } finally { await close() }
   })
 
-  it.each(['verified','lost','changed','partial'])('reserves a single confirmed process draft before dispatch (%s)', async mode => {
+  it.each(['verified','lost','changed','partial','agent','agentChanged'])('reserves a single confirmed process draft before dispatch (%s)', async mode => {
     const {process, blueprint, plan} = samplePlan()
     const agentId = '33333333-3333-4333-8333-333333333333'
     const savedProcess = {payload:{} as Record<string, unknown>}
     const sent: Record<string, unknown>[] = []
     let changedSchema = false
-    const harness = makeMcpHarness({grouping:true,savedProcess, changedProcessSchema:()=>changedSchema,
-      publishing:{grants:[...approvedPublishGrants,reviewedProcessDraft],tool:publishableManageWorkflowsTool},
+    const mixed = mode.startsWith('agent')
+    const standaloneId = '44444444-4444-4444-8444-444444444444'
+    const agent = {agentId:standaloneId,sourceNodeId:plan.agents[0].sourceNodeId}
+    const data = {environmentId:SANDBOX_ENV_ID,agentId:standaloneId,revision:'PRIVATE_REV',
+      outline:{botSchemaName:'PRIVATE_BOT',description:'PRIVATE_INSTRUCTIONS'}}
+    const outline = {data:{...data} as Record<string, unknown>,unsafe:false}
+    const harness = makeMcpHarness({grouping:true,savedProcess,outline,changedProcessSchema:()=>changedSchema,
+      publishing:{grants:[...approvedPublishGrants,reviewedProcessDraft,processAgentOutline],tool:publishableManageWorkflowsTool},
       createProcess(parameters) {
         sent.push(parameters)
+        if (mode==='agentChanged') outline.data.revision='changed'
         savedProcess.payload = { ...parameters, environmentId:SANDBOX_ENV_ID, agentId, revision:'p1',
           ...(mode==='changed'?{displayName:'Changed'}:{}) }
         return mode==='lost' ? {} : mode==='partial' ? {status:'failed', data:{agentId},error:{message:'private'}} : {agentId}
@@ -1160,15 +1176,37 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         confirmEnvironmentId:SANDBOX_ENV_ID,confirmDisplayName:plan.name,
       })
       const input = {processId:process.id,companyId:'shared',processVersion:created.json.process.version,
-        blueprintVersion:blueprint.version, workflowIds:[CREATED_FLOW_ID], environment:SANDBOX_ENV_ID,displayName:'Invoice review'}
+        blueprintVersion:blueprint.version, workflowIds:[CREATED_FLOW_ID], environment:SANDBOX_ENV_ID,displayName:'Invoice review',
+        ...(mixed?{agents:[agent]}:{})}
       const prepare = async () => {
         const result=await postJson(preview,{...input,prepareDraft:true})
         expect(result.status, JSON.stringify(result.json.code)).toBe(200)
         expect(result.json.review).toMatchObject({environment:SANDBOX_ENV_ID,sandbox:'Contoso Sandbox A'})
+        expect(JSON.stringify(result.json)).not.toContain('PRIVATE_')
+        if (mixed) expect(result.json.agents).toEqual([{...agent,fingerprint:expect.stringMatching(/^[a-f0-9]{64}$/)}])
         return {id:result.json.review.id,confirmed:true,displayName:input.displayName,environment:input.environment,
+          ...(mixed?{agents:result.json.agents}:{}),
           workflows:[{id:CREATED_FLOW_ID,revision:'rev-1'}]}
       }
       expect((await postJson(create,input)).status).toBeGreaterThanOrEqual(400)
+      if(mode==='agent') {
+        for (const patch of [{environmentId:SANDBOX_ENV_B_ID},{agentId},{revision:''},{skillFiles:[]},
+          {botSchemaName:'OTHER'},{outline:{}},{outline:{botSchemaName:'bad name'}}]) {
+          outline.data={...data,...patch}
+          expect((await postJson(preview,input)).status).toBeGreaterThanOrEqual(400)
+        }
+        outline.data={...data}
+        outline.unsafe=true
+        expect((await postJson(preview,input)).status).toBeGreaterThanOrEqual(400)
+        outline.unsafe=false
+        for(const agents of [[agent,agent],[{...agent,sourceNodeId:'missing'}],[{...agent,schemaName:'caller'}]])
+          expect((await postJson(preview,{...input,agents})).status).toBeGreaterThanOrEqual(400)
+        expect((await postJson(create,{...await prepare(),agents:[]})).status).toBeGreaterThanOrEqual(400)
+        const changed=await prepare()
+        outline.data.revision='CHANGED'
+        expect((await postJson(create,changed)).status).toBeGreaterThanOrEqual(400)
+        outline.data={...data}
+      }
       if(mode==='verified') {
         for(const patch of [{publish:true},{confirmed:false},{environment:SANDBOX_ENV_B_ID},{workflows:[]},
           {workflows:[{id:CREATED_FLOW_ID,revision:'rev-2'}]},{displayName:'Other'},{id:agentId}]) {
@@ -1191,14 +1229,20 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(sent).toHaveLength(0)
       const review=await prepare()
       const result=await postJson(create,review)
-      expect(result.json).toEqual({verified:mode==='verified',...(mode==='lost'?{}:{agentId})})
+      expect(result.json).toEqual({verified:mode==='verified'||mode==='agent',...(mode==='lost'?{}:{agentId})})
       expect(sent).toEqual([{displayName:input.displayName,publish:false,definition:expect.objectContaining({
-        assets:[{kind:'Workflow',id:CREATED_FLOW_ID}],
+        assets:[{kind:'Workflow',id:CREATED_FLOW_ID},...(mixed?[{kind:'Agent',schemaName:'PRIVATE_BOT'}]:[])],
       })}])
       expect((await postJson(create,review)).status).toBeGreaterThanOrEqual(400)
       expect((await postJson(preview,{...input,prepareDraft:true})).status).toBeGreaterThanOrEqual(400)
       const match=await postJson(preview,{...input,agentId})
-      expect(match.json.recovery.state).toBe(mode==='verified'?'verified':'pending')
+      expect(match.json.recovery.state).toBe(mode==='verified'||mode==='agent'?'verified':'pending')
+      expect(JSON.stringify(match.json)).not.toContain('PRIVATE_')
+      if (mixed) {
+        const calls = harness.calls.filter(c=>c.action==='outline')
+        expect(calls.length).toBeGreaterThanOrEqual(4)
+        for(const call of calls) expect(call.parameters).toEqual({action:'get_definition',parameters:{agentId:standaloneId,view:'outline'}})
+      }
       expect(sent).toHaveLength(1)
     } finally {await close()}
   })
