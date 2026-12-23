@@ -14,6 +14,26 @@ it('reconciles one credit total per case against the exact case mix and exposes 
   t.records[0].events.splice(2, 1)
   expect(check(t)).toMatchObject({ credits: null, deviations: 1 })
 })
+it('counts visits even when the cost is zero or unknown and separates them from changes of route', () => {
+  const t = traceExample('demo', p, b)
+  const events = t.records[0].events
+  events.splice(2, 0, { ...events[1], minutes: 0, credits: 0 }, { ...events[1], minutes: null, credits: null })
+  expect(check(t)).toMatchObject({ repeats: 3, deviations: 0, minutes: null, credits: null })
+  expect(check(t).paths[0].rework).toBe(2)
+})
+
+it('identifies the first missing, replaced or extra step including early termination', () => {
+  const t = traceExample('demo', p, b)
+  const events = t.records[0].events
+  const end = events.pop()!
+  expect(check(t).paths[0].difference).toMatchObject({expected: end.step, actual: null})
+  const extra = { ...end, step: events[0].step }
+  events.push(extra)
+  expect(check(t).paths[0].difference).toMatchObject({expected: end.step, actual: extra.step})
+  events.splice(-1, 1, end, extra)
+  expect(check(t).paths[0].difference).toMatchObject({expected: null, actual: extra.step})
+})
+
 it('requires distinct cases, steps, revision and exact deployment context', () => {
   const t = traceExample('demo', p, b)
   for (const bad of [

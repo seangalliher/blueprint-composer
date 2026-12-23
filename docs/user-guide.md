@@ -1267,7 +1267,12 @@ Clearing browser storage removes them. They are outside the workspace backup.
    separately reviewed deployment, use a later sample of the same evidence
    class with distinct case IDs. The synthetic example works offline.
    Compare coverage, case mix, repeated work and correctness before drawing
-   conclusions. Missing measurements remain unknown.
+   conclusions. Missing measurements remain unknown. Each event is a visit,
+   even with zero or missing minutes and credits. Consecutive visits count
+   as repeats without changing the route. Expand the case details to see
+   the first expected and recorded steps that differ. An early end can
+   mean incomplete evidence. Earlier saved comparisons show the original
+   path without the new explanation.
 5. In another company's invoice blueprint, open the same history and choose
    **Review for reuse**. This builds the check from the receiving design.
    Only the reference and evidence class travel with the pattern. Confirm

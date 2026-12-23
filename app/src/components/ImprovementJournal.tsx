@@ -4,11 +4,13 @@ import type { Feedback, Journal, Sample } from '../domain/improvements'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Collection } from '../domain/collections'
-import { traceExample } from '../domain/invoice-trace'
+import { repeatedVisits, traceExample } from '../domain/invoice-trace'
 import { requestJson } from '../ui/workbench'
 
 function Results({ sample: s, label, url, reference }: { sample: Sample; label: 'Before'|'After'; url:string; reference:string }) {
   const r = s.summary
+  // Older summaries missed consecutive visits with zero or missing readings.
+  const visits = s.trace.records.map(record => repeatedVisits(record.events))
   const per = (n: number | null) => (n === null ? 'Missing' : (n / r.count).toFixed(2))
   return (
     <div>
@@ -16,7 +18,7 @@ function Results({ sample: s, label, url, reference }: { sample: Sample; label: 
         {label} · {r.source === 'synthetic' ? 'Synthetic' : 'Observed · operator report'}
       </strong>
       <p>
-        {r.count} of {r.population} cases · {r.deviations} path deviations · {r.repeats} repeated visits
+        {r.count} of {r.population} cases · {r.deviations} path deviations · {visits.reduce((total, n) => total + n, 0)} repeated visits
       </p>
       <p>
         {per(r.minutes)} minutes and {per(r.credits)} credits per case ·{' '}
@@ -36,8 +38,9 @@ function Results({ sample: s, label, url, reference }: { sample: Sample; label: 
             <b>
               {r.case} · {r.scenario}
             </b>{' '}
-            {s.summary.paths[i].deviation ? 'Path differs · ' : ''}
-            {s.summary.paths[i].rework > 0 ? s.summary.paths[i].rework + ' repeated · ' : ''}
+            {s.summary.paths[i].difference?.description ?? (s.summary.paths[i].deviation ? 'Path differs' : '')}
+            {s.summary.paths[i].deviation && <br />}
+            {visits[i] > 0 ? visits[i] + ' repeated · ' : ''}
             {r.events.map((e) => e.step).join(' → ')}
           </p>
         ))}

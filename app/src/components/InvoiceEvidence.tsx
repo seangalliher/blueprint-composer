@@ -83,9 +83,25 @@ export function InvoiceEvidence({
               : 'Check for omitted cases.'}
           </p>
           <p>
-            {report.deviations} paths differ from replay · {report.repeats} repeated steps ·{' '}
+            {report.deviations} {report.deviations === 1 ? 'path differs' : 'paths differ'} from replay ·{' '}
+            {report.repeats} {report.repeats === 1 ? 'repeated step' : 'repeated steps'} ·{' '}
             {show(report.correct)} correct vs {show(report.model.correct)} modeled
           </p>
+          {(report.deviations > 0 || report.repeats > 0) && (
+            <details>
+              <summary>Review cases with different paths or repeated steps</summary>
+              <p>Each event counts as a visit. Consecutive visits to one step count as repeats on the same path.</p>
+              <ul>
+                {report.paths.filter(path => path.deviation || path.rework).map(path => (
+                  <li key={path.caseId}>
+                    <strong>{path.caseId}</strong>
+                    {path.rework > 0 && ' · ' + path.rework + (path.rework === 1 ? ' repeat' : ' repeats')}
+                    {path.difference && ' · ' + path.difference.description}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <p>
             {show(report.minutes)} work minutes vs {show(report.model.hours * 60)} modeled ·{' '}
             {show(report.credits)} credits vs {show(report.model.credits)} modeled{' '}

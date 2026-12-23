@@ -69,6 +69,17 @@ export function traceExample(
   }
   return sample
 }
+type CasePath = {
+  caseId: string
+  deviation: boolean
+  rework: number
+  difference?: { expected: string | null; actual: string | null; description: string }
+}
+
+export function repeatedVisits(events: Trace['records'][number]['events']) {
+  return events.length - new Set(events.map(event => event.step)).size
+}
+
 export function reconcile(
   trace: unknown,
   company: string,
@@ -106,7 +117,9 @@ export function reconcile(
     throw Error('Duplicate cases or invalid sample')
   const volumes = cases.map((s) => t.records.filter((r) => r.scenario === s).length)
   const model = invoiceCosts(b, { ...rates, volumes }, c)[after ? 2 : 1]
-  const paths: { caseId: string; deviation: boolean; rework: number }[] = []
+  const paths: CasePath[] = []
+  const labels = new Map(target.nodes.map(n => [n.id, n.label]))
+  const describe = (id: string) => labels.get(id) || id
   let deviations = 0,
     repeats = 0
   for (const r of t.records) {
@@ -124,15 +137,27 @@ export function reconcile(
     const actual = distinct(ids)
     if (after && actual[1] === 'early-receipt' && actual[2] === 'early-order')
       actual.splice(1, 2, 'early-order', 'early-receipt')
-    const deviation = JSON.stringify(actual) !== JSON.stringify(distinct(path.map((f) => f.id)))
-    if (deviation) deviations++
-    const previous = repeats
-    const seen = new Set<string>()
-    r.events.forEach((e, i) => {
-      if (seen.has(e.step) && (e.step !== ids[i - 1] || e.minutes || e.credits)) repeats++
-      seen.add(e.step)
-    })
-    paths.push({ caseId: r.case, deviation, rework: repeats - previous })
+    const expected = distinct(path.map(f => f.id))
+    let index = 0
+    while (index < expected.length && expected[index] === actual[index]) index++
+    const deviation = index < expected.length || index < actual.length
+    const rework = repeatedVisits(r.events)
+    repeats += rework
+    const result: CasePath = { caseId: r.case, deviation, rework }
+    if (deviation) {
+      deviations++
+      const wanted = expected[index] ?? null
+      const found = actual[index] ?? null
+      result.difference = {
+        expected: wanted,
+        actual: found,
+        description: [
+          wanted ? 'Expected “' + describe(wanted) + '”' : 'Expected the path to end',
+          found ? 'recorded “' + describe(found) + '”' : 'the record ended',
+        ].join(', but '),
+      }
+    }
+    paths.push(result)
   }
   const events = t.records.flatMap((r) => r.events)
   const sum = (key: 'credits' | 'minutes') =>
