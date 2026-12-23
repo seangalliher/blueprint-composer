@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { BlueprintStore } from '../store.js'
 import { recoverGrouping, reviewForCreation } from './process-recovery.js'
 import { it, expect, vi } from 'vitest'
+import { compareSavedProcess } from './grouping.js'
 import { previewGrouping, sameGrouping, reviewGrouping } from './process-preview.js'
 const environment = '10000000-0000-4000-8000-000000000001'
 const other = '20000000-0000-4000-8000-000000000002'
@@ -160,4 +161,23 @@ it('keeps an interrupted reservation through restart and requires an exact, sing
     db.close()
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+it('distinguishes additions from changed values without certifying or disclosing service fields', () => {
+  const { draft } = previewGrouping(fixture)
+  const saved = { ...structuredClone(draft), revision: 'r1' }
+  expect(compareSavedProcess(draft, saved)).not.toHaveProperty('details')
+  Object.assign(saved.definition, { PRIVATE_NAME: 'PRIVATE_VALUE' })
+  Object.assign(saved.definition.steps[0], { PRIVATE_NAME: 'PRIVATE_VALUE' })
+  Object.assign(saved.definition.assets[0], { PRIVATE_NAME: 'PRIVATE_VALUE' })
+  const report = compareSavedProcess(draft, saved)
+  expect(report).toMatchObject({ structure: false, references: false,
+    details: { additionsOnly: true, referencesPreserved: true } })
+  expect(JSON.stringify(report)).not.toContain('PRIVATE')
+  saved.definition.steps[0].label = 'PRIVATE_LABEL'
+  saved.definition.assets.reverse()
+  const changed = compareSavedProcess(draft, saved)
+  expect(changed.details).toMatchObject({ additionsOnly: false, referencesPreserved: false,
+    changedFields: expect.arrayContaining([{ position: 1, fields: ['label'] }]) })
+  expect(JSON.stringify(changed)).not.toContain('PRIVATE')
 })

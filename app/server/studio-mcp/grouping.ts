@@ -41,6 +41,19 @@ const savedDefinition = z.object({
   }),
 })
 
+// Diagnostics only. Never use a subset comparison to authorize or recover a write.
+// Walk local fields only. Neither new property names nor service values leave the server.
+function containsPreview(expected: unknown, actual: unknown): boolean {
+  if (Array.isArray(expected)) {
+    return Array.isArray(actual) && actual.length === expected.length &&
+      expected.every((item, index) => containsPreview(item, actual[index]))
+  }
+  if (!expected || typeof expected !== 'object') return expected === actual
+  if (!actual || typeof actual !== 'object' || Array.isArray(actual)) return false
+  return Object.entries(expected).every(([key, value]) =>
+    Object.hasOwn(actual, key) && containsPreview(value, (actual as Record<string, unknown>)[key]))
+}
+
 export function compareSavedProcess(draft: ReturnType<typeof previewGrouping>['draft'], input: unknown) {
   const saved = savedDefinition.safeParse(input)
   if (!saved.success) return groupingRefused()
@@ -50,6 +63,17 @@ export function compareSavedProcess(draft: ReturnType<typeof previewGrouping>['d
   const changedSteps = expected.steps.flatMap((step, index) =>
     isDeepStrictEqual(step, actual.steps[index]) ? [] : [index + 1])
   return {
+    ...(!isDeepStrictEqual(actual, expected) ? { details: {
+      additionsOnly: containsPreview(expected, actual),
+      referencesPreserved: containsPreview(expected.assets, actual.assets),
+      changedFields: changedSteps.map(position => {
+        const step = expected.steps[position - 1]
+        const remote = actual.steps[position - 1]
+        const fields = ['id', 'label', 'mode', 'assets'].filter(key =>
+          Object.hasOwn(step, key) && !containsPreview({ [key]: Reflect.get(step, key) }, remote))
+        return { position, fields }
+      }),
+    } } : {}),
     ...(standalone ? { standalone } : {}),
     displayName: saved.data.displayName === draft.displayName,
     name: actual.name === expected.name,

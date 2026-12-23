@@ -19,6 +19,11 @@ type Comparison = {
   references: boolean
   structure: boolean
   changedSteps: number[]
+  details?: {
+    additionsOnly: boolean
+    referencesPreserved: boolean
+    changedFields: { position: number; fields: string[] }[]
+  }
   extraSteps: number
   checkedAt: string
   standalone?: {
@@ -53,7 +58,7 @@ function ComparisonSummary({ report }: { report: Comparison }) {
     !report.displayName && 'Studio display name',
     !report.name && 'Process name',
     !report.goal && 'Business goal',
-    !report.references && 'Linked assets or their order',
+    !report.references && (report.details?.referencesPreserved ? 'Additional fields on linked assets' : 'Linked assets or their order'),
     !report.structure && 'Definition version or additional fields',
     report.changedSteps.length > 0 && 'Changed or missing steps at positions ' + report.changedSteps.join(', '),
     report.extraSteps > 0 && 'Additional Studio steps · ' + report.extraSteps,
@@ -61,7 +66,16 @@ function ComparisonSummary({ report }: { report: Comparison }) {
   return (
     <div role="status">
       <strong>{differences.length ? 'Studio differs from the preview' : 'Saved definition matches the preview'}</strong>
-      {differences.length > 0 && <ul>{differences.map(d => <li key={d}>{d}</li>)}</ul>}
+      {report.details?.additionsOnly && report.displayName
+        ? <p>Studio kept every field in the preview and returned additional fields. Review those additions in Studio before relying on the saved process.</p>
+        : differences.length > 0 && <ul>{differences.map(d => <li key={d}>{d}</li>)}</ul>}
+      {report.details && !report.details.additionsOnly && report.details.changedFields.length > 0 && (
+        <ul>
+          {report.details.changedFields.map(({ position, fields }) => (
+            <li key={position}>Step {position} · {fields.length ? 'Check ' + fields.join(', ') : 'Additional fields in Studio'}</li>
+          ))}
+        </ul>
+      )}
       <small>Checked {new Date(report.checkedAt).toLocaleString()}. Asset availability and run history are outside this comparison.</small>
     </div>
   )
