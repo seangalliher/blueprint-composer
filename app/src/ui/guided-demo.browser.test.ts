@@ -570,7 +570,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('tours the actual portfolio a
     await uiExpect(page.locator('.pf-map .lane-card').first()).toBeVisible()
     await page.getByLabel('Business area',{exact:true}).selectOption('Source to pay')
     await page.locator('.pf-map').getByText('Freight invoice exceptions',{exact:true}).click()
-    await uiExpect(page.locator('.map-preview h3')).toHaveText('Freight invoice exceptions')
+    await uiExpect(page.locator('.map-preview').getByRole('heading',{level:2,name:'Freight invoice exceptions'})).toHaveText('Freight invoice exceptions')
     await click('Expand')
     await page.getByRole('dialog').getByRole('button',{name:'Flow',exact:true}).click()
     await click('Diagram view')
