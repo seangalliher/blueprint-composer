@@ -39,10 +39,47 @@ function ensure(value: unknown): asserts value {
   if (!value) throw new Error('Guide check failed')
 }
 
-export function duplicateEvidence(actions: { actionName: string; status: string }[]) {
-  const status = (key: string) => actions.find(a => a.actionName === key)?.status
-  return ['Existing', 'Already_recorded'].every(k => status(k) === 'Succeeded')
-    && ['Approval', 'Create_note'].every(k => status(k) === 'Skipped')
+type RunAction = { actionName: string; status: string }
+
+function confirmed(actions: RunAction[], key: string, expected: string) {
+  const matches = actions.filter(a => a.actionName === key)
+  return matches.length === 1 && matches[0]?.status === expected
+}
+
+function skippedWrites(actions: RunAction[]) {
+  return ['Approval', 'Create_note'].every(k => confirmed(actions, k, 'Skipped'))
+}
+
+export function duplicateEvidence(actions: RunAction[]) {
+  return ['Existing', 'Already_recorded'].every(k => confirmed(actions, k, 'Succeeded'))
+    && !actions.some(a => a.actionName === 'No_prior_note' && a.status !== 'Skipped')
+    && skippedWrites(actions)
+}
+
+type ReviewedConnection = { connectorId: string; connectionId: string; reference: string }
+export async function invoiceConnections(environmentName: string, discover: (key:string,args?:object)=>Promise<unknown>, expected?: ReviewedConnection[]) {
+  const { connections } = z.object({ connections: z.array(z.object({
+    connectorId: str, connectionId: str, connectionReferenceLogicalName: z.string().nullish(), isOwner: z.boolean(), status: str,
+  }).passthrough()) }).parse(await discover('list_connections'))
+  const bindings = connections.map(x => ({ ...x, connectionReferenceLogicalName: x.connectionReferenceLogicalName ?? '' }))
+  const connectorId = 'shared_dynamicsax'
+  const operationId = 'GetItems'
+  const selected = [connectorId, 'shared_teams'].map(id => {
+    const matches = bindings.filter(x => x.connectorId === id && x.isOwner && x.status === 'Connected')
+    const binding = matches[0]
+    ensure(matches.length === 1 && binding?.connectionReferenceLogicalName)
+    return { connectorId: id, connectionId: binding.connectionId, reference: binding.connectionReferenceLogicalName }
+  })
+  if (expected) ensure(equal(expected, selected))
+  const connectionId = selected[0]!.connectionId
+  const schema = await discover('get_operation_schema', { connectorId, operationId }) as {
+    result: { Properties: { InputsDefinition: { properties: { dataset: Record<string, unknown> } } } } }
+  const descriptor = schema.result.Properties.InputsDefinition.properties.dataset['x-ms-dynamic-list']
+  ensure(descriptor)
+  const lookup = await discover('resolve_parameter_values', { connectorId, operationId, connectionId, descriptor, parameterValues: {} })
+  const dataset = environmentName.toLowerCase() + '.operations.dynamics.com'
+  ensure(z.object({ result: z.object({ value: z.array(z.object({ value: str })) }) }).parse(lookup).result.value.some(x => x.value === dataset))
+  return {bindings, dataset, selected}
 }
 
 export function registerGuide(app: Express, store: BlueprintStore, c: StudioConnection | undefined,
@@ -90,6 +127,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     ensure(!result.isError && !data.failed)
     return data.payload
   }
+  const discover = (key: string, args?: object) => call(key, args, 'discover_resources')
   const guard = async (target: z.infer<typeof targetSchema>) => {
     const s = await c.status()
     const env = s.environment
@@ -119,32 +157,23 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     return c!.runExclusive(async () => {
       const env = await guard(target)
       stage = 'Check your Finance and Teams connections and the matching Finance hostname.'
-      const discover = (key: string, args?: object) => call(key, args, 'discover_resources')
-      const { connections } = z.object({ connections: z.array(z.object({
-        connectorId: str, connectionId: str, connectionReferenceLogicalName: z.string().nullish(), isOwner: z.boolean(), status: str,
-      }).passthrough()) }).parse(await discover('list_connections'))
-      const bindings = connections.map(x => ({ ...x, connectionReferenceLogicalName: x.connectionReferenceLogicalName ?? '' }))
-      const connectorId = 'shared_dynamicsax'
-      const operationId = 'GetItems'
-      const connectionId = bindings.find(x => x.connectorId === connectorId && x.isOwner && x.status === 'Connected')?.connectionId
-      ensure(connectionId)
-      const schema = await discover('get_operation_schema', { connectorId, operationId }) as {
-        result: { Properties: { InputsDefinition: { properties: { dataset: Record<string, unknown> } } } } }
-      const descriptor = schema.result.Properties.InputsDefinition.properties.dataset['x-ms-dynamic-list']
-      ensure(descriptor)
-      const lookup = await discover('resolve_parameter_values', { connectorId, operationId, connectionId, descriptor, parameterValues: {} })
-      const dataset = env.name.toLowerCase() + '.operations.dynamics.com'
-      ensure(z.object({ result: z.object({ value: z.array(z.object({ value: str })) }) }).parse(lookup).result.value.some(x => x.value === dataset))
+      const {bindings, dataset, selected} = await invoiceConnections(env.name, discover)
       const flow = compileInvoiceNote(base.payload, bindings, { ...target, dataset, reviewer: target.account }, true)
       flow.displayName = 'PBC Guided invoice review ' + randomUUID().slice(0, 8)
       stage = 'Studio could not verify the workflow. Check the connection and invoice identifiers.'
       const check = z.object({ valid: z.literal(true), findings: z.array(z.unknown()).max(0), definition, connections: z.unknown() })
         .parse(await call('validate', flow))
       ensure(equal(check.connections, flow.connections) && equal(strip(check.definition), strip(flow.definition)))
-      return { target, flow, plan, dataset, snapshot: { process, blueprint } }
+      return { target, flow, plan, dataset, selected, snapshot: { process, blueprint } }
     })
   }
   type Review = Awaited<ReturnType<typeof validate>>
+  const recheck = async (r: Review) => {
+    const env = await guard(r.target)
+    stage = 'Check that the reviewed Finance and Teams connections are still available. Validate again.'
+    const current = await invoiceConnections(env.name, discover, r.selected)
+    ensure(current.dataset === r.dataset)
+  }
   let review: Review | undefined
   let draft: z.infer<typeof details> | undefined
   let next = ''
@@ -168,7 +197,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       note: 'Operator confirmed one sandbox duplicate check followed by deactivation.',
     }, x => createHash('sha256').update(x).digest('hex'))
     await c!.runExclusive(async () => {
-      await guard(r.target)
+      await recheck(r)
       await verify(r, d)
       ensure(equal(record(), r.snapshot))
       stage = 'This draft has earlier activity. Check its run history before continuing.'
@@ -184,7 +213,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       ensure(pub.state === 'Activated' && pub.revision)
       scope.expectedRevision = pub.revision
       await c!.runExclusive(async () => {
-        await guard(r.target)
+        await recheck(r)
         await verify(r, { workflowId, revision: scope.expectedRevision })
       })
       const evaluator = new StudioMcpEvaluator(c!, baseline, undefined, store)
@@ -206,7 +235,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           evaluator.reconcileUncertainTestStart(environmentId, workflowId)
           duplicate = run.item.status === 'Succeeded' && duplicateEvidence(run.actions)
           const failed = run.actions.find(x => x.status === 'Failed')
-          const skipped = ['Approval', 'Create_note'].every(k => run.actions.some(x => x.actionName === k && x.status === 'Skipped'))
+          const skipped = skippedWrites(run.actions)
           if (duplicate) outcome = 'Existing note found. Teams approval and note creation were skipped.'
           else {
             outcome = failed ? 'The workflow failed at ' + failed.actionName + '. Inspect the run in Studio.'
@@ -266,7 +295,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       const r = review
       if (req.params.step === 'create' && !draft) {
         draft = await c.runExclusive(async () => {
-          await guard(r.target)
+          await recheck(r)
           ensure(equal(record(), r.snapshot))
           stage = 'Check Studio for the named draft before creating another.'
           writeFileSync(marker, JSON.stringify({ operation: 'create', name: r.flow.displayName }), { flag: 'wx', flush: true })
