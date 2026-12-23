@@ -20,7 +20,9 @@ $registration='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Process
 if ((Get-ItemPropertyValue -LiteralPath $registration -Name DisplayVersion) -cne $release) {throw 'Installed version mismatch'}
 if ((Get-Content -Raw -LiteralPath "$root/current/composer.install") -cne $release) {throw 'Install marker mismatch'}
 if ([Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion -cne $release) {throw 'Installed launcher mismatch'}
-Write-Output "Verified $release installer, checksum, launcher, registration and install marker"
+if ([Diagnostics.FileVersionInfo]::GetVersionInfo("$root\current\composer-desktop.exe").ProductVersion -cne $release) {throw 'Installed desktop version mismatch'}
+Write-Output "Verified $release installer, checksum, launcher, desktop, registration and install marker"
+if (!(Select-String -LiteralPath "$root/current/RUST-NOTICES.txt" -Pattern '^Package tauri 2\.')) {throw 'Native notices missing'}
 foreach($attempt in 1..2) {
   $process=Start-Process -FilePath $exe -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
   if (!$process.WaitForExit(90000) -or $process.ExitCode) {throw 'Installed desktop did not reach the portfolio'}

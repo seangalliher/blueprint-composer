@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Composer Desktop",
-  "version": "0.1.0-alpha.1",
   "identifier": "com.processblueprintcomposer.prototype",
   "app": { "windows": [], "security": { "capabilities": [] } },
   "bundle": { "active": false, "icon": ["icons/icon.ico"] }

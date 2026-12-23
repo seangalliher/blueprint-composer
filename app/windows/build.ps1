@@ -36,6 +36,28 @@ foreach($package in $locks.GetEnumerator()) {
   ($package.Key + ' ' + $package.Value.version + ' ' + $package.Value.license) | Add-Content $notices
   Get-ChildItem -LiteralPath $package.Key -File | Where-Object Name -Match '^(license|notice|copyright)(\..*)?$' | ForEach-Object {Get-Content -LiteralPath $_.FullName -Raw | Add-Content $notices}
 }
+# Include the locked Windows dependency set, including build-time crates.
+# Keep machine-specific Cargo paths out of the distributable.
+$metadata = cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc --manifest-path src-tauri/Cargo.toml
+if ($LASTEXITCODE) {throw 'Windows crate inventory failed'}
+$crates = ($metadata | ConvertFrom-Json -Depth 100 -AsHashtable).packages | Where-Object { $_.source } | Sort-Object name,version
+if (!($crates | Where-Object name -eq 'tauri')) {throw 'Tauri missing from the Windows crate inventory'}
+$native = Join-Path $pkg 'RUST-NOTICES.txt'
+$writer = [IO.StreamWriter]::new($native, $false, [Text.Encoding]::UTF8)
+try {
+    $writer.WriteLine('Windows Rust dependencies including build tools. Review any entry without bundled notice text before release.')
+    foreach ($crate in $crates) {
+        $writer.WriteLine()
+        $writer.WriteLine("Package $($crate.name) $($crate.version) · $($crate.license)")
+        $files = Get-ChildItem -File -LiteralPath (Split-Path -Parent $crate.manifest_path) |
+          Where-Object { $_.Name -match '^(LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT)([-_.].*)?$' } | Sort-Object Name
+        if (!$files) { $writer.WriteLine('Review required · No top-level notice found.'); continue }
+        foreach ($file in $files) {
+            $writer.WriteLine($file.Name)
+            $writer.WriteLine([IO.File]::ReadAllText($file.FullName))
+        }
+    }
+} finally { $writer.Dispose() }
 $icon = Join-Path $stage 'icon.ico'
 $bmp=New-Object Drawing.Bitmap(64,64)
 $g=[Drawing.Graphics]::FromImage($bmp)
@@ -52,20 +74,24 @@ $stream=[IO.File]::Create($icon)
 $stream.Dispose()
 $g.Dispose()
 $bmp.Dispose()
+# Tauri inherits the package version from Cargo.toml. Stamp both .NET executables from the compiled shell.
+$release=[Diagnostics.FileVersionInfo]::GetVersionInfo("$pkg\composer-desktop.exe").ProductVersion
+if ($release -cnotmatch '^\d+\.\d+\.\d+-alpha\.\d+$') {throw 'Unexpected desktop release version'}
+$stamp=Join-Path $stage 'Release.cs'
+('partial class Composer { internal const string ReleaseVersion = "' + $release + '"; }') | Set-Content -LiteralPath $stamp -Encoding Ascii
 $compiler="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 $flags=@('/nologo','/platform:x64','/target:winexe','/optimize+','/codepage:65001','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',"/win32icon:$icon")
 $testFlags=$flags -replace '^/target:winexe$','/target:exe'
-& $compiler @testFlags /define:SETUP /main:SetupMoveTests "/out:$stage\SetupMoveTests.exe" "$PSScriptRoot\Composer.cs" "$PSScriptRoot\SetupMoveTests.cs"
+& $compiler @testFlags /define:SETUP /main:SetupMoveTests "/out:$stage\SetupMoveTests.exe" "$PSScriptRoot\Composer.cs" "$PSScriptRoot\SetupMoveTests.cs" $stamp
 if ($LASTEXITCODE) {throw 'Setup move test compilation failed'}
 & "$stage\SetupMoveTests.exe"
 if ($LASTEXITCODE) {throw 'Setup move checks failed'}
-& $compiler @flags "/out:$pkg\Composer.exe" "$PSScriptRoot\Composer.cs"
+& $compiler @flags "/out:$pkg\Composer.exe" "$PSScriptRoot\Composer.cs" $stamp
 if ($LASTEXITCODE) {throw 'Launcher failed'}
 [IO.Compression.ZipFile]::CreateFromDirectory($pkg,"$stage\payload.zip",[IO.Compression.CompressionLevel]::Fastest,$false)
-$release=[Diagnostics.FileVersionInfo]::GetVersionInfo("$pkg\Composer.exe").ProductVersion
-if ($release -cnotmatch '^\d+\.\d+\.\d+-alpha\.\d+$') {throw 'Unexpected launcher release version'}
+if ([Diagnostics.FileVersionInfo]::GetVersionInfo("$pkg\Composer.exe").ProductVersion -cne $release) {throw 'Unexpected launcher release version'}
 $name="ProcessBlueprintComposer-$release-win-x64.exe"
-& $compiler @flags /define:SETUP "/resource:$stage\payload.zip,payload" "/out:$out\$name" "$PSScriptRoot\Composer.cs"
+& $compiler @flags /define:SETUP "/resource:$stage\payload.zip,payload" "/out:$out\$name" "$PSScriptRoot\Composer.cs" $stamp
 if ($LASTEXITCODE) {throw 'Setup failed'}
 ((Get-FileHash "$out\$name").Hash.ToLowerInvariant() + '  '+$name) | Set-Content -Encoding Ascii "$out/SHA256SUMS.txt"
 if ((Split-Path $stage -Parent) -eq $out -and (Split-Path $stage -Leaf) -match '^stage-[a-f0-9]{32}$') {Remove-Item -LiteralPath $stage -Recurse -Force}

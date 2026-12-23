@@ -115,6 +115,12 @@ Close the browser fallback from its notification area icon. Uninstall from
 Installed Apps. Build Setup using Rust stable, MSVC, Windows SDK, Node 24
 and PowerShell 7.
 
+The Windows build reads the release version from the compiled Tauri shell.
+Update the composer-desktop version in Cargo.toml and its lockfile together.
+The installer includes RUST-NOTICES.txt for the Windows dependency set and
+THIRD-PARTY-NOTICES.txt for application dependencies. Review flagged entries
+and the actual dependency terms before promoting a public release.
+
 This is Sean Galliher’s independent open-source project. Microsoft does not
 publish or support this application. Report issues without credentials,
 business data or screenshots containing sensitive information.

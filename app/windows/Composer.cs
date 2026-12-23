@@ -15,8 +15,7 @@ using System.IO.Compression;
 [assembly: AssemblyVersion("0.1.0.5")]
 [assembly: AssemblyInformationalVersion(Composer.ReleaseVersion)]
 
-class Composer {
-    internal const string ReleaseVersion = "0.1.0-alpha.34";
+partial class Composer {
     const string Title = "Process Blueprint Composer";
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer";
     const string Url = "http://127.0.0.1:48173/?view=portfolio";
