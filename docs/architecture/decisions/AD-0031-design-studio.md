@@ -7,6 +7,10 @@ status: Proposed
 
 - Human decision owner: Project maintainer
 - Delivery status: In progress. Alpha 12 implements the unified editing workspace (#13).
+  Alpha 13 connects the portfolio, map and implementation links (#99).
+  Selection and layer state belong to the current visit and process. Credit
+  estimates use the normal path with default assumptions. Link counts show
+  recorded coverage for the current revision, without inferring runtime activity.
 - Dependencies: AD-0007, AD-0028, AD-0029, AD-0030
 
 The wider comparison, economics and operations proposals remain design studies.

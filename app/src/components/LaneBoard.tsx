@@ -26,6 +26,8 @@ import {
   type Layer,
 } from '../ui/swimlanes'
 import './LaneBoard.css'
+import { LayerMenu } from './LayerMenu'
+import { useLayer } from './MapLayers'
 
 const icons = { People: UserRound, Agents: Bot, Apps: PanelsTopLeft, Workflows: Workflow }
 export type Context = { collection?: Collection; workflows?: WorkflowLink[]; cadence?: Cadence }
@@ -47,7 +49,9 @@ export function LaneBoard({
 }) {
   const uid = useId().replaceAll(':', '')
   const pane = useRef<HTMLDivElement>(null)
-  const [layer, filter] = useState<Layer>()
+  const [localLayer, filter] = useState<Layer>()
+  const overlay = useLayer(b, selected)
+  const layer = overlay ? overlay.lens : localLayer
   const [zoom, scale] = useState<number>()
   const [available, resize] = useState(850)
   const [drop, highlight] = useState(-1)
@@ -104,26 +108,28 @@ export function LaneBoard({
     }
   }, [selected, ratio, position, graph.taskWidth, extra])
   const description =
-    layer === 'Apps'
-      ? app
-        ? app.name + ' · Review screen design'
-        : 'No app mapped to this blueprint.'
-      : layer === 'Agents'
-        ? (collection?.assets.agent.name ?? 'Agent-assisted steps in this design.')
-        : layer === 'People'
-          ? 'Human decisions, supervised tasks and exceptions.'
-          : layer === 'Workflows'
-            ? 'Proposed automation · ' +
-              current.length +
-              ' linked to v' +
-              b.version +
-              (current.length ? ' · ' + current.map((w) => w.name).join(', ') : '') +
-              (workflows.length > current.length
-                ? ' · ' + (workflows.length - current.length) + ' on earlier revisions'
-                : '')
-            : move
-              ? 'Drag to reassign · Double-click or F2 to rename'
-              : 'Suggested · ' + summary + ' · ' + (b.nodes.find((n) => n.id === selected)?.label ?? '')
+    layer === 'Cost' || layer === 'Controls' || layer === 'Readiness'
+      ? overlay?.caption
+      : layer === 'Apps'
+        ? app
+          ? app.name + ' · Review screen design'
+          : 'No app mapped to this blueprint.'
+        : layer === 'Agents'
+          ? (collection?.assets.agent.name ?? 'Agent-assisted steps in this design.')
+          : layer === 'People'
+            ? 'Human decisions, supervised tasks and exceptions.'
+            : layer === 'Workflows'
+              ? 'Proposed automation · ' +
+                current.length +
+                ' linked to v' +
+                b.version +
+                (current.length ? ' · ' + current.map((w) => w.name).join(', ') : '') +
+                (workflows.length > current.length
+                  ? ' · ' + (workflows.length - current.length) + ' on earlier revisions'
+                  : '')
+              : move
+                ? 'Drag to reassign · Double-click or F2 to rename'
+                : 'Suggested · ' + summary + ' · ' + (b.nodes.find((n) => n.id === selected)?.label ?? '')
   return (
     <div className="lane-board" data-edit={!!move}>
       <div className="lane-tools">
@@ -138,7 +144,8 @@ export function LaneBoard({
                 data-layer={l}
                 aria-pressed={layer === l}
                 onClick={() => {
-                  filter(layer === l ? undefined : l)
+                  if (overlay) overlay.update({ lens: layer === l ? undefined : l })
+                  else filter(layer === l ? undefined : l)
                   if (layer !== l && hits.length) {
                     select(hits[0].id)
                     reveal(hits[0].id)
@@ -153,6 +160,7 @@ export function LaneBoard({
               </button>
             )
           })}
+          <LayerMenu />
         </div>
         <div>
           <button
@@ -187,7 +195,11 @@ export function LaneBoard({
           </button>
         </div>
       </div>
-      <div className="lane-caption" aria-live="polite">
+      <div
+        className="lane-caption"
+        data-insight={layer === 'Cost' || layer === 'Controls' || layer === 'Readiness'}
+        aria-live="polite"
+      >
         {description}
       </div>
       <div ref={pane} className="lane-scroll" role="region" aria-label="Process swimlanes" tabIndex={0}>
@@ -258,8 +270,8 @@ export function LaneBoard({
                 aria-pressed={selected === n.id}
                 className="lane-card"
                 data-kind={n.kind}
-                data-dim={layer && !tags.includes(layer)}
-                data-layer={layer && tags.includes(layer) ? layer : tags[0]}
+                data-dim={layer && !(overlay ? overlay.hits.has(n.id) : tags.includes(layer as Layer))}
+                data-layer={layer && tags.includes(layer as Layer) ? layer : tags[0]}
                 style={{
                   left: p.x,
                   top: p.y,

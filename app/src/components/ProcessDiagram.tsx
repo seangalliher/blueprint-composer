@@ -6,21 +6,35 @@ import type { Blueprint } from '../domain/contracts'
 import { BlueprintCanvas } from './BlueprintCanvas'
 import { KindIcon, nodeKinds } from '../ui/Controls'
 
-export function ProcessDiagram({
-  blueprint,
-  save,
-  scope = '',
-  workspace,
-  ...context
-}: Context & {
+import { LayerContext, type Trail } from './MapLayers'
+
+type Props = Context & {
   blueprint: Blueprint
   save?: SaveDesign
   scope?: string
   workspace?: StudioSpace
-}) {
-  const [lanes, showLanes] = useState(true)
+  trail?: Trail
+}
+export function ProcessDiagram(props: Props) {
+  return (
+    <LayerContext.Provider value={props.trail ? { trail: props.trail, context: props } : null}>
+      <Diagram {...props} />
+    </LayerContext.Provider>
+  )
+}
+function Diagram({ trail, blueprint, save, scope = '', workspace, ...context }: Props) {
+  const [lanes, toggle] = useState(!trail?.flow)
+  function showLanes(value: boolean) {
+    toggle(value)
+    trail?.update({ flow: !value })
+  }
   const [editing, edit] = useState(false)
-  const [id, select] = useState(blueprint.nodes[0]?.id)
+  const [localId, localSelect] = useState(blueprint.nodes[0]?.id)
+  const id = trail?.step ?? localId
+  function select(step: string) {
+    localSelect(step)
+    trail?.update({ step })
+  }
   const dialog = useRef<HTMLDialogElement>(null)
   const [expanded, expand] = useState(false)
   const step = blueprint.nodes.find((n) => n.id === id) ?? blueprint.nodes[0]
@@ -44,7 +58,13 @@ export function ProcessDiagram({
       {lanes ? (
         <LaneBoard {...context} blueprint={blueprint} selected={step.id} select={select} />
       ) : (
-        <BlueprintCanvas embedded blueprint={blueprint} selectedId={step.id} onSelect={select} />
+        <div className="studio map-flow">
+          <div className="studio-stage">
+            <div>
+              <BlueprintCanvas embedded studio blueprint={blueprint} selectedId={step.id} onSelect={select} />
+            </div>
+          </div>
+        </div>
       )}
       <div className="diagram-detail" aria-live="polite">
         <small>
@@ -81,6 +101,7 @@ export function ProcessDiagram({
       <div className="pf-between diagram-switch">
         {choices}
         <div className="pf-actions">
+          {trail && <button onClick={() => trail.implementation(step.id)}>View implementation</button>}
           {save && (
             <button onClick={() => edit(true)}>
               <PencilLine />

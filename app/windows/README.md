@@ -16,8 +16,16 @@ per responsible role. Use Flow for Stages, All steps and List. Choose
 **Process details** for context or **Edit diagram** to make changes.
 Open any process to inspect its blueprint, workflows, agents and outcomes.
 
+From **Portfolio**, search by company, business area, process, role or step.
+Choose a step and **View implementation** to inspect process-level workflow
+links. **Return to step** restores the selection. **Hide areas** widens the map.
+Use **More layers** to highlight controls, estimated credit and human time
+on the normal path, or missing roles and sources. Estimates use default
+assumptions. They do not establish actual spending or deployment status.
+
 Choose **Explore Northwind** or **Help & tours → Start tour**. Follow the
 highlighted controls through Source to pay and Vendor invoice exceptions.
+Pause and resume within this visit. Exit sample to return to local work.
 Try clearing the existing note checkbox to see how a short receipt changes
 the decision. Create a sample workflow or explore another area at any time.
 Northwind exists in memory. Reloading or exiting discards sample edits.

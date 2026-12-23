@@ -21,7 +21,10 @@ import { Companies } from './Companies'
 import type { Directory } from '../domain/companies'
 import { ProcessGuide } from './ProcessGuide'
 import type { OutcomeSession } from '../ui/outcome-scorecard-helpers'
+import type {Focus,Trail} from './MapLayers'
+import {participation} from '../ui/swimlanes'
 import './Portfolio.css'
+import './PortfolioMap.css'
 
 const Studio = lazy(async () => ({ default: (await import('./StudioMcpPanel')).StudioMcpPanel }))
 const Setup = lazy(async () => ({ default: (await import('./SetupCheckPanel')).SetupCheckPanel }))
@@ -71,6 +74,10 @@ export function Portfolio() {
   const [prior, setPrior] = useState(true)
   const [received, setReceived] = useState('8')
   const [previewId, preview] = useState('')
+  const [focuses,focus]=useState<Record<string,Focus>>({})
+  const [mapView,rememberMap]=useState<View>()
+  const [paused,pause]=useState<{view:View;result:typeof result;received:string;prior:boolean}>()
+  const [collapsed,collapse]=useState(false)
   const [recovery, recover] = useState<{ pending: boolean; operation?: string; busy?: boolean }>()
   const [returnView, setReturnView] = useState<View>()
   const { page, area, id, tab, search, mode, gap } = view
@@ -84,12 +91,28 @@ export function Portfolio() {
   const blueprint = blueprints.find(b => b.id === process?.blueprintId)
   const flow = process?.workflows.find(w => w.url === view.workflow)
   const rows = processes.filter(p => (!area || p.businessArea === area) && (!gap || !p.workflows.length) &&
-    [p.name, p.ownerRole, p.businessArea, ...p.workflows.map(w => w.name), ...agents(p).map(n => n.label)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+    [p.name, p.ownerRole, p.businessArea, label(p), ...p.workflows.map(w => w.name), ...(blueprints.find(b=>b.id===p.blueprintId)?.nodes.flatMap(n=>[n.label,n.lane])??[])].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
   const areas = summarizeAreas(rows)
   const workflows = rows.flatMap(p => p.workflows.map(w => ({ p, w })))
   const roles = rows.flatMap(p => agents(p).map(n => ({ p, n })))
   const stage = !id ? area ? 1 : 0 : tab === 'Outcomes' ? 7 : flow ? result ? 6 : 5 : tab === 'Workflows' ? 4 : tab === 'Blueprint' ? 3 : 2
-  const active = tour && !create && !draft && (id ? id === invoiceId && tab !== 'Agents' : area ? area === 'Source to pay' : page === 'Portfolio')
+  const active = tour && !paused && !create && !draft && (id ? id === invoiceId && tab !== 'Agents' : area ? area === 'Source to pay' : page === 'Portfolio')
+  function trail(p:ManagedProcess):Trail {
+    const term=search.trim().toLowerCase()
+    const match=term?blueprints.find(b=>b.id===p.blueprintId)?.nodes.find(n=>(n.label+' '+n.lane).toLowerCase().includes(term))?.id:undefined
+    const update=(patch:Focus)=>focus(all=>({...all,[p.id]:{...all[p.id],...patch}}))
+    return {...focuses[p.id],step:focuses[p.id]?.step??match,update,implementation:step=>{
+      update({step})
+      open(p,'Workflows')
+    }}
+  }
+  function returnMap(p:ManagedProcess){
+    preview(p.id)
+    const prior=mapView && (!mapView.area || mapView.area===p.businessArea) && (!mapView.company || mapView.company===companyOf(p))?mapView:undefined
+    go({...prior,page:'Portfolio',company:prior?.company??view.company,mode:'Map',drawing:false})
+  }
+  const selectedStep=blueprint?.nodes.find(n=>n.id===focuses[id]?.step)
+  const method=blueprint && selectedStep ? participation(blueprint,data.origins?.[blueprint.id]?.collection,cadence).get(selectedStep.id)?.method:undefined
   const scope = process && blueprint ? { process: { id, version: process.version }, blueprint: { id: blueprint.id, version: blueprint.version } } : {}
   const sessionKey = JSON.stringify(scope)
   function agents(p: ManagedProcess) { return blueprints.find(b => b.id === p.blueprintId)?.nodes.filter(n => n.kind === 'agent') ?? [] }
@@ -135,6 +158,9 @@ export function Portfolio() {
     const v = { ...start, company:view.company, ...next }
     setDraft(0)
     report(undefined)
+    if(!view.id)rememberMap(['Portfolio','Processes'].includes(page)?view:undefined)
+    if(active && !paused && (v.id ? v.id!==invoiceId||v.tab==='Agents' : !['Portfolio','Processes'].includes(v.page)||!!v.area&&v.area!=='Source to pay'))pause({view,result,received,prior})
+    history.replaceState({composer:view},'',location.href)
     history.pushState({ composer: v }, '', location.href)
     setView(v)
     document.querySelector('.pf-main')?.scrollTo(0, 0)
@@ -142,7 +168,7 @@ export function Portfolio() {
   function open(p: ManagedProcess, t: Tab = 'Overview', w?: WorkflowLink) {
     go({ company:sample?'':companyOf(p), page: 'Processes', area: p.businessArea, id: p.id, drawing: t==='Blueprint', tab: t, workflow: w?.url ?? '' })
   }
-  function choose(name: string) { go({ page: 'Processes', area: name, mode: 'List' }) }
+  function choose(name: string) { go(sample?{page:'Processes',area:name,mode:'List'}:{page:'Portfolio',area:name,search,gap,mode:'Map'}) }
   function trial() { report(invoiceRehearsal(prior, 10, received === '' ? NaN : Number(received))) }
   function tourStep(n: number) {
     const ap = processes.find(p => p.id === invoiceId)!
@@ -153,10 +179,12 @@ export function Portfolio() {
     else open(ap, n === 2 ? 'Overview' : n === 3 ? 'Blueprint' : n === 7 ? 'Outcomes' : 'Workflows', n === 5 ? ap.workflows[0] : undefined)
   }
   function visitSample() {
+    collapse(false)
+    pause(undefined)
     if (!sample) location.assign('?view=portfolio&org=sample&tour=1')
     else { setReturnView(view); teach(true); go(start) }
   }
-  function finishTour() { teach(false); go(returnView ?? start) }
+  function finishTour() { teach(false); go(returnView ?? start);pause(undefined) }
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const values = new FormData(e.currentTarget)
@@ -196,9 +224,9 @@ export function Portfolio() {
     <FileText/><span><strong>{p.name}</strong><small>{!sample && label(p)+' · '}{p.businessArea} · {p.ownerRole}</small></span>
     <em>{p.workflows.length ? qty(p.workflows.length, 'workflow') : 'No workflow'}</em><ChevronRight/></button>
   const roleRow = ({ p, n }: typeof roles[number]) => <details className="pf-role" key={p.id + n.id}><summary><Bot size={19}/> {n.label} · {n.lane}</summary>
-    <p>{n.description}</p><button onClick={() => open(p, 'Blueprint')}>{!sample && label(p)+' · '}{p.name} <ArrowRight/></button></details>
+    <p>{n.description}</p><button onClick={() => {trail(p).update({step:n.id});open(p, 'Blueprint')}}>{!sample && label(p)+' · '}{p.name} <ArrowRight/></button></details>
   const noRows = <p className="pf-muted">{processes.length ? 'No matches. Try another search or clear the filters.' : 'Add your first process or explore the sample organization.'}</p>
-  const filters = <div className="pf-tools"><label><Search/><input aria-label="Search portfolio" placeholder="Search processes, owners, agents…" value={search} onChange={e => setView({ ...view, search: e.target.value })}/></label>
+  const filters = <div className="pf-tools"><label><Search/><input aria-label="Search portfolio" placeholder="Search processes, owners or steps" value={search} onChange={e => {focus(old=>Object.fromEntries(Object.entries(old).map(([key,value])=>[key,{...value,step:undefined}])));setView({ ...view, search: e.target.value })}}/></label>
     <select aria-label="Business area" value={area} onChange={e => setView({ ...view, area: e.target.value })}><option value="">All business areas</option>{summarizeAreas(processes).map(a => <option key={a.name}>{a.name}</option>)}</select>
     {['Portfolio','Processes'].includes(page) && <button aria-pressed={gap} onClick={() => setView({ ...view, gap: !gap })}>Without workflows</button>}
     {['Portfolio','Processes'].includes(page) && <div className="pf-tabs" aria-label="Portfolio view">
@@ -227,12 +255,12 @@ export function Portfolio() {
   if (view.drawing && subject && sheet?.nodes.length && !sample && !create && !draft && !error &&
       !recovery?.pending && !localStorage.getItem('composer.activeCheck')) {
     return <main className="pf drawing-room">
-      <ProcessDiagram key={subject.id} blueprint={sheet} {...visualProps(subject,sheet)}
+      <ProcessDiagram key={subject.id} trail={trail(subject)} blueprint={sheet} {...visualProps(subject,sheet)}
         workspace={{processId:subject.id,
-          back:()=>{preview(subject.id);go(mapHome?{...view,drawing:false}:{page:'Portfolio',company:view.company})},
+          back:()=>{if(mapHome){preview(subject.id);go({...view,drawing:false})}else returnMap(subject)},
           details:()=>mapHome?open(subject):go({...view,drawing:false}),
           title:<div className="sheet-title">
-            <small>{label(subject)} / {subject.businessArea}</small>
+            <small><button className="map-crumb" onClick={()=>{preview(subject.id);go({company:companyOf(subject)})}}>{label(subject)}</button> / <button className="map-crumb" onClick={()=>{preview(subject.id);choose(subject.businessArea)}}>{subject.businessArea}</button></small>
             {rows.length>1 ? <select aria-label="Switch process" value={subject.id} onChange={e=>{
               const next=rows.find(p=>p.id===e.target.value)
               if(next) {if(mapHome) preview(next.id); else open(next,'Blueprint')}
@@ -245,9 +273,10 @@ export function Portfolio() {
   }
   const actions=<div className="pf-actions">{!sample && records.length>0 && <button onClick={visitSample}><Compass/>Explore Northwind</button>}{newButton}</div>
   const totals=<p>{qty(areas.length,'business area')} · {qty(rows.length,'process')} · {qty(workflows.length,'workflow')} · {qty(roles.length,'agent step')}</p>
-  const map = current && <div className="pf-map">
+  const covered=rows.filter(p=>p.workflows.some(w=>w.lifecycle==='published' && w.blueprintVersion===blueprints.find(b=>b.id===p.blueprintId)?.version)).length
+  const map = current && <div className="pf-map" data-folded={collapsed}>
     <section className="area-tree" aria-label="Processes by business area">
-      {mapHome && <div className="map-totals"><h1>Process portfolio</h1>{totals}</div>}
+      {(mapHome||sample) && <div className="map-totals">{mapHome&&<h1>Process portfolio</h1>}<strong>{covered} of {rows.length} with published flows</strong><progress aria-label="Published coverage" value={covered} max={rows.length}/><small>Current revisions · {rows.filter(p=>!p.workflows.length).length} unlinked</small></div>}
       {areas.map(a=><div key={a.name}>
         <button className="area-heading" onClick={()=>choose(a.name)} data-focus={active && stage===0 && a.name==='Source to pay'}>
           <span>{a.name}</span><small>{a.rows.length}</small><ChevronRight/>
@@ -259,11 +288,13 @@ export function Portfolio() {
     </section>
     <section className="map-preview">
       <div className="pf-between">
-        <div><small>{current.businessArea} / {current.ownerRole}</small><h3>{current.name}</h3></div>
-        <button className="pf-primary" onClick={()=>open(current)}>Open process <ArrowRight/></button>
-      </div>
-      {design && !sample && design.nodes.length>0 && !recovery?.pending && !error && !localStorage.getItem('composer.activeCheck') && <button className="pf-primary" onClick={()=>mapHome?go({...view,drawing:true}):open(current,'Blueprint')}><Network/>Open blueprint</button>}
-      {design && <ProcessDiagram key={current.id} blueprint={design} {...visualProps(current,design)} save={sample?visualProps(current,design).save:undefined}/>}
+        <div className="map-heading">
+          <small><button className="map-crumb" aria-expanded={!collapsed} onClick={()=>collapse(!collapsed)}>{collapsed?'Show areas':'Hide areas'}</button> · <button className="map-crumb" onClick={()=>go({company:sample?'':companyOf(current)})}>{sample?'Northwind':label(current)}</button> / <button className="map-crumb" onClick={()=>choose(current.businessArea)}>{current.businessArea}</button></small>
+          <h3>{current.name}</h3><small>{current.ownerRole} · {design?'v'+design.version+' · '+design.reviewStatus:'No blueprint'}</small>
+        </div>
+        <div className="pf-actions"><button onClick={()=>open(current)}>Open process <ArrowRight/></button>
+      {design && !sample && design.nodes.length>0 && !recovery?.pending && !error && !localStorage.getItem('composer.activeCheck') && <button className="pf-primary" onClick={()=>mapHome?go({...view,drawing:true}):open(current,'Blueprint')}><Network/>Open blueprint</button>}</div></div>
+      {design && <ProcessDiagram key={current.id} trail={trail(current)} blueprint={design} {...visualProps(current,design)} save={sample?visualProps(current,design).save:undefined}/>}
       <div className="pf-tools">
         <button onClick={()=>open(current,'Workflows')}><Workflow/>{qty(current.workflows.length,'workflow')}</button>
         <button onClick={()=>open(current,'Agents')}><Bot/>{qty(agents(current).length,'agent step')}</button>
@@ -282,7 +313,7 @@ export function Portfolio() {
     </aside>
     <main className="pf-main" data-map-home={mapHome}><header className="pf-between">{sample ? <span><Building2/> Northwind · Sample organization</span> : companies()}
       {mapHome && actions}
-      {sample ? <div><button onClick={() => { if (confirm('Reset all sample changes?')) { setData(sampleOrganization()); teach(false); go(start) } }}>Reset sample</button>
+      {sample ? <div><button onClick={() => { if (confirm('Reset all sample changes?')) { setData(sampleOrganization()); teach(false); go(start);pause(undefined);focus({});preview('');setPrior(true);setReceived('8') } }}>Reset sample</button>
         <a href="?view=portfolio">Exit sample <X/></a></div> : <button onClick={() => reload(x => x+1)} disabled={busy}>Refresh</button>}</header>
       <div className="pf-content">
         {sample && <div className="pf-hint" role="status"><Compass/><span>{active ? <><strong>Tour · {stage + 1} of 8</strong> {hints[stage]}</> : 'Fictional data · Changes last for this visit. Cloud actions are off.'}</span>
@@ -293,7 +324,8 @@ export function Portfolio() {
             target?.focus({preventScroll:true})
           }}>Find control</button>}
           {tour ? <button onClick={finishTour}>{stage === 7 ? 'Finish tour' : 'End tour'}</button> : <button onClick={visitSample}>Take tour</button>}
-          {tour && !active && <button onClick={() => tourStep(0)}>Resume tour</button>}</div>}
+          {active && <button onClick={()=>pause({view,result,received,prior})}>Pause</button>}
+          {tour && !active && <button onClick={() => {if(paused){go(paused.view);report(paused.result);setReceived(paused.received);setPrior(paused.prior);pause(undefined);collapse(false)}else tourStep(0)}}>Resume tour</button>}</div>}
         {!sample && recovery?.pending && <article role="alert"><h2>Check Studio before continuing</h2>
           <p>{recovery.busy ? 'Your guided check is running. Keep Composer open and refresh for status.' : 'An earlier ' + recovery.operation + ' was interrupted. Check the named workflow and its run history in Studio. Confirm it is disabled before another test.'}</p>
           <a href="https://copilotstudio.microsoft.com/" target="_blank" rel="noreferrer">Open Studio ↗</a>
@@ -308,20 +340,21 @@ export function Portfolio() {
         {error && <p role="alert">{error}</p>}
         {process && blueprint ? <>
           <div className="pf-between">
-            <div><button className="pf-link" onClick={()=>{preview(process.id);go({page:'Portfolio'})}}><ArrowLeft/>Process map</button>
-            <button className="pf-link" onClick={() => choose(process.businessArea)}>{process.businessArea}</button></div>
+            <div><button className="pf-link" onClick={()=>returnMap(process)}><ArrowLeft/>Process map</button>
+            <button className="pf-link" onClick={()=>{preview(process.id);go({company:sample?'':companyOf(process)})}}>{sample?'Northwind':label(process)}</button>
+            <button className="pf-link" onClick={() => {preview(process.id);choose(process.businessArea)}}>{process.businessArea}</button></div>
             {process.bpc && <button className="pf-link" onClick={()=>go({page:'Business Process Catalog'})}>Business Process Catalog / {process.bpc.bpcAreaTitle} · {process.bpc.bpcSequenceId}</button>}
           </div>
           <div className="pf-between"><h1>{process.name}</h1><div className="pf-actions">{!sample && <a href={workbench({ ...scope, view:'blueprint' })}>Open blueprint editor <ArrowRight/></a>}<button className="pf-primary" disabled={busy} onClick={() => setDraft(1)}><Plus/>Create workflow</button></div></div>
           <p>{process.ownerRole} · {qty(process.workflows.length,'workflow')} · {qty(agents(process).length,'agent step')}</p>
           <div className="pf-tabs">{tabs.map(t => <button key={t} data-focus={active && ((stage === 2 && t === 'Blueprint') || (stage === 3 && t === 'Workflows') || (stage === 6 && t === 'Outcomes'))} disabled={busy} aria-pressed={t === tab} onClick={() => open(process, t)}>{t}</button>)}</div>
           {!sample && (tab==='Overview'||tab==='Blueprint') && blueprint.nodes.length>0 && <button className="pf-primary" onClick={()=>open(process,'Blueprint')}><Network/>Open blueprint</button>}
-          {(sample || recovery?.pending || error || localStorage.getItem('composer.activeCheck')) && (tab==='Overview' || tab==='Blueprint') && <ProcessDiagram key={blueprint.id} blueprint={blueprint} {...visualProps(process,blueprint)}/>}
+          {(sample || recovery?.pending || error || localStorage.getItem('composer.activeCheck')) && (tab==='Overview' || tab==='Blueprint') && <ProcessDiagram key={blueprint.id} trail={trail(process)} blueprint={blueprint} {...visualProps(process,blueprint)}/>}
           <article>
             {tab === 'Overview' && <>{!sample && companies(process)}{!directory.adoptions.some(a=>a.processId===id) && <><small>Business goal</small><h2>{process.outcome.description}</h2></>}
               <p><Target/> {process.outcome.metric} · {process.outcome.direction}</p>
               <h3>Who does the work?</h3>
-              <div className="pf-chain">{[...new Set(blueprint.nodes.map(n => n.lane))].map(lane => <button key={lane} onClick={() => open(process, 'Blueprint')}>{lane} <ChevronRight/></button>)}</div>
+              <div className="pf-chain">{[...new Set(blueprint.nodes.map(n => n.lane))].map(lane => <button key={lane} onClick={() => {trail(process).update({step:blueprint.nodes.find(n=>n.lane===lane)?.id});open(process, 'Blueprint')}}>{lane} <ChevronRight/></button>)}</div>
               <h3>Workflows</h3>{process.workflows.map(w => workflowRow(process,w))}
               {!process.workflows.length && <p>No workflows yet. Create one from this blueprint.</p>}
               {!sample && <a href={workbench({ ...scope, view:'processes' })}>Edit process details <ArrowRight/></a>}</>}
@@ -330,6 +363,10 @@ export function Portfolio() {
               {data.origins?.[blueprint.id]?.collection && <CollectionPanel key={blueprint.id} reviewer={directory.adoptions.find(a=>a.processId===process.id)?.reviewer} metric={process.outcome.metric} collection={data.origins[blueprint.id].collection!}/>}
               <ExecutionPlan blueprint={blueprint} owner={process.ownerRole} cadence={cadence} change={change}/></>}
             {tab === 'Agents' && <><CookbookTask key={sessionKey} process={process} blueprint={blueprint} sample={sample}/><h2>Agent responsibilities</h2>{agents(process).map(n => roleRow({ p:process,n }))}{!agents(process).length && <p>No agent steps in this blueprint.</p>}</>}
+            {tab==='Workflows' && selectedStep && <div className="map-step">
+              <div><small>Selected step · {selectedStep.lane}</small><strong>{selectedStep.label}</strong>
+              <p>Suggested method · {method??'Unknown'}. Workflow links cover the process. Step execution is unverified.</p></div>
+              <button onClick={()=>open(process,'Blueprint')}>Return to step</button></div>}
             {tab === 'Workflows' && !flow && <><h2>Linked workflows</h2>{process.workflows.map(w => workflowRow(process,w))}
               {!process.workflows.length && <p>No workflow linked to this process.</p>}
               {!sample && <a href={workbench({ ...scope, view:'workflows' })}>Link an existing workflow or inspect run history <ArrowRight/></a>}</>}

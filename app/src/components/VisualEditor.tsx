@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Undo2,
@@ -19,6 +19,7 @@ import { LaneBoard, type Context } from './LaneBoard'
 import { BlueprintCanvas } from './BlueprintCanvas'
 import { KindIcon, nodeKinds } from '../ui/Controls'
 import './Studio.css'
+import { LayerContext } from './MapLayers'
 
 export type SaveDesign = (edited: Blueprint) => Promise<Blueprint>
 export type StudioSpace = { title: React.ReactNode; back: () => void; details: () => void; processId: string }
@@ -57,6 +58,11 @@ export function VisualEditor({
   workspace?: StudioSpace
   initialFlow?: boolean
 }) {
+  const trail = useContext(LayerContext)?.trail
+  function displayFlow(value: boolean) {
+    switchFlow(value)
+    trail?.update({ flow: value })
+  }
   const key = workspace
     ? JSON.stringify(['composer.studio', workspace.processId, original.id, original.version])
     : ''
@@ -276,7 +282,7 @@ export function VisualEditor({
           workspace?.title
         )}
         <div className="pf-actions">
-          <button aria-pressed={!flow} onClick={() => switchFlow(false)}>
+          <button aria-pressed={!flow} onClick={() => displayFlow(false)}>
             <Rows3 />
             Swimlanes
           </button>
@@ -284,7 +290,7 @@ export function VisualEditor({
             aria-pressed={flow}
             onClick={() => {
               visit(true)
-              switchFlow(true)
+              displayFlow(true)
             }}
           >
             <Network />
@@ -416,6 +422,7 @@ export function VisualEditor({
               </div>
               <span>{step.description}</span>
               <div>
+                {trail && <button onClick={() => trail.implementation(step.id)}>View implementation</button>}
                 {routes.map((e) => (
                   <button
                     key={e.id}

@@ -1,0 +1,70 @@
+import { createContext, useContext } from 'react'
+import type { Blueprint } from '../domain/contracts'
+import { simulateBlueprintCredits } from '../domain/credit-simulation'
+import { layers, participation } from '../ui/swimlanes'
+import type { Context } from './LaneBoard'
+
+export const choices = [...layers, 'Controls', 'Cost', 'Readiness'] as const
+export type Lens = (typeof choices)[number]
+export type Focus = { step?: string; lens?: Lens; flow?: boolean }
+export type Trail = Focus & { update: (change: Focus) => void; implementation: (id: string) => void }
+export function inspect(b: Blueprint, { collection, cadence, workflows = [] }: Context, lens?: Lens) {
+  const plan = participation(b, collection, cadence)
+  const estimate = lens === 'Cost' ? simulateBlueprintCredits(b, 'normal') : undefined
+  const charged = new Set(
+    estimate?.steps
+      .filter((step) => step.totalCredits > 0 || step.humanMinutes > 0)
+      .map((step) => step.nodeId),
+  )
+  const hits = b.nodes.filter((n) => {
+    switch (lens) {
+      case 'Controls':
+        return ['rule', 'decision', 'approval'].includes(n.kind)
+      case 'Cost':
+        return charged.has(n.id)
+      case 'Readiness':
+        return (
+          !n.evidenceIds.some((id) => b.sources.some((s) => s.id === id)) ||
+          !n.lane.trim() ||
+          /^unassigned$/i.test(n.lane)
+        )
+      default:
+        return !lens || plan.get(n.id)?.tags.includes(lens)
+    }
+  })
+  const current = workflows.filter((w) => w.blueprintVersion === b.version)
+  const count = hits.length
+  const caption =
+    lens === 'Cost'
+      ? 'Cost unknown · Normal path estimate · ' +
+        estimate?.totalCredits +
+        ' credits · ' +
+        estimate?.humanMinutes +
+        ' human min'
+      : lens === 'Readiness'
+        ? count +
+          ' steps missing a role or source · ' +
+          b.reviewStatus +
+          ' · ' +
+          current.length +
+          ' workflows linked to v' +
+          b.version +
+          ' · runtime unverified'
+        : lens === 'Controls'
+          ? count + ' approval, decision or rule steps'
+          : lens
+            ? count + ' mapped ' + (count === 1 ? 'step' : 'steps') + ' · ' + lens
+            : ''
+  return { hits: new Set(hits.map((n) => n.id)), caption, estimate }
+}
+export const LayerContext = createContext<{ trail: Trail; context: Context } | null>(null)
+export function useLayer(b: Blueprint, selected: string) {
+  const value = useContext(LayerContext)
+  if (!value) return null
+  const result = inspect(b, value.context, value.trail.lens)
+  const step = result.estimate?.steps.find((s) => s.nodeId === selected)
+  const selectedCost = step
+    ? ' · Selected step: ' + step.totalCredits + ' credits, ' + step.humanMinutes + ' min'
+    : ' · Selected step outside path'
+  return { ...value.trail, ...result, caption: result.caption + (result.estimate ? selectedCost : '') }
+}

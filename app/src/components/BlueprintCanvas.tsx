@@ -42,6 +42,8 @@ function StageRoute({ id, data, markerEnd, style, label }: EdgeProps<OverviewEdg
   </>
 }
 
+import { LayerMenu } from './LayerMenu'
+import { useLayer } from './MapLayers'
 const edgeTypes = { overview: StageRoute }
 
 function FlowTool({ blueprint, selectedId, onSelect, embedded, studio }: { embedded?:boolean; studio?:boolean; blueprint: Blueprint; selectedId: string; onSelect: (id: string) => void }) {
@@ -55,8 +57,11 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded, studio }: { embed
   const overview = display === 'overview'
   const graph = useMemo(() => arrangeBlueprintGraph(blueprint, overview ? 'LR' : direction, overview), [blueprint, direction, overview])
   const selectNode = (node: StepNode) => onSelect(node.data.members?.find(member => member.id === selectedId)?.id ?? node.id)
+  const overlay=useLayer(blueprint,selectedId)
+  const dim=(id:string)=>overlay?.lens && !overlay.hits.has(id)
   const nodes = graph.nodes.map(node => ({
     ...node,
+    className:dim(node.id) && !node.data.members?.some(m=>!dim(m.id))?'map-dim':node.className,
     selected: node.id === selectedId || Boolean(node.data.members?.some(member => member.id === selectedId)),
     data: { ...node.data, onExpand: () => { selectNode(node); setDisplay('graph') } },
   }))
@@ -103,7 +108,8 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded, studio }: { embed
   return (
     <section className="blueprint-canvas" aria-label="Process blueprint" data-viewport-ready={initialized}>
       <header className="canvas-heading">
-        <div><span className="eyebrow">Process map</span><span className="canvas-count">{blueprint.nodes.length} steps <span aria-hidden="true">/</span> {new Set(blueprint.nodes.map(node => node.lane)).size} roles</span></div>
+        <div><span className="eyebrow">Process map</span><span className="canvas-count">{overlay?.caption||blueprint.nodes.length+' steps / '+new Set(blueprint.nodes.map(node => node.lane)).size+' roles'}</span></div>
+        <LayerMenu flow/>
         <div className="segmented-control" role="group" aria-label="Process display">
           <IconButton label="Stage overview" aria-pressed={overview} onClick={() => setDisplay('overview')}><Layers size={16} /><span className="display-label">Stage overview</span></IconButton>
           <IconButton label="Diagram view" aria-pressed={display === 'graph'} onClick={() => setDisplay('graph')}><GitBranch size={16} /><span className="display-label">Diagram view</span></IconButton>
@@ -153,7 +159,7 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded, studio }: { embed
       ) : (
         <ol className="step-list" aria-label="Process steps">
           {blueprint.nodes.map((node, index) => (
-            <li key={node.id}><button className={`step-list-button ${selectedId === node.id ? 'is-selected' : ''}`} onClick={() => onSelect(node.id)} aria-pressed={selectedId === node.id}>
+            <li className={dim(node.id)?'map-dim':undefined} key={node.id}><button className={`step-list-button ${selectedId === node.id ? 'is-selected' : ''}`} onClick={() => onSelect(node.id)} aria-pressed={selectedId === node.id}>
               <span className="step-number mono">{String(index + 1).padStart(2, '0')}</span><KindIcon kind={node.kind} size={19} />
               <span><strong>{node.label}</strong><small>{node.lane} <span aria-hidden="true">/</span> {nodeKinds[node.kind].label}</small><span className="step-description">{node.description}</span>
                 {node.kind === 'agent' && <small>{agentModelSummary(blueprint, node)}</small>}
