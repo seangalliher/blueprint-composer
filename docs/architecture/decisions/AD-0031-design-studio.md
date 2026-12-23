@@ -142,3 +142,16 @@ across changes, with explicit re-review. The Studio Copilot node is a manual
 designer handoff. No automatic invocation, connector discovery or permission
 grant occurs. A synthetic rehearsal evaluates the mapping locally and is
 always distinct from a Cowork response or a tenant test.
+
+### Contextual design assistance (#26)
+
+Preview reversible edits inside the selected step of the existing process,
+revision and cadence. Start with a deterministic offline advisor. Treat
+source text as quoted evidence only. Never turn it into a tool instruction,
+a link, or a permission. Show the proposed method and reference as one
+change so an old reference cannot follow a different method. Allow separate
+acceptance of rationale. Preserve manual edits on undo by restoring the
+pre-application form until the next manual edit or save. Save only through
+the existing checked planning route, with review reset. Estimate model
+cost from explicit assumptions and label exclusions. Future hosted
+suggestions require separate consent and the same review boundary.

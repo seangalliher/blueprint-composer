@@ -20,3 +20,17 @@ This avoids separate installers and divergent copies of the workflow. The tradeo
 ## Validation
 
 Exercise the sample through the library and persistent store. Confirm a file can move between workspaces, step mappings survive rebasing, the app preview uses synthetic quantities and company adoption needs no ERP identity. Reject cycles, missing assets, invalid bindings and executable properties.
+
+## Library to desktop handoff (#104)
+
+Keep download and explicit file selection. This works offline and leaves the file
+available to review or send to a colleague who has no desktop app. A custom URI
+would need OS registration, browser consent, protocol validation, destination
+selection and a missing-app fallback. Defer it. Do not register a protocol,
+listen for inbound web commands, fetch a URL from a pack or expose the host.
+
+Hash original bytes before decoding. Distinguish an exact pinned library file
+from unknown revisions and private derivatives. An optional expected digest
+must match before saving. Validation alone does not authenticate an author.
+Show package scope, version, rights, destination and host boundaries while
+reviewing. Retain the separate canonical digest for portable lineage.

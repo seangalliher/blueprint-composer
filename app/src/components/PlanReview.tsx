@@ -1,3 +1,4 @@
+import { DesignAdvice } from './DesignAdvice'
 import { useEffect, useState } from 'react'
 import { guidance, planRows, type Plan, type Decision } from '../domain/choices'
 import type { Blueprint } from '../domain/contracts'
@@ -30,7 +31,11 @@ function Choice({
           checked: false,
         },
   )
-  const update = (patch: Partial<Decision>) => set({ ...draft, ...patch, checked: false })
+  const [prior, remember] = useState<Decision>()
+  const update = (patch: Partial<Decision>) => {
+    remember(undefined)
+    set({ ...draft, ...patch, checked: false })
+  }
   const option = choices.find((c) => c.method === draft.method)!
   const { connector, mapping } = guidance(n, draft.method)
   const requiresRef = !['Person', 'Workflow', 'Rule'].includes(draft.method)
@@ -85,6 +90,28 @@ function Choice({
             </p>
           ))}
         </details>
+        <DesignAdvice
+          key={JSON.stringify([draft.method, draft.reason, draft.reference, choices[0].method])}
+          row={row}
+          busy={busy}
+          draft={draft}
+          apply={(next) => {
+            remember(draft)
+            set(next)
+          }}
+        />
+        {prior && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              set(prior)
+              remember(undefined)
+            }}
+          >
+            Undo suggestion
+          </button>
+        )}
         <fieldset disabled={busy} className="pf-form">
           <label>
             Execution method
@@ -140,7 +167,10 @@ function Choice({
                 (requiresRef && !draft.reference.trim())
               }
               checked={draft.checked}
-              onChange={(e) => set({ ...draft, checked: e.target.checked })}
+              onChange={(e) => {
+                remember(undefined)
+                set({ ...draft, checked: e.target.checked })
+              }}
             />{' '}
             I checked this allocation against the source.
           </label>

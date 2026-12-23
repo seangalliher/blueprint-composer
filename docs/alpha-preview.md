@@ -60,3 +60,33 @@ A passing build does not constitute public release approval. The remaining
 [release checks](https://github.com/seangalliher/blueprint-composer/issues/21)
 include independent usability sessions, assistive technology testing and
 verification of the eventual public download.
+
+## Bringing a download into My library
+
+Without Composer, you can read the [invoice example](https://github.com/seangalliher/process-blueprints/tree/eb9edf92befe467cb487f37af87faeac62ed7a55/vendor-invoice-exceptions)
+and save the JSON for later. Downloading a file never asks your browser to
+open a local program. In Composer, choose **Blueprint library → Import
+blueprint.json**. Check the source, scope, revision, steps, attribution,
+outcome and full text. Compare SHA-256 with a trusted copy if available.
+The file checksum includes whitespace. The separate lineage digest describes
+the normalized pack. An unverified file can be a legitimate local edit.
+Ask its author about unexpected differences before saving.
+
+The pinned public invoice file contains the process. For all seven connected
+designs, choose **Community → Vendor invoice exceptions → Complete collection**.
+Company and app designs are previews. After reviewing, enter an owner role
+and confirm to save an independent local draft. You can open the file,
+review it and model offline without a Copilot account or host.
+
+Use **Process details → Overview → Step assignments → Review step assignments**.
+Expand a step and open **Design assistant**. Compare the suggested assignment,
+review conditions and reference with your entries. For a model-assisted
+method, supply your own case volume and price per case. Accept only the
+changes you want. Undo before editing again or saving. These suggestions use
+local rules and never consume credits.
+
+Hosted generation is a separate action. It sends instructions, process
+context and supplied document text through the selected host to its model
+and may consume credits. Only submit authorized material. Importing and
+reviewing a file gives no authority to run a model, publish a workflow,
+grant permissions or write to an ERP. Each live action needs its own review.

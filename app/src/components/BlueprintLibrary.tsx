@@ -26,7 +26,8 @@ export function Attribution({origin}:{origin:Origin}) {
     {origin.hash && <small>Imported pack · {origin.hash}</small>}
   </details>
 }
-type Preview = { content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
+const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
+type Preview = { file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
 export function BlueprintLibrary({blueprints,processes,sample,start,saved,origins}:{
   origins?: Record<string,Origin>
   blueprints:Blueprint[]; processes:ManagedProcess[]; sample:boolean; start:(id:string)=>void; saved:(process:ManagedProcess)=>void
@@ -47,6 +48,7 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
     const c=origins?.[b.id]?.collection
     return matches([b.name,b.domain,b.bpc?.bpcAreaTitle,c?.name,c?.assets.app.name,c?'app collection':''].join(' '))
   })
+  const [expected,checkDigest]=useState('')
   async function review(source:Blueprint|File, sharing=false, complete=false) {
     lock(true)
     say('')
@@ -63,18 +65,22 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
         const measure = sharing && related.length===1 ? related[0].outcome : undefined
         return JSON.stringify(complete ? await invoiceStarter(b) : await libraryPack(b,!sharing,origin,measure),null,2)
       }
-      const content = source instanceof File ? await source.text() : await make(source)
+      const bytes=source instanceof File?new Uint8Array(await source.arrayBuffer()):undefined
+      const content = source instanceof File ? new TextDecoder('utf-8',{fatal:true}).decode(bytes) : await make(source)
+      const file=source instanceof File && bytes ? {name:source.name,digest:await portableHash(bytes)}:undefined
+      checkDigest('')
       setDirty(false)
       credit('')
       describe('')
       const pack = decodeProcessPack(content)
       if (pack.blueprints.length!==1 || pack.processes.length!==1 || pack.sources.some(s=>s.classification!=='public') || Object.keys(pack.extensions).some(k=>k!==collectionKey)) throw Error()
-      show({content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
+      show({file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
     } catch { say('Use a single public Composer process pack under 2 MB. Check the design for private links, credentials and unsupported fields.') }
     finally { lock(false) }
   }
+  const mismatch=!!preview?.file&&!!expected.trim()&&expected.trim().toLowerCase().replace(/^sha256:/,'')!==preview.file.digest.slice(7)
   async function add(p:Preview, localOwner:string) {
-    if (sample || busy || !localOwner || p.sharing) return
+    if (sample || busy || !localOwner || p.sharing || mismatch) return
     lock(true)
     say('')
     try {
@@ -106,6 +112,17 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
     return <article className="pf-form">
       <button disabled={busy} onClick={()=>{show(undefined);say('')}}>← Back to library</button>
       <h2>{b.name}</h2><p>{b.summary}</p>
+      {!preview.sharing&&<section className="pf-form">
+        <strong>{collection?'Full collection · Seven designs':'Process only · No companion app or skills included'}</strong>
+        <small>{preview.pack.schemaVersion} · Revision {preview.pack.revision} · {b.nodes.length} steps · {b.bpc?.bpcAreaTitle??'No catalog area'} · {preview.pack.processes[0].process.outcome?.metric}</small>
+        <p>Destination · My library on this computer. Creates a draft without requesting permissions, calling Copilot or connecting to business systems.</p>
+        {preview.file?<><p><bdi>{preview.file.name}</bdi> · {preview.file.digest===publicInvoice?'Exact match to the public invoice process at eb9edf9':'Source unverified. Confirm the sender and review the contents.'}</p>
+          <details><summary>Check the file checksum</summary>
+          <p style={{overflowWrap:'anywhere'}}>{preview.file.digest}</p>
+          <label>Expected SHA-256 (optional)<input value={expected} onChange={e=>checkDigest(e.target.value)} maxLength={80}/></label>
+          </details>
+          {mismatch&&<p role="alert">Checksum mismatch. Verify the file before importing.</p>}</>:<small>Included with Composer</small>}
+      </section>}
       <ProcessDiagram key={b.id} blueprint={b} collection={collection}/>
       {collection && <CollectionPanel key={preview.key} collection={collection} apply={preview.sharing?apply:undefined} dirty={()=>{setDirty(true);say('Apply changes before saving or downloading.')}} busy={busy}/>}
       {collection && <p role="status">{status}</p>}
@@ -133,7 +150,7 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
         <p>This creates an independent process and editable blueprint. No connections or workflows are activated.</p>
         <label>Local owner role<input name="owner" required pattern=".*\S.*" maxLength={160} placeholder="Accounts payable lead"/></label>
         <label><input type="checkbox" required/> I reviewed this draft and confirmed it is safe to import.</label>
-        <button disabled={busy} className="pf-primary">Add to my library</button>
+        <button disabled={busy||mismatch} className="pf-primary">Add to my library</button>
       </form>}
     </article>
   }
