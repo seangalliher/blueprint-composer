@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Network } from 'lucide-react'
 import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
+import { exactStudioMatch } from '../domain/studio-kit'
+import type { Blueprint } from '../domain/contracts'
+import { downloadBytes } from '../ui/workbench'
 import './ProcessGrouping.css'
 
 type Comparison = {
@@ -54,13 +57,14 @@ export function ProcessGrouping({
   process,
   companyId,
   companyName,
-  blueprintVersion,
+  blueprint,
 }: {
   process: ManagedProcess
   companyId: string
   companyName: string
-  blueprintVersion: number
+  blueprint: Blueprint
 }) {
+  const blueprintVersion = blueprint.version
   const [name, setName] = useState(process.name.slice(0, 30).trim())
   const [selected, setSelected] = useState<string[]>([])
   const [agentId, setAgentId] = useState('')
@@ -119,6 +123,34 @@ export function ProcessGrouping({
         setError(
           'Could not verify this group. Check your sandbox and contract in Connections, then refresh the portfolio and check each workflow revision.',
         )
+    } finally {
+      if (active.current === controller) {
+        active.current = null
+        setBusy(false)
+      }
+    }
+  }
+  async function downloadSetup(builtAt: string) {
+    if (busy || !environment || !preview?.comparison || !compare || !exactStudioMatch(preview.comparison)) return
+    const controller = new AbortController()
+    active.current = controller
+    setBusy(true)
+    setError('')
+    try {
+      const [{ buildProcessKit }, { zipProcessKit }] = await Promise.all([
+        import('../domain/process-kit'), import('../domain/process-kit-zip'),
+      ])
+      const kit = await buildProcessKit(blueprint, {
+        process, builtAt,
+        studioMatch: {
+          processId: process.id, processVersion: process.version, blueprintId: blueprint.id, blueprintVersion,
+          environment, comparison: preview.comparison, links: preview.links,
+        },
+      })
+      const bytes = await zipProcessKit(kit)
+      if (!controller.signal.aborted) downloadBytes(kit.folder + '-studio-kit.zip', bytes, 'application/zip')
+    } catch {
+      if (!controller.signal.aborted) setError('Could not build the kit. Refresh the portfolio, check the design and compare again.')
     } finally {
       if (active.current === controller) {
         active.current = null
@@ -208,7 +240,7 @@ export function ProcessGrouping({
           {compare ? 'Compare with Studio' : 'Check workflow coverage'}
         </button>
       )}
-      {busy && <p role="status">Checking the process guide and workflow definitions…</p>}
+      {busy && <p role="status">{preview ? 'Preparing local kit…' : 'Checking the process guide and workflow definitions…'}</p>}
       {error && <p role="alert">{error}</p>}
       {preview && (
         <section aria-label="Workflow coverage">
@@ -218,6 +250,14 @@ export function ProcessGrouping({
             confirm execution or results.
           </p>
           {preview.comparison && <ComparisonSummary report={preview.comparison} />}
+          {compare && exactStudioMatch(preview.comparison) && (
+            <div>
+              <p>Take the setup steps to another team. This draft ZIP includes the comparison date, workflow count, blueprint evidence and default cost estimates. Review the excerpts before sharing.</p>
+              <button type="button" className="pf-primary" disabled={busy} onClick={() => void downloadSetup(new Date().toISOString())}>
+                Download process kit with Studio setup
+              </button>
+            </div>
+          )}
           <ol>
             {preview.draft.definition.steps.map((s, index) => (
               <li key={s.id}>

@@ -543,6 +543,19 @@ cause several later positions to differ. A match says nothing about deployment,
 availability or run history. Editing the inputs clears the result. This check
 doesn't save a link, edit Studio or run a workflow.
 
+After an exact match, select **Download process kit with Studio setup**.
+The ZIP includes a historical comparison date and reference count in
+`kit.yaml` and a receiving-team checklist in `references/studio-setup.md`.
+Its estimates use default assumptions. For custom Decision Lab estimates
+use the usual process kit export, which omits the Studio comparison.
+The setup note leaves out the account and Studio identifiers. Review the
+rest of the kit for confidential process text and evidence before sharing.
+
+In the receiving sandbox, check for an existing process before asking an
+authorized owner to create a draft. Verify the local workflows independently
+and link them as references only. Repeat the comparison in that sandbox.
+The kit cannot grant permission, deploy assets or prove a current match.
+
 **Inspect an existing Studio process** appears in a connected sandbox.
 Paste the saved process agent ID from Studio and choose **Check performance**.
 Use the process agent ID rather than a linked workflow ID. Composer checks

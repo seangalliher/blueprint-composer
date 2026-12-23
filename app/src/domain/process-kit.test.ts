@@ -16,6 +16,48 @@ const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').diges
 const fileOf = (kit: Awaited<ReturnType<typeof buildProcessKit>>, path: string) => kit.files.find(file => file.path === path)!.content
 
 describe('process kit', () => {
+  it('records only an exact source comparison and a portable setup checklist', async () => {
+    const b = blueprints[0]
+    const environment = '11111111-1111-4111-8111-111111111111'
+    const id = '22222222-2222-4222-8222-222222222222'
+    const link = {
+      name: 'Fixture remote link', url: 'https://copilotstudio.microsoft.com/environments/' + environment + '/flows/' + id,
+      blueprintVersion: b.version, linkedAt: builtAt, lifecycle: 'draft' as const, verification: 'service-verified' as const,
+      serviceRevision: 'secret-revision', ownedFieldsHash: 'a'.repeat(64),
+    }
+    const process = { ...initialProcessCatalog([b])[0], workflows: [link] }
+    const comparison = { displayName: true, name: true, goal: true, structure: true, references: true,
+      extraSteps: 0, changedSteps: [], checkedAt: builtAt }
+    const studioMatch = { processId: process.id, processVersion: process.version, blueprintId: b.id,
+      blueprintVersion: b.version, environment, links: [{ id, revision: link.serviceRevision }], comparison }
+    const kit = await buildProcessKit(b, { process, builtAt, studioMatch })
+    const path = 'references/studio-setup.md'
+    const setup = fileOf(kit, path)
+    expect(setup).toContain('references only')
+    expect(fileOf(kit, 'README.md')).toContain(path)
+    expect(parseStrictYaml(fileOf(kit, 'kit.yaml'))).toMatchObject({
+      studioComparison: { result: 'matched', checkedAt: builtAt, workflowCount: 1, setup: path },
+    })
+    expect(JSON.parse(fileOf(kit, 'manifest.json')).files).toContainEqual({
+      path, bytes: Buffer.byteLength(setup), sha256: sha256(setup),
+    })
+    for (const value of [environment, id, link.name, link.serviceRevision, link.ownedFieldsHash])
+      expect(JSON.stringify(kit.files)).not.toContain(value)
+    for (const change of [
+      { goal: false }, { references: false }, { name: false }, { displayName: false }, { structure: false },
+      { changedSteps: [1] }, { extraSteps: 1 }, { checkedAt: '2099-01-01T00:00:00Z' }, { extra: 'unknown' },
+    ]) {
+      await expect(buildProcessKit(b, { process, builtAt, studioMatch: { ...studioMatch, comparison: { ...comparison, ...change } } })).rejects.toThrow()
+    }
+    for (const patch of [
+      { environment: id }, { processVersion: process.version + 1 }, { blueprintVersion: b.version + 1 },
+      { processId: 'other' }, { blueprintId: 'other' }, { links: [] }, { links: [{id, revision: 'stale'}] },
+      { links: [...studioMatch.links, ...studioMatch.links] },
+    ]) {
+      await expect(buildProcessKit(b, { process, builtAt, studioMatch: { ...studioMatch, ...patch } })).rejects.toThrow()
+    }
+  })
+
   it('builds a complete kit for every template, with a manifest that matches its files and evidence that exists', async () => {
     for (const blueprint of blueprints) {
       const kit = await buildProcessKit(blueprint, { builtAt })

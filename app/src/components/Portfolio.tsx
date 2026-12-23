@@ -401,7 +401,7 @@ export function Portfolio() {
               <button onClick={()=>open(process,'Blueprint')}>Return to step</button></div>}
             {tab === 'Workflows' && !flow && <><h2>Linked workflows</h2>{process.workflows.map(w => workflowRow(process,w))}
               {!process.workflows.length && <p>No workflow linked to this process.</p>}
-              {!sample && <ProcessGrouping key={JSON.stringify([process.id,process.version,companyOf(process),blueprint.version])} process={process} companyId={companyOf(process)} companyName={label(process)} blueprintVersion={blueprint.version}/>}
+              {!sample && <ProcessGrouping key={JSON.stringify([process.id,process.version,companyOf(process),blueprint.version])} process={process} companyId={companyOf(process)} companyName={label(process)} blueprint={blueprint}/>}
               {!sample && <a href={workbench({ ...scope, view:'workflows' })}>Link an existing workflow or inspect run history <ArrowRight/></a>}</>}
             {tab === 'Workflows' && flow && <><button className="pf-link" onClick={() => open(process,'Workflows')}>← All linked workflows</button>
               <h2>{flow.name}</h2><p>{flow.lifecycle} · Blueprint v{flow.blueprintVersion} {flow.blueprintVersion !== blueprint.version && ' · Earlier version'}</p>

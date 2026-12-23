@@ -83,6 +83,22 @@ text, step labels or instructions to the browser. A match is a point-in-time
 comparison, never evidence of execution, ownership, publication or permission.
 No association is stored and no process is created or updated.
 
+## Portable setup after comparison
+
+A reviewer may download a process kit from an exact comparison. Keep the
+Studio association out of the workspace. The kit records a historical
+match, time and workflow count for the local process and blueprint
+revisions. Compare each selected reference with its local verified link
+and revision before packaging. Exclude sandbox, account, workflow and
+process agent identifiers from the grouping note. Keep the ordinary
+offline kit unchanged. The ordinary evidence excerpts can still contain
+private information and must be reviewed before sharing.
+
+The receiving owner must recreate or locate the process in their own
+environment and check references again. The note carries no service
+authority. It provides neither proof of current state nor instructions
+for an agent to invoke a workflow.
+
 ## Validation
 
 Use synthetic references to verify that the preview matches the discovered

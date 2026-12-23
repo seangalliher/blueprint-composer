@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import JSZip from 'jszip'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -122,6 +123,8 @@ try {
   await button('Check workflow coverage').click()
   await expect(grouping.getByText(/Inline agent · Invoice brief/)).toBeVisible()
   await expect(grouping.getByText('No verified automation')).toBeVisible()
+  const kit = button('Download process kit with Studio setup')
+  await expect(kit).toHaveCount(0)
   await checkAccess(page,'Workflow coverage')
   const processId = grouping.getByLabel(/Saved process agent ID/)
   await processId.fill('invalid')
@@ -130,12 +133,25 @@ try {
   await processId.fill(other)
   await button('Compare with Studio').click()
   await expect(grouping.getByText('Saved definition matches the preview')).toBeVisible()
+  await checkAccess(page,'Process kit handoff')
+  const downloading = page.waitForEvent('download', {timeout:10000})
+  await kit.click()
+  const zip = await JSZip.loadAsync((await import('node:fs')).readFileSync(await (await downloading).path()))
+  const setup = zip.file(/\/references\/studio-setup\.md$/)
+  expect(setup).toHaveLength(1)
+  expect(await setup[0].async('string')).toContain('Workflow references checked — 1')
+  const yaml = await zip.file(/\/kit\.yaml$/)[0].async('string')
+  expect(yaml).toContain('studioComparison:')
+  for (const key of [id, environment, other]) expect(yaml).not.toContain(key)
+  console.log('Downloaded matched process kit with Studio setup and no remote IDs in kit metadata')
   await grouping.getByLabel('Studio name').fill('Changed')
+  await expect(kit).toHaveCount(0)
   await expect(grouping.getByText('Saved definition matches the preview')).toHaveCount(0)
   await button('Compare with Studio').click()
   await expect(grouping.getByText('Business goal',{exact:true})).toBeVisible()
   await expect(grouping.getByText('Changed or missing steps at positions 2')).toBeVisible()
   await expect(grouping.getByText('Different or missing in Studio')).toBeVisible()
+  await expect(kit).toHaveCount(0)
   await checkAccess(page,'Studio comparison')
   await processId.clear()
   await expect(grouping.getByText('Studio differs from the preview')).toHaveCount(0)

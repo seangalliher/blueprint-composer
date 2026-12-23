@@ -1,3 +1,4 @@
+import { studioSetup, setupGuide, type StudioKitInput } from './studio-kit'
 import { samples } from './kit-samples'
 import { checkSource, renderSkill, skillForm, type SkillRecord } from './skill-record'
 import { snapshotForExport } from './blueprint'
@@ -39,6 +40,7 @@ export interface ProcessKit {
 }
 
 export interface ProcessKitOptions {
+  readonly studioMatch?: StudioKitInput
   readonly reviewed?: SkillRecord
   /** The process that the blueprint belongs to, when it has one. A template has none. */
   readonly process?: ManagedProcess
@@ -170,7 +172,7 @@ function precisionLines(text: string): string[] {
 
 const folderName = (skillName: string): string => `${skillName}-kit`
 
-function kitYaml(blueprint: Blueprint, skillName: string, hash: string, options: ProcessKitOptions): string {
+function kitYaml(blueprint: Blueprint, skillName: string, hash: string, options: ProcessKitOptions, studio?: ReturnType<typeof studioSetup>): string {
   const nodes = orderedNodes(blueprint)
   const process = options.process
   return [
@@ -202,6 +204,13 @@ function kitYaml(blueprint: Blueprint, skillName: string, hash: string, options:
     `reads:${labelsOf(nodes, 'read')}`,
     `wouldChangeAfterApproval:${labelsOf(nodes, 'action')}`,
     `approvalsNeeded:${labelsOf(nodes, 'approval')}`,
+    ...(studio ? [
+      'studioComparison:',
+      '  result: matched',
+      '  checkedAt: ' + quoted(studio.checkedAt),
+      '  workflowCount: ' + studio.workflows,
+      '  setup: references/studio-setup.md',
+    ] : []),
     'modeled:',
     '  cost: references/cost-estimate.md',
     '  value: references/business-value.md',
@@ -209,7 +218,7 @@ function kitYaml(blueprint: Blueprint, skillName: string, hash: string, options:
   ].join('\n')
 }
 
-function readme(blueprint: Blueprint, skillName: string, options: ProcessKitOptions): string {
+function readme(blueprint: Blueprint, skillName: string, options: ProcessKitOptions, studio?: ReturnType<typeof studioSetup>): string {
   const owner = options.process ? safeMarkdownText(options.process.ownerRole) : 'the process owner'
   const name = markdownText(displayName(blueprint))
   const domain = displayDomain(blueprint)
@@ -222,6 +231,7 @@ function readme(blueprint: Blueprint, skillName: string, options: ProcessKitOpti
     '',
     ...(samples.has(blueprint.id) ? ['Use sample.case.json for rehearsal only. Check that the original template example still suits your revision.', ''] : []),
     ...(options.reviewed ? ['Additional local skill reviewed separately: ' + options.reviewed.form.name + ' v' + options.reviewed.version + '. Its review covers only this extra file.', ''] : []),
+    ...(studio ? ['A saved Studio process matched this design at comparison time. [Review setup in the target sandbox](references/studio-setup.md) before use.', ''] : []),
     '## What is in it',
     '',
     '| File | What it is |',
@@ -406,6 +416,7 @@ export async function buildProcessKit(source: Blueprint, options: ProcessKitOpti
   const managed = options.process === undefined ? undefined : copyWithinJsonBudget(options.process, MAX_PROCESS_BYTES)
   if (options.process !== undefined && !managed) throw new Error('Cannot build this process kit: the process is larger than a kit holds.')
   if (managed && !(Number.isSafeInteger(managed.version) && managed.version > 0)) throw new Error('Cannot build this process kit: the version of the process is not a positive whole number.')
+  const studio = options.studioMatch === undefined ? undefined : studioSetup(options.studioMatch, managed, blueprint, builtAt)
   const reviewed = options.reviewed && structuredClone(options.reviewed)
   if (reviewed) {
     if (!managed || !reviewed.reviewer || !reviewed.tested || reviewed.process !== managed.id ||
@@ -438,8 +449,9 @@ export async function buildProcessKit(source: Blueprint, options: ProcessKitOpti
   const contents: ProcessKitFile[] = [
     ...(sample ? [{ path: 'sample.case.json', content: JSON.stringify({ caseDetails: sample }, null, 2) + '\n' }] : []),
     ...(reviewed ? [{ path: `skills/${reviewed.form.name}/SKILL.md`, content: renderSkill(reviewed.form, reviewed.version).markdown }] : []),
-    { path: 'README.md', content: readme(blueprint, skill.name, kitOptions) },
-    { path: 'kit.yaml', content: kitYaml(blueprint, skill.name, hash, kitOptions) },
+    ...(studio ? [{ path: 'references/studio-setup.md', content: setupGuide(studio) }] : []),
+    { path: 'README.md', content: readme(blueprint, skill.name, kitOptions, studio) },
+    { path: 'kit.yaml', content: kitYaml(blueprint, skill.name, hash, kitOptions, studio) },
     { path: 'evidence.json', content: await evidenceFile(blueprint) },
     { path: 'prompts/review-before-approval.md', content: text.review },
     { path: 'prompts/run-the-process.md', content: text.run },
