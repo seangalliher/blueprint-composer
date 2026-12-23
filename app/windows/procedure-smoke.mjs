@@ -184,6 +184,39 @@ try {
   await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
   console.log('Narrative selection, roles, classification, reorder, confirmation and local save passed')
 
+  await button('Done').click()
+  await library()
+  await button('Start with a procedure').click()
+  const action = 'Verify the price and quantity against the original purchase order'
+  const wrapped = '1. ' + action + '\ncontrols\n2. Confirm receipt.'
+  await field('Choose procedure').setInputFiles({
+    name: 'Joined lines.txt', mimeType: 'text/plain', buffer: Buffer.from(wrapped),
+  })
+  await expect(page.getByText('Check joined lines in step 1')).toBeVisible()
+  await button('Correct steps and roles').click()
+  await expect(original).toHaveValue(wrapped)
+  const boundary = page.getByRole('combobox', {name: /Where does the action end/})
+  const first = field('Action').first()
+  await expect(first).toHaveValue(action + ' controls')
+  await field('Responsible role').first().fill('Buyer')
+  await field('Responsible role').last().fill('Clerk')
+  await page.getByLabel(/I checked the order/).check()
+  await boundary.selectOption('0')
+  await expect(button('Save process')).toBeDisabled()
+  await expect(first).toHaveValue(action)
+  await boundary.selectOption('1')
+  await expect(first).toHaveValue(action + ' controls')
+  await boundary.selectOption('0')
+  await checkAccess(page, 'Joined lines review')
+  await page.getByLabel(/I checked the order/).check()
+  const saving = page.waitForResponse(r => r.url().endsWith('/api/guide/save'))
+  await button('Save process').click()
+  const saved = await saving
+  expect(saved.ok()).toBe(true)
+  expect(saved.request().postDataJSON().source).toContain('| ' + action + ' | Buyer | 1. ' + action + ' controls |')
+  await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
+  console.log('Line boundary correction, confirmation reset and complete evidence passed')
+
   // Stub Studio at the browser boundary. No account, remote tool or tenant here.
   await button('Done').click()
   await page.unrouteAll({behavior:'wait'})

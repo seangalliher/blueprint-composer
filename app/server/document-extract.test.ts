@@ -7,11 +7,12 @@ import { deflateSync } from 'node:zlib'
 import JSZip from 'jszip'
 import { SaxesParser } from 'saxes'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { blueprintJsonSchema, parseRequirementDocument, validateBlueprint } from '../src/domain/blueprint'
+import { blueprintJsonSchema, parseRequirementDocument, validateBlueprint, wrappedActions } from '../src/domain/blueprint'
 import { MAX_DOCUMENT_BINARY_BYTES, MAX_DOCUMENT_CHARACTERS, MAX_PDF_PAGES } from '../src/domain/generation-limits'
 import { seedScenario } from '../src/domain/recovery'
 import { getSeedBlueprints } from '../src/domain/seeds'
 import { readRequirementFiles } from '../src/components/SourcesDrawer'
+import { initialPassages, reconcileProcedure } from '../src/domain/procedure-review'
 import { extractLocalBlueprint } from '../src/ui/workbench'
 import { createApp } from './app'
 import { DocumentExtractError, extractDocumentText, ListCounters, MAX_DOCX_NAME_LENGTH, sanitizeExtractedText, styleNumberingResolver } from './document-extract'
@@ -1411,6 +1412,21 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect(text).toContain('with the supplier\n\nContact the support team.')
     const columnBlueprint = extractLocalBlueprint({ name: 'Columns', domain: 'Source to pay', documents: [requirementDocument('columns.pdf', text)] })
     expect(stepNodes(columnBlueprint).map(step => step.label)).toEqual(['Confirm the revised payment instructions with the supplier'])
+  })
+
+  it('lets a reviewer separate a same-font PDF heading without dropping the evidence', async () => {
+    const action = 'Verify the price and quantity against the original purchase order'
+    const buffer = buildSyntheticPdf(['1. ' + action + '\ncontrols\n2. Confirm receipt.'])
+    const { text } = await extractDocumentText('controls.pdf', buffer)
+    const rows = initialPassages(parseRequirementDocument('Review', text))
+    expect(rows.map(r => r.action)).toEqual([action + ' controls', 'Confirm receipt.'])
+    const choices = wrappedActions(rows[0].quote)
+    expect(choices).toEqual([action, action + ' controls'])
+    rows[0].action = choices[0]
+    const saved = reconcileProcedure('Review', text, rows.map(r => ({ ...r, role: 'Buyer' })))
+    const after = initialPassages(parseRequirementDocument('Review', saved))
+    expect(after.map(r => r.action)).toEqual([action, 'Confirm receipt.'])
+    expect(after[0].quote).toContain('1. ' + action + ' controls')
   })
 
   it('separates outdented and mixed-font section headings from unfinished PDF list items', async () => {

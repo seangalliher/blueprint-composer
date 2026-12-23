@@ -1,5 +1,26 @@
 import { useState } from 'react'
+import { wrappedActions } from '../domain/blueprint'
 import { candidatePassages, categories, type Passage } from '../domain/procedure-review'
+function ActionBoundary({ row, selectAction }: { row: Passage; selectAction: (action: string) => void }) {
+  const choices = wrappedActions(row.quote)
+  if (!choices.length) return null
+  const selected = choices.indexOf(row.action)
+  return (
+    <label>
+      Where does the action end?
+      <select value={selected} onChange={event => selectAction(choices[Number(event.target.value)])}>
+        {selected < 0 && <option value={-1} disabled>Custom wording</option>}
+        {choices.map((action, index) => (
+          <option key={index} value={index}>
+            {index === choices.length - 1 ? 'Keep all lines' : 'After line ' + (index + 1) + ' · ' + action.slice(-36)}
+          </option>
+        ))}
+      </select>
+      <small>The full excerpt stays with the step. Check that the action includes any conditions.</small>
+    </label>
+  )
+}
+
 export function ProcedureReview({
   source,
   rows,
@@ -112,7 +133,8 @@ export function ProcedureReview({
       {rows.map((r, i) => (
         <fieldset key={i}>
           <legend>Step {i + 1}</legend>
-          <blockquote>{r.quote}</blockquote>
+          <blockquote className="procedure-quote">{r.quote}</blockquote>
+          <ActionBoundary row={r} selectAction={action => update(i, { action })} />
           <label>
             Action
             <input maxLength={150} value={r.action} onChange={(e) => update(i, { action: e.target.value })} />

@@ -377,6 +377,15 @@ In **Blueprint library → Start with a procedure**, choose your own file.
 For numbered lists and tables you can use the original extraction or select
 **Correct steps and roles**. Prose opens in review automatically.
 
+When Composer joins lines in a short list item, a notice identifies the
+affected steps. A heading printed like body text can look like a continuation.
+Select **Correct steps and roles** and use **Where does the action end?**
+to choose the last line of the action. **Keep all lines** restores the
+joined wording. Check that conditions and exceptions are still included.
+The reviewed table keeps the full excerpt with normalized spacing. For
+longer passages, edit the action manually. Choosing the original extraction
+saves the automatically joined wording.
+
 If **Preview suggested steps** appears, compare each suggestion with its
 source. Choose **Use suggestions for review** to edit them. A clearly marked
 Procedure section can be read separately from a preceding table of roles.

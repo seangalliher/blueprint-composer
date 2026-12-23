@@ -188,6 +188,22 @@ function documentId(value: string): string {
 }
 
 const STEP_LINE = /^\s*(?:\d+[.)]|[-*+\u2022]|step\s+\d+[:.)-])\s+(?:\[[ xX]\]\s+)?(\S.*)$/i
+// Offer explicit cut points for the reviewer. Keep the entire evidence quote
+// intact, including its list marker, even when only a prefix is used as an action.
+export function wrappedActions(quote: string): string[] {
+  if (quote.length > 1200 || !quote.includes('\n') || quote.includes('|')) return []
+  const lines = quote.split(/\r?\n/)
+  const first = lines[0].match(STEP_LINE)?.[1]?.trim()
+  if (!first || lines.slice(1).some(line => !line.trim() || STEP_LINE.test(line))) return []
+  const actions = [first]
+  for (const line of lines.slice(1)) {
+    const action = actions[actions.length - 1] + ' ' + line.trim()
+    if (action.length > 150) return []
+    actions.push(action)
+  }
+  return actions.some(action => UNSAFE_NARRATIVE_PATTERN.test(action)) ? [] : actions
+}
+
 // A sentence ends with a full stop, a question or exclamation mark, an ellipsis or their CJK forms, followed by closing quotes or
 // brackets, plain or typographic. A colon or a semicolon ends a clause.
 const SENTENCE_END = /[.!?\u2026\u3002\uff01\uff1f:;][\s"'\u2019\u201d\u00bb\u203a)\]}\u300d\u300f\uff09\u3011]*$/

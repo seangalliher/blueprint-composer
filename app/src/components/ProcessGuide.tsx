@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, FileText, Upload, ShieldCheck, Workflow, UserRound, Sparkles, LoaderCircle } from 'lucide-react'
 import { InvoiceRehearsal } from './InvoiceRehearsal'
-import { parseRequirementDocument } from '../domain/blueprint'
+import { parseRequirementDocument, wrappedActions } from '../domain/blueprint'
 import {ProcedureReview} from './ProcedureReview'
 import {initialPassages,reconcileProcedure,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
@@ -71,7 +71,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
   const [rows,assign]=useState<Passage[]>([])
   const [editing,correct]=useState(false)
   const [confirmed,confirmReview]=useState(false)
-  const [doc, setDoc] = useState({ title: '', source: '', pilot: false, enabled: false, steps: [] as string[] })
+  const [doc, setDoc] = useState({ title: '', source: '', pilot: false, enabled: false, steps: [] as string[], joined: [] as number[] })
   const [strictPrice, setStrictPrice] = useState(false)
   const [signInKey, identify] = useState('')
   const [account, setAccount] = useState('')
@@ -103,7 +103,8 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
       correct(!pilot&&!steps.length)
       confirmReview(false)
       setStrictPrice(false)
-      setDoc({ source, pilot, title, steps, enabled: config.enabled })
+      const joined = extracted.flatMap((row, i) => wrappedActions(row.quote).length ? [i + 1] : [])
+      setDoc({ source, pilot, title, steps, joined, enabled: config.enabled })
       go(1)
     })
   }
@@ -165,6 +166,10 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
           <InvoiceRehearsal strict={strictPrice} select={setStrictPrice} busy={!!busy}/>
           {strictPrice && <p>Save a separate 1% process for supplied invoice data. The standard process and Finance sandbox check stay unchanged.</p>}</>
           : <p>Review the extracted steps. You can refine roles and decisions in Processes. Only the reviewed invoice example supports sandbox testing.</p>}
+        {!doc.pilot && !editing && doc.joined.length > 0 && <p className="guide-callout">
+          <strong>Check joined lines in {doc.joined.length === 1 ? 'step' : 'steps'} {doc.joined.join(', ')}</strong>
+          A heading can look like part of a sentence. Choose Correct steps and roles to check where each action ends.
+        </p>}
         {!doc.pilot&&!!doc.steps.length&&<button type="button" className="button button-secondary" onClick={()=>{correct(!editing);confirmReview(false);warn('')}}>{editing?'Use original extraction':'Correct steps and roles'}</button>}
         {editing?<><ProcedureReview source={doc.source} rows={rows} change={r=>{assign(r);confirmReview(false);warn('')}}/>
         <label><input type="checkbox" checked={confirmed} onChange={e=>confirmReview(e.target.checked)}/> I checked the order, roles and controls. Save my table and excerpts as the source for this local draft. The full document stays in my original file.</label></>:<>

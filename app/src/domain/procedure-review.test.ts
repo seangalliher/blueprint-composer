@@ -1,7 +1,17 @@
 import { planRows } from './choices'
 import { expect, it } from 'vitest'
 import { initialPassages, reconcileProcedure, type Passage } from './procedure-review'
-import { parseRequirementDocument } from './blueprint'
+import { parseRequirementDocument, wrappedActions } from './blueprint'
+it('offers only complete line boundaries within one short list item', () => {
+  expect(wrappedActions('Step 2: [x] Review\r\nthe amount\r\nbefore approval.')).toEqual([
+    'Review', 'Review the amount', 'Review the amount before approval.',
+  ])
+  for (const quote of ['1. Single', '1. First\n2. Second', '1. Subject\n\nNote', 'Prose\nonly',
+    '1. Item\n| table |', '1. ' + 'x'.repeat(150) + '\nnext', '- A\n' + 'x'.repeat(1200)]) {
+    expect(wrappedActions(quote)).toEqual([])
+  }
+})
+
 const title = 'Returns'
 const text = 'The clerk checks evidence. A manager must approve the return.'
 const rows: Passage[] = [

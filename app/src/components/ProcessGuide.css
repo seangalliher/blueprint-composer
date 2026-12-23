@@ -41,5 +41,8 @@
 .procedure-review label {display:grid;gap:4px;margin-block:10px;font-weight:600}
 .procedure-review textarea,.procedure-review input,.procedure-review select {width:100%;box-sizing:border-box;padding:9px;color:var(--pbc-text);background:var(--pbc-surface);border:1px solid var(--pbc-border);border-radius:6px;font:inherit;font-weight:400}
 .procedure-review fieldset{min-width:0;margin-block:12px;border:1px solid var(--pbc-border);border-radius:10px}
+.procedure-review label small { color: var(--pbc-text-muted); font-weight: 400; font-size: 13px; letter-spacing: normal; text-transform: none; }
+.procedure-review .procedure-quote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.procedure-review label:has(select) { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .procedure-review blockquote{margin:4px;padding-inline-start:10px;border-inline-start:3px solid var(--pbc-accent)}
 .procedure-review details button{display:block;text-align:left;white-space:normal;width:100%;height:auto;margin-block:5px}
