@@ -101,8 +101,8 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded }: { embedded?:boo
       <header className="canvas-heading">
         <div><span className="eyebrow">Process map</span><span className="canvas-count">{blueprint.nodes.length} steps <span aria-hidden="true">/</span> {new Set(blueprint.nodes.map(node => node.lane)).size} roles</span></div>
         <div className="segmented-control" role="group" aria-label="Process display">
-          <IconButton label="Stage overview" aria-pressed={overview} onClick={() => setDisplay('overview')}><Layers size={16} /><span className="display-label">Stages</span></IconButton>
-          <IconButton label="Diagram view" aria-pressed={display === 'graph'} onClick={() => setDisplay('graph')}><GitBranch size={16} /><span className="display-label">All steps</span></IconButton>
+          <IconButton label="Stage overview" aria-pressed={overview} onClick={() => setDisplay('overview')}><Layers size={16} /><span className="display-label">Stage overview</span></IconButton>
+          <IconButton label="Diagram view" aria-pressed={display === 'graph'} onClick={() => setDisplay('graph')}><GitBranch size={16} /><span className="display-label">Diagram view</span></IconButton>
           <IconButton label="Accessible step list" aria-pressed={display === 'list'} onClick={() => setDisplay('list')}><List size={17} /><span className="display-label">List</span></IconButton>
         </div>
       </header>

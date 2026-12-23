@@ -174,7 +174,7 @@ per-workflow credit consumption, and run observation. Connection routes are
 authoring routes are `POST /api/studio/mcp/validate`, `POST /api/studio/mcp/create`,
 and `POST /api/studio/mcp/verify/:jobId`; `POST /api/studio/mcp/reverify` records the
 revision that a verified draft is at after it moved in Copilot Studio, when it still
-matches the retained plan (`#119`); read-only observation routes are
+matches the retained plan (`#93`); read-only observation routes are
 `GET /api/studio/mcp/inventory`, `GET /api/studio/mcp/capacity`,
 `GET /api/studio/mcp/workflows/:workflowId/consumption` (requiring `startDate`
 and `endDate` `YYYY-MM-DD` query parameters), and
@@ -340,7 +340,7 @@ need a credential.
   For the same reason, lend a credential only to a host that the Composer alone uses,
   and start it with its own `--user-data-dir`, `--server-data-dir` and
   `--cli-data-dir`.
-- Session and turn client (`app/server/agent-host/session.ts`, `#21`):
+- Session and turn client (`app/server/agent-host/session.ts`, `#27`):
   `AgentHostConnection.runTurn` creates a dedicated empty temporary working
   directory, opens an AHP session (`createSession` / `createChat`), streams
   `chat/responsePart` and `chat/delta` chunks, denies every tool-call confirmation
@@ -348,7 +348,7 @@ need a credential.
   unresponsive hosts, and always disposes the session (`disposeSession`) and
   removes the temporary folder on exit. Run `npx --prefix app vitest run server/agent-host/session.test.ts`
   to exercise the fake-host session lifecycle tests.
-- Deny-by-default containment test (`app/server/agent-host/containment.ts`, `#22`):
+- Deny-by-default containment test (`app/server/agent-host/containment.ts`, `#28`):
   every helper-agent session sets `autoApprove: 'default'`, `sandboxEnabled: 'off'`,
   and `permissions: { allow: [], deny: [], ask: ['Read', 'Edit', 'Shell', 'WebFetch', 'Mcp', '*'] }`
   so every built-in tool pauses at `pending-confirmation` and is explicitly denied by
@@ -457,7 +457,7 @@ the Composer works out from the words of the host's error type, and never the ty
 and the length of its message, which is not kept. The text is also flattened to one line, a
 credential that was lent for the turn is removed after the control characters are, and it
 is cut to 300 characters. Nothing is stored, so copy the line when you report a failure
-(#112). A declined consent sends nothing and writes nothing. The checks, in the order
+(#86). A declined consent sends nothing and writes nothing. The checks, in the order
 that they run:
 
 | Check | What it means |
@@ -493,7 +493,7 @@ npm start --prefix app
 The compiled API keeps loopback-only (`127.0.0.1`) binding, Host/Origin checks,
 root `.env` loading, and external SQLite storage in `local-data/` (or an explicit
 absolute `PBC_DATA_DIR` outside `app/`). Authentication is tracked separately
-(#28), so do not expose the API beyond one machine.
+(#32), so do not expose the API beyond one machine.
 
 [app/vitest.config.ts](../app/vitest.config.ts) scopes `npm test` to server and client
 test files and excludes both `*.smoke.ts` and `*.smoke.test.ts`. Browser smoke
@@ -624,7 +624,7 @@ When you change the palette:
 * Keep words whole at the width of a phone. `index.css` lets a button, link, heading,
   paragraph or table cell break anywhere, so that a long name cannot push the page
   sideways, and that also breaks a short word when a row squeezes it: the label of the
-  Disconnect button was split into "Discon" and "nect" beside a long account (#121). Let
+  Disconnect button was split into "Discon" and "nect" beside a long account (#96). Let
   such a row wrap instead of shrinking its button. A `.boundary-note` is a row for an icon
   and a line of text, so add `boundary-note-stack` to one that holds a paragraph and a
   list, a label or a badge with facts: its parts then sit one above the other and are as

@@ -339,7 +339,7 @@ measured `native-node-test` evidence (`AD-0007`) kept separate from modeled
 projections. `manage_workflows` `test` stays isolated in opt-in
 `approvedTestExecutionGrants`.
 
-## Amendment: Confirmed publish of a reviewed draft (#82)
+## Amendment: Confirmed publish of a reviewed draft (#83)
 
 The first of the four approvals above, `publish-workflow`, is now built. The live
 service (`@microsoft/copilot-studio-mcp` 1.0.2, read in a Sandbox on 2026-12-17)
@@ -468,7 +468,7 @@ app's bridge session uses it. The probe and the CLIs keep `authoringGrants`. `se
 opt-in and unrouted. Nothing here runs a workflow. `publish` is a durable effect that
 waits for the session latch and is left out of the effects that close it.
 
-## Amendment: Bridge 1.0.4 and the sign-in policy (#79)
+## Amendment: Bridge 1.0.4 and the sign-in policy (#80)
 
 The pinned bridge moved from 1.0.2 to 1.0.4. This records what changed, how it was checked, and
 the decision on the one change that touches the promises above. It was read offline from the

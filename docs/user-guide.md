@@ -276,7 +276,7 @@ reviewed the skill or the prompts.
   which is the day the kit was built.
 * The figures are the model's own, so they agree with Decision Lab. The monthly figures
   are worked out from the credits and minutes of each path before they are rounded for
-  display (`#115`), so they are not the rounded figures multiplied by the cases per
+  display (`#88`), so they are not the rounded figures multiplied by the cases per
   month, and each file has a Precision section that says so. Money is held in millionths
   of a dollar: a net effect or a cost of no more than a cent a month is shown as not
   resolved, and a return is not stated when either is that small.
@@ -297,7 +297,7 @@ The same blueprint, process, assumptions and build time give the same bytes in e
 locale and time zone, from the same version of the Composer. The kit sets no license.
 Upload the skill to Copilot Cowork yourself after a person has read it. A sample case,
 a plugin package, a Cookbook recipe export and a stale-kit check are not built yet
-(`#110`, `#111`).
+(`#7`, `#8`).
 
 ### The business skill on its own
 
@@ -677,10 +677,10 @@ keeps both strictly separate from **modeled economics**:
   secrets, source links, and an explicit list of unrepresented constructs while
   writing nothing to Copilot Studio.
 - **Service approvals, evaluation case proposals, and run diagnostics
-  (`#47`, `#106`):** Publishing, enabling, running a workflow test (`<= 75s` bounded
+  (`#41`, `#83`):** Publishing, enabling, running a workflow test (`<= 75s` bounded
   wait on an already-published, enabled workflow), and running an evaluation
   suite each require a separate, single-use, exact-scope approval (AD-0014).
-  Publishing is built (`POST /api/studio/mcp/publish`, `#106`); the live service
+  Publishing is built (`POST /api/studio/mcp/publish`, `#83`); the live service
   publishes and turns a workflow on in one call, so it needs no separate enable.
   The test runner and the evaluation suite are not offered in the app yet.
   Rule-based evaluation cases (`POST /api/studio/mcp/eval-cases`) are proposed
@@ -726,8 +726,8 @@ keeps both strictly separate from **modeled economics**:
   one included, becomes a "Review source requirement" step instead of being read
   into the wrong columns. It does not interpret merged or nested Word cells, does
   not read prose or a table drawn in a PDF file, and never works out a role or a
-  decision from a sentence. Further limits are tracked in `#113`.
-- **Copilot agent host (prose)** (`#23`) uses a running local `code agent host`
+  decision from a sentence. Further limits are tracked in `#9`.
+- **Copilot agent host (prose)** (`#29`) uses a running local `code agent host`
   with deny-by-default tool permissions to interpret prose and tabular documents
   into draft blueprints. It displays a plain disclosure that staged document
   content is sent to GitHub Copilot endpoints under your signed-in account and
@@ -740,7 +740,7 @@ keeps both strictly separate from **modeled economics**:
   labeled branches, and other runs found a step with no word-for-word quote and a
   turn that ran out of time. Nothing is saved when that happens, the drawer says
   so, and trying again sends your documents to GitHub Copilot again and usually
-  passes (`#112`). The terminal where the Composer runs says which check failed.
+  passes (`#86`). The terminal where the Composer runs says which check failed.
 - **Copilot Studio browser** uses the optional browser generator workflow when
   `COPILOT_GENERATOR_URL` is configured.
 
@@ -883,7 +883,7 @@ What the run found, and what became of it:
   The local parser now keeps a wrapped item as one step, and PDF scores like the other
   formats.
 * A numbered step table gave the local parser nothing. It now reads the rows of a
-  Markdown or Word table, with the Role and System columns when the header has them (#107).
+  Markdown or Word table, with the Role and System columns when the header has them (#84).
 * The first hosted run scored 55% on systems and 81% on roles. The prompt now asks for
   the document's own role and system names. On the same nine files the systems went from
   31% to 100%, the roles from 78% to 93% and the score from 79% to 97%. The 16-file
@@ -891,7 +891,7 @@ What the run found, and what became of it:
 * The hosted generator is not fully reliable yet. Six of 41 first attempts failed: one
   timeout and five invalid outputs, all of which succeeded when run again. The Word and PDF
   figures above count those retries. A later run of the 16 Markdown files with the cause
-  written down for each failure (`#112`) had 14 successes and 2 failures, both a graph rule
+  written down for each failure (`#86`) had 14 successes and 2 failures, both a graph rule
   that the model broke: a step with no way forward, and a decision without distinct labeled
   branches. Stating the graph rules again in the prompt did not help: the same files then
   had 4 failures (two quotes that were not word for word, one step with no way forward and

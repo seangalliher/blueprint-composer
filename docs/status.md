@@ -39,8 +39,8 @@ it needs a tenant, a sign-in or a network connection.
   and modeled, and the kit writes a file and nothing else. It is built for a blueprint
   of at most 512 KiB of JSON. The draft skill can also be downloaded on its own as a
   `.skill` file. The skill record and its
-  review, the plugin export and a sample case are not built (`#110`,
-  `#111`).
+  review, the plugin export and a sample case are not built (`#7`,
+  `#8`).
 * The process catalog, including XLSX catalog upload and registered workflow links.
 * Decision Lab projections for operating models, role/rate economics, Copilot
   Credit / token / Dynamics 365 ERP MCP Server consumption and ROI, and model
@@ -106,7 +106,7 @@ steps, and it refuses to truncate silently.
   ([AD-0014](architecture/decisions/AD-0014-copilot-studio-mcp-transport.md)).
 * On 2026-12-20 the path from a sample document to a draft was run through the app (not a
   script) against the same Sandbox: the offline parser made a 12-step blueprint with no agent
-  step, a review agent was added after a step (`#120`), the blueprint and a process were
+  step, a review agent was added after a step (`#94`), the blueprint and a process were
   saved, and the Copilot Studio panel validated the draft (one inline agent, nine controls
   left unconfigured) and created it. It read back as service-verified and was not published.
 
@@ -120,11 +120,11 @@ It then revokes the credential and checks that the host let go.
 
 | Gap | Today | Planned |
 | --- | --- | --- |
-| Understanding a document written as prose | The built-in local parser reads numbered and bulleted lines, wrapped items and numbered step tables offline. It makes no agent step, and a Copilot Studio draft needs one to four, so the step inspector adds an advisory review agent after a step (`#120`). With explicit per-workspace consent, a helper agent on a persistent Copilot host (`#23`) interprets prose and tabular documents into draft blueprints with verified verbatim source quotes (rejecting unverified steps), alongside the optional Copilot Studio browser route. On the 16 sample documents it found 96% of the expected steps (`#105`), and 6 of 41 first attempts failed and succeeded on retry. A later run had 2 failures in 16, both a graph rule that the model broke, and a failed attempt now says so and saves nothing (`#112`). | A retry that tells the model the rule it broke and sends no document again (`#112`). |
-| Helper agents | Session/turn client (`#21`), live Windows-verified deny-by-default containment (`#22`), and verbatim-quote prose blueprint generation (`#23`) are implemented on the persistent Copilot host. | Session reattach after restart and SDK `empty`-mode fallback (`AD-0015`). |
-| Sign-in and several users | Local loopback single-user mode works without sign-in. Organizational OIDC Bearer JWT authentication (`AD-0016`, `#28`) is available via `PBC_OIDC_*` for governed review & approval routes with `RS256`/`ES256` JWKS verification and deny-by-default unauthenticated behavior. | Remote HTTPS JWKS key-rotation refresh and interactive browser OIDC sign-in flow. |
-| Running or publishing workflows | A reviewed draft that the Composer created can be published after the person confirms its exact revision in the app (AD-0014, `#106`). Publishing turns the workflow on and does not run it. The Composer does not run, turn off or delete a workflow, and model review does not authorize an ERP transaction. | Test runs and evaluation suites in the app, each with its own exact-scope confirmation (AD-0014). |
-| Creating an environment | The Copilot Studio panel can create a Sandbox or Developer environment through the Power Platform CLI (`pac`) that you installed and signed in: you review a plan that names the account and tenant, type the environment's name to confirm, and the request is sent once as the account and tenant in the plan (AD-0017, `#109`). It is tested against a fake `pac`, and has not been run against a real tenant, because that needs your own `pac auth create`. Finance and Operations environments are not offered. | A live check with a real `pac` sign-in, then the community Power Platform admin MCP for Finance and Operations environments. |
+| Understanding a document written as prose | The built-in local parser reads numbered and bulleted lines, wrapped items and numbered step tables offline. It makes no agent step, and a Copilot Studio draft needs one to four, so the step inspector adds an advisory review agent after a step (`#94`). With explicit per-workspace consent, a helper agent on a persistent Copilot host (`#29`) interprets prose and tabular documents into draft blueprints with verified verbatim source quotes (rejecting unverified steps), alongside the optional Copilot Studio browser route. On the 16 sample documents it found 96% of the expected steps (`#82`), and 6 of 41 first attempts failed and succeeded on retry. A later run had 2 failures in 16, both a graph rule that the model broke, and a failed attempt now says so and saves nothing (`#86`). | A retry that tells the model the rule it broke and sends no document again (`#86`). |
+| Helper agents | Session/turn client (`#27`), live Windows-verified deny-by-default containment (`#28`), and verbatim-quote prose blueprint generation (`#29`) are implemented on the persistent Copilot host. | Session reattach after restart and SDK `empty`-mode fallback (`AD-0015`). |
+| Sign-in and several users | Local loopback single-user mode works without sign-in. Organizational OIDC Bearer JWT authentication (`AD-0016`, `#32`) is available via `PBC_OIDC_*` for governed review & approval routes with `RS256`/`ES256` JWKS verification and deny-by-default unauthenticated behavior. | Remote HTTPS JWKS key-rotation refresh and interactive browser OIDC sign-in flow. |
+| Running or publishing workflows | A reviewed draft that the Composer created can be published after the person confirms its exact revision in the app (AD-0014, `#83`). Publishing turns the workflow on and does not run it. The Composer does not run, turn off or delete a workflow, and model review does not authorize an ERP transaction. | Test runs and evaluation suites in the app, each with its own exact-scope confirmation (AD-0014). |
+| Creating an environment | The Copilot Studio panel can create a Sandbox or Developer environment through the Power Platform CLI (`pac`) that you installed and signed in: you review a plan that names the account and tenant, type the environment's name to confirm, and the request is sent once as the account and tenant in the plan (AD-0017, `#6`). It is tested against a fake `pac`, and has not been run against a real tenant, because that needs your own `pac auth create`. Finance and Operations environments are not offered. | A live check with a real `pac` sign-in, then the community Power Platform admin MCP for Finance and Operations environments. |
 | Other platforms for the Copilot host | Verified on Windows. | macOS, Linux and GitHub's `copilotd`. |
 
 ## How it is checked
@@ -154,9 +154,9 @@ These are not checked:
   `npm run studio:validate-templates` again.
 * Accessibility with assistive technology. An axe-core 4.14.1 audit in Microsoft Edge
   on Windows, with keyboard, 320 px reflow and forced-colors emulation checks, found
-  seven kinds of defect on 2026-12-18 and they are fixed (#93 to #99). Nobody has
+  seven kinds of defect on 2026-12-18 and they are fixed (#70 to #76). Nobody has
   tested with a screen reader such as NVDA, Narrator or VoiceOver, so the audit stays
-  open (#27).
+  open (#3).
 * The Copilot host on macOS, Linux and `copilotd`.
 
 ## What to expect from 0.1

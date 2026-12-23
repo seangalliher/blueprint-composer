@@ -48,7 +48,7 @@ skills it uses, authors, created date and version), `prompt.md`, `README.md` and
    their assumptions and the date. They are labeled modeled and never presented as measured. A
    kit never states a saving as realized. They model the complete Copilot Studio workflow, not
    the use of the kit's prompts in Copilot Cowork. The model weights the credits and minutes of
-   each path before they are rounded for display (`#86`), so a monthly figure is never a
+   each path before they are rounded for display (`#88`), so a monthly figure is never a
    rounded one multiplied by the volume of a month. Money is held in millionths of a dollar, and
    a kit does not state a direction for a net effect or a cost of no more than a cent a month.
 3. **A kit says what it changes.** `kit.yaml` lists the systems the process reads, the ones it

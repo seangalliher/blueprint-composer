@@ -5,7 +5,10 @@ status: Proposed
 
 # AD-0031 · Blueprint Composer design studio
 
-Human decision owner is the project maintainer. The proposal is under review.
+- Human decision owner: Project maintainer
+- Delivery status: Proposed, interactive design studies only
+- Dependencies: AD-0007, AD-0028, AD-0029, AD-0030
+
 The interactive studies use synthetic data. They do not change the installed app.
 Track work in [roadmap #1](https://github.com/seangalliher/blueprint-composer/issues/1).
 
@@ -39,7 +42,7 @@ authority boundary, escalation route and quality target for each agent.
   observed data and verified outcomes separate under AD-0007. Mark missing data.
   Require explicit adoption of improvements into another company or shared design.
 
-## First decision test
+## First Implementation Slice
 
 Use a ten-unit invoice with eight received. Compare manual investigation,
 agent-assisted evidence collection and a receipt check before invoicing.
@@ -47,6 +50,8 @@ Ask whether the upstream check still pays when fewer shortages are prevented.
 Inspect which people and systems contribute to the supplier commitment.
 An AP manager retains approval. Include rejection, duplicates and incomplete
 evidence before treating a replay as execution coverage.
+
+## Validation
 
 Use total relevant cost divided by all invoices received alongside cost per
 correctly handled case, cycle time, quality and exceptions. Count shared costs
