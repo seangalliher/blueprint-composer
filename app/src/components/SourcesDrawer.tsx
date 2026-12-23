@@ -1,4 +1,5 @@
 /* oxlint-disable react/only-export-components -- this module also exports helpers that tests and sibling views use, so Fast Refresh reloads it instead of hot-updating */
+import { PdfLineEvidence } from './PdfLineEvidence'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { ArrowUpRight, Check, ChevronDown, CircleAlert, FilePlus2, FileText, LoaderCircle, Pause, Play, Plus, RefreshCw, Sparkles, Trash2, Upload } from 'lucide-react'
 import type { Blueprint, BootstrapData, EvidenceSource, GenerationJob, GenerationRequest } from '../domain/contracts'
@@ -252,6 +253,7 @@ export function SourcesDrawer({ mode = 'inspect', blueprint, onStage, request, r
           {(readOnly || !request.documents.some(source => source.id === selectedSource.id)) && <Badge tone="link">Reference only / not a generation input</Badge>}
           {context?.location && <p className="field-hint">{context.location}</p>}
           <pre tabIndex={0}>{selectedSource.text}</pre>
+          {context?.observation && <PdfLineEvidence observation={context.observation} />}
           {context?.nested?.map(cell => <details key={selectedSource.id + '-' + cell.column} className="source-context">
             <summary>Inspect nested evidence in column {cell.column + 1}</summary>
             {cell.parts.map((part,index) => <p key={index}>

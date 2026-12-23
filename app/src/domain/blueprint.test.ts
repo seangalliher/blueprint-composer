@@ -685,6 +685,19 @@ describe('deterministic requirement parser', () => {
     }
   })
 
+  it('distinguishes a quoted opener from an unfinished comment and warns before hidden steps are missed', () => {
+    const table = '\nStep | Action | Role\n1 | Review receipt | Clerk'
+    for (const literal of ['"<!--"', "'<!--'", '“<!--”', '‘<!--’']) {
+      const draft = parseRequirementDocument('Guide', 'The marker is ' + literal + '.' + table)
+      expect(draft.nodes.some(n=>n.label==='Review receipt')).toBe(true)
+      expect(draft.summary).not.toContain('left open')
+    }
+    const draft = parseRequirementDocument('Guide','1. Start.\nRetired <!--' + table)
+    expect(draft.nodes.some(n=>n.label==='Review receipt')).toBe(false)
+    expect(draft.summary).toContain('An HTML comment was left open')
+    expect(parseRequirementDocument('Guide','<!--'+table+'\n-->').summary).not.toContain('left open')
+  })
+
   it('preserves steps after horizontal rules, unfinished metadata and literal comment markers', () => {
     for (const before of ['---', '---\ntitle: Example', 'Use `<!--` to begin a comment.']) {
       const result = parseRequirementDocument('Visible', before + '\n1. Read the invoice.\n---')

@@ -1,3 +1,4 @@
+import { PdfLineEvidence } from './PdfLineEvidence'
 import { useState } from 'react'
 import { wrappedActions } from '../domain/blueprint'
 import { candidatePassages, categories, type Passage } from '../domain/procedure-review'
@@ -134,6 +135,7 @@ export function ProcedureReview({
         <fieldset key={i}>
           <legend>Step {i + 1}</legend>
           <blockquote className="procedure-quote">{r.quote}</blockquote>
+          {r.observation && <PdfLineEvidence observation={r.observation} />}
           <ActionBoundary row={r} selectAction={action => update(i, { action })} />
           <label>
             Action

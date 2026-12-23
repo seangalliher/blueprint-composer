@@ -3,6 +3,7 @@ import { crc32, inflate as zlibInflate, inflateRaw } from 'node:zlib'
 import JSZip from 'jszip'
 import { SaxesParser } from 'saxes'
 import { MAX_DOCUMENT_BINARY_BYTES, MAX_DOCUMENT_CHARACTERS, MAX_PDF_PAGES } from '../src/domain/generation-limits.js'
+import { pdfItem, pdfObservation, type PdfObservation } from '../src/domain/pdf-review.js'
 import { pdfStepTables } from './pdf-step-table.js'
 import { tableAnchor, type SourceRow, type SourceStructure } from '../src/domain/source-structure.js'
 import { oneLine, tableRowText, wordListMarker } from '../src/domain/table-text.js'
@@ -26,6 +27,7 @@ const WORD_MAIN_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wo
 const HYPERLINK_RELATIONSHIP_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink'
 
 export interface ExtractedDocumentSegment {
+  observations?: PdfObservation[]
   table?: SourceRow
   position: string
   text: string
@@ -108,7 +110,7 @@ function formatAnchoredDocument(segments: ExtractedDocumentSegment[], format: 'p
     unit,
     text,
     characters: text.length,
-    structure: { format, records: segments.map(({ position, text, table }) => table ? { position, table } : { position, text }) },
+    structure: { format, records: segments.map(({ position, text, table, observations }) => table ? { position, table } : { position, text, ...(observations?{observations}:{}) }) },
     segmentCount: segments.length,
     segments,
   }
@@ -1806,23 +1808,23 @@ function pitchModel(layouts: readonly (PdfLayout | undefined)[]): (index: number
   }
 }
 
-function startsPdfParagraph(before: PdfLayout, after: PdfLayout, pitch: number | undefined): boolean {
-  if (!sameDirection(before, after)) return true
+function startsPdfParagraph(before: PdfLayout, after: PdfLayout, pitch: number | undefined): PdfObservation['reason'] | undefined {
+  if (!sameDirection(before, after)) return 'direction'
   const size = Math.max(before.size, after.size)
-  if (Math.abs(after.baseline - before.baseline) > size * Math.max(PDF_PARAGRAPH_GAP, (pitch ?? 0) * PDF_PITCH_STRETCH)) return true
-  if (Math.abs(after.left - before.left) > size * PDF_COLUMN_JUMP) return true
-  if (Math.abs(after.size - before.size) > before.size * PDF_PARAGRAPH_SIZE_CHANGE) return true
-  return !sharesFont(before, after)
+  if (Math.abs(after.baseline - before.baseline) > size * Math.max(PDF_PARAGRAPH_GAP, (pitch ?? 0) * PDF_PITCH_STRETCH)) return 'gap'
+  if (Math.abs(after.left - before.left) > size * PDF_COLUMN_JUMP) return 'column'
+  if (Math.abs(after.size - before.size) > before.size * PDF_PARAGRAPH_SIZE_CHANGE) return 'size'
+  if (!sharesFont(before, after)) return 'font'
 }
 
 // An outdent back past a list marker separates a new section from the item.
 // Also recognize a section number in the body font followed by a different title font.
-function endsPdfListItem(item: string, next: string, before: PdfLayout, after: PdfLayout): boolean {
-  if (!/^\s*(?:\d+[.)]|[-•])\s+/u.test(item)) return false
+function endsPdfListItem(item: string, next: string, before: PdfLayout, after: PdfLayout): PdfObservation['reason'] | undefined {
+  if (!/^\s*(?:\d+[.)]|[-•])\s+/u.test(item)) return
   const size = Math.max(before.size, after.size)
-  if (before.left - after.left >= size * 1.5) return true
-  return before.font !== after.font && (after.fonts.get(after.font) ?? 0) >= 0.75 &&
-    /^\s*\d+(?:\.\d+)+\s+\p{Lu}/u.test(next)
+  if (before.left - after.left >= size * 1.5) return 'outdent'
+  if (before.font !== after.font && (after.fonts.get(after.font) ?? 0) >= 0.75 &&
+    /^\s*\d+(?:\.\d+)+\s+\p{Lu}/u.test(next)) return 'heading'
 }
 
 // Short lists may have fewer than three line pairs to measure pitch. Only
@@ -1845,8 +1847,32 @@ function shortListPitch(lines: readonly PdfLine[], layouts: readonly (PdfLayout 
     (current.baseline - previous.baseline) * (next.baseline - current.baseline) > 0) return gap
 }
 
-/** The text of a page: a line break between lines, and a blank line where the layout shows that a new paragraph starts. */
-function joinPdfLines(lines: readonly PdfLine[]): string {
+type PageObservations = Map<string, PdfObservation | undefined>
+
+// A page may also contain converted tables and fenced samples. Resolve only
+// unique pairs after page cleanup so neither can shift an observed line.
+function pageObservations(text:string, candidates: PageObservations) {
+  const lines=text.split('\n')
+  const result:PdfObservation[]=[]
+  const found=new Set<string>()
+  for (let i=0;i+1<lines.length;i++) {
+    if (!pdfItem.test(lines[i])) continue
+    const next=lines[i+1] || lines[i+2]
+    if (!next) continue
+    const pair=lines[i].trim()+'\n'+next.trim()
+    const observation=candidates.get(pair)
+    if (!observation) continue
+    if (found.has(pair)) {candidates.set(pair,undefined);continue}
+    found.add(pair)
+    if ((observation.reason==='continuous')!==Boolean(lines[i+1])) continue
+    observation.line=i+1
+    result.push(observation)
+  }
+  const unique=new Set(candidates.values())
+  return result.filter(item=>unique.has(item))
+}
+
+function joinPdfLines(lines: readonly PdfLine[], candidates:PageObservations): string {
   const layouts = lines.map(line => (line.spans.length > 0 ? layoutOf(line.spans) : undefined))
   const pitchAt = pitchModel(layouts)
   let text = ''
@@ -1857,6 +1883,16 @@ function joinPdfLines(lines: readonly PdfLine[]): string {
       const boundary = before && after && (startsPdfParagraph(before, after, pitchAt(index) ?? shortListPitch(lines, layouts, index))
         || endsPdfListItem(lines[index - 1].text, line.text, before, after))
       text += boundary ? '\n\n' : '\n'
+      const first=lines[index-1].text.trim()
+      const next=line.text.trim()
+      if (before && after && pdfItem.test(first) && next && !pdfItem.test(next) && !first.includes('\n') && !next.includes('\n')) {
+        const pair=first+'\n'+next
+        const ratio=(distance:number)=>Math.round(100*distance/before.size)/100
+        const reason=boundary ?? 'continuous'
+        const item=pdfObservation.safeParse({line:1,reason,indent:ratio(after.left-before.left),
+          gap:ratio(Math.abs(after.baseline-before.baseline)),size:ratio(after.size),sameFont:before.font===after.font})
+        candidates.set(pair,candidates.has(pair)?undefined:item.data)
+      }
     }
     text += line.text
   })
@@ -1919,6 +1955,7 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
     const segments: ExtractedDocumentSegment[] = []
     let approxChars = 0
 
+    let observationsLeft = 200
     let priorExample: ExampleCarry
     let priorGrid: ReturnType<typeof pdfStepTables>['carry']
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
@@ -2024,6 +2061,7 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
         const header = visible[0]?.text.trim().toLowerCase() === pageLabel ? visible.shift() : undefined
         const footer = visible.at(-1)?.text.trim().toLowerCase() === pageLabel ? visible.pop() : undefined
         let nextExample: ExampleCarry
+        const candidates:PageObservations = new Map()
         const layout = pdfStepTables(lines, part => {
           const body = part.filter(line => line !== header && line !== footer && line.text.trim())
           if (body.length) {
@@ -2032,7 +2070,7 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
               line.spans.length > 0 && line.spans.every(span => monoFonts.has(span.font)), incoming)
             if (body.at(-1) === visible.at(-1)) nextExample = outgoing
           }
-          return joinPdfLines(part)
+          return joinPdfLines(part,candidates)
         }, priorGrid)
         priorExample = nextExample
         priorGrid = layout.carry
@@ -2046,7 +2084,9 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
             413,
           )
         }
-        segments.push({ position, text: cleaned })
+        const observations=pageObservations(cleaned,candidates).slice(0,observationsLeft)
+        observationsLeft-=observations.length
+        segments.push({ position, text: cleaned, ...(observations.length?{observations}:{}) })
       } finally {
         page.cleanup()
       }

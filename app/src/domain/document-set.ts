@@ -1,4 +1,5 @@
-import { combineRequirementDocuments, documentReview, lineStarts, parseRequirementDocument, recordNotice, requireValidBlueprint } from './blueprint.js'
+import { commentNotice, combineRequirementDocuments, documentReview, lineStarts, parseRequirementDocument, recordNotice, requireValidBlueprint } from './blueprint.js'
+import { pdfReviewIndex } from './pdf-review.js'
 import { sourceRows } from './source-structure.js'
 import type { Blueprint, EvidenceSource, ProcessNode } from './contracts'
 import { MAX_DOCUMENTS, MAX_DOCUMENT_CHARACTERS } from './generation-limits.js'
@@ -78,7 +79,8 @@ export function parseDocumentSet(title: string, documents: readonly EvidenceSour
     summary:
       'Parsed ' +
       documents.length +
-      ' documents independently. Check the order, controls and manual review steps before use.' + recordNotice(inventories.length),
+      ' documents independently. Check the order, controls and manual review steps before use.' + recordNotice(inventories.length)
+        + (parsed.some(b => b.summary.endsWith(commentNotice)) ? ' ' + commentNotice : ''),
   }
   requireValidBlueprint(result)
   return result
@@ -115,6 +117,7 @@ function contextFor(file: EvidenceSource, excerpt: EvidenceSource, start:number)
   const nearby = (from: number, to: number) => lines.slice(from, to).flatMap((text, i) =>
     text.trim() && !anchor.test(text) ? [{ line: from + i + 1, text }] : [])
   return {
+    observation: pdfReviewIndex(file.structure).get(start+1),
     nested: file.structure ? sourceRows(file.text,file.structure)?.get(start)?.nested : undefined,
     title: file.title, start: start + 1, end, location,
     before: nearby(Math.max(0, start - 3), start),

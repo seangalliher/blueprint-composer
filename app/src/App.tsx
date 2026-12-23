@@ -25,6 +25,7 @@ import { groupProcessWorkflows, preflightAllowsCreation, recheckStudioOperation,
 import { Badge, EmptyState, IconButton, Modal } from './ui/Controls'
 import { contextForView, independentView, navigationSearch, parseNavigation, resolveRevision, sameRevision, type NavigationContext, type RevisionReference, type WorkspaceView } from './ui/navigation'
 import { parseRecentWork, recentWorkKey, recordRecentWork, serializeRecentWork, toggleWorkPin, type RecentWork } from './ui/home'
+import { commentNotice } from './domain/blueprint'
 import { ApiResponseError, dateTime, downloadBytes, downloadText, errorMessage, evidenceCoverage, extractLocalBlueprint, filenameStem, requestJson, safeHttpUrl, updateBlueprintPersistence, updateProcessNode } from './ui/workbench'
 import { retryableLazy } from './ui/retryable-lazy'
 import '@xyflow/react/dist/style.css'
@@ -816,7 +817,7 @@ function App({ renderDecisionLab }: AppProps = {}) {
       if (catalogNeedsDetails) throw new Error('Process details required.')
       const extracted = extractLocalBlueprint(catalogMetadata.length ? { ...generationRequest, documents: catalogProcessDocuments(generationRequest) } : generationRequest)
       adoptBlueprint(catalogMetadata.length ? { ...extracted, sources: [...extracted.sources, ...catalogMetadata] } : extracted, 'dirty')
-      setNotice('Steps extracted using the deterministic local-parser. No AI was called. This draft has not been saved.')
+      setNotice(extracted.summary.endsWith(commentNotice) ? commentNotice : 'Steps extracted using the deterministic local-parser. No AI was called. This draft has not been saved.')
       setGenerationError(null)
     } catch (error) { setGenerationError(errorMessage(error)) }
   }

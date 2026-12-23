@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { pdfObservation, validObservations } from './pdf-review.js'
 import { tableRowText } from './table-text.js'
 
 const coordinate = z.number().int().positive().max(99999999)
@@ -40,7 +41,11 @@ export const structureSchema = z.strictObject({
   records: z
     .array(
       z.union([
-        z.strictObject({ position, text: z.string().min(1).max(50000) }),
+        z.strictObject({
+          position,
+          text: z.string().min(1).max(50000),
+          observations: z.array(pdfObservation).min(1).max(200).optional(),
+        }),
         z.strictObject({ position, table: rowSchema }),
       ]),
     )
@@ -77,6 +82,12 @@ export function sourceRows(text: string, structure: SourceStructure) {
   let line = 0
   for (const record of structure.records) {
     if (record.position.startsWith('Page ') !== (structure.format === 'pdf')) return
+    if (
+      'text' in record &&
+      record.observations &&
+      (structure.format !== 'pdf' || !validObservations(record.text, record.observations))
+    )
+      return
     const table = 'table' in record ? record.table : undefined
     if (table) {
       if (

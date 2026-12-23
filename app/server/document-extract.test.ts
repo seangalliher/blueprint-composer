@@ -1667,8 +1667,11 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
       'BT /F1 ' + size + ' Tf ' + (72 + indent) + ' ' + (720 - pitch) + ' Td (' + condition + ') Tj ET',
     ]
     if (!indent) lines.push('BT /F1 12 Tf 72 672 Td (2. Save the decision.) Tj ET')
-    const { text } = await extractDocumentText('short.pdf', buildPdfWithContent(lines.join('\n')))
-    const map = parseRequirementDocument('Short', text)
+    const { text, structure } = await extractDocumentText('short.pdf', buildPdfWithContent(lines.join('\n')))
+    const map = parseRequirementDocument('Short', text, structure)
+    expect(initialPassages(map)[0].observation).toMatchObject({
+      reason:'continuous',nextLine:condition,gap:pitch/size,indent:Math.round(100*indent/size)/100,
+    })
     expect(stepNodes(map)[0].label).toBe(first.slice(3) + ' ' + condition)
     expect(map.sources.some(s => s.text === first + '\n' + condition)).toBe(true)
   })
@@ -1688,11 +1691,49 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     expect(text).toContain('batch\n\n' + next)
   })
 
+  it('uses a measured hanging indent when unrelated long paragraphs skew PDF wrap width', async () => {
+    const intro = 'General instructions for reviewing incoming supplier documents and preparing the accounting packet for review.'
+    const first = '1. Release payment for the supplier invoice in the approved batch'
+    const condition = 'only after the controller approves.'
+    const stream = [
+      'BT /F1 9 Tf 30 790 Td ('+intro+') Tj ET',
+      'BT /F1 12 Tf 72 720 Td ('+first+') Tj ET',
+      'BT /F1 12 Tf 86 696 Td ('+condition+') Tj ET',
+    ].join('\n')
+    const doc = await extractDocumentText('indented.pdf',buildPdfWithContent(stream))
+    expect(stepNodes(parseRequirementDocument('Review',doc.text))[0].label).toBe(first.slice(3))
+    const draft = parseRequirementDocument('Review',doc.text,doc.structure)
+    expect(stepNodes(draft)[0].label).toBe(first.slice(3)+' '+condition)
+    const quote = draft.sources.find(s=>s.id===stepNodes(draft)[0].evidenceIds[0])
+    expect(quote?.text).toBe(first+'\n'+condition)
+  })
+
+  it('keeps PDF observations page-local and ignores repeated pairs within a page', async () => {
+    const pair='1. Confirm the purchase price with the buyer before approval\nonly after review.'
+    const file = await extractDocumentText('repeat.pdf',buildSyntheticPdf([pair+'\n'+pair,pair]))
+    const blueprint=parseRequirementDocument('Review',file.text.replaceAll('\n','\r\n'),file.structure)
+    const rows=initialPassages(blueprint)
+    expect(rows.map(r=>r.observation?.reason)).toEqual([undefined,undefined,'continuous'])
+    expect(passageContext(blueprint.sources,blueprint.sources.find(s=>s.id===stepNodes(blueprint)[2].evidenceIds[0])!)?.observation).toEqual(rows[2].observation)
+  })
+
   it('lets a reviewer separate a same-font PDF heading without dropping the evidence', async () => {
     const action = 'Verify the price and quantity against the original purchase order'
     const buffer = buildSyntheticPdf(['1. ' + action + '\ncontrols\n2. Confirm receipt.'])
-    const { text } = await extractDocumentText('controls.pdf', buffer)
-    const rows = initialPassages(parseRequirementDocument('Review', text))
+    const { text, structure } = await extractDocumentText('controls.pdf', buffer)
+    const blueprint = parseRequirementDocument('Review', text, structure)
+    const rows = initialPassages(blueprint)
+    expect(rows[0].observation).toMatchObject({line:1,sameFont:true,reason:'continuous',size:1})
+    expect(rows[1].observation).toBeUndefined()
+    const excerpt = blueprint.sources.find(s=>s.id==='requirement-line-2')!
+    expect(passageContext(blueprint.sources,excerpt)?.observation).toEqual(rows[0].observation)
+    const record=structuredClone(structure.records[0])
+    if(!('observations' in record) || !record.observations) throw Error('Missing PDF geometry')
+    record.observations[0].line=2
+    expect(()=>parseRequirementDocument('Review',text,{format:'pdf',records:[record]})).toThrow('Source structure')
+    record.observations[0].line=1
+    record.observations[0].reason='gap'
+    expect(()=>parseRequirementDocument('Review',text,{format:'pdf',records:[record]})).toThrow('Source structure')
     expect(rows.map(r => r.action)).toEqual([action + ' controls', 'Confirm receipt.'])
     const choices = wrappedActions(rows[0].quote)
     expect(choices).toEqual([action, action + ' controls'])
@@ -1712,7 +1753,9 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
       'BT /F1 12 Tf 72 664 Td (3. Verify supplier records in the system for) Tj ET',
       'BT /F1 12 Tf 71 650 Td (the requested date.) Tj ET',
     ].join('\n')
-    const { text } = await extractDocumentText('sections.pdf', buildPdfWithContent(stream))
+    const { text, structure } = await extractDocumentText('sections.pdf', buildPdfWithContent(stream))
+    const passages = initialPassages(parseRequirementDocument('Review',text,structure))
+    expect(passages.map(row=>row.observation?.reason)).toEqual(['outdent','heading','continuous'])
     expect(text).toContain('receipt\n\nReceipt exceptions')
     expect(text).toContain('owner\n\n3.1 Approval matrix')
     expect(text).toContain('system for\nthe requested date.')

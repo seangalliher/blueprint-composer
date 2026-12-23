@@ -1,11 +1,14 @@
+import { pdfReviewIndex, type PdfObservation } from './pdf-review'
 import { parseRequirementDocument } from './blueprint'
 import type { Blueprint } from './contracts'
 export const categories = ['Task', 'Rule', 'Approval'] as const
-export type Passage = { action: string; role: string; kind: (typeof categories)[number]; quote: string }
+export type Passage = { observation?:PdfObservation & {nextLine:string}; action: string; role: string; kind: (typeof categories)[number]; quote: string }
 export function initialPassages(b: Blueprint): Passage[] {
+  const observations=pdfReviewIndex(b.sources.find(source=>source.id==='requirement-document')?.structure)
   return b.nodes
     .filter((n) => n.id.startsWith('step-'))
     .map((n) => ({
+      observation: observations.get(Number(n.evidenceIds[0]?.match(/^requirement-line-(\d+)$/)?.[1])),
       action: n.label,
       role: n.lane === 'Unassigned' ? '' : n.lane,
       kind: 'Task',

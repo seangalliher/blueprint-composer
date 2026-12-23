@@ -204,8 +204,11 @@ totaling at most 50,000 characters (including catalog metadata):
   citing the same row. Composer reads a procedure table inside an otherwise
   empty, unmerged one-cell layout table using the inner columns. If the
   outer cell also contains instructions, nested text stays in a fenced
-  passage for review. Check mixed cells against the original before using
-  the draft. A nested role column still requires manual assignment.
+  passage for review. In a multi-column table, a single leading role or
+  instruction can be kept separately from nested examples. Open the cited
+  row in **Sources** and expand **Inspect nested evidence** to check the
+  outer value and the table, row and cell of each example. Assign ambiguous
+  roles yourself. Reimport old files to collect these details.
 
   PDF text has no paragraph markers. Composer uses spacing, size, font,
   direction and columns to identify paragraph breaks. In a short list
@@ -222,6 +225,19 @@ totaling at most 50,000 characters (including catalog metadata):
   phrase in bold inside a sentence leaves the font of the rest of it in common. These
   blank lines add a character each to the extracted text and so to the 50,000
   character limit.
+
+  On newly imported PDFs, expand **Check the next PDF line** or **Why the
+  PDF paragraph ended** in the review or in **Sources**. Composer displays
+  the next line and compares its indentation, spacing, font and size to the
+  first line. For a long unfinished item, a hanging indent can preserve a
+  lowercase continuation even when the document contains wider paragraphs.
+  If a heading looks identical to body text, use **Where does the action
+  end?** to correct the step and keep its full excerpt. Repeated pairs and
+  unsupported layouts may have no measurement.
+
+  In Markdown, quote a literal `<!--` marker and close real comments with
+  `-->`. An unfinished comment can hide the rest of that file. Escape pipes
+  inside table cells as `\|` so the following columns stay aligned.
 * Extraction runs completely offline with no network access, no macros or
   external Word templates, no PDF JavaScript or XFA forms, a 100-page PDF limit,
   and ZIP decompression-ratio checks to block zip bombs. Agents receive only the

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { bpcMetadataSchema } from './bpc-taxonomy'
 import type { Blueprint, EvidenceSource, ProcessEdge, ProcessNode } from './contracts'
 import { copyWithinJsonBudget, MAX_JSON_BYTES, UNSAFE_NARRATIVE_PATTERN } from './generation-limits'
+import { pdfReviewIndex, type PdfObservation } from './pdf-review.js'
 import { structureSchema, matchesStructure, sourceRows, type SourceRow, type SourceStructure } from './source-structure.js'
 import { splitTableRow, wordListParts } from './table-text'
 
@@ -298,7 +299,10 @@ function commentOpenAfter(line: string, from: number): boolean {
     const open = line.indexOf('<!--', position)
     if (open === -1) return false
     // An explicitly quoted literal in Markdown prose cannot start a retired procedure.
-    if (open > from && line[open - 1] === '`' && line[open + 4] === '`') {
+    const left = line[open - 1]
+    const right = line[open + 4]
+    if (open > from && ((["'",'"','`'].includes(left) && right === left) ||
+        (left === '“' && right === '”') || (left === '‘' && right === '’'))) {
       position = open + 5
       continue
     }
@@ -330,6 +334,7 @@ interface LineMarks {
   readonly fenced: readonly boolean[]
   /** The lines in a comment or a block of HTML. */
   readonly raw: readonly boolean[]
+  readonly unclosedComment: boolean
 }
 
 // Only recognize a closed initial mapping. A horizontal rule before a list
@@ -396,8 +401,10 @@ function markLines(lines: readonly string[]): LineMarks {
       raw.push(found.inside)
     }
   }
-  return { fenced, raw }
+  return { fenced, raw, unclosedComment: state.comment }
 }
+
+export const commentNotice = 'An HTML comment was left open. Later steps in that document may be hidden. Check the original and close the comment or quote the marker before importing again.'
 
 /** The text without inline emphasis marks, so that "**Note:**" is a label and "verified.**" ends a sentence. */
 // In a version such as v1.* the star is data. Preserve it when checking sentence
@@ -413,11 +420,15 @@ const withoutEmphasis = (text: string): string => text
  * the sentence, or starts in lowercase. A short line that starts with a capital letter and has no full stop is a heading, such as
  * "Dynamics 365 Finance" or "2.1 Scope".
  */
-function continuesOnNextLine(current: string, next: string | undefined, width: number, contentColumn: number): boolean {
+function continuesOnNextLine(current: string, next: string | undefined, width: number, contentColumn: number, layout?: PdfObservation): boolean {
   if (next === undefined || !next.trim()) return false
   const aligned = contentColumn >= 2 && contentColumn <= 4 && next.startsWith(' '.repeat(contentColumn))
     && next.length > contentColumn && !/\s/.test(next[contentColumn]) && LOWERCASE_START.test(next.slice(contentColumn))
-  const minimum = aligned ? WRAPPED_LINE_LENGTH : Math.max(WRAPPED_LINE_LENGTH, WRAP_FILL * width)
+  // PDF extraction trims leading spaces. Use a measured hanging indent in
+  // place of the missing spaces, while retaining every other wrap guard.
+  const hanging = layout?.reason === 'continuous' && layout.sameFont && layout.size === 1 &&
+    layout.gap > 0 && layout.gap <= 2.1 && layout.indent >= 0.75 && layout.indent <= 2.5 && LOWERCASE_START.test(next.trim())
+  const minimum = aligned || hanging ? WRAPPED_LINE_LENGTH : Math.max(WRAPPED_LINE_LENGTH, WRAP_FILL * width)
   if (current.trim().length < minimum || SENTENCE_END.test(withoutEmphasis(current))) return false
   const text = withoutEmphasis(next).trim()
   // STEP_LINE cannot cross a Unicode line separator, so trailing ones are dropped as whitespace before the match.
@@ -661,6 +672,7 @@ export function documentReview(inventories: string[]): ProcessNode {
 export function parseRequirementDocument(name: string, text: string, structure?: SourceStructure): Blueprint {
   const structured = structure && sourceRows(text,structureSchema.parse(structure))
   if (structure && !structured) throw Error('Source structure does not match its text.')
+  const pdfLines = pdfReviewIndex(structure)
   if (typeof name !== 'string' || typeof text !== 'string') throw new TypeError('Requirement name and text must be strings.')
   if (!text.trim()) throw new Error('Requirement document is empty; no process can be extracted.')
   if (text.length > 200000) throw new Error('Requirement document exceeds the local parser limit of 200,000 characters.')
@@ -753,7 +765,7 @@ export function parseRequirementDocument(name: string, text: string, structure?:
     let last = index
     const contentColumn = step[0].length - step[1].length
     let stepText = step[1].trimEnd()
-    while (!marks.fenced[last+1] && !marks.raw[last+1] && continuesOnNextLine(lines[last], lines[last + 1], width, contentColumn)) {
+    while (!marks.fenced[last+1] && !marks.raw[last+1] && continuesOnNextLine(lines[last], lines[last + 1], width, contentColumn, pdfLines.get(last + 1))) {
       last += 1
       stepText = `${stepText} ${lines[last].trim()}`
     }
@@ -779,7 +791,7 @@ export function parseRequirementDocument(name: string, text: string, structure?:
   const blueprint: Blueprint = {
     id: documentId(`${title}\n${text}`), name: title, domain: 'User requirements', version: 1,
     reviewStatus: 'draft', generator: 'local-parser', sources, nodes, edges, createdAt: new Date().toISOString(),
-    summary: (stepCount > 0 ? `Deterministic local parser extracted ${stepCount} explicit steps in document order. No AI model was called.` : 'Deterministic local parser found no explicit steps. Manual process review is required; no AI model was called.') + recordNotice(inventories.length),
+    summary: (stepCount > 0 ? `Deterministic local parser extracted ${stepCount} explicit steps in document order. No AI model was called.` : 'Deterministic local parser found no explicit steps. Manual process review is required; no AI model was called.') + recordNotice(inventories.length) + (marks.unclosedComment ? ' ' + commentNotice : ''),
     assumptions: [
       'This is deterministic local list extraction, not AI-generated process analysis. Creation time records local parsing time, not the document date.',
       'Bullet and numbered lines, and numbered table rows, outside code fences are treated as a single draft sequence in document order. A line that wraps onto the next line stays with its item. Nesting, numbering gaps, parallelism, and conditional prose need human interpretation.',
