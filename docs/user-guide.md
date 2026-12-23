@@ -930,15 +930,22 @@ does not infer actions from prose or approval logic from a sentence.
 
 | Shape | Files | Recall | Precision | Roles | Decisions and approvals | Systems | Source links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Numbered SOP | 10 | 100% | 88% | 0% | 0% | 100% | 100% |
+| Numbered SOP | 10 | 100% | 100% | 0% | 0% | 100% | 100% |
 | Checklist | 7 | 100% | 100% | 0% | 0% | 100% | 100% |
 | Step paragraphs | 4 | 100% | 100% | 0% | 0% | 100% | 100% |
 | Runbook with a payload | 4 | 100% | 100% | 0% | 0% | 100% | 100% |
 | Step table | 5 | 100% | 100% | 100% | 0% | 100% | 100% |
 | Narrative prose | 6 | 0% | 0% | 0% | 0% | 0% | 0% |
 
-The numbered SOP loses precision because one sample lists its records as bullets, which a
-line-based parser reads as steps. That is the behavior to expect from a real document.
+Look under **Human process review** for record lists. The local parser keeps
+the original text there when it recognizes at least two short document names
+such as “the signed order” and “a receipt” under Records, Records to retain,
+Required records or Supporting records. It checks for an English article
+and a limited set of document names and modifiers. Mixed lists, checkboxes
+and numbered entries stay in the draft as candidate steps. Check both the
+draft and the attached lists for misclassified actions.
+
+
 The Markdown, Word and PDF runbook samples include explicit fence markers.
 The parser skips the fenced content. Monospace type alone does not mark
 a payload as an example.

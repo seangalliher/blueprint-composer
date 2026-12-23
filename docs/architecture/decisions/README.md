@@ -96,7 +96,8 @@ neither authorizes tenant access or an unattended run.
 | [AD-0029](AD-0029-blueprint-collections.md) | Unified Blueprint Composer collections | P1 | Portable designs |
 | [AD-0031](AD-0031-design-studio.md) | Design studio and process economics | P1 | Proposed shared model |
 | [AD-0032](AD-0032-host-correction.md) | One bounded host correction | P2 | Proposed |
-| [AD-0033](AD-0033-process-grouping.md) | Process grouping | P2 | Offline contract |
+| [AD-0033](AD-0033-process-grouping.md) | Process grouping | P2 | Read-only preview |
+| [AD-0034](AD-0034-record-lists.md) | Record lists in procedures | P2 | Proposed |
 | [AD-0030](AD-0030-visual-authoring.md) | Visual blueprint authoring | P1 | Role swimlanes |
 | [AD-0027](AD-0027-execution-plans.md) | Step recommendations and sharing | P1 | Review-only packs |
 | [AD-0026](AD-0026-catalog-drafts.md) | Recommendations | P1 | Review-only drafts |
@@ -190,7 +191,8 @@ future live phases.
 | AD-0029 | In progress | Invoice collection and app preview |
 | AD-0031 | Proposed | Editing workspace implemented in #13. Remaining proposals tracked in [#1](https://github.com/seangalliher/blueprint-composer/issues/1) |
 | AD-0032 | Proposed | 16 samples evaluated under #11. No live correction triggered. |
-| AD-0033 | Proposed | Read-only discovery and offline preview under #10. |
+| AD-0033 | Proposed | Read-only discovery and workflow coverage preview under #10. |
+| AD-0034 | Proposed | Preserve explicit record lists as evidence under #9. |
 | AD-0030 | In progress | Diagram edits and participation layers |
 | AD-0027 | In progress | Execution plans and personal copies |
 | AD-0026 | In progress | Catalog workflows |

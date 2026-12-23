@@ -1,4 +1,4 @@
-import { combineRequirementDocuments, parseRequirementDocument, requireValidBlueprint } from './blueprint.js'
+import { combineRequirementDocuments, documentReview, parseRequirementDocument, recordNotice, requireValidBlueprint } from './blueprint.js'
 import type { Blueprint, EvidenceSource, ProcessNode } from './contracts'
 import { MAX_DOCUMENTS, MAX_DOCUMENT_CHARACTERS } from './generation-limits.js'
 export const documentIndex = 'local-document-index'
@@ -34,8 +34,22 @@ export function parseDocumentSet(title: string, documents: readonly EvidenceSour
     ...documents,
   ]
   const tasks: ProcessNode[] = []
+  const inventories: string[] = []
   for (const [i, b] of parsed.entries()) {
     const doc = documents[i]
+    const byId = new Map(b.sources.map(s => [s.id, s]))
+    const cite = (key: string) => {
+      const line = byId.get(key)!
+      const id = 'doc-' + (i + 1) + '-line-' + line.id.slice('requirement-line-'.length)
+      const ref = line.title.split(' from ')[0]
+      // Consecutive actions in one Word cell share the same evidence row.
+      if (sources.at(-1)?.id !== id) sources.push({
+        ...line,
+        id,
+        title: (ref + ' from document ' + (i + 1) + ' · ' + doc.title).slice(0, 500),
+      })
+      return id
+    }
     for (const n of b.nodes) {
       if (n.id === 'unstructured-review') {
         tasks.push({
@@ -45,22 +59,15 @@ export function parseDocumentSet(title: string, documents: readonly EvidenceSour
           evidenceIds: [doc.id, 'local-parser-policy'],
         })
       } else if (n.id.startsWith('step-')) {
-        const line = b.sources.find((s) => s.id === n.evidenceIds[0])!
-        const id = 'doc-' + (i + 1) + '-line-' + line.id.slice('requirement-line-'.length)
-        const ref = line.title.split(' from ')[0]
-        // Consecutive actions in one Word cell share the same evidence row.
-        if (sources.at(-1)?.id !== id) sources.push({
-          ...line,
-          id,
-          title: (ref + ' from document ' + (i + 1) + ' · ' + doc.title).slice(0, 500),
-        })
-        tasks.push({ ...n, id: 'step-' + (tasks.length + 1), evidenceIds: [id, 'local-parser-policy'] })
+        tasks.push({ ...n, id: 'step-' + (tasks.length + 1), evidenceIds: [cite(n.evidenceIds[0]), 'local-parser-policy'] })
+      } else if (n.id === 'document-approval') {
+        for (const key of n.evidenceIds) if (key !== 'local-parser-policy') inventories.push(cite(key))
       }
     }
   }
   if (tasks.length > 200)
     throw Error('The combined draft exceeds 200 steps. Split the procedure before saving.')
-  const sequence = [base.nodes[0], ...tasks, base.nodes.at(-3)!]
+  const sequence = [base.nodes[0], ...tasks, documentReview(inventories)]
   const edges = sequence.slice(1).map((n, i) => ({ id: 'edge-' + (i + 1), from: sequence[i].id, to: n.id }))
   const result: Blueprint = {
     ...base,
@@ -70,7 +77,7 @@ export function parseDocumentSet(title: string, documents: readonly EvidenceSour
     summary:
       'Parsed ' +
       documents.length +
-      ' documents independently. Check the order, controls and manual review steps before use.',
+      ' documents independently. Check the order, controls and manual review steps before use.' + recordNotice(inventories.length),
   }
   requireValidBlueprint(result)
   return result

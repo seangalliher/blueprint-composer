@@ -540,6 +540,44 @@ export function combineRequirementDocuments(documents: readonly { readonly title
   return documents.map(document => `# ${document.title}\n\n${document.text}`).join('\n\n')
 }
 
+// An explicit inventory is evidence for review. Require the entire bullet
+// list to agree. A task, checkbox or continuation makes the list ambiguous.
+function recordInventory(lines: readonly string[], marks: LineMarks, first: number): number | undefined {
+  if (marks.raw[first] || !/^(?:#{1,6}[ \t]+)?(?:required records|supporting records|records(?: to retain)?):?[ \t]*$/i.test(lines[first])) return
+  let count = 0
+  let end = first
+  for (let i = first + 1; i < lines.length; i++) {
+    const line = lines[i]
+    if (marks.fenced[i] || marks.raw[i]) break
+    if (!line.trim() || /^\[(?:Paragraph|Page) \d+\]$/.test(line)) continue
+    if (!STEP_LINE.test(line)) {
+      if (/^\s/.test(line) || (end === i - 1 && !/^#{1,6}\s/.test(line))) return
+      break
+    }
+    const label = /^[-*+\u2022][ \t]+(?:the|a|an)[ \t]+(.+)$/i.exec(line.trimEnd())?.[1]
+    if (!label || label.length > 100 || !/^[\p{L}\p{N} -]+$/u.test(label)) return
+    const words = label.toLowerCase().split(/ +/)
+    if (words.length > 6 || !/^(?:records?|reports?|logs?|invoices?|receipts?|schedules?|statements?|forms?|files?|packets?|orders?|explanations?|certificates?|registers?|worksheets?|contracts?|agreements?|summaries|summary|checklists?)$/.test(words.at(-1)!)) return
+    if (words.slice(0, -1).some(word => !/^(?:signed|approved|final|original|supporting|monthly|annual|purchase|sales|vendor|supplier|customer|bank|payment|delivery|expense|journal|approval|audit|variance|investigation|reconciliation)$/.test(word))) return
+    end = i
+    if (++count > 200) return
+  }
+  return count >= 2 ? end : undefined
+}
+
+export function recordNotice(count: number): string {
+  return count ? ' Record lists attached to Human process review instead of added as steps (' + count + '). Check for missing actions.' : ''
+}
+
+export function documentReview(inventories: string[]): ProcessNode {
+  return {
+    id: 'document-approval', label: 'Human process review', kind: 'approval', lane: 'Process owner',
+    description: 'Unassigned process owner must verify sequence, missing branches, rules, evidence, roles, and target bindings. This node is a synthetic review safeguard, not an approval record.' +
+      (inventories.length ? ' Review the attached record lists (' + inventories.length + ') for any missing actions.' : ''),
+    evidenceIds: ['local-parser-policy', ...inventories],
+  }
+}
+
 export function parseRequirementDocument(name: string, text: string): Blueprint {
   if (typeof name !== 'string' || typeof text !== 'string') throw new TypeError('Requirement name and text must be strings.')
   if (!text.trim()) throw new Error('Requirement document is empty; no process can be extracted.')
@@ -581,10 +619,22 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
   )
   // Lines up to this one were read into a step or a table. Code fences and raw HTML are marked on every line, so a comment that
   // opens in a wrapped line or in a table row is still seen.
+  const inventories: string[] = []
   let consumed = -1
   for (let index = 0; index < lines.length; index += 1) {
     if (marks.fenced[index] || index <= consumed) continue
     const line = lines[index]
+    const end = recordInventory(lines, marks, index)
+    if (end !== undefined) {
+      const id = 'requirement-line-' + (index + 1)
+      inventories.push(id)
+      sources.push({
+        id, title: 'Records on lines ' + (index + 1) + ' to ' + (end + 1) + ' from ' + title,
+        kind: 'requirement', provenance: 'user', text: text.slice(starts[index], starts[end] + lines[end].length),
+      })
+      consumed = end
+      continue
+    }
     // Keep nested list handling separate from indented table recognition.
     const read = marks.raw[index] || INDENTED_CODE.test(line) ? undefined : readStepTable(lines, index)
     if (read) {
@@ -630,14 +680,10 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
   const stepCount = nodes.length - 1
   if (stepCount === 0) nodes.push({
     id: 'unstructured-review', label: 'Review unstructured requirements', kind: 'read', lane: 'Document review',
-    description: 'No explicit numbered or bullet steps, and no numbered table rows, were found outside code fences. The original document is retained; no business sequence was inferred.',
+    description: inventories.length ? 'Review the attached records and identify any process steps in the source document.' : 'No explicit numbered or bullet steps, and no numbered table rows, were found outside code fences. The original document is retained; no business sequence was inferred.',
     evidenceIds: ['requirement-document', 'local-parser-policy'],
   })
-  nodes.push({
-    id: 'document-approval', label: 'Human process review', kind: 'approval', lane: 'Process owner',
-    description: 'Unassigned process owner must verify sequence, missing branches, rules, evidence, roles, and target bindings. This node is a synthetic review safeguard, not an approval record.',
-    evidenceIds: ['local-parser-policy'],
-  })
+  nodes.push(documentReview(inventories))
   const edges: ProcessEdge[] = nodes.slice(1).map((node, index) => ({ id: `edge-${index + 1}`, from: nodes[index].id, to: node.id }))
   nodes.push(
     { id: 'document-end', label: 'Review recorded; draft retained', kind: 'end', lane: 'Document review', description: 'No system operation or deployment is authorized by this local parser.', evidenceIds: ['local-parser-policy'] },
@@ -650,7 +696,7 @@ export function parseRequirementDocument(name: string, text: string): Blueprint 
   const blueprint: Blueprint = {
     id: documentId(`${title}\n${text}`), name: title, domain: 'User requirements', version: 1,
     reviewStatus: 'draft', generator: 'local-parser', sources, nodes, edges, createdAt: new Date().toISOString(),
-    summary: stepCount > 0 ? `Deterministic local parser extracted ${stepCount} explicit steps in document order. No AI model was called.` : 'Deterministic local parser found no explicit steps. Manual process review is required; no AI model was called.',
+    summary: (stepCount > 0 ? `Deterministic local parser extracted ${stepCount} explicit steps in document order. No AI model was called.` : 'Deterministic local parser found no explicit steps. Manual process review is required; no AI model was called.') + recordNotice(inventories.length),
     assumptions: [
       'This is deterministic local list extraction, not AI-generated process analysis. Creation time records local parsing time, not the document date.',
       'Bullet and numbered lines, and numbered table rows, outside code fences are treated as a single draft sequence in document order. A line that wraps onto the next line stays with its item. Nesting, numbering gaps, parallelism, and conditional prose need human interpretation.',

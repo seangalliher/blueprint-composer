@@ -60,6 +60,53 @@ it('rechecks extracted evidence when saving a new document set', () => {
   }
 })
 
+it('retains exact record lists from different documents on the human review step and rejects altered evidence', () => {
+  const records = '## Records\r\n\r\n- The signed order\r\n- A receipt'
+  const other = 'Records to retain\n- the approval log\n- the final invoice'
+  const b = parseDocumentSet('Review', [
+    { ...input[0], text: '1. Collect receipts\r\n' + records + '\r\n\r\n## Procedure\r\n2. Close case' },
+    { ...input[1], text: '1. Reconcile\n' + other },
+  ])
+  const review = b.nodes.find(n => n.id === 'document-approval')!
+  expect(review.evidenceIds).toEqual(['local-parser-policy', 'doc-1-line-2', 'doc-2-line-2'])
+  expect(review.evidenceIds.slice(1).map(id => b.sources.find(s => s.id === id)?.text)).toEqual([records, other])
+  expect(b.nodes.filter(n => n.id.startsWith('step-')).map(n => n.label)).toEqual(['Collect receipts', 'Close case', 'Reconcile'])
+  const dir = mkdtempSync(join(tmpdir(), 'pbc-records-'))
+  const db = new BlueprintStore(dir, [])
+  try {
+    const forged = structuredClone(b)
+    forged.sources.find(s => s.id === 'doc-2-line-2')!.text = 'Different invoice'
+    expect(() => db.saveEditedBlueprint(forged)).toThrow()
+    db.saveEditedBlueprint(b)
+  } finally { db.close() }
+  const reopened = new BlueprintStore(dir, [])
+  try {
+    expect(reopened.getBlueprint(b.id)?.sources).toEqual(b.sources)
+    expect(reopened.getBlueprint(b.id)?.nodes).toContainEqual(review)
+  } finally {
+    reopened.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it.each([
+  'Records\n- the receipt\n- Verify the journal',
+  'Records\n- the receipt\n- the clerk must verify the invoice',
+  'Records\n- [ ] the receipt\n- [ ] the invoice',
+  'Records\n1. the receipt\n2. the invoice',
+  'Records\n- the receipt\n- the invoice\n  before approval',
+  'Records\n- the receipt\n- the invoice\n- Check shipping',
+  'Records\n- the receipt\n- the invoice\nRequires authorization',
+  'Records\n- the receipt\n- the team must log',
+  'Records\n- the receipt\n- the staff file reports',
+  'Steps\n- the receipt\n- the invoice',
+  '~~~\nRecords\n~~~\n- the receipt\n- the invoice',
+])('keeps mixed or uncertain lists as reviewable steps for %s', text => {
+  const draft = parseDocumentSet('Review', [{ ...input[0], text }])
+  expect(draft.nodes.filter(n => n.id.startsWith('step-')).length).toBeGreaterThanOrEqual(2)
+  expect(draft.nodes.find(n => n.id === 'document-approval')?.evidenceIds).toEqual(['local-parser-policy'])
+})
+
 it('keeps retired steps and unmatched code markers inside comments out of the draft', () => {
   const b = parseDocumentSet('Example', [
     { ...input[0], text: '<!-- Retired\n1. Former step\n~~~\n-->\n1. Active step' },

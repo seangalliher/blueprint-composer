@@ -52,7 +52,7 @@ describe('sample pack evaluation (#105)', () => {
         expect(score.stepRecall, name).toBe(1)
         expect(score.systemCoverage, name).toBe(1)
         expect(score.sourceLinkAccuracy, name).toBe(1)
-        expect(score.extractedStepCount, name).toBe(score.expectedStepCount + rendition.expectations.distractorLines)
+        expect(score.extractedStepCount, name).toBe(score.expectedStepCount)
       }
     })
 
@@ -129,7 +129,21 @@ describe('sample pack evaluation (#105)', () => {
     })
 
     it('groups the scores by shape and by format and counts precision from the extracted steps', async () => {
-      const report = reportOf(await evaluateLocalParser(selectRenditions(renditions, { documents: ['period-close-journal-variance-review'] })))
+      const records = selectRenditions(renditions, { documents: ['period-close-journal-variance-review'] })
+      const original = reportOf(await evaluateLocalParser(records))
+      expect(original.overall.extractedSteps).toBe(27)
+      expect(original.overall.precision).toBe(1)
+      expect(original.gaps).toEqual([])
+      for (const rendition of records) {
+        const draft = localParserBlueprint(rendition)
+        const approval = draft.nodes.find(node => node.id === 'document-approval')!
+        const quote = draft.sources.find(source => source.id === approval.evidenceIds[1])!
+        expect(quote.text).toContain('signed reconciliation schedule')
+        expect(quote.text).toContain('investigation log')
+        expect(rendition.text).toContain(quote.text)
+      }
+      // Without an explicit inventory heading the same bullet list must stay visible.
+      const report = reportOf(await evaluateLocalParser(records.map(r => ({ ...r, text: r.text.replace('Records', 'Tasks') }))))
       expect(report.byFormat.map(summary => summary.group)).toEqual(['docx', 'md', 'pdf'])
       expect(report.byShape.map(summary => summary.group)).toEqual(['numbered-sop'])
       // The document lists four records as bullets, which a line-based parser reads as steps.

@@ -135,7 +135,7 @@ describe('sample process document pack (#104)', () => {
     for (const [index, result] of report.documents.entries()) {
       expect(result.stepRecall, structured[index].spec.slug).toBe(1)
       expect(result.sourceLinkAccuracy, structured[index].spec.slug).toBe(1)
-      expect(result.extractedStepCount, structured[index].spec.slug).toBe(result.expectedStepCount + structured[index].expectations.distractorLines)
+      expect(result.extractedStepCount, structured[index].spec.slug).toBe(result.expectedStepCount)
     }
   })
 })
