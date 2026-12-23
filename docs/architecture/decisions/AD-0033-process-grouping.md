@@ -59,6 +59,17 @@ blueprint. Standalone agent references and service creation remain pending.
 Changing the selection or name discards the result. Future writes must
 repeat verification and obtain a separate confirmation.
 
+## Independent process inspection
+
+Allow a person to enter a saved process agent ID in the connected sandbox.
+Keep this separate from local blueprint adoption. Require the approved tool
+inventory and a fresh read-only, non-destructive inspect contract. Check the
+account, environment and process identity before displaying results. Limit
+the query to seven days and twenty recent runs per workflow. Do not page
+through assets. Flag partial evidence and unknown values. Keep only aggregate
+percentages in the transient view. Never infer business success, bind a
+local process, or retain raw runs, credit figures or diagnostic messages.
+
 ## Validation
 
 Use synthetic references to verify that the preview matches the discovered

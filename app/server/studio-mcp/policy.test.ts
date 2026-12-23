@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { BRIDGE_TOOLS, connectionGrants, probeGrants, StudioPolicy, type ToolDescriptor } from './policy.js'
+import { BRIDGE_TOOLS, authoringGrants, connectionGrants, probeGrants, StudioPolicy, type ToolDescriptor } from './policy.js'
 
 const descriptor = (name: string, annotations?: Record<string, unknown>): ToolDescriptor => ({ name, inputSchema: { type: 'object' }, ...(annotations ? { annotations } : {}) })
 
 describe('studio policy', () => {
+  it('limits process access to inspection in the connected app', () => {
+    const tool = 'manage_processes'
+    const policy = new StudioPolicy(authoringGrants)
+    expect(policy.decide(tool, descriptor(tool), {action:'inspect'})).toEqual({allowed:true, sideEffect:'read'})
+    for (const action of ['create','delete','get','link','list','prepare','unlink','update']) {
+      expect(policy.decide(tool, descriptor(tool), {action}).allowed).toBe(false)
+    }
+    expect(new StudioPolicy(probeGrants).decide(tool, descriptor(tool), {action:'inspect'}).allowed).toBe(false)
+  })
+
   it('refuses a tool that is not in the current tool list, even when it is granted', () => {
     const policy = new StudioPolicy(connectionGrants)
     expect(policy.decide(BRIDGE_TOOLS.status, undefined, {})).toEqual({ allowed: false, reason: expect.stringContaining('not in the current tool list') })

@@ -661,6 +661,52 @@ export class StudioMcpObserver {
     }, signal)
   }
 
+  async inspectProcess(environmentId: string, agentId: string, signInKey: string, signal?: AbortSignal) {
+    return this.connection.runExclusive(async () => {
+      const refuse = (): never => { throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Could not verify this process inspection in the selected sandbox.') }
+      const session = async () => {
+        await this.requireSignedInEnvironment(signal, environmentId)
+        const status = await this.connection.status(signal)
+        if (!status.ready || status.environment?.type?.toLowerCase() !== 'sandbox'
+          || status.environment.id.toLowerCase() !== environmentId || !status.signInKey) return refuse()
+        return status.signInKey
+      }
+      const account = await session()
+      if (account !== signInKey) return refuse()
+      const tools = await this.assertToolsApproved(['discover_resources', 'manage_processes'], signal)
+      const schema = tools.find(tool => tool.name === 'manage_processes')?.inputSchema
+      const actions = asRecord(asRecord(schema?.properties)?.action)?.enum
+      if (!Array.isArray(actions) || !actions.includes('inspect')) return refuse()
+      await this.connection.clearReadCache(signal)
+      const read = async (name: string, action: string, parameters: Record<string, unknown>) => {
+        if (account !== await session()) return refuse()
+        const result = await this.connection.callOnlineTool(name, {
+          action, parameters, ...inlineResponseMode(tools, name),
+        }, { timeoutMs: 45_000, signal })
+        const value = unwrapMcpEnvelope(result.json)
+        if (result.isError || value.failed) return refuse()
+        return asRecord(value.payload) ?? refuse()
+      }
+      const list = (await read('discover_resources', 'describe_actions', { tool: 'manage_processes', actions: ['inspect'] })).actions
+      const inspect = Array.isArray(list) && list.length === 1 ? asRecord(list[0]) : undefined
+      const props = asRecord(asRecord(inspect?.inputSchema)?.properties)
+      if (inspect?.action !== 'inspect' || inspect.readOnly !== true || inspect.destructive !== false
+        || asRecord(props?.agentId)?.format !== 'uuid' || asRecord(props?.windowDays)?.type !== 'integer'
+        || asRecord(props?.runLimit)?.type !== 'integer') return refuse()
+      const data = await read('manage_processes', 'inspect', { agentId, windowDays: 7, runLimit: 20 })
+      if (account !== await session() || typeof data.environmentId !== 'string' || data.environmentId.toLowerCase() !== environmentId
+        || typeof data.agentId !== 'string' || data.agentId.toLowerCase() !== agentId) return refuse()
+      const percent = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 100 ? value : null
+      return {
+        environmentId, agentId, checkedAt: this.now().toISOString(),
+        complete: data.dataComplete === true && (!('incompleteReasons' in data)
+          || (Array.isArray(data.incompleteReasons) && data.incompleteReasons.length === 0)),
+        coverage: percent(data.evidenceCoveragePercent),
+        withinTarget: percent(data.withinTimeTargetPercent),
+      }
+    }, signal)
+  }
+
   /** Inspect the selected sandbox's authoring contract without invoking manage_processes. */
   async checkProcessGuidance(environmentId: string, signal?: AbortSignal) {
     return this.connection.runExclusive(async () => {

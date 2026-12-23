@@ -50,6 +50,7 @@ import {
 } from '../ui/studio-mcp-client'
 import { adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from '../ui/studio-readiness'
 import { EnvironmentProvisioningPanel } from './EnvironmentProvisioningPanel'
+import { ProcessInspection } from './ProcessInspection'
 import { StudioReadiness } from './StudioReadiness'
 import './StudioMcpPanel.css'
 
@@ -1080,6 +1081,9 @@ export function StudioMcpPanel({
             </>
           )}
           <StudioReadiness readiness={readiness} />
+          {status.ready && status.signInKey && status.environment?.type?.toLowerCase() === 'sandbox' && (
+            <ProcessInspection key={JSON.stringify([status.signInKey, status.environment.id])} environment={status.environment.id} signInKey={status.signInKey} disabled={anythingBusy} />
+          )}
           {status.ready && (
             <div className="tool-group">
               <button type="button" className="text-button" disabled={anythingBusy} onClick={() => void handleCheckCapacity()}>

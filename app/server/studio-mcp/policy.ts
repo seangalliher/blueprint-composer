@@ -84,6 +84,7 @@ export const authoringGrants: readonly Grant[] = [
   { tool: 'get_copilot_studio_skills', sideEffect: 'read' },
   { tool: 'discover_resources', actions: ['list_connections', 'describe_actions'], sideEffect: 'read' },
   { tool: 'get_consumption', actions: ['environment_capacity', 'workflow_usage', 'workflow_consumption'], sideEffect: 'read' },
+  { tool: 'manage_processes', actions: ['inspect'], sideEffect: 'read' },
   { tool: 'manage_workflows', actions: ['validate', 'list', 'search', 'get_definition', 'get_summary', 'list_runs', 'get_run', 'list_run_actions', 'inspect_run'], sideEffect: 'read' },
   { tool: 'manage_workflows', actions: ['create'], sideEffect: 'authoring-write' },
 ]

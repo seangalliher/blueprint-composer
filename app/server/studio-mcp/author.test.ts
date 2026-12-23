@@ -84,11 +84,12 @@ function samplePlan() {
 
 const groupingTools: ToolDescriptor[] = [
   { name: 'get_copilot_studio_skills', description: 'Read guidance', inputSchema: { type: 'object', properties: { name: {type:'string'}, path: {type:'string'} } } },
-  { name: 'manage_processes', description: 'Process operations', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['create','get'] } } } },
+  { name: 'manage_processes', description: 'Process operations', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['create','get','inspect'] } } } },
 ]
 
 function makeMcpHarness(options: {
   grouping?: boolean
+  inspection?: { payload: Record<string, unknown>, unsafe?: boolean }
   validationValid?: boolean
   tamperReadback?: boolean
   failReadbackOnce?: boolean
@@ -147,6 +148,10 @@ function makeMcpHarness(options: {
         activeEnvId = String(args.environment ?? SANDBOX_ENV_ID)
         return { json: { selected: activeEnvId } }
       },
+      manage_processes: args => {
+        calls.push({ action: String(args.action), parameters: args })
+        return { json: options.inspection?.payload ?? {} }
+      },
       get_copilot_studio_skills: args => {
         if (!options.grouping || args.name !== 'process-operations' || args.path !== 'SKILL.md') return { isError: true, text: 'Unavailable' }
         calls.push({action:'guide', parameters:args})
@@ -156,6 +161,10 @@ function makeMcpHarness(options: {
         const action = String(args.action ?? '')
         if (options.grouping && action === 'describe_actions') {
           calls.push({action, parameters:args})
+          if (options.inspection) return { json: { actions: [{
+            action: 'inspect', readOnly: true, destructive: !!options.inspection.unsafe,
+            inputSchema: { properties: { agentId: {format:'uuid'}, windowDays:{type:'integer'}, runLimit:{type:'integer'} } },
+          }] } }
           return {json:{actions:[{action:'create',inputSchema:{properties:{definition:{type:'object'},publish:{type:'boolean'}}}}]}}
         }
         if (action === 'list_connections') {
@@ -1060,6 +1069,44 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(result.json).toMatchObject({ workflow: 'unverified', agent: 'absent', process: 'absent' })
       expect(harness.calls).toHaveLength(0)
       expect(harness.persisted.size).toBe(0)
+    } finally { await close() }
+  })
+
+  it('inspects a saved sandbox process with fixed read scope and exposes only aggregate measures', async () => {
+    const agentId = '12345678-1111-4111-8111-123456789abc'
+    const payload = { environmentId: SANDBOX_ENV_ID, agentId, evidenceCoveragePercent: 0,
+      withinTimeTargetPercent: 93.5, dataComplete: true, incompleteReasons: [] as string[],
+      recentRuns: [{ private: 'do not return' }], diagnostics: ['sensitive'] }
+    const inspection = { payload, unsafe: false }
+    const harness = makeMcpHarness({ grouping: true, inspection,
+      publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, makeTempDir())
+    const path = '/api/studio/mcp/process-inspection'
+    const input = { environment: SANDBOX_ENV_ID, agentId, signInKey: (await harness.connection.status()).signInKey }
+    try {
+      for (const change of [{agentId:'bad'}, {signInKey:'0'.repeat(32)}, {action:'create'}, {runLimit:50}, {environment:SANDBOX_ENV_B_ID}]) {
+        expect((await postJson(path, {...input,...change})).status).toBeGreaterThanOrEqual(400)
+      }
+      expect(harness.calls).toEqual([])
+      const read = await postJson(path, input)
+      expect(read.status, JSON.stringify(read.json)).toBe(200)
+      expect(read.json).toEqual({ environmentId:SANDBOX_ENV_ID, agentId, checkedAt: expect.any(String),
+        complete:true, coverage:0, withinTarget:93.5 })
+      expect(harness.calls.map(c=>c.action)).toEqual(['describe_actions','inspect'])
+      expect(harness.calls[1].parameters).toEqual({action:'inspect', parameters:{agentId, windowDays:7, runLimit:20}})
+      payload.incompleteReasons.push('another page')
+      payload.evidenceCoveragePercent = 101
+      expect((await postJson(path,input)).json).toMatchObject({complete:false,coverage:null})
+      payload.agentId = SANDBOX_ENV_B_ID
+      expect((await postJson(path,input)).status).toBeGreaterThanOrEqual(400)
+      payload.agentId = agentId
+      payload.environmentId = SANDBOX_ENV_B_ID
+      expect((await postJson(path,input)).status).toBeGreaterThanOrEqual(400)
+      inspection.unsafe = true
+      harness.calls.length = 0
+      expect((await postJson(path,input)).status).toBeGreaterThanOrEqual(400)
+      expect(harness.calls.map(c=>c.action)).toEqual(['describe_actions'])
     } finally { await close() }
   })
 

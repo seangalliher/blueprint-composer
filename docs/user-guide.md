@@ -507,6 +507,19 @@ Workflows that have not been read do not block; a list that could not be read do
 the line says what to do. Reading the list changes nothing in the
 environment.
 
+**Inspect an existing Studio process** appears in a connected sandbox.
+Paste the saved process agent ID from Studio and choose **Check performance**.
+Use the process agent ID rather than a linked workflow ID. Composer checks
+the selected account and sandbox and asks for seven days of activity, with
+up to 20 recent runs per workflow across the first eight linked assets.
+It displays evidence coverage and the percentage within the time target
+when available. A missing measure appears as Unavailable. Check any partial
+coverage warning before drawing conclusions. The figures describe execution.
+Compare them with your business outcome separately.
+
+This read does not create or link assets. Changing the ID or sign-in clears
+the result. You need a Studio contract that supports read-only inspection.
+
 When none of your environments suits, open **Create a new Sandbox or Developer environment**
 under the list. It runs the Power Platform CLI (`pac`) that you installed and signed in
 yourself (`pac auth create`), as that account, and nothing is read from it until you open

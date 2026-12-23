@@ -114,6 +114,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
           }
           await route.fulfill({ json: status }); return
         }
+        if (request.method() === 'POST' && url.pathname === '/api/studio/mcp/process-inspection') {
+          const { agentId, environment, signInKey } = request.postDataJSON()
+          expect(signInKey).toBe('a'.repeat(32))
+          await route.fulfill({json:{agentId, environmentId:environment, coverage:0, withinTarget:null, complete:false, checkedAt:'2026-12-20T12:00:00Z'}})
+          return
+        }
         if (request.method() === 'GET' && url.pathname === '/api/studio/mcp/capacity') {
           capacityRequests += 1
           if (capacityMode === 'error') { await route.fulfill({ status: 503, json: { code: 'STUDIO_CALL_TIMEOUT', error: 'The capacity could not be read.' } }); return }
@@ -344,6 +350,28 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(readiness.locator('li').nth(1)).toContainText('Finance Demo (Sandbox).')
       expect((await checks())[6]).toBe(unread)
+
+      status = { ...selected, signInKey: 'a'.repeat(32) }
+      await page.getByRole('button', { name: 'Refresh' }).click()
+      await page.getByText('Inspect an existing Studio process').click()
+      const id = page.getByLabel('Process agent ID')
+      const inspect = page.getByRole('button', {name:'Check performance'})
+      await id.fill('invalid')
+      await uiExpect(inspect).toBeDisabled()
+      await id.fill('11111111-1111-4111-8111-111111111111')
+      await inspect.click()
+      const measure = page.getByText(/Evidence coverage · 0%/)
+      await uiExpect(measure).toBeVisible()
+      await uiExpect(measure).toContainText('Unavailable')
+      await noOverflow('inspected')
+      await id.fill('22222222-1111-4111-8111-111111111111')
+      await uiExpect(measure).toHaveCount(0)
+      await inspect.click()
+      await uiExpect(measure).toBeVisible()
+      status = { ...selected, signInKey: 'b'.repeat(32) }
+      await page.getByRole('button', { name: 'Refresh' }).click()
+      await uiExpect(measure).toHaveCount(0)
+      await uiExpect(id).toHaveValue('')
 
       // A connection that another tab signs out and signs in again to the same account and environment is a new connection. What was
       // read before it does not come back with it.

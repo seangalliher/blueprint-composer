@@ -596,6 +596,15 @@ export function registerStudioConnectionRoutes(
     return identity?.environmentId === environmentId && identity.workflowId === workflowId
   })
 
+  app.post('/api/studio/mcp/process-inspection', async (request, response) => {
+    const parsed = z.object({ signInKey: z.string().regex(/^[a-f0-9]{32}$/), environment: z.string().uuid(), agentId: z.string().uuid() }).strict().safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    response.set('Cache-Control', 'no-store')
+    response.json(await withDisconnectSignal(response, signal => observer.inspectProcess(
+      parsed.data.environment.toLowerCase(), parsed.data.agentId.toLowerCase(), parsed.data.signInKey, signal,
+    )))
+  })
+
   app.post('/api/studio/mcp/process-preview', async (request, response) => {
     request.socket.setTimeout(180_000)
     const parsed = groupRequest.safeParse(request.body)
