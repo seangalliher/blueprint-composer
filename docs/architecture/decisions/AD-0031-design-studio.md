@@ -166,3 +166,12 @@ Only expose observed assets from the selected scope. Unknown visibility,
 partial reads, conflicting owners, drift and absent evidence must remain
 explicit. A session classification may help identify relevant work, but it
 does not assign value to an agent. No proposal grants lifecycle rights.
+
+### Spatial evaluation (#25)
+
+Keep a counterbalanced study outside the installed product. Both conditions
+use identical synthetic dependency data and controls. Measure accuracy,
+completion time and access barriers for tracing an agent or application
+change. Keep the flat view as the shipping default. Do not adopt a spatial
+option without evidence of better understanding. Automated runs validate
+the instrument only.
