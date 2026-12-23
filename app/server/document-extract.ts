@@ -656,6 +656,78 @@ interface ParagraphFrame {
   ilvl?: string
 }
 
+// Some Word templates put a whole process table in an otherwise empty
+// layout cell. Identify only the enclosing table, row and cell tags. Keep
+// paragraph events (including empty ones) so evidence keeps its ordinals.
+function layoutShellTags(xml: string): Set<number> {
+  const ignored = new Set<number>()
+  // Cheap filter only. The XML reader makes all structural decisions.
+  const tables = xml.matchAll(/<(?:[\w.-]+:)?tbl(?=[\s>])/g)
+  if (tables.next().done || tables.next().done) return ignored
+  const scan = new SaxesParser()
+  let depth = 0
+  let tags: number[] = []
+  const shell = ['tr', 'tc', 'inner-table', '/tc', '/tr']
+  let next = -1
+  function match(name: string) {
+    if (shell[next] !== name) {
+      next = -1
+      return
+    }
+    next++
+    if (name !== 'inner-table') tags.push(scan.position)
+  }
+  scan.on('opentag', tag => {
+    const name = tag.name.split(':').at(-1)
+    if (name === 'tbl') {
+      depth++
+      if (depth === 1) {
+        tags = [scan.position]
+        next = 0
+      } else if (depth === 2) match('inner-table')
+    } else if (depth === 1 && next >= 0) {
+      if (name === 'tr' || name === 'tc') match(name)
+      else if (name && (SKIP_DOCX_SUBTREES.has(name) ||
+        ['gridSpan', 'gridBefore', 'gridAfter', 'vMerge', 'hMerge', 'numPr'].includes(name))) next = -1
+    }
+  })
+  scan.on('text', value => { if (depth === 1 && value.trim()) next = -1 })
+  scan.on('closetag', tag => {
+    const name = tag.name.split(':').at(-1)
+    if (depth === 1) {
+      if (name === 'tc' || name === 'tr') match('/' + name)
+      else if (name === 'tbl' && next === shell.length) {
+        for (const position of tags) ignored.add(position)
+        ignored.add(scan.position)
+      }
+    }
+    if (name === 'tbl') depth--
+  })
+  try { scan.write(xml).close() } catch { throw new DocumentExtractError('Document XML could not be parsed cleanly.') }
+  return ignored
+}
+
+// Mixed single-cell rows retain outer lists. Quote each nested passage as
+// literal evidence so its numbering or fence cannot change later actions.
+function singleCellText(paragraphs: string[], nested: Set<number>): string {
+  const result: string[] = []
+  for (let i = 0; i < paragraphs.length;) {
+    if (!nested.has(i)) {
+      result.push(paragraphs[i++])
+      continue
+    }
+    const first = i
+    let width = 3
+    while (nested.has(i)) {
+      for (const marker of paragraphs[i].matchAll(/~+/g)) width = Math.max(width, marker[0].length + 1)
+      i++
+    }
+    const fence = '~'.repeat(width)
+    result.push(fence, paragraphs.slice(first, i).join('\n'), fence)
+  }
+  return result.join('\n')
+}
+
 export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocumentResult> {
   const { documentXml, numberingXml, stylesXml } = await validateAndReadDocxXml(buffer)
   const numbering = parseDocxNumbering(numberingXml)
@@ -666,6 +738,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   const xmlText = new TextDecoder('utf-8', { fatal: true }).decode(documentXml)
   const parser = new SaxesParser()
 
+  const shellTags = layoutShellTags(xmlText)
   const segments: ExtractedDocumentSegment[] = []
   const listCounters = new ListCounters()
   let sourceParagraphOrdinal = 0
@@ -676,7 +749,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   let tableNumber = 0
   let layout:string[]=[]
   let vertical:''|'start'|'continue'=''
-  let nested=false
+  const nestedParagraphs = new Set<number>()
   let cellDepth = 0
   let inNumPr = false
   let inText = false
@@ -763,6 +836,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
 
   parser.on('opentag', tag => {
     const localName = tag.name.split(':').at(-1) ?? ''
+    if (shellTags.has(parser.position)) return
     const currentRow = rowStack[rowStack.length - 1]
     if (localName === 'del' && currentRow?.inTrPr && skipDepth === 0) {
       // OOXML `<w:trPr><w:del/></w:trPr>` marks the entire table row deleted at any nesting depth.
@@ -803,7 +877,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
         currentCellGridSpan = 1
         currentCellParagraphs = []
         vertical=''
-        nested=false
+        nestedParagraphs.clear()
       }
     } else if(localName==='vMerge' && inTable===1 && cellDepth===1){
       const value=attrVal(tag.attributes,'val')??'continue'
@@ -853,6 +927,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
   })
 
   parser.on('closetag', tag => {
+    if (shellTags.has(parser.position)) return
     const localName = tag.name.split(':').at(-1) ?? ''
     if (SKIP_DOCX_SUBTREES.has(localName)) {
       skipDepth = Math.max(0, skipDepth - 1)
@@ -874,7 +949,7 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
       const formatted = cleaned ? formatListPrefix(effectiveNumId, effectiveIlvl, cleaned) : ''
       if (inTable >= 1 && cellDepth >= 1) {
         if (formatted) {
-          if(inTable>1)nested=true
+          if (inTable > 1) nestedParagraphs.add(currentCellParagraphs.length)
           currentCellParagraphs.push(formatted)
           // The row is written with this paragraph at least as long as `oneLine` makes it, so a row that is over the limit by this count is over it when it closes.
           pendingRowChars += oneLine(formatted).length
@@ -888,10 +963,11 @@ export async function extractDocxText(buffer: Buffer): Promise<ExtractedDocument
       if (inTable === 1 && cellDepth === 1) {
         // Retain empty cells and expand w:gridSpan so logical column positions stay aligned with headers.
         const column=currentRowCells.length
+        const nested = nestedParagraphs.size > 0
         if(nested)layout.push(column+'n')
         if(currentCellGridSpan>1)layout.push(column+'x'+currentCellGridSpan)
         if(vertical)layout.push(column+(vertical==='start'?'s':'c'))
-        if(!currentRowCells.length) firstCellText=currentCellParagraphs.join('\n')
+        if (!currentRowCells.length) firstCellText = singleCellText(currentCellParagraphs, nestedParagraphs)
         const parts = currentCellParagraphs.flatMap(p => p.split(/[\r\n\u0085\u2028\u2029]/)).map(s=>s.trim()).filter(Boolean)
         // Only explicit lists get an item count. A literal separator inside an item is ambiguous.
         const listed = parts.length > 1 && !nested &&

@@ -201,7 +201,11 @@ totaling at most 50,000 characters (including catalog metadata):
   cells the extractor separates columns with ` | ` and writes a literal
   pipe as `\|`. It escapes a fence marker at the start of the first cell.
   Explicit lists in a recognized action column can produce several steps
-  citing the same row. Check merged and nested cells against the original.
+  citing the same row. Composer reads a procedure table inside an otherwise
+  empty, unmerged one-cell layout table using the inner columns. If the
+  outer cell also contains instructions, nested text stays in a fenced
+  passage for review. Check mixed cells against the original before using
+  the draft. A nested role column still requires manual assignment.
 
   PDF text has no paragraph markers. Composer uses spacing, size, font,
   direction and columns to identify paragraph breaks. In a short list

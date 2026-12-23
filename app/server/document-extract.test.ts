@@ -395,6 +395,51 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
     }
   })
 
+  it('reads a procedure inside a Word layout cell with its own columns, roles and evidence', async () => {
+    const rows = wordTable([
+      ['Step', 'Action', 'Role'],
+      ['1', 'Verify the receipt.', 'AP Clerk'],
+      ['2', '1. Compare quantities.\n2. Report the variance.', 'Buyer'],
+    ])
+    const bodyXml = '<w:tbl><w:tr><w:tc><w:tcPr/><w:p/>' + rows + '<w:p/></w:tc></w:tr></w:tbl>' +
+      wordTable([['Step', 'Action', 'Role'], ['1', 'Check the hold.', 'Controller']])
+    const doc = await extractDocumentText('layout.docx', await buildSyntheticDocx({ bodyXml }))
+    const blueprint = extractLocalBlueprint({ name: 'Review', domain: 'Finance',
+      documents: [requirementDocument('layout.docx', doc.text)] })
+    const steps = stepNodes(blueprint)
+    expect(steps.map(s => [s.label, s.lane])).toEqual([
+      ['Verify the receipt.', 'AP Clerk'], ['Compare quantities.', 'Buyer'],
+      ['Report the variance.', 'Buyer'], ['Check the hold.', 'Controller'],
+    ])
+    expect(doc.segments.map(s => s.table?.id)).toEqual([1, 1, 1, 2, 2])
+    expect(doc.segments[1].position).toBe('Paragraphs 5-7')
+    expect(steps[1].evidenceIds).toEqual(steps[2].evidenceIds)
+    expect(blueprint.sources.find(s => s.id === steps[0].evidenceIds[0])?.text).toBe('1 | Verify the receipt. | AP Clerk')
+  })
+
+  it('keeps ambiguous nested cells as evidence beside the outer instructions', async () => {
+    const paragraph = (text: string) => '<w:p><w:r><w:t>' + text + '</w:t></w:r></w:p>'
+    const bodyXml = '<w:tbl><w:tr><w:tc>' + paragraph('1. Verify the invoice.') +
+      wordTable([['1. Example payment.\n2. Example release.', 'Buyer'], ['~~~', 'Example']]) +
+      paragraph('2. Check the approval.') + '</w:tc></w:tr></w:tbl>' + paragraph('3. Record the review.')
+    const doc = await extractDocumentText('mixed.docx', await buildSyntheticDocx({ bodyXml }))
+    expect(doc.text).toContain('Example payment.')
+    expect(doc.text).toContain('Example release.')
+    expect(stepNodes(parseRequirementDocument('Review', doc.text)).map(s => s.label)).toEqual([
+      'Verify the invoice.', 'Check the approval.', 'Record the review.',
+    ])
+  })
+
+  it('does not unwrap a deleted Word wrapper or a table inside a second column', async () => {
+    const grid = wordTable([['Step', 'Action', 'Role'], ['1', 'Example payment.', 'Buyer']])
+    const bodyXml = '<w:tbl><w:tr><w:trPr><w:del/></w:trPr><w:tc>' + grid + '</w:tc></w:tr></w:tbl>' +
+      '<w:tbl><w:tr><w:tc><w:p/></w:tc><w:tc>' + grid + '</w:tc></w:tr></w:tbl>' +
+      '<w:p><w:r><w:t>1. Verify the invoice.</w:t></w:r></w:p>'
+    const doc = await extractDocumentText('other.docx', await buildSyntheticDocx({ bodyXml }))
+    expect(doc.text.match(/Example payment/g)).toHaveLength(1)
+    expect(stepNodes(parseRequirementDocument('Review', doc.text)).map(s => s.label)).toEqual(['Verify the invoice.'])
+  })
+
   it('tracks visible vertical merges and does not assign nested table content as a role',async()=>{
     const cell=(value:string,merge='')=>'<w:tc>'+(merge?'<w:tcPr><w:vMerge w:val="'+merge+'"/></w:tcPr>':'')+'<w:p><w:r><w:t>'+value+'</w:t></w:r></w:p></w:tc>'
     const row=(...cells:string[])=>'<w:tr>'+cells.join('')+'</w:tr>'
