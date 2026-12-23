@@ -18,7 +18,7 @@ it.each(['', 'Fresh_'])('checks returned company and record keys at %sCheck_iden
   const key = prefix + 'Check_identity'
   const gate = actions[key] as { expression: { and: { equals: [string, boolean] }[] } }
   const tests = gate.expression.and
-  for (const row of ['Invoice', 'Status']) {
+  for (const row of ['Invoice', 'Status', 'Order']) {
     const field = `body('${prefix}${row}')?['value']?[0]?['dataAreaId']`
     expect(tests).toContainEqual({ equals: [`@equals(toLower(coalesce(${field},'')),'demo')`, true] })
   }
@@ -87,10 +87,10 @@ it('isolates a check-only request from both approval and writing, including when
   const { actions } = compileInvoiceNote(base, bindings, target, true).definition
   expect(JSON.stringify(actions.Check_request)).toContain('CHECK/DEMO-1')
   for (const key of ['Existing', 'Fresh_Existing', 'Verify']) {
-    expect(actions[key]).toMatchObject({ inputs: { parameters: { $select: 'HeaderReference,Name,Notes,TypeId,Restriction' } } })
+    expect(actions[key]).toMatchObject({ inputs: { parameters: { $select: 'dataAreaId,HeaderReference,Name,Notes,TypeId,Restriction' } } })
   }
   expect(actions.Check_duplicate).toMatchObject({
-    runAfter: { Existing: ['Succeeded'] },
+    runAfter: { Check_marker: ['Succeeded'] },
     actions: { Already_recorded: { type: 'Terminate', inputs: { runStatus: 'Succeeded' } } },
   })
   expect(actions.Live_request).toMatchObject({
@@ -122,4 +122,30 @@ it.each([
   })
   expect(conditions).toHaveLength(2)
   expect(conditions.every(Boolean)).toBe(allow)
+})
+
+it.each([true, false])('requires a complete matching internal marker after creating a note (guided %s)', guided => {
+  const { actions } = compileInvoiceNote(base, bindings, target, guided).definition
+  for (const prefix of ['', 'Fresh_']) {
+    expect(actions[prefix + 'Order']).toMatchObject({ inputs: { parameters: {
+      $select: expect.stringContaining('dataAreaId,PurchaseOrderNumber'),
+    } } })
+    for (const row of ['Invoice', 'Status', 'Order', 'Lines', 'Receipts', 'Existing']) {
+      const gate = ['Invoice', 'Status', 'Order'].includes(row) ? 'Check_identity' : 'Check_exception'
+      expect(JSON.stringify(actions[prefix + gate])).toContain("body('" + prefix + row + "')?['@odata.nextLink']")
+    }
+  }
+  for (const [key, row] of [['Check_note', 'Verify'], ...(guided ? [['Check_marker', 'Existing']] : [])] as [string, string][]) {
+    const gate = JSON.stringify(actions[key])
+    for (const field of ['HeaderReference', 'dataAreaId', 'Name', 'TypeId', 'Restriction']) {
+      expect(gate).toContain("body('" + row + "')?['value']?[0]?['" + field + "']")
+    }
+    for (const expected of ['demo', 'PBC TEST DEMO-1', 'Note', 'Internal', "body('Invoice')?['value']?[0]?['HeaderReference']",
+      "equals(length(body('" + row + "')?['value']),1)", "body('" + row + "')?['@odata.nextLink']"]) {
+      expect(gate).toContain(expected)
+    }
+    expect(actions[key]).toMatchObject({ else: { actions: { [key + '_stop']: { type: 'Terminate', inputs: { runStatus: 'Cancelled' } } } } })
+  }
+  expect(JSON.stringify(actions.Check_note)).toContain("equals(body('Verify')?['value']?[0]?['Notes'],outputs('Note'))")
+  expect(actions.Check_note).toMatchObject({ runAfter: { Verify: ['Succeeded'] } })
 })

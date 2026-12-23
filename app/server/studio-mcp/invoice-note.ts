@@ -88,6 +88,17 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
   const noteFilter = `HeaderReference eq '@{${headerRef}}' and Name eq '${marker}'`
   const single = (key: string) => `equals(length(${values(key)}),1)`
   const none = (key: string) => `equals(length(${values(key)}),0)`
+  const complete = (key: string) => `empty(coalesce(body('${key}')?['@odata.nextLink'],''))`
+  const markerFields = 'dataAreaId,HeaderReference,Name,Notes,TypeId,Restriction'
+  const markerIdentity = (key: string) => [
+    single(key),
+    `equals(toLower(coalesce(${field(key, 'dataAreaId')},'')),'${company.toLowerCase()}')`,
+    `equals(${field(key, 'HeaderReference')},${headerRef})`,
+    `equals(${field(key, 'Name')},'${marker}')`,
+    `equals(${field(key, 'TypeId')},'Note')`,
+    `equals(${field(key, 'Restriction')},'Internal')`,
+  ]
+  const validOrMissing = (key: string) => `or(${none(key)},and(${markerIdentity(key).join(',')}))`
   const live = `equals(triggerBody()?['caseDetails'],'${invoice}')`
   const rehearsal = `equals(triggerBody()?['caseDetails'],'CHECK/${invoice}')`
   requireCheck('Check_request', [!base ? rehearsal : guided ? `or(${live},${rehearsal})` : live])
@@ -103,10 +114,11 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
     const existing = prefix + 'Existing'
     read(header, 'VendorInvoiceHeaders', `InvoiceNumber eq '${invoice}'`, 'dataAreaId,InvoiceNumber,HeaderReference,PurchaseOrderNumber,VendorInvoiceReviewStatus,Currency,InvoiceAccount')
     read(status, 'VendInvoiceInfoTableBiEntities', `Num eq '${invoice}' and PurchId eq '${order}'`, 'dataAreaId,Num,PurchId,VendInvoiceSaveStatus,ParmJobStatus,InvoiceAccount')
-    read(po, 'PurchaseOrderLinesV2', `PurchaseOrderNumber eq '${order}'`, base ? 'PurchaseOrderNumber,OrderedPurchaseQuantity,PurchasePrice,InventoryLotId' : 'dataAreaId,PurchaseOrderNumber')
+    read(po, 'PurchaseOrderLinesV2', `PurchaseOrderNumber eq '${order}'`, base ? 'dataAreaId,PurchaseOrderNumber,OrderedPurchaseQuantity,PurchasePrice,InventoryLotId' : 'dataAreaId,PurchaseOrderNumber')
     requireCheck(prefix + 'Check_identity', [
       single(header), single(status), single(po),
-      ...(base ? [header, status] : [header, status, po]).map(key => `equals(toLower(coalesce(${field(key, 'dataAreaId')},'')),'${company.toLowerCase()}')`),
+      ...(base ? [header, status, po].map(complete) : []),
+      ...[header, status, po].map(key => `equals(toLower(coalesce(${field(key, 'dataAreaId')},'')),'${company.toLowerCase()}')`),
       `equals(${field(header, 'InvoiceNumber')},'${invoice}')`,
       `equals(${field(status, 'Num')},'${invoice}')`,
       `equals(${field(status, 'PurchId')},'${order}')`,
@@ -121,16 +133,8 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
       `equals(${field(status, 'ParmJobStatus')},'ContainErrors')`,
     ])
     if (!base) {
-      read(existing, noteTable, noteFilter, 'dataAreaId,HeaderReference,Name,Notes,TypeId,Restriction')
-      const identity = [
-        single(existing),
-        `equals(toLower(coalesce(${field(existing,'dataAreaId')},'')),'${company.toLowerCase()}')`,
-        `equals(${field(existing,'HeaderReference')},${headerRef})`,
-        `equals(${field(existing,'Name')},'${marker}')`,
-        `equals(${field(existing,'TypeId')},'Note')`,
-        `equals(${field(existing,'Restriction')},'Internal')`,
-      ]
-      requireCheck('Check_marker', [`or(${none(existing)},and(${identity.join(',')}))`])
+      read(existing, noteTable, noteFilter, markerFields)
+      requireCheck('Check_marker', [validOrMissing(existing)])
       add('Check_duplicate', {
         type: 'If', expression: { and: [{ equals: ['@' + single(existing), true] }] },
         actions: { Already_recorded: { type: 'Compose', metadata: { nodeId: 'Already_recorded' }, runAfter: {}, inputs: 'Existing marker found' } },
@@ -141,8 +145,9 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
     read(lines, 'VendorInvoiceLines', `HeaderReference eq '@{${headerRef}}'`, 'HeaderReference,InvoiceLineNumber,ReceiveNow')
     read(receipts, 'VendPackingSlipTransBiEntities', `OrigPurchid eq '${order}'`, 'OrigPurchid,Qty')
     // Finance validates required attachment fields only when at least one row is returned.
-    read(existing, noteTable, noteFilter, 'HeaderReference,Name,Notes,TypeId,Restriction')
+    read(existing, noteTable, noteFilter, markerFields)
     if (guided && !prefix) {
+      requireCheck('Check_marker', [complete(existing), validOrMissing(existing)])
       add('Check_duplicate', {
         type: 'If', expression: { and: [{ greater: [`@length(${values(existing)})`, 0] }] },
         actions: { Already_recorded: { type: 'Terminate', metadata: { nodeId: 'Already_recorded' }, runAfter: {}, inputs: { runStatus: 'Succeeded' } } },
@@ -151,6 +156,7 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
       requireCheck('Live_request', [live])
     }
     requireCheck(prefix + 'Check_exception', [
+      complete(lines), complete(receipts), complete(existing),
       none(lines), none(receipts), none(existing),
       ...(prefix ? ['Invoice', 'Status', 'Order'].map(k => `equals(${stableRow(k)},${stableRow(prefix + k)})`) : []),
     ])
@@ -203,9 +209,9 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
       'item/Notes': "@outputs('Note')", 'item/TypeId': 'Note', 'item/Restriction': 'Internal',
     },
   } })
-  read('Verify', noteTable, noteFilter, 'HeaderReference,Name,Notes,TypeId,Restriction')
-  requireCheck('Check_note', [single('Verify'), `equals(${field('Verify', 'HeaderReference')},${headerRef})`,
-    `equals(${field('Verify', 'Notes')},outputs('Note'))`, `equals(${field('Verify', 'Restriction')},'Internal')`])
+  read('Verify', noteTable, noteFilter, markerFields)
+  requireCheck('Check_note', [complete('Verify'), ...markerIdentity('Verify'),
+    `equals(${field('Verify', 'Notes')},outputs('Note'))`])
   return {
     displayName: 'PBC Vendor invoice resolution - supervised note v1',
     connections,

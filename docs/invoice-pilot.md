@@ -76,11 +76,17 @@ Never repeat a test to resolve an unknown outcome. A duplicate check does not ve
 
 ## Experimental supervised note
 
-Earlier supervised definitions filter Finance reads by legal entity and check
-the returned header and processing status company codes, invoice identifiers
-and order numbers before proceeding. Missing or conflicting identifiers stop
-the review. The same checks apply again after approval. Existing Studio drafts
-retain the definition they were created with.
+Newly compiled supervised definitions check the company returned by Finance
+for the invoice header, processing status and purchase order before and after
+approval. An OData next link stops the review because another page could
+change the decision. The guided duplicate branch accepts a single internal
+Note with the expected company, header and marker. Ambiguous or inconsistent
+rows stop the run. After creation, verification also compares the returned
+text with the approved note. A failed verification requires manual review
+before any retry.
+
+These changes have synthetic compiler coverage only. The earlier connected
+test below used a prior definition. Existing Studio drafts stay unchanged.
 
 This sandbox specialization covers a pending USD draft with a processing error,
 one PO line, no returned invoice lines and no returned receipt. Missing rows
