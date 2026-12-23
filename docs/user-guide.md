@@ -380,7 +380,19 @@ a local attestation. Composer cannot authenticate the reviewer or run the exampl
 in the destination. Changes require a new review. Previous versions stay in the
 local history for this process.
 
+For an imported invoice collection, open **Agents → Business skill → Use
+collection skill**. Review the matching prompt and example. **Use in this
+draft** replaces the editable instructions and related fields, keeping your
+portable name, owner and selected evidence. Verify the exact passage supports
+the proposed procedure. The ERP evidence retrieval procedure remains separate.
+Save, test and review the draft before export.
+
 Download SKILL.md, a Cowork .skill archive, ERP Markdown or a Dataverse ZIP.
+For an agent with the Microsoft Copilot harness, follow
+[Microsoft's upload instructions](https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/skills-add-existing)
+to add the reviewed Markdown file in Studio. Check the name and test in
+Preview. Usage may consume Copilot Credits. Keep the separate collection
+credits with any adaptation you share and document your changes.
 For ERP enter the name and description separately. Review permissions and activate
 in the target yourself. Source quotes, review records and agent bindings stay local.
 The export count records files prepared, not successful uploads or executions.

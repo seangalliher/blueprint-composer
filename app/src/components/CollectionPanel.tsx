@@ -93,8 +93,9 @@ export function CollectionPanel({
           </dd>
         </dl>
         <p>
-          Design only · The app, agent and skills cannot be installed from this collection. No managed runtime
-          or Studio connection is required to try the preview.
+          Design only · Importing the collection installs nothing. To adapt the matching prompt, open the
+          saved process and choose Agents → Business skill → Use collection skill. Review the draft before
+          downloading SKILL.md for manual upload.
         </p>
         {checkStudio && expanded && <CollectionSupport assets={c.assets} />}
       </details>

@@ -67,7 +67,7 @@ try {
   await access.click()
   await expect(page.getByText(/Exportable · All seven/)).toBeVisible()
   await expect(page.getByText(/Use supplied records only/)).toBeVisible()
-  await expect(page.getByText(/Design only · The app/)).toBeVisible()
+  await expect(page.getByText(/Design only · Importing the collection installs nothing/)).toBeVisible()
   await expect(page.getByText(/Neither action posts/)).toBeVisible()
   await access.click()
   const cases = page.getByRole('combobox', { name: /Try a case/ })

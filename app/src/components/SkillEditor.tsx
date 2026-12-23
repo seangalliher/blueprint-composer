@@ -1,3 +1,5 @@
+import { collectionCredits, collectionSkill } from '../domain/collection-skill'
+import type { Origin } from '../domain/lineage'
 import { KitDownloads } from './KitDownloads'
 import { useState, useEffect } from 'react'
 import { requestJson, downloadBytes } from '../ui/workbench'
@@ -29,7 +31,8 @@ const labels = {
   outputs: 'Expected outputs',
   example: 'Worked example and expected result',
 }
-export function SkillEditor({ p, b }: { p: ManagedProcess; b: Blueprint }) {
+export function SkillEditor({ p, b, origin }: { p: ManagedProcess; b: Blueprint; origin?: Origin }) {
+  const proposal = collectionSkill(origin, b)
   const [history, show] = useState<SkillRecord[]>([])
   const [f, set] = useState(() => proposeSkill(b, p.ownerRole))
   const [who, review] = useState('')
@@ -127,6 +130,30 @@ export function SkillEditor({ p, b }: { p: ManagedProcess; b: Blueprint }) {
           : 'Draft from a document'}
       </summary>
       <div className="pf-form">
+        {proposal && origin?.collection && (
+          <details>
+            <summary>Use collection skill · {proposal.title}</summary>
+            <p>
+              {origin.collection.name} v{origin.collection.revision} · Review these instructions before
+              copying.
+            </p>
+            <p style={{ whiteSpace: 'pre-wrap' }}>{proposal.instructions}</p>
+            <p>{proposal.example}</p>
+            <p>Replaces draft fields except the name, owner and evidence. Saved versions stay in history.</p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                edit(proposal)
+                tell(
+                  'Collection draft applied. Check the source passage, instructions and worked example before saving.',
+                )
+              }}
+            >
+              Use in this draft
+            </button>
+          </details>
+        )}
         <p>Choose a source and highlight a passage. Verify the policy before using it as instructions.</p>
         <label>
           Evidence document
@@ -269,6 +296,43 @@ export function SkillEditor({ p, b }: { p: ManagedProcess; b: Blueprint }) {
                     </small>
                   </label>
                 )}
+                <details>
+                  <summary>Use in Copilot Studio</summary>
+                  <p>
+                    Download SKILL.md below. In an agent built with the Microsoft Copilot harness, open Build,
+                    choose Add skill and upload the file. Check for a duplicate name and try the worked
+                    example in Preview. Usage may consume Copilot Credits.
+                  </p>
+                  <p>
+                    Manual upload only. The file grants no Finance access and does not install an ERP business
+                    skill.
+                  </p>
+                  <a
+                    href="https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/skills-add-existing"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Microsoft Learn · Upload a skill
+                  </a>
+                  {origin?.collection && !origin.restricted && (
+                    <p>
+                      If you adapted the collection, keep the source credits with your skill when sharing.{' '}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          downloadBytes(
+                            'collection-credits.txt',
+                            new TextEncoder().encode(collectionCredits(origin)),
+                            'text/plain',
+                          )
+                        }
+                      >
+                        Download source credits
+                      </button>
+                    </p>
+                  )}
+                </details>
                 <p>{losses}</p>
                 <KitDownloads
                   key={current.hash}
