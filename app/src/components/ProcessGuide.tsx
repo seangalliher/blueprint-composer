@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, FileText, Upload, ShieldCheck, Workflow, UserRound, Sparkles, LoaderCircle } from 'lucide-react'
+import { invoicePricePolicy } from '../domain/invoice-price'
 import { parseRequirementDocument } from '../domain/blueprint'
 import {ProcedureReview} from './ProcedureReview'
 import {initialPassages,reconcileProcedure,type Passage} from '../domain/procedure-review'
@@ -71,6 +72,8 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
   const [editing,correct]=useState(false)
   const [confirmed,confirmReview]=useState(false)
   const [doc, setDoc] = useState({ title: '', source: '', pilot: false, enabled: false, steps: [] as string[] })
+  const [strictPrice, setStrictPrice] = useState(false)
+  const pricePolicy = invoicePricePolicy(strictPrice)
   const [signInKey, identify] = useState('')
   const [account, setAccount] = useState('')
   const [options, list] = useState<Sandbox[]>([])
@@ -100,6 +103,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
       assign(extracted)
       correct(!pilot&&!steps.length)
       confirmReview(false)
+      setStrictPrice(false)
       setDoc({ source, pilot, title, steps, enabled: config.enabled })
       go(1)
     })
@@ -158,7 +162,20 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
             [Sparkles, 'Review agent', 'Suggest a question for the AP reviewer.'],
             [UserRound, 'AP reviewer', 'Decide whether to add an internal note.'],
           ].map(([Icon, title, text]) => <div key={String(title)}><Icon size={21}/><strong>{String(title)}</strong>{String(text)}</div>)}</div>
-          <p>Step 4 is the automation point. AP still owns matching, posting and payment.</p></>
+          <p>AP still owns matching, posting and payment.</p>
+          <details><summary>Compare price rules for step 4</summary>
+            <p>One unit costs $100 on the order and $101.50 on the invoice. Quantities match and no prior posting was found.</p>
+            <label>Review price differences above
+              <select disabled={!!busy} value={strictPrice ? '1' : '2'} onChange={event => setStrictPrice(event.target.value === '1')}>
+                <option value="2">2% or $100 · Standard</option>
+                <option value="1">1% or $100 · Stricter</option>
+              </select>
+            </label>
+            <p role="status">{pricePolicy.needsBuyer(10000, 10150, 1)
+              ? `The buyer checks the price because 1.5% exceeds ${pricePolicy.percent}%.`
+              : `AP continues routine review because 1.5% is within ${pricePolicy.percent}%.`}</p>
+          </details>
+          {strictPrice && <p>Save a separate 1% process for supplied invoice data. The standard process and Finance sandbox check stay unchanged.</p>}</>
           : <p>Review the extracted steps. You can refine roles and decisions in Processes. Only the reviewed invoice example supports sandbox testing.</p>}
         {!doc.pilot&&!!doc.steps.length&&<button type="button" className="button button-secondary" onClick={()=>{correct(!editing);confirmReview(false);warn('')}}>{editing?'Use original extraction':'Correct steps and roles'}</button>}
         {editing?<><ProcedureReview source={doc.source} rows={rows} change={r=>{assign(r);confirmReview(false);warn('')}}/>
@@ -202,8 +219,9 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
     {step === 2 && busy.startsWith('Waiting for Microsoft') && <button onClick={()=>void request(connection+'/sign-in/cancel',{}).catch(()=>warn('Sign-in could not be cancelled.'))}>Cancel sign-in</button>}
     {step > 0 && <footer>
       {step <= 3 && !locked ? <button className="button button-secondary" disabled={!!busy} onClick={() => { warn(''); go(step - 1) }}>Back</button> : <span/>}
-      {step === 1 && next(doc.pilot ? 'Save and continue' : 'Save process', () => void work('Saving locally…', async () => {
-        const saved = await request<{ pilot: boolean }>(guide + '/save', { title: doc.title, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
+      {step === 1 && next(strictPrice ? 'Save 1% process' : doc.pilot ? 'Save and continue' : 'Save process', () => void work('Saving locally…', async () => {
+        const saved = await request<{ pilot: boolean; name: string }>(guide + '/save', { title: doc.title, strictPrice, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
+        if (strictPrice) setDoc(previous => ({ ...previous, title: saved.name, pilot: false }))
         go(saved.pilot ? 2 : 5)
         refresh()
       }),editing&&(!confirmed||!rows.length))}

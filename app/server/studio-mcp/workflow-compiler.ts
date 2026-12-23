@@ -1,4 +1,4 @@
-import { invoiceCondition, invoiceRoute } from './invoice-rule.js'
+import { invoiceExpressions } from './invoice-rule.js'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { canonicalArtifactJson } from '../../src/domain/capabilities.js'
@@ -339,6 +339,12 @@ export function compileStudioWorkflowDefinition(
     asOf: options.asOf,
   })
   const binding = validateAgentNodeConnectionBinding(connectionBinding)
+  const invoiceRules = (plan.decisions ?? []).filter(d => d.rule !== undefined)
+  const strict = invoiceRules[0]?.rule === 'invoice-line-strict-v1'
+  if (invoiceRules.length && (invoiceRules.length !== 1 || (!strict && invoiceRules[0].rule !== 'invoice-line-v1'))) {
+    throw new Error('Unknown or ambiguous invoice mapping.')
+  }
+  const { invoiceCondition, invoiceRoute } = invoiceExpressions(strict)
   const actions: Record<string, CompiledWorkflowAction> = {}
   const agentKeyByNodeId = new Map<string, string>()
   const decisionsByPredecessor = new Map<string | null, NonNullable<StudioDraftPlan['decisions']>>()
@@ -357,7 +363,7 @@ export function compileStudioWorkflowDefinition(
       const key = sanitizeActionKey(decisionIndex, decision.sourceNodeId, 'cond')
       decisionIndex += 1
       const refAgentKey = decision.afterAgentSourceNodeId ? agentKeyByNodeId.get(decision.afterAgentSourceNodeId) : undefined
-      const invoice = decision.rule === 'invoice-line-v1'
+      const invoice = decision.rule !== undefined
       const expression: CompiledDecisionAction['expression'] = invoice
         ? { and: [{ equals: [invoiceCondition, 1] }] }
         : refAgentKey
@@ -451,7 +457,7 @@ export function compileStudioWorkflowDefinition(
             },
           },
           'body/message': buildAgentMessage(agent.name, agent.instructions, previousAgentKey)
-            + (plan.decisions?.some(d => d.rule === 'invoice-line-v1') ? `\nComputed route: @{${invoiceRoute}}` : ''),
+            + (invoiceRules.length > 0 ? `\nComputed route: @{${invoiceRoute}}` : ''),
         },
       },
     }

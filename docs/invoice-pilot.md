@@ -10,6 +10,22 @@ The AP manager wants to reduce the minutes from opening an exception to having
 a brief ready for review. Compare a manual review with an assisted one and
 include the time to check the brief. Count corrections as well as minutes.
 
+## Compare two price rules locally
+
+Choose **Start with a procedure → Try vendor invoice exceptions → Compare
+price rules for step 4**. The example has one unit, matching quantities,
+no prior posting and a $100 order billed at $101.50. With a 2% limit AP
+continues routine review. Select 1% to route the same line to the buyer.
+Both policies flag a total price difference above $100. An exact match to
+a limit does not exceed it.
+
+**Save 1% process** creates a separate blueprint and process for the
+supplied-data workflow. Reopening it preserves the stricter rule. Saving
+the same preset again reuses the unchanged process. Any edits to the
+reviewed mapping require a new review. This local comparison does not
+connect to Finance or change an existing Studio workflow. The guided
+Finance duplicate check remains separate and uses the standard pilot.
+
 ## Connected pilot · supervised note
 
 For a guided duplicate check, choose a sandbox invoice that already has a

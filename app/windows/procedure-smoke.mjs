@@ -52,6 +52,22 @@ try {
 
   await library()
   await button('Start with a procedure').click()
+  await page.getByRole('button', { name: /Try vendor invoice exceptions/ }).click()
+  await page.getByText('Compare price rules for step 4').click()
+  await expect(page.getByText(/AP continues routine review/)).toBeVisible()
+  await page.getByLabel(/Review price differences above/).selectOption('1')
+  await expect(page.getByText(/The buyer checks the price/)).toBeVisible()
+  await checkAccess(page, 'Stricter invoice policy')
+  await button('Save 1% process').click()
+  await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Find .*1% price review/)).toBeVisible()
+  await button('Done').click()
+  await page.goto('http://127.0.0.1:48968/?view=portfolio')
+  await expect(page.getByText('Vendor invoice exception resolution (1% price review)', { exact: true }).first()).toBeVisible()
+  await expect(button('Edit diagram')).toBeVisible()
+  await button('Portfolio').click()
+  await library()
+  await button('Start with a procedure').click()
   const text = 'The clerk checks evidence. A manager must approve the return.'
   await field('Choose procedure').setInputFiles({
     name: 'Returns.txt',

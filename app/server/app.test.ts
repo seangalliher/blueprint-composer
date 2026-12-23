@@ -99,6 +99,11 @@ describe('local Express API', () => {
     const save = (text: string) => send('/api/guide/save', 'POST', { title: 'Example', source: text })
     expect((await save('1. Check a document.\n2. Record feedback.')).data).toMatchObject({ pilot: false })
     expect((await save(source)).data).toMatchObject({ pilot: true })
+    for (let i = 0; i < 2; i++) {
+      const alternate = await send('/api/guide/save', 'POST', { title: 'Example', source, strictPrice: true })
+      expect(alternate.data).toMatchObject({ pilot: false, name: expect.stringContaining('1%') })
+    }
+    expect((await send('/api/guide/save', 'POST', { title: 'Other', source: '1. Other.', strictPrice: true })).status).toBe(400)
     expect((await save(source)).data).toMatchObject({ pilot: true })
     expect((await send('/api/guide/test', 'POST', {})).status).toBe(404)
   })

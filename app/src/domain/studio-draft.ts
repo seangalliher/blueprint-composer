@@ -18,7 +18,7 @@ export const studioReviewOutputSchema = {
 } as const
 
 export interface PlannedDecisionCondition {
-  rule?: 'invoice-line-v1'
+  rule?: 'invoice-line-v1' | 'invoice-line-strict-v1'
   sourceNodeId: string
   label: string
   afterAgentSourceNodeId: string | null

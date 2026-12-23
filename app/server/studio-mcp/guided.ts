@@ -100,16 +100,18 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
   })
   app.get('/api/guide', (_, response) => response.json({ source: sop(), enabled: Boolean(c), bridge: bridgeStatus().state }))
   app.post('/api/guide/save', (req, response) => {
-    const { source, title } = z.object({ source: str.max(200000), title: str.max(300) }).parse(req.body)
-    if (source.replaceAll('\r\n', '\n').trim() === sop().replaceAll('\r\n', '\n').trim()) {
-      const { process, blueprint } = invoicePilot(source)
+    const { source, title, strictPrice } = z.object({ source: str.max(200000), title: str.max(300), strictPrice: z.boolean().optional() }).parse(req.body)
+    const isSample = source.replaceAll('\r\n', '\n').trim() === sop().replaceAll('\r\n', '\n').trim()
+    if (strictPrice && !isSample) return response.status(400).json({ message: 'This policy requires the reviewed invoice example.' })
+    if (isSample) {
+      const { process, blueprint } = invoicePilot(source, undefined, undefined, strictPrice)
       const current = store.getProcess(process.id)
       const saved = store.getBlueprint(blueprint.id)
       ensure(!current || saved)
       buildMappedStudioPlan(current ?? process, saved ?? blueprint, { includeDecisions: true })
       if (!saved) store.saveEditedBlueprint(blueprint)
       if (!current) store.saveProcess(process)
-      response.json({ pilot: true, name: process.name })
+      response.json({ pilot: !strictPrice, name: process.name })
     } else {
       const draft = parseRequirementDocument(title, source)
       const id = 'guided-' + randomUUID()
