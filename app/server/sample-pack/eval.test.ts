@@ -56,16 +56,11 @@ describe('sample pack evaluation (#105)', () => {
       }
     })
 
-    it('reads the numbered step tables in Markdown and Word files, with their roles and systems, but not in PDF files', async () => {
+    it('reads the numbered step tables in Markdown, Word and PDF files with their roles and systems', async () => {
       const tables = (await scoresOf()).filter(entry => entry.rendition.expectations.shape === 'markdown-table')
       expect(tables.length).toBeGreaterThan(0)
       for (const { rendition, score } of tables) {
         const name = `${rendition.slug}.${rendition.format}`
-        if (rendition.format === 'pdf') {
-          // A PDF table comes out of text extraction as interleaved fragments, so the Copilot-hosted generator reads it.
-          expect(score.stepRecall, name).toBe(0)
-          continue
-        }
         expect(score.stepRecall, name).toBe(1)
         expect(score.roleAccuracy, name).toBe(1)
         expect(score.systemCoverage, name).toBe(1)

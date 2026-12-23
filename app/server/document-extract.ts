@@ -3,6 +3,7 @@ import { crc32, inflate as zlibInflate, inflateRaw } from 'node:zlib'
 import JSZip from 'jszip'
 import { SaxesParser } from 'saxes'
 import { MAX_DOCUMENT_BINARY_BYTES, MAX_DOCUMENT_CHARACTERS, MAX_PDF_PAGES } from '../src/domain/generation-limits.js'
+import { pdfStepTables } from './pdf-step-table.js'
 import { oneLine, tableRowText } from '../src/domain/table-text.js'
 
 const inflate = promisify(inflateRaw)
@@ -1469,6 +1470,8 @@ const PDF_SHARED_FONT = 0.1
 
 /** A run of text on one line of a PDF page and the layout of that text. */
 interface PdfSpan {
+  value: string
+  width: number
   characters: number
   size: number
   baseline: number
@@ -1728,6 +1731,7 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
     const segments: ExtractedDocumentSegment[] = []
     let approxChars = 0
 
+    let priorGrid: ReturnType<typeof pdfStepTables>['carry']
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber)
       try {
@@ -1802,7 +1806,7 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
             const matrixHeight = hasTransform ? Math.hypot(transform[2], transform[3]) : 0
             const size = typeof item.height === 'number' && item.height > 0 ? item.height : matrixHeight > 0 ? matrixHeight : baselineScale
             if (characters > 0 && s !== undefined && t !== undefined && Number.isFinite(s) && Number.isFinite(t) && size > 0 && Number.isFinite(size)) {
-              line.spans.push({ characters, size, baseline: t, start: s, font: typeof item.fontName === 'string' ? item.fontName : '', ux, uy })
+              line.spans.push({ value: value.trim(), width: item.width, characters, size, baseline: t, start: s, font: typeof item.fontName === 'string' ? item.fontName : '', ux, uy })
             }
             prevEndedWithBreakOrSpace = /\s$/.test(value)
             if (s !== undefined && t !== undefined) {
@@ -1822,7 +1826,9 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedDocumentR
             prevUy = undefined
           }
         }
-        const cleaned = sanitizeExtractedText(joinPdfLines(lines))
+        const layout = pdfStepTables(lines, joinPdfLines, priorGrid)
+        priorGrid = layout.carry
+        const cleaned = sanitizeExtractedText(layout.text)
         if (!cleaned) continue
         const position = `Page ${pageNumber}`
         approxChars += position.length + 3 + cleaned.length + 2

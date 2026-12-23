@@ -911,7 +911,8 @@ it is published.
 the **Sources** drawer does and scores the blueprint a generator builds against the
 expected steps. **Recall** is the share of expected steps found, **precision** is the
 share of extracted steps that match one, and the other columns are scored per step. A
-cell is the average over the files. These numbers were measured on 2026-12-18. A quote
+cell is the average over the files. The offline figures were updated on 2026-12-23 UTC. The hosted
+figures below are the historical 2026-12-18 run. A quote
 counts as the document's own text when it matches the document with its whitespace
 collapsed, the rule that the Copilot host's own check applies, so the score does not
 prove that a quote is the document's text byte for byte. A test checks that for the
@@ -919,8 +920,13 @@ offline parser, which quotes the document without a model in between, on every s
 with LF and with CRLF line breaks.
 
 **Local parser (offline), 36 files.** The three formats score the same for every list
-shape. The table shape is read in Markdown and Word files and not in PDF files. Prose is
-not read, and the parser never works out a decision or an approval from a sentence.
+shape. All five sample step tables passed in Markdown, Word and PDF. For PDF, the
+extractor looks for four aligned columns headed # (or Step or No.), Role, Action
+and System. The first row must start at 1. A new page can continue the same
+grid when numbering and positions agree. Composer repeats the headings in
+the extracted page text for review. Check the original for merged cells,
+unusual layouts and changes of column meaning. The deterministic parser
+does not infer actions from prose or approval logic from a sentence.
 
 | Shape | Files | Recall | Precision | Roles | Decisions and approvals | Systems | Source links |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -928,14 +934,14 @@ not read, and the parser never works out a decision or an approval from a senten
 | Checklist | 7 | 100% | 100% | 0% | 0% | 100% | 100% |
 | Step paragraphs | 4 | 100% | 100% | 0% | 0% | 100% | 100% |
 | Runbook with a payload | 4 | 100% | 100% | 0% | 0% | 100% | 100% |
-| Step table | 5 | 60% | 100% | 60% | 0% | 60% | 60% |
+| Step table | 5 | 100% | 100% | 100% | 0% | 100% | 100% |
 | Narrative prose | 6 | 0% | 0% | 0% | 0% | 0% | 0% |
 
 The numbered SOP loses precision because one sample lists its records as bullets, which a
 line-based parser reads as steps. That is the behavior to expect from a real document.
-The Word and PDF files of the runbook shape set the payload in a monospace font without
-fence markers, so a numbered line inside such a payload would be read as a step. The
-samples' payloads hold none, and only the Markdown files exercise code fences.
+The Markdown, Word and PDF runbook samples include explicit fence markers.
+The parser skips the fenced content. Monospace type alone does not mark
+a payload as an example.
 
 **Copilot-hosted generator, 16 Markdown files, one run each.** It reads every shape.
 Its precision is lower because it adds the trigger, the end and the branch nodes that a
