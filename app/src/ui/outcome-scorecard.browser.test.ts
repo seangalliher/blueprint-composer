@@ -142,6 +142,25 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('edits proposed outcome basel
       await uiExpect(scorecard.getByLabel('Proposed owner ID', { exact: true })).toBeEnabled()
       await uiExpect(scorecard.getByRole('button', { name: 'Export plan', exact: true })).toBeDisabled()
       await uiExpect(scorecard.getByRole('button', { name: 'Import evidence', exact: true })).toBeDisabled()
+      const dates = scorecard.locator('.outcome-windows input[type="date"]')
+      await uiExpect(dates).toHaveCount(4)
+      await page.emulateMedia({ forcedColors: 'active' })
+      await dates.first().focus()
+      for (const direction of ['Tab', 'Shift+Tab']) {
+        let count = 0
+        for (let i = 0; i < 30; i++) {
+          const active = scorecard.locator('.outcome-windows input[type="date"]:focus-within')
+          if (!await active.count()) break
+          await uiExpect(active).toHaveCSS('outline-style', 'solid')
+          await uiExpect(active).toHaveCSS('outline-width', '2px')
+          count++
+          await page.keyboard.press(direction)
+        }
+        expect(count).toBeGreaterThanOrEqual(4)
+        expect(count).toBeLessThan(30)
+        if (direction === 'Tab') await page.keyboard.press('Shift+Tab')
+      }
+      await page.emulateMedia({ forcedColors: 'none' })
       if (viewport.width === 1440) expect((await scorecard.boundingBox())!.width).toBe(980)
       else {
         const heading = (await scorecard.getByRole('heading', { name: processRecord.name, exact: true }).boundingBox())!
@@ -641,12 +660,26 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('draws the synthetic sample s
       await uiExpect(trend).toBeVisible()
       await uiExpect(trend.locator('circle')).toHaveCount(10)
       expect(((await trend.locator('.recharts-line-curve').getAttribute('d')) ?? '').split('L')).toHaveLength(10)
-      expect(await modal.locator('.outcome-chart-frame [tabindex="0"]').count()).toBeGreaterThanOrEqual(1)
+      await uiExpect(modal.locator('.outcome-chart-frame [tabindex="0"]')).toHaveCount(3)
+      const chart = (name: RegExp) => modal.getByRole('application', { name })
+      const comparisonChart = chart(/Synthetic example .* Cycle time comparison/)
+      const distributionChart = chart(/Synthetic example .* Case outcomes .*10 cases/)
+      await uiExpect(chart(/Synthetic example .* Cycle time by case/)).toBeVisible()
+      await comparisonChart.focus()
+      await page.keyboard.press('Tab')
+      await uiExpect(distributionChart).toBeFocused()
+      await page.keyboard.press('Tab')
+      await uiExpect(charts.locator('.outcome-chart-values summary')).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await uiExpect(distributionChart).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await uiExpect(comparisonChart).toBeFocused()
       await charts.scrollIntoViewIfNeeded()
       await charts.screenshot({ path: join(artifacts, `charts-${surface.colorScheme}-${surface.width}.png`) })
 
       const compare = charts.getByRole('combobox', { name: /^Compare metric/ })
       await compare.selectOption({ label: 'First-pass completion' })
+      await uiExpect(chart(/Synthetic example .* First-pass completion comparison/)).toBeVisible()
       await uiExpect(charts.locator('figure.outcome-comparison')).toHaveAttribute('aria-label', 'First-pass completion baseline target and sample comparison')
       await uiExpect(charts.locator('.outcome-chart-legend dd')).toHaveText(['70%', '90%', '80%'])
       await compare.selectOption({ label: 'Cycle time' })

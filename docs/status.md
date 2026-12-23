@@ -176,7 +176,14 @@ These are not checked:
   present in normal and emulated forced colors at 200% zoom. The Edge
   portfolio walkthrough checks Tab and Shift+Tab across the last two
   steps and verifies selection stays unchanged. Field entry was automated.
-  Screen reader behavior and a full keyboard and focus audit remain open.
+  A further Windows check with Chromium 158.0.8127.18 at native 200% zoom
+  (320 CSS pixels) and emulated forced colors reproduced an extra unnamed
+  donut stop, unnamed chart controls (#112) and a lost date-field outline
+  on the calendar button (#113). After the fixes, the accessibility tree
+  named all three charts and the calendar button retained the field outline.
+  Browser tests check forward and reverse focus, the metric name after a
+  selection change and access to the table of values. No screen reader was
+  used. Screen reader behavior and a full keyboard and focus audit remain open.
 * GitHub's registered `copilotd` host and authenticated Copilot generation on macOS and Linux.
 
 ## What to expect from 0.1

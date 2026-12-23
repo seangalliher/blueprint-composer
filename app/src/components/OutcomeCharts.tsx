@@ -36,7 +36,7 @@ export default function OutcomeCharts({ data }: { data: OutcomeChartData }) {
         <p className="outcome-chart-unit">{unitLabel} per case</p>
         <div className="outcome-chart-frame" data-chart="metric-comparison">
           {bars.length ? <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <BarChart data={bars} layout="vertical" margin={{ top: 8, right: 12, bottom: 4, left: 0 }} accessibilityLayer>
+            <BarChart title={`${provenanceLabel} · ${metric.label} comparison (${unitLabel} per case)`} data={bars} layout="vertical" margin={{ top: 8, right: 12, bottom: 4, left: 0 }} accessibilityLayer>
               <CartesianGrid horizontal={false} stroke="var(--pbc-border)" strokeDasharray="3 3" />
               <XAxis type="number" domain={[0, upperBound]} tickFormatter={value => `${compactNumber(value)}${metric.unit.unit === 'percent' ? '%' : ''}`} tick={{ fill: 'var(--pbc-text-soft)', fontSize: 11 }} axisLine={false} tickLine={false} />
               <YAxis type="category" dataKey="label" width={116} tick={{ fill: 'var(--pbc-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
@@ -53,7 +53,7 @@ export default function OutcomeCharts({ data }: { data: OutcomeChartData }) {
         <div className="outcome-chart-frame outcome-donut" data-chart="case-outcomes">
           {data.coverage && data.coverage.cases > 0 ? <>
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <PieChart accessibilityLayer><Pie data={outcomes.filter(entry => entry.value > 0)} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="82%" paddingAngle={2} stroke="var(--pbc-surface)" strokeWidth={2} isAnimationActive={false}>{outcomes.filter(entry => entry.value > 0).map(entry => <Cell key={entry.id} fill={entry.fill} />)}</Pie><Tooltip contentStyle={tooltipStyle} formatter={value => [`${value} ${value === 1 ? 'case' : 'cases'}`, synthetic ? 'Synthetic cases' : 'Imported cases']} /></PieChart>
+              <PieChart title={`${provenanceLabel} · Case outcomes (${data.coverage.cases} cases)`} accessibilityLayer><Pie rootTabIndex={-1} data={outcomes.filter(entry => entry.value > 0)} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="82%" paddingAngle={2} stroke="var(--pbc-surface)" strokeWidth={2} isAnimationActive={false}>{outcomes.filter(entry => entry.value > 0).map(entry => <Cell key={entry.id} fill={entry.fill} />)}</Pie><Tooltip contentStyle={tooltipStyle} formatter={value => [`${value} ${value === 1 ? 'case' : 'cases'}`, synthetic ? 'Synthetic cases' : 'Imported cases']} /></PieChart>
             </ResponsiveContainer>
             <div className="outcome-donut-total" aria-hidden="true"><strong>{data.coverage.cases}</strong><span>{synthetic ? 'sample cases' : 'imported cases'}</span></div>
           </> : <p className="outcome-chart-empty" role="status">{data.coverage ? 'No cases in this preview.' : 'Case outcomes not available.'}</p>}
@@ -80,7 +80,7 @@ export function SampleOutcomeContent() {
     <OutcomeCharts data={sample.data} />
     <figure className="outcome-sample-trend" aria-label="Synthetic cycle time by case"><div className="outcome-section-heading"><h3><Clock3 size={16} />Cycle time by sample case</h3><span>Minutes / all ten cases</span></div>
       <div className="outcome-chart-frame" data-chart="sample-cycle-time"><ResponsiveContainer width="100%" height="100%" minWidth={0}>
-        <LineChart data={sample.cases.map(entry => ({ ...entry, label: entry.id.slice(-2) }))} margin={{ top: 12, right: 12, bottom: 4, left: 0 }} accessibilityLayer>
+        <LineChart title="Synthetic example · Cycle time by case (minutes)" data={sample.cases.map(entry => ({ ...entry, label: entry.id.slice(-2) }))} margin={{ top: 12, right: 12, bottom: 4, left: 0 }} accessibilityLayer>
           <CartesianGrid vertical={false} stroke="var(--pbc-border)" strokeDasharray="3 3" />
           <XAxis dataKey="label" tick={{ fill: 'var(--pbc-text-soft)', fontSize: 11 }} axisLine={false} tickLine={false} />
           <YAxis domain={[0, 'auto']} width={32} tick={{ fill: 'var(--pbc-text-soft)', fontSize: 11 }} axisLine={false} tickLine={false} />
