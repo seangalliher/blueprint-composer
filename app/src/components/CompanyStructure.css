@@ -1,0 +1,85 @@
+.modal.ownership {
+  width: min(980px, 96vw);
+  max-width: 96vw;
+}
+.ownership .modal-inner {
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.ownership-tools,
+.ownership-edit > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ownership :is(input, select) {
+  background: var(--pbc-bg-elevated);
+  color: var(--pbc-text);
+  padding: 8px;
+  border: 1px solid var(--pbc-border-strong);
+  border-radius: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.ownership-tools input[type='date'] {
+  margin-left: 6px;
+}
+.ownership-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.ownership-tree {
+  overflow: auto;
+  max-height: 52dvh;
+  padding: 4px;
+}
+.ownership-tree button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  min-height: 58px;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.ownership-tree svg {
+  flex-shrink: 0;
+}
+.ownership-tree small {
+  display: block;
+  color: var(--pbc-text-soft);
+}
+.ownership button[aria-pressed='true'] {
+  background: var(--pbc-accent-soft);
+  border-color: var(--pbc-link);
+  color: var(--pbc-link);
+}
+.ownership-edit {
+  padding: 14px;
+  background: var(--pbc-bg-elevated);
+  border: 1px solid var(--pbc-border);
+  border-radius: 14px;
+}
+.ownership-edit h3 {
+  margin: 0 0 10px;
+}
+.ownership-edit label {
+  flex: 1;
+  min-width: min(100%, 120px);
+}
+.ownership-edit input,
+.ownership-edit select {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+}
+@media (max-width: 720px) {
+  .ownership-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ownership-tree {
+    max-height: 26dvh;
+  }
+}

@@ -94,3 +94,20 @@ Existing process objectives remain local until their owners link them to shared
 records. Never infer identity from display text. The model needs migration,
 access checks, revision history and conflict handling. The prototype only
 illustrates selected paths. Track production work in #115–#120.
+
+## Local ownership history
+
+Store dated revisions of direct ownership separately from the company
+profile. Use company IDs for both ends and integer basis points for the
+stake. Multiple parents may hold up to 100% in aggregate. An unallocated
+balance is unknown. Reject cycles before saving. A revision replaces the
+complete ownership view from its effective date until the next effective
+date. For the initial local editor, only append at or after the last date.
+A correction on the same date supersedes the earlier view and keeps its audit
+record. Undo appends a compensating revision with optimistic concurrency.
+
+The local workspace has one trusted user. Project the graph onto the allowed
+company IDs before building any branch, search result or count. A future
+shared service must apply that boundary server-side before returning data.
+Keep secondary parents visible as references and expand each company once.
+Do not infer voting rights, operational control or ERP access from ownership.

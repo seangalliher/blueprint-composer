@@ -8,6 +8,7 @@ import {change as stepChange,cadence as planCadence,planRows,type Plan} from '..
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
+import { ownershipProblem, structure } from '../src/domain/ownership.js'
 import { businessModel } from '../src/domain/business-model.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
@@ -174,6 +175,7 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS execution_choices(process TEXT NOT NULL, blueprint TEXT NOT NULL, cadence TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(process,blueprint,cadence));
         CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_models (company TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY(company, version));
         CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_profiles (id TEXT PRIMARY KEY, record TEXT NOT NULL);
@@ -498,6 +500,26 @@ export class BlueprintStore {
   getBlueprint(id: string): Blueprint | undefined {
     const row = this.database.prepare('SELECT model FROM blueprints WHERE id = ?').get(id)
     return row ? JSON.parse(row.model as string) as Blueprint : undefined
+  }
+
+  ownership(asOf = '9999-12-31') {
+    const row = this.database.prepare('SELECT record FROM ownership_history WHERE effective <= ? ORDER BY version DESC LIMIT 1').get(asOf)
+    return row ? structure.parse(JSON.parse(row.record as string)) : null
+  }
+
+  saveOwnership(value: unknown) {
+    const input = structure.safeParse(value)
+    if (!input.success) throw new ProcessCatalogError('invalid')
+    return this.transaction(() => {
+      const draft = input.data
+      const previous = this.ownership()
+      if ((previous?.version ?? 0) !== draft.version || (previous && previous.effective > draft.effective))
+        throw new ProcessCatalogError('conflict')
+      if (ownershipProblem(this.directory().companies, draft.edges)) throw new ProcessCatalogError('invalid')
+      const saved = { ...draft, version: draft.version + 1 }
+      this.database.prepare('INSERT INTO ownership_history VALUES (?,?,?)').run(saved.version, saved.effective, JSON.stringify(saved))
+      return saved
+    })
   }
 
   companyModel(id: string, revision?: number) {

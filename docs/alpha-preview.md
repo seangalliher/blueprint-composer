@@ -200,3 +200,19 @@ shows the process it belongs to. Choose a design dependency to open its
 step on the map. A linked workflow opens the process workflow list. Use
 **Processes** to return to objectives. Links describe the design and do
 not establish that an asset has been deployed or run.
+
+### Review company ownership
+
+In **Company model**, choose **Company structure**. Search or select a
+company in either Hierarchy or List. Drag a company onto its owner in
+Hierarchy, or use **Add owner** and **Remove** with the keyboard. A new
+single owner starts at 100%. Review the stake before saving. To model a
+50/50 venture, set the first stake to 50% and add the other owner. A partner
+reference points to the same venture. The directory counts each company once.
+
+The default view includes the latest planned revision. **As of** shows the
+ownership links effective on the chosen day using today's company directory.
+It does not reconstruct historical names or company existence. Save an
+effective date at or after the latest revision. **Undo last save** is available
+during this editing session and appends a correction. Only local ownership
+changes. No access rights, approvals, deployments or ERP records change.

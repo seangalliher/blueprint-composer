@@ -16,6 +16,7 @@ import { current, type Strategy } from '../domain/strategy'
 import { participation } from '../ui/swimlanes'
 import { invoiceCollection, type Collection } from '../domain/collections'
 import { CompanyGoals } from './CompanyGoals'
+import { CompanyStructure } from './CompanyStructure'
 import { ModelIndex } from './ModelIndex'
 import './CompanyModel.css'
 
@@ -159,6 +160,13 @@ export function CompanyModel({
         />
       )}
       <section aria-label="Find a process">
+        {!sample && directory.companies.length > 0 && (
+          <CompanyStructure
+            companies={directory.companies}
+            company={company}
+            open={(id) => switchCompany(id, '')}
+          />
+        )}
         <label className="model-search">
           <Search />
           <input

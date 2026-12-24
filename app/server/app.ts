@@ -1,4 +1,5 @@
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
+import { z } from 'zod'
 import { join } from 'node:path'
 import { APP_DIRECTORY } from './paths.js'
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express'
@@ -512,6 +513,15 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
   app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
   app.post('/api/invoice-design', (req,res)=>res.json(store.reviewInvoiceDesign(req.body)))
+  app.get('/api/company-ownership', (req,res) => {
+    const date = req.query.date
+    if (date !== undefined && (typeof date !== 'string' || !z.iso.date().safeParse(date).success)) {
+      res.status(400).json({ message: 'Choose a date.' })
+      return
+    }
+    res.json(store.ownership(date))
+  })
+  app.post('/api/company-ownership', (req,res) => res.json(store.saveOwnership(req.body)))
   app.get('/api/company-model/:id', (req,res) => res.json(store.companyModel(req.params.id)))
   app.get('/api/company-model/:id/:version', (req,res) => {
     const revision = Number(req.params.version)
