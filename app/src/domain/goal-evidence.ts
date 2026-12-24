@@ -1,0 +1,89 @@
+import type { TreeEntry } from './object-tree'
+import type { Journal, Sample } from './improvements'
+import { studioWorkflowIdentity } from './process-catalog'
+import type { Rates } from './invoice-cost'
+
+// A case sample can inform a review. Never infer the meaning of a key
+// result from its free-text metric or convert workflow success into savings.
+function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number) {
+  const { trace: t, summary: s } = sample
+  if (
+    t.company !== entry.companyId ||
+    t.process !== entry.p.id ||
+    t.blueprint !== entry.p.blueprintId ||
+    s.source !== t.source
+  )
+    return []
+  const simulation = t.source === 'synthetic'
+  const identity = simulation ? undefined : studioWorkflowIdentity(t.deployment)
+  const link =
+    identity &&
+    entry.p.workflows.find(
+      (w) =>
+        w.url === t.deployment &&
+        w.serviceRevision === t.revision &&
+        w.blueprintVersion === t.version &&
+        w.lifecycle === 'published',
+    )
+  const gaps: string[] = []
+  if (
+    entry.p.version !== t.processVersion ||
+    entry.b?.id !== t.blueprint ||
+    entry.b.version !== t.version
+  )
+    gaps.push('Process or blueprint changed')
+  if (!simulation && !link) gaps.push('Published workflow link or service revision changed')
+  const times = t.records.flatMap((r) => r.events.map((e) => Date.parse(e.at)))
+  const first = Math.min(...times)
+  const last = Math.max(...times)
+  const days = Math.floor((now - last) / 86400000)
+  if (days < 0) gaps.push('Future events')
+  if (s.count < s.population) gaps.push('Partial coverage')
+  if (s.minutes === null) gaps.push('Missing effort')
+  if (s.credits === null) gaps.push('Missing credits')
+  if (s.correct === null) gaps.push('Missing verdicts')
+  const cost =
+    s.minutes === null || s.credits === null
+      ? null
+      : ((s.minutes * rates.hourly) / 60 + s.credits * rates.price) / s.count
+  return [
+    {
+      simulation,
+      identity,
+      gaps,
+      first,
+      last,
+      days,
+      cost,
+      rates,
+      sample,
+      suggestion: simulation
+        ? 'Collect actual cases before changing a target.'
+        : gaps.length
+          ? 'Resolve evidence gaps before comparing this sample with a target.'
+          : s.deviations
+            ? 'Review the first differing step in Compare with the process owner.'
+            : s.correct !== s.count
+              ? 'Review incorrect cases with the process owner.'
+              : 'Check the metric, population and period with the objective owner before revising the goal.',
+    },
+  ]
+}
+
+export function goalEvidence(entry: TreeEntry, journal: Journal, now: number) {
+  return journal.history
+    .flatMap((row) => {
+      if (
+        row.company !== entry.companyId ||
+        row.process !== entry.p.id ||
+        row.blueprint !== entry.p.blueprintId ||
+        row.action.kind !== 'Optimize'
+      )
+        return []
+      const { rates } = row.action
+      return [row.later, row.baseline].flatMap((sample) =>
+        sample ? evidence(entry, sample, rates, now) : [],
+      )
+    })
+    .sort((a, b) => b.last - a.last)
+}

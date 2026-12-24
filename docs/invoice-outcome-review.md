@@ -6,6 +6,28 @@ own report, or a signed copy of the operator's figures is insufficient.
 This optional integration requires an external reviewer. Composer does
 not issue reviewer credentials or send records outside the workspace.
 
+## Review a company target
+
+In **Company model**, choose a company and a process linked to a key
+result. Expand **Company targets** and **Review evidence for these
+targets**. Each invoice sample belongs to that company and process.
+The event dates show how old the evidence is. Compare the recorded
+process, blueprint and published service revision with the current
+design before using the sample. A link reflects the local register at
+review time. It does not poll the tenant.
+
+For example, six simulated exceptions give a useful rehearsal. Six
+successful workflow runs alone say nothing about minutes saved. Even
+a measured decline in clerk effort does not establish that suppliers
+were paid sooner. Check the actual payment dates, period and population
+against the key result with its owner. Use **View outcomes** for other
+measures and **Compare** for invoice paths and reviewer checks.
+
+The cost estimate includes recorded minutes at the saved labor rate
+and credits at the saved unit price. Missing inputs leave cost unknown.
+It excludes fixed costs. Opening a review leaves the company strategy,
+the design and the shared library unchanged.
+
 ## Administrator setup
 
 Use a managed Windows installation with Windows in C:\Windows. Assign a

@@ -196,6 +196,7 @@
   display: none;
 }
 
+.goal-evidence { overflow-wrap: anywhere; }
 .goal-trace summary { cursor: pointer; color: var(--pbc-link); font-weight: 600; padding-block: 10px; }
 .pf .company-model .goal-trace button {
   display: grid;

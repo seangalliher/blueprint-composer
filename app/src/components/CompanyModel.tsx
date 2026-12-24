@@ -23,6 +23,7 @@ import { participation } from '../ui/swimlanes'
 import { invoiceCollection, type Collection } from '../domain/collections'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
+import { GoalEvidence } from './GoalEvidence'
 import { GoalTrace } from './GoalTrace'
 import { CompanyGoals } from './CompanyGoals'
 import { CompanyStructure, type DirectoryPlace } from './CompanyStructure'
@@ -279,7 +280,9 @@ export function CompanyModel({
             </strong>
             {active.b && strategy(active.p, active.b)}
           </div>
-          <GoalTrace key={active.p.id} trace={traces.get(active.p.id)} />
+          <GoalTrace key={active.p.id} trace={traces.get(active.p.id)}>
+            <GoalEvidence entry={active} />
+          </GoalTrace>
           {!org && !sample && active.org && <button onClick={() => switchCompany(active.companyId, active.p.id)}>View company goals</button>}
           <div className="model-chain">
             <div>

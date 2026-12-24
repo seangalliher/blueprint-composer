@@ -9,7 +9,7 @@ function focusResult(id: string) {
   target.scrollIntoView({ block: 'center' })
 }
 
-export function GoalTrace({ trace }: { trace?: Trace }) {
+export function GoalTrace({ trace, children }: { trace?: Trace; children?: React.ReactNode }) {
   if (!trace) return null
   return (
     <div className="goal-trace">
@@ -25,6 +25,7 @@ export function GoalTrace({ trace }: { trace?: Trace }) {
               <small>Through {capabilities.map(c => c.name).join(', ')}</small>
             </button>
           ))}
+          {children}
         </details>
       )}
     </div>
