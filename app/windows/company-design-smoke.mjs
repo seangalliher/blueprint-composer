@@ -307,8 +307,50 @@ try {
   await expect(dialog).toContainText('Northwind JV · v3')
   await expect(field('Proposed Invoice tolerance')).toHaveValue('1%')
   await button('Close dialog').click()
+  const workflowId = '44444444-4444-4444-8444-444444444444'
+  let driftReads = 0
+  let selected = envId
+  const key = 'a'.repeat(32)
+  const fixture = async route => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.current.processes.find(p=>p.area==='Source to pay').workflows=[{
+      name:'Invoice review', stage:'draft', environment:envId, workflowId,
+      verification:'service-verified', serviceRevision:'initial', version:1, current:false
+    }]
+    await route.fulfill({response,json})
+  }
+  await page.route('**/api/company-design/*',fixture)
+  await page.route('**/api/studio/connection',route=>route.fulfill({json:{
+    transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,
+    onlineToolCount:1,ready:true,checkedAt:'2025-11-01',signInKey:key,
+    environment:{id:selected,name:'Training',type:'Sandbox'}
+  }}))
+  await page.route('**/api/studio/mcp/drift',route=>{
+    const data=route.request().postDataJSON()
+    expect(data.review.signInKey).toBe(key)
+    expect(data.review.fingerprint).toHaveLength(64)
+    expect(data.workflowId).toBe(workflowId)
+    expect(data.environmentId).toBe(envId)
+    driftReads++
+    return route.fulfill({json:{workflowId,environmentId:envId,status:'drifted',revision:'latest',
+      lifecycle:'published',checkedAt:new Date().toISOString(),driftReasons:[]}})
+  })
   await button('Business Core').click()
   await expect(dialog).toContainText('Manual source · Manual review')
+  await dialog.locator('summary').filter({hasText:'Source to pay'}).first().click()
+  expect(driftReads).toBe(0)
+  await button('Check Studio version').click()
+  await expect(dialog).toContainText('Revision changed')
+  await expect(dialog).toContainText('State differs from saved link')
+  await expect(dialog).toContainText('Definition changed in Studio')
+  await checkAccess(page,'Studio version comparison')
+  selected=crypto.randomUUID()
+  await button('Check Studio version').click()
+  await expect(dialog).toContainText('Select the linked sandbox')
+  await expect(dialog).not.toContainText('Revision changed')
+  expect(driftReads).toBe(1)
+  await page.unroute('**/api/company-design/*',fixture)
   await expect(dialog).toContainText('Plan missing setup')
   await button('Compare core settings').click()
   await expect(field('Invoice tolerance policy')).toHaveValue('3%')

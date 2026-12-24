@@ -539,7 +539,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       processVersion:process.version,blueprintVersion:blueprint.version,owner:'Finance',reviewer:'Controller',
       metric:'Minutes',direction:'reduce',goal:'Reduce delays',today:'Manual',changes:'Check locally'})
     await db.close()
-    const h = makeMcpHarness({publishing:{grants:approvedPublishGrants,tool:publishableManageWorkflowsTool}})
+    const h = makeMcpHarness({grouping:true,publishing:{grants:approvedPublishGrants,tool:publishableManageWorkflowsTool}})
     await h.connection.selectEnvironment(SANDBOX_ENV_ID)
     const api = await startPublishRoutes(h,dir)
     try {
@@ -566,6 +566,18 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect((await validate(target)).status).toBe(409)
       expect((await create(2)).status).toBe(409)
       expect(h.calls.filter(c=>c.action==='create')).toHaveLength(1)
+      const view = (await api.getJson('/api/company-design/' + company.id)).json
+      const review = {company:company.id,version:0,fingerprint:view.fingerprint,signInKey:target.signInKey}
+      const read = (change:object) => api.postJson('/api/studio/mcp/drift',{
+        processId:p.id,environmentId:SANDBOX_ENV_ID,workflowId:CREATED_FLOW_ID,review:{...review,...change},
+      })
+      const start = h.calls.length
+      expect((await read({version:1})).status).toBe(409)
+      expect((await read({fingerprint:'0'.repeat(64)})).status).toBe(409)
+      expect(h.calls).toHaveLength(start)
+      expect(await read({})).toMatchObject({status:200,json:{revision:'rev-1',status:'aligned',lifecycle:'draft'}})
+      expect(h.calls.slice(start).map(c=>c.action)).toEqual(['get_definition','get_summary'])
+      expect((await api.getJson('/api/company-design/'+company.id)).json.fingerprint).toBe(view.fingerprint)
     } finally { await api.close() }
   })
 

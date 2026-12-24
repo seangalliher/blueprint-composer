@@ -229,6 +229,7 @@ export interface WorkflowDriftReport {
   readonly environmentId: string
   readonly status: 'aligned' | 'drifted' | 'missing'
   readonly revision?: string
+  readonly lifecycle?: 'draft' | 'published' | 'unknown'
   readonly driftReasons: readonly string[]
   readonly checkedAt: string
 }
@@ -811,7 +812,7 @@ export class StudioMcpObserver {
     workflowId: string,
     plan: StudioDraftPlan,
     expectedBinding: AgentNodeConnectionBinding,
-    options: { expectedEnvironmentId?: string; modelSeriesMap?: Readonly<Record<string, string>>; signal?: AbortSignal; fresh?: boolean; requireIdentity?: boolean } = {},
+    options: { expectedEnvironmentId?: string; modelSeriesMap?: Readonly<Record<string, string>>; signal?: AbortSignal; fresh?: boolean; requireIdentity?: boolean; reviewAccount?: string } = {},
   ): Promise<WorkflowDriftReport> {
     return this.connection.runExclusive(async () => {
       const environment = await this.requireSignedInEnvironment()
@@ -822,6 +823,15 @@ export class StudioMcpObserver {
         )
       }
       const liveTools = await this.assertToolsApproved(['manage_workflows'])
+      const assertReview = async () => {
+        if (!options.reviewAccount) return
+        const s = await this.connection.status(options.signal)
+        if (!s.ready || !s.signedIn || s.signInKey !== options.reviewAccount ||
+            s.environment?.id.toLowerCase() !== options.expectedEnvironmentId ||
+            s.environment?.type?.toLowerCase() !== 'sandbox' || s.environmentAllowed === false)
+          throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Recheck the selected Studio sandbox and sign-in.')
+      }
+      await assertReview()
       // A decision that depends on the answer asks for a fresh one. The bridge otherwise serves a cached definition for up to a minute.
       if (options.fresh) await this.connection.clearReadCache(options.signal)
       const outcome = await this.connection.callOnlineTool(
@@ -829,6 +839,7 @@ export class StudioMcpObserver {
         { action: 'get_definition', parameters: { workflowId }, ...inlineResponseMode(liveTools, 'manage_workflows') },
         { timeoutMs: 45_000, signal: options.signal },
       )
+      await assertReview()
       if (outcome.isError) {
         if (isWorkflowNotFoundOutcome(outcome.json, outcome.text)) {
           return {
@@ -864,11 +875,31 @@ export class StudioMcpObserver {
         pickString(root, ['workflowId'])?.toLowerCase() !== workflowId.toLowerCase() ||
         pickString(root, ['environmentId'])?.toLowerCase() !== environment.id.toLowerCase()
       )) throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Studio could not confirm the workflow and sandbox identities.')
+      let lifecycle: WorkflowDriftReport['lifecycle']
+      if (options.reviewAccount) {
+        await this.connection.clearReadCache(options.signal)
+        const result = await this.connection.callOnlineTool(
+          'manage_workflows', { action: 'get_summary', parameters: { workflowId } },
+          { timeoutMs: 30_000, signal: options.signal },
+        )
+        await assertReview()
+        const summary = unwrapMcpEnvelope(result.json)
+        const data = asRecord(summary.payload)
+        const item = asRecord(data?.summary)
+        for (const source of [data, item]) {
+          if (!source) continue
+          if ((source.workflowId !== undefined && String(source.workflowId).toLowerCase() !== workflowId.toLowerCase()) ||
+              (source.environmentId !== undefined && String(source.environmentId).toLowerCase() !== environment.id.toLowerCase()))
+            throw new DetailedApiError('STUDIO_CALL_REFUSED', 'The Studio summary identity changed.')
+        }
+        lifecycle = !result.isError && !summary.failed && item ? normalizeLifecycle(pickString(item, ['state'])) : 'unknown'
+      }
       const verification = verifyWorkflowDefinitionReadback(plan, expectedBinding, outcome.json, { modelSeriesMap: options.modelSeriesMap })
       return {
         workflowId: workflowId.toLowerCase(),
         environmentId: environment.id.toLowerCase(),
         status: verification.matches ? 'aligned' : 'drifted',
+        ...(lifecycle ? { lifecycle } : {}),
         ...(revision ? { revision } : {}),
         driftReasons: verification.driftReasons,
         checkedAt: this.now().toISOString(),

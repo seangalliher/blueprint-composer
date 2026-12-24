@@ -123,6 +123,7 @@ export function assess(
           name: w.name,
           stage: w.lifecycle,
           environment: studioWorkflowIdentity(w.url)?.environmentId,
+          workflowId: studioWorkflowIdentity(w.url)?.workflowId,
           serviceRevision: w.serviceRevision,
           verification: w.verification,
           version: w.blueprintVersion,

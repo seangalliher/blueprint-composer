@@ -71,6 +71,10 @@ const mcpCreateSchema = studioDraftRequestSchema.extend({
   confirmDisplayName: z.string().trim().min(1).max(160),
 })
 const mcpDriftSchema = z.object({
+  review: z.strictObject({
+    company: z.uuid(), fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    version: z.int().nonnegative(), signInKey: z.string().regex(/^[a-f0-9]{32}$/),
+  }).optional(),
   processId: z.string().trim().min(1).max(160),
   environmentId: workflowGuidSchema,
   workflowId: workflowGuidSchema,
@@ -320,6 +324,16 @@ export function registerStudioConnectionRoutes(
       return id?.environmentId === targetEnvironmentId && id.workflowId === targetWorkflowId
     })
     if (!link) throw new ApiError('NOT_FOUND')
+    const review = parsed.data.review
+    const checkCompany = () => {
+      if (!review) return
+      const view = store.companyDesign(review.company)
+      if (view.fingerprint !== review.fingerprint || (view.history[0]?.version ?? 0) !== review.version ||
+          !view.current.processes.some(p => p.id === process.id && p.workflows.some(w =>
+            w.environment === targetEnvironmentId && w.workflowId === targetWorkflowId && w.verification === 'service-verified')))
+        throw new ApiError('VERSION_CONFLICT')
+    }
+    checkCompany()
     const jobsPage = store.listStudioDraftJobs(process.id, 1000)
     const matchingJob = jobsPage.jobs.find(job => {
       const id = job.workflowUrl ? studioWorkflowIdentity(job.workflowUrl) : undefined
@@ -329,13 +343,17 @@ export function registerStudioConnectionRoutes(
     const retainedBinding = matchingJob ? store.getStudioDraftBinding(matchingJob.id) : undefined
     if (!retainedPlan || !retainedBinding) throw new ApiError('INVALID_STUDIO_DRAFT')
     const { modelSeriesMap, ...connectionBinding } = retainedBinding
-    response.json(await withDisconnectSignal(response, signal =>
+    if (review) request.socket.setTimeout(105_000)
+    const report = await withDisconnectSignal(response, signal =>
       observer.checkWorkflowDrift(targetWorkflowId, retainedPlan, connectionBinding, {
         expectedEnvironmentId: targetEnvironmentId,
+        ...(review ? { fresh: true, requireIdentity: true, reviewAccount: review.signInKey } : {}),
         ...(modelSeriesMap ? { modelSeriesMap } : {}),
         signal,
       }),
-    ))
+    )
+    checkCompany()
+    response.json(report)
   })
 
   app.post('/api/studio/mcp/import', async (request, response) => {

@@ -232,6 +232,7 @@ export const studioWorkflowConsumptionSchema = z.object({
 export type StudioWorkflowConsumption = z.infer<typeof studioWorkflowConsumptionSchema>
 
 export const studioWorkflowDriftSchema = z.object({
+  lifecycle: z.enum(['draft', 'published', 'unknown']).optional(),
   workflowId: z.string().min(1),
   environmentId: z.string().min(1),
   status: z.enum(['aligned', 'drifted', 'missing']),
@@ -596,7 +597,8 @@ export async function fetchStudioMcpWorkflowConsumption(
 }
 
 export async function checkStudioMcpWorkflowDrift(
-  request: { processId: string; environmentId: string; workflowId: string },
+  request: { processId: string; environmentId: string; workflowId: string
+    review?: {company:string;fingerprint:string;version:number;signInKey:string} },
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<StudioWorkflowDrift> {

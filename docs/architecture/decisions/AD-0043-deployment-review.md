@@ -34,3 +34,10 @@ Stored workflow links survive reopening. Show links as recorded evidence with th
 ## Validation
 
 Use the invoice collection to review two designs. Switch environments after confirmation and check that creation requires a fresh review. Simulate a successful first draft and a lost second response. Verify that the first link stays visible and that no request repeats automatically. Server tests must refuse a changed sign-in, target, blueprint or compiled definition before creation.
+
+Business Core offers an explicit read of one linked Studio workflow. Require the
+company snapshot and saved design revision on both sides of the read. Pin the
+signed-in sandbox and check a fresh definition against the retained plan. Keep
+the reported lifecycle, service revision, local blueprint version and definition
+comparison separate. A point-in-time read never changes a link, marks a process
+as operating or confirms the ERP connection. No automatic reads on opening.

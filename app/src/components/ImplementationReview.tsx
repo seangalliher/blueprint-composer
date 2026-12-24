@@ -1,13 +1,16 @@
 import type { CompanyView, Design } from '../domain/company-design'
+import { WorkflowReadback, type CompanySnapshot } from './WorkflowReadback'
 import type { setupPlan } from '../domain/setup-plan'
 
 export function ImplementationReview({
   process,
+  snapshot,
   plan,
   draft,
   open,
 }: {
   process: CompanyView['current']['processes'][number]
+  snapshot?: CompanySnapshot
   plan: ReturnType<typeof setupPlan>
   draft: Design
   open: () => void
@@ -22,9 +25,7 @@ export function ImplementationReview({
         Shared process v{p.sourceVersion} · Shared blueprint v{p.baseVersion} · Company blueprint v
         {p.revision}
       </p>
-      {p.drift && (
-        <strong>The shared design changed. Review the differences before rollout.</strong>
-      )}
+      {p.drift && <strong>The shared design changed. Review the differences before rollout.</strong>}
       {p.credits.map((credit, i) => (
         <p key={i}>
           {credit.title} · {credit.author} · {credit.version}
@@ -58,31 +59,32 @@ export function ImplementationReview({
       )}
       <h4>Implementation status</h4>
       {plan ? (
-        <p>
-          Dynamics 365 · Dependent operations blocked pending ERP verification. Setup is manual.
-        </p>
+        <p>Dynamics 365 · Dependent operations blocked pending ERP verification. Setup is manual.</p>
       ) : (
         <p>Independent design · Identify the system of record before connecting operations.</p>
       )}
       <p>
         Copilot Studio ·{' '}
         {p.workflows.length
-          ? 'Saved links only. Check the deployed revision in Studio.'
+          ? 'Saved links only. Check each workflow against its linked sandbox.'
           : 'No linked workflow.'}
       </p>
       {p.workflows.map((w, i) => (
-        <p key={i}>
-          {w.name} · {w.stage} · Linked blueprint v{w.version} ·{' '}
-          {w.current ? 'Matches design version' : 'Version differs'} · Service revision{' '}
-          {w.serviceRevision ?? 'unknown'} · {w.verification}
-          <br />
-          Environment {w.environment ?? 'unknown'}
-          {plan &&
-            draft.core?.environmentId &&
-            w.environment &&
-            draft.core.environmentId.toLowerCase() !== w.environment &&
-            ' · Different from the planned ERP environment. Confirm the connection.'}
-        </p>
+        <div key={JSON.stringify([snapshot, w, i])}>
+          <p>
+            {w.name} · {w.stage} · Linked blueprint v{w.version} ·{' '}
+            {w.current ? 'Matches design version' : 'Version differs'} · Service revision{' '}
+            {w.serviceRevision ?? 'unknown'} · {w.verification}
+            <br />
+            Environment {w.environment ?? 'unknown'}
+            {plan &&
+              draft.core?.environmentId &&
+              w.environment &&
+              draft.core.environmentId.toLowerCase() !== w.environment &&
+              ' · Different from the planned ERP environment. Confirm the connection.'}
+          </p>
+          {snapshot && <WorkflowReadback workflow={w} snapshot={snapshot} processId={p.id} />}
+        </div>
       ))}
       <p>Copilot Cowork · Manual task handoff. Agent 365 · Governance review outside Composer.</p>
       <button type="button" onClick={open}>

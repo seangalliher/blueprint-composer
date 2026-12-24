@@ -363,6 +363,15 @@ The recipient keeps its own entity, environment, ledger, currency, observations
 and policies. Later edits are marked against the imported values. Matching names
 alone cannot establish that two companies use the same records in Dynamics.
 
+In **Business Core**, expand a process. For a service-verified workflow with
+a retained authoring plan, select its sandbox in Connections and choose
+**Check Studio version**. Composer reads the definition and state, compares
+the definition to the stored plan and shows whether the service revision
+changed. Check the linked blueprint version separately. The snapshot lasts
+only in this view. It never updates a link, confirms ERP readiness or proves
+the process ran. If the plan or identity cannot be verified, open Studio for
+a manual review.
+
 Select **New company** to plan setup or **Existing company** to compare
 settings. Enter the Power Platform environment ID or use **Check Studio
 selection** to preview the current Studio target. Check its name, type and

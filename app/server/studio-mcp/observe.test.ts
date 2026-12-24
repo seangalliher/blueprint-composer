@@ -125,6 +125,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
     const plan = buildStudioDraftPlan(process, blueprint)
     const compiled = compileStudioWorkflowDefinition(plan, BINDING)
     let tampered = false
+    let summaryId = FLOW_A_ID
 
     const bridge = new FakeBridge({
       signedIn: true,
@@ -146,6 +147,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
               },
             }
           }
+          if (action === 'get_summary') return { json: { summary: { state: 'Activated', workflowId: summaryId } } }
           if (action === 'get_definition') {
             if (params.workflowId === FLOW_B_ID) return { isError: true, json: { code: 'workflow_not_found' }, text: 'Workflow not found' }
             if (params.workflowId === '88888888-8888-4888-8888-888888888888') return { isError: true, json: { code: 'environment_not_found' }, text: 'Selected environment not found' }
@@ -158,7 +160,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
                 (action.inputs.parameters as Record<string, unknown>)['body/message'] = 'Edited in Studio'
               }
             }
-            return { json: { workflowId: FLOW_A_ID, revision: 'rev-2', displayName: compiled.displayName, connectionReferences: compiled.connectionReferences, definition: def } }
+            return { json: { environmentId: SANDBOX_ENV_ID, workflowId: FLOW_A_ID, revision: 'rev-2', displayName: compiled.displayName, connectionReferences: compiled.connectionReferences, definition: def } }
           }
           return { isError: true, text: 'Unexpected' }
         },
@@ -168,7 +170,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       allowedEnvironmentTypes: ['sandbox'],
       openSession: async () => {
         await bridge.start()
-        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: approvedPublishGrants, negotiation: 'legacy' })
       },
     })
     try {
@@ -191,6 +193,15 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       const aligned = await observer.checkWorkflowDrift(FLOW_A_ID, plan, BINDING)
       expect(aligned.status).toBe('aligned')
 
+      const reviewAccount = (await connection.status()).signInKey
+      expect(reviewAccount).toBeTruthy()
+      const options = { reviewAccount, expectedEnvironmentId: SANDBOX_ENV_ID, fresh: true, requireIdentity: true }
+      const read = (account = reviewAccount) => observer.checkWorkflowDrift(FLOW_A_ID, plan, BINDING, { ...options, reviewAccount: account })
+      await expect(read('other')).rejects.toMatchObject({ code: 'STUDIO_CALL_REFUSED' })
+      await expect(read()).resolves.toMatchObject({ lifecycle: 'published', revision: 'rev-2', status: 'aligned' })
+      summaryId = FLOW_B_ID
+      await expect(read()).rejects.toMatchObject({ code: 'STUDIO_CALL_REFUSED' })
+      summaryId = FLOW_A_ID
       tampered = true
       const drifted = await observer.checkWorkflowDrift(FLOW_A_ID, plan, BINDING)
       expect(drifted.status).toBe('drifted')

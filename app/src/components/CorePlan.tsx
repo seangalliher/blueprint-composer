@@ -32,8 +32,7 @@ export function CorePlan({
           </p>
           {draft.core?.observation && !plan.blocked && (
             <small>
-              Manual source · {draft.core.observation.source} ·{' '}
-              {draft.core.observation.date}
+              Manual source · {draft.core.observation.source} · {draft.core.observation.date}
             </small>
           )}
           <button type="button" onClick={() => configure('Core setup')}>
@@ -45,9 +44,7 @@ export function CorePlan({
                 <strong>{row.label}</strong> · {row.action}
                 <small>
                   {row.shared ? 'Potentially shared' : 'Company'} · {row.status}
-                  {row.waiting.length
-                    ? ' · Depends on ' + row.waiting.join(', ')
-                    : ''}
+                  {row.waiting.length ? ' · Depends on ' + row.waiting.join(', ') : ''}
                 </small>
               </li>
             ))}
@@ -55,8 +52,8 @@ export function CorePlan({
         </>
       ) : (
         <p>
-          Model this company independently or select Dynamics 365 in
-          Configuration. An ERP mapping is optional.
+          Model this company independently or select Dynamics 365 in Configuration. An ERP mapping is
+          optional.
         </p>
       )}
       <button type="button" onClick={() => configure('Configuration')}>
@@ -64,12 +61,23 @@ export function CorePlan({
       </button>
       <h3>Processes to review</h3>
       <p>
-        These processes belong to the company. Check which records and policies
-        each uses before implementing changes.
+        These processes belong to the company. Check which records and policies each uses before
+        implementing changes.
       </p>
       {!view.current.processes.length && <p>No processes assigned yet.</p>}
       {view.current.processes.map((p) => (
-        <ImplementationReview key={p.id} process={p} draft={draft} plan={plan} open={() => inspect(p.id)} />
+        <ImplementationReview
+          key={p.id}
+          snapshot={{
+            company: view.current.company.id,
+            fingerprint: view.fingerprint,
+            version: view.history[0]?.version ?? 0,
+          }}
+          process={p}
+          draft={draft}
+          plan={plan}
+          open={() => inspect(p.id)}
+        />
       ))}
     </>
   )

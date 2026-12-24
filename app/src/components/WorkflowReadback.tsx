@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react'
+import type { CompanyView } from '../domain/company-design'
+import {
+  checkStudioMcpWorkflowDrift,
+  fetchStudioConnectionStatus,
+  type StudioWorkflowDrift,
+} from '../ui/studio-mcp-client'
+
+type Workflow = CompanyView['current']['processes'][number]['workflows'][number]
+export type CompanySnapshot = { company: string; fingerprint: string; version: number }
+
+export function WorkflowReadback({
+  snapshot,
+  workflow,
+  processId,
+}: {
+  snapshot: CompanySnapshot
+  workflow: Workflow
+  processId: string
+}) {
+  const [report, set] = useState<StudioWorkflowDrift>()
+  const [message, say] = useState('')
+  const [busy, lock] = useState(false)
+  const active = useRef<AbortController | undefined>(undefined)
+  useEffect(() => () => active.current?.abort(), [])
+  const { environment, workflowId } = workflow
+  if (!environment || !workflowId || workflow.verification !== 'service-verified')
+    return <small>Open Studio to check this link manually. No service verification on file.</small>
+  async function read(environmentId: string, id: string) {
+    if (busy) return
+    const controller = new AbortController()
+    active.current = controller
+    const { signal } = controller
+    lock(true)
+    set(undefined)
+    say('Reading the linked workflow…')
+    try {
+      const s = await fetchStudioConnectionStatus(fetch, signal)
+      if (
+        !s.ready ||
+        s.signingIn ||
+        !s.signedIn ||
+        !s.signInKey ||
+        s.environmentAllowed === false ||
+        s.environment?.id.toLowerCase() !== environmentId ||
+        s.environment.type?.toLowerCase() !== 'sandbox'
+      ) {
+        say('Select the linked sandbox in Connections and sign in before checking.')
+        return
+      }
+      const result = await checkStudioMcpWorkflowDrift(
+        { environmentId, workflowId: id, processId, review: { ...snapshot, signInKey: s.signInKey } },
+        fetch,
+        signal,
+      )
+      if (
+        result.environmentId !== environmentId ||
+        result.workflowId !== id ||
+        !Number.isFinite(Date.parse(result.checkedAt))
+      )
+        throw Error()
+      set(result)
+      say('')
+    } catch {
+      say(
+        'Unable to verify this link. Reopen Business Core and check the sandbox, saved plan and connection.',
+      )
+    } finally {
+      lock(false)
+    }
+  }
+  return (
+    <div>
+      <button type="button" disabled={busy} onClick={() => read(environment, workflowId)}>
+        Check Studio version
+      </button>
+      <div role="status">
+        {message}
+        {report && (
+          <>
+            <p>Studio snapshot · {new Date(report.checkedAt).toLocaleString()}</p>
+            {report.status === 'missing' ? (
+              <p>Workflow not found in this sandbox. Check access before recreating it.</p>
+            ) : (
+              <>
+                <p>
+                  {report.status === 'aligned'
+                    ? 'Definition matches the saved authoring plan'
+                    : 'Definition changed in Studio'}{' '}
+                  ·{' '}
+                  {workflow.current
+                    ? 'Current blueprint version'
+                    : 'Earlier or different blueprint version'}
+                </p>
+                <p>
+                  Studio revision · {report.revision || 'unknown'} ·{' '}
+                  {!report.revision ||
+                  !workflow.serviceRevision ||
+                  [report.revision, workflow.serviceRevision].some((v) =>
+                    ['unknown', 'unversioned'].includes(v.trim().toLowerCase()),
+                  )
+                    ? 'Revision unconfirmed'
+                    : report.revision === workflow.serviceRevision
+                      ? 'Same as saved'
+                      : 'Revision changed'}
+                </p>
+                <p>
+                  Studio state · {report.lifecycle ?? 'unknown'}
+                  {report.lifecycle &&
+                    report.lifecycle !== 'unknown' &&
+                    report.lifecycle !== workflow.stage &&
+                    ' · State differs from saved link'}
+                </p>
+              </>
+            )}
+            <small>
+              This read leaves the saved link unchanged. Execution and ERP access remain unverified.
+            </small>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
