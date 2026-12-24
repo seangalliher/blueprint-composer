@@ -182,6 +182,13 @@ company view or switch to all companies before starting. You can plan
 offline. For a design with no process, assign an owner and save the
 process first. Reopen the planner to include it.
 
+For a collection, expand its step count to see the reviewer, the owner of the app,
+and which dependencies require separate setup. In a connected sandbox, choose
+**Check Studio support** once for the selected set. Composer checks the service
+interfaces without uploading your designs. A matching interface does not grant
+maker rights or verify connections. Apps and managed runtimes remain design
+previews. Skills can be exported separately. Switching targets clears the results.
+
 Company copies of a shared process can have identical titles. For new company
 drafts, match the twelve-character reference before the version in **Proposed
 Studio name** to the name in the Studio confirmation. This reference stays with the

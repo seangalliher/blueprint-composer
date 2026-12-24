@@ -276,10 +276,13 @@ export function registerStudioConnectionRoutes(
   }
 
   app.post('/api/studio/mcp/collection-support', async (request, response) => {
-    if (!z.strictObject({}).safeParse(request.body).success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const parsed = z.strictObject({
+      target: deploymentTarget.pick({environmentId:true, signInKey:true}).optional(),
+    }).safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
     request.socket.setTimeout(120_000)
     response.setHeader('Cache-Control', 'no-store')
-    response.json(await withDisconnectSignal(response, signal => observer.collectionSupport(signal)))
+    response.json(await withDisconnectSignal(response, signal => observer.collectionSupport(signal, parsed.data.target)))
   })
 
   app.get('/api/studio/mcp/inventory', async (request, response) => {

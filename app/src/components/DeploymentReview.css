@@ -24,4 +24,8 @@
 .deploy-review .deploy-receipt { border-inline-start:3px solid var(--pbc-border); padding:4px 10px; overflow-wrap:anywhere; }
 .deploy-review > details .button { margin:4px; white-space:normal; max-width:100%; }
 .deploy-receipt .button { margin:6px 0; white-space:normal; max-width:100%; }
+.deploy-review [aria-label="Studio support"] { display:grid; gap:8px; justify-items:start; }
+.deploy-review [aria-label="Studio support"] .button { white-space:normal; height:auto; }
+.deploy-item dt { font-weight:600; margin-top:10px; }
+.deploy-item dd { margin:2px 0 0; color:var(--pbc-text-muted); }
 .deploy-review p { color:var(--pbc-text-muted); }

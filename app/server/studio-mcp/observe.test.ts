@@ -85,7 +85,12 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
     try {
       await connection.selectEnvironment(SANDBOX_ENV_ID)
       const observer = new StudioMcpObserver(connection, async () => contract)
-      expect(await observer.collectionSupport()).toMatchObject({
+      const target = {environmentId:SANDBOX_ENV_ID,signInKey:(await connection.status()).signInKey!}
+      for (const changed of [{...target,environmentId:'other'}, {...target,signInKey:'other'}]) {
+        await expect(observer.collectionSupport(undefined,changed)).rejects.toMatchObject({code:'STUDIO_CALL_REFUSED'})
+      }
+      expect(calls).toHaveLength(0)
+      expect(await observer.collectionSupport(undefined,target)).toMatchObject({
         workflow: 'matched', agent: 'unverified', process: 'absent', environment: 'Finance',
       })
       expect(calls).toEqual(['manage_workflows', 'manage_agents'].map(tool => ({

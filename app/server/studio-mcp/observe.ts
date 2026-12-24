@@ -628,7 +628,7 @@ export class StudioMcpObserver {
     }, signal)
   }
 
-  async collectionSupport(signal?: AbortSignal) {
+  async collectionSupport(signal?: AbortSignal, target?: { environmentId:string; signInKey:string }) {
     return this.connection.runExclusive(async () => {
       const environment = await this.requireSignedInEnvironment(signal)
       const identity = async () => {
@@ -640,6 +640,9 @@ export class StudioMcpObserver {
         return status.signInKey
       }
       const account = await identity()
+      if (target && (target.signInKey !== account || target.environmentId.toLowerCase() !== environment.id.toLowerCase())) {
+        throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Refresh the selected sandbox and identity before checking dependencies.')
+      }
       const baseline = await this.loadContractBaseline()
       if (!baseline) throw new DetailedApiError('STUDIO_CONTRACT_CHANGED', 'Verify the service contract first.')
       const tools = await this.connection.onlineToolDescriptors(signal)

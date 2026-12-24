@@ -8,6 +8,7 @@ import { navigationSearch } from '../ui/navigation'
 import { WorkflowReadback } from './WorkflowReadback'
 import { requestJson } from '../ui/workbench'
 import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
+import { CollectionDependencies, DeploymentSupport } from './CollectionSupport'
 import { DeploymentSelection } from './DeploymentSelection'
 import type { Choice } from '../ui/deployment-selection'
 import './DeploymentReview.css'
@@ -85,6 +86,9 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
       ? 'The selection has changed. Choose Use environment above to switch. Links still refer to '+env.name+'.'
       : 'Review locally. To continue in Studio, choose a non-default sandbox or developer environment above and check readiness and maker access.'}</p>}
     {enabled && <p>Reviewing as {status?.account}. Check Studio history before retrying an interrupted operation.</p>}
+    <DeploymentSupport disabled={disabled} target={enabled && env?.type?.toLowerCase()==='sandbox' && status?.signInKey &&
+      items.some(({d})=>d?.origin?.collection)
+      ? {environmentId:env.id,signInKey:status.signInKey} : undefined}>
     {items.map(({c,d,review}) => {
       if (!d || !review) return <p key={c.id}>{c.name} is unavailable. <button disabled={disabled} onClick={() => remove(c.id)}>Remove</button></p>
       const { process:p, blueprint:b, origin, company } = d
@@ -104,8 +108,9 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
           <ul>{[...agents,...controls].map(n => <li key={n.id}>{n.lane} · {n.label} ({n.kind})</li>)}</ul>
           {collection && <>
             <strong>Dependencies to arrange separately</strong>
-            <ul>{Object.entries(collection.assets).filter(([kind]) => !['process','workflow'].includes(kind))
-              .map(([kind,asset]) => <li key={kind}>{kind === 'businessSkill' ? 'Business skill' : kind} · {asset.name}</li>)}</ul>
+            <p>Independent reviewer · {collection.assets.workflow.reviewer}</p>
+            <p>App owner · {collection.assets.app.ownerRole || 'Unassigned'}</p>
+            <CollectionDependencies assets={collection.assets}/>
             <p>Company setup, standalone agents, apps and skills require separate review. This action installs none of them.</p>
           </>}
         </details>
@@ -134,6 +139,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
         {canOpen && b && active===p.id && <CheckHistory design={{...d,blueprint:b}} author={author} environment={env!.id} savedLink={savedLink}/>}
       </section>
     })}
+    </DeploymentSupport>
   </>
 }
 

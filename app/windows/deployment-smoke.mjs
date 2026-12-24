@@ -83,7 +83,7 @@ try {
   const now=new Date().toISOString()
   const status=()=>({transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,account:'owner@example.org',signInKey,
     environment:env,environmentAllowed:true,onlineToolCount:12,ready:true,contractVerified:true,checkedAt:now})
-  const writes=[], validations=[], reads=[]
+  const writes=[], validations=[], reads=[], support=[]
   await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{jobs:[],artifacts:[],entries:[]}}))
   await page.route('**/api/process-catalog',route=>route.fulfill({json:records}))
   await page.route('**/api/companies',route=>route.fulfill({json:{companies:[{id:'north',name:'North Ltd',version:1,entity:''}],
@@ -91,6 +91,11 @@ try {
   await page.route('**/api/studio/**',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname
     const reply=json=>route.fulfill({json})
+    if(path.endsWith('/collection-support')){
+      support.push(req.postDataJSON())
+      return reply({environment:env.name,checkedAt:now,workflow:'matched',agent:'unverified',process:'absent',
+        evidence:{app:'candidate',runtime:'management',skill:'unseen',businessSkill:'unseen'}})
+    }
     if(path.endsWith('/connection'))return reply(status())
     if(path.endsWith('/environments'))return reply({environments:envs})
     if(path.endsWith('/environment')){
@@ -136,6 +141,20 @@ try {
   await expect(plan).toContainText('2 selected')
   await expect(plan).toContainText('North Ltd')
   await expect(plan).toContainText('Dependencies to arrange separately')
+  const dependencies=plan.locator('.deploy-item details').filter({hasText:'Dependencies to arrange separately'})
+  await dependencies.first().locator('summary').first().click()
+  await expect(dependencies.first()).toContainText('App owner ·')
+  await expect(dependencies.first()).toContainText('Independent reviewer ·')
+  await expect(dependencies.first()).toContainText('Exportable procedure')
+  await expect(dependencies.first()).toContainText('Design only')
+  expect(support).toEqual([])
+  await button('Check Studio support').click()
+  await expect(dependencies.first()).toContainText('Creation schema matches')
+  await expect(dependencies.first()).toContainText('Possible delivery action found')
+  await expect(dependencies.first()).toContainText('Creation schema unverified')
+  expect(support).toEqual([{target:{environmentId:env.id,signInKey}}])
+  await checkAccess(page,'Selected collection support')
+  await dependencies.first().locator('summary').first().click()
   const files=plan.getByText('Save or resume a selection',{exact:true})
   await files.click()
   const pending=page.waitForEvent('download')
@@ -153,6 +172,8 @@ try {
   const picker=page.locator('#studio-mcp-environment')
   await page.locator('.deploy-settings > summary').click()
   await picker.selectOption(envs[1].id)
+  await expect(plan).not.toContainText('Creation schema matches')
+  await expect(button('Check Studio support')).toHaveCount(0)
   await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
   await button('Use environment').click()
   await expect(plan).toContainText('Studio · East')

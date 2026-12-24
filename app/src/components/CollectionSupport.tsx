@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, type ReactNode, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import type { Collection } from '../domain/collections'
 
@@ -23,7 +23,20 @@ const messages = {
   unverified: 'Creation schema unverified',
 }
 
+const Report = createContext<z.infer<typeof support> | undefined>(undefined)
+type Target = { environmentId:string; signInKey:string }
+
 export function CollectionSupport({ assets }: { assets: Collection['assets'] }) {
+  return <SupportCheck><CollectionDependencies assets={assets} /></SupportCheck>
+}
+
+export function DeploymentSupport({ target, disabled, children }: {
+  target?: Target; disabled:boolean; children:ReactNode
+}) {
+  return target ? <SupportCheck target={target} disabled={disabled}>{children}</SupportCheck> : children
+}
+
+function SupportCheck({target,disabled,children}:{target?:Target; disabled?:boolean; children:ReactNode}) {
   const [report, setReport] = useState<z.infer<typeof support>>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -40,7 +53,7 @@ export function CollectionSupport({ assets }: { assets: Collection['assets'] }) 
       const result = await fetch('/api/studio/mcp/collection-support', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: '{}',
+        body: JSON.stringify({target}),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]),
       })
       if (!result.ok) {
@@ -62,28 +75,39 @@ export function CollectionSupport({ assets }: { assets: Collection['assets'] }) 
     }
   }
   return (
+    <Report.Provider value={report}>
     <section aria-label="Studio support">
-      <h4>What can I use in Studio?</h4>
+      {!target && <h4>What can I use in Studio?</h4>}
       <p>
         Check the selected sandbox without sending the collection. Nothing will be installed, published or
         run.
       </p>
-      <button type="button" disabled={busy} onClick={check}>
+      <button type="button" className="button button-secondary" disabled={busy || disabled} onClick={check}>
         {busy ? 'Checking Studio…' : report ? 'Check again' : 'Check Studio support'}
       </button>
       {error && <p role="alert">{error}</p>}
       {report && (
         <p role="status">
           {report.environment} · Checked {new Date(report.checkedAt).toLocaleString()}. A matching schema
-          confirms the service interface only. Permissions and connections still need review.
+          confirms the service interface only. Permissions and connections still need review.{' '}
+          {target && 'Expand each collection below for its results. '}
           App, runtime and skill checks use tool and action names only. Composer cannot deploy these designs.
         </p>
       )}
+      {!target && children}
+    </section>
+    {target && children}
+    </Report.Provider>
+  )
+}
+
+export function CollectionDependencies({assets}:{assets:Collection['assets']}) {
+  const report = useContext(Report)
+  return (
       <dl>
         <dt>Workflow · {assets.workflow.name}</dt>
         <dd>
-          {report ? messages[report.workflow] : 'Unchecked'} · Open Workflows to validate this blueprint and
-          its connections before deployment.
+          {report ? messages[report.workflow] : 'Unchecked'} · Validate this blueprint and its connections before deployment.
         </dd>
         <dt>Process · {assets.process.name}</dt>
         <dd>
@@ -110,6 +134,5 @@ export function CollectionSupport({ assets }: { assets: Collection['assets'] }) 
         <dt>Company · {assets.company.name}</dt>
         <dd>Local configuration. Importing this design does not create a legal entity.</dd>
       </dl>
-    </section>
   )
 }
