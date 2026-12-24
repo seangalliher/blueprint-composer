@@ -44,3 +44,24 @@ function Confirm-ComposerRelease {
     if ($matching.Count -ne 1) {throw "Missing or mismatched public asset $name"}
   }
 }
+
+# Called only from the full-history checkout used by the upgrade rehearsal.
+function Confirm-ComposerUpgrade($Prior, $Next) {
+  foreach ($build in $Prior, $Next) {
+    if ($build.commit -cnotmatch '^[a-f0-9]{40}\z' -or
+        $build.version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+\z') {
+      throw 'Invalid upgrade identity'
+    }
+  }
+  $from = [version]$Prior.version.Replace('-alpha.', '.')
+  $to = [version]$Next.version.Replace('-alpha.', '.')
+  if ($to -lt $from) { throw 'Candidate version would downgrade Composer' }
+  if (!$Next.record -or ($from -eq $to -and !$Prior.record)) {
+    throw 'Missing required build record'
+  }
+  if ($Prior.commit -ceq $Next.commit) { throw 'Candidate commit is unchanged' }
+  git merge-base --is-ancestor $Prior.commit $Next.commit
+  if ($LASTEXITCODE -ne 0) { throw 'Candidate must descend from baseline' }
+  git merge-base --is-ancestor $Next.commit HEAD
+  if ($LASTEXITCODE -ne 0) { throw 'Candidate must be on the checked main history' }
+}

@@ -8,9 +8,10 @@ if (!$IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT 
     (Test-Path $root) -or (Test-Path $registration) -or (Test-Path $shortcut)) {
   throw 'Requires an empty profile on a hosted Windows runner'
 }
+. "$PSScriptRoot/release-check.ps1"
 $test = Join-Path $env:RUNNER_TEMP 'upgrade-verification'
 New-Item -ItemType Directory -Path $test | Out-Null
-function Get-CheckedInstaller($folder, $expected) {
+function Get-CheckedInstaller($folder, $expected, $id) {
   $files = @(Get-ChildItem -Path "$env:RUNNER_TEMP/$folder/build" -Filter 'ProcessBlueprintComposer-*-win-x64.exe' -File)
   if ($files.Count -ne 1 -or $expected -cnotmatch '^[a-f0-9]{64}$' -or
       (Get-FileHash -LiteralPath $files[0].FullName).Hash.ToLowerInvariant() -cne $expected) {
@@ -31,7 +32,13 @@ function Get-CheckedInstaller($folder, $expected) {
   if ($version -cnotmatch '^\d+\.\d+\.\d+-alpha\.\d+$' -or $files[0].Name -cne "ProcessBlueprintComposer-$version-win-x64.exe") {
     throw 'Unexpected installer name'
   }
-  return @{ version = $version; desktop = $desktop; path = $files[0].FullName }
+  $run = Get-Content -LiteralPath "$env:RUNNER_TEMP/$folder-run.json" -Raw | ConvertFrom-Json
+  $record = $null
+  if ($desktop -ceq $version) {
+    Confirm-ComposerCandidate $run $id $expected $version $files[0].DirectoryName
+    $record = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP/$folder/build/composer.build.json").Hash
+  }
+  return @{ version = $version; desktop = $desktop; path = $files[0].FullName; record = $record; commit = $run.head_sha }
 }
 function Install-Candidate($item) {
   $run = Start-Process -FilePath $item.path -ArgumentList '/quiet' -WindowStyle Hidden -Wait -PassThru
@@ -41,7 +48,10 @@ function Install-Candidate($item) {
       [Diagnostics.FileVersionInfo]::GetVersionInfo("$root/current/composer-desktop.exe").ProductVersion -cne $item.desktop) {
     throw 'Installed version mismatch'
   }
-  Write-Output "Verified installed $($item.version)"
+  if ($item.record -and (Get-FileHash -LiteralPath "$root/current/composer.build.json").Hash -cne $item.record) {
+    throw 'Installed build identity does not match the reviewed artifact'
+  }
+  Write-Output "Verified installed $($item.version) at $($item.commit)"
 }
 function Test-DesktopLaunch {
   $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
@@ -65,11 +75,9 @@ function Get-WorkspaceManifest($directory) {
   }) -join '|'
 }
 
-$prior = Get-CheckedInstaller 'baseline' $env:BASELINE_SHA256
-$next = Get-CheckedInstaller 'candidate' $env:CANDIDATE_SHA256
-if ([version]$prior.version.Replace('-alpha.', '.') -ge [version]$next.version.Replace('-alpha.', '.')) {
-  throw 'Candidate must be newer than baseline'
-}
+$prior = Get-CheckedInstaller 'baseline' $env:BASELINE_SHA256 $env:BASELINE_ID
+$next = Get-CheckedInstaller 'candidate' $env:CANDIDATE_SHA256 $env:CANDIDATE_ID
+Confirm-ComposerUpgrade $prior $next
 Install-Candidate $prior
 Test-DesktopLaunch
 Test-Workspace 'seed'

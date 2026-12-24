@@ -160,7 +160,11 @@ and the actual dependency terms before promoting a public release.
 
 Run **Windows upgrade and recovery** from Actions on main. Supply the CI run
 ID and independently checked lowercase installer SHA-256 for each of two
-different Alpha versions. Use successful pushes to main from this repository
+different builds. For two builds of the same Alpha, both must have verified
+Actions records and the candidate must descend from the earlier commit.
+The test compares the installed build record with each artifact so a skipped
+update cannot pass on the version label alone. Downgrades, identical commits
+and unrelated branches are rejected. Use successful pushes to main from this repository
 while both Windows artifacts are still available (seven days). Download
 each installer from its CI run and use `Get-FileHash -Algorithm SHA256`
 to compare the file against the reviewed checksum before dispatch.

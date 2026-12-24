@@ -32,6 +32,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Check upgrade ordering and candidate verification
+        shell: pwsh
+        run: |
+          ./app/windows/upgrade-order.tests.ps1
+          ./app/windows/release-check.tests.ps1
       - name: Download successful main builds from this repository
         shell: pwsh
         env:
@@ -49,6 +55,10 @@ jobs:
                 $run.head_branch -cne 'main' -or $run.head_repository.full_name -cne $env:GITHUB_REPOSITORY) {
               throw 'Expected a successful CI push to main'
             }
+            if ("$($run.id)" -cne $id -or $run.head_sha -cnotmatch '^[a-f0-9]{40}\z') {throw 'Unexpected CI identity'}
+            $run | Select-Object id,path,conclusion,event,head_branch,head_sha,run_attempt,
+              @{name='head_repository';expression={@{full_name=$_.head_repository.full_name}}} |
+              ConvertTo-Json -Depth 4 | Set-Content "$env:RUNNER_TEMP/$folder-run.json"
             Write-Output "$folder run $id commit $($run.head_sha)"
             gh run download $id -n composer-windows-preview --dir "$env:RUNNER_TEMP/$folder"
             if ($LASTEXITCODE) { throw 'Download failed. Check artifact retention.' }
@@ -56,6 +66,8 @@ jobs:
       - name: Install, upgrade, restore and reopen
         shell: pwsh
         env:
+          BASELINE_ID: ${{ inputs.baseline }}
+          CANDIDATE_ID: ${{ inputs.candidate }}
           BASELINE_SHA256: ${{ inputs.baseline_hash }}
           CANDIDATE_SHA256: ${{ inputs.candidate_hash }}
         run: ./app/windows/upgrade-smoke.ps1
