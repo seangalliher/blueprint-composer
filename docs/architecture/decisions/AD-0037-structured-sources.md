@@ -31,3 +31,9 @@ request when accepting a host result. Keep existing size limits.
 Exercise saved drafts, changed cells and anchors, LF and CRLF, Word and PDF,
 the sample pack and model input. Mixed nested content remains review evidence
 until its internal ownership can be represented without guessing.
+
+### Reviewing an updated procedure (#123)
+
+Compare SOP uses the saved requirement text and structure, the saved design and a locally extracted replacement. A corrected import has only its reviewed table and excerpts as the baseline. Pair only unique identical action and role combinations, excluding source pointers. Show changed excerpts, movement and local label or owner edits. Leave ambiguous instructions for manual comparison. Read full sources for policy changes outside steps.
+
+A private JSON review can carry excerpts, decisions and reasons. It has no import or execution authority. Closing discards the in-memory review. Owners edit the diagram separately and keep the original evidence. No automatic rewrite, approval, process mining or proof of control equivalence follows from matching text.

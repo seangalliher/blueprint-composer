@@ -74,3 +74,4 @@
 .step-map .cp-check { cursor: pointer; margin: 4px 0; padding: 6px; border-radius: 6px; }
 .step-map .cp-check:has(input:checked) { background: var(--pbc-surface-soft); font-weight: 600; }
 .step-map .cp-body > fieldset > details { margin-block: 10px; }
+.sop-review summary { padding-block: 6px; min-height: 24px; }
