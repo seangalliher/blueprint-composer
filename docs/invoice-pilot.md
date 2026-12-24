@@ -111,6 +111,21 @@ The operator used the Studio bridge for this deployment. Standard draft
 generation and the offline command below do not provision this connection
 or grant write access. Never commit bound payloads or live run data.
 
+### Which system is responsible?
+
+| Decision | Where it happens | What the pilot establishes |
+| --- | --- | --- |
+| Investigate the mismatch | Agent and workflow | A proposed question and routing decision |
+| Authorize the exact note | Teams response checked by the workflow | A workflow approval for that text and identity |
+| Create the note | Finance connector using PostItem | A scoped record creation attempt. Reconcile against Finance before retrying. |
+| Post an invoice or pay a supplier | Outside this pilot | No authority or evidence for either operation |
+
+The workflow checks the approval and re-reads the invoice. A successful
+connector response cannot establish that Finance independently enforces the
+same approval rule or prevents concurrent duplicate submissions. Keep those
+controls unverified until the system of record supplies evidence. See
+[governed business actions](https://github.com/seangalliher/blueprint-composer/issues/121).
+
 ### Connected test evidence
 
 The first run verified the Teams response and stopped before writing because
