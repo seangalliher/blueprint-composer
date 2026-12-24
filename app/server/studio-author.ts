@@ -361,10 +361,33 @@ const activeBrowsers = new Set<string>()
 const nativeTimeout = 45_000
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+const reviewOutputs = [
+  ['Review Brief', 'reviewBrief'],
+  ['Missing Facts', 'missingFacts'],
+  ['Requires Human Review', 'requiresHumanReview'],
+  ['Execution State', 'executionState'],
+] as const
+
+// Check the native expressions independently of visible chip labels and of the
+// previously captured editor state. Unknown editor syntax requires review.
+export function verifyStudioBindings(plan: StudioDraftPlan, index: number, nodes: StudioDraftNode[], references: string[]): void {
+  requireSafe(Number.isInteger(index) && index >= 0 && index < plan.agents.length, 'unexpected agent index.')
+  requireSafe(references[0] === "triggerBody()?['text']", 'the Case details token must reference the saved manual input.')
+  requireSafe(references.length === (index ? 1 + reviewOutputs.length : 1), 'unexpected number of source expressions.')
+  if (!index) return
+  const previous = nodes.filter(node => node.type === 'action' && node.name === plan.agents[index - 1]!.name)
+  const id = previous[0]?.id
+  requireSafe(previous.length === 1 && id && /^[a-zA-Z0-9_.-]+$/.test(id), 'cannot identify the preceding native agent.')
+  for (const [position, [, field]] of reviewOutputs.entries()) {
+    requireSafe(references[position + 1] === `outputs('${id}')?['body/${field}']`,
+      'review output must reference the exact preceding native agent and field.')
+  }
+}
+
 function bindingsFor(plan: StudioDraftPlan, index: number): DynamicBinding[] {
   const bindings: DynamicBinding[] = [{ from: 'Start', label: plan.inputName }]
   if (index > 0) {
-    for (const label of ['Review Brief', 'Missing Facts', 'Requires Human Review', 'Execution State']) {
+    for (const [label] of reviewOutputs) {
       bindings.push({ from: plan.agents[index - 1]!.name, label })
     }
   }
@@ -439,11 +462,7 @@ export class BrowserStudioAuthor implements StudioAuthor {
         const bindings = bindingsFor(plan, index)
         verifyStudioDraftInstructions(actual, agent.instructions, bindings)
         const { tokens, references } = await readStudioTokens(instructions, step)
-        requireSafe(references[0] === "triggerBody()?['text']", 'the Case details token must reference the saved manual input.')
-        if (index > 0) {
-          const previous = nodes.find(node => node.name === plan.agents[index - 1]!.name)!
-          requireSafe(references.slice(1).every(reference => reference.includes(previous.id)), 'review output tokens must reference the preceding native agent.')
-        }
+        verifyStudioBindings(plan, index, nodes, references)
         const schemaBox = panel.getByRole('textbox', { name: /^JSON Schema/ })
         await step(() => schemaBox.waitFor({ state: 'visible' }))
         verifyStudioDraftAgent({
@@ -727,6 +746,7 @@ export class BrowserStudioAuthor implements StudioAuthor {
         authored.push(readback)
         const current = await graph()
         verifyStudioDraftGraph(current.nodes, current.edges, plan.agents.slice(0, index + 1).map(role => role.name))
+        verifyStudioBindings(plan, index, current.nodes, readback.references)
         await stage(`Inline role and visible input tokens configured: ${agent.name}`)
       }
       await closePanel()
@@ -752,10 +772,12 @@ export class BrowserStudioAuthor implements StudioAuthor {
       await selectNode('Start')
       requireSafe(await step(() => panel.getByRole('button', { name: /^Trigger type: Manual\./ }).count()) === 1, 'the saved trigger is not manual.')
       requireSafe(await step(() => panel.getByRole('textbox', { name: 'Text label', exact: true }).count()) === 1 && await step(() => panel.getByRole('textbox', { name: 'Text label', exact: true }).inputValue()) === plan.inputName, 'the saved manual input differs from the plan.')
-      for (const expected of authored) {
+      for (const [index, expected] of authored.entries()) {
         await selectNode(expected.name)
         await step(() => panel.getByRole('tab', { name: 'Configure', exact: true }).click())
-        verifyStudioDraftAgent(await readAgent(expected.name), expected)
+        const saved = await readAgent(expected.name)
+        verifyStudioBindings(plan, index, reopened.nodes, saved.references)
+        verifyStudioDraftAgent(saved, expected)
         await stage(`Saved role, model, schema and tokens verified: ${expected.name}`)
       }
       await closePanel()

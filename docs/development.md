@@ -248,7 +248,20 @@ in total. Source inspection is read-only; staging a new request is explicit.
 Copilot Studio's workflow editor is a preview, and its controls change without notice.
 The adapter's browser steps are covered by isolated fixtures in
 `server/studio-author.test.ts`, and creating, saving, reopening and verifying a draft
-was last checked end to end against the live editor on 2026-11-06. A save can still
+was last checked end to end against the live editor on 2026-11-06.
+
+The browser adapter checks the manual trigger and all four ordered output
+expressions against the preceding native node before saving, after reopening,
+and on subsequent verification. The offline two- and four-role fixtures use
+`outputs('Review_0')?['body/reviewBrief']` and the corresponding paths for
+`missingFacts`, `requiresHumanReview` and `executionState`. A matching display
+label alone cannot verify a binding. Unrecognized expression formats stop
+verification. The live multi-agent editor check remains open in
+[#4](https://github.com/seangalliher/blueprint-composer/issues/4). Record the
+editor date, number of roles, model choices and per-field match results
+without exporting tenant identifiers or instructions. Leave drafts unpublished.
+
+A save can still
 fail on the service side, for example with a timeout while the environment is busy.
 The Composer never retries a creation on its own: check Copilot Studio, then try
 again. Start the dedicated browser with a profile outside the repo, for example:

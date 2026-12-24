@@ -2,7 +2,7 @@ import { chromium, type Browser, type Frame, type Route } from 'playwright-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { studioReviewOutputSchema, type StudioDraftPlan } from '../src/domain/studio-draft.js'
 import { agentModelCatalog, supersededCatalogVersions } from '../src/domain/agent-models.js'
-import { BrowserStudioAuthor, fitCanvasToView, formatStudioDraftInstructions, insertTokenButton, nativeStudioModelLabel, probeStudioDraftAccess, readStudioTokens, renameAgentNode, sameStudioModelLabel, selectStudioDraftModel, StudioDraftTarget, studioModelOptionIndex, validateStudioDraftPlan, verifyStudioDraftAgent, verifyStudioDraftGraph, verifyStudioDraftInstructions } from './studio-author.js'
+import { BrowserStudioAuthor, fitCanvasToView, formatStudioDraftInstructions, insertTokenButton, nativeStudioModelLabel, probeStudioDraftAccess, readStudioTokens, renameAgentNode, sameStudioModelLabel, selectStudioDraftModel, StudioDraftTarget, studioModelOptionIndex, validateStudioDraftPlan, verifyStudioBindings, verifyStudioDraftAgent, verifyStudioDraftGraph, verifyStudioDraftInstructions } from './studio-author.js'
 
 const origin = 'https://copilotstudio.preview.microsoft.com'
 const environment = '11111111-1111-1111-1111-111111111111'
@@ -14,6 +14,33 @@ const plan = (): StudioDraftPlan => ({
   processId: 'process-equipment', processVersion: 2, blueprintId: 'employee-equipment-request', blueprintVersion: 3,
   inputName: 'Case details', agents: [{ sourceNodeId: 'review', name: '1. Equipment review', instructions: 'Prepare review material only. No actions.', outputSchema: structuredClone(studioReviewOutputSchema), model: { id: 'claude-opus-5', label: 'Claude Opus 5', selection: 'selected', catalogVersion: agentModelCatalog.version } }],
   unconfiguredNodeIds: ['approval', 'fulfilment'], publish: false, execute: false,
+})
+
+describe('native browser review references', () => {
+  it.each([2, 4])('requires the immediately preceding role and fields for %i agents', count => {
+    const draft = plan()
+    draft.agents = Array.from({ length: count }, (_, i) => ({
+      ...draft.agents[0]!, sourceNodeId: 'review-' + i, name: (i + 1) + '. Review ' + i,
+    }))
+    const nodes = draft.agents.map((a, i) => ({ type: 'action' as const, id: 'Review_' + i, name: a.name })).reverse()
+    const start = "triggerBody()?['text']"
+    verifyStudioBindings(draft, 0, nodes, [start])
+    expect(() => verifyStudioBindings(draft, 0, nodes, [start, start])).toThrow()
+    for (let i = 1; i < count; i++) {
+      const previous = 'Review_' + (i - 1)
+      const fields = ['reviewBrief', 'missingFacts', 'requiresHumanReview', 'executionState']
+      const refs = [start, ...fields.map(f => `outputs('${previous}')?['body/${f}']`)]
+      verifyStudioBindings(draft, i, nodes, refs)
+      for (const wrong of [
+        refs.slice(1), refs.slice(0, -1), [...refs, start], refs.with(0, "triggerBody()?['other']"),
+        refs.with(1, refs[2]!), refs.with(3, refs[4]!),
+        refs.with(1, refs[1]!.replace(previous, previous + '0')),
+        refs.with(2, refs[2]!.replace(previous, 'Review_' + i)),
+        refs.with(4, refs[4]! + ' extra'),
+      ]) expect(() => verifyStudioBindings(draft, i, nodes, wrong)).toThrow()
+      expect(() => verifyStudioBindings(draft, i, [...nodes, ...nodes], refs)).toThrow()
+    }
+  })
 })
 
 describe('Studio draft plan safety', () => {
