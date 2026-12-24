@@ -1,3 +1,5 @@
+import type { DirectoryPlace } from './CompanyStructure'
+import { companyLabel } from '../domain/companies'
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Bot, BookOpen, Boxes, Building2, ChevronRight, Compass, FileText, LayoutGrid, List, Network, Plus, Search, Target, Workflow, X } from 'lucide-react'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
@@ -65,6 +67,7 @@ function rehearsalResult() { return invoiceRehearsal(true, 10, 10) }
 export function Portfolio() {
   const sample = new URLSearchParams(location.search).get('org') === 'sample'
   const [data, setData] = useState<{ processes: ManagedProcess[]; blueprints: Blueprint[]; origins?: BootstrapData['origins']; mode?: BootstrapData['capabilities']['mode'] }>(() => sample ? sampleOrganization() : { processes: [], blueprints: [] })
+  const [place,rememberPlace]=useState<DirectoryPlace>()
   const [modelSelection,setModelSelection]=useState({term:'',processId:''})
   const [plans,setPlans]=useState<Strategy[]>(()=>sample?[exampleStrategy(data.processes.find(p=>p.id===invoiceId)!,data.blueprints.find(b=>b.id===example)!)]:[])
   const [directory,setDirectory] = useState<Directory>({companies:[],adoptions:[]})
@@ -94,7 +97,10 @@ export function Portfolio() {
   const { page, area, id, tab, search, mode, gap } = view
   const { processes:records, blueprints } = data
   const companyOf = (p:ManagedProcess)=>directory.adoptions.find(a=>a.processId===p.id)?.companyId ?? 'shared'
-  const label = (p:ManagedProcess)=>directory.companies.find(c=>c.id===companyOf(p))?.name ?? (directory.adoptions.some(a=>a.sourceId===p.id)?'Shared':'Unassigned')
+  const label = (p:ManagedProcess)=>{
+    const c=directory.companies.find(x=>x.id===companyOf(p))
+    return c?companyLabel(c):directory.adoptions.some(a=>a.sourceId===p.id)?'Shared':'Unassigned'
+  }
   function compare(p:ManagedProcess,b:Blueprint){
     return <InvoiceLab company={companyOf(p)} key={p.id+'-'+b.version} p={p} b={b} c={data.origins?.[b.id]?.collection??(sample&&p.id===invoiceId?invoiceCollection():undefined)}
       sample={sample} shared={records.filter(x=>x.blueprintId===b.id).length>1}
@@ -491,7 +497,7 @@ export function Portfolio() {
           {!sample && ['Business Process Catalog','Blueprint library'].includes(page) && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
           {page === 'Blueprint library' && <><BlueprintLibrary origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/>{guide}</>}
-          {page === 'Company model' && ready && <CompanyModel directory={directory} company={view.company} sample={sample}
+          {page === 'Company model' && ready && <CompanyModel place={place} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={sample}
             records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
             selection={modelSelection} change={setModelSelection} follow={(p,tab)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab)}}
             switchCompany={(company,processId)=>{setModelSelection({term:'',processId});go({page:'Company model',company})}}

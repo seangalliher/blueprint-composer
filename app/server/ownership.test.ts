@@ -73,6 +73,26 @@ it('preserves effective ownership, corrections and independent company data on r
     rmSync(path, { recursive: true, force: true })
   }
 })
+it('supports same names without an ERP entity and rejects ambiguous labels', () => {
+  const path = mkdtempSync(join(tmpdir(), 'companies-'))
+  const db = new BlueprintStore(path, getSeedBlueprints())
+  try {
+    const input = { name: 'Northwind', entity: '', version: 1 }
+    const a = db.saveCompany({ ...input, qualifier: 'Canada' })
+    const b = db.saveCompany({ ...input, qualifier: 'Europe' })
+    expect(a.id).not.toBe(b.id)
+    expect(() => db.saveCompany({ ...input, qualifier: ' europe ' })).toThrow()
+    expect(() =>
+      db.saveCompany({ ...input, name: 'Northwind · Canada' }),
+    ).toThrow()
+    expect(() => db.saveCompany({ ...a, qualifier: 'Europe' })).toThrow()
+    expect(db.directory().companies).toEqual([a, b])
+  } finally {
+    db.close()
+    rmSync(path, { recursive: true, force: true })
+  }
+})
+
 it('keeps 600 same-named companies distinct in a deep ownership chain', () => {
   const companies = Array.from({ length: 600 }, () => ({
     name: 'Same',

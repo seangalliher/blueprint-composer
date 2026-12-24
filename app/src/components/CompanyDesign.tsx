@@ -1,3 +1,4 @@
+import { companyLabel } from '../domain/companies'
 import { useState, useEffect } from 'react'
 import {
   design,
@@ -127,7 +128,7 @@ export function CompanyDesign({
   }
   return (
     <Modal
-      title={'Company design' + (view ? ' · ' + view.current.company.name : '')}
+      title={'Company design' + (view ? ' · ' + companyLabel(view.current.company) : '')}
       className="company-design"
       titleId="company-plan"
       onClose={() => {

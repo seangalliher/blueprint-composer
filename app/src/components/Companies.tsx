@@ -1,3 +1,4 @@
+import { companyLabel } from '../domain/companies'
 import {CompanyDesign} from './CompanyDesign'
 import { useState, type FormEvent } from 'react'
 import { Building2, Plus } from 'lucide-react'
@@ -18,6 +19,7 @@ export function Companies({directory, companyId, select, records, designs, focus
   const [editing,edit] = useState<Company>()
   const [target,pick] = useState('')
   const [source,choose] = useState('')
+  const display=(id:string)=>{const c=companies.find(x=>x.id===id);return c?companyLabel(c):'Unknown company'}
   const company = companies.find(c=>c.id===companyId)
   const link = adoptions.find(a=>a.processId===focus?.id)
   const base = records.find(p=>p.id===(link?.sourceId ?? focus?.id))
@@ -54,7 +56,7 @@ export function Companies({directory, companyId, select, records, designs, focus
         open(saved,selected.id)
       }
       change('')
-    } catch { warn(panel==='profile' ? 'Use a unique company name. Refresh if the company has changed.' : 'Check the fields and refresh. The process may have changed or already belong to this company.') }
+    } catch { warn(panel==='profile' ? 'Add a distinct location or business unit for same-named companies. Refresh if the company has changed.' : 'Check the fields and refresh. The process may have changed or already belong to this company.') }
     finally { lock(false) }
   }
   const siblings = adoptions.filter(a=>a.sourceId===base?.id)
@@ -70,13 +72,13 @@ export function Companies({directory, companyId, select, records, designs, focus
     {!focus ? <div className="pf-tools company-switch">
       <Building2/><select aria-label="Company" disabled={disabled} value={companyId} onChange={e=>select(e.target.value)}>
         <option value="">All companies</option><option value="shared">Shared &amp; unassigned</option>
-        {companies.map(c=><option key={c.id} value={c.id}>{c.name}{c.entity && ' · '+c.entity}</option>)}
+        {companies.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}{c.entity && ' · '+c.entity}</option>)}
       </select>
       <button disabled={disabled} onClick={()=>change('manage')}>Manage companies</button>
       {company && <button disabled={disabled} onClick={()=>change('design')}>Company design</button>}
       {company && <button disabled={disabled || !available.length} onClick={customize}><Plus/>Use shared process</button>}
     </div> : <section className="company-summary">
-      <div className="pf-between"><strong><Building2/> {link ? companies.find(c=>c.id===link.companyId)?.name : siblings.length ? 'Shared process' : 'Unassigned'}</strong>
+      <div className="pf-between"><strong><Building2/> {link ? display(link.companyId) : siblings.length ? 'Shared process' : 'Unassigned'}</strong>
         <div className="pf-tools">
           {link && base && <button onClick={()=>open(base)}>View shared process</button>}
           {link || options.length ? <button disabled={disabled} onClick={customize}>{link?'Customize for company':'Use in a company'}</button>
@@ -92,7 +94,7 @@ export function Companies({directory, companyId, select, records, designs, focus
       {!!siblings.length && <details open={!link}><summary>Compare companies ({siblings.length})</summary>
         {siblings.map(a=>{
           const p=records.find(r=>r.id===a.processId)
-          return p && <button className="pf-row" key={p.id} onClick={()=>open(p)}><span>{companies.find(c=>c.id===a.companyId)?.name}
+          return p && <button className="pf-row" key={p.id} onClick={()=>open(p)}><span>{display(a.companyId)}
             <small>{p.ownerRole} · {a.reviewer || 'Reviewer pending'} · {p.outcome.metric}</small>
             {a.changes && <small>{a.changes}</small>}</span><em>{p.workflows.length} linked · {a.baseVersion===latest?.version && a.sourceVersion===base?.version && a.baseId===latest?.id ? 'Current base':'Review update'}</em></button>
         })}</details>}
@@ -100,18 +102,19 @@ export function Companies({directory, companyId, select, records, designs, focus
     {panel==='design'&&company&&<CompanyDesign key={company.id} id={company.id} close={()=>change('')} open={id=>{const p=records.find(r=>r.id===id);if(p){change('');open(p,company.id)}}}/>}
     {panel && panel!=='design' && <Modal title={panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
       {panel==='manage' ? <div className="pf-form"><p>Companies organize this local workspace. Each company can tailor a shared process independently.</p>
-        {companies.map(c=><div className="pf-between" key={c.id}><button onClick={()=>{select(c.id);change('')}}>{c.name} · {adoptions.filter(a=>a.companyId===c.id).length} {adoptions.filter(a=>a.companyId===c.id).length===1?'process':'processes'}</button>
-          <button onClick={()=>manage(c)} aria-label={'Edit '+c.name}>Edit</button></div>)}
+        {companies.map(c=><div className="pf-between" key={c.id}><button onClick={()=>{select(c.id);change('')}}>{companyLabel(c)} · {adoptions.filter(a=>a.companyId===c.id).length} {adoptions.filter(a=>a.companyId===c.id).length===1?'process':'processes'}</button>
+          <button onClick={()=>manage(c)} aria-label={'Edit '+companyLabel(c)}>Edit</button></div>)}
         <button className="pf-primary" onClick={()=>manage()}>Add company</button></div>
       : <form className="pf-form" onSubmit={save}>
         {panel==='profile' ? <>
           <label>Company name<input autoFocus name="name" required maxLength={160} defaultValue={editing?.name}/></label>
-          <p>All you need is a company name. You can map a Dynamics 365 legal entity later.</p>
+          <label>Location or business unit (optional)<input name="qualifier" maxLength={60} defaultValue={editing?.qualifier} placeholder="For example, Canada"/></label>
+          <p>Use this to distinguish companies with the same name. You can map a Dynamics 365 legal entity later.</p>
           <label>Legal entity code (optional)<input name="entity" maxLength={24} defaultValue={editing?.entity}/></label>
           <small>This label does not connect to Dynamics 365 or control access.</small>
         </> : <>
           {!focus && <label>Shared process<select value={source} onChange={e=>choose(e.target.value)}>{available.map(p=><option key={p.id} value={p.id}>{p.name} · {p.businessArea}</option>)}</select></label>}
-          {focus && !link ? <label>Company<select value={target} onChange={e=>pick(e.target.value)}>{options.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label> : <strong>{selected?.name}</strong>}
+          {focus && !link ? <label>Company<select value={target} onChange={e=>pick(e.target.value)}>{options.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}</option>)}</select></label> : <strong>{selected&&companyLabel(selected)}</strong>}
           {current && <div className="company-fields" key={current.id}>
             <label>Process owner<input name="owner" required defaultValue={current.ownerRole} maxLength={500}/></label>
             <label>Reviewer role<input name="reviewer" defaultValue={link?.reviewer} maxLength={160}/></label>

@@ -216,3 +216,10 @@ It does not reconstruct historical names or company existence. Save an
 effective date at or after the latest revision. **Undo last save** is available
 during this editing session and appends a correction. Only local ownership
 changes. No access rights, approvals, deployments or ERP records change.
+
+If two companies share a name, give each a distinct **Location or business
+unit** in Manage companies. The directory uses the combined label and keeps
+the underlying company ID stable. **Open company model** remembers the list
+or hierarchy, search, date and scroll position when you return to Company
+structure for that company in this session. Closing the directory directly
+clears the saved position.

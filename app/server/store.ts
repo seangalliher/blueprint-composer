@@ -11,7 +11,7 @@ import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-re
 import { ownershipProblem, structure } from '../src/domain/ownership.js'
 import { businessModel } from '../src/domain/business-model.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
-import { companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
+import { companyLabel, companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
 import { z } from 'zod'
 import {replaySet,documentIndex} from '../src/domain/document-set.js'
 import { parseRequirementDocument, validateBlueprint } from '../src/domain/blueprint.js'
@@ -588,7 +588,7 @@ export class BlueprintStore {
       const {companies} = this.directory()
       const old = companies.find(c=>c.id===input.id)
       if ((input.id && !old) || input.version!==(old?.version ?? 1) ||
-          companies.some(c=>c.id!==input.id && c.name.toLowerCase()===input.name.toLowerCase())) throw new ProcessCatalogError('conflict')
+          companies.some(c=>c.id!==input.id && companyLabel(c).toLowerCase()===companyLabel(input).toLowerCase())) throw new ProcessCatalogError('conflict')
       const saved = {...input, id:old?.id ?? randomUUID(), version:(old?.version ?? 0)+1}
       this.database.prepare('INSERT INTO company_profiles VALUES (?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record')
         .run(saved.id,JSON.stringify(saved))

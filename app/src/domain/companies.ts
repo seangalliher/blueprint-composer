@@ -2,11 +2,12 @@ import { z } from 'zod'
 
 const name = z.string().trim().min(1).max(160)
 const version = z.number().int().positive()
+const qualifier=z.string().trim().max(60).optional()
 const company = z.strictObject({
-  id:z.uuid(), name, entity:z.string().trim().max(24), version,
+  id:z.uuid(), name, qualifier, entity:z.string().trim().max(24), version,
 })
 export const companyChange = z.strictObject({
-  id:z.uuid().optional(), name, entity:z.string().trim().max(24), version,
+  id:z.uuid().optional(), name, qualifier, entity:z.string().trim().max(24), version,
 })
 export const adoptionChange = z.strictObject({
   processId:name, processVersion:version, blueprintVersion:version, companyId:z.uuid(), companyVersion:version,
@@ -15,6 +16,9 @@ export const adoptionChange = z.strictObject({
   direction:z.enum(['reduce','increase','maintain']),
 })
 export type Company = z.infer<typeof company>
+export function companyLabel(c: Pick<Company,'name'|'qualifier'>) {
+  return c.qualifier ? c.name+' · '+c.qualifier : c.name
+}
 export type Adoption = {
   processId:string; companyId:string; blueprintId:string; sourceId:string; sourceVersion:number
   baseId:string; baseVersion:number; reviewer:string; today:string; changes:string

@@ -1,3 +1,4 @@
+import { companyLabel } from '../domain/companies'
 import { useMemo, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -16,7 +17,7 @@ import { current, type Strategy } from '../domain/strategy'
 import { participation } from '../ui/swimlanes'
 import { invoiceCollection, type Collection } from '../domain/collections'
 import { CompanyGoals } from './CompanyGoals'
-import { CompanyStructure } from './CompanyStructure'
+import { CompanyStructure, type DirectoryPlace } from './CompanyStructure'
 import { ModelIndex } from './ModelIndex'
 import './CompanyModel.css'
 
@@ -36,6 +37,8 @@ function assetLinks({ assets: a }: Collection) {
 
 type Selection = { term: string; processId: string }
 type Props = {
+  place?: DirectoryPlace
+  rememberPlace: (place: DirectoryPlace | undefined) => void
   directory: Directory
   records: ManagedProcess[]
   blueprints: Blueprint[]
@@ -52,6 +55,8 @@ type Props = {
 }
 
 export function CompanyModel({
+  place,
+  rememberPlace,
   directory,
   records,
   blueprints,
@@ -76,7 +81,11 @@ export function CompanyModel({
       const org = a && companies.get(a.companyId)
       const name = sample
         ? 'Northwind'
-        : (org?.name ?? (a ? 'Unknown company' : 'Shared & unassigned'))
+        : org
+          ? companyLabel(org)
+          : a
+            ? 'Unknown company'
+            : 'Shared & unassigned'
       const b = designs.get(p.blueprintId)
       const s = strategies.get(p.id)
       const valid = !!(b && s && current(s, p, b))
@@ -162,6 +171,8 @@ export function CompanyModel({
       <section aria-label="Find a process">
         {!sample && directory.companies.length > 0 && (
           <CompanyStructure
+            place={place}
+            rememberPlace={rememberPlace}
             companies={directory.companies}
             company={company}
             open={(id) => switchCompany(id, '')}

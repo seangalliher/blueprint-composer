@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { companyLabel } from '../domain/companies'
+import { useEffect, useState, useRef, useLayoutEffect } from 'react'
 import { Building2, CornerDownRight, Network, List, Undo2 } from 'lucide-react'
 import type { Company } from '../domain/companies'
 import {
@@ -12,7 +13,16 @@ import { requestJson } from '../ui/workbench'
 import './CompanyStructure.css'
 
 const api = '/api/company-ownership'
+export type DirectoryPlace = {
+  company: string
+  tree: boolean
+  term: string
+  asOf: string
+  scroll: number
+}
 type Props = {
+  place?: DirectoryPlace
+  rememberPlace: (place: DirectoryPlace | undefined) => void
   companies: Company[]
   company: string
   open: (id: string) => void
@@ -34,16 +44,27 @@ function StructureEditor({
   companies,
   company,
   open,
+  place,
+  rememberPlace,
   close,
 }: Props & { close: () => void }) {
   const [selected, pick] = useState(
     companies.find((c) => c.id === company)?.id ?? companies[0].id,
   )
-  const [dragging, drag] = useState('')
-  const [tree, hierarchy] = useState(true)
-  const [term, search] = useState('')
-  const [asOf, date] = useState('')
   const [data, set] = useState<Structure>()
+  const [dragging, drag] = useState('')
+  const restore = place?.company === company ? place : undefined
+  const [tree, hierarchy] = useState(restore?.tree ?? true)
+  const [term, search] = useState(restore?.term ?? '')
+  const [asOf, date] = useState(restore?.asOf ?? '')
+  const list = useRef<HTMLDivElement>(null)
+  const initialScroll = useRef(restore?.scroll)
+  useLayoutEffect(() => {
+    if (data && list.current && initialScroll.current !== undefined) {
+      list.current.scrollTop = initialScroll.current
+      initialScroll.current = undefined
+    }
+  }, [data])
   const [undo, remember] = useState<Holding[]>()
   const [error, warn] = useState('')
   const [busy, saving] = useState(false)
@@ -51,13 +72,9 @@ function StructureEditor({
   const [effective, when] = useState(today)
   const [draft, change] = useState<Holding[]>()
   const ids = new Map(companies.map((c) => [c.id, c]))
-  const nameCounts = new Map<string, number>()
-  for (const c of companies)
-    nameCounts.set(c.name, (nameCounts.get(c.name) ?? 0) + 1)
   const label = (c: Company) =>
-    c.name +
-    (c.entity ? ' · ' + c.entity : '') +
-    ((nameCounts.get(c.name) ?? 0) > 1 ? ' · ' + c.id.slice(0, 8) : '')
+    companyLabel(c) + (c.entity ? ' · ' + c.entity : '')
+  const ownerName = (id: string) => companyLabel(ids.get(id)!)
   useEffect(() => {
     let live = true
     requestJson<Structure | null>(api + (asOf ? '?date=' + asOf : ''))
@@ -138,7 +155,10 @@ function StructureEditor({
       titleId="ownership-title"
       className="ownership"
       onClose={() => {
-        if (!busy && (!draft || confirm('Discard ownership changes?'))) close()
+        if (!busy && (!draft || confirm('Discard ownership changes?'))) {
+          rememberPlace(undefined)
+          close()
+        }
       }}
     >
       <p>
@@ -205,6 +225,7 @@ function StructureEditor({
           <div className="ownership-view">
             <div
               className="ownership-tree"
+              ref={list}
               role="group"
               aria-label="Company directory"
             >
@@ -246,11 +267,11 @@ function StructureEditor({
                         ? (reference ? 'Partner reference · ' : '') +
                           via.basisPoints / 100 +
                           '% owned by ' +
-                          ids.get(via.owner)?.name
+                          ownerName(via.owner)
                         : parents
                             .map(
                               (p) =>
-                                ids.get(p.owner)?.name +
+                                ownerName(p.owner) +
                                 ' ' +
                                 p.basisPoints / 100 +
                                 '%',
@@ -267,6 +288,13 @@ function StructureEditor({
                 disabled={!!draft || busy}
                 onClick={() => {
                   close()
+                  rememberPlace({
+                    company: selected,
+                    tree,
+                    term,
+                    asOf,
+                    scroll: list.current?.scrollTop ?? 0,
+                  })
                   open(selected)
                 }}
               >

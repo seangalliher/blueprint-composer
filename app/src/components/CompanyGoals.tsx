@@ -1,3 +1,4 @@
+import { companyLabel } from '../domain/companies'
 import { useEffect, useState } from 'react'
 import type { Company } from '../domain/companies'
 import {
@@ -100,10 +101,13 @@ export function CompanyGoals({ company, processes, selected, choose }: Props) {
     <section className="company-goals" aria-label="Company goals">
       <div className="pf-between">
         <strong>
-          {model?.strategy ?? 'What should ' + company.name + ' achieve?'}
+          {model?.strategy ??
+            'What should ' + companyLabel(company) + ' achieve?'}
         </strong>
         <div className="model-actions">
-          {model && <GoalHistory current={model} company={company.name} />}
+          {model && (
+            <GoalHistory current={model} company={companyLabel(company)} />
+          )}
           <button onClick={start}>
             {model ? 'Edit company goals' : 'Set company goals'}
           </button>
@@ -164,7 +168,7 @@ export function CompanyGoals({ company, processes, selected, choose }: Props) {
       {draft && (
         <Modal
           className="strategy"
-          title={'Company goals · ' + company.name}
+          title={'Company goals · ' + companyLabel(company)}
           titleId="company-goals"
           onClose={close}
           onKeyDown={(e) => e.stopPropagation()}
