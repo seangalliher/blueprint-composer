@@ -1,5 +1,6 @@
 import { collectionCredits, collectionSkill } from '../domain/collection-skill'
 import type { Origin } from '../domain/lineage'
+import { SkillTrials } from './SkillTrials'
 import { KitDownloads } from './KitDownloads'
 import { useState, useEffect } from 'react'
 import { requestJson, downloadBytes } from '../ui/workbench'
@@ -334,6 +335,8 @@ export function SkillEditor({ p, b, origin }: { p: ManagedProcess; b: Blueprint;
                   )}
                 </details>
                 <p>{losses}</p>
+                {proposal && <SkillTrials key={current.hash} record={current} busy={busy} lock={lock}
+                  saved={(r) => show([r, ...history.slice(1)])} />}
                 <KitDownloads
                   key={current.hash}
                   p={p}
@@ -361,12 +364,13 @@ export function SkillEditor({ p, b, origin }: { p: ManagedProcess; b: Blueprint;
           <details>
             <summary>Version history</summary>
             {history.slice(1).map((r) => (
-              <p key={r.revision}>
-                v{r.version} · {r.reviewer ?? 'Draft'} · {r.exports.length} exports{' '}
+              <div key={r.revision}>
+                v{r.version} · {r.reviewer ?? 'Draft'} · {r.exports.length} exports · {r.trials?.length ?? 0} trial {r.trials?.length === 1 ? 'pair' : 'pairs'}{' '}
                 <button type="button" onClick={() => edit(r.form)}>
                   Copy into draft
                 </button>
-              </p>
+                {!!r.trials?.length && <SkillTrials record={r} busy={busy} lock={lock} />}
+              </div>
             ))}
           </details>
         )}

@@ -1,3 +1,4 @@
+import { trial, type Trial } from './skill-trial'
 import { z } from 'zod'
 import type { Blueprint } from './contracts'
 import { skillNameFor, validateAgentSkill, withholds, safePlainText } from './business-skill.js'
@@ -42,6 +43,7 @@ export type SkillRecord = {
   blueprintVersion: number
   reviewer: string | null
   tested: boolean
+  trials?: Trial[]
   exports: { format: (typeof downloads)[number]; at: string }[]
 }
 export const skillScope = z.strictObject({
@@ -52,6 +54,7 @@ export const skillScope = z.strictObject({
   previous: z.int().nonnegative(),
 })
 export const skillAction = z.discriminatedUnion('kind', [
+  skillScope.extend({ kind: z.literal('trial'), hash:text, count:z.int().nonnegative().max(199), trial }),
   skillScope.extend({ kind: z.literal('draft'), form: skillForm }),
   skillScope.extend({ kind: z.literal('approve'), hash: text, reviewer: text, tested: z.literal(true) }),
   skillScope.extend({ kind: z.literal('export'), hash: text, format: z.enum(downloads) }),

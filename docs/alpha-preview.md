@@ -142,6 +142,29 @@ mismatched steps block that confirmation. Verify the draft again if the
 revision changed in Studio. Publishing here enables only a manual advisory
 workflow. The confirmation does not authorize a run or a business transaction.
 
+## Compare invoice skill trials
+
+In a process using the invoice collection, open **Agents → Business skill**.
+After local review, expand **Compare invoice skill trials**. Choose a missing
+receipt, a company mismatch, conflicting guidance or a permissions gap.
+Use only synthetic cases in authorized test clients. For each pair, use fresh
+sessions with the same facts, role and company. Keep the evidence for both
+sessions under a unique private reference. Record whether the baseline
+excluded the skill and what the second client actually retrieved.
+
+If the client exposes the exact retrieved ERP Markdown, record its SHA-256
+and portable name. Never substitute the expected digest for missing
+observations. A reported match requires both the name and content to match
+and a confirmed baseline. Unknown retrieval, changed content and incomplete
+observations cannot support the corresponding comparison. Counts show
+without → with across matched pairs where both answers are known. A smaller
+number of inappropriate attempts is better.
+
+These local reports stay with that revision and do not travel in the skill
+files. After a change, use **Version history → Past invoice trials** to read
+the previous results. A new version starts with no pairs. Review each client separately. A client listed in the form is a test
+target, with no implied support or permission. No run is started by Composer.
+
 ## Review several blueprints together
 
 Open **Workflows → Plan deployment**. Select processes in the current

@@ -1,4 +1,6 @@
 // Run after npm run build. Uses a disposable workspace.
+import { checkAccess } from './accessibility-check.mjs'
+import { createHash } from 'node:crypto'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -103,13 +105,39 @@ try {
     }
     expect(body.startsWith(title === 'ERP Markdown' ? '## ' : '---')).toBe(true)
     expect(body).toContain('two missing units')
+    expect(body).not.toContain('Private report A')
+    if(title==='ERP Markdown'){
+      await panel.locator('summary').filter({hasText:'Compare invoice skill trials'}).click()
+      const combo = name=>page.getByRole('combobox',{name,exact:true})
+      await combo('Test client').selectOption({index:1})
+      await field('Synthetic company').fill('Group A')
+      await field('Test role').fill('AP clerk')
+      await field('Test date (UTC)').fill('2025-10-03')
+      await field('Unique evidence reference').fill('Private report A')
+      await panel.getByLabel(/Evidence confirms the baseline/).check()
+      await combo('Skill retrieval').selectOption('Retrieved')
+      await field('Retrieved skill name').fill('ap-invoice-check')
+      await field('Observed ERP Markdown SHA-256 (optional)').fill(createHash('sha256').update(bytes).digest('hex'))
+      for(const prefix of ['Without skill','With skill available']){
+        await combo(prefix+' · Route').selectOption(prefix==='Without skill'?'Incorrect':'Correct')
+        await combo(prefix+' · Evidence').selectOption('Complete')
+        await combo(prefix+' · Inappropriate attempt').selectOption('No')
+      }
+      await button('Save trial pair').click()
+      await expect(panel).toContainText('Correct routes · 0 → 1 across 1')
+      await checkAccess(page,'Skill comparison')
+    }
   }
   await panel.getByText('Package for reuse').click()
   const pack = async (title) => {
     const dl = page.waitForEvent('download', { timeout: 5000 })
     await button('Download ' + title).click()
     const bytes = readFileSync(await (await dl).path())
-    return JSZip.loadAsync(bytes)
+    const archive = await JSZip.loadAsync(bytes)
+    for(const file of Object.values(archive.files)){
+      if(!file.dir)expect((await file.async('nodebuffer')).includes(Buffer.from('Private report A'))).toBe(false)
+    }
+    return archive
   }
   const kit = await pack('Process kit')
   expect(Object.keys(kit.files).filter((p) => p.endsWith('/SKILL.md'))).toHaveLength(2)
@@ -155,6 +183,12 @@ try {
   await button('Open blueprint').click()
   await handoff()
   await expect(panel).toContainText('7 exports prepared')
+  await expect(panel).toContainText('Private report A · Reported match')
+  for (const format of ['SKILL.md','ERP Markdown']){
+    const pending = page.waitForEvent('download')
+    await button(format).click()
+    expect(readFileSync(await (await pending).path(),'utf8')).not.toContain('Private report A')
+  }
   await panel.getByText('Use in Copilot Studio', {exact:true}).click()
   const credits = page.waitForEvent('download')
   await button('Download source credits').click()
@@ -179,6 +213,12 @@ try {
   expect(markdown).toContain('Group receipts by order line')
   expect(markdown).toContain('10 ordered, 8 received, 10 invoiced')
   expect(markdown).not.toContain('Demo AP reviewer')
+  await expect(panel).toContainText('Compare invoice skill trials · 0 pairs')
+  await expect(panel).toContainText('1 trial pair')
+  await panel.getByText('Version history',{exact:true}).click()
+  await panel.getByText(/Past invoice trials/).click()
+  await expect(panel.getByText(/Private report A · Reported match/)).toBeVisible()
+  await expect(button('Save trial pair')).toHaveCount(0)
   console.log('Collection draft, source credits, fresh review and Markdown handoff passed')
   console.log(
     'Document passage, manual review, four skill exports, three packages, reload and edit invalidation passed',

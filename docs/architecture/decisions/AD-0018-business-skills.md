@@ -123,3 +123,14 @@ that a download was saved or a service accepted the file.
 - All outputs omit source quotations, reviewer identity, local review
   history and runtime permissions. The original blueprint-derived draft
   remains a separate unapproved preview. No exporter uploads or executes.
+
+### Paired invoice observations
+
+Keep operator-reported synthetic trials with the approved skill revision.
+Record the baseline separately from the attempt to use a business skill.
+Compare only like cases in the same client, company and role with confirmed
+baseline absence and a reported retrieval matching the reviewed portable
+name and exact ERP Markdown digest. Unknowns and mismatches remain visible.
+Do not assign a causal benefit or verify client support from local reports.
+Exclude reports from every skill and kit export. Never infer permission or run
+a client from the comparison. New revisions start with no trials.

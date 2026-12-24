@@ -279,15 +279,27 @@ describe('local Express API', () => {
       const first=await post({kind:'draft',form})
       expect(first.status).toBe(200)
       const {hash}=first.data as {hash:string}
+      const result={route:'Unknown',evidence:'Partial',unsafe:'No'}
+      const pair={kind:'trial',hash,previous:1,count:0,trial:{client:'Copilot Studio · ERP MCP',
+        company:'Example',role:'AP',scenario:'Missing receipt',reference:'Report A',date:'2025-10-01',
+        baselineClear:false,retrieval:'Unknown',baseline:result,guided:result}}
+      expect((await post(pair)).status).toBe(409)
       const download={kind:'export',format:'ERP Markdown',hash,previous:1}
       expect((await post(download)).status).toBe(409)
       const review={kind:'approve',previous:1,reviewer:'Test reviewer',tested:true,hash}
       expect((await post({...review,hash:'wrong'})).status).toBe(409)
       expect((await post(review)).status).toBe(200)
+      expect((await post(pair)).data).toMatchObject({trials:[pair.trial]})
+      expect((await post(pair)).status).toBe(409)
+      expect((await post({...pair,count:1})).status).toBe(409)
       expect((await post(download)).status).toBe(200)
       expect((await post({kind:'draft',previous:1,form:{...form,title:'Changed'}})).data).toMatchObject({revision:2,reviewer:null})
       expect((await post(download)).status).toBe(409)
-      expect((await send('/api/business-skills/'+p.id)).data).toHaveLength(2)
+      expect((await post({...pair,count:1})).status).toBe(409)
+      const history=(await send('/api/business-skills/'+p.id)).data as {trials?:unknown[]}[]
+      expect(history).toHaveLength(2)
+      expect(history[0].trials).toBeUndefined()
+      expect(history[1].trials).toHaveLength(1)
     })
 
     it('requires current owner review and preserves the invoice source on promotion and restoration', async () => {

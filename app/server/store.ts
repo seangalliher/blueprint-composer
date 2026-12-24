@@ -1719,7 +1719,12 @@ export class BlueprintStore {
         return record
       }
       if(!current||current.hash!==input.hash||current.blueprint!==b.id||current.blueprintVersion!==b.version||current.processVersion!==p.version)throw new ApiError('VERSION_CONFLICT')
-      if(input.kind==='approve'){
+      if(input.kind==='trial'){
+        const trials=current.trials??[]
+        if(!current.reviewer||!current.tested||input.count!==trials.length||
+           trials.some(t=>t.reference.toLowerCase()===input.trial.reference.toLowerCase())) throw new ApiError('VERSION_CONFLICT')
+        current.trials=[...trials,input.trial]
+      }else if(input.kind==='approve'){
         if(current.reviewer)throw new ApiError('VERSION_CONFLICT')
         current.reviewer=input.reviewer
         current.tested=true
