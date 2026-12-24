@@ -954,7 +954,12 @@ keeps both strictly separate from **modeled economics**:
   (`#41`, `#83`):** Publishing, enabling, running a workflow test (`<= 75s` bounded
   wait on an already-published, enabled workflow), and running an evaluation
   suite each require a separate, single-use, exact-scope approval (AD-0014).
-  Publishing is built (`POST /api/studio/mcp/publish`, `#83`); the live service
+  Before publication, Composer reads the saved step coverage locally
+  (POST /api/studio/mcp/draft-coverage). Check what each agent will do and
+  which controls are missing. If you need a working approval, data lookup
+  or transaction that is missing, stop and resolve it before relying on the
+  workflow. The publish API requires confirmScope set to review-only.
+  Publication (POST /api/studio/mcp/publish, #83) uses the live service, which
   publishes and turns a workflow on in one call, so it needs no separate enable.
   The app has no general test runner or evaluation suite. The guided invoice
   check is limited to its own manual workflow.

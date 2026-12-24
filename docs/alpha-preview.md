@@ -34,6 +34,12 @@ missing facts. Its label can still describe a price threshold. Such a check
 does not enforce that threshold or direct the remaining agents. Review every
 missing control before using a draft. Treat an incomplete process as a rehearsal.
 
+When you reopen a saved draft, Composer checks the local plan for that
+workflow and revision before showing the publish confirmation. Missing or
+mismatched steps block that confirmation. Verify the draft again if the
+revision changed in Studio. Publishing here enables only a manual advisory
+workflow. The confirmation does not authorize a run or a business transaction.
+
 ## Separate invoice rehearsal
 
 Use this example to understand the controls while evaluating the preview.
@@ -101,7 +107,7 @@ workflows** to check Copilot Studio links or **View outcomes** to inspect the
 scorecard. A shorter review time alone cannot prove payment performance.
 These steps do not configure Dynamics 365 or publish a workflow.
 
-Use **Object tree** to expand an area and a process. Select a dependency to
+Use **Browse model** to expand an area and a process. Select a dependency to
 see its uses in the selected scope. Broad searches keep branches collapsed.
 Filtering to one process still lets you see where else its assets are used.
 
@@ -301,15 +307,15 @@ prove a policy is enforced, or authorize deployment. The processes below
 the checklist are the company's review candidates. Owners still need
 to identify their exact dependencies.
 
-### Browse the Company Object Tree
+### Browse the Company Model
 
-Choose **Company model**, select a company, then toggle **Object tree**.
+Choose **Company model**, select a company, then toggle **Browse model**.
 Expand a business area and process. Select a role, agent, workflow, app or
-skill to see its uses in the selected company. Search narrows the tree while
+skill to see its uses in the selected company. Search narrows the list while
 the usage list keeps the complete company scope. **Show on process map**
-opens the relevant step. **Back to tree** returns to the same object.
+opens the relevant step. **Back to model** returns to the same item.
 
-The tree follows saved references. Same-named agents in separate local
+The model follows saved references. Same-named agents in separate local
 blueprints stay distinct. Studio links refer to the same workflow only when
 both environment and workflow IDs match. A link alone cannot confirm runtime
 activity or grant permissions.

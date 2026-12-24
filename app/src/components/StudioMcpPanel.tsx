@@ -4,7 +4,7 @@ import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
 import type { StudioDraftJob } from '../domain/studio-draft'
 import { reviewAgentGuidance } from '../domain/review-agents'
-import { WorkflowCoverage } from './WorkflowCoverage'
+import { RetainedReview, WorkflowCoverage } from './WorkflowCoverage'
 import { Badge } from '../ui/Controls'
 import { latestOnly } from '../ui/latest-only'
 import {
@@ -195,6 +195,7 @@ function StudioMcpAuthoringSection({
         confirmEnvironmentId: identity.environmentId,
         confirmWorkflowName: link.name,
         confirmRevision: link.serviceRevision,
+        confirmScope: 'review-only',
       })
       onProcessUpdated?.(response.process, process)
       if (activeContextRef.current !== requestContext) return
@@ -440,7 +441,7 @@ function StudioMcpAuthoringSection({
       {publishableLinks.length > 0 && (
         <div className="studio-mcp-publish">
           <p className="studio-mcp-meta">
-            <strong>Publish a reviewed draft.</strong> Publishing makes the draft available to run in {status.environment?.name} and turns it on. It does not run it. Nothing is sent to or changed in Dynamics 365 until someone runs the workflow, and each run spends Copilot Credits.
+            <strong>Publish for review only.</strong> Publishing turns on the manual workflow in {status.environment?.name}. Each run can consume Copilot Credits. Missing controls stay inactive. Do not rely on this workflow to enforce approvals or change business records.
           </p>
           <p className="studio-mcp-meta">
             Reviewing a draft in Copilot Studio can move it to a new revision. If a publish says that the draft changed, select <strong>Verify … again</strong> for it. That reads the draft and, only if it still matches what the Composer created, records the revision it is at now, so that you can confirm that one. It publishes nothing.
@@ -452,6 +453,7 @@ function StudioMcpAuthoringSection({
             const reverified = reverifiedState?.workflowId === identity.workflowId && reverifiedState.revision === link.serviceRevision ? reverifiedState : null
             return (
               <div className="studio-mcp-confirm" key={identity.workflowId}>
+                <RetainedReview key={confirmation} blueprint={blueprint} scope={{processId:process.id,processVersion:process.version,blueprintVersion:blueprint.version,workflowId:identity.workflowId,confirmEnvironmentId:identity.environmentId,confirmWorkflowName:link.name,confirmRevision:link.serviceRevision!}}>
                 <label className="review-acknowledgement">
                   <input
                     type="checkbox"
@@ -460,7 +462,7 @@ function StudioMcpAuthoringSection({
                     onChange={event => setPublishConfirmedFor(event.target.checked ? confirmation : null)}
                   />
                   <span>
-                    Confirm publishing <strong>{link.name}</strong> at revision <code className="mono">{link.serviceRevision}</code> in <strong>{status.environment?.name}</strong> (<code className="mono">{identity.environmentId}</code>) from blueprint v{blueprint.version}. The confirmation is good for this revision only and for five minutes.
+                    Confirm publishing <strong>{link.name}</strong> at revision <code className="mono">{link.serviceRevision}</code> in <strong>{status.environment?.name}</strong> (<code className="mono">{identity.environmentId}</code>) from blueprint v{blueprint.version}. I reviewed the gaps and authorize only the advisory workflow.
                   </span>
                 </label>
                 <div className="tool-group">
@@ -468,6 +470,9 @@ function StudioMcpAuthoringSection({
                     {busyAction === actionKey ? <LoaderCircle size={15} className="spin" /> : <Workflow size={15} />}
                     Publish {link.name}
                   </button>
+                </div>
+                </RetainedReview>
+                <div className="tool-group">
                   <button type="button" className="button button-secondary" disabled={!canAuthor} onClick={() => void handleReverify(link)}>
                     {busyAction === `reverify:${identity.workflowId}` ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}
                     Verify {link.name} again

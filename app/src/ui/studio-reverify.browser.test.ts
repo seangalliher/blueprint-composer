@@ -93,6 +93,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       let reverifyAnswer: Answer = { status: 200, json: { draft: { environmentId: ENV_ID, workflowId: FLOW_ID, previousRevision: 'rev-1', revision: 'rev-2', changed: true, checkedAt: '2026-12-19T22:40:00.000Z' }, process: moved } }
       let hold: Promise<void> | undefined
       let publishAnswer: Answer | undefined
+      let missingCoverage = true
       const reverifyBodies: unknown[] = []
       const publishBodies: unknown[] = []
       const context = await browser.newContext({ viewport, colorScheme: 'light', reducedMotion: 'reduce', serviceWorkers: 'block' })
@@ -107,6 +108,11 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
         if (request.method() === 'GET' && url.pathname === '/api/studio/connection') { await route.fulfill({ json: status }); return }
         if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await route.fulfill({ json: { environments: [status.environment] } }); return }
         if (request.method() === 'GET' && url.pathname === '/api/studio/mcp/publish/unresolved') { await route.fulfill({ json: { attempts: [] } }); return }
+        if (request.method() === 'POST' && url.pathname === '/api/studio/mcp/draft-coverage') {
+          if (missingCoverage) { await route.fulfill({json:[]}); return }
+          await route.fulfill({json:blueprint.nodes.map(n=>({id:n.id,status:'Missing',behavior:'Requires separate configuration.'}))})
+          return
+        }
         if (request.method() === 'POST' && url.pathname === '/api/studio/mcp/reverify') {
           reverifyBodies.push(request.postDataJSON())
           if (hold) await hold
@@ -134,7 +140,15 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       }
 
       // The draft is offered for publishing at the revision on record, with a way to verify it again beside Publish.
+      const retryCoverage = page.getByRole('button', {name:'Check saved steps again'})
+      await uiExpect(retryCoverage).toBeVisible()
+      await uiExpect(confirm).toHaveCount(0)
+      await uiExpect(publish).toHaveCount(0)
+      await uiExpect(verifyAgain).toBeEnabled()
+      missingCoverage = false
+      await retryCoverage.click()
       await uiExpect(confirm).toBeVisible()
+      await uiExpect(page.getByText('What will run in Studio')).toBeVisible()
       await uiExpect(page.getByText(/at revision rev-1 in/)).toBeVisible()
       await uiExpect(publish).toBeDisabled()
       await uiExpect(verifyAgain).toBeEnabled()
@@ -250,7 +264,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       await uiExpect(page.getByText('Published', { exact: true })).toBeVisible()
       const expectedPublish = {
         processId: process0.id, processVersion: 5, blueprintVersion: blueprint.version, workflowId: FLOW_ID,
-        confirmEnvironmentId: ENV_ID, confirmWorkflowName: NAME, confirmRevision: 'rev-2',
+        confirmEnvironmentId: ENV_ID, confirmWorkflowName: NAME, confirmRevision: 'rev-2', confirmScope: 'review-only',
       }
       expect(publishBodies).toEqual([expectedPublish, expectedPublish])
       await uiExpect(confirm).toHaveCount(0)

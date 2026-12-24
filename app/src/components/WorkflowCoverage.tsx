@@ -1,3 +1,9 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import {
+  parseResponse,
+  type publishStudioMcpWorkflow,
+} from '../ui/studio-mcp-client'
+import { coverageSchema } from '../domain/studio-coverage'
 import type { Blueprint } from '../domain/contracts'
 import type { StudioMcpValidation } from '../ui/studio-mcp-client'
 
@@ -6,7 +12,10 @@ export function WorkflowCoverage({
   plan,
 }: {
   blueprint: Blueprint
-  plan: StudioMcpValidation['plan']
+  plan: Pick<
+    StudioMcpValidation['plan'],
+    'coverage' | 'omittedControls' | 'unconfiguredNodeCount'
+  >
 }) {
   const steps = plan.coverage
   if (!steps)
@@ -51,5 +60,81 @@ export function WorkflowCoverage({
         </ol>
       </details>
     </section>
+  )
+}
+
+type DraftScope = Omit<
+  Parameters<typeof publishStudioMcpWorkflow>[0],
+  'confirmScope'
+>
+
+export function RetainedReview({
+  blueprint,
+  scope,
+  children,
+}: {
+  blueprint: Blueprint
+  scope: DraftScope
+  children: ReactNode
+}) {
+  const body = JSON.stringify(scope)
+  const [retry, refresh] = useState(0)
+  const [load, set] = useState<{
+    body: string
+    rows?: ReturnType<typeof coverageSchema.parse>
+  }>()
+  useEffect(() => {
+    const controller = new AbortController()
+    const signal = controller.signal
+    void fetch('/api/studio/mcp/draft-coverage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      signal,
+    })
+      .then((response) => parseResponse(response, coverageSchema))
+      .then((rows) => {
+        if (!signal.aborted) set({ body, rows })
+      })
+      .catch(() => {
+        if (!signal.aborted) set({ body })
+      })
+    return () => controller.abort()
+  }, [body, retry])
+  if (!load || load.body !== body)
+    return <p role="status">Checking the saved workflow…</p>
+  const coverage = load.rows
+  if (
+    !coverage ||
+    coverage.length !== blueprint.nodes.length ||
+    coverage.some((s, i) => s.id !== blueprint.nodes[i].id)
+  )
+    return (
+      <p role="alert">
+        The saved steps could not be verified. Reload the process before
+        publishing.{' '}
+        <button
+          type="button"
+          onClick={() => {
+            set(undefined)
+            refresh((n) => n + 1)
+          }}
+        >
+          Check saved steps again
+        </button>
+      </p>
+    )
+  return (
+    <>
+      <WorkflowCoverage
+        blueprint={blueprint}
+        plan={{
+          coverage,
+          unconfiguredNodeCount: coverage.filter((s) => s.status === 'Missing')
+            .length,
+        }}
+      />
+      {children}
+    </>
   )
 }

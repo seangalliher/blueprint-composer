@@ -46,7 +46,7 @@ const mcpDriftSchema = z.object({
   environmentId: workflowGuidSchema,
   workflowId: workflowGuidSchema,
 }).strict()
-const mcpPublishSchema = z.object({
+const draftScopeSchema = z.object({
   processId: z.string().trim().min(1).max(160),
   processVersion: z.number().int().positive(),
   blueprintVersion: z.number().int().positive(),
@@ -55,6 +55,7 @@ const mcpPublishSchema = z.object({
   confirmWorkflowName: z.string().trim().min(1).max(500),
   confirmRevision: z.string().trim().min(1).max(160),
 }).strict()
+const mcpPublishSchema = draftScopeSchema.extend({ confirmScope: z.literal('review-only') })
 const mcpPublishReconcileSchema = z.object({
   processId: z.string().trim().min(1).max(160),
   workflowId: workflowGuidSchema,
@@ -753,6 +754,28 @@ export function registerStudioConnectionRoutes(
   app.post('/api/studio/mcp/process-preview', processRoute(false))
   app.post('/api/studio/mcp/process-create', processRoute(true))
 
+  // Inspect the saved plan locally. Never substitute a freshly generated workflow.
+  app.post('/api/studio/mcp/draft-coverage', (request, response) => {
+    const parsed = draftScopeSchema.safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const s = parsed.data
+    const process = store.getProcess(s.processId)
+    const blueprint = process && store.getBlueprint(process.blueprintId)
+    if (!process || !blueprint) throw new ApiError('NOT_FOUND')
+    const environment = s.confirmEnvironmentId.toLowerCase()
+    const workflow = s.workflowId.toLowerCase()
+    const link = linkOf(process, environment, workflow)
+    if (!link || link.lifecycle !== 'draft' || link.verification !== 'service-verified' || !link.ownedFieldsHash ||
+        link.name !== s.confirmWorkflowName || link.serviceRevision !== s.confirmRevision ||
+        link.blueprintVersion !== blueprint.version || blueprint.version !== s.blueprintVersion ||
+        process.version !== s.processVersion) throw new ApiError('VERSION_CONFLICT')
+    const { plan } = retainedPlanOf(process.id, environment, workflow)
+    if (plan.processId !== process.id || plan.blueprintId !== blueprint.id || plan.blueprintVersion !== blueprint.version)
+      throw new ApiError('VERSION_CONFLICT')
+    response.set('Cache-Control', 'no-store')
+    response.json(studioCoverage(blueprint, plan))
+  })
+
   app.post('/api/studio/mcp/publish', async (request, response) => {
     // Covers the drift read (45s), the state reads, the publish call (90s), the read-back polling and the final drift read.
     request.socket.setTimeout(360_000)
@@ -785,6 +808,9 @@ export function registerStudioConnectionRoutes(
     }
     const confirmedRevision = link.serviceRevision
     const retained = retainedPlanOf(process.id, environmentId, workflowId)
+    if (retained.plan.kind !== 'tool-free-review-draft' || retained.plan.processId !== process.id ||
+        retained.plan.blueprintId !== blueprint.id || retained.plan.blueprintVersion !== blueprint.version)
+      throw new ApiError('VERSION_CONFLICT')
     const checkAgainstPlan = (signal: AbortSignal) => observer.checkWorkflowDrift(workflowId, retained.plan, retained.connectionBinding, {
       expectedEnvironmentId: environmentId,
       ...(retained.modelSeriesMap ? { modelSeriesMap: retained.modelSeriesMap } : {}),

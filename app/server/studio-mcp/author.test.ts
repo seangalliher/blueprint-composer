@@ -1441,12 +1441,24 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       }
 
+      const scope = { ...confirmed, confirmScope: undefined }
+      const coverage = await postJson('/api/studio/mcp/draft-coverage', scope)
+      expect(coverage.status).toBe(200)
+      expect(coverage.json).toHaveLength(blueprint.nodes.length)
+      expect(JSON.stringify(coverage.json)).not.toContain('instructions')
+      for (const stale of [{confirmRevision:'rev-2'}, {processVersion:version+1}, {workflowId:SANDBOX_ENV_B_ID}]) {
+        const rejected = await postJson('/api/studio/mcp/draft-coverage', {...scope, ...stale})
+        expect(rejected.json.code).toBe('VERSION_CONFLICT')
+      }
       // Anything that differs from what was confirmed, or from what Composer recorded, publishes nothing.
       const refused: [string, Record<string, unknown>, string][] = [
         ['a stale process version', { processVersion: version + 1 }, 'VERSION_CONFLICT'],
+        ['no review scope', { confirmScope: undefined }, 'INVALID_STUDIO_CONNECTION_REQUEST'],
+        ['full process', { confirmScope: 'full-process' }, 'INVALID_STUDIO_CONNECTION_REQUEST'],
         ['another workflow name', { confirmWorkflowName: 'Another workflow' }, 'VERSION_CONFLICT'],
         ['another revision', { confirmRevision: 'rev-2' }, 'VERSION_CONFLICT'],
         ['an unknown workflow', { workflowId: '44444444-4444-4444-8444-444444444444' }, 'NOT_FOUND'],
@@ -1520,6 +1532,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: revision,
       })
       const verifyAgain = (recordedRevision: string) => postJson('/api/studio/mcp/reverify', {
@@ -1665,6 +1678,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       })
       expect(published.json.result).toMatchObject({ status: 'published' })
@@ -1700,6 +1714,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       })
       expect(attempt.json.code).toBe('STUDIO_WRITE_UNCERTAIN')
@@ -1748,6 +1763,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       }
 
@@ -1788,6 +1804,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       }
       // Creating the draft read its definition back, so the bridge holds that definition. Someone then edits the draft.
@@ -1830,6 +1847,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       })
       expect(reply.status).toBe(200)
@@ -1884,6 +1902,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       })
       // The outcome is not replaced by an error about the catalog.
@@ -1930,6 +1949,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       }
       const published = await postJson('/api/studio/mcp/publish', confirmed)
@@ -1972,6 +1992,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       }
       const unlistedBefore = await getJson(`/api/studio/mcp/publish/unresolved?environmentId=${SANDBOX_ENV_ID}`)
@@ -2025,6 +2046,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       })
       // Another process refers to the workflow with a link a person typed in. It is listed too, and does not take the attempt
@@ -2074,6 +2096,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       })
       expect((await postJson('/api/process-catalog', { ...created.json.process, workflows: [] })).status).toBe(200)
@@ -2106,6 +2129,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       })
       expect(unconfirmed.json.code).toBe('STUDIO_WRITE_UNCERTAIN')
@@ -2158,6 +2182,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         workflowId: CREATED_FLOW_ID,
         confirmEnvironmentId: SANDBOX_ENV_ID,
         confirmWorkflowName: plan.name,
+        confirmScope: 'review-only',
         confirmRevision: 'rev-1',
       }
       const unconfirmed = await postJson('/api/studio/mcp/publish', confirmed)

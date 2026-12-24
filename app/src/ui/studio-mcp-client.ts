@@ -460,6 +460,7 @@ export async function publishStudioMcpWorkflow(
     confirmEnvironmentId: string
     confirmWorkflowName: string
     confirmRevision: string
+    confirmScope: 'review-only'
   },
   fetcher: typeof fetch = fetch,
 ): Promise<StudioMcpPublishResponse> {
