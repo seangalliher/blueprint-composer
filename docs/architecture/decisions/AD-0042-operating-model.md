@@ -1,0 +1,58 @@
+---
+title: Operating model lifecycle across scopes
+status: Proposed
+---
+
+# AD-0042 · Evolve a running business
+
+- Human decision owner: Project maintainer
+- Delivery status: Interaction study with sample phases only.
+- Related decisions: [group model](AD-0040-group-model.md) and [governed actions](AD-0041-governed-actions.md).
+
+## Decision proposed
+
+Model the operating business over time. A company can keep paying suppliers
+while a new acquisition adopts its policies and a team tests another invoice
+rule. A single phase field on a company or process loses that distinction.
+
+A change plan identifies its owner, effective period, scope, baseline and target
+revisions. Scope may be the whole group, a venture, one capability, a process
+variant or a component. Keep independently changing parts linked by stable IDs.
+A legal entity, ERP environment or workflow is never the identity of the company.
+
+Offer three views wherever the user starts.
+
+| View | What it shows |
+| --- | --- |
+| As-is | Operating revisions and dated observations, with gaps and stale evidence marked |
+| To-be | Proposed revisions and assumptions in the selected change plan |
+| Compare | Added, retained, replaced and retired work, dependencies, controls, owners, cost and expected outcomes |
+
+Design, simulation and build activity attach to proposed revisions. Operation
+requires evidence scoped to the actual company, revision, target and date.
+A published workflow alone cannot prove a process is operating. For manual work
+allow an accountable person's dated confirmation with its source. Keep simulation
+estimates separate from observations. A partial rollout can have multiple
+operating revisions across targets. Preserve superseded evidence for audit.
+
+## Navigation and feedback
+
+Use one object tree and contextual actions. When filtering by phase, count
+distinct processes once in each matching phase and once overall. Show which
+revision matched. For a group, summarize coverage and blockers. Never assign
+every child the parent phase or infer that a company is live from a single asset.
+
+After rollout compare the observed outcome with the original objective and
+baseline for the same population and period. Record uncertainty. A reviewer can
+use this evidence to propose another change or contribute a reusable blueprint.
+Exclude local data, credentials and target bindings from shared designs.
+Never deploy, write back or publish a proposal as a side effect of comparison.
+
+## Acceptance scenario
+
+A parent acquires a subsidiary. Keep the parent operating on invoice review v1
+and simulate v2 for the acquisition. Compare shared and local controls. Roll
+out to one reviewed target. Verify both views after reopening, check that
+unrelated subsidiaries are unchanged, and reject stale baseline changes.
+Trace one observed measure back to the correct revision and goal. Repeat with
+a company that has no ERP binding and make the missing evidence explicit.
