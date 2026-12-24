@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { fetchStudioConnectionStatus, fetchStudioMcpInventory, type StudioInventoryReport } from '../ui/studio-mcp-client'
+import { useEffect, useState, type FormEvent } from 'react'
 import { CircleAlert, ClipboardCheck, LoaderCircle } from 'lucide-react'
 import { studioDraftJobSchema, studioDraftReconcileRequestSchema, type StudioDraftJob } from '../domain/studio-draft'
 import { Modal } from '../ui/Controls'
@@ -7,8 +8,8 @@ import { dateTime, errorMessage, requestJson } from '../ui/workbench'
 export type ReconcileTarget = { job: StudioDraftJob; draftName?: string; environmentId?: string }
 
 /**
- * Lets a person record that they checked Copilot Studio and found no draft left by a failed attempt. The Composer cannot
- * look for one itself, so this is an attestation that stays with the job. Nothing is retried or created here.
+ * Lets a person record that they checked Copilot Studio and found no draft left by a failed attempt. A name search helps
+ * locate candidates. Only the reviewer can attest to the result. Nothing is retried or created here.
  */
 export function ReconcileCreationDialog({ target, onClose, onReconciled }: { target: ReconcileTarget; onClose: () => void; onReconciled: (job: StudioDraftJob) => void }) {
   const [note, setNote] = useState('')
@@ -16,9 +17,39 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled }: { tar
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const [checking, check] = useState(false)
+  const [result, show] = useState<StudioInventoryReport | 'unavailable' | null>(null)
+  const { environmentId, draftName } = target
+  useEffect(() => {
+    if (!checking || !environmentId || !draftName) return
+    const controller = new AbortController()
+    const { signal } = controller
+    async function scope() {
+      const status = await fetchStudioConnectionStatus(fetch, signal)
+      if (!status.signedIn || !status.ready || !status.contractVerified || !status.signInKey ||
+          !status.account || status.environment?.id.toLowerCase() !== environmentId?.toLowerCase()) {
+        throw Error('Check the selected Studio environment')
+      }
+      return JSON.stringify([status.signInKey, status.account, status.contractCapturedAt])
+    }
+    async function search(name:string, id:string) {
+      const before = await scope()
+      const report = await fetchStudioMcpInventory(fetch, signal, id)
+      if (report.environmentId.toLowerCase() !== id.toLowerCase() || before !== await scope()) {
+        throw Error('Studio selection changed')
+      }
+      if (!signal.aborted) show({...report, workflows:report.workflows.filter(
+        item=>item.name.trim().toLowerCase() === name.trim().toLowerCase())})
+    }
+    void search(draftName,environmentId)
+      .catch(()=>{ if (!signal.aborted) show('unavailable') })
+      .finally(()=>{ if (!signal.aborted) check(false) })
+    return () => controller.abort()
+  }, [checking, environmentId, draftName])
+
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!confirmed || saving) return
+    if (!confirmed || saving || checking) return
     const body = studioDraftReconcileRequestSchema.safeParse({ outcome: 'no-draft-found', note })
     if (!body.success) {
       setError('Describe what you checked in one line of up to 500 characters.')
@@ -35,23 +66,40 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled }: { tar
     }
   }
 
-  return <Modal title="Record that no draft was found" titleId="studio-reconcile-title" onClose={() => { if (!saving) onClose() }}>
+  return <Modal title="Review interrupted creation" titleId="studio-reconcile-title" onClose={() => { if (!saving) onClose() }}>
     <form onSubmit={event => void submit(event)}>
       <div className="modal-body">
-        <p>This attempt failed before the Composer received a workflow link, so it cannot tell whether Copilot Studio kept a partial draft. Check Copilot Studio yourself, then record what you found. The record is permanent, and it lets you create another draft for this process.</p>
+        <p>Composer received no link. Check Studio for an existing workflow before trying again. If you find it, close this dialog and review it with its owner.</p>
         <dl className="compact-facts">
           <div><dt>Attempt</dt><dd className="mono">{target.job.id}</dd></div>
           <div><dt>Last observed</dt><dd>{dateTime(target.job.updatedAt)}</dd></div>
           {target.draftName && <div><dt>Draft name to look for</dt><dd>{target.draftName}</dd></div>}
           {target.environmentId && <div><dt>Environment</dt><dd className="mono">{target.environmentId}</dd></div>}
         </dl>
+        {environmentId && draftName && <>
+          <button type="button" className="button button-secondary" disabled={saving || checking}
+            onClick={()=>{ setConfirmed(false); show(null); check(true) }}>Find matching workflows</button>
+          <div role="status">
+            {checking && <p>Checking the recorded environment…</p>}
+            {result === 'unavailable' && <p>Could not check the recorded environment. Verify the Studio connection and selection or search manually.</p>}
+            {result && result !== 'unavailable' && <>
+              <p>{result.environmentName} · {dateTime(result.checkedAt)} · {result.workflows.length} exact name {result.workflows.length === 1 ? 'match' : 'matches'}</p>
+              {(result.truncated || result.skippedEntries > 0) && <p>Incomplete inventory. Some workflows were omitted.</p>}
+              {result.workflows.length > 0 && <ul>{result.workflows.map((item,index)=>
+                <li key={index}>{item.lifecycle} · <span className="mono">{item.workflowId}</span>
+                  {item.registered && ' · Linked in Composer'}</li>)}</ul>}
+              <p>Check IDs and details in Studio. Names can repeat or change. Only record a result after confirming no draft from this attempt remains.</p>
+            </>}
+          </div>
+        </>}
+        <p>If no draft remains, your note permanently records that finding and allows a fresh creation attempt.</p>
         <label className="field">What did you check?<input required autoFocus maxLength={500} autoComplete="off" value={note} placeholder="For example: searched the workflow list in this environment for the draft name" onChange={event => setNote(event.target.value)} /></label>
-        <label className="review-acknowledgement"><input type="checkbox" checked={confirmed} disabled={saving} onChange={event => setConfirmed(event.target.checked)} /><span>I searched Copilot Studio for a workflow this attempt may have created and found none.</span></label>
+        <label className="review-acknowledgement"><input type="checkbox" checked={confirmed} disabled={saving || checking} onChange={event => setConfirmed(event.target.checked)} /><span>I searched Copilot Studio for a workflow this attempt may have created and found none.</span></label>
         {error && <div className="inline-alert" role="alert"><CircleAlert size={16} /><span>{error}</span></div>}
       </div>
       <footer className="modal-footer">
         <button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>Cancel</button>
-        <button type="submit" className="button button-primary" disabled={!confirmed || !note.trim() || saving}>{saving ? <LoaderCircle size={15} className="spin" /> : <ClipboardCheck size={15} />}Record result</button>
+        <button type="submit" className="button button-primary" disabled={checking || !confirmed || !note.trim() || saving}>{saving ? <LoaderCircle size={15} className="spin" /> : <ClipboardCheck size={15} />}Record result</button>
       </footer>
     </form>
   </Modal>

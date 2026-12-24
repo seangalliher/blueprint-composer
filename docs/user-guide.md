@@ -836,10 +836,14 @@ blind retry.
 
 A failed attempt that kept no workflow URL blocks another creation for that process,
 because the Composer cannot tell whether Copilot Studio kept a partial draft. Look for
-one yourself. The attempt's entry in Retained generation history names the draft and
-the environment to search. If your search finds a leftover draft, delete it in Copilot
-Studio first and search again. When nothing from the attempt remains, choose **Record
-that no draft was found** on that entry, write what you checked in one line and confirm
+one in the original environment. From Retained generation history, open
+**Review interrupted creation**. If the name and environment were saved,
+**Find matching workflows** checks the selected Studio inventory for that name
+without changing anything. It lists matching IDs, including published workflows.
+Names may repeat or change, and inventory may be incomplete. Verify the workflow
+and its ownership in Studio before deciding what to do. If a draft remains,
+close the dialog and review it with the owner. Only when nothing from the
+attempt remains, write what you checked in one line and confirm
 the statement. The record is permanent and keeps its time and your note. The attempt
 stays failed in the history, and creating another draft still needs a fresh preflight
 and your confirmation. The Composer cannot check the record, and the API has no

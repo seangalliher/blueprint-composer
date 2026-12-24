@@ -1761,15 +1761,50 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('records that no draft was fo
     await openWorkflowsButton(page).click()
     const history = page.getByRole('region', { name: 'Retained generation history', exact: true })
     await uiExpect(history).toContainText('Creation result requires reconciliation')
-    const open = history.getByRole('button', { name: 'Record that no draft was found', exact: true })
+    const open = history.getByRole('button', { name: 'Review interrupted creation', exact: true })
     await uiExpect(open).toBeEnabled()
 
     await open.click()
-    const dialog = page.getByRole('dialog', { name: 'Record that no draft was found', exact: true })
+    const dialog = page.getByRole('dialog', { name: 'Review interrupted creation', exact: true })
     await uiExpect(dialog).toBeVisible()
     await uiExpect(dialog).toContainText(failed.id)
     await uiExpect(dialog).toContainText(draftName)
     await uiExpect(dialog).toContainText(fixtureScope.environmentId)
+    let connectionReads = 0
+    const inventoryCalls:string[] = []
+    const envId = fixtureScope.environmentId
+    await page.route('**/api/studio/connection',route=>{
+      connectionReads++
+      return route.fulfill({json:{transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,
+        account:'demo@example.org',signInKey:connectionReads===3?'changed':'initial',ready:true,contractVerified:true,
+        environment:{id:connectionReads===1?'another':envId,name:'Demo'},onlineToolCount:12,checkedAt:new Date().toISOString()}})
+    })
+    await page.route('**/api/studio/mcp/inventory*',route=>{
+      inventoryCalls.push(route.request().method()+' '+new URL(route.request().url()).search)
+      return route.fulfill({json:{environmentId:envId,environmentName:'Demo',truncated:true,skippedEntries:1,
+        unregisteredCount:2,checkedAt:new Date().toISOString(),workflows:[
+          {workflowId:'first-match',name:draftName,lifecycle:'draft',registered:false},
+          {workflowId:'second-match',name:draftName.toUpperCase(),lifecycle:'published',registered:true},
+          {workflowId:'unrelated',name:draftName+' Copy',lifecycle:'draft',registered:false},
+        ]}})
+    })
+    const find=dialog.getByRole('button',{name:'Find matching workflows'})
+    await find.click()
+    await uiExpect(dialog).toContainText('Could not check')
+    expect(inventoryCalls).toHaveLength(0)
+    await find.click()
+    await uiExpect.poll(()=>connectionReads).toBe(3)
+    await uiExpect(dialog).toContainText('Could not check')
+    await uiExpect(dialog).not.toContainText('first-match')
+    await dialog.getByRole('checkbox').check()
+    await find.click()
+    await uiExpect(dialog).toContainText('2 exact name matches')
+    await uiExpect(dialog).toContainText('Incomplete inventory')
+    await uiExpect(dialog).toContainText('first-match')
+    await uiExpect(dialog).toContainText('second-match')
+    await uiExpect(dialog).not.toContainText('unrelated')
+    await uiExpect(dialog.getByRole('checkbox')).not.toBeChecked()
+    expect(inventoryCalls).toEqual(Array(2).fill('GET ?environmentId='+envId))
     await page.keyboard.press('Escape')
     await uiExpect(dialog).toHaveCount(0)
     await uiExpect(open).toBeFocused()
@@ -1795,7 +1830,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('records that no draft was fo
     await uiExpect(history).toContainText('that no draft was found for this attempt')
     await uiExpect(history).toContainText(note)
     await uiExpect(history).not.toContainText('Creation result requires reconciliation')
-    await uiExpect(history.getByRole('button', { name: 'Record that no draft was found', exact: true })).toHaveCount(0)
+    await uiExpect(history.getByRole('button', { name: 'Review interrupted creation', exact: true })).toHaveCount(0)
     await uiExpect.poll(() => page.evaluate(() => (window as unknown as { historyChanges: (string | null)[][] }).historyChanges.at(-1))).toEqual([note])
     expect(posts).toEqual([{ path: `/api/studio-drafts/${failed.id}/reconcile`, body: { outcome: 'no-draft-found', note } }, { path: `/api/studio-drafts/${failed.id}/reconcile`, body: { outcome: 'no-draft-found', note } }])
     expect(pageErrors).toEqual([])
