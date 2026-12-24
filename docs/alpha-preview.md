@@ -223,6 +223,13 @@ another draft. Changing the environment clears the comparison.
 1. Expand the environment settings to sign in and choose **Use environment**.
    The company is the owner of the process. The environment is the Studio
    destination. Changing the destination clears the active review.
+   Suggestions prioritize reported maker access in developer environments
+   and sandboxes. A trial comes last. Selecting a different row previews
+   the destination. The connected environment stays active until you choose
+   **Use environment**. Verify the account and destination after signing in
+   again. A new sign-in clears earlier confirmations even on the same sandbox.
+   If the active environment is missing from the list, refresh before creating
+   or publishing. A read alone cannot establish permission to author.
 2. Compare blueprint revisions, agent steps, controls and dependencies.
    Company setup, separate apps and skills remain manual. Check recorded
    links in the selected environment before creating anything.

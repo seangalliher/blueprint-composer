@@ -98,6 +98,7 @@ export interface StudioMcpPanelProps {
 }
 
 interface StudioMcpAuthoringSectionProps {
+  readOnly?: boolean
   onUnconfirmed?: () => void
   target?: import('../ui/studio-mcp-client').DeploymentTarget
   status: StudioConnectionStatus
@@ -112,6 +113,7 @@ interface StudioMcpAuthoringSectionProps {
 }
 
 function StudioMcpAuthoringSection({
+  readOnly = false,
   onUnconfirmed,
   target,
   status,
@@ -398,7 +400,7 @@ function StudioMcpAuthoringSection({
             status.signInKey && status.account && !dirty && (
             <ApprovalRehearsal key={JSON.stringify([contextKey,status.signInKey,validation.ownedFieldsHash])}
               process={process} manual={blueprint.nodes.filter(n=>n.kind==='rule')} validation={validation} role={gate.lane} identity={status.signInKey} account={status.account}
-              disabled={!canAuthor} busy={value=>{
+              disabled={readOnly || !canAuthor} busy={value=>{
                 if(value) setConfirmedForKey(null)
                 setBusyAction(value?'approval':null)
                 onBusyChange?.(value)
@@ -441,12 +443,12 @@ function StudioMcpAuthoringSection({
           {matchedValidation && (
             <div className="studio-mcp-confirm">
               <label className="review-acknowledgement">
-                <input type="checkbox" checked={confirmed} disabled={!!busyAction || connectionBusy} onChange={event => setConfirmedForKey(event.target.checked ? contextKey : null)} />
+                <input type="checkbox" checked={confirmed} disabled={readOnly || !!busyAction || connectionBusy} onChange={event => setConfirmedForKey(event.target.checked ? contextKey : null)} />
                 <span>
                   Confirm creating one unpublished, tool-free review draft named <strong>{validation.displayName}</strong> in <strong>{validation.environmentName}</strong> (<code className="mono">{validation.environmentId}</code>) from blueprint v{blueprint.version}.
                 </span>
               </label>
-              <button type="button" className="button button-primary" disabled={!confirmed || !canAuthor} onClick={() => void handleCreate()}>
+              <button type="button" className="button button-primary" disabled={readOnly || !confirmed || !canAuthor} onClick={() => void handleCreate()}>
                 {busyAction === 'create' ? <LoaderCircle size={15} className="spin" /> : <Workflow size={15} />}
                 Create draft in Copilot Studio
               </button>
@@ -490,7 +492,7 @@ function StudioMcpAuthoringSection({
                   <input
                     type="checkbox"
                     checked={publishConfirmedFor === confirmation}
-                    disabled={!!busyAction || connectionBusy}
+                    disabled={readOnly || !!busyAction || connectionBusy}
                     onChange={event => setPublishConfirmedFor(event.target.checked ? confirmation : null)}
                   />
                   <span>
@@ -498,7 +500,7 @@ function StudioMcpAuthoringSection({
                   </span>
                 </label>
                 <div className="tool-group">
-                  <button type="button" className="button button-primary" disabled={publishConfirmedFor !== confirmation || !canAuthor} onClick={() => void handlePublish(link)}>
+                  <button type="button" className="button button-primary" disabled={readOnly || publishConfirmedFor !== confirmation || !canAuthor} onClick={() => void handlePublish(link)}>
                     {busyAction === actionKey ? <LoaderCircle size={15} className="spin" /> : <Workflow size={15} />}
                     Publish {link.name}
                   </button>
@@ -669,6 +671,12 @@ export function StudioMcpPanel({
   function setStatus(next: StudioConnectionStatus | null | ((current: StudioConnectionStatus | null) => StudioConnectionStatus | null)) {
     const previous = statusRef.current
     const value = typeof next === 'function' ? next(previous) : next
+    if (previous?.account !== value?.account || previous?.signInKey !== value?.signInKey ||
+        previous?.signedIn !== value?.signedIn) {
+      envAbortRef.current?.abort()
+      setEnvironments([])
+      setSelectedEnvId('')
+    }
     statusRef.current = value
     setStatusState(value)
     // What was read of the workflows is true of one sign-in in one environment. Once this page shows anything else it is gone, so a
@@ -754,10 +762,12 @@ export function StudioMcpPanel({
       })
       .catch(failure => {
         if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+        setEnvironments([])
+        setSelectedEnvId('')
         setError(failure instanceof Error ? failure.message : 'Could not list Copilot Studio environments.')
       })
     return () => controller.abort()
-  }, [mcpEnabled, status?.signedIn, activeEnvironmentId, allowedTypesKey, refreshTick])
+  }, [mcpEnabled, status?.signedIn, status?.account, status?.signInKey, activeEnvironmentId, allowedTypesKey, refreshTick])
 
   // The capacity that the readiness list shows is read only by a person's own action, so that no read of it runs in the background
   // holding the connection: as the last step of selecting an environment, and by Check capacity. It is cleared when the connection
@@ -984,12 +994,21 @@ export function StudioMcpPanel({
   // Nothing reads them in the background.
   const scopeOfConnection = connectionScope(status)
   const workflowsRead: WorkflowsRead | null = workflowsOutcome && workflowsOutcome.scope === scopeOfConnection ? workflowsOutcome.read : null
-  const readiness = evaluateReadiness(status, capacityForEnvironment, workflowsRead)
+  const activeListed = environments.find(e => e.id === activeEnvironmentId)
+  const active = status?.environment
+  // A reported restriction from either read wins, even if the other read omitted it.
+  const restricted = active && activeListed && (activeListed.canAuthor === false || activeListed.isDefault)
+  const readiness = evaluateReadiness(status && restricted ? {
+    ...status, environment: { ...active, canAuthor: activeListed.canAuthor === false ? false : active.canAuthor,
+      isDefault: activeListed.isDefault || active.isDefault },
+  } : status, capacityForEnvironment, workflowsRead)
   const failed=readiness.checks.find(c=>c.state==='fail')
   const blocks=new Map<string,string>()
   if(failed && status?.environment)blocks.set(status.environment.id,failed.next??failed.detail)
   const advice = adviseEnvironments(environments, status?.allowedEnvironmentTypes, selectedEnvId,blocks)
   const listedTarget = environments.find(e => e.id === selectedEnvId)
+  const pendingTarget = !!active && !!listedTarget && active.id !== listedTarget.id
+  const denied = !activeListed || !!restricted || active?.canAuthor === false || !!active?.isDefault || active?.type?.toLowerCase() === 'default'
 
   return (
     <section className="studio-mcp-panel" aria-labelledby="studio-mcp-title">
@@ -1083,13 +1102,25 @@ export function StudioMcpPanel({
                   Use environment
                 </button>
               </div>
+              {status.ready && !activeListed && (
+                <p className="boundary-note">
+                  Draft creation and publishing need the connected environment in the current list.
+                  If it stays missing, select Refresh or choose another environment.
+                </p>
+              )}
+              {pendingTarget && (
+                <p role="status" className="boundary-note">
+                  Still connected to {active.name}. Select Use environment to switch to {listedTarget.name}.
+                  Checks below apply to {active.name}.
+                </p>
+              )}
               {environments.length>0&&<details className="environment-comparison">
                 <summary>Compare environments · {environments.length}</summary>
-                <p>Suggestions use environment type and known blockers. Select an environment to check it. Reading workflows does not prove maker access.</p>
+                <p>Suggestions favor reported maker access in sandbox and developer environments. Trials come last. Select an environment to check it. Reading workflows does not prove maker access.</p>
                 {environments.map(e=>{
                   const active=status?.signedIn&&status.environment?.id===e.id
-                  const access=active?status?.environment?.canAuthor??e.canAuthor:e.canAuthor
-                  const isDefault=e.type?.toLowerCase()==='default'||e.isDefault===true
+                  const access=active && e.canAuthor !== false ? status?.environment?.canAuthor ?? e.canAuthor : e.canAuthor
+                  const isDefault=e.type?.toLowerCase()==='default'||e.isDefault===true||(active && status?.environment?.isDefault)
                   const finding=(id:'capacity'|'workflows')=>active?readiness.checks.find(c=>c.id===id)?.detail:'Not checked'
                   return <section key={e.id}>
                     <b>{e.name} · {e.type??'Type unknown'}</b>
@@ -1148,19 +1179,20 @@ export function StudioMcpPanel({
 
       </TargetSettings>
       {deployment && <DeploymentReview {...deployment} status={status} selected={selectedEnvId}
-        ready={readiness.ready && canMutate && !!listedTarget && !listedTarget.isDefault && listedTarget.canAuthor !== false && !error} disabled={anythingBusy || inventoryBusy}
+        ready={!pendingTarget && readiness.ready && canMutate && !!listedTarget && !listedTarget.isDefault && listedTarget.canAuthor !== false && !error} disabled={anythingBusy || inventoryBusy}
         author={({process:p,blueprint:b,companyId,companyVersion},lost) => status?.signInKey && status.environment && <StudioMcpAuthoringSection
           onUnconfirmed={lost}
           target={{signInKey:status.signInKey, environmentId:status.environment.id, blueprintId:b.id,
             company:companyId === 'shared' ? null : {id:companyId, version:companyVersion!}}}
-          key={JSON.stringify([p.id,p.version,b.id,b.version])} status={status} process={p} blueprint={b}
+          key={JSON.stringify([scopeOfConnection,p.id,p.version,b.id,b.version])} status={status} process={p} blueprint={b}
           dirty={false} canMutate={canMutate} retainedJobs={[]} connectionBusy={anythingBusy || inventoryBusy}
           onBusyChange={value => { setReviewBusy(value); onBusyChange?.(value) }}
           onProcessUpdated={onProcessUpdated}
         />}/>}
-      {process && blueprint && status?.ready && (
+      {process && blueprint && status?.ready && !pendingTarget && (
         <StudioMcpAuthoringSection
-          key={`${process.id}:${blueprint.id}:${status.environment?.id ?? ''}`}
+          key={JSON.stringify([process.id, blueprint.id, scopeOfConnection, denied])}
+          readOnly={denied}
           status={status}
           process={process}
           blueprint={blueprint}

@@ -88,6 +88,20 @@ const workflowsRead: WorkflowsRead = { state: 'read', count: 16, truncated: fals
 
 const states = (readiness: ReturnType<typeof evaluateReadiness>) => readiness.checks.map(check => `${check.id}:${check.state}`).join(' ')
 
+it('prefers a reported maker role in a dedicated test environment while keeping trials last', () => {
+  const known = { ...sandbox, canAuthor: true }
+  const advice = adviseEnvironments([developer, known, { ...trial, canAuthor: true }])
+  expect(advice.recommended).toBe(known)
+  expect(advice.notes.get(known.id)).toContain('maker access is reported')
+  expect(adviseEnvironments([developer, { ...trial, canAuthor: true }]).recommended).toBe(developer)
+  expect(adviseEnvironments([developer, { ...known, isDefault: true }]).recommended).toBe(developer)
+  for (const environment of [standard, { ...known, isDefault: true }]) {
+    const result = evaluateReadiness({ ...ready, environment })
+    expect(result.ready).toBe(false)
+    expect(result.summary).toContain('dedicated sandbox')
+  }
+})
+
 describe('readiness', () => {
   it('is ready when everything passes, and says what it read', () => {
     const readiness = evaluateReadiness(ready, capacity, workflowsRead)

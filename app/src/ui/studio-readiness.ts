@@ -37,7 +37,10 @@ export function adviseEnvironments(environments: readonly StudioEnvironment[], a
   const rank = (environment: StudioEnvironment): number => SUGGESTED_TYPES.indexOf(lower(environment.type) ?? '')
   const recommended = environments
     .filter(environment => isAllowed(environment) && rank(environment) >= 0 && !environment.isDefault && environment.canAuthor!==false && !blockers.has(environment.id))
-    .sort((first, second) => rank(first) - rank(second)
+    .sort((first, second) =>
+      Number(rank(first) === 2) - Number(rank(second) === 2)
+      || Number(second.canAuthor === true) - Number(first.canAuthor === true)
+      || rank(first) - rank(second)
       || Number(second.id === selectedId) - Number(first.id === selectedId)
       || compareText(first.name.toLowerCase(), second.name.toLowerCase())
       || compareText(first.id, second.id))[0]
@@ -48,6 +51,8 @@ export function adviseEnvironments(environments: readonly StudioEnvironment[], a
     if(environment.canAuthor===false)return 'No author access reported. Ask an administrator to check the maker role.'
     if(blockers.has(environment.id))return blockers.get(environment.id)!
     if (recommended?.id === environment.id) {
+      if (environment.canAuthor === true && type !== 'trial')
+        return 'Suggested because maker access is reported for this test environment. Studio checks permissions when you create a draft.'
       if (type === 'developer') return 'Suggested: a developer environment is for building and testing, apart from production.'
       if (type === 'sandbox') return 'Suggested: a sandbox is for trying things out and is kept apart from production.'
       return 'Suggested, with a caution: a trial environment expires, so work done here may not be kept.'
@@ -122,6 +127,8 @@ export function evaluateReadiness(status: StudioConnectionStatus | null, capacit
   else checks.push({ id: 'environment', label: 'Environment selected', state: 'fail', detail: 'No environment is selected.', next: 'Choose an environment in the list and select Use environment.' })
 
   if (!signedIn || !environment) checks.push(unknown('allowed', 'Environment type allowed', 'Select an environment first.'))
+  else if (environment.isDefault || lower(environment.type) === 'default')
+    checks.push({id:'allowed',label:'Dedicated environment',state:'fail',detail:'This is the shared default environment.',next:'Select a dedicated sandbox or developer environment.'})
   else if (environment.canAuthor===false) checks.push({id:'allowed',label:'Author access',state:'fail',detail:'Maker access is unavailable.',next:'Ask an administrator to check the maker role or select another environment.'})
   else if (status?.environmentAllowed === true) checks.push({ id: 'allowed', label: 'Environment type allowed', state: 'pass', detail: `A ${environment.type ?? 'selected'} environment is allowed for authoring.` })
   else if (status?.environmentAllowed === false) checks.push({ id: 'allowed', label: 'Environment type allowed', state: 'fail', detail: `A ${environment.type ?? 'unknown'} environment is not allowed for authoring.`, next: `Choose ${allowedTypes.includes('any') ? 'another' : `a ${orList(allowedTypes)}`} environment.` })

@@ -93,6 +93,9 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       let reverifyAnswer: Answer = { status: 200, json: { draft: { environmentId: ENV_ID, workflowId: FLOW_ID, previousRevision: 'rev-1', revision: 'rev-2', changed: true, checkedAt: '2026-12-19T22:40:00.000Z' }, process: moved } }
       let hold: Promise<void> | undefined
       let publishAnswer: Answer | undefined
+      let session = 'a'.repeat(32)
+      let denied = false
+      let waitForList: Promise<void> | undefined
       let missingCoverage = true
       const reverifyBodies: unknown[] = []
       const publishBodies: unknown[] = []
@@ -105,8 +108,11 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
         const url = new URL(request.url())
         if (url.origin !== frontend) { forbidden.push(`${request.method()} ${url.origin}${url.pathname}`); await route.abort('blockedbyclient'); return }
         if (!url.pathname.startsWith('/api/')) { await route.continue(); return }
-        if (request.method() === 'GET' && url.pathname === '/api/studio/connection') { await route.fulfill({ json: status }); return }
-        if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await route.fulfill({ json: { environments: [status.environment] } }); return }
+        if (request.method() === 'GET' && url.pathname === '/api/studio/connection') { await route.fulfill({ json: { ...status, signInKey: session } }); return }
+        if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await waitForList; await route.fulfill({ json: { environments: [
+          { ...status.environment, canAuthor: !denied },
+          { id: 'second', name: 'Contoso Sandbox B', type: 'Sandbox' },
+        ] } }); return }
         if (request.method() === 'GET' && url.pathname === '/api/studio/mcp/publish/unresolved') { await route.fulfill({ json: { attempts: [] } }); return }
         if (request.method() === 'POST' && url.pathname === '/api/studio/mcp/draft-coverage') {
           if (missingCoverage) { await route.fulfill({json:[]}); return }
@@ -154,6 +160,39 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       await uiExpect(verifyAgain).toBeEnabled()
       await noOverflow('the publish area')
       await expectNoAccessibilityViolations(page, `the publish area at ${viewport.width}px`)
+
+      // An uncommitted pick must not leave a publish confirmation for the previous target.
+      const picker = page.locator('#studio-mcp-environment')
+      await confirm.check()
+      await picker.selectOption('second')
+      await uiExpect(page.getByText(/Still connected to Contoso Sandbox A/)).toBeVisible()
+      await uiExpect(publish).toHaveCount(0)
+      await picker.selectOption(ENV_ID)
+      await uiExpect(confirm).not.toBeChecked()
+      await confirm.check()
+      session = 'b'.repeat(32)
+      let releaseList!: () => void
+      waitForList = new Promise<void>(resolve => { releaseList = resolve })
+      await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+      await uiExpect(picker).toBeDisabled()
+      await uiExpect(picker.locator('option')).toHaveText(['No environments loaded'])
+      await uiExpect(confirm).not.toBeChecked()
+      await uiExpect(confirm).toBeDisabled()
+      await uiExpect(publish).toBeDisabled()
+      releaseList()
+      await uiExpect(picker).toBeEnabled()
+      await uiExpect(confirm).toBeEnabled()
+      await confirm.check()
+      denied = true
+      await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+      await uiExpect(page.locator('.studio-readiness-summary')).toContainText('check the maker role')
+      await uiExpect(publish).toBeDisabled()
+      await uiExpect(verifyAgain).toBeEnabled()
+      denied = false
+      await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+      await uiExpect(page.locator('.studio-readiness-summary')).toContainText('Connected to')
+      await uiExpect(confirm).not.toBeChecked()
+      expect(publishBodies).toEqual([])
 
       // A blueprint without an agent step cannot become a draft, so the panel says so and why, and offers no Validate until it has one.
       const validate = page.getByRole('button', { name: 'Validate draft (read-only)' })
