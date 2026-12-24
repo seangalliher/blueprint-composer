@@ -9,12 +9,16 @@ description: Turn enterprise process documentation into evidence-linked blueprin
 
 [Roadmap](https://github.com/seangalliher/blueprint-composer/issues/1) · [Architecture decisions](docs/architecture/decisions/README.md) · [Invoice walkthrough](docs/invoice-pilot.md) · [The Infinite Company Factory](docs/company-factory.md)
 
-The first application in Blueprint Composer is Process Blueprint Composer. The Windows preview opens a visual Design Studio. Start with a company and its processes, follow the work across swimlanes and review the people, agents and applications involved. [See the Alpha capability matrix and local walkthrough](docs/alpha-preview.md).
+Blueprint Composer aims to turn **an SOP document or a Microsoft Business
+Process Catalog process** into an editable business process blueprint, then
+deploy it as a **Copilot Studio workflow**. Start with Dynamics 365 Finance
+and Supply Chain Management or bring your own procedure.
 
-Design Copilot Studio workflows for Dynamics 365 Finance and Supply Chain
-Management. Browse the Microsoft Business Process Catalog, adapt a process
-to your organization and connect the people, agents and workflows responsible
-for it. Or bring your own procedure from any business area.
+The Windows preview supports visual process design and Studio review workflows.
+Check the generated steps before deployment. A proposed connector, approval or
+business action may still need configuration. See the
+[Alpha capabilities and walkthrough](docs/alpha-preview.md) and
+[verification of both paths](https://github.com/seangalliher/blueprint-composer/issues/125).
 
 [Windows setup and first steps](app/windows/README.md) · [Sample procedures](samples/process-documents) · [Build from source](#quick-start)
 

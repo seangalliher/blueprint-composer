@@ -1,5 +1,50 @@
 # Blueprint Composer Windows Alpha
 
+The Alpha goal is to turn either a standard operating procedure (SOP) document
+or a Microsoft Business Process Catalog process into an editable blueprint
+and deploy that blueprint as a working Copilot Studio workflow.
+
+[Both paths need end-to-end verification](https://github.com/seangalliher/blueprint-composer/issues/125).
+The general Studio compiler supports review workflows. Proposed connectors,
+approvals and business actions can remain unconfigured. Check what will
+actually run before deploying. A missing required action is a gap.
+
+## Two starting points
+
+- **Bring an SOP document.** Import a file, check the extracted steps against
+  the source, correct the responsibilities and conditions, then save the blueprint.
+- **Choose a catalog process.** In **Process catalog**, choose **Load Microsoft
+  catalog**. Select a process and scenario, supply company-specific details
+  and select **Create workflow blueprint**. Keep the catalog reference.
+
+Review the resulting map, choose **Create workflow** and inspect the
+target environment and implementation coverage. See the
+[Studio guide](user-guide.md#process-catalog-and-copilot-studio-drafts).
+
+## Separate invoice rehearsal
+
+Use this example to understand the controls while evaluating the preview.
+
+1. Open the invoice example. Review the process map, who
+   owns each decision and which steps the workflow can actually perform.
+2. Try the [invoice pilot](invoice-pilot.md). On the same synthetic price
+   variance, compare the standard and stricter rules. Save and reopen the
+   stricter process. A label edit alone cannot change execution.
+3. For a connected evaluation, choose an authorized sandbox. Check the
+   environment, dependencies and generated definition. Review the draft
+   before activating it. Test the supplied case, check the branch in Studio
+   and turn the workflow off. Record the process revision and run evidence.
+   The separate read-only Finance pilot checks for an existing marker.
+   It does not apply the supplied-data price rule to live invoices.
+
+Strategy and OKRs can explain why a process matters. Add them when useful.
+Review agent and app dependencies where the process calls for them. Core
+configuration plans describe prerequisites for a company. You can start
+with an existing environment and skip company setup. Importing a blueprint
+does not install its dependencies or provision a company.
+
+## Local setup
+
 Use the desktop preview to answer one question about a process. Where could an agent
 help, and which decisions should stay with a person?
 
@@ -42,6 +87,10 @@ paid on time. Select the linked invoice exception process, then **Review
 workflows** to check Copilot Studio links or **View outcomes** to inspect the
 scorecard. A shorter review time alone cannot prove payment performance.
 These steps do not configure Dynamics 365 or publish a workflow.
+
+Use **Object tree** to expand an area and a process. Select a dependency to
+see its uses in the selected scope. Broad searches keep branches collapsed.
+Filtering to one process still lets you see where else its assets are used.
 
 Search by process, objective,
 capability or responsible role. Choose a result to see its target, the capability
