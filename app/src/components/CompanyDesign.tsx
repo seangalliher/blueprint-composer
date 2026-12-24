@@ -309,6 +309,7 @@ export function CompanyDesign({
           )}
           {tab === 'Business Core' && (
             <CorePlan
+              dirty={dirty}
               draft={draft}
               view={view}
               configure={show}

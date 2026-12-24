@@ -428,7 +428,14 @@ A shared chart of accounts can serve companies with different ledgers and curren
 If two companies use the same legal entity code, save their environment IDs
 in separate drafts first. Core setup compares the latest saved designs.
 A shared or unknown environment blocks local review. Different environments
-allow separate reviews but do not establish ERP readiness.
+allow separate reviews but do not establish ERP readiness. If scope is unclear,
+Business Core puts reuse recommendations on hold too.
+
+After saving, open **Business Core → Potentially shared finance settings** when
+available. Check which other legal entities in the same planned environment use
+the same names for charts, calendars, dimensions or account structures. The
+comparison uses the latest local designs when opened or saved. Confirm actual
+record identities and dependencies in Finance before making changes.
 
 In **Core setup → Reuse finance settings**, name and version the four definitions
 to download a private JSON template. The file includes the chart, calendar,

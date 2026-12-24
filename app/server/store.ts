@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
+import {definitions, financeValues} from '../src/domain/finance-template.js'
 import {packs as companyPacks,proposal,assess,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
@@ -1715,15 +1716,29 @@ export class BlueprintStore {
     })
     const history=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 30').all(id).map(r=>JSON.parse(String(r.data)) as Proposal)
     const latest=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1')
-    const peers=d.companies.filter(c=>company.entity&&c.id!==id&&c.entity.toLowerCase()===company.entity.toLowerCase()).map(c=>{
+    const saved=history[0]?.draft
+    const target=saved?.environment==='Dynamics 365'&&company.entity&&saved.core?.entity===company.entity
+      ?saved.core.environmentId.toLowerCase():''
+    const peers:NonNullable<CompanyView['peers']>=[]
+    const sharedFinance:NonNullable<CompanyView['sharedFinance']>=[]
+    for(const c of d.companies){
+      if(c.id===id||!c.entity)continue
+      const sameCode=c.entity.toLowerCase()===company.entity.toLowerCase()
+      if(!target&&!sameCode)continue
       const row=latest.get(c.id)
-      const draft=row?(JSON.parse(String(row.data)) as Proposal).draft:undefined
+      const revision=row?JSON.parse(String(row.data)) as Proposal:undefined
+      const draft=revision?.draft
       const core=draft?.environment==='Dynamics 365'?draft.core:undefined
-      return {name:companyLabel(c),environmentId:core&&core.entity===c.entity?core.environmentId:''}
-    })
+      const environmentId=core&&core.entity===c.entity?core.environmentId:''
+      if(sameCode)peers.push({name:companyLabel(c),environmentId})
+      if(!target||sameCode||!revision||!draft||environmentId.toLowerCase()!==target)continue
+      const mine=financeValues(saved),theirs=financeValues(draft)
+      const labels=definitions.filter(([key])=>mine[key]&&mine[key].toLowerCase()===theirs[key].toLowerCase()).map(([,label])=>label)
+      if(labels.length)sharedFinance.push({name:companyLabel(c),revision:revision.version,labels})
+    }
     const match=company.entity?peers.length+1:0
     const current=assess(id,{pack:'Acquisition',environment:'Independent'},d,this.listProcesses(),this.listBlueprints(),this.blueprintOrigins())
-    return {current,duplicate:match>1,peers,history,observations,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
+    return {current,duplicate:match>1,peers,sharedFinance,history,observations,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   saveCompanyDesign(value:unknown){
     const input=proposal.parse(value)

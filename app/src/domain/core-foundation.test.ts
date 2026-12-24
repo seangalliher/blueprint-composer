@@ -119,6 +119,15 @@ describe('Dynamics company foundation', () => {
       },
     }
     const plan = setupPlan('A', draft)!
+    for (const peers of [undefined, [], [{ name: 'West', environmentId }], [{ name: 'East', environmentId: '' }]]) {
+      const held = setupPlan('A', draft, { duplicate: true, peers })!
+      expect(held.blocked).toBe(true)
+      expect(held.steps.every(s => s.action === 'Confirm target and evidence')).toBe(true)
+      expect(held.conflicts).toHaveLength(1)
+    }
+    expect(setupPlan('A', draft, { duplicate: true, peers: [
+      { name: 'West', environmentId: '22345678-1234-4123-8123-123456789abc' },
+    ] })).toEqual(plan)
     expect(plan.steps).toHaveLength(13)
     expect(plan.canDeploy).toBe(false)
     expect(

@@ -318,8 +318,6 @@ try {
   const fixture = async route => {
     const response = await route.fetch()
     const json = await response.json()
-    json.duplicate=true
-    json.peers=[{name:'East',environmentId:envId},{name:'West',environmentId:crypto.randomUUID()},{name:'North',environmentId:''}]
     json.current.processes.find(p=>p.area==='Source to pay').workflows=[{
       name:'Invoice review', stage:'draft', environment:envId, workflowId,
       verification:'service-verified', serviceRevision:'initial', version:1, current:false
@@ -356,11 +354,6 @@ try {
   await expect(dialog).toContainText('Select the linked sandbox')
   await expect(dialog).not.toContainText('Revision changed')
   expect(driftReads).toBe(1)
-  await button('Core setup').click()
-  for (const label of ['East · same environment','West · different environment','North · environment unknown'])
-    await expect(dialog).toContainText(label)
-  await checkAccess(page,'Legal entity scope')
-  await dialog.getByRole('button',{name:'Business Core',exact:true}).click()
   await page.unroute('**/api/company-design/*',fixture)
   await expect(dialog).toContainText('Plan missing setup')
   await button('Compare core settings').click()
@@ -457,6 +450,42 @@ try {
   await expect(comparison).toContainText('West office · Northwind finance')
   await button('Open local process').click()
   await expect(dialog).not.toBeVisible()
+  // Exercise the real local store and UI after restart, outside the Studio fixture.
+  const api='http://127.0.0.1:48966/api/'
+  const read=async path=>(await page.request.get(api+path,{failOnStatusCode:true})).json()
+  const write=async (path,data)=>(await page.request.post(api+path,{data,failOnStatusCode:true})).json()
+  const parent=(await read('companies')).companies.find(c=>c.entity==='NW01')
+  const source=(await read('company-design/'+parent.id)).history[0].draft
+  const create=async (name,entity)=>write('companies',{name,entity,version:1})
+  const map=async (company,environmentId)=>{
+    const state=await read('company-design/'+company.id)
+    return write('company-design',{company:company.id,previous:state.history.length,reviewed:false,
+      fingerprint:state.fingerprint,draft:{...source,core:{entity:company.entity,environmentId,
+        mode:'New company',structures:'',dimensions:'',matching:'',tolerance:''}}})
+  }
+  const central=await create('Central','NW02')
+  await map(central,crypto.randomUUID())
+  await map(central,envId)
+  await page.goto('http://127.0.0.1:48966/?view=portfolio')
+  await field('Company').selectOption({label:'Northwind · NW01'})
+  await button('Company model').click()
+  await button('Business Core').click()
+  await dialog.locator('summary').filter({hasText:'Potentially shared finance settings'}).click()
+  await expect(dialog.getByText('Central · v2 · Chart of accounts, Fiscal calendar')).toBeVisible()
+  await checkAccess(page,'Shared finance comparison')
+  await button('Close dialog').click()
+  await map(await create('East','NW01'),envId)
+  await map(await create('West','NW01'),crypto.randomUUID())
+  await create('North','NW01')
+  await button('Business Core').click()
+  await expect(dialog).toContainText('Another company uses this legal entity')
+  await expect(dialog).not.toContainText('Review for reuse')
+  await expect(dialog).not.toContainText('Potentially shared finance settings')
+  await button('Core setup').click()
+  for (const label of ['East · same environment','West · different environment','North · environment unknown'])
+    await expect(dialog).toContainText(label)
+  await checkAccess(page,'Legal entity scope')
+  await button('Close dialog').click()
   console.log(
     'Company designs, isolated drafts, ERP gaps and owner-reviewed exceptions after restart passed',
   )

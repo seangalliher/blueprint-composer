@@ -147,6 +147,15 @@ export function targetRelation(d: Partial<Design>, peer: PeerTarget) {
     ? 'same environment'
     : 'different environment'
 }
+export function entityConflicts(d: Partial<Design>, peers: PeerTarget[] = []) {
+  const gaps: string[] = []
+  const relations = peers.map(peer => targetRelation(d, peer))
+  if (relations.includes('same environment'))
+    gaps.push('Another company uses this legal entity in the same environment. Check Core setup.')
+  if (!relations.length || relations.includes('environment unknown'))
+    gaps.push('This legal entity code is shared. Specify the environment for each company in Core setup.')
+  return gaps
+}
 export function issues(
   {
     company,
@@ -165,13 +174,8 @@ export function issues(
     pack = packs[d.pack]
   if (d.environment === 'Dynamics 365' && !company.entity)
     gaps.push('Add the intended legal entity code before ERP setup.')
-  if (d.environment === 'Dynamics 365' && company.entity && duplicate) {
-    const relations = peers.map(peer => targetRelation(d, peer))
-    if (relations.includes('same environment'))
-      gaps.push('Another company uses this legal entity in the same environment. Check Core setup.')
-    if (!relations.length || relations.includes('environment unknown'))
-      gaps.push('This legal entity code is shared. Specify the environment for each company in Core setup.')
-  }
+  if (d.environment === 'Dynamics 365' && company.entity && duplicate)
+    gaps.push(...entityConflicts(d, peers))
   if (d.environment === 'Dynamics 365' && d.core) {
     if (d.core.entity !== company.entity)
       gaps.push('Recheck the legal entity in Core setup.')
@@ -216,6 +220,7 @@ export type CompanyView = {
   current: ReturnType<typeof assess>
   duplicate: boolean
   peers?: PeerTarget[]
+  sharedFinance?: { name: string; revision: number; labels: string[] }[]
   fingerprint: string
   history: Proposal[]
   observations: Record<string, number>

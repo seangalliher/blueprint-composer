@@ -1,4 +1,4 @@
-import type { Design } from './company-design'
+import { entityConflicts, type CompanyView, type Design } from './company-design'
 import {
   compareSetup,
   coreFoundation,
@@ -21,10 +21,16 @@ const checklist: { key: Setting; requires: Setting[]; shared?: boolean }[] = [
   { key: 'matching', requires: ['payables', 'procurement'] },
   { key: 'tolerance', requires: ['matching'] },
 ]
-export function setupPlan(entity: string, draft: Design) {
+export function setupPlan(
+  entity: string,
+  draft: Design,
+  scope?: Pick<CompanyView, 'duplicate' | 'peers'>,
+) {
   if (draft.environment !== 'Dynamics 365') return null
   const core = draft.core ?? emptyFoundation(entity)
+  const conflicts = entity && scope?.duplicate ? entityConflicts(draft, scope.peers) : []
   const blocked =
+    conflicts.length > 0 ||
     !entity ||
     entity !== core.entity ||
     !core.environmentId ||
@@ -65,5 +71,5 @@ export function setupPlan(entity: string, draft: Design) {
       status: blocked ? 'Unverified' : row.status,
     }
   })
-  return { blocked, steps, canDeploy: false as const }
+  return { blocked, conflicts, steps, canDeploy: false as const }
 }

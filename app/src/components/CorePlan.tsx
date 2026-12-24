@@ -5,16 +5,18 @@ import type { CompanyView, Design } from '../domain/company-design'
 export function CorePlan({
   view,
   draft,
+  dirty,
   configure,
   inspect,
 }: {
   view: CompanyView
   draft: Design
+  dirty: boolean
   configure: (page: string) => void
   inspect: (id: string) => void
 }) {
   const entity = view.current.company.entity
-  const plan = setupPlan(entity, draft)
+  const plan = setupPlan(entity, draft, view)
   return (
     <>
       <h3>Business Core · {draft.environment}</h3>
@@ -30,6 +32,7 @@ export function CorePlan({
               : 'Check the dependencies below in order. Matching entries are candidates for reuse.'}{' '}
             ERP setup is unverified. This checklist cannot deploy changes.
           </p>
+          {plan.conflicts.map(message => <p key={message}>{message}</p>)}
           {draft.core?.observation && !plan.blocked && (
             <small>
               Manual source · {draft.core.observation.source} · {draft.core.observation.date}
@@ -38,6 +41,25 @@ export function CorePlan({
           <button type="button" onClick={() => configure('Core setup')}>
             Compare core settings
           </button>
+          {!plan.blocked && !!view.sharedFinance?.length && (
+            <details>
+              <summary>Potentially shared finance settings · {view.sharedFinance.length}</summary>
+              {dirty ? (
+                <p>Save the draft to compare the new settings.</p>
+              ) : (
+                <>
+                  <p>
+                    These companies use the same names in local designs for this environment.
+                    Check with their finance owners before changing shared setup. Names alone
+                    cannot confirm that the ERP uses the same records.
+                  </p>
+                  <ul>{view.sharedFinance.map(({ name, revision, labels }) => (
+                    <li key={name}>{name} · v{revision} · {labels.join(', ')}</li>
+                  ))}</ul>
+                </>
+              )}
+            </details>
+          )}
           <ol className="core-plan">
             {plan.steps.map((row) => (
               <li key={row.id}>

@@ -167,6 +167,19 @@ it('rechecks the company and adopted processes before recording a local design r
     mapPeer(other)
     const separate=s.companyDesign(c.id)
     expect(separate.peers).toEqual([{name:'Seller',environmentId:other}])
+    expect(separate.sharedFinance).toEqual([])
+    const sister=s.saveCompany({name:'Operations',entity:'B',version:1})
+    const mapSister=(id:string)=>{
+      const state=s.companyDesign(sister.id)
+      s.saveCompanyDesign({...input,company:sister.id,previous:state.history[0]?.version??0,reviewed:false,
+        fingerprint:state.fingerprint,draft:{...next.draft,ledger:'STANDARD',calendar:'Private calendar',
+          core:{...core,entity:'B',environmentId:id,observation:undefined}}})
+    }
+    mapSister(environmentId.toUpperCase())
+    expect(s.companyDesign(c.id).sharedFinance).toEqual([{name:'Operations',revision:1,labels:['Chart of accounts']}])
+    mapSister(other)
+    expect(s.companyDesign(c.id).sharedFinance).toEqual([])
+    expect(s.companyDesign(c.id).fingerprint).toBe(separate.fingerprint)
     mapPeer(environmentId.toUpperCase())
     expect(()=>s.saveCompanyDesign({...next,previous:3,reviewed:false,fingerprint:separate.fingerprint})).toThrow()
     expect(review).toThrow()
