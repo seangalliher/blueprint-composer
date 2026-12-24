@@ -8,7 +8,6 @@ import {
   Blocks,
   Activity,
   ChevronRight,
-  Building2,
   ArrowRight,
   Target,
   Network,
@@ -76,7 +75,34 @@ const assets = [
 ]
 import { Group } from './Group'
 import { entities as seed } from './entities'
+import { ModelMenu, ModelButton } from './ModelMenu'
 export function App() {
+  const groupNav = React.useRef(null),
+    processNav = React.useRef({})
+  const [menu, setMenu] = useState(location.hash === '#workspace' ? null : 0)
+  const jump = (id, mode, step, focus) => {
+    setMenu(null)
+    choose(id)
+    if (mode === 'group') {
+      enter(null)
+      groupNav.current(step, id)
+    } else {
+      enter(id)
+      processNav.current[id](mode, step, focus)
+    }
+    requestAnimationFrame(() => {
+      window.scrollTo(0, 0)
+      const main = document.querySelector('#root>div:not([hidden]) main')
+      const destination = main.querySelector(
+        focus === 'target' ? '.metric+label input' : focus ? '.info' : 'h1',
+      )
+      if (destination) {
+        destination.tabIndex = destination.matches('input') ? 0 : -1
+        destination.focus({ preventScroll: true })
+        if (focus) destination.scrollIntoView({ block: 'nearest' })
+      }
+    })
+  }
   const [models, setModels] = useState(
     seed.map(() => ({ inline: true, lookup: true })),
   )
@@ -92,6 +118,8 @@ export function App() {
     <>
       <div hidden={active !== null}>
         <Group
+          navRef={groupNav}
+          menu={setMenu}
           entities={entities}
           labels={labels}
           models={models}
@@ -130,9 +158,23 @@ export function App() {
           }}
         />
       </div>
+      {menu !== null && (
+        <ModelMenu
+          companies={entities}
+          id={menu}
+          goals={goals}
+          jump={jump}
+          close={() => setMenu(null)}
+        />
+      )}
       {entities.map((x) => (
         <div key={x.id} hidden={active !== x.id}>
           <Process
+            navRef={(fn) => {
+              processNav.current[x.id] = fn
+            }}
+            openMenu={() => setMenu(x.id)}
+            strategy={() => jump(x.id, 'group', 1)}
             model={models[x.id]}
             entity={x}
             label={labels[x.id]}
@@ -152,6 +194,9 @@ export function App() {
   )
 }
 function Process({
+  navRef,
+  openMenu,
+  strategy,
   model,
   label,
   rename,
@@ -189,11 +234,18 @@ function Process({
       : 'Use the evidence supplied by the invoice workflow. ') + steps[2][4]
   const [title, action, who, Icon, description] = steps[step]
   const investigate = limit === 1
+  const [context, inspect] = useState(null)
   const next = (i) => {
+    inspect(null)
     go(i)
     toggle(false)
     show(0)
   }
+  React.useImperativeHandle(navRef, () => (m, s, f) => {
+    next(m)
+    if (s != null) pick(s)
+    inspect(f)
+  })
   const actionButton = (i, name) => (
     <button className="primary" onClick={() => next(i)}>
       {name}
@@ -207,8 +259,10 @@ function Process({
           <Layers />
           Blueprint Composer
         </div>
+        <ModelButton open={openMenu} />
         <span className="org">
-          <Building2 /> {entity.name} <small>Sample</small>
+          {' '}
+          {entity.name} <small>Sample</small>
         </span>
         <div className="target">
           <button onClick={() => toggle(!menu)} aria-expanded={menu}>
@@ -386,6 +440,18 @@ function Process({
                 </div>
               </section>
               <section className="info">
+                {context === 'objective' && (
+                  <>
+                    <em>Strategic objective</em>
+                    <h2>Pay suppliers on time</h2>
+                    <p>
+                      Clear exceptions before the payment due date. Track
+                      on-time payments separately from review speed.
+                    </p>
+                    {actionButton(4, 'See results')}
+                    <hr />
+                  </>
+                )}
                 <em>Process overview</em>
                 <h2>{items[detail]}</h2>
                 <p>
@@ -451,7 +517,10 @@ function Process({
                       <span>{i === 3 ? entity.owner : role}</span>
                       <div>
                         <button
-                          onClick={() => pick(i)}
+                          onClick={() => {
+                            inspect(null)
+                            pick(i)
+                          }}
                           aria-pressed={step === i}
                         >
                           <I />
@@ -466,6 +535,29 @@ function Process({
                 </div>
               </section>
               <section className="info">
+                {context === 'app' && (
+                  <>
+                    <em>App concept</em>
+                    <h2>Invoice review desk</h2>
+                    <p>
+                      Show the order, receipt and variance together so the
+                      reviewer can check each source before recording a
+                      decision.
+                    </p>
+                    <hr />
+                  </>
+                )}
+                {context === 'skill' && (
+                  <>
+                    <em>Business skill concept</em>
+                    <h2>Match invoice lines</h2>
+                    <p>
+                      Compare each billed line with the order and receipt.
+                      Return evidence and flag missing quantities for review.
+                    </p>
+                    <hr />
+                  </>
+                )}
                 <em>Step {step + 1} of 5</em>
                 <h2>
                   <Icon /> {step === 3 ? entity.owner : who}
@@ -501,7 +593,12 @@ function Process({
                     </select>
                   </label>
                 )}
-                <button onClick={() => pick((step + 1) % 5)}>
+                <button
+                  onClick={() => {
+                    inspect(null)
+                    pick((step + 1) % 5)
+                  }}
+                >
                   Next step
                   <ChevronRight />
                 </button>
@@ -639,7 +736,9 @@ function Process({
                 )}
                 <p>
                   {order.filter(Boolean).length} selected
-                  {order[1] && model.lookup ? ' + 1 required workflow' : ''} ·{' '}
+                  {order[1] && model.lookup
+                    ? ' + 1 required workflow'
+                    : ''} ·{' '}
                   {order[0] && !order[1]
                     ? 'Missing review agent'
                     : order.some(Boolean)
@@ -714,6 +813,18 @@ function Process({
                 </div>
               </section>
               <section className="info">
+                {context === 'outcome' && (
+                  <>
+                    <em>Business outcome</em>
+                    <h2>Were suppliers paid on time?</h2>
+                    <p>
+                      Unknown. Compare payment dates with due dates for the same
+                      invoices to measure the share paid on time.
+                    </p>
+                    <button onClick={strategy}>Back to company strategy</button>
+                    <hr />
+                  </>
+                )}
                 <em>Feedback to strategy</em>
                 <h2>
                   {goal < 10

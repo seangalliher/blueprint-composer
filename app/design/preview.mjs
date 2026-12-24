@@ -31,6 +31,7 @@ fs.writeFileSync(
   '<!doctype html><html lang="en"><meta charset="utf-8"><title>Composer · Company model</title><meta name="viewport" content="width=device-width, initial-scale=1"><style>' +
     fs.readFileSync('design/company.css') +
     fs.readFileSync('design/group.css') +
+    fs.readFileSync('design/model.css') +
     '</style><div id="root"></div><script>' +
     js.replaceAll('</script', '<\\/script') +
     '</script><!--' +
@@ -55,6 +56,9 @@ try {
       )
         throw Error('overflow')
     }
+    await p.getByRole('dialog', { name: 'Company model' }).waitFor()
+    await p.screenshot({ path: 'build/model-start-' + width + '.png' })
+    await click('Close menu')
     await check()
     await p.screenshot({
       path: 'build/company' + width + '.png',
@@ -202,6 +206,40 @@ try {
       .selectOption({ label: 'Northwind Canada' })
     if (!(await inline.isChecked()) || !(await lookup.isChecked()))
       throw Error('handoff isolation')
+    const menu = p.getByRole('dialog')
+    const visit = async (name, match) => {
+      await click('Company model')
+      await menu.getByRole('button', { name, exact: true }).click()
+      await p.getByRole('main').getByText(match).first().waitFor()
+      await check()
+    }
+    await click('Company model')
+    await p.screenshot({ path: 'build/menu-' + width + '.png' })
+    if (await menu.evaluate((el) => el.scrollWidth > el.clientWidth))
+      throw Error('wide menu')
+    await p.keyboard.press('Escape')
+    await visit('Business OKRs', /Target minutes/)
+    const field = p.getByRole('main').getByLabel('Target minutes')
+    await field.fill('7')
+    await click('Company model')
+    await menu.getByText('Review within 7 min').waitFor()
+    await menu.getByLabel('Model company').selectOption('0')
+    await menu.getByRole('button', { name: 'Business OKRs' }).click()
+    if ((await field.inputValue()) === '7') throw Error('shared target')
+    await visit('People', /Step 4 of 5/)
+    await visit('AI agents', /Step 3 of 5/)
+    await visit('Apps', /Invoice review desk/)
+    await visit('Skills', /Match invoice lines/)
+    await visit('Workflows', /Who does the work/)
+    await visit('Strategic objectives', /Clear exceptions/)
+    await visit('Business outcomes', /Were suppliers paid/)
+    await visit('Feedback to strategy', /Company strategies/)
+    await visit('Business capabilities', /Capability coverage/)
+    await visit('Business processes', /Invoice review workflow/)
+    await visit('Operational results', /Minutes per review/)
+    await visit('Simulate', /Test a policy change/)
+    await visit('Build', /Prepare a deployment/)
+    await visit('Structure', /Northwind Group/)
     console.log('passed', width)
   }
 } finally {

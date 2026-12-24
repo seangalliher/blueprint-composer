@@ -4,7 +4,6 @@ import {
   List,
   Waypoints,
   Building2,
-  Globe,
   Target,
   ArrowRight,
   Network,
@@ -52,7 +51,10 @@ const plans = [
     'The JV controller works under a partner-approved policy.',
   ],
 ]
+import { ModelButton } from './ModelMenu'
 export function Group({
+  navRef,
+  menu,
   models,
   assign,
   entities,
@@ -103,6 +105,11 @@ export function Group({
     focus(0)
     if (n === 3 && selected !== 4) choose(3)
   }
+  React.useImperativeHandle(navRef, () => (n, id) => {
+    change(n)
+    if (n === 0 && entities[id].type !== 'Subsidiary') structure.time(false)
+    if (n === 3 && id === 4) choose(4)
+  })
   const card = (x, draggable = false) => (
     <button
       className="entity"
@@ -141,9 +148,9 @@ export function Group({
           <Layers />
           Blueprint Composer
         </div>
+        <ModelButton open={() => menu(i ?? selected)} />
         <span className="org">
-          <Globe />
-          Company model <small>Sample</small>
+          {visible?.name} <small>Sample</small>
         </span>
         <button className="switch" onClick={() => change(3)}>
           <GitMerge />
