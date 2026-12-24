@@ -112,9 +112,14 @@
     padding: 14px;
   }
 }
+.goal-history {
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
 .company-goals {
   grid-column: 1/-1;
 }
+.model-assets summary,
 .company-goals summary {
   cursor: pointer;
   color: var(--pbc-link);

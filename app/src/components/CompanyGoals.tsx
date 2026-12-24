@@ -8,6 +8,7 @@ import {
 } from '../domain/business-model'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
+import { GoalHistory } from './GoalHistory'
 import './Strategy.css'
 
 type Props = {
@@ -101,9 +102,12 @@ export function CompanyGoals({ company, processes, selected, choose }: Props) {
         <strong>
           {model?.strategy ?? 'What should ' + company.name + ' achieve?'}
         </strong>
-        <button onClick={start}>
-          {model ? 'Edit company goals' : 'Set company goals'}
-        </button>
+        <div className="model-actions">
+          {model && <GoalHistory current={model} company={company.name} />}
+          <button onClick={start}>
+            {model ? 'Edit company goals' : 'Set company goals'}
+          </button>
+        </div>
       </div>
       {previous && (
         <p role="status">

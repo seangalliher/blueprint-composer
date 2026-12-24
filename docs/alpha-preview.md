@@ -50,6 +50,13 @@ the process map. Return to **Company model** to resume the search.
 
 When two companies use the same shared process, **Other versions of this process**
 lets you switch between their targets. Each company keeps its own strategy.
+Search for an app or skill in an imported collection to open its linked step.
+In Northwind, try **Three-way matching** to find the matching rule or
+**Invoice Exception Workbench** to find the human review. These links show
+the proposed design. After saving two company goal revisions, choose
+**Review history** to compare earlier objectives and targets with today's
+version without changing them.
+
 A target represents an intention. Use operational evidence to assess results.
 Earlier revisions require review before their assignments appear as current.
 

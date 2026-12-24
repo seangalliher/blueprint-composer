@@ -14,8 +14,23 @@ import type { Directory } from '../domain/companies'
 import type { ManagedProcess } from '../domain/process-catalog'
 import { current, type Strategy } from '../domain/strategy'
 import { participation } from '../ui/swimlanes'
+import { invoiceCollection, type Collection } from '../domain/collections'
 import { CompanyGoals } from './CompanyGoals'
 import './CompanyModel.css'
+
+function assetLinks({ assets: a }: Collection) {
+  return [
+    { type: 'Workflow', asset: a.workflow, step: a.workflow.reviewStep },
+    { type: 'App', asset: a.app, step: a.app.reviewStep },
+    { type: 'Agent', asset: a.agent, step: a.agent.agentStep },
+    { type: 'Skill', asset: a.skill, step: a.skill.ruleStep },
+    {
+      type: 'Business skill',
+      asset: a.businessSkill,
+      step: a.businessSkill.readStep,
+    },
+  ]
+}
 
 type Selection = { term: string; processId: string }
 type Props = {
@@ -63,7 +78,16 @@ export function CompanyModel({
       const b = designs.get(p.blueprintId)
       const s = strategies.get(p.id)
       const valid = !!(b && s && current(s, p, b))
+      const collection =
+        b &&
+        (origins?.[b.id]?.collection ??
+          (sample && p.id === 'process-invoice-exception-triage'
+            ? invoiceCollection()
+            : undefined))
+      const links = collection ? assetLinks(collection) : []
       const terms = [
+        ...links.map((l) => l.asset.name),
+        ...p.workflows.map((w) => w.name),
         p.name,
         p.businessArea,
         name,
@@ -87,13 +111,15 @@ export function CompanyModel({
         s,
         valid,
         terms,
+        collection,
+        links,
         name,
         org,
         companyId: a?.companyId ?? 'shared',
         source: a?.sourceId ?? p.id,
       }
     })
-  }, [records, directory, blueprints, plans, sample])
+  }, [records, directory, blueprints, plans, sample, origins])
   const { term, processId } = selection
   const matches = entries.filter(
     (e) =>
@@ -105,7 +131,7 @@ export function CompanyModel({
     active &&
     entries.filter((e) => e.source === active.source && e.p.id !== active.p.id)
   const plan = active?.valid ? active.s : undefined
-  const collection = active?.b && origins?.[active.b.id]?.collection
+  const collection = active?.collection
   const org = !sample && directory.companies.find((c) => c.id === company)
   const methods = active?.b && participation(active.b, collection)
   return (
@@ -137,7 +163,7 @@ export function CompanyModel({
           <input
             aria-label="Search company model"
             value={term}
-            placeholder="Company, objective, role or process"
+            placeholder="Find a process, role or asset"
             onChange={(e) => change({ term: e.target.value, processId: '' })}
           />
         </label>
@@ -287,6 +313,51 @@ export function CompanyModel({
                 </p>
               )}
             </>
+          )}
+          {active.b && collection && (
+            <details
+              className="model-assets"
+              key={active.p.id + '-' + term}
+              open={
+                !!term.trim() &&
+                active.links.some((l) =>
+                  l.asset.name
+                    .toLowerCase()
+                    .includes(term.trim().toLowerCase()),
+                )
+              }
+            >
+              <summary>
+                Workflow, app and skills · {collection.name} v
+                {collection.revision}
+              </summary>
+              <p>
+                Design dependencies · Select an asset to see its step on the
+                map.
+              </p>
+              {active.links.map(({ type, asset, step }) => {
+                const n = active.b?.nodes.find((node) => node.id === step)
+                return (
+                  <button
+                    className="model-role"
+                    key={type}
+                    disabled={!n}
+                    onClick={() => inspect(active.p, step)}
+                  >
+                    <Network />
+                    <span>
+                      <small>{type}</small>
+                      <strong>{asset.name}</strong>
+                      {asset.purpose}
+                      <small>
+                        {n?.label ?? 'Step missing · Review this design'}
+                      </small>
+                    </span>
+                    <ArrowRight />
+                  </button>
+                )
+              })}
+            </details>
           )}
           {!!siblings?.length && (
             <>
