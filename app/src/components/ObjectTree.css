@@ -1,0 +1,51 @@
+.company-objects {
+  max-height: 56dvh;
+  overflow: auto;
+  margin-top: 10px;
+  padding: 5px;
+}
+.company-objects summary {
+  cursor: pointer;
+  padding: 9px 0;
+  font-weight: 600;
+}
+.company-objects details details {
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--pbc-border-strong);
+}
+.pf .company-objects button {
+  display: flex;
+  width: 100%;
+  gap: 9px;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  margin: 5px 0;
+  padding: 9px;
+}
+.company-objects svg {
+  flex-shrink: 0;
+  color: var(--pbc-link);
+}
+.company-objects button b {
+  margin-left: auto;
+  color: var(--pbc-link);
+}
+.company-objects .object-use {
+  margin-top: 12px;
+  border-top: 1px solid var(--pbc-border);
+  padding: 12px 0;
+}
+.pf .company-objects p {
+  margin: 6px 0;
+  font-size: 14px;
+}
+.pf .company-objects summary:focus-visible {
+  outline: 2px solid var(--pbc-link);
+}
+.pf .model-shortcuts button[aria-pressed='true'] {
+  background: var(--pbc-accent-soft);
+  color: var(--pbc-link);
+  border-color: var(--pbc-link);
+}

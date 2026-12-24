@@ -1,4 +1,6 @@
 import { companyLabel } from '../domain/companies'
+import { ObjectTree } from './ObjectTree'
+import { ListTree } from 'lucide-react'
 import { CompanyDesign } from './CompanyDesign'
 import { useState, useMemo, type ReactNode } from 'react'
 import {
@@ -73,6 +75,7 @@ export function CompanyModel({
   strategy,
   switchCompany,
 }: Props) {
+  const [tree, showTree] = useState(false)
   const [foundation, showCore] = useState('')
   const entries = useMemo(() => {
     const adoption = new Map(directory.adoptions.map((a) => [a.processId, a]))
@@ -173,6 +176,10 @@ export function CompanyModel({
       )}
       <section aria-label="Find a process">
         <div className="model-shortcuts">
+          <button aria-pressed={tree} onClick={() => showTree(!tree)}>
+            <ListTree />
+            Object tree
+          </button>
           {!sample && directory.companies.length > 0 && (
             <CompanyStructure
               place={place}
@@ -209,14 +216,30 @@ export function CompanyModel({
             onChange={(e) => change({ term: e.target.value, processId: '' })}
           />
         </label>
-        <ModelIndex
-          matches={matches}
-          active={active}
-          select={(p) => change({ term, processId: p.id })}
-          inspect={inspect}
-          workflows={(p) => follow(p, 'Workflows')}
-          term={term}
-        />
+        {tree ? (
+          <ObjectTree
+            key={JSON.stringify([company, term])}
+            entries={entries}
+            matches={matches}
+            company={company}
+            term={term.trim()}
+            inspect={inspect}
+            workflows={(p) => follow(p, 'Workflows')}
+            select={(p) => {
+              change({ term: '', processId: p.id })
+              showTree(false)
+            }}
+          />
+        ) : (
+          <ModelIndex
+            matches={matches}
+            active={active}
+            select={(p) => change({ term, processId: p.id })}
+            inspect={inspect}
+            workflows={(p) => follow(p, 'Workflows')}
+            term={term}
+          />
+        )}
       </section>
       {!active ? (
         <section>

@@ -111,3 +111,18 @@ company IDs before building any branch, search result or count. A future
 shared service must apply that boundary server-side before returning data.
 Keep secondary parents visible as references and expand each company once.
 Do not infer voting rights, operational control or ERP access from ownership.
+
+## Company Object Tree
+
+Treat a tree node as a reference into the company model. Group the visible
+processes by business area and show their linked objects. Build the reverse
+index inside the selected company boundary before applying text filters.
+Two names alone never establish a shared object. A blueprint step belongs
+to its blueprint ID and revision. A collection slot also includes the local
+blueprint, collection ID, revision and slot kind. A role assignment is local
+to the process revision. A Studio workflow uses its canonical environment
+and workflow IDs. Draft slots and linked deployments remain distinct.
+
+An adoption with its own blueprint can diverge, so never join objects across
+copies by title or inherited collection ID. A future shared object registry
+will need explicit references and change review for every affected variant.

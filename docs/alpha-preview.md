@@ -238,3 +238,16 @@ entry suggests possible reuse. It cannot establish an environment binding,
 prove a policy is enforced, or authorize deployment. The processes below
 the checklist are the company's review candidates. Owners still need
 to identify their exact dependencies.
+
+### Browse the Company Object Tree
+
+Choose **Company model**, select a company, then toggle **Object tree**.
+Expand a business area and process. Select a role, agent, workflow, app or
+skill to see its uses in the selected company. Search narrows the tree while
+the usage list keeps the complete company scope. **Show on process map**
+opens the relevant step. **Back to tree** returns to the same object.
+
+The tree follows saved references. Same-named agents in separate local
+blueprints stay distinct. Studio links refer to the same workflow only when
+both environment and workflow IDs match. A link alone cannot confirm runtime
+activity or grant permissions.
