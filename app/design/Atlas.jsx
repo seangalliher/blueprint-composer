@@ -157,7 +157,7 @@ export function Atlas({
 
         <button aria-expanded={tree} onClick={() => showTree(!tree)}>
           <ListTree />
-          Explorer
+          Model
         </button>
         <select
           aria-label="Model company"

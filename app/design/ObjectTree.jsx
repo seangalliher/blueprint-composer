@@ -78,10 +78,10 @@ export function ObjectTree({
   ].filter(([name, , values]) => match(name) || values.some(match))
   const icons = [UserRound, Bot, Workflow, Blocks, GraduationCap]
   return (
-    <aside className="object-tree" aria-label="Company Explorer">
+    <aside className="object-tree" aria-label="Company Model">
       <div className="tree-head">
-        <strong>Company Explorer</strong>
-        <button aria-label="Close explorer" onClick={close}>
+        <strong>Company Model</strong>
+        <button aria-label="Close model panel" onClick={close}>
           <X />
         </button>
       </div>

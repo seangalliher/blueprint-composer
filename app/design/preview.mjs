@@ -63,7 +63,7 @@ try {
       )
         throw Error('overflow')
     }
-    const pane = p.getByRole('complementary', { name: 'Company Explorer' })
+    const pane = p.getByRole('complementary', { name: 'Company Model' })
     if (
       (await p.getByRole('dialog').count()) ||
       (await pane.isVisible()) !== width >= 1000
@@ -237,7 +237,7 @@ try {
     }
     const visit = async (name, match) => {
       await home()
-      if (!(await pane.isVisible())) await click('Explorer')
+      if (!(await pane.isVisible())) await click('Model')
       await pane.getByRole('button', { name, exact: true }).first().click()
       await p.getByRole('main').getByText(match).first().waitFor()
       await check()
@@ -331,13 +331,13 @@ try {
       .getByRole('heading', { name: 'Receipt reconciliation' })
       .waitFor()
     await check()
-    if (!(await pane.isVisible())) await click('Explorer')
+    if (!(await pane.isVisible())) await click('Model')
     await pane.getByLabel('Search company').fill('Buyer')
     await pane.getByRole('button', { name: /Buyer/ }).first().click()
     await main.getByRole('heading', { name: 'Buyer' }).waitFor()
     await check()
     await p.screenshot({ path: 'build/object-tree-' + width + '.png' })
-    if (await pane.isVisible()) await click('Close explorer')
+    if (await pane.isVisible()) await click('Close model panel')
     await visit('Business processes', /Source to pay/)
     await main.locator('.atlas-link').first().click()
     for (const [action, heading] of [
