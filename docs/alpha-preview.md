@@ -271,6 +271,22 @@ your local workspace. Other companies receive no notes through pattern reuse.
 Simulations, incomplete samples and scope gaps remain context only. Even a
 confirmed operator report does not certify the target or calculate savings.
 
+For a company with an adopted process, open **Change plans** and select
+**Operating history**. Use **Record manual work** only when the owner confirms
+the displayed revision and reviewer. Enter the team, dates in UTC, control and
+a reference to the source. Keep personal data out of the report. A correction
+for the same team supersedes only the overlapping days. **All owner reports**
+keeps the earlier record. An owner report is a local statement without
+independent verification.
+
+For example, record a March review with a 2% tolerance at the west office.
+Create a plan to try 1% in April. In **Compare**, choose March 15 to see
+the reported practice beside the proposed change. April remains unknown
+until someone provides evidence. Dates on plans describe intent. Selecting
+a plan does not change a company, deploy anything or confirm a rollout.
+Counts cover distinct processes in this company across all plans. The
+comparison shows one selected plan, with estimates separate from reports.
+
 Use **Browse model** to expand an area and a process. Select a dependency to
 see its uses in the selected scope. Broad searches keep branches collapsed.
 Filtering to one process still lets you see where else its assets are used.

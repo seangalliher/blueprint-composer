@@ -1,3 +1,4 @@
+import { asOf } from '../src/domain/operating-history.js'
 import { it, expect } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -76,6 +77,52 @@ it('keeps venture exceptions through reviewed parent updates and never copies en
     expect(db.getProcess(process.id)).toEqual(process)
     expect(db.directory().companies).toEqual([parent,other])
     expect(act({...copy,fingerprint:latest.fingerprint,policy:'local'}).plans[0].edits).toContainEqual({key:'tolerance',value:'3%'})
+  } finally {
+    db.close()
+    rmSync(path,{recursive:true,force:true})
+  }
+})
+
+it('separates site coverage from parallel plans and preserves reports without ERP after restart',async()=>{
+  const path=mkdtempSync(join(tmpdir(),'manual-history-'))
+  const seeds=getSeedBlueprints()
+  let db=new BlueprintStore(path,seeds)
+  try {
+    const shared=db.listProcesses().find(p=>p.blueprintId==='invoice-exception-triage')!
+    const b=db.getBlueprint(shared.blueprintId)!
+    const other=db.saveCompany({name:'Unrelated',entity:'',version:1})
+    const company=db.saveCompany({name:'Acquired team',entity:'',version:1})
+    const p=db.adoptProcess({companyId:company.id,companyVersion:1,processId:shared.id,
+      processVersion:shared.version,blueprintVersion:b.version,
+      owner:'AP',reviewer:'Local controller',metric:'Days',direction:'reduce',goal:'Shorten review',today:'Manual',changes:'Investigate'})
+    const view=()=>db.companyChanges(company.id)
+    const fingerprint=view().fingerprint
+    const base={fingerprint,process:p.id,previous:0,owner:'AP',target:'North',control:'Two reviewers',
+      start:'2025-01-01',end:'2025-01-31',confirmed:true,reference:'Local register'}
+    const record=(input:unknown)=>db.confirmManualWork(company.id,input)
+    for(const patch of [{owner:'Other'},{confirmed:false},{end:'2024-01-01'},{end:'9999-01-01'},
+      {process:shared.id},{fingerprint:'a'.repeat(64)},{revision:7}]) expect(()=>record({...base,...patch})).toThrow()
+    expect(()=>db.confirmManualWork(other.id,base)).toThrow()
+    record(base)
+    expect(()=>record(base)).toThrow()
+    record({...base,previous:1,target:'South'})
+    record({...base,previous:2,target:'NORTH',start:'2025-01-10',end:'2025-01-12',control:'Dual signature'})
+    const copy={action:'copy',name:'Acquisition',processes:[p.id],policy:'inherit',fingerprint}
+    db.changeCompanyPlan(company.id,copy)
+    db.changeCompanyPlan(company.id,{...copy,name:'Venture',schedule:{owner:'Lead',start:'2025-03-01',end:'2025-06-01'}})
+    db.close()
+    db=new BlueprintStore(path,seeds)
+    const {plans,source,reports}=view()
+    expect(plans).toHaveLength(2)
+    expect(plans[0].schedule?.owner).toBe('Lead')
+    expect(JSON.stringify(plans)).not.toContain('Local register')
+    expect(reports).toHaveLength(3)
+    expect(db.companyChanges(other.id).reports).toEqual([])
+    const at=(date:string)=>asOf(source,plans,reports,date)
+    expect(at('2025-01-10')).toMatchObject({total:1,operating:1,proposed:1,unknown:0})
+    expect(at('2025-01-12').active.map(r=>r.control)).toEqual(['Dual signature','Two reviewers'])
+    expect(at('2025-01-13').active[0].control).toBe('Two reviewers')
+    expect(at('2025-02-01')).toMatchObject({operating:0,unknown:1})
   } finally {
     db.close()
     rmSync(path,{recursive:true,force:true})

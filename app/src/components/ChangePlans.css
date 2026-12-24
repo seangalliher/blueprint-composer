@@ -18,6 +18,8 @@
   background:var(--pbc-surface);
 }
 .cp-body summary { cursor:pointer; font-weight:600; }
+.operating-process { border-top: 1px solid var(--pbc-border); margin-block: 12px; }
+.operating-process .cp-row { align-items: start; }
 .cp-list { display:grid; gap:6px; }
 .cp-row {
   display:grid;

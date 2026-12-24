@@ -15,8 +15,9 @@ const ids = z.array(key).min(1).max(100)
 const version = z.int().positive()
 const planId = z.uuid()
 const fingerprint = z.string().regex(/^[a-f0-9]{64}$/)
+const schedule = z.strictObject({ owner:name, start:z.iso.date(), end:z.iso.date() }).refine(s=>s.start<=s.end)
 export const planCommand = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('copy'), name, processes: ids, fingerprint, policy: z.enum(['inherit','local']) }),
+  z.strictObject({ action: z.literal('copy'), schedule:schedule.optional(), name, processes: ids, fingerprint, policy: z.enum(['inherit','local']) }),
   z.strictObject({ action: z.literal('save'), id: planId, version, fingerprint, name, edits: z.array(edit).max(2000), rebaseOwner: name.optional() }),
   z.strictObject({ action: z.literal('review'), id: planId, version, fingerprint, owner: name }),
   z.strictObject({ action: z.literal('discard'), id: planId, version }),
@@ -76,10 +77,11 @@ export function sourceDesign(company: string, directory:Directory, structure:Str
 export type Baseline = ReturnType<typeof sourceDesign>
 export type CompanyChange = {
   id:string; version:number; name:string; baseline:Baseline; fingerprint:string
+  schedule?: z.infer<typeof schedule>
   copies:{ source:string; id:string; version:number; blueprint:string; revision:number }[]
   edits:z.infer<typeof edit>[]; reviewedBy?:string; rebaseOwner?:string; updated:string
 }
-export type ChangeView = { source:Baseline; fingerprint:string; plans:CompanyChange[] }
+export type ChangeView = { reports: import('./operating-history.js').Report[]; source:Baseline; fingerprint:string; plans:CompanyChange[] }
 
 export function selectedBaseline(source:Baseline, processes:string[]) {
   const selected=source.processes.filter(p=>processes.includes(p.source))

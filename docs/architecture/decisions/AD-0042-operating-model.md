@@ -6,7 +6,7 @@ status: Proposed
 # AD-0042 · Evolve a running business
 
 - Human decision owner: Project maintainer
-- Delivery status: Interaction study with sample phases only.
+- Delivery status: Local manual operating history and change plan comparisons.
 - Dependencies: [group model](AD-0040-group-model.md) and [governed actions](AD-0041-governed-actions.md).
 
 ## First Implementation Slice
@@ -63,3 +63,14 @@ out to one reviewed target. Verify both views after reopening, check that
 unrelated subsidiaries are unchanged, and reject stale baseline changes.
 Trace one observed measure back to the correct revision and goal. Repeat with
 a company that has no ERP binding and make the missing evidence explicit.
+
+## Local manual evidence
+
+Record bounded UTC periods for an owner-confirmed manual process at a named
+site or team. Preserve the source reference, observed control, reviewer,
+company, process and blueprint revisions in an append-only local history.
+Overlapping reports for a target use the most recently recorded correction
+for the overlap only. Keep earlier reports visible. Outside a confirmed period
+coverage is unknown. Never carry draft ERP settings into an observation.
+Compare against the saved plan baseline and exceptions even if the current
+design has moved. Keep these reports out of plan copies and exports.

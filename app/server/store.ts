@@ -8,6 +8,7 @@ import {change as stepChange,cadence as planCadence,planRows,type Plan} from '..
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
+import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
 import { traceGoals } from '../src/domain/goal-trace.js'
@@ -179,6 +180,7 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS execution_choices(process TEXT NOT NULL, blueprint TEXT NOT NULL, cadence TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(process,blueprint,cadence));
         CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS operating_reports (id INTEGER PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_changes (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_models (company TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY(company, version));
@@ -1494,7 +1496,27 @@ export class BlueprintStore {
       this.listProcesses(),this.listBlueprints(),this.listStrategies())
     const plans=this.database.prepare('SELECT record FROM company_changes WHERE company=? ORDER BY rowid DESC').all(company)
       .map(r=>JSON.parse(String(r.record)) as CompanyChange)
-    return {source,plans,fingerprint:createHash('sha256').update(JSON.stringify(source)).digest('hex')}
+    const reports=this.database.prepare('SELECT record FROM operating_reports WHERE company=? ORDER BY id').all(company)
+      .map(r=>JSON.parse(String(r.record)) as Report)
+    return {source,plans,reports,fingerprint:createHash('sha256').update(JSON.stringify(source)).digest('hex')}
+  }
+
+  confirmManualWork(company: string, value: unknown) {
+    const parsed = operatingInput.safeParse(value)
+    const recorded = new Date().toISOString()
+    if (!parsed.success || parsed.data.end > recorded.slice(0,10)) throw new ProcessCatalogError('invalid')
+    const input = parsed.data
+    return this.transaction(() => {
+      const view = this.companyChanges(company)
+      const p = view.source.processes.find(x => x.source === input.process)
+      if (!p || view.fingerprint !== input.fingerprint || view.reports.length !== input.previous ||
+          input.owner !== fieldValue(p, 'owner').trim()) throw new ProcessCatalogError('conflict')
+      const report: Report = { ...input, company, recorded, name: p.name, version: p.version,
+        blueprint: p.blueprint, revision: p.revision, reviewer: fieldValue(p, 'reviewer') }
+      this.database.prepare('INSERT INTO operating_reports (company,record) VALUES (?,?)')
+        .run(company, JSON.stringify(report))
+      return this.companyChanges(company)
+    })
   }
 
   changeCompanyPlan(company:string, value:unknown) {
@@ -1509,7 +1531,7 @@ export class BlueprintStore {
         if (plans.length>=30 || new Set(command.processes).size!==command.processes.length ||
           command.processes.some(id=>!source.processes.some(p=>p.source===id))) throw new ProcessCatalogError('invalid')
         const baseline=selectedBaseline(source,command.processes)
-        const next:CompanyChange={id:randomUUID(),name:command.name,baseline,version:1,updated,fingerprint,
+        const next:CompanyChange={id:randomUUID(),name:command.name,schedule:command.schedule,baseline,version:1,updated,fingerprint,
           copies:baseline.processes.map(p=>({source:p.source,id:randomUUID(),version:p.version,blueprint:p.blueprint,revision:p.revision})),
           edits:command.policy==='inherit'?[]:baseline.fields.filter(f=>['policy','tolerance'].includes(f.key)&&f.value)
             .map(({key,value})=>({key,value}))}

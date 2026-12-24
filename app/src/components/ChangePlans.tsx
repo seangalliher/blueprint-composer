@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { OperatingHistory } from './OperatingHistory'
 import { CopyPlus } from 'lucide-react'
 import { DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS as rates } from '../domain/credit-simulation'
 import { estimateComparison, compareChanges, selectedBaseline, validValue, type ChangeView, type CompanyChange, type PlanCommand } from '../domain/company-change'
@@ -14,6 +15,7 @@ export function ChangePlans({ company }: { company:string }) {
   const [open, show] = useState(false)
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
+  const [history, browse] = useState(false)
   const [dirty, mark] = useState(false)
   async function load(input?: PlanCommand) {
     if (busy) return
@@ -35,6 +37,7 @@ export function ChangePlans({ company }: { company:string }) {
     if (busy || (dirty && !confirm('Discard unsaved edits to this plan?'))) return
     mark(false)
     warn('')
+    browse(false)
     if(exit) { show(false); set(undefined) }
     else if(state) set({data:state.data})
   }
@@ -46,7 +49,9 @@ export function ChangePlans({ company }: { company:string }) {
         {error && <p role="alert">{error}</p>}
         {state && <fieldset disabled={busy || !!error}>
           <legend>{state.data.source.name} · Local design only</legend>
-          {state.plan ? <Compare key={state.plan.id+':'+state.plan.version} data={state.data} plan={state.plan}
+          {!state.plan && !history && <button className="button button-secondary" onClick={()=>browse(true)}>Operating history</button>}
+          {history ? <OperatingHistory data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
+          state.plan ? <Compare key={state.plan.id+':'+state.plan.version} data={state.data} plan={state.plan}
             back={()=>leave()} mark={mark} send={load}/> :
             <Choose data={state.data} send={load} select={plan=>set({...state,plan})}/>}
         </fieldset>}
@@ -58,6 +63,10 @@ export function ChangePlans({ company }: { company:string }) {
 function Choose({data,send,select}:{data:ChangeView;send:Send;select:(plan:CompanyChange)=>void}) {
   const [name,rename]=useState('')
   const [ids,pick]=useState<string[]>([])
+  const [owner,assign]=useState('')
+  const [start,from]=useState('')
+  const [end,until]=useState('')
+  const schedule=owner || start || end ? {owner,start,end} : undefined
   const [policy,choose]=useState<'local'|'inherit'>()
   return <>
     {data.plans.length>0 && <div className="cp-list">
@@ -71,6 +80,12 @@ function Choose({data,send,select}:{data:ChangeView;send:Send;select:(plan:Compa
     {!data.source.processes.length ? <p>Assign a process to this company first.</p> :
       data.plans.length>=30 ? <p>Discard an unused plan to make room for another.</p> : <>
       <label>Proposed company name<input maxLength={160} value={name} onChange={e=>rename(e.target.value)}/></label>
+      <details><summary>Plan owner and dates (optional)</summary>
+        <label>Plan owner role<input value={owner} maxLength={160} onChange={e=>assign(e.target.value)}/></label>
+        <label>Planned start<input type="date" value={start} onChange={e=>from(e.target.value)}/></label>
+        <label>Planned end<input type="date" min={start} value={end} onChange={e=>until(e.target.value)}/></label>
+        {schedule && (!owner.trim() || !start || !end || end<start) && <p>Enter the owner and both dates in order, or leave all three blank.</p>}
+      </details>
       <h4>Processes to copy</h4>
       {data.source.processes.map(p=><label key={p.source} className="cp-check">
         <input type="checkbox" checked={ids.includes(p.source)}
@@ -85,8 +100,8 @@ function Choose({data,send,select}:{data:ChangeView;send:Send;select:(plan:Compa
         </select>
       </label>
       {ids.length>100 && <p>Select up to 100 processes.</p>}
-      <button className="button button-primary" disabled={!name.trim() || !policy || !ids.length || ids.length>100}
-        onClick={()=>policy && send({action:'copy',name,processes:ids,policy,fingerprint:data.fingerprint})}>Create comparison</button>
+      <button className="button button-primary" disabled={!!schedule && (!owner.trim() || !start || !end || end<start) || !name.trim() || !policy || !ids.length || ids.length>100}
+        onClick={()=>policy && send({action:'copy',schedule,name,processes:ids,policy,fingerprint:data.fingerprint})}>Create comparison</button>
     </>}
   </>
 }
@@ -118,6 +133,7 @@ function Compare({plan,data,back,mark,send}:{plan:CompanyChange;data:ChangeView;
     </div>
     <h3>{plan.name} · v{plan.version}{dirty?' · Unsaved changes':''}</h3>
     <p>{stale?'Source changed. Review the previous and latest values before updating the plan.':dirty?'Draft':plan.reviewedBy?'Review recorded by '+plan.reviewedBy:'Draft'} {plan.rebaseOwner && 'Source update reviewed by '+plan.rebaseOwner+'.'}</p>
+    {plan.schedule && <p>{plan.schedule.owner} · Planned {plan.schedule.start} to {plan.schedule.end}</p>}
     {missing ? <p role="alert">A copied process is no longer in the source. Start a new comparison.</p> : <>
       <details><summary>Source revisions and estimates</summary>
         <p>Structure v{plan.baseline.structureVersion ?? 0} → v{latest.structureVersion ?? 0} · Latest effective date {latest.effective ?? 'unavailable'}</p>
