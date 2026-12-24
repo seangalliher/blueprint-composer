@@ -160,8 +160,9 @@
   gap: 5px;
   margin-top: 12px;
 }
-.pf .model-modes button {
-  white-space: normal;
+.pf .company-model .model-modes button {
+  white-space: nowrap;
+  overflow-wrap: normal;
   font-size: 13px;
   padding: 7px 3px;
   flex-direction: column;
@@ -174,11 +175,39 @@
 }
 
 .model-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
   gap: 6px;
   margin-bottom: 12px;
+}
+.pf .company-model .model-shortcuts > button {
+  font-size: 13px;
+  gap: 5px;
+  padding: 7px 4px;
+  white-space: normal;
+  overflow-wrap: normal;
+  line-height: 1.25;
+}
+.pf .company-model .model-shortcuts > button svg { flex-shrink: 0; }
+@media (max-width: 410px) {
+  .pf .company-model .model-shortcuts > button { flex-direction: column; }
 }
 .model-shortcuts:empty {
   display: none;
 }
+
+.goal-trace summary { cursor: pointer; color: var(--pbc-link); font-weight: 600; padding-block: 10px; }
+.pf .company-model .goal-trace button {
+  display: grid;
+  width: 100%;
+  white-space: normal;
+  justify-content: start;
+  text-align: left;
+  gap: 4px;
+  margin-block: 6px;
+}
+.company-result:focus, #process-strategy:focus-visible {
+  outline: 2px solid var(--pbc-link);
+  outline-offset: 4px;
+}
+.company-result { scroll-margin-block: 24px; }

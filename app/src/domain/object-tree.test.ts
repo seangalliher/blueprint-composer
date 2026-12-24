@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { ObjectTree } from '../components/ObjectTree'
 import { it, expect } from 'vitest'
 import { indexObjects, type TreeEntry } from './object-tree'
+import { traceGoals } from './goal-trace'
+import type { BusinessModel } from './business-model'
 import { getSeedBlueprints } from './seeds'
 import { invoiceCollection } from './collections'
 import { initialProcessCatalog } from './process-catalog'
@@ -94,6 +96,7 @@ it('keeps a broad search compact and a focused result connected to its full comp
   const render = (matches: TreeEntry[]) =>
     renderToStaticMarkup(
       createElement(ObjectTree, {
+        traces: new Map(),
         company: 'a',
         entries,
         matches,
@@ -114,4 +117,60 @@ it('keeps a broad search compact and a focused result connected to its full comp
   const area = render(entries.filter((e) => e.p.businessArea === 'Area 0'))
   expect(area).toContain('Invoice 980')
   expect(area).not.toContain('Show process details')
+})
+
+it('traces distinct targets through multiple capabilities without crossing company or revision boundaries', () => {
+  const company = { id: 'a', name: 'A', entity: '', version: 1 }
+  const rows = [entry('p1','a'),entry('p2','a'),entry('foreign','b')]
+  const links = rows.map(({p}) => ({
+    processId: p.id, processVersion: p.version, blueprintId: b.id, blueprintVersion: b.version,
+  }))
+  const model: BusinessModel = {
+    strategy:'Supplier relationships', companyId:company.id, companyVersion:1, version:3,
+    capabilities: ['c1','c2'].map(id=>({id, name:'Payables', processes:links})),
+    objectives: ['Controller','Buyer'].map((owner,i)=>({
+      id:'objective'+i, name:'Pay on time', owner, results:[{
+        id:'result'+i, period:'Q1', baseline:80, target:95+i, metric:'On time %', capabilities:['c1','c2'],
+      }],
+    })),
+  }
+  const traces=traceGoals(company,model,rows)
+  expect([...traces.keys()]).toEqual(['p1','p2'])
+  for(const trace of traces.values()) {
+    expect(trace.paths.map(path=>path.result.target)).toEqual([95,96])
+    expect(trace.paths.map(path=>path.capabilities.length)).toEqual([2,2])
+    expect(trace.terms).toContain('buyer')
+    expect(trace.terms).toContain('payables')
+  }
+  expect(traceGoals({...company,id:'b'},model,rows).size).toBe(0)
+  for (const stale of [
+    traceGoals({...company,version:2},model,rows),
+    traceGoals(company,model,[entry('p1','a',{...b,version:b.version+1})]),
+    traceGoals(company,model,[{...rows[0],p:{...rows[0].p,version:p.version+1}}]),
+    traceGoals(company,model,[entry('p1','a',{...b,id:'other'})]),
+  ]) expect(stale.get('p1')).toMatchObject({outdated:true,terms:'',paths:[]})
+})
+
+it('carries the correct revision for each use of the same linked workflow',()=>{
+  const entries=[entry('p1','a',{...b,version:1}),entry('p2','a',{...b,version:2})]
+  const {objects}=indexObjects(entries,'a')
+  const linked=[...objects.values()].find(o=>o.kind==='Linked workflow')
+  expect(linked?.uses.map(u=>u.priorRevision)).toEqual([false,true])
+})
+
+it('keeps shared targets distinct across 500 process variants and excludes other companies',()=>{
+  const rows=Array.from({length:1000},(_,i)=>entry('p'+i,i<500?'a':'b'))
+  const links=rows.slice(0,500).map(({p})=>({
+    processId:p.id,processVersion:p.version,blueprintId:b.id,blueprintVersion:b.version,
+  }))
+  const traces=traceGoals({id:'a',version:1,name:'A',entity:''},{
+    companyId:'a',companyVersion:1,version:1,strategy:'Cash flow',
+    capabilities:[{id:'payables',name:'Payments',processes:links}],
+    objectives:[{id:'objective',name:'Pay on time',owner:'Controller',
+      results:Array.from({length:10},(_,i)=>({id:'r'+i,metric:'Days',period:'Period '+i,
+        baseline:5,target:3,capabilities:['payables']}))}],
+  },rows)
+  expect(traces.size).toBe(500)
+  expect(traces.get('p499')?.paths).toHaveLength(10)
+  expect(traces.has('p500')).toBe(false)
 })

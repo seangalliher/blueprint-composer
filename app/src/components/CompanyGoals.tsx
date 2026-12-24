@@ -1,5 +1,7 @@
 import { companyLabel } from '../domain/companies'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import type { useCompanyGoals } from './useCompanyGoals'
+import type { Strategy } from '../domain/strategy'
 import type { Company } from '../domain/companies'
 import {
   businessModel,
@@ -13,6 +15,9 @@ import { GoalHistory } from './GoalHistory'
 import './Strategy.css'
 
 type Props = {
+  goals: ReturnType<typeof useCompanyGoals>
+  seed?: Strategy
+  owner?: string
   company: Company
   processes: (ProcessLink & { name: string })[]
   selected?: string
@@ -38,49 +43,49 @@ const capability = () => ({
   processes: [] as ProcessLink[],
 })
 
-export function CompanyGoals({ company, processes, selected, choose }: Props) {
-  const [model, setModel] = useState<BusinessModel | null>()
+export function CompanyGoals({ company, processes, selected, choose, goals, seed, owner }: Props) {
+  const { model, saved: setModel } = goals
   const [draft, setDraft] = useState<BusinessModel>()
+  const [copied, setCopied] = useState('')
   const [error, warn] = useState('')
   const [busy, setBusy] = useState(false)
-  const [attempt, retry] = useState(0)
-  useEffect(() => {
-    let live = true
-    requestJson<BusinessModel | null>('/api/company-model/' + company.id)
-      .then((data) => {
-        if (live) setModel(data)
-      })
-      .catch(() => {
-        if (live) warn('Could not load company goals.')
-      })
-    return () => {
-      live = false
-    }
-  }, [company.id, attempt])
   if (model === undefined)
     return (
       <p role="status">
-        {error ? (
-          <>
-            {error}{' '}
-            <button
-              onClick={() => {
-                warn('')
-                retry(attempt + 1)
-              }}
-            >
-              Try again
-            </button>
-          </>
-        ) : (
-          'Loading company goals…'
-        )}
+        {goals.failed ? <>Could not load company goals. <button onClick={goals.retry}>Try again</button></> : 'Loading company goals…'}
       </p>
     )
-  const find = (link: ProcessLink) =>
-    processes.find((p) => sameRevision(p, link))
+  const processIndex = new Map(processes.map(p => [p.processId, p]))
+  const find = (link: ProcessLink) => {
+    const p = processIndex.get(link.processId)
+    return p && sameRevision(p, link) ? p : undefined
+  }
+  const capabilities = new Map(model?.capabilities.map(c => [c.id, c]))
   const previous = model && model.companyVersion !== company.version
+  const copy = () => {
+    if (!seed || !find(seed) || seed.processId !== selected || previous) return
+    const cap = capability()
+    cap.name = seed.capability
+    cap.processes = [{ processId: seed.processId, processVersion: seed.processVersion,
+      blueprintId: seed.blueprintId, blueprintVersion: seed.blueprintVersion }]
+    const item = objective()
+    item.name = seed.objective
+    item.owner = owner ?? ''
+    const target = item.results[0]
+    target.metric = seed.metric
+    target.period = seed.period
+    target.target = seed.target
+    target.capabilities = [cap.id]
+    setCopied(target.id)
+    warn('')
+    setDraft({
+      companyId: company.id, companyVersion: company.version, version: model?.version ?? 0,
+      strategy: model?.strategy ?? '', objectives: [...(model?.objectives ?? []), item],
+      capabilities: [...(model?.capabilities ?? []), cap],
+    })
+  }
   const start = () => {
+    setCopied('')
     warn('')
     setDraft(
       model ?? {
@@ -108,6 +113,7 @@ export function CompanyGoals({ company, processes, selected, choose }: Props) {
           {model && (
             <GoalHistory current={model} company={companyLabel(company)} />
           )}
+          {seed && !previous && find(seed) && <button onClick={copy}>Use process objective</button>}
           <button onClick={start}>
             {model ? 'Edit company goals' : 'Set company goals'}
           </button>
@@ -129,13 +135,13 @@ export function CompanyGoals({ company, processes, selected, choose }: Props) {
               </div>
               <div>
                 {o.results.map((r) => (
-                  <div key={r.id}>
+                  <div key={r.id} id={'company-result-' + r.id} tabIndex={-1} className="company-result">
                     <strong>
                       {r.metric} · {r.baseline} → {r.target}
                     </strong>{' '}
                     · {r.period}
-                    {model.capabilities
-                      .filter((c) => r.capabilities.includes(c.id))
+                    {r.capabilities
+                      .map(id => capabilities.get(id)!)
                       .map((c) => (
                         <div key={c.id}>
                           {c.name}{' '}
@@ -235,6 +241,7 @@ export function CompanyGoals({ company, processes, selected, choose }: Props) {
             }}
           >
             <fieldset disabled={busy}>
+              {copied && <p>A new objective and capability were copied from the selected process. Confirm the owner, supply the baseline and review the target before saving. The process strategy stays separate.</p>}
               <label>
                 Company strategy
                 <input
@@ -364,6 +371,7 @@ export function CompanyGoals({ company, processes, selected, choose }: Props) {
                               model?.objectives.some((x) =>
                                 x.results.some((y) => y.id === r.id),
                               )
+                                || copied === r.id
                                 ? r.target
                                 : ''
                             }

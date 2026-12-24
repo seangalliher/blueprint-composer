@@ -227,6 +227,19 @@ then check the capabilities that support each result. Saving creates a local
 revision. Earlier process strategies remain separate until you explicitly
 link their processes. If a process changes, review the link before using it.
 
+To start from the selected process, choose **Use process objective**. This
+adds a new objective, result and capability to a draft. Check the owner and
+target, enter the baseline and save. The process strategy is unchanged.
+Matching names never merge records.
+
+Within a selected company, search for a goal, owner, capability or metric to
+find supporting processes. Open **Company targets** on a process or a role
+or asset under **Browse model**. Choose a target to focus the corresponding
+key result, then choose a linked process to jump back. Older workflow
+revisions and missing steps cannot establish support for today's goals.
+Credit budgets and quality targets on agent steps are design commitments.
+They do not establish observed performance.
+
 For example, a finance director might want to move from 90% to 98% of invoices
 paid on time. Select the linked invoice exception process, then **Review
 workflows** to check Copilot Studio links or **View outcomes** to inspect the

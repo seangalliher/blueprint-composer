@@ -19,6 +19,7 @@ type Usage = {
   detail: string
   missing: boolean
   workflow?: boolean
+  priorRevision?: boolean
 }
 export type CompanyObject = {
   id: string
@@ -114,6 +115,7 @@ export function indexObjects(entries: TreeEntry[], company: string) {
           w.name,
           {
             workflow: true,
+            priorRevision: !b || b.version !== w.blueprintVersion,
             detail:
               w.name +
               ' · ' +

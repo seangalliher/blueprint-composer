@@ -16,6 +16,8 @@ import {
 } from 'lucide-react'
 import { indexObjects, type TreeEntry } from '../domain/object-tree'
 import type { ManagedProcess } from '../domain/process-catalog'
+import type { GoalTrace as Trace } from '../domain/goal-trace'
+import { GoalTrace } from './GoalTrace'
 import './ObjectTree.css'
 
 function symbol(kind: string) {
@@ -26,6 +28,7 @@ function symbol(kind: string) {
   return UserRound
 }
 type Props = {
+  traces: Map<string, Trace>
   entries: TreeEntry[]
   company: string
   matches: TreeEntry[]
@@ -57,6 +60,7 @@ function Branch({
 }
 
 export function ObjectTree({
+  traces,
   entries,
   company,
   matches,
@@ -165,14 +169,21 @@ export function ObjectTree({
             {active.kind} · Used by {active.uses.length}{' '}
             {active.uses.length === 1 ? 'process' : 'processes'}
           </small>
-          {active.uses.map(({ entry, detail, workflow, step, missing }) => (
+          {active.uses.map(({ entry, detail, workflow, step, missing, priorRevision }) => (
             <div className="object-use" key={entry.p.id}>
               <small>
                 {entry.name} · {entry.p.businessArea}
               </small>
               <strong>{entry.p.name}</strong>
               <p>{detail}</p>
-              {entry.valid && entry.s && <p>Objective · {entry.s.objective}</p>}
+              {priorRevision || missing ? (
+                <small>Current goals are unconfirmed for this {priorRevision ? 'workflow revision' : 'missing step'}.</small>
+              ) : (
+                <>
+                  <GoalTrace trace={traces.get(entry.p.id)} />
+                  {entry.valid && entry.s && <p>Objective · {entry.s.objective}</p>}
+                </>
+              )}
               <button onClick={() => select(entry.p)}>
                 Show process details
               </button>

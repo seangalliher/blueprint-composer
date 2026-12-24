@@ -21,6 +21,9 @@ import type { ManagedProcess } from '../domain/process-catalog'
 import { current, type Strategy } from '../domain/strategy'
 import { participation } from '../ui/swimlanes'
 import { invoiceCollection, type Collection } from '../domain/collections'
+import { useCompanyGoals } from './useCompanyGoals'
+import { traceGoals } from '../domain/goal-trace'
+import { GoalTrace } from './GoalTrace'
 import { CompanyGoals } from './CompanyGoals'
 import { CompanyStructure, type DirectoryPlace } from './CompanyStructure'
 import { ModelIndex } from './ModelIndex'
@@ -138,11 +141,15 @@ export function CompanyModel({
       }
     })
   }, [records, directory, blueprints, plans, sample, origins])
+  const org = sample ? undefined : directory.companies.find(c => c.id === company)
+  const goals = useCompanyGoals(org?.id)
+  const traces = useMemo(() => traceGoals(org, goals.model, entries), [org, goals.model, entries])
   const { term, processId } = selection
+  const query = term.trim().toLowerCase()
   const matches = entries.filter(
     (e) =>
       (!company || e.companyId === company) &&
-      e.terms.includes(term.trim().toLowerCase()),
+      (e.terms.includes(query) || traces.get(e.p.id)?.terms.includes(query)),
   )
   const active = matches.find((e) => e.p.id === processId) ?? matches[0]
   const siblings =
@@ -150,7 +157,6 @@ export function CompanyModel({
     entries.filter((e) => e.source === active.source && e.p.id !== active.p.id)
   const plan = active?.valid ? active.s : undefined
   const collection = active?.collection
-  const org = !sample && directory.companies.find((c) => c.id === company)
   const methods = active?.b && participation(active.b, collection)
   return (
     <div className="company-model">
@@ -158,8 +164,15 @@ export function CompanyModel({
         <CompanyGoals
           key={org.id}
           company={org}
+          goals={goals}
+          seed={plan}
+          owner={active?.p.ownerRole}
           selected={active?.p.id}
-          choose={(id) => change({ term: '', processId: id })}
+          choose={(id) => {
+            change({ term: '', processId: id })
+            showTree(false)
+            requestAnimationFrame(() => document.getElementById('process-strategy')?.focus())
+          }}
           processes={entries.flatMap((e) =>
             e.companyId === company && e.b
               ? [
@@ -214,7 +227,7 @@ export function CompanyModel({
           <input
             aria-label="Search company model"
             value={term}
-            placeholder="Find a process, role or asset"
+            placeholder="Find a goal, process, role or asset"
             onChange={(e) => change({ term: e.target.value, processId: '' })}
           />
         </label>
@@ -222,6 +235,7 @@ export function CompanyModel({
           <ObjectTree
             key={JSON.stringify([company, term])}
             entries={entries}
+            traces={traces}
             matches={matches}
             company={company}
             term={term.trim()}
@@ -257,7 +271,7 @@ export function CompanyModel({
           )}
         </section>
       ) : (
-        <section aria-label="Strategy and process">
+        <section aria-label="Strategy and process" tabIndex={-1} id="process-strategy">
           <div className="pf-between">
             <strong>
               <Building2 /> {active.name}
@@ -265,6 +279,8 @@ export function CompanyModel({
             </strong>
             {active.b && strategy(active.p, active.b)}
           </div>
+          <GoalTrace key={active.p.id} trace={traces.get(active.p.id)} />
+          {!org && !sample && active.org && <button onClick={() => switchCompany(active.companyId, active.p.id)}>View company goals</button>}
           <div className="model-chain">
             <div>
               <Target />
@@ -344,6 +360,8 @@ export function CompanyModel({
                         {a?.authority && (
                           <small>Authority · {a.authority}</small>
                         )}
+                        {a?.quality && <small>Quality target · {a.quality}</small>}
+                        {n.kind === 'agent' && a && a.budget !== null && <small>Credit budget per case · {a.budget}</small>}
                         {a?.escalation && (
                           <small>Escalation · {a.escalation}</small>
                         )}
