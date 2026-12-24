@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
-import { groupCoverage, coverageFor, phases } from './group-coverage'
+import { sourceDesign, type CompanyChange } from './company-change'
+import { componentView, groupCoverage, coverageFor, phases } from './group-coverage'
 import { goalEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
@@ -216,6 +217,74 @@ it('requires exact workflow activity on the chosen day, even for a published pro
   expect(phases.Operate(row)).toBe(true)
   expect(row.cases).toMatchObject([{ environmentId: env, count: 1, current: true }])
   expect(JSON.stringify(data)).not.toContain('scenario')
+  const workflow = row.components.find((c) => c.kind === 'Linked workflow')!
+  expect(componentView(row, workflow.id)?.reports).toMatchObject([
+    { workflow: true, count: 1, service: 'v5' },
+  ])
+  expect(componentView(row, row.components[0].id)?.reports).toEqual([])
+  const twin = {
+    ...entry,
+    companyId: 'child',
+    p: { ...p, id: 'twin', workflows: [{ ...p.workflows[0], name: 'Local review' }] },
+  }
+  const both = groupCoverage(
+    {
+      ...directory,
+      adoptions: [
+        ...directory.adoptions,
+        { ...directory.adoptions[0], companyId: 'child', processId: 'twin' },
+      ],
+    },
+    [entry, twin],
+    new Map(),
+    [],
+    [],
+    [],
+    fixture().history,
+    '2026-01-01',
+  )
+  const other = both.rows[1].components.find((c) => c.kind === 'Linked workflow')!
+  expect(other.name).toContain('Local review')
+  expect(other.id).not.toBe(workflow.id)
+  expect(coverageFor(both, '', true, '', '', other.id).rows.map((r) => r.id)).toEqual(['twin'])
+  expect(componentView(both.rows[1], other.id)?.reports).toEqual([])
+  const baseline = sourceDesign('one', directory, null, undefined, [p], [b], [])
+  const agent = row.components.find((c) => c.kind === 'Agent step')!
+  const plan: CompanyChange = {
+    id: 'integration',
+    version: 1,
+    name: 'New division',
+    baseline,
+    copies: [],
+    fingerprint: 'test',
+    updated: '2026-01-01',
+    edits: [
+      { key: JSON.stringify([p.id, b.id, 'task:' + agent.step]), value: 'Explain the discrepancy' },
+    ],
+  }
+  const comparison = () =>
+    componentView(
+      groupCoverage(directory, [entry], new Map(), [], [], [plan], fixture().history, '2026-01-01')
+        .rows[0],
+      agent.id,
+    )!
+  expect(comparison().plans[0].changes).toContainEqual(
+    expect.objectContaining({ label: 'Agent task', to: 'Explain the discrepancy' }),
+  )
+  const withStep = fixture()
+  const sample = withStep.history[0].baseline!
+  const first = sample.trace.records[0].events[0]
+  first.step = agent.step!
+  sample.trace.records[0].events.push({ ...first })
+  expect(componentView(snapshot(withStep).rows[0], agent.id)?.reports).toMatchObject([
+    { workflow: false, count: 1 },
+  ])
+  expect(componentView(snapshot(withStep, '2026-03-02').rows[0], agent.id)?.reports).toEqual([])
+  baseline.version++
+  expect(comparison().plans[0]).toMatchObject({ current: false, changes: [] })
+  baseline.version--
+  baseline.processes[0].revision++
+  expect(comparison().plans[0]).toMatchObject({ current: false, changes: [] })
   const scoped = () => coverageFor(data, 'parent', true, 'source', row.caps[0].id, row.components[0].id)
   expect(scoped().rows).toHaveLength(1)
   expect(coverageFor(data, 'parent', false, '', '', '').rows).toHaveLength(0)
@@ -235,6 +304,7 @@ it('requires exact workflow activity on the chosen day, even for a published pro
     const journal = fixture()
     Object.assign(journal.history[0].baseline!.trace, patch)
     expect(phases.Operate(snapshot(journal).rows[0])).toBe(false)
+    expect(componentView(snapshot(journal).rows[0], workflow.id)?.reports).toEqual([])
   }
   model.capabilities[0].processes[0].processVersion++
   expect(coverageFor(snapshot(fixture()), 'parent', true, 'source', row.caps[0].id, '').total).toBe(0)

@@ -85,3 +85,9 @@ parent process. Show missing links and out-of-date evidence explicitly.
 Read the saved local projections without calling live services or exporting
 case details. Distinguish saved designs and simulation evidence from service
 verification of build revisions and from reports of manual operation.
+
+## Compare individual responsibilities and workflow links
+
+Scope each component choice by company as well as object identity. A shared Studio URL does not merge the operating reports of two companies. The current map explains the design. For the selected day, distinguish owner-confirmed process responsibility, activity reported against the exact published workflow and visits to a related step. A step visit does not establish that its agent, app or skill ran. Keep case identifiers and event details out of group coverage.
+
+Compare saved role and agent-task fields with their own baseline only where the company, process, design and applicable strategy revisions still match. A local plan changes responsibilities without proving any change to a deployed asset. Plans that have drifted remain visible but cannot supply a current component assignment.

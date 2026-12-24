@@ -1411,3 +1411,13 @@ These counts describe a supplied file. They cannot verify a deployment, prove a 
 On the portfolio map with the business areas visible, press Tab at the start of the page for **Skip to processes**. If NVDA starts on the Portfolio button after a reload, press Shift+Tab to reach the shortcut. Press Enter to move to the list. Tab to a process and press Enter to select it. The next Tab reveals **Skip to workflow actions**. Press Enter and Tab through the linked workflow and agent counts to **Create workflow**. Continue tabbing past either shortcut to keep browsing normally.
 
 Opening **Blueprint library** from the keyboard places focus on the heading. The next Tab reaches **Start with a procedure**.
+
+## Compare a responsibility or workflow across an acquisition
+
+Open **Company model → Group coverage**, choose a date and expand **Filter by capability or component**. Pick a company and component. If both companies use the same Studio workflow, select the company whose evidence you need.
+
+- **As-is** shows the process owner confirmed for a particular team or reported cases linked to the current workflow revision. For a role, agent, app or skill, a visit to its step only shows activity at that step. The performer remains unknown.
+- **To-be** shows changes to the owner, step responsibility or agent task in each saved plan. A changed baseline needs review before comparing its assignments.
+- **Compare** places those views together. The phase totals and related evidence describe whole processes. A process can be operating even when there is no evidence about the selected component.
+
+The selected date limits activity and ownership. All saved plans remain available for comparison, including future acquisitions. No change is applied to Studio or Dynamics 365.

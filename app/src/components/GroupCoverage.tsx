@@ -1,8 +1,89 @@
 import { useEffect, useState } from 'react'
 import { ChartNoAxesColumn } from 'lucide-react'
-import { coverageFor, phases, reported, type Coverage } from '../domain/group-coverage'
+import { componentView, coverageFor, phases, reported, type Coverage } from '../domain/group-coverage'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
+
+function ComponentComparison({
+  row,
+  id,
+  mode,
+}: {
+  row: Coverage['rows'][number]
+  id: string
+  mode: string
+}) {
+  const view = componentView(row, id)
+  if (!view) return null
+  const { selected, people, reports, plans } = view
+  return (
+    <section className="cp-table" aria-label="Component comparison">
+      <h4>{selected.name}</h4>
+      {selected.stepName && <p>Linked step · {selected.stepName}</p>}
+      {selected.role && <p>Designed responsibility · {selected.role}</p>}
+      {selected.task && <p>Designed task · {selected.task}</p>}
+      {selected.workflow && <p>{selected.detail}</p>}
+      <div className={mode === 'Compare' ? 'cp-row' : ''}>
+        {mode !== 'To-be' && (
+          <section>
+            <strong>As-is · Component evidence</strong>
+            {!people.length && !reports.length && <p>No matching component report for this date.</p>}
+            {people.map((o) => (
+              <p key={o.site}>
+                {o.site} · {o.owner}
+                <br />
+                Owner confirmation · {o.control}
+              </p>
+            ))}
+            {reports.map((s, i) => (
+              <p key={i}>
+                {s.workflow ? 'Reported workflow activity' : 'Related step only'} · {s.count}{' '}
+                {s.count === 1 ? 'case' : 'cases'}
+                <br />
+                Service revision {s.service}
+                <br />
+                Environment {s.environment} · Workflow {s.workflowId}
+              </p>
+            ))}
+            {selected.step && (
+              <p>A step visit cannot confirm who performed the work or which tool ran.</p>
+            )}
+          </section>
+        )}
+        {mode !== 'As-is' && (
+          <section>
+            <strong>To-be · Planned responsibilities</strong>
+            {!plans.length && <p>No plan for this process.</p>}
+            {plans.map((p) => (
+              <div key={p.id}>
+                <p>
+                  <b>
+                    {p.name} v{p.version}
+                  </b>
+                </p>
+                {!p.current ? (
+                  <p>Baseline changed. Review this plan before comparing assignments.</p>
+                ) : !p.changes.length ? (
+                  <p>No assignment for this component in the plan.</p>
+                ) : (
+                  p.changes.map((c) => (
+                    <p key={c.field}>
+                      {c.label} ·{' '}
+                      {c.from === c.to
+                        ? 'Retained · ' + (c.from || 'Unassigned')
+                        : (c.from || 'Unassigned') + ' → ' + (c.to || 'Unassigned')}
+                    </p>
+                  ))
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
+      <h4>Related process evidence</h4>
+    </section>
+  )
+}
 
 function Filters({ data, go }: { data: Coverage; go: (company: string, process: string) => void }) {
   const [root, focus] = useState('')
@@ -156,6 +237,7 @@ function Filters({ data, go }: { data: Coverage; go: (company: string, process: 
             Current design · Process {r.version ? 'v' + r.version : 'missing'} · Blueprint{' '}
             {r.revision ? 'v' + r.revision : 'missing'}
           </small>
+          {component && <ComponentComparison row={r} id={component} mode={mode} />}
           {(r.caps.some((c) => !c.current) || r.components.some((c) => c.missing)) && (
             <p>Check outdated capability or component links.</p>
           )}

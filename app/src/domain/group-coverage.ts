@@ -46,11 +46,37 @@ export function groupCoverage(
               l.processVersion === p?.version,
           })),
       ) ?? []
-    const components = (objects.get(id) ?? []).map((o) => ({
-      id: o.id,
-      name: o.kind + ' · ' + o.title,
-      missing: o.uses.filter((u) => u.entry.p.id === id).every((u) => u.missing || u.priorRevision),
-    }))
+    const components = (objects.get(id) ?? []).map((o) => {
+      const use = o.uses.find((u) => u.entry.p.id === id && !u.missing && !u.priorRevision)
+      const node = b?.nodes.find((n) => n.id === use?.step)
+      const assignment = entry?.valid
+        ? entry.s?.assignments.find((x) => x.stepId === node?.id)
+        : undefined
+      const link = use?.workflow
+        ? p?.workflows.find((w) => {
+            const ref = studioWorkflowIdentity(w.url)
+            return (
+              ref &&
+              w.blueprintVersion === b?.version &&
+              JSON.stringify(['studio', ref.environmentId, ref.workflowId]) === o.id
+            )
+          })
+        : undefined
+      const owner = o.kind === 'Process owner'
+      const agent = o.kind === 'Agent step' || o.kind === 'Agent'
+      return {
+        id: JSON.stringify([a.companyId, o.id]),
+        name: o.kind + ' · ' + (link?.name ?? o.title),
+        kind: o.kind,
+        missing: !use || entry?.companyId !== a.companyId || b?.id !== a.blueprintId,
+        detail: use?.detail,
+        step: node?.id,
+        stepName: node?.label,
+        role: owner ? p?.ownerRole : assignment?.owner || node?.lane,
+        task: agent ? assignment?.contribution : undefined,
+        workflow: use?.workflow ? o.id : undefined,
+      }
+    })
     const observations = active
       .filter((r) => r.company === a.companyId && r.process === id)
       .map((r) => ({
@@ -64,6 +90,12 @@ export function groupCoverage(
         end: r.end,
         current: r.blueprint === b?.id && r.revision === b.version && r.version === p?.version,
       }))
+    const assignmentKeys = new Map(
+      ['owner', ...(b?.nodes.flatMap((n) => ['role:' + n.id, 'task:' + n.id]) ?? [])].map((key) => [
+        JSON.stringify([id, b?.id, key]),
+        key,
+      ]),
+    )
     const proposals = plans
       .filter((c) => c.baseline.source === a.companyId)
       .flatMap((c) =>
@@ -78,6 +110,13 @@ export function groupCoverage(
             owner: fieldValue(q, 'owner', c),
             reviewer: fieldValue(q, 'reviewer', c),
             current: q.blueprint === b?.id && q.revision === b.version && q.version === p?.version,
+            aligned:
+              c.baseline.version === directory.companies.find((co) => co.id === a.companyId)?.version &&
+              q.strategy === (entry?.valid ? entry.s?.version : undefined),
+            assignments: q.fields.flatMap((f) => {
+              const field = assignmentKeys.get(f.key)
+              return field ? [{ field, from: f.value, to: fieldValue(q, field, c) }] : []
+            }),
           })),
       )
     const simulations = history
@@ -117,11 +156,19 @@ export function groupCoverage(
         )
           return []
         const target = studioWorkflowIdentity(t.deployment)
-        const count = t.records.filter((r) =>
-          r.events.some(
-            (e) => e.at.slice(0, 10) === date && Date.parse(e.at) <= Date.parse(sample.recorded),
-          ),
-        ).length
+        const visits = new Map<string, number>()
+        let count = 0
+        for (const record of t.records) {
+          const seen = new Set(
+            record.events
+              .filter(
+                (e) => e.at.slice(0, 10) === date && Date.parse(e.at) <= Date.parse(sample.recorded),
+              )
+              .map((e) => e.step),
+          )
+          if (seen.size) count++
+          for (const step of seen) visits.set(step, (visits.get(step) ?? 0) + 1)
+        }
         if (!target || !count) return []
         const link = p?.workflows.find(
           (w) =>
@@ -135,6 +182,7 @@ export function groupCoverage(
           {
             ...target,
             count,
+            visits: Array.from(visits, ([step, cases]) => ({ step, cases })),
             service: t.revision,
             revision: t.version,
             version: t.processVersion,
@@ -218,4 +266,47 @@ export function coverageFor(
       rows.filter((r) => !reported(r) && rows.some((o) => o.source === r.source && reported(o))),
     ),
   }
+}
+
+export function componentView(row: Row, id: string) {
+  const selected = row.components.find((c) => c.id === id && !c.missing)
+  if (!selected) return
+  const owner = selected.kind === 'Process owner'
+  const people = owner ? row.observations.filter((o) => o.current) : []
+  const reports = row.cases.flatMap((c) => {
+    if (!c.current) return []
+    const workflow = selected.workflow === JSON.stringify(['studio', c.environmentId, c.workflowId])
+    const count = workflow ? c.count : c.visits.find((v) => v.step === selected.step)?.cases
+    return count
+      ? [{ workflow, count, service: c.service, environment: c.environmentId, workflowId: c.workflowId }]
+      : []
+  })
+  const keys = owner
+    ? ['owner']
+    : selected.step
+      ? [
+          'role:' + selected.step,
+          ...(['Agent', 'Agent step'].includes(selected.kind) ? ['task:' + selected.step] : []),
+        ]
+      : []
+  const plans = row.proposals.map((p) => ({
+    id: p.id,
+    name: p.name,
+    version: p.version,
+    current: p.current && p.aligned,
+    changes:
+      p.current && p.aligned
+        ? p.assignments
+            .filter((x) => keys.includes(x.field))
+            .map((x) => ({
+              ...x,
+              label: x.field.startsWith('task:')
+                ? 'Agent task'
+                : owner
+                  ? 'Process owner'
+                  : 'Step responsibility',
+            }))
+        : [],
+  }))
+  return { selected, people, reports, plans }
 }
