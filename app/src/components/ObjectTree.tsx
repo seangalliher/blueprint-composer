@@ -87,7 +87,7 @@ export function ObjectTree({
     <div
       className="company-objects"
       role="region"
-      aria-label="Company Object Tree"
+      aria-label="Company Model"
     >
       <div hidden={!!active}>
         <small>
@@ -158,7 +158,7 @@ export function ObjectTree({
         <div>
           <button ref={back} onClick={() => pick('')}>
             <ArrowLeft />
-            Back to tree
+            Back to model
           </button>
           <h3>{active.title}</h3>
           <small>

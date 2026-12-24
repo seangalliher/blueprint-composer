@@ -178,7 +178,7 @@ export function CompanyModel({
         <div className="model-shortcuts">
           <button aria-pressed={tree} onClick={() => showTree(!tree)}>
             <ListTree />
-            Object tree
+            Browse model
           </button>
           {!sample && directory.companies.length > 0 && (
             <CompanyStructure
