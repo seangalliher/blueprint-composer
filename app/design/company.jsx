@@ -1,3 +1,4 @@
+import { Atlas } from './Atlas'
 import { Core } from './Core'
 import { coreStatus } from './coreStatus'
 import React, { useState } from 'react'
@@ -82,10 +83,23 @@ export function App() {
   const groupNav = React.useRef(null),
     processNav = React.useRef({})
   const [menu, setMenu] = useState(location.hash === '#workspace' ? null : 0)
-  const jump = (id, mode, step, focus) => {
+  const generation = React.useRef(0)
+  const [overview, browse] = useState(
+    location.hash === '#workspace'
+      ? null
+      : { id: 0, start: 'Business processes', generation: 0 },
+  )
+  const jump = (id, mode, step, focus, keep = false) => {
+    if (!keep)
+      browse(
+        mode === 'atlas'
+          ? { id, start: step, generation: ++generation.current }
+          : null,
+      )
     setMenu(null)
     choose(id)
-    if (mode === 'group') {
+    if (mode === 'atlas') enter(-1)
+    else if (mode === 'group') {
       enter(null)
       groupNav.current(step, id)
     } else {
@@ -111,7 +125,7 @@ export function App() {
   const [entities, companies] = useState(seed)
   const [labels, setLabels] = useState(seed.map(() => 'Explain variance'))
   const [selected, choose] = useState(0),
-    [active, enter] = useState(null)
+    [active, enter] = useState(location.hash === '#workspace' ? null : -1)
   const [goals, setGoals] = useState(entities.map((x) => x.goal)),
     [limits, setLimits] = useState(entities.map((x) => x.limit))
   const set = (update, id, value) =>
@@ -160,8 +174,24 @@ export function App() {
           }}
         />
       </div>
+      {overview && (
+        <div hidden={active !== -1}>
+          <Atlas
+            key={overview.generation}
+            label={labels[overview.id]}
+            limit={limits[overview.id]}
+            entity={entities[overview.id]}
+            model={models[overview.id]}
+            goal={goals[overview.id]}
+            start={overview.start}
+            menu={() => setMenu(overview.id)}
+            drill={(m, s, f) => jump(overview.id, m, s, f, m !== 'group')}
+          />
+        </div>
+      )}
       {menu !== null && (
         <ModelMenu
+          models={models}
           companies={entities}
           id={menu}
           goals={goals}
@@ -172,6 +202,14 @@ export function App() {
       {entities.map((x) => (
         <div key={x.id} hidden={active !== x.id}>
           <Process
+            returnToModel={
+              overview && overview.id === x.id
+                ? () => {
+                    enter(-1)
+                    window.scrollTo(0, 0)
+                  }
+                : null
+            }
             navRef={(fn) => {
               processNav.current[x.id] = fn
             }}
@@ -196,6 +234,7 @@ export function App() {
   )
 }
 function Process({
+  returnToModel,
   navRef,
   openMenu,
   strategy,
@@ -328,6 +367,9 @@ function Process({
         </nav>
         <main>
           <div className="crumb">
+            {returnToModel && (
+              <button onClick={returnToModel}>← Back to overview</button>
+            )}
             <button
               onClick={() => {
                 next(0)

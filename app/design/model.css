@@ -262,3 +262,16 @@ body:has(.model-menu[open]) {
     padding-block: 8px;
   }
 }
+
+@media (max-width: 520px) {
+  .model-flow {
+    gap: 9px;
+  }
+  .model-flow button {
+    padding-block: 8px;
+  }
+  .model-actions {
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+}

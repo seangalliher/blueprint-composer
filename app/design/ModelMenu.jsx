@@ -1,4 +1,5 @@
 import React from 'react'
+import { portfolio, resources } from './portfolio'
 import { systemFor } from './coreStatus'
 import { Database } from 'lucide-react'
 import {
@@ -32,9 +33,15 @@ export function ModelButton({ open }) {
   )
 }
 
-export function ModelMenu({ companies, id, goals, jump, close }) {
+export function ModelMenu({ companies, id, goals, models, jump, close }) {
   const [index, select] = React.useState(id)
   const company = companies[index]
+  const { areas, processes, strategies, directory } = portfolio(
+    company,
+    goals[index],
+    models[index],
+  )
+  const section = (name, icon, hint) => go(name, icon, ['atlas', name], hint)
   const go = (name, Icon, destination, hint) => (
     <button aria-label={name} onClick={() => jump(index, ...destination)}>
       <Icon />
@@ -85,56 +92,58 @@ export function ModelMenu({ companies, id, goals, jump, close }) {
         </div>
         <div className="model-flow">
           <div className="intent">
-            {go('Company strategy', Flag, ['group', 1], company.strategy)}
-            {go(
+            {section(
+              'Company strategy',
+              Flag,
+              strategies.length + ' strategies',
+            )}
+            {section(
               'Strategic objectives',
               Target,
-              [0, null, 'objective'],
-              'Pay suppliers on time',
+              areas.length + ' objectives',
             )}
-            {go(
-              'Business OKRs',
-              ChartColumn,
-              [0, null, 'target'],
-              'Review within ' + goals[index] + ' min',
-            )}
+            {section('Business OKRs', ChartColumn, areas.length + ' measures')}
           </div>
           <div className="work">
-            {go(
+            {section(
               'Business capabilities',
               Layers,
-              ['group', 2],
-              'Invoice verification',
+              areas.length + ' capabilities',
             )}
-            {go('Business processes', Network, [1], 'Invoice exception review')}
+            {section(
+              'Business processes',
+              Network,
+              areas.length + ' areas · ' + processes.length + ' processes',
+            )}
           </div>
           <div className="team">
-            {go('People', UserRound, [1, 3, 'people'], company.owner)}
-            {go('AI agents', Bot, [1, 2, 'agent'], 'Invoice agent')}
+            {section(
+              resources[0],
+              UserRound,
+              directory[0].length + ' personas',
+            )}
+            {section(resources[1], Bot, directory[1].length + ' agents')}
           </div>
           <div className="model-tools">
-            {go('Workflows', Workflow, ['group', 4])}
-            {go('Apps', Blocks, [1, 3, 'app'])}
-            {go('Skills', GraduationCap, [1, 1, 'skill'])}
+            {section('Workflows', Workflow)}
+            {section('Apps', Blocks)}
+            {section('Skills', GraduationCap)}
           </div>
           <div className="foundation">
-            {go('Business Core', Database, [5], systemFor(company))}
+            {section('Business Core', Database, systemFor(company))}
           </div>
           <div className="results">
-            {go(
+            {section(
               'Operational results',
               Activity,
-              [4],
-              '10 min per review · sample',
+              areas.length + ' indicators',
             )}
-            {go(
-              'Business outcomes',
-              Flag,
-              [4, null, 'outcome'],
-              'On-time payment',
-            )}
+            {section('Business outcomes', Flag, areas.length + ' outcomes')}
           </div>
-          <button className="feedback" onClick={() => jump(index, 'group', 1)}>
+          <button
+            className="feedback"
+            onClick={() => jump(index, 'atlas', 'Company strategy')}
+          >
             <RefreshCcw />
             Feedback to strategy
           </button>
