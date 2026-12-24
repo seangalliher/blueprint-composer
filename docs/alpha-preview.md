@@ -271,6 +271,23 @@ your local workspace. Other companies receive no notes through pattern reuse.
 Simulations, incomplete samples and scope gaps remain context only. Even a
 confirmed operator report does not certify the target or calculate savings.
 
+Open **Company model → Group coverage** to see which local variants of a
+shared process have evidence. Select a parent to include its subsidiaries
+and joint ventures on the chosen date. Clear the subsidiaries option for one
+company. Select a shared process or narrow the view by capability or component.
+These filters follow current design links. A manual process report cannot
+establish whether an individual app or agent ran.
+
+Switch between **As-is**, **To-be** and **Compare**. Phase counts overlap.
+A process adopted by three companies counts once, even with several plans.
+If only one variant has a report, that process appears in both **Operate**
+and **Unknown**. Open a local process to investigate the gap. The operating
+date selects the ownership snapshot and reported activity. Other design and
+build links come from the current workspace. A workflow case counts only on
+a day with recorded events, with a matching current process, blueprint and
+published service revision. Operator reports remain unverified. This view
+does not query Studio or establish that every site has rolled out a change.
+
 For a company with an adopted process, open **Change plans** and select
 **Operating history**. Use **Record manual work** only when the owner confirms
 the displayed revision and reviewer. Enter the team, dates in UTC, control and

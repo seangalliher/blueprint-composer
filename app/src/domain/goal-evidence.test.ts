@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
+import { groupCoverage, coverageFor, phases } from './group-coverage'
 import { goalEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
@@ -153,4 +154,88 @@ it('requires a dated, reasoned decision and rejects invented readings', () => {
   ]) {
     expect(reviewInput.safeParse({ ...input, ...change }).success).toBe(false)
   }
+})
+
+it('requires exact workflow activity on the chosen day, even for a published process in a joint venture', () => {
+  const directory = {
+    companies: ['parent', 'child', 'one', 'unrelated'].map((id) => ({
+      id,
+      name: id,
+      entity: '',
+      version: 1,
+    })),
+    adoptions: [
+      {
+        companyId: 'one',
+        processId: p.id,
+        blueprintId: b.id,
+        baseId: b.id,
+        sourceId: 'source',
+        sourceVersion: 1,
+        baseVersion: 1,
+        reviewer: 'AP',
+        today: '',
+        changes: '',
+      },
+    ],
+  }
+  const model = {
+    companyId: 'one',
+    companyVersion: 1,
+    version: 1,
+    strategy: 'Improve',
+    objectives: [],
+    capabilities: [
+      {
+        id: 'cap',
+        name: 'Pay suppliers',
+        processes: [
+          { processId: p.id, processVersion: p.version, blueprintId: b.id, blueprintVersion: b.version },
+        ],
+      },
+    ],
+  }
+  const snapshot = (journal: Journal, date = '2026-01-01') =>
+    groupCoverage(
+      directory,
+      [entry],
+      new Map([['one', model]]),
+      [
+        { owner: 'child', child: 'one', basisPoints: 5000 },
+        { owner: 'parent', child: 'child', basisPoints: 10000 },
+        { owner: 'parent', child: 'one', basisPoints: 5000 },
+      ],
+      [],
+      [],
+      journal.history,
+      date,
+    )
+  const data = snapshot(fixture())
+  const row = data.rows[0]
+  expect(phases.Build(row)).toBe(true)
+  expect(phases.Operate(row)).toBe(true)
+  expect(row.cases).toMatchObject([{ environmentId: env, count: 1, current: true }])
+  expect(JSON.stringify(data)).not.toContain('scenario')
+  const scoped = () => coverageFor(data, 'parent', true, 'source', row.caps[0].id, row.components[0].id)
+  expect(scoped().rows).toHaveLength(1)
+  expect(coverageFor(data, 'parent', false, '', '', '').rows).toHaveLength(0)
+  expect(coverageFor(data, 'unrelated', true, '', '', '').rows).toHaveLength(0)
+  expect(phases.Operate(snapshot(fixture(), '2026-02-01').rows[0])).toBe(false)
+  const synthetic = snapshot(fixture(true)).rows[0]
+  expect(phases.Simulate(synthetic)).toBe(true)
+  expect(phases.Operate(synthetic)).toBe(false)
+  for (const patch of [
+    { revision: 'v6' },
+    { deployment: url.replace(env, crypto.randomUUID()) },
+    { company: 'other' },
+    { version: b.version + 1 },
+    { processVersion: p.version + 1 },
+    { process: 'other' },
+  ]) {
+    const journal = fixture()
+    Object.assign(journal.history[0].baseline!.trace, patch)
+    expect(phases.Operate(snapshot(journal).rows[0])).toBe(false)
+  }
+  model.capabilities[0].processes[0].processVersion++
+  expect(coverageFor(snapshot(fixture()), 'parent', true, 'source', row.caps[0].id, '').total).toBe(0)
 })

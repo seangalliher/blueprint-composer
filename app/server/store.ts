@@ -8,6 +8,8 @@ import {change as stepChange,cadence as planCadence,planRows,type Plan} from '..
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
+import { groupCoverage } from '../src/domain/group-coverage.js'
+import { assetLinks } from '../src/domain/object-tree.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
@@ -1486,6 +1488,29 @@ export class BlueprintStore {
       this.appendRevision('process_revisions', saved, 'native-link', original.version, `Verified draft ${workflowId} again after it moved (rev ${input.previousRevision} to ${input.serviceRevision})`)
       return saved
     })
+  }
+
+  groupCoverage(date: string) {
+    const directory = this.directory()
+    const origins = this.blueprintOrigins()
+    const blueprints = new Map(this.listBlueprints().map(b => [b.id, b]))
+    const adoptions = new Map(directory.adoptions.map(a => [a.processId,a]))
+    const strategies = new Map(this.listStrategies().map(s=>[s.processId,s]))
+    const entries = this.listProcesses().map(p => {
+      const s = strategies.get(p.id)
+      const b = blueprints.get(p.blueprintId)
+      const collection = origins[p.blueprintId]?.collection
+      return { p,b,s,collection,name:p.name,valid:!!(s && b && currentStrategy(s,p,b)),companyId:adoptions.get(p.id)?.companyId ?? 'shared',
+        links:collection ? assetLinks(collection) : [] }
+    })
+    const goals = new Map(directory.companies.map(c => [c.id, this.companyModel(c.id)]))
+    const reports = this.database.prepare('SELECT record FROM operating_reports ORDER BY id').all()
+      .map(r=>JSON.parse(String(r.record)) as Report)
+    const plans = this.database.prepare('SELECT record FROM company_changes ORDER BY rowid DESC').all()
+      .map(r=>JSON.parse(String(r.record)) as CompanyChange)
+    const history = this.database.prepare('SELECT record FROM invoice_journal').all()
+      .map(r=>JSON.parse(String(r.record)) as Improvement)
+    return groupCoverage(directory,entries,goals,this.ownership(date)?.edges ?? [],reports,plans,history,date)
   }
 
   companyChanges(company:string):ChangeView {

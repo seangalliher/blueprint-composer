@@ -533,6 +533,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
   app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
   app.post('/api/invoice-design', (req,res)=>res.json(store.reviewInvoiceDesign(req.body)))
+  app.get('/api/group-coverage', (req,res) => {
+    const date = z.iso.date().safeParse(req.query.date)
+    if (!date.success) return res.status(400).json({ message:'Choose a valid operating date.' })
+    res.json(store.groupCoverage(date.data))
+  })
   app.get('/api/company-ownership', (req,res) => {
     const date = req.query.date
     if (date !== undefined && (typeof date !== 'string' || !z.iso.date().safeParse(date).success)) {

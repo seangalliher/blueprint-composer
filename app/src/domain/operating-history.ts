@@ -32,14 +32,18 @@ export function fieldValue(p: Process, id: string, plan?: CompanyChange) {
     plan?.edits.find((e) => e.key === key)?.value ?? p.fields.find((f) => f.key === key)?.value ?? ''
   )
 }
-export function asOf(source: Baseline, plans: CompanyChange[], reports: Report[], date: string) {
-  const ids = new Set(source.processes.map((p) => p.source))
+export function activeReports(reports: Report[], date: string) {
   const active = new Map<string, Report>()
   for (const r of reports) {
-    if (r.company !== source.source || date < r.start || date > r.end) continue
-    ids.add(r.process)
-    active.set(JSON.stringify([r.process, r.target.normalize('NFKC').toLowerCase()]), r)
+    if (date < r.start || date > r.end) continue
+    active.set(JSON.stringify([r.company, r.process, r.target.normalize('NFKC').toLowerCase()]), r)
   }
+  return [...active.values()]
+}
+export function asOf(source: Baseline, plans: CompanyChange[], reports: Report[], date: string) {
+  const ids = new Set(source.processes.map((p) => p.source))
+  const active = activeReports(reports.filter(r => r.company === source.source),date)
+  for (const r of active) ids.add(r.process)
   const operating = new Set(Array.from(active.values(), (r) => r.process))
   const proposed = new Set(
     plans

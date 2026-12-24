@@ -1,4 +1,5 @@
 import { companyLabel } from '../domain/companies'
+import { GroupCoverage } from './GroupCoverage'
 import { ChangePlans } from './ChangePlans'
 import { ObjectTree } from './ObjectTree'
 import { ListTree } from 'lucide-react'
@@ -20,7 +21,8 @@ import type { Directory } from '../domain/companies'
 import type { ManagedProcess } from '../domain/process-catalog'
 import { current, type Strategy } from '../domain/strategy'
 import { participation } from '../ui/swimlanes'
-import { invoiceCollection, type Collection } from '../domain/collections'
+import { assetLinks } from '../domain/object-tree'
+import { invoiceCollection } from '../domain/collections'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
 import { GoalEvidence } from './GoalEvidence'
@@ -29,20 +31,6 @@ import { CompanyGoals } from './CompanyGoals'
 import { CompanyStructure, type DirectoryPlace } from './CompanyStructure'
 import { ModelIndex } from './ModelIndex'
 import './CompanyModel.css'
-
-function assetLinks({ assets: a }: Collection) {
-  return [
-    { type: 'Workflow', asset: a.workflow, step: a.workflow.reviewStep },
-    { type: 'App', asset: a.app, step: a.app.reviewStep },
-    { type: 'Agent', asset: a.agent, step: a.agent.agentStep },
-    { type: 'Skill', asset: a.skill, step: a.skill.ruleStep },
-    {
-      type: 'Business skill',
-      asset: a.businessSkill,
-      step: a.businessSkill.readStep,
-    },
-  ]
-}
 
 type Selection = { term: string; processId: string }
 type Props = {
@@ -204,6 +192,7 @@ export function CompanyModel({
               open={(id) => switchCompany(id, '')}
             />
           )}
+          {!sample && directory.companies.length>0 && <GroupCoverage go={switchCompany}/>}
           {org && <ChangePlans key={org.id} company={org.id}/>}
           {org && (
             <button onClick={() => showCore(org.id)}>

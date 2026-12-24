@@ -74,3 +74,14 @@ for the overlap only. Keep earlier reports visible. Outside a confirmed period
 coverage is unknown. Never carry draft ERP settings into an observation.
 Compare against the saved plan baseline and exceptions even if the current
 design has moved. Keep these reports out of plan copies and exports.
+
+## Portfolio coverage
+
+Group comparisons use dated ownership and manual evidence with the current
+catalog. Identify each shared source once across subsidiaries, retain local
+variants and show distinct phase counts. Navigation by capability or component
+selects related processes only. Never infer operation of a component from its
+parent process. Show missing links and out-of-date evidence explicitly.
+Read the saved local projections without calling live services or exporting
+case details. Distinguish saved designs and simulation evidence from service
+verification of build revisions and from reports of manual operation.

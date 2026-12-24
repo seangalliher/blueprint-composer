@@ -1,7 +1,21 @@
-import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
+import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog.js'
 import type { Blueprint } from './contracts'
 import type { Strategy } from './strategy'
 import type { Collection } from './collections'
+
+export function assetLinks({ assets: a }: Collection) {
+  return [
+    { type: 'Workflow', asset: a.workflow, step: a.workflow.reviewStep },
+    { type: 'App', asset: a.app, step: a.app.reviewStep },
+    { type: 'Agent', asset: a.agent, step: a.agent.agentStep },
+    { type: 'Skill', asset: a.skill, step: a.skill.ruleStep },
+    {
+      type: 'Business skill',
+      asset: a.businessSkill,
+      step: a.businessSkill.readStep,
+    },
+  ]
+}
 
 export type TreeEntry = {
   p: ManagedProcess
