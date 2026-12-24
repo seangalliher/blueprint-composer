@@ -149,6 +149,13 @@ company view or switch to all companies before starting. You can plan
 offline. For a design with no process, assign an owner and save the
 process first. Reopen the planner to include it.
 
+Company copies of a shared process can have identical titles. For new company
+drafts, match the twelve-character reference before the version in **Proposed
+Studio name** to the name in the Studio confirmation. This reference stays with the
+company copy. It adds no company name or legal entity code. Existing drafts
+keep their original names. Use the saved workflow link and environment to
+verify identity before acting.
+
 1. Expand the environment settings to sign in and choose **Use environment**.
    The company is the owner of the process. The environment is the Studio
    destination. Changing the destination clears the active review.

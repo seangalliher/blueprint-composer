@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { companyDraftReference, reviewDraftName } from '../domain/studio-draft'
 import type { Blueprint } from '../domain/contracts'
 import { deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/deployment-review'
 import type { StudioConnectionStatus } from '../ui/studio-mcp-client'
@@ -92,6 +93,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
             {d.companyVersion && <small>Company v{d.companyVersion} · {d.entity ? 'Legal entity '+d.entity : 'No ERP mapping'}</small>}<h4>{p.name}</h4></div>
           <small>Process v{p.version} · {b ? 'Blueprint v'+b.version : 'Missing design'}</small>
         </div>
+        {b && !receipts.length && companyDraftReference(p.id) && <p>Proposed Studio name · {reviewDraftName(p, b.version)}</p>}
         <details>
           <summary>{agents.length} agent {agents.length===1?'step':'steps'} · {controls.length} {controls.length===1?'control':'controls'} to review{collection && ' · '+collection.name+' v'+collection.revision}</summary>
           <p>Studio can propose an advisory workflow. Check what each step will do during validation.</p>

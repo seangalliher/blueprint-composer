@@ -551,6 +551,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect((await validate({...target,company:undefined})).status).toBe(400)
       const valid = await validate(target)
       expect(valid.status).toBe(200)
+      expect(valid.json.displayName).toContain(' '+p.id.slice(-12).toUpperCase()+' v1')
       expect((await api.postJson('/api/companies',{...company,entity:'B'})).status).toBe(200)
       const create = (version:number) => api.postJson('/api/studio/mcp/create',{...data,
         confirmEnvironmentId:SANDBOX_ENV_ID, confirmDisplayName:valid.json.displayName,

@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { getSeedBlueprints } from './seeds'
 import { initialProcessCatalog } from './process-catalog'
-import { buildStudioDraftPlan, studioDraftJobSchema, studioDraftReconcileRequestSchema, studioDraftRequestSchema, studioReviewOutputSchema } from './studio-draft'
+import { reviewDraftName, buildStudioDraftPlan, studioDraftJobSchema, studioDraftReconcileRequestSchema, studioDraftRequestSchema, studioReviewOutputSchema } from './studio-draft'
 import { agentModelCatalog, recommendAgentModel } from './agent-models'
 import { buildAuthoringPack } from './authoring'
 
 describe('blueprint to native review draft', () => {
   const blueprints = getSeedBlueprints()
   const processes = initialProcessCatalog(blueprints)
+
+  it('keeps company copies distinct in Studio without adding business identifiers', () => {
+    const a = { ...processes[0], id:'company-01234567-89ab-4def-8123-abcdef123456' }
+    const b = { ...a, id:'company-01234567-89ab-4def-8123-abcdef654321' }
+    const blueprint = blueprints.find(item => item.id === a.blueprintId)!
+    const first = buildStudioDraftPlan(a, blueprint)
+    const second = buildStudioDraftPlan(b, blueprint)
+    expect(first.name).toBe(reviewDraftName(a, blueprint.version))
+    expect(first.name).toMatch(/ ABCDEF123456 v1$/)
+    expect(second.name).toMatch(/ ABCDEF654321 v1$/)
+    expect(reviewDraftName({ ...a, name:'x'.repeat(51)+'🌍' }, 1)).toBe('PBC '+'x'.repeat(51)+' ABCDEF123456 v1')
+    expect(reviewDraftName({ ...a, id:'company-sample', name:'Shared' }, 2)).toBe('PBC Shared v2')
+  })
 
   it('preserves process, source blueprint version and explicit agent roles for each template', () => {
     for (const process of processes) {

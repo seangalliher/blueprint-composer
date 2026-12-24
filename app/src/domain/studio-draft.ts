@@ -151,6 +151,17 @@ export function compilableDecisionNodeIds(blueprint: Blueprint, ordered: readonl
   return result
 }
 
+export function companyDraftReference(id: string) {
+  return /^company-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-([0-9a-f]{12})$/i.exec(id)?.[1].toUpperCase()
+}
+
+export function reviewDraftName(process: Pick<ManagedProcess, 'name' | 'id'>, version: number) {
+  const ref = companyDraftReference(process.id)
+  if (!ref) return `PBC ${process.name.slice(0, 65)} v${version}`
+  const title = process.name.slice(0, 52).replace(/[\uD800-\uDBFF]$/, '').trimEnd()
+  return `PBC ${title} ${ref} v${version}`
+}
+
 // `pinModels: false` compiles the plan without model pins and without consulting the model catalog. The catalog and its
 // retirement dates change over time, so comparing a stored plan with a fresh compilation must not depend on them.
 export function buildStudioDraftPlan(
@@ -203,7 +214,7 @@ export function buildStudioDraftPlan(
   if (source.length > 60000) throw new Error('The blueprint exceeds the native draft authoring size limit.')
   return {
     kind: 'tool-free-review-draft',
-    name: `PBC ${process.name.slice(0, 65)} v${blueprint.version}`,
+    name: reviewDraftName(process, blueprint.version),
     processId: process.id, processVersion: process.version,
     blueprintId: blueprint.id, blueprintVersion: blueprint.version,
     inputName: 'Case details',

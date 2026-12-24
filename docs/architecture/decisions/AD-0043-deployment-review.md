@@ -41,3 +41,10 @@ signed-in sandbox and check a fresh definition against the retained plan. Keep
 the reported lifecycle, service revision, local blueprint version and definition
 comparison separate. A point-in-time read never changes a link, marks a process
 as operating or confirms the ERP connection. No automatic reads on opening.
+
+Two subsidiaries may adopt the same process at the same version. Give new
+company-local review drafts a stable reference before the version using the last twelve hex digits of
+the random adoption process ID. Show it before validation. Do not append a
+company label or legal entity code. Preserve shared names and old authoring
+snapshots. Continue to bind and verify by full identities and the compiled
+definition. Never infer ownership from a display name or assume it is unique.
