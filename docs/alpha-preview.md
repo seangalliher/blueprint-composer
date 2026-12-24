@@ -27,6 +27,43 @@ task. Check the order and number of processes sharing this design. **Save
 revision with agent** updates the local blueprint. Review any existing links
 and assignments against the new revision before continuing.
 
+### Try either path locally
+
+Use a test workspace. These steps save local designs. Stop at **Connect and
+validate** to finish without sending a definition to Studio.
+
+**From a procedure**
+
+1. Save this text as `Returns.txt` in a plain text editor.
+
+   > The clerk checks evidence. A manager must approve the return.
+
+2. Open **Blueprint library → Start with a procedure → Choose procedure**.
+   Select the file and review the two suggested steps. Assign **Clerk** to
+   the first and **Manager** to the second. Classify the second as **Approval**.
+   Check the order and save the process.
+3. Open Returns in **Portfolio**. Choose **Create workflow** and continue.
+   Under **Review after**, select the clerk's check. Set **Agent task** to
+   **Explain declared exception paths** and save the revision with the agent.
+4. Reopen Returns. Check that the agent sits between the check and the
+   manager's approval. The approval still belongs to the manager. The
+   generated review workflow cannot collect that approval.
+
+**From the catalog**
+
+1. In **Process catalog**, load the November 2026 Microsoft catalog and
+   search for `75.50.020.000`. If you use another release, check its process
+   ID and scenario before following the example.
+2. Keep the initial scenario. Set **Owner role** to *Regional controller*.
+   Add *Check regional invoice reference* as a new line after the existing
+   steps. Choose **Create workflow blueprint**.
+3. Reopen the process from **Portfolio**. Check the new step on the map,
+   the catalog release and ID in the source reference, and the owner in
+   **Create workflow**. The added step describes a requirement. You still
+   need to decide how to verify the reference.
+
+### Review the draft in Studio
+
 After MCP validation, open **What will run in Studio**. The list describes
 the generated review workflow step by step. For example, a generic decision
 may test whether case details contain text or whether a reviewer reported
