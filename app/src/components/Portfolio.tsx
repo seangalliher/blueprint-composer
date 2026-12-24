@@ -26,6 +26,7 @@ import type { Directory } from '../domain/companies'
 import { ProcessGrouping } from './ProcessGrouping'
 import { ProcessGuide } from './ProcessGuide'
 import type { OutcomeSession } from '../ui/outcome-scorecard-helpers'
+import { InvoiceAlternative } from './InvoiceAlternative'
 import {InvoiceLab} from './InvoiceLab'
 import {CompanyModel} from './CompanyModel'
 import {StrategyLink} from './Strategy'
@@ -104,6 +105,11 @@ export function Portfolio() {
     return c?companyLabel(c):directory.adoptions.some(a=>a.sourceId===p.id)?'Shared':'Unassigned'
   }
   function compare(p:ManagedProcess,b:Blueprint){
+    if(!sample && companyOf(p)==='shared' && ['procure-to-pay-invoice-review','procure-to-pay-invoice-review-strict'].includes(p.id))
+      return <InvoiceAlternative key={p.id+'-'+p.version+'-'+b.version} process={p} blueprint={b} records={records} visit={({process,blueprint})=>{
+        setData(old=>({...old,processes:[...old.processes.filter(r=>r.id!==process.id),process],blueprints:[...old.blueprints.filter(r=>r.id!==blueprint.id),blueprint]}))
+        open(process,'Blueprint')
+      }}/>
     return <InvoiceLab company={companyOf(p)} key={p.id+'-'+b.version} p={p} b={b} c={data.origins?.[b.id]?.collection??(sample&&p.id===invoiceId?invoiceCollection():undefined)}
       sample={sample} shared={records.filter(x=>x.blueprintId===b.id).length>1}
       onSaved={saved=>setData(old=>({...old,blueprints:old.blueprints.map(x=>x.id===saved.id?saved:x)}))}/>

@@ -131,6 +131,38 @@ describe('local Express API', () => {
     expect((await send('/api/bpc/start','POST',{ id:'75.50.020.000', owner:'AP', steps:'Check invoices' })).status).toBe(400)
   })
 
+  it('creates an independent executable invoice alternative and refuses stale or extra inputs',async()=>{
+    const {send}=await startTestBackend()
+    const {source}=(await send('/api/guide')).data as {source:string}
+    const compare=(patch:object={})=>send('/api/guide/invoice-alternative','POST',{strict:false,version:1,blueprintVersion:1,targetVersion:0,...patch})
+    expect((await compare()).status).toBe(409)
+    await send('/api/guide/save','POST',{title:'Example',source})
+    expect((await compare({version:2})).status).toBe(409)
+    expect((await compare({threshold:3})).status).toBe(400)
+    const saved=await compare()
+    expect(saved.status).toBe(200)
+    expect((await compare()).status).toBe(409)
+    const {buildMappedStudioPlan}=await import('./studio-mcp/invoice-pilot.js')
+    for(const strict of [true,false]){
+      const result=await compare({strict:!strict,targetVersion:1})
+      expect(result.status).toBe(200)
+      const {process,blueprint}=result.data as ReturnType<typeof import('./studio-mcp/invoice-pilot.js').invoicePilot>
+      expect(process.workflows).toEqual([])
+      expect(process.version).toBe(1)
+      expect(buildMappedStudioPlan(process,blueprint,{includeDecisions:true}).decisions?.[0].rule)
+        .toBe(strict?'invoice-line-strict-v1':'invoice-line-v1')
+    }
+    const original=(saved.data as {process:ManagedProcess}).process
+    const workflows=[{name:'Existing workflow',url:TEST_WORKFLOW_URL,blueprintVersion:1,linkedAt:'2000-01-01T00:00:00.000Z',lifecycle:'draft',verification:'user-linked'}]
+    const linked=await send('/api/process-catalog','POST',{...original,workflows})
+    expect(linked.status).toBe(200)
+    expect((await compare({targetVersion:1})).status).toBe(409)
+    expect((await compare({targetVersion:2})).data).toMatchObject({process:{version:2,workflows:[{url:TEST_WORKFLOW_URL}]}})
+    expect((await compare({strict:true,version:2,targetVersion:1})).data).toMatchObject({process:{workflows:[]}})
+    expect((await send('/api/process-catalog','POST',{...linked.data as ManagedProcess,ownerRole:'Different reviewer'})).status).toBe(200)
+    expect((await compare({targetVersion:3})).status).toBe(409)
+  })
+
   it('keeps custom procedures local and installs the reviewed invoice process idempotently', async () => {
     const { send } = await startTestBackend()
     const { source, enabled } = (await send('/api/guide')).data as { source: string; enabled: boolean }

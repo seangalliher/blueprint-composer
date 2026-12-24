@@ -14,10 +14,12 @@ export function InvoiceRehearsal({
   strict,
   select,
   busy,
+  expanded = false,
 }: {
   strict: boolean
   select: (value: boolean) => void
   busy: boolean
+  expanded?: boolean
 }) {
   const [line, edit] = useState(exampleLine)
   const id = useId()
@@ -50,7 +52,7 @@ export function InvoiceRehearsal({
       </div>
     ))
   return (
-    <details>
+    <details open={expanded || undefined}>
       <summary>Compare price rules for step 4</summary>
       <p>Try a synthetic USD line. Only the selected rule is saved. The numbers stay in this preview.</p>
       <div className="guide-fields">

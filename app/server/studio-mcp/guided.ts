@@ -146,6 +146,12 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     return res.json({ pending: false })
   })
   app.get('/api/guide', (_, response) => response.json({ source: sop(), enabled: Boolean(c), bridge: bridgeStatus().state }))
+  app.post('/api/guide/invoice-alternative', (req,response)=>{
+    const input=z.strictObject({strict:z.boolean(),version:z.int().positive(),blueprintVersion:z.int().positive(),targetVersion:z.int().nonnegative()}).safeParse(req.body)
+    if(!input.success)return response.status(400).json({message:'Review the saved invoice process.'})
+    const {strict,version,blueprintVersion,targetVersion}=input.data
+    response.json(store.invoiceAlternative(sop(),strict,version,blueprintVersion,targetVersion))
+  })
   app.post('/api/guide/save', (req, response) => {
     const { source, title, strictPrice, structure, approvals } = z.object({ approvals: z.array(z.strictObject({step:z.number().int().min(1).max(200),role:str.max(160),action:str.max(240)})).min(1).max(200).optional(), structure: structureSchema.optional(), source: str.max(200000), title: str.max(300), strictPrice: z.boolean().optional() }).parse(req.body)
     if (!matchesStructure({ text: source, structure })) return response.status(400).json({ message: 'Source structure does not match its text. Reimport the original document.' })

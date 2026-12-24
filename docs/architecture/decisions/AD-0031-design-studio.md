@@ -187,3 +187,13 @@ Show missing owners, source changes, decisions and route changes separately
 from coverage. An explanation for omitted work cannot clear a control gap.
 These local annotations never change execution, grant approval, move to a
 different company or ship with a portable blueprint.
+
+## Comparing executable invoice policies from a saved process
+
+Offer the two reviewed supplied-data mappings on shared AP-SOP-014 designs.
+Resolve both sides from stored versions and the pinned source inside one
+transaction. A missing alternative requires explicit local creation. An
+existing design opens unchanged, including its own workflow references.
+Reject edited mappings, stale versions and company copies. Never carry a
+connection, approval, workflow or execution from one process to the other.
+Keep the separate Finance check and illustrative collection lab independent.

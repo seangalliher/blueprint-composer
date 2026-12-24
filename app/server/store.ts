@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
 import {packs as companyPacks,proposal,assess,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
+import { buildMappedStudioPlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import {skillImpact} from '../src/domain/skill-impact.js'
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
@@ -916,6 +917,28 @@ export class BlueprintStore {
           : { ...workflow, verification: 'user-linked', lifecycle: 'unknown' }),
       }
       return this.persistProcess(input, target.version, request.changeReason)
+    })
+  }
+
+  invoiceAlternative(source:string, strict:boolean, version:number, blueprintVersion:number, targetVersion:number) {
+    return this.transaction(()=>{
+      const current=invoicePilot(source,undefined,undefined,strict)
+      const target=invoicePilot(source,undefined,undefined,!strict)
+      const process=this.getProcess(current.process.id)
+      const blueprint=this.getBlueprint(current.blueprint.id)
+      const other=this.getProcess(target.process.id)
+      const design=this.getBlueprint(target.blueprint.id)
+      if(!process||!blueprint||process.version!==version||blueprint.version!==blueprintVersion||
+        (other?.version??0)!==targetVersion||!!other!==!!design||
+        this.directory().adoptions.some(a=>[current.process.id,target.process.id].includes(a.processId)))
+        throw new ApiError('VERSION_CONFLICT')
+      try {
+        buildMappedStudioPlan(process,blueprint,{includeDecisions:true})
+        if(other&&design)buildMappedStudioPlan(other,design,{includeDecisions:true})
+      } catch {throw new ApiError('VERSION_CONFLICT')}
+      if(other&&design)return {process:other,blueprint:design}
+      const saved=this.saveEditedBlueprint(target.blueprint)
+      return {process:this.saveProcess(target.process),blueprint:saved}
     })
   }
 

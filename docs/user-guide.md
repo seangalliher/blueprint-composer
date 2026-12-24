@@ -1421,3 +1421,19 @@ Open **Company model → Group coverage**, choose a date and expand **Filter by 
 - **Compare** places those views together. The phase totals and related evidence describe whole processes. A process can be operating even when there is no evidence about the selected component.
 
 The selected date limits activity and ownership. All saved plans remain available for comparison, including future acquisitions. No change is applied to Studio or Dynamics 365.
+
+## Compare executable invoice price rules
+
+Open the shared AP-SOP-014 process created in the guide. In the blueprint,
+choose **Compare price rules**. Try a $101.50 unit price against a $100 order.
+With matching quantities and no prior posting, the 2% design continues with
+AP. The 1% design sends the price difference to the buyer for investigation.
+Set units received to zero to see why both designs check receipts first.
+Both use a separate $100 line limit. AP retains responsibility for review.
+
+Choose **Save and open** to create the other local blueprint once. Choose
+**Open** to revisit it. The two processes retain separate workflow links.
+Example values stay in the preview. Use **Create workflow** to review the
+selected rule before any Studio deployment. This comparison only supports
+the two reviewed supplied-data designs. It leaves Finance settings, company
+copies and the separate sandbox check unchanged.
