@@ -60,6 +60,24 @@ try {
       path: 'build/company' + width + '.png',
       fullPage: true,
     })
+    const tree = p.getByRole('region', { name: 'Ownership hierarchy' })
+    await tree.getByRole('button', { name: /Harbor Partners/ }).click()
+    await click('List')
+    if (await tree.count()) throw Error('tree still present')
+    await p
+      .getByRole('button', { name: /Harbor Partners/, pressed: true })
+      .waitFor()
+    await click('Hierarchy')
+    await tree
+      .getByRole('button', { name: /Harbor Partners/, pressed: true })
+      .waitFor()
+    await p.getByLabel('Entity type').selectOption('Acquisition')
+    if ((await tree.getByRole('listitem').count()) !== 1)
+      throw Error('entity filter')
+    await p.getByLabel('Entity type').selectOption('All')
+    await p.getByLabel('Search companies').fill('Canada')
+    await tree.getByRole('button', { name: /Northwind Canada/ }).waitFor()
+    await p.getByLabel('Search companies').fill('')
     await p.getByRole('button', { name: /Group strategy/ }).click()
     await p.getByRole('button', { name: /Integrate Alpine Works/ }).click()
     await p.getByText('Transition lead · Transition plan').waitFor()
@@ -109,6 +127,73 @@ try {
     await click('Explore')
     await p.getByRole('button', { name: /Receipt reconciliation/ }).click()
     await click('Return to invoice example')
+    await click('Northwind Group')
+    await p.getByLabel('Search companies').fill('')
+    await tree.getByRole('button', { name: /Northwind Canada/ }).click()
+    await click('Copy company')
+    await p.getByLabel('New company name').fill('Northwind US')
+    if (!(await p.getByText('Create proposed copy').isDisabled()))
+      throw Error('duplicate')
+    await p.getByLabel('New company name').fill('Northwind Mexico')
+    await p.getByLabel('Country or region').fill('Mexico')
+    await click('Create proposed copy')
+    await p
+      .getByLabel('Proposed parent')
+      .selectOption({ label: 'Northwind US' })
+    await tree
+      .getByRole('list', { name: 'Under Northwind US' })
+      .getByText('Northwind Mexico')
+      .waitFor()
+    await click('Compare')
+    const dialog = p.getByRole('dialog')
+    await dialog.getByText('Northwind Canada', { exact: true }).last().waitFor()
+    await dialog.getByText(/3 differences/).waitFor()
+    await check()
+    await click('Close')
+    await tree.getByRole('button', { name: /Northwind US/ }).click()
+    if (
+      await p
+        .getByLabel('Proposed parent')
+        .locator('option')
+        .getByText('Northwind Mexico')
+        .count()
+    )
+      throw Error('cycle')
+    if (width !== 390) {
+      await tree
+        .getByRole('button', { name: /Northwind Europe/ })
+        .dragTo(tree.getByRole('button', { name: /Northwind Canada/ }))
+      await tree
+        .getByRole('list', { name: 'Under Northwind Canada' })
+        .getByText('Northwind Europe')
+        .waitFor()
+      await click('Undo move')
+    }
+    await click('Today')
+    if (await tree.getByText('Northwind Mexico').count())
+      throw Error('proposal in baseline')
+    await click('Proposed')
+    await tree.getByText('Northwind Mexico').waitFor()
+    await click('Undo move')
+    await check()
+    await click('Operating model')
+    await p
+      .getByLabel('Company', { exact: true })
+      .selectOption({ label: 'Northwind Mexico' })
+    await click('Agent-led')
+    await p.getByText(/2 agent tasks/).waitFor()
+    await check()
+    await click('Explore process')
+    await click('Open blueprint')
+    await p
+      .getByRole('main')
+      .getByText('Intake agent', { exact: true })
+      .waitFor()
+    await click('Northwind Group')
+    await p
+      .getByLabel('Company', { exact: true })
+      .selectOption({ label: 'Northwind Canada' })
+    await p.getByText(/1 agent task and 3/).waitFor()
     console.log('passed', width)
   }
 } finally {

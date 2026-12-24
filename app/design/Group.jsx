@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import {
   Layers,
+  List,
+  Waypoints,
   Building2,
   Globe,
   Target,
@@ -14,7 +16,9 @@ import {
   Factory,
 } from 'lucide-react'
 
-import { entities } from './entities'
+import { CompanyTools, Ownership } from './Structure'
+import { useStructure } from './ownershipState'
+import { Bot, UserRound, Workflow } from 'lucide-react'
 const areas = ['Supplier payments', 'Financial close', 'Inventory planning']
 const coverage = [
   ['Shared', 'Shared', 'Local'],
@@ -24,8 +28,14 @@ const coverage = [
   ['Local', 'Separate', 'Partner'],
   ['Local', 'Shared', 'Shared'],
 ]
-const tabs = ['Organization', 'Strategy', 'Capabilities', 'Change plans']
-const icons = [Building2, Target, Network, GitMerge]
+const tabs = [
+  'Organization',
+  'Strategy',
+  'Capabilities',
+  'Change plans',
+  'Operating model',
+]
+const icons = [Building2, Target, Network, GitMerge, Bot]
 const plans = [
   [
     'Acquire Alpine Works',
@@ -42,13 +52,33 @@ const plans = [
     'The JV controller works under a partner-approved policy.',
   ],
 ]
-export function Group({ open, selected, choose, goals, limits }) {
+export function Group({
+  models,
+  assign,
+  entities,
+  copy,
+  labels,
+  open,
+  selected,
+  choose,
+  goals,
+  limits,
+}) {
   const [view, set] = useState(0),
+    [hierarchy, layout] = useState(true),
     [term, search] = useState(''),
     [filter, scope] = useState('All'),
     [future, compare] = useState(false),
     [topic, focus] = useState(0)
-  const options = entities.filter(
+  const structure = useStructure(entities, choose, () => {
+    search('')
+    scope('All')
+  })
+  const shown =
+    view === 0 && structure.today
+      ? entities.filter((x) => x.type === 'Subsidiary')
+      : entities
+  const options = shown.filter(
     (x) =>
       [x.name, x.region, x.owner, x.strategy, x.variant]
         .join(' ')
@@ -63,6 +93,7 @@ export function Group({ open, selected, choose, goals, limits }) {
     'Company strategies',
     'Capability coverage',
     'Acquisitions & joint ventures',
+    'Who does the work?',
   ][view]
   const selectedPlan = i === 4 ? 1 : 0
   const change = (n) => {
@@ -72,11 +103,20 @@ export function Group({ open, selected, choose, goals, limits }) {
     focus(0)
     if (n === 3 && selected !== 4) choose(3)
   }
-  const card = (x) => (
+  const card = (x, draggable = false) => (
     <button
       className="entity"
       key={x.name}
-      onClick={() => choose(x.id)}
+      {...(draggable ? structure.drop(x.id) : {})}
+      onClick={() => {
+        choose(x.id)
+        if (innerWidth <= 800)
+          requestAnimationFrame(() =>
+            document
+              .querySelector('.group .info')
+              ?.scrollIntoView({ block: 'start' }),
+          )
+      }}
       aria-pressed={x.id === i}
     >
       <span className="badge">
@@ -86,6 +126,9 @@ export function Group({ open, selected, choose, goals, limits }) {
         <b>{x.name}</b>
         <small>
           {x.region} · {x.share}
+          {x.type !== 'Subsidiary' && (
+            <span className="proposal">Proposed {x.type.toLowerCase()}</span>
+          )}
         </small>
       </span>
       <ChevronRight />
@@ -96,11 +139,11 @@ export function Group({ open, selected, choose, goals, limits }) {
       <header>
         <div className="logo">
           <Layers />
-          Composer
+          Blueprint Composer
         </div>
         <span className="org">
           <Globe />
-          Group model <small>Sample</small>
+          Company model <small>Sample</small>
         </span>
         <button className="switch" onClick={() => change(3)}>
           <GitMerge />
@@ -110,10 +153,13 @@ export function Group({ open, selected, choose, goals, limits }) {
       <main>
         <div className="heading">
           <h1>{title}</h1>
-          <div className="stats">4 subsidiaries · 2 proposed entities</div>
+          <div className="stats">
+            4 subsidiaries · {entities.length - 4} proposed entities
+          </div>
         </div>
         <div className="tabs">
-          {tabs.map((t, n) => {
+          {[0, 1, 2, 4, 3].map((n) => {
+            const t = tabs[n]
             const I = icons[n]
             return (
               <button
@@ -141,6 +187,26 @@ export function Group({ open, selected, choose, goals, limits }) {
                   <ArrowRight />
                 </button>
                 <div className="tools">
+                  <div
+                    className="arrange"
+                    role="group"
+                    aria-label="Company view"
+                  >
+                    <button
+                      aria-pressed={hierarchy}
+                      onClick={() => layout(true)}
+                    >
+                      <Waypoints />
+                      Hierarchy
+                    </button>
+                    <button
+                      aria-pressed={!hierarchy}
+                      onClick={() => layout(false)}
+                    >
+                      <List />
+                      List
+                    </button>
+                  </div>
                   <label>
                     <Search />
                     <input
@@ -156,40 +222,82 @@ export function Group({ open, selected, choose, goals, limits }) {
                     value={filter}
                     onChange={(e) => scope(e.target.value)}
                   >
-                    {['All', 'Subsidiary', 'Acquisition', 'Joint venture'].map(
-                      (x) => (
-                        <option key={x} value={x}>
-                          {x === 'All' ? 'All entity types' : x}
-                        </option>
-                      ),
-                    )}
+                    {[
+                      'All',
+                      'Subsidiary',
+                      'Acquisition',
+                      'Joint venture',
+                      'Copy',
+                    ].map((x) => (
+                      <option key={x} value={x}>
+                        {x === 'All' ? 'All entity types' : x}
+                      </option>
+                    ))}
                   </select>
                 </div>
-                <div className="entities">
-                  {['Current structure', 'Proposed changes'].map((t, n) => {
-                    const rows = options.filter(
-                      (x) => (x.id === 3 || x.id === 4) === Boolean(n),
-                    )
-                    return rows.length ? (
-                      <div key={t}>
-                        <em>
-                          {t} · {rows.length}
-                        </em>
-                        <div className="directory">{rows.map(card)}</div>
-                      </div>
-                    ) : null
-                  })}
-                  {!visible && (
-                    <button
-                      onClick={() => {
-                        search('')
-                        scope('All')
-                      }}
-                    >
-                      No matches · Clear filters
-                    </button>
-                  )}
+                <div className="structure-switch">
+                  <div className="arrange">
+                    {['Today', 'Proposed'].map((t, n) => (
+                      <button
+                        key={t}
+                        aria-pressed={structure.today === !n}
+                        onClick={() => {
+                          structure.time(!n)
+                          search('')
+                          scope('All')
+                        }}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <span role="status">
+                    {structure.message ||
+                      (structure.today
+                        ? 'Current subsidiaries only'
+                        : 'Drag a company onto its proposed parent.')}
+                  </span>
+                  <button
+                    disabled={!structure.canUndo}
+                    onClick={structure.undo}
+                  >
+                    Undo move
+                  </button>
                 </div>
+                {hierarchy && visible ? (
+                  <Ownership
+                    {...{ structure, options, entities, card }}
+                    onRoot={() => change(1)}
+                  />
+                ) : (
+                  <div className="entities">
+                    {['Current structure', 'Proposed changes'].map((t, n) => {
+                      const rows = options.filter(
+                        (x) => (x.type !== 'Subsidiary') === Boolean(n),
+                      )
+                      return rows.length ? (
+                        <div key={t}>
+                          <em>
+                            {t} · {rows.length}
+                          </em>
+                          <div className="directory">
+                            {rows.map((x) => card(x))}
+                          </div>
+                        </div>
+                      ) : null
+                    })}
+                    {!visible && (
+                      <button
+                        onClick={() => {
+                          search('')
+                          scope('All')
+                        }}
+                      >
+                        No matches · Clear filters
+                      </button>
+                    )}
+                  </div>
+                )}
               </>
             )}
             {view === 1 && (
@@ -253,9 +361,74 @@ export function Group({ open, selected, choose, goals, limits }) {
                     aria-pressed={i === x.id}
                   >
                     {x.name}
-                    <b>{coverage[x.id][topic]}</b>
+                    <b>{coverage[x.origin ?? x.id][topic]}</b>
                   </button>
                 ))}
+              </div>
+            )}
+            {view === 4 && (
+              <div className="entities">
+                <em>Invoice exception review</em>
+                <label className="unitPicker">
+                  Company
+                  <select
+                    aria-label="Company"
+                    value={i}
+                    onChange={(e) => choose(+e.target.value)}
+                  >
+                    {entities.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="tabs">
+                  {['Workflow-led', 'Agent-led'].map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => assign(i, m)}
+                      aria-pressed={models[i] === m}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+                <p>
+                  {models[i] === 'Agent-led'
+                    ? 'An intake agent interprets the invoice and flags missing evidence. A fixed rule still checks the amounts.'
+                    : 'A workflow reads the structured invoice and routes missing information to the reviewer.'}
+                </p>
+                {[
+                  [
+                    models[i] === 'Agent-led' ? Bot : Workflow,
+                    models[i] === 'Agent-led'
+                      ? 'Intake agent'
+                      : 'Finance workflow',
+                    'Receive invoice',
+                  ],
+                  [Workflow, 'Matching rule', 'Check evidence'],
+                  [Bot, 'Invoice agent', labels[i]],
+                  [UserRound, visible.owner, 'Review exception'],
+                  [Workflow, 'Finance workflow', 'Record decision'],
+                ].map(([Icon, role, task], index) => (
+                  <div key={index} className="workstep">
+                    <Icon />
+                    <b>{task}</b>
+                    <span>{role}</span>
+                  </div>
+                ))}
+                <p>
+                  Five steps ·{' '}
+                  {models[i] === 'Agent-led'
+                    ? '2 agent tasks and 2 workflow tasks'
+                    : '1 agent task and 3 workflow tasks'}{' '}
+                  · 1 human decision
+                </p>
+                <small>
+                  Design only. Task counts do not measure staffing or cost
+                  savings.
+                </small>
               </div>
             )}
             {view === 3 && (
@@ -323,15 +496,39 @@ export function Group({ open, selected, choose, goals, limits }) {
           {visible && (
             <section className="info">
               <em>
-                {i === 3 || i === 4 ? 'Proposed · ' : ''}
+                {visible.type !== 'Subsidiary' ? 'Proposed · ' : ''}
                 {visible.type} · {visible.share}
               </em>
               <h2>{visible.name}</h2>
               <p>{visible.region}</p>
+              {view === 0 && (
+                <CompanyTools
+                  key={i}
+                  {...{
+                    visible,
+                    structure,
+                    entities,
+                    copy: (...args) => {
+                      search('')
+                      scope('All')
+                      copy(...args)
+                    },
+                    goals,
+                    limits,
+                    labels,
+                    coverage,
+                    hierarchy,
+                    models,
+                  }}
+                />
+              )}
               {view === 2 && topic !== 0 ? (
                 <>
                   <h3>{areas[topic]}</h3>
-                  <p>{coverage[i][topic]} process · Overview only</p>
+                  <p>
+                    {coverage[visible.origin ?? i][topic]} process · Overview
+                    only
+                  </p>
                   <button onClick={() => focus(0)}>
                     View supplier payments
                   </button>

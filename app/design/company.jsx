@@ -27,7 +27,7 @@ import {
 
 const modes = ['Explore', 'Design', 'Simulate', 'Build', 'Operate']
 const icons = [Compass, PenTool, Play, Blocks, Activity]
-const steps = [
+const standardSteps = [
   [
     'Receive invoice',
     'Read invoice and order details',
@@ -75,8 +75,11 @@ const assets = [
   'Reviewer checklist',
 ]
 import { Group } from './Group'
-import { entities } from './entities'
+import { entities as seed } from './entities'
 export function App() {
+  const [models, setModels] = useState(seed.map(() => 'Workflow-led'))
+  const [entities, companies] = useState(seed)
+  const [labels, setLabels] = useState(seed.map(() => 'Explain variance'))
   const [selected, choose] = useState(0),
     [active, enter] = useState(null)
   const [goals, setGoals] = useState(entities.map((x) => x.goal)),
@@ -87,6 +90,33 @@ export function App() {
     <>
       <div hidden={active !== null}>
         <Group
+          entities={entities}
+          labels={labels}
+          models={models}
+          assign={(id, value) => set(setModels, id, value)}
+          copy={(id, name, region) => {
+            const base = entities[id]
+            const next = entities.length
+            setModels([...models, models[id]])
+            companies([
+              ...entities,
+              {
+                ...base,
+                id: next,
+                name,
+                region,
+                type: 'Copy',
+                share: 'TBD',
+                source: id,
+                origin: base.origin ?? id,
+                note: 'Copied design. Confirm the reviewer, local controls and supplier data before use.',
+              },
+            ])
+            setGoals([...goals, goals[id]])
+            setLimits([...limits, limits[id]])
+            setLabels([...labels, labels[id]])
+            choose(next)
+          }}
           selected={selected}
           choose={choose}
           goals={goals}
@@ -101,7 +131,10 @@ export function App() {
       {entities.map((x) => (
         <div key={x.id} hidden={active !== x.id}>
           <Process
+            model={models[x.id]}
             entity={x}
+            label={labels[x.id]}
+            rename={(v) => set(setLabels, x.id, v)}
             goal={goals[x.id]}
             target={(v) => set(setGoals, x.id, v)}
             limit={limits[x.id]}
@@ -116,16 +149,34 @@ export function App() {
     </>
   )
 }
-function Process({ entity, goal, target, limit, policy, back }) {
+function Process({
+  model,
+  label,
+  rename,
+  entity,
+  goal,
+  target,
+  limit,
+  policy,
+  back,
+}) {
   const [mode, go] = useState(0),
     [step, pick] = useState(2),
     [env, select] = useState(''),
     [order, cart] = useState([true, true, false]),
     [review, plan] = useState(false),
-    [label, rename] = useState('Explain variance'),
     [detail, show] = useState(0),
     [menu, toggle] = useState(false),
     [request, create] = useState('')
+  const steps = [...standardSteps]
+  if (model === 'Agent-led')
+    steps[0] = [
+      'Receive invoice',
+      'Interpret the submitted invoice',
+      'Intake agent',
+      Bot,
+      'Extract the order reference. Flag missing evidence for human review. No write access.',
+    ]
   const [title, action, who, Icon, description] = steps[step]
   const investigate = limit === 1
   const next = (i) => {
@@ -144,7 +195,7 @@ function Process({ entity, goal, target, limit, policy, back }) {
       <header>
         <div className="logo">
           <Layers />
-          Composer
+          Blueprint Composer
         </div>
         <span className="org">
           <Building2 /> {entity.name} <small>Sample</small>
@@ -378,7 +429,7 @@ function Process({ entity, goal, target, limit, policy, back }) {
             <div className="split">
               <section className="paper">
                 <div className="bar">
-                  <b>Process design</b>
+                  <b>Process design · {model}</b>
                   <small>Select any step to edit</small>
                 </div>
                 <div className="lanes">
@@ -525,6 +576,12 @@ function Process({ entity, goal, target, limit, policy, back }) {
                     </form>
                   )}
                   <h2>Invoice exception collection</h2>
+                  {model === 'Agent-led' && (
+                    <p>
+                      Intake agent is a proposed role. The sample collection
+                      covers the review agent only.
+                    </p>
+                  )}
                   <p>
                     Choose what to bring into {env || 'your environment'}. The
                     workflow requires its agent.
