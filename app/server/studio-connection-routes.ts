@@ -9,7 +9,7 @@ import { inspectionMatch } from '../src/domain/studio-kit.js'
 import { prepareProcess } from './studio-mcp/process-create.js'
 import { recoverGrouping } from './studio-mcp/process-recovery.js'
 import { linkedAvailability } from './studio-mcp/standalone-references.js'
-import { compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup, workflowGroupingPlan, visibleGrouping, type AgentReference } from './studio-mcp/grouping.js'
+import { normalizeProcessReadback, compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup, workflowGroupingPlan, visibleGrouping, type AgentReference } from './studio-mcp/grouping.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
 import { createExactScopeApproval, generateEvaluationCasesFromBlueprint } from '../src/domain/service-evaluation.js'
@@ -704,14 +704,14 @@ export function registerStudioConnectionRoutes(
         await verifyWorkflows()
       }
       const saved = input.agentId
-        ? await observer.readProcessDefinition(input.environment, input.agentId, account, signal, input.includeAssetStates)
+        ? normalizeProcessReadback(await observer.readProcessDefinition(input.environment, input.agentId, account, signal, input.includeAssetStates), initial.links)
         : undefined
       let performance
       if (input.inspectPerformance && input.agentId && saved) {
         const before = projectWorkflowGroup(initial.process, initial.blueprint, input, initial.retained.map(r => r.plan), agents)
         if (inspectionMatch(compareSavedProcess(before.draft, saved))) {
           const report = await observer.inspectProcess(input.environment, input.agentId, account, signal)
-          const after = await observer.readProcessDefinition(input.environment, input.agentId, account, signal)
+          const after = normalizeProcessReadback(await observer.readProcessDefinition(input.environment, input.agentId, account, signal), initial.links)
           if (after.revision !== saved.revision || !inspectionMatch(compareSavedProcess(before.draft, after))) groupingRefused()
           const { complete, checkedAt, coverage, withinTarget } = report
           performance = { complete, checkedAt, coverage, withinTarget }

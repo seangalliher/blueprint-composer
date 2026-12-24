@@ -5,7 +5,7 @@ import type { BlueprintStore } from '../store.js'
 import type { StudioConnection } from './connection.js'
 import type { StudioMcpObserver } from './observe.js'
 import { unwrapMcpEnvelope } from './contract.js'
-import { agentSelection, groupRequest, groupingRefused, workflowGroupingPlan } from './grouping.js'
+import { normalizeProcessReadback, agentSelection, groupRequest, groupingRefused, workflowGroupingPlan } from './grouping.js'
 import { recoverGrouping, reviewForCreation } from './process-recovery.js'
 
 type Plan = ReturnType<typeof workflowGroupingPlan>
@@ -114,7 +114,7 @@ export function prepareProcess(
         await verifyReferences()
         signal.throwIfAborted()
         const current = refresh()
-        const readback = { ...saved, agentId }
+        const readback = normalizeProcessReadback({ ...saved, agentId }, current.preview.links)
         const pending = recoverGrouping(store, current.scope, account, readback)
         if (!pending || !('challenge' in pending) || !pending.challenge) groupingRefused()
         recoverGrouping(store, current.scope, account, readback, pending.challenge)

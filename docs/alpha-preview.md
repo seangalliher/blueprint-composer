@@ -40,7 +40,7 @@ modeling do not need a tenant or Microsoft sign-in.
 | Business skills | Local attestation, four file formats, standalone recipe and skills-only plugin packaging | No tenant installation, publication or authenticated sign-off. |
 | Copilot document interpretation | With workspace consent, a local agent host sends staged text to GitHub Copilot and proposes steps with source quotes. | Uses your Copilot entitlement. Check for extra or missing steps. Choose local extraction to keep the text on your device. |
 | Studio workflow | Validate a design, create a review draft and separately confirm publication of a verified revision. | Publishing turns the workflow on. Check omitted actions and connections in Studio before use. |
-| Studio process | Compare workflows and optional standalone agent references. Review and request one unpublished sandbox process draft. | Draft creation changes Studio. Live verification of grouping is [still open](https://github.com/seangalliher/blueprint-composer/issues/10). References do not create agents or install apps. |
+| Studio process | Compare workflows and optional standalone agent references. Review and request one unpublished sandbox process draft. | Draft creation changes Studio. A [sandbox check with one workflow passed](https://github.com/seangalliher/blueprint-composer/issues/10). References do not create agents or install apps. |
 | Guided invoice check | Create a manual sandbox workflow. With separate confirmation, activate it, check for a previous test note once and attempt to disable it. | Reads Finance and may use credits. Current checks contain no Teams or Finance write action. Confirm deactivation in Studio if interrupted. |
 | Operations | Local observations tied to invoice revisions and before/after comparisons | User-supplied results and synthetic examples are not independently verified telemetry. |
 
@@ -98,8 +98,7 @@ review it and model offline without a Copilot account or host.
 
 The experimental **Preview a Studio process** panel can request one
 unpublished process draft in a sandbox after review. This uses workflows
-already verified for the current blueprint. It has only been tested with a
-simulated bridge. See the [draft and recovery guide](user-guide.md) before
+already verified for the current blueprint. One invoice workflow with an inline review agent passed sandbox readback and local recovery. Standalone agent grouping has simulated coverage. See the [draft and recovery guide](user-guide.md) before
 trying this with any connected environment.
 
 In a source build with the Studio support check, open the saved process

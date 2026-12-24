@@ -106,7 +106,7 @@ steps, and it refuses to truncate silently.
   the same Sandbox: the contract matched the baseline recorded with 1.0.2 that day, all 16
   templates validated, all 16 published workflows read back as aligned, capacity and
   inventory were read, and a draft made from a sample document was created and read back.
-  The bridge's remembered sign-in is off unless you opt in with `PBC_STUDIO_PERSIST_SIGN_IN=1`
+  The bridge's remembered sign-in is off unless you opt in through [Composer Studio sign-in](../app/windows/README.md#desktop-alpha) on Windows or set `PBC_STUDIO_PERSIST_SIGN_IN=1` in a source build
   ([AD-0014](architecture/decisions/AD-0014-copilot-studio-mcp-transport.md)).
 * On 2026-12-20 the path from a sample document to a draft was run through the app (not a
   script) against the same Sandbox: the offline parser made a 12-step blueprint with no agent

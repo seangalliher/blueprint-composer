@@ -633,8 +633,9 @@ only if this is the process to keep. Composer reads Studio again before
 recording the match locally. A mismatch leaves the original attempt
 unresolved. No retry is sent. The check only records a matching process. It cannot establish who created it.
 
-**Create a sandbox draft** is experimental and has only been exercised with
-a simulated service. Leave the saved process ID empty and check workflow
+**Create a sandbox draft** is experimental. One sandbox check covered a seven-step
+process with one verified workflow and an inline agent. Standalone agent
+references have simulated coverage. Leave the saved process ID empty and check workflow
 coverage. Verify that no equivalent process already exists in Studio.
 Choose **Review draft creation** to recheck the workflow revisions and
 the creation contract. Review the sandbox, company, process, goal, steps,
@@ -647,7 +648,11 @@ run, share or publish them.
 
 Copy the process ID when available. Composer reads the saved definition
 back and checks the linked workflow definitions and revisions again.
-Recovery repeats these checks before recording a match.
+Recovery repeats these checks before recording a match. Studio can return
+an empty Work IQ source list, empty asset lists on manual steps and a
+workflow display name matching the verified link. Composer treats these
+as equivalent to the original preview. Additional sources, renamed workflows
+and unknown fields still require review.
 If a workflow changed or Studio cannot read it, the draft stays pending
 for review. These checks describe what Composer observed at that time.
 Check publication state separately in Studio. Never repeat an uncertain

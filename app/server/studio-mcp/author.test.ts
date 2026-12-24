@@ -1146,7 +1146,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     } finally { await close() }
   })
 
-  it.each(['verified','lost','changed','partial','agent','agentChanged','workflowChanged','workflowDrift','workflowUnreadable'])('reserves a single confirmed process draft before dispatch (%s)', async mode => {
+  it.each(['verified','defaults','wrongName','unexpectedSource','lost','changed','partial','agent','agentChanged','workflowChanged','workflowDrift','workflowUnreadable'])('reserves a single confirmed process draft before dispatch (%s)', async mode => {
     const {process, blueprint, plan} = samplePlan()
     const agentId = '33333333-3333-a333-3333-333333333333'
     const savedProcess = {payload:{} as Record<string, unknown>}
@@ -1168,6 +1168,18 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         if (mode==='workflowUnreadable') harness.failDefinitionReads()
         savedProcess.payload = { ...parameters, environmentId:SANDBOX_ENV_ID, agentId, revision:'p1',
           ...(mode==='changed'?{displayName:'Changed'}:{}) }
+        if (['defaults','wrongName','unexpectedSource'].includes(mode)) {
+          // JSON transport separates top-level and per-step workflow references.
+          const definition = JSON.parse(JSON.stringify(parameters.definition)) as {
+            workIqSources?: unknown[]
+            assets: Record<string, unknown>[]
+            steps: { mode: string; assets?: unknown[] }[]
+          }
+          definition.workIqSources = mode === 'unexpectedSource' ? [{ id: 'unexpected' }] : []
+          for (const step of definition.steps) if (step.mode === 'manual') step.assets = []
+          definition.assets[0]!.displayName = mode === 'wrongName' ? 'Different workflow' : plan.name
+          savedProcess.payload.definition = definition
+        }
         return mode==='lost' ? {} : mode==='partial' ? {status:'failed', data:{agentId},error:{message:'private'}} : {agentId}
       },
     })
@@ -1234,12 +1246,17 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(sent).toHaveLength(0)
       const review=await prepare()
       const result=await postJson(create,review)
-      expect(result.json).toEqual({verified:mode==='verified'||mode==='agent',...(mode==='lost'?{}:{agentId})})
+      expect(result.json).toEqual({verified:mode==='verified'||mode==='agent'||mode==='defaults',...(mode==='lost'?{}:{agentId})})
       expect(sent).toEqual([{displayName:input.displayName,publish:false,definition:expect.objectContaining({
         assets:[{kind:'Workflow',id:CREATED_FLOW_ID},...(mixed?[{kind:'Agent',schemaName:'PRIVATE_BOT'}]:[])],
       })}])
       expect((await postJson(create,review)).status).toBeGreaterThanOrEqual(400)
       expect((await postJson(preview,{...input,prepareDraft:true})).status).toBeGreaterThanOrEqual(400)
+      if (mode === 'defaults') {
+        const read = await postJson(preview, {...input,agentId})
+        expect(read.json.comparison).toMatchObject({ references:true, structure:true, changedSteps:[], extraSteps:0 })
+        expect(read.json.recovery).toMatchObject({state:'verified', currentMatch:true})
+      }
       if (mode.startsWith('workflow')) {
         harness.persisted.get(CREATED_FLOW_ID)!.revision='rev-1'
         harness.tamper(false)
@@ -1247,7 +1264,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
         expect((await postJson(preview,{...input,prepareDraft:true})).status).toBeGreaterThanOrEqual(400)
       }
       const match=await postJson(preview,{...input,agentId})
-      expect(match.json.recovery.state).toBe(mode==='verified'||mode==='agent'?'verified':'pending')
+      expect(match.json.recovery.state).toBe(mode==='verified'||mode==='agent'||mode==='defaults'?'verified':'pending')
       expect(JSON.stringify(match.json)).not.toContain('PRIVATE_')
       if (mixed) {
         const calls = harness.calls.filter(c=>c.action==='outline')

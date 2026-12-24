@@ -41,6 +41,34 @@ const savedDefinition = z.object({
   }),
 })
 
+// Studio expands omitted empty collections and labels workflow references on read.
+// Only remove the observed defaults. Keep all other fields for exact comparison,
+// including non-empty knowledge sources and unrecognized asset properties.
+export function normalizeProcessReadback<T extends { definition: unknown }>(
+  saved: T,
+  links: readonly { id: string; name: string }[],
+): T {
+  const record = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+  if (!record(saved.definition)) return saved
+  const definition = { ...saved.definition }
+  if (Array.isArray(definition.workIqSources) && definition.workIqSources.length === 0) delete definition.workIqSources
+  if (Array.isArray(definition.steps)) definition.steps = definition.steps.map((step: unknown) => {
+    if (!record(step) || step.mode !== 'manual' || !Array.isArray(step.assets) || step.assets.length) return step
+    const copy = { ...step }
+    delete copy.assets
+    return copy
+  })
+  if (Array.isArray(definition.assets)) definition.assets = definition.assets.map((asset: unknown) => {
+    if (!record(asset) || asset.kind !== 'Workflow' || typeof asset.displayName !== 'string' ||
+      !links.some(link => link.id === asset.id && link.name === asset.displayName)) return asset
+    const copy = { ...asset }
+    delete copy.displayName
+    return copy
+  })
+  return { ...saved, definition }
+}
+
 // Diagnostics only. Never use a subset comparison to authorize or recover a write.
 // Walk local fields only. Neither new property names nor service values leave the server.
 function containsPreview(expected: unknown, actual: unknown): boolean {
