@@ -77,7 +77,9 @@ const assets = [
 import { Group } from './Group'
 import { entities as seed } from './entities'
 export function App() {
-  const [models, setModels] = useState(seed.map(() => 'Workflow-led'))
+  const [models, setModels] = useState(
+    seed.map(() => ({ inline: true, lookup: true })),
+  )
   const [entities, companies] = useState(seed)
   const [labels, setLabels] = useState(seed.map(() => 'Explain variance'))
   const [selected, choose] = useState(0),
@@ -164,19 +166,27 @@ function Process({
     [step, pick] = useState(2),
     [env, select] = useState(''),
     [order, cart] = useState([true, true, false]),
-    [review, plan] = useState(false),
+    [reviewed, plan] = useState(false),
     [detail, show] = useState(0),
     [menu, toggle] = useState(false),
     [request, create] = useState('')
+  const revision = JSON.stringify([model, limit, env, order, label])
+  const review = reviewed === revision
   const steps = [...standardSteps]
-  if (model === 'Agent-led')
+  if (model.inline)
     steps[0] = [
       'Receive invoice',
       'Interpret the submitted invoice',
-      'Intake agent',
+      'Inline agent',
       Bot,
       'Extract the order reference. Flag missing evidence for human review. No write access.',
     ]
+  steps[2] = [...steps[2]]
+  steps[2][2] = 'Reusable review agent'
+  steps[2][4] =
+    (model.lookup
+      ? 'Call the receipt lookup workflow and use the returned evidence. '
+      : 'Use the evidence supplied by the invoice workflow. ') + steps[2][4]
   const [title, action, who, Icon, description] = steps[step]
   const investigate = limit === 1
   const next = (i) => {
@@ -391,7 +401,10 @@ function Process({
                   <>
                     <h3>Who does the work?</h3>
                     <p>
-                      <Bot /> Invoice agent · gathers evidence
+                      <Bot /> Review agent ·{' '}
+                      {model.lookup
+                        ? 'calls the receipt lookup workflow'
+                        : 'uses supplied evidence'}
                     </p>
                     <p>
                       <UserRound /> {entity.owner} · decides
@@ -429,7 +442,7 @@ function Process({
             <div className="split">
               <section className="paper">
                 <div className="bar">
-                  <b>Process design · {model}</b>
+                  <b>Invoice review workflow</b>
                   <small>Select any step to edit</small>
                 </div>
                 <div className="lanes">
@@ -576,16 +589,19 @@ function Process({
                     </form>
                   )}
                   <h2>Invoice exception collection</h2>
-                  {model === 'Agent-led' && (
-                    <p>
-                      Intake agent is a proposed role. The sample collection
-                      covers the review agent only.
-                    </p>
-                  )}
                   <p>
                     Choose what to bring into {env || 'your environment'}. The
-                    workflow requires its agent.
+                    workflow calls the reusable review agent.
+                    {model.inline
+                      ? ' The inline intake agent travels with the workflow.'
+                      : ''}
                   </p>
+                  {model.lookup && (
+                    <p>
+                      The review agent requires the read-only receipt lookup
+                      workflow. Selecting the agent includes this dependency.
+                    </p>
+                  )}
                   {assets.map((a, i) => (
                     <label className="row" key={a}>
                       <input
@@ -598,7 +614,15 @@ function Process({
                       />
                       {a}
                       <small>
-                        {['Rule · ' + limit + '%', 'Tool-free', 'Manual'][i]}
+                        {
+                          [
+                            'Rule · ' + limit + '%',
+                            model.lookup
+                              ? 'Receipt lookup'
+                              : 'Supplied evidence',
+                            'Manual',
+                          ][i]
+                        }
                       </small>
                     </label>
                   ))}
@@ -614,7 +638,8 @@ function Process({
                   </button>
                 )}
                 <p>
-                  {order.filter(Boolean).length} selected ·{' '}
+                  {order.filter(Boolean).length} selected
+                  {order[1] && model.lookup ? ' + 1 required workflow' : ''} ·{' '}
                   {order[0] && !order[1]
                     ? 'Missing review agent'
                     : order.some(Boolean)
@@ -632,7 +657,7 @@ function Process({
                     !order.some(Boolean) ||
                     (order[0] && !order[1])
                   }
-                  onClick={() => plan(true)}
+                  onClick={() => plan(revision)}
                 >
                   Review plan
                 </button>
@@ -646,6 +671,12 @@ function Process({
                             {a} · {i === 2 ? 'Manual' : 'Draft'}
                           </p>
                         ),
+                    )}
+                    {order[1] && model.lookup && (
+                      <p>Receipt lookup workflow · Draft</p>
+                    )}
+                    {order[0] && model.inline && (
+                      <p>Inline intake agent · Included in invoice workflow</p>
                     )}
                     <p>No environment or workflow was changed.</p>
                   </>

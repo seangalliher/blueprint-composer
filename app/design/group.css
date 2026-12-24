@@ -549,3 +549,50 @@
     gap: 10px;
   }
 }
+.handoff-options {
+  display: grid;
+  gap: 9px;
+  padding: 13px 16px;
+  background: #f0f6f6;
+  border-radius: 12px;
+}
+.handoff-options label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+.handoff-options input {
+  width: 17px;
+  min-width: 17px;
+  margin: 0;
+  accent-color: #087a68;
+}
+.handoffs {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+}
+.handoffs li {
+  margin-left: calc(var(--depth) * clamp(13px, 3vw, 38px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-left: 2px solid #77b4aa;
+  padding: 8px 13px;
+}
+.handoffs li svg {
+  color: #087a68;
+  flex: none;
+}
+.handoffs li div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.handoffs li span {
+  color: #485f6f;
+}

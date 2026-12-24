@@ -4,6 +4,12 @@ Run `node design/preview.mjs` from app after installing the development dependen
 
 Explore the sample company's supplier goal. Set a target in minutes, inspect an invoice step, compare the same invoice under two price thresholds, choose a sample sandbox and review dependencies. Return from the illustrative results to the strategy. All edits last until reload. No account, storage, cloud connection or executable deployment is involved.
 
+In **Operating model**, select a company and vary the handoffs independently.
+The invoice workflow can use an inline intake agent and call a reusable review
+agent. The review agent can invoke a read-only receipt workflow. Inspect the
+result in Design, then review included dependencies in Build. These are
+illustrative relationships only. The reviewer retains the decision.
+
 ## First-use review
 
 Ask someone who has never used Composer to try the following without coaching.

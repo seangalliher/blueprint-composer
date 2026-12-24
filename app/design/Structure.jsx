@@ -77,7 +77,15 @@ export function CompanyTools({
     ['Reviewer', (x) => x.owner],
     ['Review target', (x) => goals[x.id] + ' min'],
     ['Price tolerance', (x) => limits[x.id] + '%'],
-    ['Operating model', (x) => models[x.id]],
+    [
+      'Invoice intake',
+      (x) => (models[x.id].inline ? 'Inline agent' : 'Structured data'),
+    ],
+    [
+      'Review agent',
+      (x) =>
+        models[x.id].lookup ? 'Calls receipt lookup' : 'Uses supplied evidence',
+    ],
     ['Agent task', (x) => labels[x.id]],
     ['Invoice policy', (x) => x.variant],
     ['Financial close', (x) => coverage[x.origin ?? x.id][1]],

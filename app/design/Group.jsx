@@ -383,51 +383,91 @@ export function Group({
                     ))}
                   </select>
                 </label>
-                <div className="tabs">
-                  {['Workflow-led', 'Agent-led'].map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => assign(i, m)}
-                      aria-pressed={models[i] === m}
-                    >
-                      {m}
-                    </button>
+                <h3>How the work fits together</h3>
+                <p>
+                  The invoice workflow coordinates the review. Choose what it
+                  delegates and follow the handoffs below.
+                </p>
+                <div className="handoff-options">
+                  {[
+                    [
+                      'inline',
+                      'Read unstructured invoices with an inline agent',
+                    ],
+                    [
+                      'lookup',
+                      'Let the review agent call a receipt lookup workflow',
+                    ],
+                  ].map(([key, title]) => (
+                    <label key={key}>
+                      <input
+                        type="checkbox"
+                        checked={models[i][key]}
+                        onChange={(e) =>
+                          assign(i, { ...models[i], [key]: e.target.checked })
+                        }
+                      />
+                      {title}
+                    </label>
                   ))}
                 </div>
-                <p>
-                  {models[i] === 'Agent-led'
-                    ? 'An intake agent interprets the invoice and flags missing evidence. A fixed rule still checks the amounts.'
-                    : 'A workflow reads the structured invoice and routes missing information to the reviewer.'}
-                </p>
-                {[
-                  [
-                    models[i] === 'Agent-led' ? Bot : Workflow,
-                    models[i] === 'Agent-led'
-                      ? 'Intake agent'
-                      : 'Finance workflow',
-                    'Receive invoice',
-                  ],
-                  [Workflow, 'Matching rule', 'Check evidence'],
-                  [Bot, 'Invoice agent', labels[i]],
-                  [UserRound, visible.owner, 'Review exception'],
-                  [Workflow, 'Finance workflow', 'Record decision'],
-                ].map(([Icon, role, task], index) => (
-                  <div key={index} className="workstep">
-                    <Icon />
-                    <b>{task}</b>
-                    <span>{role}</span>
-                  </div>
-                ))}
-                <p>
-                  Five steps ·{' '}
-                  {models[i] === 'Agent-led'
-                    ? '2 agent tasks and 2 workflow tasks'
-                    : '1 agent task and 3 workflow tasks'}{' '}
-                  · 1 human decision
-                </p>
+                <ol className="handoffs">
+                  {[
+                    [
+                      Workflow,
+                      'Invoice workflow',
+                      models[i].inline
+                        ? 'Receive the invoice'
+                        : 'Read the structured invoice',
+                      0,
+                    ],
+                    ...(models[i].inline
+                      ? [
+                          [
+                            Bot,
+                            'Inline agent',
+                            'Extract the order reference for this workflow',
+                            1,
+                          ],
+                        ]
+                      : []),
+                    [
+                      ShieldCheck,
+                      'Matching rule',
+                      'Check quantities and price tolerance',
+                      0,
+                    ],
+                    [Bot, 'Reusable review agent', labels[i], 1],
+                    ...(models[i].lookup
+                      ? [
+                          [
+                            Workflow,
+                            'Receipt lookup workflow',
+                            'Return receipt details to the agent · Read only',
+                            2,
+                          ],
+                        ]
+                      : []),
+                    [
+                      UserRound,
+                      visible.owner,
+                      'Decide how to handle the exception',
+                      0,
+                    ],
+                    [Workflow, 'Invoice workflow', 'Record the decision', 0],
+                  ].map(([Icon, role, task, depth], index) => (
+                    <li key={index} style={{ '--depth': depth }}>
+                      <Icon />
+                      <div>
+                        <b>{role}</b>
+                        <span>{task}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
                 <small>
-                  Design only. Task counts do not measure staffing or cost
-                  savings.
+                  Only the reviewer can approve the proposed resolution. This
+                  design never posts or pays an invoice.
                 </small>
               </div>
             )}
