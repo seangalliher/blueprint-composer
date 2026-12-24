@@ -11,6 +11,8 @@ import { BlueprintStore } from '../store.js'
 import { reviewForCreation } from './process-recovery.js'
 import { projectWorkflowGroup, workflowGroupingPlan } from './grouping.js'
 import { buildStudioDraftPlan } from '../../src/domain/studio-draft.js'
+import { manualDesign, designProcess } from '../microsoft-catalog.js'
+import { reconcileProcedure } from '../../src/domain/procedure-review.js'
 import { createApp } from '../app.js'
 import { extractAgentNodeConnections, parseValidationFindings, StudioMcpWorkflowAuthor } from './author.js'
 import { StudioConnection } from './connection.js'
@@ -1414,6 +1416,71 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       harness.persisted.get(CREATED_FLOW_ID)!.revision = 'rev-2'
       expect((await postJson(path,input)).json.code).toBe('STUDIO_CALL_REFUSED')
     } finally { await close() }
+  })
+
+  it.each(['SOP', 'catalog'])('preserves %s provenance and actual advisory scope across publication and reopen (#125)', async source => {
+    const dir = makeTempDir()
+    const approval = 'A manager must approve the return.'
+    const task = 'The clerk checks evidence.'
+    const choice = source === 'SOP'
+      ? manualDesign({ name: 'Returns', area: 'Retail', owner: 'Clerk', mode: 'procedure',
+          text: reconcileProcedure('Returns', task + ' ' + approval, [
+            { action: task, quote: task, role: 'Clerk', kind: 'Task' },
+            { action: approval, quote: approval, role: 'Manager', kind: 'Approval' },
+          ]) })
+      : designProcess({
+          id: '75.50.020.000', area: 'Source to pay', group: 'Manage accounts payable',
+          name: 'Process supplier invoices', products: 'Finance',
+          scenarios: ['Record supplier invoices in Dynamics 365 Finance'], activities: [['Confirm product receipt']],
+        }, { owner: 'Regional controller', scenario: 0, steps: 'Check receipt\nCheck regional invoice reference' })
+    const db = new BlueprintStore(dir, [])
+    const { process } = choice
+    let blueprint = choice.blueprint
+    try {
+      db.saveStartingDesign(choice)
+      if (source === 'SOP') blueprint = db.saveEditedBlueprint(addReviewAgent(blueprint, {
+        afterNodeId: 'step-1', purpose: 'explain-exceptions',
+      }).blueprint)
+    } finally { await db.close() }
+
+    const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const { postJson, close } = await startPublishRoutes(harness, dir)
+    try {
+      const request = { processId: process.id, processVersion: process.version, blueprintVersion: blueprint.version }
+      const validation = await postJson('/api/studio/mcp/validate', request)
+      expect(validation.json).toMatchObject({ valid: true, plan: { agentCount: 1, blueprintId: blueprint.id } })
+      const rows = validation.json.plan.coverage
+      expect(rows).toContainEqual(expect.objectContaining({id:'document-approval', status:'Missing'}))
+      if (source === 'SOP') expect(rows).toContainEqual(expect.objectContaining({
+        id:'step-2', status:'Missing', behavior: expect.stringContaining('approval to Manager'),
+      }))
+      const created = await postJson('/api/studio/mcp/create', {
+        ...request, confirmEnvironmentId: SANDBOX_ENV_ID, confirmDisplayName: validation.json.displayName,
+      })
+      expect(created.status).toBe(201)
+      const scope = { ...request, processVersion:created.json.process.version, workflowId:CREATED_FLOW_ID,
+        confirmEnvironmentId:SANDBOX_ENV_ID, confirmWorkflowName:validation.json.displayName, confirmRevision:'rev-1' }
+      const retained = await postJson('/api/studio/mcp/draft-coverage', scope)
+      expect(retained.json).toEqual(rows)
+      const published = await postJson('/api/studio/mcp/publish', {...scope, confirmScope:'review-only'})
+      expect(published.json.result).toMatchObject({status:'published',state:'Activated'})
+      const creates = harness.calls.filter(c=>c.action==='create')
+      expect(creates).toHaveLength(1)
+      expect(JSON.stringify(creates[0].parameters)).toContain(source==='SOP'?approval:'Check regional invoice reference')
+      expect(harness.calls.filter(c=>c.action==='publish')).toHaveLength(1)
+      expect(harness.calls.some(c=>c.action==='test')).toBe(false)
+    } finally { await close() }
+
+    const reopened = new BlueprintStore(dir, [])
+    try {
+      const record = reopened.getProcess(process.id)!
+      expect(record.workflows).toHaveLength(1)
+      expect(record.workflows[0]).toMatchObject({ lifecycle:'published', verification:'service-verified',
+        serviceRevision:'rev-1', blueprintVersion:blueprint.version, url:expect.stringContaining(CREATED_FLOW_ID) })
+      expect(reopened.getBlueprint(record.blueprintId)?.sources).toEqual(blueprint.sources)
+      if (source==='catalog') expect(record.bpc).toMatchObject({bpcSequenceId:'75.50.020.000',bpcRelease:'2026-11'})
+    } finally { await reopened.close() }
   })
 
   it('publishes a service-verified draft only after the person confirms it, records it as published, and refuses what was not confirmed (#106)', async () => {
