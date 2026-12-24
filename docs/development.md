@@ -776,3 +776,23 @@ The JSON gaps contain file names and positions only. A historical aggregate
 cannot be converted into a position list. Keep the original 16-document
 evaluation and its separate six-file retry distinct. Do not run hosted
 generation again to reconstruct a missing trace without authorization.
+
+### Installed business walkthroughs
+
+After clean Windows setup, CI runs three Edge checks against the installed
+runtime and UI before uploading the preview. Each creates a disposable local
+workspace. Strategy covers company targets and responsibilities. Journal
+checks invoice follow-up, evidence review and reusable design export. Deployment
+simulates Studio responses, including a changed definition, a target switch
+and an interrupted creation. These checks require no tenant credentials.
+
+On Windows with Edge and the matching build installed, run from `app` after
+`npm ci` in a fresh PowerShell session.
+
+```powershell
+$env:PBC_A11Y = '1'
+foreach ($scenario in 'strategy', 'journal', 'deployment') {
+  node "windows/$scenario-smoke.mjs" --installed
+  if ($LASTEXITCODE) { throw "Installed $scenario walkthrough failed" }
+}
+```

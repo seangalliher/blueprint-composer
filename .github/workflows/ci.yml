@@ -73,6 +73,15 @@ jobs:
           ./windows/build-record.tests.ps1
           ./windows/build.ps1
           ./windows/smoke.ps1
+      - name: Check installed strategy, invoice reviews and deployment planning in Edge
+        shell: pwsh
+        env:
+          PBC_A11Y: '1'
+        run: |
+          foreach ($scenario in 'strategy', 'journal', 'deployment') {
+            node "windows/$scenario-smoke.mjs" --installed
+            if ($LASTEXITCODE) { throw "Installed $scenario walkthrough failed" }
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: composer-windows-preview
