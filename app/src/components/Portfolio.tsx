@@ -33,6 +33,7 @@ import {exampleStrategy,type Strategy} from '../domain/strategy'
 import type {Focus,Trail} from './MapLayers'
 import {participation} from '../ui/swimlanes'
 import './Portfolio.css'
+import {ReviewAgentSetup} from './ReviewAgentSetup'
 import './PortfolioMap.css'
 import './PortfolioStart.css'
 
@@ -528,14 +529,15 @@ export function Portfolio() {
         <h2>{['','Review the work','Confirm responsibilities','Connect and validate'][draft]}</h2>
         {!sample && <p><Building2/> {label(process)} · {process.name}</p>}
         {draft===1 && <><p>{process.outcome.description}</p><strong>{cadence} · Suggested responsibilities</strong>{executionPlan(blueprint,process.ownerRole,cadence).map(r=><span key={r.node.id}>{r.node.label} · {r.method}</span>)}<small>Studio uses advisory agents. These suggestions do not bind skills, connectors or approvals.</small></>}
-        {draft===2 && <><p>{agents(process).length} advisory agent steps. Decisions remain with the process owner.</p>{blueprint.nodes.filter(n=>['approval','agent','decision'].includes(n.kind)).map(n=><span key={n.id}><strong>{n.lane}</strong> · {n.label}</span>)}
+        {draft===2 && !sample && !agents(process).length && <><ReviewAgentSetup key={sessionKey} blueprint={blueprint} scope={visualProps(process,blueprint).scope} save={visualProps(process,blueprint).save} busy={busy} lock={lock}/><a href={workbench({ ...scope,view:'blueprint' })}>Open blueprint editor</a></>}
+        {draft===2 && (sample||agents(process).length>0) && <><p>{qty(agents(process).length,'advisory agent step')}. Decisions remain with the process owner.</p>{blueprint.nodes.filter(n=>['approval','agent','decision'].includes(n.kind)).map(n=><span key={n.id}><strong>{n.lane}</strong> · {n.label}</span>)}
           {blueprint.sources.filter(s=>s.id==='catalog-design').map(s=><section key={s.id} className="pf-welcome"><strong>Studio setup</strong><p style={{whiteSpace:'pre-line'}}>{s.text}</p><small>The generated Studio draft runs the advisory review only. Bind and test the other steps separately.</small></section>)}
           <InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/>
           {!sample && <a href={workbench({ ...scope,view:'blueprint' })}>Adjust the blueprint before connecting</a>}</>}
         {draft===3 && (sample ? <><p>Save a rehearsal draft in Northwind. No real connection or deployment will be made.</p><button className="pf-primary" onClick={addSampleDraft}>Save sample draft</button></>
           : <Suspense fallback="Loading Studio…"><Studio mode={data.mode} process={process} blueprint={blueprint} onBusyChange={lock} onProcessUpdated={updated}/></Suspense>)}
         <div className="pf-between">{draft>1 && <button disabled={busy} onClick={()=>setDraft(draft-1)}>Back</button>}
-          {draft<3 && <button className="pf-primary" onClick={()=>setDraft(draft+1)}>Continue <ArrowRight/></button>}</div>
+          {draft<3 && (draft!==2||sample||agents(process).length>0) && <button disabled={busy} className="pf-primary" onClick={()=>setDraft(draft+1)}>Continue <ArrowRight/></button>}</div>
       </div></Modal>}
     {score && process && blueprint && !sample && <Suspense fallback="Opening scorecard…"><Scorecard process={process} blueprint={blueprint} session={sessions[sessionKey]} onChange={s=>remember(current=>({...current,[sessionKey]:s}))} onClose={()=>setScore(false)}/></Suspense>}
   </div>

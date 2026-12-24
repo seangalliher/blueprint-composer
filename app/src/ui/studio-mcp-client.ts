@@ -1,3 +1,4 @@
+import { coverageSchema } from '../domain/studio-coverage'
 import { z } from 'zod'
 import { validateBlueprint } from '../domain/blueprint'
 import type { Blueprint } from '../domain/contracts'
@@ -89,6 +90,7 @@ export const studioMcpValidationSchema = z.object({
     blueprintVersion: z.number().int().positive(),
     agentCount: z.number().int().positive(),
     decisionCount: z.number().int().nonnegative().optional(),
+    coverage: coverageSchema.optional(),
     includedDecisions: z.array(z.object({
       sourceNodeId: z.string().min(1),
       label: z.string().min(1),

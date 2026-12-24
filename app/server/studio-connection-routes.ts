@@ -10,6 +10,7 @@ import { prepareProcess } from './studio-mcp/process-create.js'
 import { recoverGrouping } from './studio-mcp/process-recovery.js'
 import { linkedAvailability } from './studio-mcp/standalone-references.js'
 import { normalizeProcessReadback, compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup, workflowGroupingPlan, visibleGrouping, type AgentReference } from './studio-mcp/grouping.js'
+import { studioCoverage } from '../src/domain/studio-coverage.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
 import { createExactScopeApproval, generateEvaluationCasesFromBlueprint } from '../src/domain/service-evaluation.js'
@@ -455,6 +456,7 @@ export function registerStudioConnectionRoutes(
         blueprintId: plan.blueprintId,
         blueprintVersion: plan.blueprintVersion,
         agentCount: plan.agents.length,
+        coverage: studioCoverage(blueprint, plan),
         decisionCount: plan.decisions?.length ?? 0,
         includedDecisions: (plan.decisions ?? []).map(decision => ({
           sourceNodeId: decision.sourceNodeId,

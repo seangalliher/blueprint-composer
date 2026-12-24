@@ -534,6 +534,14 @@ by default, because a hosted Windows runner can stall for several seconds while 
 creates or opens a SQLite file and a test cannot interrupt that. A test that needs
 more sets its own limit, and one that hangs still fails.
 
+To exercise the two Alpha entry points on Windows, set
+`PBC_CATALOG_WORKBOOK` to the full path of the November 2026 Microsoft
+catalog workbook. After building, run `node windows/source-workflow-smoke.mjs`
+from `app` with port 48979 free. Add `--installed` to test the installed
+runtime. This copies the workbook to a disposable workspace, customizes a
+catalog process and imports a synthetic SOP file. It checks both designs on
+reopen and stops at Connect and validate. No Studio run is covered here.
+
 The isolated browser checks in `src/ui/*.browser.test.ts` are opt-in and need
 Microsoft Edge. Set `PBC_CATALOG_UI_TEST=1`, `PBC_DECISION_LAB_UI_TEST=1` or
 `PBC_REVIEW_QUEUE_UI_TEST=1`, then run the matching file from the `app` directory,

@@ -358,3 +358,9 @@
 .environment-comparison summary{cursor:pointer;font-weight:600}
 .environment-comparison section{border-top:1px solid var(--pbc-border);padding-block:10px}
 .environment-comparison p{margin:5px 0;color:var(--pbc-text-muted)}
+
+.studio-coverage summary { cursor: pointer; font-weight: 600; }
+.studio-coverage p { margin: 6px 0; }
+.studio-coverage ol { padding-left: 22px; }
+.studio-coverage li { margin-block: 10px; overflow-wrap: anywhere; }
+.studio-coverage li div { margin-top: 3px; line-height: 1.45; }

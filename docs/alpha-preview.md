@@ -21,6 +21,19 @@ Review the resulting map, choose **Create workflow** and inspect the
 target environment and implementation coverage. See the
 [Studio guide](user-guide.md#process-catalog-and-copilot-studio-drafts).
 
+If your SOP has no review agent, **Create workflow → Confirm responsibilities**
+offers **Add a review agent**. Choose the preceding step and the agent's
+task. Check the order and number of processes sharing this design. **Save
+revision with agent** updates the local blueprint. Review any existing links
+and assignments against the new revision before continuing.
+
+After MCP validation, open **What will run in Studio**. The list describes
+the generated review workflow step by step. For example, a generic decision
+may test whether case details contain text or whether a reviewer reported
+missing facts. Its label can still describe a price threshold. Such a check
+does not enforce that threshold or direct the remaining agents. Review every
+missing control before using a draft. Treat an incomplete process as a rehearsal.
+
 ## Separate invoice rehearsal
 
 Use this example to understand the controls while evaluating the preview.

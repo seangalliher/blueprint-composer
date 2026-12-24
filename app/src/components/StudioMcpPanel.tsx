@@ -4,6 +4,7 @@ import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
 import type { StudioDraftJob } from '../domain/studio-draft'
 import { reviewAgentGuidance } from '../domain/review-agents'
+import { WorkflowCoverage } from './WorkflowCoverage'
 import { Badge } from '../ui/Controls'
 import { latestOnly } from '../ui/latest-only'
 import {
@@ -368,21 +369,12 @@ function StudioMcpAuthoringSection({
         <div className="studio-mcp-validation" role="status">
           <div className="studio-mcp-validation-head">
             <strong>{validation.displayName}</strong>
-            <Badge tone={validation.valid ? 'success' : 'danger'}>{validation.valid ? 'Validation passed' : 'Validation blocked'}</Badge>
+            <Badge tone={validation.valid ? 'success' : 'danger'}>{validation.valid ? 'Studio accepted the definition' : 'Validation blocked'}</Badge>
           </div>
           <p className="studio-mcp-meta">
             Environment: {validation.environmentName} / {validation.plan.agentCount} inline agent(s){validation.plan.decisionCount ? ` / ${validation.plan.decisionCount} decision condition(s)` : ''} / {validation.plan.unconfiguredNodeCount} unconfigured control(s) / Fingerprint <code className="mono">{validation.ownedFieldsHash.slice(0, 12)}</code>
           </p>
-          {validation.plan.includedDecisions && validation.plan.includedDecisions.length > 0 && (
-            <p className="studio-mcp-meta">
-              Compiled conditions: {validation.plan.includedDecisions.map(d => `${d.label} (${d.trueBranchLabel} / ${d.falseBranchLabel})`).join('; ')}
-            </p>
-          )}
-          {validation.plan.omittedControls && validation.plan.omittedControls.length > 0 && (
-            <p className="studio-mcp-meta">
-              Still omitted ({validation.plan.omittedControls.length}): {validation.plan.omittedControls.map(c => c.label).join(', ')}
-            </p>
-          )}
+          <WorkflowCoverage blueprint={blueprint} plan={validation.plan} />
           <p className="studio-mcp-meta">
             Copilot Credit capacity:{' '}
             {capacity?.status === 'known'
