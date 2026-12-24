@@ -300,6 +300,9 @@ describe('local Express API', () => {
       expect(history).toHaveLength(2)
       expect(history[0].trials).toBeUndefined()
       expect(history[1].trials).toHaveLength(1)
+      const impact=await send('/api/business-skills/'+p.id+'/impact')
+      expect(impact.data).toMatchObject([{selected:true,count:1,clients:[pair.trial.client],stale:false}])
+      expect(JSON.stringify(impact.data)).not.toContain('Report A')
     })
 
     it('requires current owner review and preserves the invoice source on promotion and restoration', async () => {

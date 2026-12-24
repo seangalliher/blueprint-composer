@@ -142,6 +142,16 @@ mismatched steps block that confirmation. Verify the draft again if the
 revision changed in Studio. Publishing here enables only a manual advisory
 workflow. The confirmation does not authorize a run or a business transaction.
 
+## Review related processes
+
+Open **Agents → Business skill → Skill impact** after changing a reviewed skill
+or recording a different retrieved fingerprint. Expand the reminder to see
+which cases to repeat and the earliest date to test after. A matching report
+on a later day clears only that process and test scope. Check the actual
+outcome separately. Processes in another company stay separate. The panel
+compares current local copies by portable name and ERP Markdown content.
+It cannot detect changes in an external client until someone reports them.
+
 ## Compare invoice skill trials
 
 In a process using the invoice collection, open **Agents → Business skill**.

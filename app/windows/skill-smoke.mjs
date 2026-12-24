@@ -215,6 +215,8 @@ try {
   expect(markdown).not.toContain('Demo AP reviewer')
   await expect(panel).toContainText('Compare invoice skill trials · 0 pairs')
   await expect(panel).toContainText('1 trial pair')
+  await panel.getByText('Skill impact · Retest 1 process',{exact:true}).click()
+  await expect(panel.getByText(/1 pending case/)).toBeVisible()
   await panel.getByText('Version history',{exact:true}).click()
   await panel.getByText(/Past invoice trials/).click()
   await expect(panel.getByText(/Private report A · Reported match/)).toBeVisible()

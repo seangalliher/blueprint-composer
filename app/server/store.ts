@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
 import {packs as companyPacks,proposal,assess,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
+import {skillImpact} from '../src/domain/skill-impact.js'
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
@@ -1702,6 +1703,24 @@ export class BlueprintStore {
 
   skills(process:string) {
     return this.database.prepare('SELECT record FROM business_skill_history WHERE process=? ORDER BY revision DESC').all(process).map(row=>JSON.parse(String(row.record)) as SkillRecord)
+  }
+  skillImpact(id:string) {
+    const companies=new Map(this.directory().adoptions.map(a=>[a.processId,a.companyId]))
+    const selected=this.skills(id)[0]
+    if(!selected)return []
+    const copies=this.listProcesses().flatMap(p=>{
+      if(companies.get(p.id)!==companies.get(id))return []
+      const [record,...past]=this.skills(p.id)
+      if(!record||![record,...past].some(r=>r.form.name===selected.form.name))return []
+      const {body}=renderSkill(record.form,record.version)
+      const stale=p.version!==record.processVersion||p.blueprintId!==record.blueprint||
+        this.getBlueprint(p.blueprintId)?.version!==record.blueprintVersion
+      return [{id:p.id,process:p.name,company:companies.get(p.id)??null,name:record.form.name,
+        digest:createHash('sha256').update(body).digest('hex'),stale,
+        current:record.trials??[],previous:past.filter(r=>r.form.name===selected.form.name&&r.trials?.length).map(r=>({
+          name:r.form.name,digest:createHash('sha256').update(renderSkill(r.form,r.version).body).digest('hex'),trials:r.trials??[]}))}]
+    })
+    return skillImpact(copies,id)
   }
   changeSkill(value:unknown) {
     const input=skillAction.parse(value)

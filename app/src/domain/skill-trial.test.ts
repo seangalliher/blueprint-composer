@@ -50,3 +50,55 @@ it('isolates clients, roles, scenarios and synthetic companies', () => {
   ])
     expect(trial.safeParse({ ...pair, ...patch }).success).toBe(false)
 })
+
+import { skillImpact } from './skill-impact'
+it('limits drift to the same company and exact skill, keeping each follow-up independent', () => {
+  const copy = {
+    id: 'a',
+    process: 'Intake',
+    company: 'A',
+    name,
+    digest,
+    previous: [],
+    stale: false,
+    current: [{ ...pair, digest: '2'.repeat(64) }],
+  }
+  const other = { ...copy, id: 'b', process: 'Review', current: [pair] }
+  const all = [
+    copy,
+    other,
+    { ...other, id: 'c', company: 'B' },
+    { ...other, id: 'd', name: 'different' },
+    { ...other, id: 'e', digest: '3'.repeat(64) },
+  ]
+  expect(skillImpact(all, 'b')).toMatchObject([
+    { process: 'Review', count: 1, variants: 1 },
+    { process: 'Intake', count: 1 },
+  ])
+  expect(skillImpact(all, 'c')).toMatchObject([{ process: 'Review', count: 0, variants: 0 }])
+  const later = { ...pair, date: '2025-10-02' }
+  for (const t of [
+    { ...later, company: 'Other' },
+    { ...later, role: 'Buyer' },
+    { ...later, client: clients[1] },
+    { ...later, scenario: scenarioNames[1] },
+  ]) {
+    expect(skillImpact([copy, { ...other, current: [t] }], 'b')[0].count).toBe(1)
+  }
+  expect(skillImpact([copy, { ...other, current: [later] }], 'b').map((r) => r.count)).toEqual([0, 1])
+  expect(
+    skillImpact(
+      [{ ...copy, current: [], previous: [{ name, digest, trials: [pair, pair] }] }, other],
+      'a',
+    ).map((r) => r.count),
+  ).toEqual([1, 0])
+  const revised = {
+    ...copy,
+    name: 'renamed',
+    current: [],
+    previous: [{ name, digest, trials: copy.current }],
+  }
+  expect(skillImpact([revised, other], 'b')[0].count).toBe(1)
+  expect(skillImpact([{ ...revised, company: 'B' }, other], 'b')[0].count).toBe(0)
+  expect(skillImpact([copy], 'missing')).toEqual([])
+})

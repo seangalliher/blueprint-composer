@@ -1,5 +1,6 @@
 import { collectionCredits, collectionSkill } from '../domain/collection-skill'
 import type { Origin } from '../domain/lineage'
+import { SkillImpactPanel } from './SkillImpactPanel'
 import { SkillTrials } from './SkillTrials'
 import { KitDownloads } from './KitDownloads'
 import { useState, useEffect } from 'react'
@@ -130,6 +131,7 @@ export function SkillEditor({ p, b, origin }: { p: ManagedProcess; b: Blueprint;
             (same && current.reviewer ? ' · Reviewed' : ' · Review needed')
           : 'Draft from a document'}
       </summary>
+      {current && <SkillImpactPanel id={p.id} key={current.hash + (current.trials?.length ?? 0)} />}
       <div className="pf-form">
         {proposal && origin?.collection && (
           <details>

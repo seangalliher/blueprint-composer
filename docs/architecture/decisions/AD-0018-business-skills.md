@@ -134,3 +134,16 @@ name and exact ERP Markdown digest. Unknowns and mismatches remain visible.
 Do not assign a causal benefit or verify client support from local reports.
 Exclude reports from every skill and kit export. Never infer permission or run
 a client from the comparison. New revisions start with no trials.
+
+## Local retest impact
+
+Derive advisory reminders from local process history at read time. Within one
+company, compare the portable name and SHA-256 of the ERP Markdown body.
+A matching name with different content warrants review. Matching content
+does not establish a shared remote deployment. Propagate reported content
+drift only across exact local copies. Each process needs its own follow-up
+for each affected client, trial company, role and scenario. Only a strictly
+later comparable report on the current revision satisfies that reminder.
+Keep old reports in history and expose only process names, counts and client
+labels for related processes. Include the synthetic case scope and date for
+the selected process so the operator can repeat the test. Never transfer approval or test results.
