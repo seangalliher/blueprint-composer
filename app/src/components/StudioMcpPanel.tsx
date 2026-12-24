@@ -1147,9 +1147,10 @@ export function StudioMcpPanel({
       </TargetSettings>
       {deployment && <DeploymentReview {...deployment} status={status} selected={selectedEnvId}
         ready={readiness.ready && canMutate && !!listedTarget && !listedTarget.isDefault && listedTarget.canAuthor !== false && !error} disabled={anythingBusy || inventoryBusy}
-        author={({process:p,blueprint:b},lost) => status?.signInKey && status.environment && <StudioMcpAuthoringSection
+        author={({process:p,blueprint:b,companyId,companyVersion},lost) => status?.signInKey && status.environment && <StudioMcpAuthoringSection
           onUnconfirmed={lost}
-          target={{signInKey:status.signInKey, environmentId:status.environment.id, blueprintId:b.id}}
+          target={{signInKey:status.signInKey, environmentId:status.environment.id, blueprintId:b.id,
+            company:companyId === 'shared' ? null : {id:companyId, version:companyVersion!}}}
           key={JSON.stringify([p.id,p.version,b.id,b.version])} status={status} process={p} blueprint={b}
           dirty={false} canMutate={canMutate} retainedJobs={[]} connectionBusy={anythingBusy || inventoryBusy}
           onBusyChange={value => { setReviewBusy(value); onBusyChange?.(value) }}

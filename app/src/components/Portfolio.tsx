@@ -531,8 +531,12 @@ export function Portfolio() {
       onClose={() => { if(!busy) planDeployment(false) }}>
       <Suspense fallback="Loading deployment review…">
         <Studio mode={data.mode} onBusyChange={lock} onProcessUpdated={updated} deployment={{
-          designs:processes.map(p => ({process:p,blueprint:blueprints.find(b=>b.id===p.blueprintId),
-            company:label(p),companyId:companyOf(p),origin:data.origins?.[p.blueprintId]})),
+          designs:processes.map(p => {
+            const companyId=companyOf(p)
+            const profile=directory.companies.find(c=>c.id===companyId)
+            return {process:p,blueprint:blueprints.find(b=>b.id===p.blueprintId),
+              company:label(p),companyId,companyVersion:profile?.version,entity:profile?.entity,origin:data.origins?.[p.blueprintId]}
+          }),
           unused:view.company && view.company!=='shared' ? [] : templates.filter(b=>!records.some(p=>p.blueprintId===b.id)),
           assign:key=>{planDeployment(false);setCreate(key)},
           visit:({process:p})=>{planDeployment(false);open(p,'Workflows')},

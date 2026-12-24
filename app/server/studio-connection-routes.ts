@@ -4,7 +4,7 @@ import type { Express, RequestHandler } from 'express'
 import { z } from 'zod'
 import { targetScopeSchema } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
-import { studioWorkflowIdentity } from '../src/domain/process-catalog.js'
+import { studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
 import { inspectionMatch } from '../src/domain/studio-kit.js'
 import { prepareProcess } from './studio-mcp/process-create.js'
 import { recoverGrouping } from './studio-mcp/process-recovery.js'
@@ -41,10 +41,29 @@ const environmentIdQuerySchema = z.string().trim().min(1).max(160)
 const jobIdSchema = z.string().trim().min(1).max(160).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/)
 const workflowGuidSchema = z.string().trim().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
 const deploymentTarget = z.strictObject({
+  company: z.strictObject({ id: z.uuid(), version: z.number().int().positive() }).nullable(),
   environmentId: workflowGuidSchema,
   signInKey: z.string().regex(/^[a-f0-9]{32}$/),
   blueprintId: z.string().min(1).max(160),
 })
+// A portfolio selection is a local review boundary. Never send company
+// metadata as workflow content or use it to determine ERP access.
+function checkDeploymentSelection(store: BlueprintStore, process: ManagedProcess, target?: z.infer<typeof deploymentTarget>) {
+  if (!target) return
+  const directory = store.directory()
+  const adoption = directory.adoptions.find(a => a.processId === process.id)
+  const profile = adoption && directory.companies.find(c => c.id === adoption.companyId)
+  const wrongCompany = adoption
+    ? !profile || adoption.blueprintId !== process.blueprintId ||
+      profile.id !== target.company?.id || profile.version !== target.company.version
+    : target.company !== null
+  const linked = process.workflows.some(w =>
+    studioWorkflowIdentity(w.url)?.environmentId === target.environmentId.toLowerCase())
+  if (wrongCompany || target.blueprintId !== process.blueprintId || linked) {
+    throw new DetailedApiError('VERSION_CONFLICT', 'Refresh the portfolio and review the company, blueprint and existing workflow links before continuing.')
+  }
+}
+
 const mcpValidationSchema = studioDraftRequestSchema.extend({ deployment: deploymentTarget.optional() })
 const mcpCreateSchema = studioDraftRequestSchema.extend({
   deployment: deploymentTarget.extend({ ownedFieldsHash: z.string().regex(/^[a-f0-9]{64}$/) }).optional(),
@@ -508,6 +527,7 @@ export function registerStudioConnectionRoutes(
     if (process.version !== parsed.data.processVersion || blueprint.version !== parsed.data.blueprintVersion) {
       throw new ApiError('VERSION_CONFLICT')
     }
+    checkDeploymentSelection(store, process, parsed.data.deployment)
     const envModels = await withDisconnectSignal(response, signal => resolveFreshEnvironmentModels(signal))
     let plan
     try { plan = buildMappedStudioPlan(process, blueprint, { includeDecisions: true, environmentModels: envModels }) }
@@ -556,6 +576,7 @@ export function registerStudioConnectionRoutes(
     if (process.version !== parsed.data.processVersion || blueprint.version !== parsed.data.blueprintVersion) {
       throw new ApiError('VERSION_CONFLICT')
     }
+    checkDeploymentSelection(store, process, parsed.data.deployment)
     // Reject exhausted link capacity before making any remote Copilot Studio write.
     if (process.workflows.length >= MAX_PROCESS_WORKFLOW_LINKS) {
       throw new ProcessCatalogError('invalid')
@@ -616,6 +637,7 @@ export function registerStudioConnectionRoutes(
           if (latestProcess.version !== parsed.data.processVersion || latestBlueprint.version !== parsed.data.blueprintVersion) {
             throw new ApiError('VERSION_CONFLICT')
           }
+          checkDeploymentSelection(store, latestProcess, parsed.data.deployment)
           if (latestProcess.workflows.length >= MAX_PROCESS_WORKFLOW_LINKS) {
             throw new ProcessCatalogError('invalid')
           }

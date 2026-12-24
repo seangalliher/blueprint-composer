@@ -1,3 +1,4 @@
+import { readSelection, saveSelection } from './deployment-selection'
 import { expect, it } from 'vitest'
 import { sampleOrganization } from './portfolio'
 import { deploymentScope, inspectDesign, revisionKey, type Design } from './deployment-review'
@@ -6,7 +7,7 @@ import type { StudioConnectionStatus } from './studio-mcp-client'
 const sample = sampleOrganization()
 const invoice = sample.processes.find(p=>p.blueprintId==='invoice-exception-triage')!
 const blueprint = sample.blueprints.find(b=>b.id===invoice.blueprintId)!
-const design:Design = {process:invoice, blueprint, companyId:'west', company:'West'}
+const design:Design = {process:invoice, blueprint, companyId:'west',companyVersion:1, company:'West'}
 const pin = revisionKey(design)
 const env = {id:'00000000-0000-4000-8000-000000000000',name:'West',type:'Sandbox'}
 const status:StudioConnectionStatus = {
@@ -40,10 +41,29 @@ it('invalidates changes of scope even with identical display names',()=>{
 })
 
 it('requires re-selection for source or company drift and blocks unsupported designs',()=>{
-  for (const change of [{companyId:'elsewhere'}, {process:{...invoice,version:invoice.version+1}},
+  for (const change of [{companyId:'elsewhere'}, {companyVersion:2}, {process:{...invoice,version:invoice.version+1}},
     {blueprint:{...blueprint,version:blueprint.version+1}}])
     expect(inspectDesign({...design,...change},pin).blocked).toContain('selection changed')
   expect(inspectDesign({...design,blueprint:undefined},pin).blocked).toContain('missing')
   const empty={...design,blueprint:{...blueprint,nodes:[]}}
   expect(inspectDesign(empty,revisionKey(empty)).blocked).toContain('no agent')
+})
+
+it('restores only local references and requires a new review for changed or missing selections',async()=>{
+  const saved=await saveSelection([{id:invoice.id,name:invoice.name,pin}],[design])
+  const parsed=JSON.parse(saved)
+  expect(Object.keys(parsed.items[0])).toEqual(['identity','revision'])
+  for(const field of [invoice.name,invoice.id,env.id,design.company,blueprint.id]) expect(saved).not.toContain(field)
+  expect((await readSelection(saved,[design])).choices[0].pin).toBe(pin)
+  expect(await readSelection(saved,[{...design,companyId:'different'}])).toEqual({choices:[],missing:1,changed:0})
+  for (const updated of [{...design,companyVersion:2},{...design,entity:'different'},
+    {...design,blueprint:{...blueprint,name:'Different workspace'}}]){
+    const restored=await readSelection(saved,[updated])
+    expect(restored.changed).toBe(1)
+    expect(inspectDesign(updated,restored.choices[0].pin).blocked).toMatch(/selection changed/)
+  }
+  for(const bad of [{...parsed,confirmed:true},{...parsed,items:[...parsed.items,...parsed.items]},
+    {...parsed,items:[{...parsed.items[0],environment:env.id}]}])
+    await expect(readSelection(JSON.stringify(bad),[design])).rejects.toThrow()
+  await expect(saveSelection([{id:invoice.id,name:invoice.name,pin:'stale'}],[design])).rejects.toThrow()
 })

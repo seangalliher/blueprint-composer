@@ -25,7 +25,11 @@ Review the selected set against one specific account and non-production environm
 
 ## Consequences
 
-The selection is transient. Stored workflow links survive reopening. Show links as recorded evidence with their revision and target and require service verification for current state. Missing or stale links cannot establish what happened after an interrupted call. Keep proposed company configuration, standalone agents, apps and skills explicit until their own adapters support verified actions.
+Closing the dialog clears the active selection. An explicit local file can restore the list for review. Store only opaque fingerprints of company and process identity and the selected revision. Keep the file private. Matching is a convenience and provides no proof of authorship or authority. Resolve names, links and controls from the current portfolio. Flag missing items and require re-selection on drift. Never persist credentials, confirmations, targets, definitions or execution requests in this file.
+
+Pin the company profile version through validation and creation, including the final pre-write check. Reject a duplicate link in the selected environment. These checks supplement the normal authoring policy.
+
+Stored workflow links survive reopening. Show links as recorded evidence with their revision and target and require service verification for current state. Missing or stale links cannot establish what happened after an interrupted call. Keep proposed company configuration, standalone agents, apps and skills explicit until their own adapters support verified actions.
 
 ## Validation
 

@@ -421,7 +421,7 @@ export async function disconnectStudio(fetcher: typeof fetch = fetch): Promise<S
   return parseResponse(response, studioConnectionStatusSchema)
 }
 
-export type DeploymentTarget = { signInKey: string; environmentId: string; blueprintId: string }
+export type DeploymentTarget = { company: { id:string; version:number } | null; signInKey: string; environmentId: string; blueprintId: string }
 export async function validateStudioMcpDraft(
   request: { processId: string; processVersion: number; blueprintVersion: number; deployment?: DeploymentTarget },
   fetcher: typeof fetch = fetch,

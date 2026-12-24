@@ -530,6 +530,45 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     }
   })
 
+  it('blocks stale company reviews and duplicate deployment links before Studio creation', async () => {
+    const dir = makeTempDir()
+    const { blueprint, process } = samplePlan()
+    const db = new BlueprintStore(dir, [blueprint])
+    const company = db.saveCompany({name:'North', entity:'A', version:1})
+    const p = db.adoptProcess({companyId:company.id,companyVersion:1,processId:process.id,
+      processVersion:process.version,blueprintVersion:blueprint.version,owner:'Finance',reviewer:'Controller',
+      metric:'Minutes',direction:'reduce',goal:'Reduce delays',today:'Manual',changes:'Check locally'})
+    await db.close()
+    const h = makeMcpHarness({publishing:{grants:approvedPublishGrants,tool:publishableManageWorkflowsTool}})
+    await h.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const api = await startPublishRoutes(h,dir)
+    try {
+      const target = { company:{id:company.id,version:1}, environmentId:SANDBOX_ENV_ID,
+        signInKey:(await h.connection.status()).signInKey,blueprintId:p.blueprintId }
+      const data = {processId:p.id,processVersion:p.version,blueprintVersion:1}
+      const validate = (deployment:unknown) => api.postJson('/api/studio/mcp/validate',{...data,deployment})
+      expect((await validate({...target,company:null})).status).toBe(409)
+      expect((await validate({...target,company:undefined})).status).toBe(400)
+      const valid = await validate(target)
+      expect(valid.status).toBe(200)
+      expect((await api.postJson('/api/companies',{...company,entity:'B'})).status).toBe(200)
+      const create = (version:number) => api.postJson('/api/studio/mcp/create',{...data,
+        confirmEnvironmentId:SANDBOX_ENV_ID, confirmDisplayName:valid.json.displayName,
+        deployment:{...target,company:{id:company.id,version},ownedFieldsHash:valid.json.ownedFieldsHash}})
+      expect((await validate(target)).status).toBe(409)
+      expect((await create(1)).status).toBe(409)
+      expect(h.calls.filter(c=>c.action==='create')).toHaveLength(0)
+      target.company.version=2
+      expect((await validate(target)).status).toBe(200)
+      const created=await create(2)
+      expect(created.status).toBe(201)
+      data.processVersion=created.json.process.version
+      expect((await validate(target)).status).toBe(409)
+      expect((await create(2)).status).toBe(409)
+      expect(h.calls.filter(c=>c.action==='create')).toHaveLength(1)
+    } finally { await api.close() }
+  })
+
   it('pins a deployment review to the account, target, blueprint and compiled fields', async () => {
     const { plan } = samplePlan()
     const { connection, calls } = makeMcpHarness()

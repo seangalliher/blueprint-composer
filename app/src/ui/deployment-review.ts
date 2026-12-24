@@ -9,11 +9,13 @@ export interface Design {
   blueprint?: Blueprint
   origin?: Origin
   companyId: string
+  companyVersion?: number
+  entity?: string
   company: string
 }
 
-export function revisionKey({ process: p, blueprint: b, origin, companyId }: Design) {
-  return JSON.stringify([companyId, p.id, p.version, p.blueprintId, b?.version, origin?.hash, origin?.collection?.revision])
+export function revisionKey({ process: p, blueprint: b, origin, companyId, companyVersion }: Design) {
+  return JSON.stringify([companyId, companyVersion, p.id, p.version, p.blueprintId, b?.version, origin?.hash, origin?.collection?.revision])
 }
 
 // Local selection is independent of the connection. Never pin to a display name.
@@ -33,6 +35,7 @@ export function inspectDesign(design: Design, pin: string, environmentId?: strin
   const guidance = b && reviewAgentGuidance(b)
   const blocked = !b || b.id !== p.blueprintId ? 'The linked blueprint is missing.'
     : pin !== revisionKey(design) ? 'This selection changed. Remove it and select the current revision.'
+    : design.companyId !== 'shared' && !design.companyVersion ? 'Company profile unavailable. Refresh the portfolio before review.'
     : !guidance?.usable ? guidance?.reason
     : receipts.length ? 'Inspect the existing workflow before creating another draft.'
     : p.workflows.length >= 30 ? 'This process has reached its workflow link limit.'

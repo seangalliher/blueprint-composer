@@ -4,6 +4,8 @@ import { deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/
 import type { StudioConnectionStatus } from '../ui/studio-mcp-client'
 import { loadProcessHistory } from '../ui/process-catalog-helpers'
 import { navigationSearch } from '../ui/navigation'
+import { DeploymentSelection } from './DeploymentSelection'
+import type { Choice } from '../ui/deployment-selection'
 import './DeploymentReview.css'
 
 export interface DeploymentChoices {
@@ -21,11 +23,11 @@ type Props = DeploymentChoices & {
   author: (design: Design & { blueprint: Blueprint }, lost: () => void) => ReactNode
 }
 
-type Choice = { id: string; name: string; pin: string }
 export function DeploymentReview(props: Props) {
   const { designs, status, selected, ready, disabled, unused, assign } = props
   const [choices, choose] = useState<Choice[]>([])
   const [query, search] = useState('')
+  const [loading, setLoading] = useState(false)
   const scope = deploymentScope(status, selected, ready)
   const shown = designs.filter(({process, company, blueprint, origin}) =>
     [company, process.name, process.businessArea, blueprint?.name, origin?.collection?.name]
@@ -34,11 +36,12 @@ export function DeploymentReview(props: Props) {
   return <section aria-label="Blueprint selection" className="deploy-review">
     <div><h3>Choose process blueprints</h3>
       <p>Select designs for this session. Review and confirm each draft separately.</p></div>
+    <DeploymentSelection designs={designs} choices={choices} restore={choose} disabled={disabled} busy={loading} lock={setLoading}/>
     <input className="deploy-search" type="search" aria-label="Find a blueprint or company" placeholder="Find a blueprint or company"
       value={query} onChange={e => search(e.target.value)} />
     <div className="deploy-options">
       {shown.map(d => <label key={d.process.id}>
-        <input type="checkbox" disabled={disabled} checked={choices.some(c => c.id === d.process.id)}
+        <input type="checkbox" disabled={disabled || loading} checked={choices.some(c => c.id === d.process.id)}
           onChange={e => e.target.checked
             ? choose(old => [...old, {id:d.process.id, name:d.process.name, pin:revisionKey(d)}])
             : remove(d.process.id)} />
@@ -85,7 +88,8 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
       const canOpen = enabled && !blocked && !!b
       return <section key={p.id} className="deploy-item" aria-label={p.name}>
         <div className="deploy-heading">
-          <div><small>{company} · {p.ownerRole}</small><h4>{p.name}</h4></div>
+          <div><small>{company} · {p.ownerRole}</small>
+            {d.companyVersion && <small>Company v{d.companyVersion} · {d.entity ? 'Legal entity '+d.entity : 'No ERP mapping'}</small>}<h4>{p.name}</h4></div>
           <small>Process v{p.version} · {b ? 'Blueprint v'+b.version : 'Missing design'}</small>
         </div>
         <details>
@@ -102,7 +106,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
         {receipts.map(w => <p className="deploy-receipt" key={w.url}>Recorded {w.lifecycle} · {w.name} · Blueprint v{w.blueprintVersion}
           {b?.version !== w.blueprintVersion && ' (different revision)'} · {w.verification}
           {w.serviceRevision && ' · Studio revision '+w.serviceRevision}</p>)}
-        {blocked && !receipts.length && <p>{blocked}</p>}
+        {blocked && (!receipts.length || c.pin !== revisionKey(d)) && <p>{blocked}</p>}
         {canOpen && <button className="button button-primary" type="button" disabled={disabled} aria-expanded={active===p.id}
           onClick={() => select(active===p.id ? '' : p.id)}>{active===p.id?'Close review':'Review in Studio'}</button>}
         {blocked && <button className="button button-secondary" type="button" disabled={disabled} onClick={() => visit(d)}>Open process</button>}

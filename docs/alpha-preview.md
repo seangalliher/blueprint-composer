@@ -163,7 +163,18 @@ process first. Reopen the planner to include it.
    the environment before retrying. Do not assume an empty list rules out
    an interrupted write.
 
-Closing the planner clears the selection. Saved links remain in the portfolio.
+Before starting, choose **Save or resume a selection → Save selection**.
+Keep the downloaded JSON file private. It contains fingerprints of the
+selected designs for matching in this workspace. Closing the planner
+clears the selection. Saved links remain in the portfolio.
+
+To continue later, start with an empty selection and choose **Open selection
+file**. Check the company filter if an item is missing. Review changed
+items and remove and reselect them if needed. A new workflow link can
+itself change the process revision. Reopening a selection never restores
+approvals, chooses a target or submits a request. Check Studio and saved
+history after an interruption. A change to the company profile, including
+the legal entity, requires a new review even if the blueprint is unchanged.
 Publish and test decisions are separate from draft creation.
 
 ## Separate invoice rehearsal
