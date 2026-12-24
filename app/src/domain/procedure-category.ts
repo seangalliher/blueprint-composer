@@ -6,7 +6,7 @@ export function procedureCategory(
   node: ProcessNode,
   sources: ReadonlyMap<string, EvidenceSource>,
 ) {
-  if (node.kind !== 'rule' || !node.evidenceIds.includes('local-parser-policy'))
+  if ((node.kind !== 'rule' && node.kind !== 'approval') || !node.evidenceIds.includes('local-parser-policy'))
     return
   const evidence = node.evidenceIds
     .map((key) => sources.get(key))

@@ -12,6 +12,7 @@ import { reviewForCreation } from './process-recovery.js'
 import { projectWorkflowGroup, workflowGroupingPlan } from './grouping.js'
 import { buildStudioDraftPlan } from '../../src/domain/studio-draft.js'
 import { manualDesign, designProcess } from '../microsoft-catalog.js'
+import { modelApprovals } from '../../src/domain/procedure-approvals.js'
 import { reconcileProcedure } from '../../src/domain/procedure-review.js'
 import { createApp } from '../app.js'
 import { extractAgentNodeConnections, parseValidationFindings, StudioMcpWorkflowAuthor } from './author.js'
@@ -1434,6 +1435,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
           scenarios: ['Record supplier invoices in Dynamics 365 Finance'], activities: [['Confirm product receipt']],
         }, { owner: 'Regional controller', scenario: 0, steps: 'Check receipt\nCheck regional invoice reference' })
     const db = new BlueprintStore(dir, [])
+    if (source === 'SOP') choice.blueprint = modelApprovals(choice.blueprint, [{step:2, role:'Manager', action:approval}])!
     const { process } = choice
     let blueprint = choice.blueprint
     try {

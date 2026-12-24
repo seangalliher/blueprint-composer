@@ -1,3 +1,5 @@
+import { modelApprovals, approvalRoutes } from './procedure-approvals'
+import { validateBlueprint } from './blueprint'
 import { planRows } from './choices'
 import { expect, it } from 'vitest'
 import { initialPassages, reconcileProcedure, type Passage } from './procedure-review'
@@ -78,4 +80,24 @@ it('offers only a review of explicit roles, preserving conditions and approval e
   expect(candidatePassages('The clerk must not approve payments.')).toEqual([])
   expect(candidatePassages('~~~\nThe manager approves the return.\n~~~')).toEqual([])
   expect(candidatePassages(text)).toHaveLength(2)
+})
+
+it('models each confirmed approval and preserves the separate document safeguard', () => {
+  const reviewed = [...rows, { ...rows[1], role: 'Director' }]
+  const raw = parseRequirementDocument(title, reconcileProcedure(title, text, reviewed))
+  const routes = approvalRoutes(reviewed)
+  const model = modelApprovals(raw, routes)!
+  expect(validateBlueprint(model).errors).toEqual([])
+  expect(model.nodes.filter(n => n.kind === 'approval').map(n => n.lane)).toEqual(['Manager', 'Director', 'Process owner'])
+  expect(model.edges.filter(e => e.from === 'step-2')).toEqual([
+    expect.objectContaining({to:'step-3', label:'Approved'}),
+    expect.objectContaining({to:'document-revise', label:'Rejected or timed out'}),
+  ])
+  expect(model.sources).toEqual(raw.sources)
+  expect(raw.nodes.find(n => n.id === 'step-2')?.kind).toBe('rule')
+  for (const invalid of [routes.slice(1), routes.toReversed(), routes.concat(routes),
+    routes.map(r => ({...r, action:'Other'})), routes.map(r => ({...r, role:'Other'}))]) {
+    expect(modelApprovals(raw, invalid)).toBeUndefined()
+  }
+  expect(modelApprovals(parseRequirementDocument(title, '1. Approve return.'), routes)).toBeUndefined()
 })

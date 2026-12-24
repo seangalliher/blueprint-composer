@@ -141,6 +141,7 @@ try {
     .getByRole('combobox', { name: 'Classification' })
     .nth(1)
     .selectOption('Approval')
+  await expect(page.getByRole('region', { name: 'Approval routes' })).toContainText('Step 2 · Manager → Process owner review if approved')
   await page.getByLabel(/I checked the order/).check()
   await button('Move up').last().click()
   await expect(button('Save process')).toBeDisabled()
@@ -182,7 +183,11 @@ try {
   const revision = await saved.json()
   expect(revision.version).toBe(2)
   expect(revision.nodes.filter((n) => n.kind === 'agent')).toHaveLength(1)
-  expect(revision.nodes.some((n) => n.kind === 'approval')).toBe(true)
+  expect(revision.nodes).toContainEqual(expect.objectContaining({id:'step-2', lane:'Manager', kind:'approval'}))
+  expect(revision.edges.filter(e => e.from === 'step-2')).toEqual([
+    expect.objectContaining({to:'document-approval', label:'Approved'}),
+    expect.objectContaining({to:'document-revise', label:'Rejected or timed out'}),
+  ])
   await page.reload()
   await button('Portfolio').click()
   await page

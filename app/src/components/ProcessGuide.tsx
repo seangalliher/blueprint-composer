@@ -3,6 +3,7 @@ import { ArrowRight, Check, FileText, Upload, ShieldCheck, Workflow, UserRound, 
 import { InvoiceRehearsal } from './InvoiceRehearsal'
 import { commentNotice, parseRequirementDocument, wrappedActions } from '../domain/blueprint'
 import {ProcedureReview} from './ProcedureReview'
+import { approvalRoutes } from '../domain/procedure-approvals'
 import {initialPassages,reconcileProcedure,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
 import './ProcessGuide.css'
@@ -195,6 +196,11 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
         </p>}
         {!doc.pilot&&!!doc.steps.length&&<button type="button" className="button button-secondary" onClick={()=>{correct(!editing);confirmReview(false);warn('')}}>{editing?'Use original extraction':'Correct steps and roles'}</button>}
         {editing?<><ProcedureReview source={doc.source} rows={rows} change={r=>{assign(r);confirmReview(false);warn('')}}/>
+        {approvalRoutes(rows).length > 0 && <section aria-label="Approval routes">
+          <strong>Human approvals</strong>
+          <ul>{approvalRoutes(rows).map(({step,role}) => <li key={step}>Step {step} · {role || 'Choose a role'} → {step === rows.length ? 'Process owner review' : 'Step ' + (step + 1)} if approved</li>)}</ul>
+          <p>Rejection or timeout stops the process for revision. Saving draws these paths. No request will be sent.</p>
+        </section>}
         <label><input type="checkbox" checked={confirmed} onChange={e=>confirmReview(e.target.checked)}/> I checked the order, roles and controls. Save my table and excerpts as the source for this local draft. The full document stays in my original file.</label></>:<>
         <details open={!doc.pilot}><summary>Review {doc.steps.length} procedure steps</summary><ol>{doc.steps.map((s, i) => <li key={i}>{s}</li>)}</ol></details>
         <details><summary>Original procedure</summary><pre>{doc.source}</pre></details></>}
@@ -243,7 +249,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
     {step > 0 && <footer>
       {step <= 3 && !locked ? <button className="button button-secondary" disabled={!!busy} onClick={() => { warn(''); go(step - 1) }}>Back</button> : <span/>}
       {step === 1 && next(strictPrice ? 'Save 1% process' : doc.pilot ? 'Save and continue' : 'Save process', () => void work('Saving locally…', async () => {
-        const saved = await request<{ pilot: boolean; name: string }>(guide + '/save', { title: doc.title, strictPrice, structure: editing ? undefined : doc.structure, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
+        const saved = await request<{ pilot: boolean; name: string }>(guide + '/save', { title: doc.title, strictPrice, approvals: editing && approvalRoutes(rows).length ? approvalRoutes(rows) : undefined, structure: editing ? undefined : doc.structure, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
         if (strictPrice) setDoc(previous => ({ ...previous, title: saved.name, pilot: false }))
         go(saved.pilot ? 2 : 5)
         refresh()

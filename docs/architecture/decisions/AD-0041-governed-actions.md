@@ -86,3 +86,17 @@ supports automated creation in that sequence. Keep implementation blocked
 pending independent evidence of actual setup for the selected environment
 and legal entity. Neither manual comparison nor an owner review is an ERP
 verification receipt.
+
+## Reviewed SOP approvals
+
+For the guided procedure table, show the proposed approval routes before
+confirmation. Map explicitly reviewed Approval rows to human approval nodes.
+Approval continues to the following step. Rejection or timeout ends at
+Revision required. Keep the separate document review safeguard. Preserve
+the source excerpt, role and step identity. Reconcile the submitted list
+against the parsed table on the server and save the design atomically.
+Raw extraction and existing revisions stay unchanged.
+
+A modeled branch supplies no credentials, authority or evidence of a response.
+Until an approval is bound and verified, Studio coverage must identify that
+gap. Neither the source nor an advisory agent can choose an approver account.

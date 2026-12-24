@@ -41,12 +41,15 @@ validate** to finish without sending a definition to Studio.
 2. Open **Blueprint library → Start with a procedure → Choose procedure**.
    Select the file and review the two suggested steps. Assign **Clerk** to
    the first and **Manager** to the second. Classify the second as **Approval**.
-   Check the order and save the process.
+   Review **Human approvals**. Approval continues to process owner review.
+   Rejection or timeout ends at **Revision required**. Confirm the order,
+   roles and controls, then save the process.
 3. Open Returns in **Portfolio**. Choose **Create workflow** and continue.
    Under **Review after**, select the clerk's check. Set **Agent task** to
    **Explain declared exception paths** and save the revision with the agent.
 4. Reopen Returns. Check that the agent sits between the check and the
-   manager's approval. The approval still belongs to the manager. The
+   manager's approval. Follow both branches on the map. The process owner
+   reviews the design separately from the manager's business decision. The
    generated review workflow cannot collect that approval.
 
 **From the catalog**
