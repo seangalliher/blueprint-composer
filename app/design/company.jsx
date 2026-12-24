@@ -74,18 +74,58 @@ const assets = [
   'Evidence review agent',
   'Reviewer checklist',
 ]
+import { Group } from './Group'
+import { entities } from './entities'
 export function App() {
+  const [selected, choose] = useState(0),
+    [active, enter] = useState(null)
+  const [goals, setGoals] = useState(entities.map((x) => x.goal)),
+    [limits, setLimits] = useState(entities.map((x) => x.limit))
+  const set = (update, id, value) =>
+    update((old) => old.map((x, i) => (i === id ? value : x)))
+  return (
+    <>
+      <div hidden={active !== null}>
+        <Group
+          selected={selected}
+          choose={choose}
+          goals={goals}
+          limits={limits}
+          open={(id) => {
+            choose(id)
+            enter(id)
+            window.scrollTo(0, 0)
+          }}
+        />
+      </div>
+      {entities.map((x) => (
+        <div key={x.id} hidden={active !== x.id}>
+          <Process
+            entity={x}
+            goal={goals[x.id]}
+            target={(v) => set(setGoals, x.id, v)}
+            limit={limits[x.id]}
+            policy={(v) => set(setLimits, x.id, v)}
+            back={() => {
+              enter(null)
+              window.scrollTo(0, 0)
+            }}
+          />
+        </div>
+      ))}
+    </>
+  )
+}
+function Process({ entity, goal, target, limit, policy, back }) {
   const [mode, go] = useState(0),
     [step, pick] = useState(2),
-    [limit, policy] = useState(2),
     [env, select] = useState(''),
     [order, cart] = useState([true, true, false]),
     [review, plan] = useState(false),
     [label, rename] = useState('Explain variance'),
     [detail, show] = useState(0),
     [menu, toggle] = useState(false),
-    [request, create] = useState(''),
-    [goal, target] = useState(8)
+    [request, create] = useState('')
   const [title, action, who, Icon, description] = steps[step]
   const investigate = limit === 1
   const next = (i) => {
@@ -107,7 +147,7 @@ export function App() {
           Composer
         </div>
         <span className="org">
-          <Building2 /> Northwind <small>Sample</small>
+          <Building2 /> {entity.name} <small>Sample</small>
         </span>
         <div className="target">
           <button onClick={() => toggle(!menu)} aria-expanded={menu}>
@@ -169,7 +209,16 @@ export function App() {
         </nav>
         <main>
           <div className="crumb">
-            <button onClick={() => next(0)}>Company model</button>
+            <button
+              onClick={() => {
+                next(0)
+                back()
+              }}
+            >
+              Northwind Group
+            </button>
+            <ChevronRight />
+            <button onClick={() => next(0)}>{entity.name}</button>
             <ChevronRight />
             Source to pay
             {mode !== 0 && (
@@ -183,7 +232,7 @@ export function App() {
             <h1>
               {
                 [
-                  'How Northwind pays suppliers',
+                  entity.name + ' · Supplier payments',
                   'Invoice exception review',
                   'Test a policy change',
                   'Prepare a deployment',
@@ -230,7 +279,7 @@ export function App() {
                     </div>
                     <div>
                       <em>Company strategy</em>
-                      <h2>Protect supplier relationships</h2>
+                      <h2>{entity.strategy}</h2>
                     </div>
                   </div>
                   <div className="stem" />
@@ -294,7 +343,7 @@ export function App() {
                       <Bot /> Invoice agent · gathers evidence
                     </p>
                     <p>
-                      <UserRound /> AP manager · decides
+                      <UserRound /> {entity.owner} · decides
                     </p>
                     <hr />
                     <em>Key result · minutes per review</em>
@@ -335,7 +384,7 @@ export function App() {
                 <div className="lanes">
                   {steps.map(([name, , role, I], i) => (
                     <div className="lane" key={name}>
-                      <span>{role}</span>
+                      <span>{i === 3 ? entity.owner : role}</span>
                       <div>
                         <button
                           onClick={() => pick(i)}
@@ -355,7 +404,7 @@ export function App() {
               <section className="info">
                 <em>Step {step + 1} of 5</em>
                 <h2>
-                  <Icon /> {who}
+                  <Icon /> {step === 3 ? entity.owner : who}
                 </h2>
                 {step === 2 ? (
                   <label>
@@ -375,7 +424,7 @@ export function App() {
                 <p>{action}</p>
                 <hr />
                 <h3>Responsibility</h3>
-                <p>{description}</p>
+                <p>{step === 3 ? entity.note : description}</p>
                 {step === 1 && (
                   <label>
                     Price tolerance
