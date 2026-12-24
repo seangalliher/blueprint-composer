@@ -9,6 +9,7 @@ export async function returnJourney(page, base, reader) {
   async function reach(target, phrase, key = 'Enter') {
     await target.waitFor({ state: 'visible' })
     let count = 0
+    const selectControl = reader && (await target.evaluate((el) => el.tagName === 'SELECT'))
     const firstLink = reader && phrase === 'skip to processes'
     if (firstLink) {
       // NVDA may restore its browse cursor after a reload. Start at the document top.
@@ -37,11 +38,16 @@ export async function returnJourney(page, base, reader) {
     }
     while (!(await target.evaluate((el) => el === document.activeElement && document.hasFocus()))) {
       if (++count > 90) throw Error('Keyboard did not reach ' + phrase)
-      await press('Tab')
+      if (selectControl) {
+        if (count > 14) throw Error('Could not reach selector ' + phrase + ' with NVDA')
+        await reader.clearSpokenPhraseLog()
+        await reader.press('Tab', { capture: 'all', captureOptions: { initialTimeout: 1800 } })
+        await wait(250)
+      } else await press('Tab')
     }
     total += count
     console.log('Tab stops', count, phrase)
-    if (reader && !firstLink) {
+    if (reader && !firstLink && !selectControl) {
       // Repeat the final Tab with speech capture. No scripted focus moves.
       await press('Shift+Tab')
       await wait(400)
@@ -73,6 +79,11 @@ export async function returnJourney(page, base, reader) {
       )
     }
     if (key) await press(key)
+    if (phrase.startsWith('skip to'))
+      assert.equal(
+        await page.evaluate(() => document.activeElement.id),
+        phrase === 'skip to processes' ? 'process-areas' : 'workflow-actions',
+      )
     await wait(200)
   }
   const go = async () => {
