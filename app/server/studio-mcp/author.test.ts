@@ -12,7 +12,7 @@ import { reviewForCreation } from './process-recovery.js'
 import { projectWorkflowGroup, workflowGroupingPlan } from './grouping.js'
 import { buildStudioDraftPlan } from '../../src/domain/studio-draft.js'
 import { manualDesign, designProcess } from '../microsoft-catalog.js'
-import { EMBEDDED_AGENT_NODE_BINDING } from './workflow-compiler.js'
+import { EMBEDDED_AGENT_NODE_BINDING, reviewHandoffs, resolvePlanModelSeriesMap } from './workflow-compiler.js'
 import { pilotGrants } from './guided.js'
 import { approvalPreview } from './approval-preview.js'
 import { rehearsalGate, modelApprovals } from '../../src/domain/procedure-approvals.js'
@@ -419,6 +419,36 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       {...page,nextLink:'more'}, {connections:[{...binding,isOwner:false}]}, {connections:[{...binding,status:'Disconnected'}]}])
       expect(() => approvalPreview(base, invalid, account)).toThrow()
     expect(() => approvalPreview(base, page, '@{triggerBody()}')).toThrow()
+  })
+
+  it.each([2,4])('checks the actual model and preceding review for all %i roles without exposing prompts', count => {
+    const sample = samplePlan().plan
+    const plan = { ...sample, decisions: [], agents: sample.agents.slice(0,count) }
+    const compiled = compileStudioWorkflowDefinition(plan, EMBEDDED_AGENT_NODE_BINDING)
+    const models = resolvePlanModelSeriesMap(plan)
+    const read = () => reviewHandoffs(plan, compiled, models)
+    const roles = read()
+    expect(roles).toHaveLength(count)
+    for (const [i,role] of roles.entries()) {
+      expect(role).toEqual({
+        step: plan.agents[i].sourceNodeId, previous: plan.agents[i-1]?.sourceNodeId ?? null,
+        label: plan.agents[i].model!.label, model:models[plan.agents[i].model!.id],
+        fields:['reviewBrief','missingFacts','requiresHumanReview','executionState'],
+      })
+    }
+    const last = Object.values(compiled.definition.actions).at(-1)!
+    if (last.type !== 'OpenApiConnection') throw Error('Missing agent')
+    const params = last.inputs.parameters
+    const settings = params['body/definition'].entity.configuration.agentSettings
+    const message = params['body/message']
+    Object.assign(params,{'body/message':message.replace(/outputs\('[^']+'\)/,"outputs('wrong')")})
+    expect(read).toThrow('handoff')
+    Object.assign(params,{'body/message':message})
+    Object.assign(settings.model,{series:'wrong'})
+    expect(read).toThrow('handoff')
+    Object.assign(settings.model,{series:roles.at(-1)!.model})
+    Object.assign(settings.output,{schema:'{}'})
+    expect(read).toThrow('handoff')
   })
 
   it('deterministically compiles trigger/chaining prompt bindings and strictly rejects any structural or model readback drift', () => {

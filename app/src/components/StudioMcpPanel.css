@@ -21,6 +21,7 @@
   flex-wrap: wrap;
 }
 
+.studio-mcp-heading h3,
 .studio-mcp-heading h4 {
   margin: 0 0 4px;
   display: inline-flex;
@@ -147,6 +148,7 @@
   background: var(--pbc-surface-soft);
 }
 
+.studio-readiness h4,
 .studio-readiness h5 {
   margin: 0;
   font-size: 13px;

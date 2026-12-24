@@ -85,6 +85,7 @@ function describePublishFailure(failure: unknown): string {
 }
 
 export interface StudioMcpPanelProps {
+  heading?: 'h3' | 'h4'
   deployment?: DeploymentChoices
   mode: BootstrapData['capabilities']['mode'] | undefined
   process?: ManagedProcess
@@ -622,6 +623,7 @@ export function StudioMcpPanel({
   onBusyChange,
   onProcessUpdated,
   deployment,
+  heading: Heading = 'h4',
 }: StudioMcpPanelProps) {
   const [reviewBusy, setReviewBusy] = useState(false)
   const [status, setStatusState] = useState<StudioConnectionStatus | null>(null)
@@ -767,7 +769,7 @@ export function StudioMcpPanel({
       <section className="studio-mcp-panel is-inactive" aria-labelledby="studio-mcp-title">
         <header className="studio-mcp-heading">
           <div>
-            {deployment ? <h3 id="studio-mcp-title"><Cloud size={15}/>Studio environment</h3> : <h4 id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</h4>}
+            {deployment ? <h3 id="studio-mcp-title"><Cloud size={15}/>Studio environment</h3> : <Heading id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</Heading>}
             <p>Author and verify unpublished drafts directly through Microsoft&apos;s Copilot Studio MCP bridge without browser automation.</p>
           </div>
           <Badge>Not active</Badge>
@@ -996,7 +998,7 @@ export function StudioMcpPanel({
         : 'Connect to Studio or choose an environment'}>
       <header className="studio-mcp-heading">
         <div>
-          <h4 id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</h4>
+          <Heading id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</Heading>
           <p>Use this connection to validate and create workflow drafts. Sign in with your work account and choose an existing non-production environment.</p>
         </div>
         <div className="tool-group">
@@ -1128,7 +1130,7 @@ export function StudioMcpPanel({
               )}
             </>
           )}
-          <StudioReadiness readiness={readiness} />
+          <StudioReadiness heading={Heading==='h3'?'h4':'h5'} readiness={readiness} />
           {status.ready && status.signInKey && status.environment?.type?.toLowerCase() === 'sandbox' && (
             <ProcessInspection key={JSON.stringify([status.signInKey, status.environment.id])} environment={status.environment.id} signInKey={status.signInKey} disabled={anythingBusy} />
           )}

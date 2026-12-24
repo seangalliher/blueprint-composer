@@ -8,7 +8,7 @@ import {
   evaluateEnvironmentModelAvailability,
   type EnvironmentModelList,
 } from '../../src/domain/environment-models.js'
-import type { StudioDraftPlan } from '../../src/domain/studio-draft.js'
+import { studioReviewOutputSchema, type StudioDraftPlan } from '../../src/domain/studio-draft.js'
 import { validateStudioDraftPlan } from '../studio-author.js'
 import { unwrapMcpEnvelope } from './contract.js'
 
@@ -312,6 +312,34 @@ export function computeOwnedFieldsHash(
   return createHash('sha256')
     .update(canonicalArtifactJson({ displayName, ...ownedFieldsProjection(connectionReferences, triggers, actions) }))
     .digest('hex')
+}
+
+/** Summarize only the checked inputs and model, never the agent instructions. */
+export function reviewHandoffs(plan: StudioDraftPlan, payload: CompiledWorkflowPayload, models: Readonly<Record<string,string>>) {
+  const actions = Object.entries(payload.definition.actions).filter(([, action]) => action.type === 'OpenApiConnection')
+  if (actions.length !== plan.agents.length) throw Error('Unexpected inline agent count.')
+  const rules = plan.decisions?.filter(d => d.rule) ?? []
+  const route = rules.length ? '\nComputed route: @{' + invoiceExpressions(rules[0].rule === 'invoice-line-strict-v1').invoiceRoute + '}' : ''
+  return plan.agents.map((agent, index) => {
+    const [key, action] = actions[index]
+    const previous = index ? actions[index - 1][0] : undefined
+    if (action.type !== 'OpenApiConnection' || key !== sanitizeActionKey(index, agent.sourceNodeId) ||
+        action.metadata.pbcSourceNodeId !== agent.sourceNodeId || !agent.model)
+      throw Error('Unexpected inline agent identity.')
+    const params = action.inputs.parameters
+    const settings = params['body/definition'].entity.configuration.agentSettings
+    if (params['body/message'] !== buildAgentMessage(agent.name, agent.instructions, previous) + route ||
+        settings.model.series !== models[agent.model.id] ||
+        !isDeepStrictEqual(JSON.parse(settings.output.schema), studioReviewOutputSchema))
+      throw Error('Unexpected inline agent handoff.')
+    return {
+      step: agent.sourceNodeId,
+      previous: index ? plan.agents[index - 1].sourceNodeId : null,
+      model: settings.model.series,
+      label: agent.model.label,
+      fields: [...studioReviewOutputSchema.required],
+    }
+  })
 }
 
 function buildAgentMessage(displayName: string, instructions: string, previousKey: string | undefined): string {

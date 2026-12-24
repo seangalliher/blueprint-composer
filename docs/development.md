@@ -261,10 +261,27 @@ verification. The live multi-agent editor check remains open in
 editor date, number of roles, model choices and per-field match results
 without exporting tenant identifiers or instructions. Leave drafts unpublished.
 
-A save can still
-fail on the service side, for example with a timeout while the environment is busy.
-The Composer never retries a creation on its own: check Copilot Studio, then try
-again. Start the dedicated browser with a profile outside the repo, for example:
+### Review MCP handoffs
+
+After **Validate draft (read-only)**, expand **Review handoffs** under
+**What will run in Studio**. Check the role, model label and model series
+at each step. MCP passes the previous agent's structured output as a single
+record. Each agent receives the case details. The four required fields are
+`reviewBrief`, `missingFacts`, `requiresHumanReview` and `executionState`.
+
+On 2026-12-24, Studio accepted the synthetic credit hold (two agents) and
+quality hold (four agents) definitions with zero findings. The credit
+sequence used `Sonnet5` then `claude-opus-5`. The quality sequence used
+`Sonnet5` twice followed by `claude-opus-5` twice. These selections describe
+that sandbox at validation time. Edge displayed the expected predecessor,
+series and fields at each step. No draft was created, reopened or run.
+The separate browser editor path above still requires live readback.
+
+### Browser editor setup and recovery
+
+A save can time out while the environment is busy. Composer never retries
+creation automatically. Check Copilot Studio before trying again. Start the
+dedicated browser with a profile outside the repository.
 
 ```powershell
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --remote-debugging-port=9223 `

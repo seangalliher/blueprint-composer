@@ -9,6 +9,7 @@ import { parseEnvironmentModelList, skillsModelListArguments } from './observe.j
 import type { ToolDescriptor } from './policy.js'
 import {
   compileStudioWorkflowDefinition,
+  reviewHandoffs,
   EMBEDDED_AGENT_NODE_BINDING,
   resolvePlanModelSeriesMap,
   SHARED_AGENT_NODE_OPERATION_ID,
@@ -36,6 +37,7 @@ export interface StudioWorkflowValidationResult {
   readonly displayName: string
   readonly ownedFieldsHash: string
   readonly findings: readonly WorkflowValidationFinding[]
+  readonly handoffs: ReturnType<typeof reviewHandoffs>
   readonly payload: CompiledWorkflowPayload
 }
 
@@ -421,6 +423,7 @@ export class StudioMcpWorkflowAuthor {
       environmentModels: envModels,
       asOf: evaluatedAt,
     })
+    const handoffs = reviewHandoffs(plan, payload, resolvedModelSeriesMap)
     if (options.deployment) await this.requireReadyEnvironment(options.deployment)
     const outcome = await this.connection.callOnlineTool(
       'manage_workflows',
@@ -446,6 +449,7 @@ export class StudioMcpWorkflowAuthor {
       environmentName: environment.name,
       displayName: payload.displayName,
       ownedFieldsHash: payload.ownedFieldsHash,
+      handoffs,
       findings,
       payload,
       connectionBinding,

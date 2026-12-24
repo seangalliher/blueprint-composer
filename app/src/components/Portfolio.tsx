@@ -571,7 +571,7 @@ export function Portfolio() {
           <InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/>
           {!sample && <a href={workbench({ ...scope,view:'blueprint' })}>Adjust the blueprint before connecting</a>}</>}
         {draft===3 && (sample ? <><p>Save a rehearsal draft in Northwind. No real connection or deployment will be made.</p><button className="pf-primary" onClick={addSampleDraft}>Save sample draft</button></>
-          : <Suspense fallback="Loading Studio…"><Studio mode={data.mode} process={process} blueprint={blueprint} onBusyChange={lock} onProcessUpdated={updated}/></Suspense>)}
+          : <Suspense fallback="Loading Studio…"><Studio heading="h3" mode={data.mode} process={process} blueprint={blueprint} onBusyChange={lock} onProcessUpdated={updated}/></Suspense>)}
         <div className="pf-between">{draft>1 && <button disabled={busy} onClick={()=>setDraft(draft-1)}>Back</button>}
           {draft<3 && (draft!==2||sample||agents(process).length>0) && <button disabled={busy} className="pf-primary" onClick={()=>setDraft(draft+1)}>Continue <ArrowRight/></button>}</div>
       </div></Modal>}

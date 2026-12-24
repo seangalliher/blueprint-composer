@@ -5,10 +5,10 @@ const STATE_TEXT = { pass: 'Ready', fail: 'Needs attention', unknown: 'Not check
 const STATE_ICON = { pass: CheckCircle2, fail: CircleAlert, unknown: Clock } as const
 
 /** What stands between a person and a first draft, one line for each check. The state is written out, never only a colour. */
-export function StudioReadiness({ readiness }: { readiness: Readiness }) {
+export function StudioReadiness({ readiness, heading: Heading = 'h5' }: { readiness: Readiness; heading?: 'h4' | 'h5' }) {
   return (
     <section className="studio-readiness" aria-labelledby="studio-readiness-title">
-      <h5 id="studio-readiness-title">Readiness</h5>
+      <Heading id="studio-readiness-title">Readiness</Heading>
       <p className={`studio-readiness-summary${readiness.ready ? ' is-ready' : ''}`} role="status">{readiness.summary}</p>
       <ul className="studio-readiness-checks">
         {readiness.checks.map(check => {

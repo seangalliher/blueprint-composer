@@ -565,6 +565,7 @@ export function registerStudioConnectionRoutes(
         blueprintId: plan.blueprintId,
         blueprintVersion: plan.blueprintVersion,
         agentCount: plan.agents.length,
+        handoffs: result.handoffs,
         coverage: studioCoverage(blueprint, plan),
         decisionCount: plan.decisions?.length ?? 0,
         includedDecisions: (plan.decisions ?? []).map(decision => ({

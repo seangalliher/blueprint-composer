@@ -89,6 +89,13 @@ export const studioMcpValidationSchema = z.object({
     blueprintId: z.string(),
     blueprintVersion: z.number().int().positive(),
     agentCount: z.number().int().positive(),
+    handoffs: z.array(z.object({
+      step: z.string().min(1),
+      previous: z.string().min(1).nullable(),
+      model: z.string().min(1),
+      label: z.string().min(1),
+      fields: z.array(z.string().min(1)).min(1),
+    })).optional(),
     decisionCount: z.number().int().nonnegative().optional(),
     coverage: coverageSchema.optional(),
     includedDecisions: z.array(z.object({

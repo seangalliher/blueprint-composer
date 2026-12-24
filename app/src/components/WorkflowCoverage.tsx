@@ -14,7 +14,7 @@ export function WorkflowCoverage({
   blueprint: Blueprint
   plan: Pick<
     StudioMcpValidation['plan'],
-    'coverage' | 'omittedControls' | 'unconfiguredNodeCount'
+    'coverage' | 'omittedControls' | 'unconfiguredNodeCount' | 'handoffs'
   >
 }) {
   const steps = plan.coverage
@@ -37,6 +37,27 @@ export function WorkflowCoverage({
         Agents run in sequence. A branch note does not control which agent runs
         next.
       </p>
+      {plan.handoffs && plan.handoffs.length > 1 && (
+        <details>
+          <summary>Review handoffs between {plan.handoffs.length} agents</summary>
+          <p>Each agent receives the case details. The next agent also receives the preceding review as one structured record.</p>
+          <ol>
+            {plan.handoffs.map((role) => (
+              <li key={role.step}>
+                <strong>{nodes.get(role.step)?.label ?? role.step}</strong>
+                <div>{role.label} · <code>{role.model}</code></div>
+                <div>
+                  {role.previous
+                    ? 'Receives the review from ' + (nodes.get(role.previous)?.label ?? role.previous)
+                    : 'Starts with the supplied case'}
+                </div>
+                <div>Returns {role.fields.join(', ')}</div>
+              </li>
+            ))}
+          </ol>
+          <p>These are the bindings in the submitted definition. Verify the saved draft separately before running it.</p>
+        </details>
+      )}
       {gaps.length > 0 && (
         <p>
           <strong>

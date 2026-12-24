@@ -539,3 +539,13 @@ credential was saved. Show the connector's reported persistence separately. Disc
 clears the connector sign-in and can affect other clients. Turning off the preference
 or removing Composer alone does not erase an existing Microsoft cache. Keep account
 selection and environment verification distinct from authorization for any write.
+
+### Review inline handoffs before creation
+
+Surface the inline roles, selected model series and input chain from the
+compiled definition used for read-only MCP validation. Compare the trigger,
+predecessor reference, source step, output contract and resolved model with
+the plan before describing a handoff. Do not return prompts, connections or
+the underlying service payload. Validation does not establish editor readback
+or runtime behavior. The native browser adapter uses separate field references
+and still needs its own live editor evidence.
