@@ -83,7 +83,7 @@ try {
   const now=new Date().toISOString()
   const status=()=>({transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,account:'owner@example.org',signInKey,
     environment:env,environmentAllowed:true,onlineToolCount:12,ready:true,contractVerified:true,checkedAt:now})
-  const writes=[], validations=[]
+  const writes=[], validations=[], reads=[]
   await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{jobs:[],artifacts:[],entries:[]}}))
   await page.route('**/api/process-catalog',route=>route.fulfill({json:records}))
   await page.route('**/api/companies',route=>route.fulfill({json:{companies:[{id:'north',name:'North Ltd',version:1,entity:''}],
@@ -106,6 +106,12 @@ try {
       return reply({valid:true,environmentId:env.id,environmentName:env.name,displayName:'Invoice review',ownedFieldsHash:'f'.repeat(64),findings:[],
         plan:{name:'Invoice review',processId:input.processId,processVersion:input.processVersion,blueprintId:source.blueprintId,
           blueprintVersion:input.blueprintVersion,agentCount:1,unconfiguredNodeCount:0}})
+    }
+    if(path.endsWith('/drift')){
+      const input=req.postDataJSON()
+      reads.push(input)
+      return reply({workflowId:input.workflowId,environmentId:env.id,revision:'rev-2',status:'drifted',
+        lifecycle:'published',checkedAt:now,driftReasons:['Name changed']})
     }
     if(path.endsWith('/create')){
       const input=req.postDataJSON()
@@ -158,6 +164,14 @@ try {
   await expect(plan).toContainText('Studio revision rev-1')
   expect(writes).toHaveLength(1)
   expect(writes[0].deployment).toEqual({company:null,environmentId:env.id,signInKey,blueprintId:source.blueprintId,ownedFieldsHash:'f'.repeat(64)})
+  expect(reads).toEqual([])
+  await button('Check Studio version').click()
+  await expect(plan).toContainText('Definition changed in Studio')
+  await expect(plan).toContainText('Revision changed')
+  await expect(plan).toContainText('State differs from saved link')
+  expect(reads).toEqual([{processId:source.id,environmentId:env.id,workflowId:'22222222-2222-4222-8222-222222222222',
+    deployment:{company:null,environmentId:env.id,signInKey,processVersion:source.version+1,
+      blueprintId:source.blueprintId,blueprintVersion:writes[0].blueprintVersion}}])
   await checkAccess(page,'deployment')
   await validate()
   await button('Create draft in Copilot Studio').click()
@@ -172,6 +186,8 @@ try {
   await button('Use environment').click()
   await expect(plan).toContainText('Studio · West')
   await expect(plan).toContainText('0 of 2 linked here')
+  await expect(plan).not.toContainText('Definition changed in Studio')
+  expect(reads).toHaveLength(1)
   expect(writes).toHaveLength(2)
   await page.reload()
   await button('Plan deployment').click()

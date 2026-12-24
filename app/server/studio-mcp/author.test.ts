@@ -608,6 +608,19 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(h.calls).toHaveLength(start)
       expect(await read({})).toMatchObject({status:200,json:{revision:'rev-1',status:'aligned',lifecycle:'draft'}})
       expect(h.calls.slice(start).map(c=>c.action)).toEqual(['get_definition','get_summary'])
+      const planner = (change: object, extra: object = {}) => api.postJson('/api/studio/mcp/drift', {
+        processId:p.id, environmentId:SANDBOX_ENV_ID, workflowId:CREATED_FLOW_ID,
+        deployment:{...target,processVersion:data.processVersion,blueprintVersion:1,...change}, ...extra,
+      })
+      const mark = h.calls.length
+      expect((await planner({}, {review})).status).toBe(400)
+      for (const change of [{company:null},{company:{id:company.id,version:1}},{processVersion:p.version},
+        {blueprintVersion:2},{blueprintId:'wrong'},{environmentId:CREATED_FLOW_ID}])
+        expect((await planner(change)).status).toBe(409)
+      expect((await planner({signInKey:'0'.repeat(32)})).status).not.toBe(200)
+      expect(h.calls).toHaveLength(mark)
+      expect(await planner({})).toMatchObject({status:200,json:{revision:'rev-1',status:'aligned',lifecycle:'draft'}})
+      expect(h.calls.slice(mark).map(c=>c.action)).toEqual(['get_definition','get_summary'])
       expect((await api.getJson('/api/company-design/'+company.id)).json.fingerprint).toBe(view.fingerprint)
     } finally { await api.close() }
   })

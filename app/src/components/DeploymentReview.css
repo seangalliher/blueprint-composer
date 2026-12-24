@@ -21,6 +21,7 @@
 .deploy-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; flex-wrap:wrap; }
 .deploy-item .deploy-heading h4 { font-size:1.05rem; }
 .deploy-review .deploy-summary { color:var(--pbc-link); background:var(--pbc-accent-soft); }
-.deploy-review .deploy-receipt { border-inline-start:3px solid var(--pbc-success); padding:4px 10px; }
+.deploy-review .deploy-receipt { border-inline-start:3px solid var(--pbc-border); padding:4px 10px; overflow-wrap:anywhere; }
 .deploy-review > details .button { margin:4px; white-space:normal; max-width:100%; }
+.deploy-receipt .button { margin:6px 0; white-space:normal; max-width:100%; }
 .deploy-review p { color:var(--pbc-text-muted); }

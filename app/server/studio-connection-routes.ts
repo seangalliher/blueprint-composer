@@ -48,8 +48,7 @@ const deploymentTarget = z.strictObject({
 })
 // A portfolio selection is a local review boundary. Never send company
 // metadata as workflow content or use it to determine ERP access.
-function checkDeploymentSelection(store: BlueprintStore, process: ManagedProcess, target?: z.infer<typeof deploymentTarget>) {
-  if (!target) return
+function matchesAssignment(store: BlueprintStore, process: ManagedProcess, target: z.infer<typeof deploymentTarget>) {
   const directory = store.directory()
   const adoption = directory.adoptions.find(a => a.processId === process.id)
   const profile = adoption && directory.companies.find(c => c.id === adoption.companyId)
@@ -57,9 +56,14 @@ function checkDeploymentSelection(store: BlueprintStore, process: ManagedProcess
     ? !profile || adoption.blueprintId !== process.blueprintId ||
       profile.id !== target.company?.id || profile.version !== target.company.version
     : target.company !== null
+  return !wrongCompany && target.blueprintId === process.blueprintId
+}
+
+function checkDeploymentSelection(store: BlueprintStore, process: ManagedProcess, target?: z.infer<typeof deploymentTarget>) {
+  if (!target) return
   const linked = process.workflows.some(w =>
     studioWorkflowIdentity(w.url)?.environmentId === target.environmentId.toLowerCase())
-  if (wrongCompany || target.blueprintId !== process.blueprintId || linked) {
+  if (!matchesAssignment(store, process, target) || linked) {
     throw new DetailedApiError('VERSION_CONFLICT', 'Refresh the portfolio and review the company, blueprint and existing workflow links before continuing.')
   }
 }
@@ -71,6 +75,10 @@ const mcpCreateSchema = studioDraftRequestSchema.extend({
   confirmDisplayName: z.string().trim().min(1).max(160),
 })
 const mcpDriftSchema = z.object({
+  deployment: deploymentTarget.extend({
+    processVersion: z.int().positive(),
+    blueprintVersion: z.int().positive(),
+  }).optional(),
   review: z.strictObject({
     company: z.uuid(), fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
     version: z.int().nonnegative(), signInKey: z.string().regex(/^[a-f0-9]{32}$/),
@@ -78,7 +86,7 @@ const mcpDriftSchema = z.object({
   processId: z.string().trim().min(1).max(160),
   environmentId: workflowGuidSchema,
   workflowId: workflowGuidSchema,
-}).strict()
+}).strict().refine(v => !(v.deployment && v.review))
 const draftScopeSchema = z.object({
   processId: z.string().trim().min(1).max(160),
   processVersion: z.number().int().positive(),
@@ -324,8 +332,20 @@ export function registerStudioConnectionRoutes(
       return id?.environmentId === targetEnvironmentId && id.workflowId === targetWorkflowId
     })
     if (!link) throw new ApiError('NOT_FOUND')
-    const review = parsed.data.review
+    const { review, deployment } = parsed.data
+    const account = review?.signInKey ?? deployment?.signInKey
     const checkCompany = () => {
+      if (deployment) {
+        const latest = store.getProcess(process.id)
+        if (!latest || latest.version !== deployment.processVersion ||
+            deployment.environmentId.toLowerCase() !== targetEnvironmentId ||
+            !matchesAssignment(store, latest, deployment) ||
+            store.getBlueprint(latest.blueprintId)?.version !== deployment.blueprintVersion ||
+            link.verification !== 'service-verified' ||
+            !latest.workflows.some(w => w.url === link.url && w.verification === 'service-verified' &&
+              w.serviceRevision === link.serviceRevision && w.blueprintVersion === link.blueprintVersion))
+          throw new ApiError('VERSION_CONFLICT')
+      }
       if (!review) return
       const view = store.companyDesign(review.company)
       if (view.fingerprint !== review.fingerprint || (view.history[0]?.version ?? 0) !== review.version ||
@@ -343,11 +363,13 @@ export function registerStudioConnectionRoutes(
     const retainedBinding = matchingJob ? store.getStudioDraftBinding(matchingJob.id) : undefined
     if (!retainedPlan || !retainedBinding) throw new ApiError('INVALID_STUDIO_DRAFT')
     const { modelSeriesMap, ...connectionBinding } = retainedBinding
-    if (review) request.socket.setTimeout(105_000)
+    if (deployment && (retainedPlan.processId !== process.id || retainedPlan.blueprintId !== process.blueprintId ||
+        retainedPlan.blueprintVersion !== link.blueprintVersion)) throw new ApiError('VERSION_CONFLICT')
+    if (account) request.socket.setTimeout(105_000)
     const report = await withDisconnectSignal(response, signal =>
       observer.checkWorkflowDrift(targetWorkflowId, retainedPlan, connectionBinding, {
         expectedEnvironmentId: targetEnvironmentId,
-        ...(review ? { fresh: true, requireIdentity: true, reviewAccount: review.signInKey } : {}),
+        ...(account ? { fresh: true, requireIdentity: true, reviewAccount: account } : {}),
         ...(modelSeriesMap ? { modelSeriesMap } : {}),
         signal,
       }),

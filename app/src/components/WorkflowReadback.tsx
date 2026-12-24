@@ -4,6 +4,7 @@ import {
   checkStudioMcpWorkflowDrift,
   fetchStudioConnectionStatus,
   type StudioWorkflowDrift,
+  type DeploymentTarget,
 } from '../ui/studio-mcp-client'
 
 type Workflow = CompanyView['current']['processes'][number]['workflows'][number]
@@ -11,13 +12,18 @@ export type CompanySnapshot = { company: string; fingerprint: string; version: n
 
 export function WorkflowReadback({
   snapshot,
+  deployment,
   workflow,
   processId,
+  disabled,
 }: {
-  snapshot: CompanySnapshot
   workflow: Workflow
   processId: string
-}) {
+  disabled?: boolean
+} & (
+  | { snapshot: CompanySnapshot; deployment?: never }
+  | { snapshot?: never; deployment: DeploymentTarget & { processVersion: number; blueprintVersion: number } }
+)) {
   const [report, set] = useState<StudioWorkflowDrift>()
   const [message, say] = useState('')
   const [busy, lock] = useState(false)
@@ -42,6 +48,8 @@ export function WorkflowReadback({
         !s.signedIn ||
         !s.signInKey ||
         s.environmentAllowed === false ||
+        (deployment && (deployment.signInKey !== s.signInKey || s.environmentAllowed !== true ||
+          s.environment?.isDefault || s.environment?.canAuthor === false || !s.contractVerified)) ||
         s.environment?.id.toLowerCase() !== environmentId ||
         s.environment.type?.toLowerCase() !== 'sandbox'
       ) {
@@ -49,7 +57,10 @@ export function WorkflowReadback({
         return
       }
       const result = await checkStudioMcpWorkflowDrift(
-        { environmentId, workflowId: id, processId, review: { ...snapshot, signInKey: s.signInKey } },
+        {
+          environmentId, workflowId: id, processId,
+          ...(deployment ? { deployment } : { review: { ...snapshot, signInKey: s.signInKey } }),
+        },
         fetch,
         signal,
       )
@@ -63,7 +74,9 @@ export function WorkflowReadback({
       say('')
     } catch {
       say(
-        'Unable to verify this link. Reopen Business Core and check the sandbox, saved plan and connection.',
+        deployment
+          ? 'Unable to verify this link. Refresh the portfolio and check the sandbox, saved plan and connection.'
+          : 'Unable to verify this link. Reopen Business Core and check the sandbox, saved plan and connection.',
       )
     } finally {
       lock(false)
@@ -71,7 +84,7 @@ export function WorkflowReadback({
   }
   return (
     <div>
-      <button type="button" disabled={busy} onClick={() => read(environment, workflowId)}>
+      <button className={deployment ? "button button-secondary" : undefined} type="button" disabled={busy || disabled} onClick={() => read(environment, workflowId)}>
         Check Studio version
       </button>
       <div role="status">

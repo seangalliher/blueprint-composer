@@ -48,3 +48,13 @@ the random adoption process ID. Show it before validation. Do not append a
 company label or legal entity code. Preserve shared names and old authoring
 snapshots. Continue to bind and verify by full identities and the compiled
 definition. Never infer ownership from a display name or assume it is unique.
+
+## Check a recorded deployment without leaving the selection
+
+The planner may request the same explicit sandbox read for an existing
+service-verified workflow, including a shared process without a company.
+Pin the signed-in session, sandbox, process version, blueprint identity
+and version, company assignment and profile version. Check the saved link
+before and after the read. Match the retained plan to the requested workflow.
+Changing the target or design invalidates the displayed result. Keep this
+read separate from validation, creation, retry and operation.

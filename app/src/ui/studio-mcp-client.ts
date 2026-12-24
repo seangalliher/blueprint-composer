@@ -605,6 +605,7 @@ export async function fetchStudioMcpWorkflowConsumption(
 
 export async function checkStudioMcpWorkflowDrift(
   request: { processId: string; environmentId: string; workflowId: string
+    deployment?: DeploymentTarget & {processVersion:number;blueprintVersion:number}
     review?: {company:string;fingerprint:string;version:number;signInKey:string} },
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,

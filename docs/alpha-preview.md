@@ -189,6 +189,13 @@ company copy. It adds no company name or legal entity code. Existing drafts
 keep their original names. Use the saved workflow link and environment to
 verify identity before acting.
 
+For a service-verified workflow in the selected sandbox, choose **Check
+Studio version** beside the recorded link. Read the definition, revision
+and lifecycle separately. A changed definition deserves review even if the
+workflow name looks familiar. This snapshot leaves your links unchanged.
+A missing result can also mean missing access. Check Studio before creating
+another draft. Changing the environment clears the comparison.
+
 1. Expand the environment settings to sign in and choose **Use environment**.
    The company is the owner of the process. The environment is the Studio
    destination. Changing the destination clears the active review.

@@ -5,6 +5,8 @@ import { deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/
 import type { StudioConnectionStatus } from '../ui/studio-mcp-client'
 import { loadProcessHistory } from '../ui/process-catalog-helpers'
 import { navigationSearch } from '../ui/navigation'
+import { WorkflowReadback } from './WorkflowReadback'
+import { studioWorkflowIdentity } from '../domain/process-catalog'
 import { DeploymentSelection } from './DeploymentSelection'
 import type { Choice } from '../ui/deployment-selection'
 import './DeploymentReview.css'
@@ -105,9 +107,24 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
             <p>Company setup, standalone agents, apps and skills require separate review. This action installs none of them.</p>
           </>}
         </details>
-        {receipts.map(w => <p className="deploy-receipt" key={w.url}>Recorded {w.lifecycle} · {w.name} · Blueprint v{w.blueprintVersion}
-          {b?.version !== w.blueprintVersion && ' (different revision)'} · {w.verification}
-          {w.serviceRevision && ' · Studio revision '+w.serviceRevision}</p>)}
+        {receipts.map(w => {
+          const identity = studioWorkflowIdentity(w.url)
+          return <div className="deploy-receipt" key={JSON.stringify([w.url,revisionKey(d),w.serviceRevision])}>
+            <p>Recorded {w.lifecycle} · {w.name} · Blueprint v{w.blueprintVersion}
+              {b?.version !== w.blueprintVersion && ' (different revision)'} · {w.verification}
+              {w.serviceRevision && ' · Studio revision '+w.serviceRevision}</p>
+            {enabled && env?.type?.toLowerCase() === 'sandbox' && status?.signInKey &&
+              identity && b && p.blueprintId === b.id && w.verification === 'service-verified' &&
+              (d.companyId === 'shared' || d.companyVersion !== undefined) &&
+              <WorkflowReadback processId={p.id} disabled={disabled}
+                workflow={{name:w.name, stage:w.lifecycle, version:w.blueprintVersion, current:b.version === w.blueprintVersion,
+                  verification:w.verification, serviceRevision:w.serviceRevision,
+                  environment:identity.environmentId, workflowId:identity.workflowId}}
+                deployment={{company:d.companyId === 'shared' ? null : {id:d.companyId,version:d.companyVersion!},
+                  environmentId:env.id, signInKey:status.signInKey, processVersion:p.version,
+                  blueprintId:b.id, blueprintVersion:b.version}} />}
+          </div>
+        })}
         {blocked && (!receipts.length || c.pin !== revisionKey(d)) && <p>{blocked}</p>}
         {canOpen && <button className="button button-primary" type="button" disabled={disabled} aria-expanded={active===p.id}
           onClick={() => select(active===p.id ? '' : p.id)}>{active===p.id?'Close review':'Review in Studio'}</button>}
