@@ -81,3 +81,29 @@ Record the anonymous first-attempt outcome, any hint, the failed or unknown
 check and profile recovery result under #5. Record the tested build and
 release decision under #21. These checks grant no tenant access or permission
 to create, publish, activate or run anything.
+
+## Check whether people can find both starting points
+
+After the timed study, offer these optional tasks in separate disposable
+workspaces. Alternate the order across participants. Keep the first-use
+result separate. Supply the November 2026 catalog workbook locally and a
+plain text file named Returns.txt containing the following two sentences.
+
+> The clerk checks evidence. A manager must approve the return.
+
+Ask the participant to turn that file into a design. Have them identify
+the source for the manager decision, add an advisory agent before the
+decision, and explain what would happen if the manager said no. Ask them
+to reopen the design and show the approval is still there.
+
+For the other task, ask them to find the Finance scenario for recording
+supplier invoices in the Microsoft catalog, set the regional controller
+as owner and add a check of the regional invoice reference. Have them
+show which part came from Microsoft and which part they added.
+
+For each task record whether the participant found the right starting
+point without a hint, reopened the expected design and could explain one
+manual step. Stop before signing in or deploying. Record which labels
+caused confusion and whether the participant thought saving a design had
+already changed a business system. These are observations about usability.
+Only a verified service run can establish what a workflow executed.

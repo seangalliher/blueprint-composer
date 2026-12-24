@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
 import type { StudioMcpValidation } from '../ui/studio-mcp-client'
 
+const starting = 'Starting Teams test…'
 const offer = z.discriminatedUnion('state', [
   z.object({ state: z.literal('ready'), key: z.uuid(), name: z.string() }),
   z.object({
@@ -45,11 +46,14 @@ export function ApprovalRehearsal({
   const [checked, setChecked] = useState<z.infer<typeof preview>>()
   const [error, setError] = useState('')
   const [outcome, report] = useState('')
+  const [recovering, setRecovering] = useState(false)
+  const [requestedAt, setRequestedAt] = useState('')
   const [send, allow] = useState(false)
   const [pending, setPending] = useState('')
   const [confirmed, confirm] = useState(false)
   const draft = checked?.draft
   const invoice = process.bpc?.bpcSequenceId === '75.50.020.000'
+  const card = invoice ? 'Supplier invoice review' : 'Simulated manager review'
   const input = {
     processId: process.id,
     processVersion: process.version,
@@ -81,7 +85,12 @@ export function ApprovalRehearsal({
       if (!response.ok) throw Error()
       const data = await response.json()
       if (create) saved(managedProcessSchema.parse(data.process))
-      else setChecked(preview.parse(data))
+      else {
+        const verified = preview.parse(data)
+        setRecovering(false)
+        if (verified.draft?.state !== 'linked' || !verified.draft.pending) setRequestedAt('')
+        setChecked(verified)
+      }
     } catch {
       setError(
         create
@@ -104,7 +113,8 @@ export function ApprovalRehearsal({
     )
       return
     busy(true)
-    setPending(draft.pending ? 'Checking history…' : 'Check your Teams chat for the test card…')
+    if (!draft.pending) setRequestedAt(new Date().toLocaleTimeString())
+    setPending(draft.pending ? 'Checking history…' : starting)
     setError('')
     report('')
     setChecked(undefined)
@@ -139,15 +149,17 @@ export function ApprovalRehearsal({
           ? 'The workflow flagged the price difference. The brief was returned for revision.'
           : 'The decision led to revision.',
         inconclusive: 'The actions did not prove a decision.',
-        waiting: 'The run is still pending. Respond in Teams and check the routes again.',
+        waiting: 'The existing run is still waiting. A late Teams response can still finish it.',
         unresolved: 'The start is unresolved. Check Studio history. Do not repeat the test.',
       }
+      setRecovering(result === 'waiting' || result === 'unresolved')
       report(
         'Workflow off. ' +
           explanation[result] +
           (matched === false ? ' Based on the only new run in Studio history.' : ''),
       )
     } catch {
+      setRecovering(true)
       setError(
         'Check the workflow in Studio now. Verify it is off, then check approval routes to recover the test. Do not repeat the run.',
       )
@@ -193,11 +205,20 @@ export function ApprovalRehearsal({
         disabled={disabled || !!pending}
         onClick={() => void submit(false)}
       >
-        {pending || 'Check approval routes (read-only)'}
+        {recovering ? 'Refresh existing test (read-only)' : 'Check approval routes (read-only)'}
       </button>
+      {pending && <p role="status">{pending}</p>}
+      {(pending === starting || recovering || (draft?.state === 'linked' && draft.pending)) && (
+        <p>
+          In Teams, open the newest <strong>Composer sandbox • {card}</strong> card for {account}.
+          {requestedAt && <> Test requested at {requestedAt} local time.</>}{' '}
+          If you already responded, wait for Studio to record your decision.
+          {recovering && <> Refresh the existing test, then choose <strong>Check history and turn off</strong>. This sends no new card.</>}
+        </p>
+      )}
       {outcome && <p role="status">{outcome}</p>}
       {error && <p role="alert">{error}</p>}
-      {checked && (
+      {checked && draft?.state !== 'linked' && (
         <p role="status">
           Studio accepted the test definition.{' '}
           {invoice
@@ -246,7 +267,7 @@ export function ApprovalRehearsal({
           </p>
           {draft.outcome && (
             <p>
-              Last result ·{' '}
+              {draft.pending ? 'Previous completed test' : 'Last result'} ·{' '}
               {draft.outcome === 'brief'
                 ? 'Discrepancy brief reviewed'
                 : draft.outcome === 'owner'
@@ -266,8 +287,8 @@ export function ApprovalRehearsal({
               ) : (
                 <>
                   <p>
-                    Use a saved sign-in. Keep Composer open and respond in Teams. If the connector stops
-                    waiting, check the history before another run. This test can consume Copilot credits.
+                    Keep Composer open. Look for <strong>Composer sandbox • {card}</strong> in Teams.
+                    This test requires a saved sign-in and can consume Copilot credits.
                   </p>
                   <label>
                     <input

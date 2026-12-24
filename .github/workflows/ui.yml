@@ -47,7 +47,7 @@ jobs:
           - suite: decision-lab-and-review
             files: src/ui/decision-lab.browser.test.ts src/ui/review-queue.browser.test.ts server/studio-author.test.ts
           - suite: studio
-            files: src/ui/studio-readiness.browser.test.ts src/ui/provisioning-panel.browser.test.ts src/ui/studio-reverify.browser.test.ts src/ui/review-agent.browser.test.ts src/ui/workflow-observation.browser.test.ts
+            files: src/ui/approval-rehearsal.browser.test.ts src/ui/studio-readiness.browser.test.ts src/ui/provisioning-panel.browser.test.ts src/ui/studio-reverify.browser.test.ts src/ui/review-agent.browser.test.ts src/ui/workflow-observation.browser.test.ts
     defaults:
       run:
         working-directory: app

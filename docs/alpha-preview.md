@@ -102,9 +102,12 @@ the clerk's evidence, pay a refund or complete the process owner's review.
 4. Respond to the private test card in Teams. Approval should lead to pending
    owner review. Rejection should lead to revision. Confirm the workflow is
    off and compare the result with Studio run history.
-5. If Composer stopped waiting, reopen the same process, validate and check
-   approval routes again. **Check history and turn off** never submits another
-   test. If deactivation is unconfirmed, check the workflow in Studio and
+5. If the workflow turns off while a response is pending, the existing run
+   can still finish. Match the newest Teams card to the title and local
+   request time in Composer. After responding, choose **Refresh existing
+   test (read-only)**, then **Check history and turn off**. After a restart,
+   reopen the same process, validate and check approval routes again.
+   Checking history never submits another test. If deactivation is unconfirmed, check the workflow in Studio and
    disable it there. Keep the same workspace until the result is reconciled.
 
 ### Supplier invoice comparison
