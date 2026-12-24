@@ -170,7 +170,7 @@ function CheckHistory({design, author, environment, savedLink}: {environment:str
   }, [p.id,state])
   if (state==='clear') return author(design,()=>setState('inspect'))
   if (state==='checking') return <p role="status">Checking saved attempts…</p>
-  const history = navigationSearch({view:'processes',process:{id:p.id,version:p.version},blueprint:{id:b.id,version:b.version}},location.search)
+  const history = navigationSearch({view:'workflows',process:{id:p.id,version:p.version},blueprint:{id:b.id,version:b.version}},location.search+'&from=portfolio')
   return <div>
     <p role="alert">{state==='failed' ? 'Could not verify the complete draft history.' :
       'Draft creation is unconfirmed. Check the process and Studio before attempting another draft.'}</p>
@@ -182,7 +182,7 @@ function CheckHistory({design, author, environment, savedLink}: {environment:str
         : receipt==='error' ? 'Could not confirm this process revision. Reload the portfolio and check history.'
         : 'Look for a verified link saved locally for this blueprint and environment. This sends no Studio request.'}</p>
     </>}
-    <a href={history+'&from=portfolio'}>Open process history</a>
+    <a href={history+'#generation-history'}>Open process history</a>
     {state==='failed' && <button className="button button-secondary" onClick={()=>setState('checking')}>Check history again</button>}
   </div>
 }

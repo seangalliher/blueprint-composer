@@ -234,11 +234,43 @@ try {
   await expect(button('Validate draft (read-only)')).toHaveCount(0)
   expect(validations).toHaveLength(3)
   expect(writes).toHaveLength(2)
+  const recoveryLink=await plan.getByRole('link',{name:'Open process history'}).getAttribute('href')
   await button('Clear selection').click()
   await expect(plan.getByLabel('Open selection file')).toBeVisible()
   await plan.getByLabel('Open selection file').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{}')})
   await expect(plan).toContainText('Could not open')
   await expect(plan.getByRole('checkbox').first()).not.toBeChecked()
+  const job={id:'interrupted-review',status:'failed',stage:'Create failed',createdAt:now,updatedAt:now,
+    processId:original.id,processVersion:original.version,blueprintId:original.blueprintId,
+    blueprintVersion:writes[1].blueprintVersion,sourceNodeIds:[],unconfiguredNodeIds:[]}
+  await page.route('**/api/processes/local-two/revisions/*',route=>route.fulfill({json:{
+    id:original.id,version:original.version,snapshot:original}}))
+  await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{
+    processId:original.id,page:{limit:50,offset:0,total:1,hasMore:false},jobs:[job],artifacts:[],entries:[{job,manifestId:null,artifactUrl:null,observations:[],
+      actions:['review-failure','reconcile-creation'],cancellationSupported:false}]}}))
+  const recoveryUrl=new URL(recoveryLink,page.url())
+  expect(recoveryUrl.searchParams.getAll('from')).toEqual(['portfolio'])
+  expect(recoveryUrl.searchParams.get('processId')).toBe(original.id)
+  await plan.locator('.deploy-options label').filter({hasText:'North Ltd'}).getByRole('checkbox').check()
+  await button('Review in Studio').click()
+  await expect(plan).toContainText('Draft creation is unconfirmed')
+  await plan.getByRole('link',{name:'Open process history'}).click()
+  await expect(page).toHaveURL(recoveryUrl.href)
+  const history=page.getByRole('region',{name:'Retained generation history'})
+  await expect(history).toBeVisible()
+  await expect(history).toContainText(job.id)
+  await expect(history.getByRole('button',{name:'Review interrupted creation'})).toBeInViewport()
+  await expect(history).toBeInViewport()
+  await expect(history).toBeFocused()
+  await page.setViewportSize({width:390,height:844})
+  await page.reload()
+  await expect(history).toBeFocused()
+  await expect(history).toBeInViewport()
+  await button('Review interrupted creation').click()
+  await expect(page.getByRole('dialog')).toContainText(job.id)
+  await expect(button('Record result')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  expect(writes).toHaveLength(2)
   console.log('Invoice collection, company context, target switch, partial deployment and fresh review passed')
 } finally {
   await browser?.close()

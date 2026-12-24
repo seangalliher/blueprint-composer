@@ -403,6 +403,19 @@ export function ProcessCatalogView({ blueprints, creationBlueprints = blueprints
     if (history.data?.jobs.some(job => ['queued', 'running'].includes(job.status)) && next.jobs.every(job => !['queued', 'running'].includes(job.status))) setReloadKey(current => current + 1)
   })
   const selectedHistory = history.processId === selectedId ? history : undefined
+  const historyPanel = useRef<HTMLElement>(null)
+  const focusedHistory = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (activePresentation !== 'workflows' || window.location.hash !== '#generation-history' ||
+        !selectedId || !historyPanel.current || !selectedHistory || selectedHistory.loading) return
+    const panel = historyPanel.current
+    if (focusedHistory.current === panel || !panel.getClientRects().length) return
+    focusedHistory.current = panel
+    if (document.activeElement === document.body || document.activeElement === panel) {
+      panel.focus({ preventScroll: true })
+      panel.scrollIntoView({ block: 'start' })
+    }
+  }, [activePresentation, selectedId, selectedHistory])
   const historyPending = selectedHistory?.data?.jobs.some(job => job.status === 'queued' || job.status === 'running') ?? false
   const scopedHistory = historyForBlueprint(selectedHistory?.data, selected, blueprint)
   const workflowHistory = latestWorkflowHistory(selectedHistory?.data, selected, blueprint, selectedWorkflow)
@@ -752,6 +765,29 @@ export function ProcessCatalogView({ blueprints, creationBlueprints = blueprints
       {isNew && <p className="pc-source-note">Workflows are available after this process is saved.</p>}
     </>}
   </section>
+  const historyFirst = typeof window !== 'undefined' && window.location.hash === '#generation-history'
+  const retainedHistory = activePresentation === 'workflows' && selected && !isNew && <section id="generation-history" ref={historyPanel} tabIndex={-1} className="pc-history pc-section" aria-label="Retained generation history"><div className="pc-section-heading"><h3>Retained generation history</h3><IconButton label="Refresh generation history" disabled={!!selectedHistory?.loading} onClick={() => setHistoryRefresh(current => current + 1)}><RefreshCw size={16} className={selectedHistory?.loading ? 'spin' : ''} /></IconButton></div>
+    {selectedHistory?.loading && <p role="status">Loading retained history</p>}
+    {selectedHistory?.error && <div className="inline-alert" role="alert">{selectedHistory.error} {selectedHistory.data ? 'Records below are the last observation, not current status.' : 'No fallback jobs or artifacts are shown.'}</div>}
+    {blueprint && selectedHistory?.current && !scopedHistory.length && <p>{processHistoryComplete(selectedHistory.data) ? `No retained generation jobs for this blueprint v${blueprint.version} in the complete process history.` : `No jobs for this blueprint v${blueprint.version} in loaded history. Older jobs may remain.`}</p>}
+    {selectedHistory?.data && <p className="pc-source-note">{blueprint ? `${scopedHistory.length} jobs for this blueprint v${blueprint.version}` : 'Blueprint scope unavailable'} / {selectedHistory.data.jobs.length}{selectedHistory.data.page ? ` of ${selectedHistory.data.page.total}` : ''} process-wide jobs loaded.</p>}
+    {historyPending && <div className="monitoring-control"><p>{historyMonitoring ? 'Monitoring retained jobs for this process, including other blueprint versions.' : 'Monitoring stopped. Last observed jobs may still be running.'} Stopping monitoring does not cancel server work.</p><button type="button" className="button button-secondary" onClick={() => { if (historyMonitoring) onStopMonitoring?.(selectedId); else setHistoryRefresh(current => current + 1); setHistoryMonitoring(current => !current) }}>{historyMonitoring ? <Pause size={14} /> : <Play size={14} />}{historyMonitoring ? 'Stop monitoring' : 'Resume monitoring'}</button></div>}
+    <ol className="pc-history-list">{scopedHistory.map(entry => {
+      const observations = entry.observations.filter(observation => observation.processId === selected.id && observation.manifestId === entry.manifestId && observation.artifactUrl === entry.artifactUrl).sort((left, right) => Date.parse(right.checkedAt) - Date.parse(left.checkedAt))
+      return <li key={entry.job.id}><div className="pc-section-heading"><strong>{entry.job.id}</strong><Badge tone={entry.job.status === 'failed' ? 'warning' : 'neutral'}>{selectedHistory?.current ? entry.job.status : `Last observed: ${entry.job.status}`}</Badge></div><p>Process v{entry.job.processVersion} / blueprint v{entry.job.blueprintVersion}</p><p>{entry.job.stage}</p><p className="muted">Observed {dateTime(entry.job.updatedAt)}</p>{entry.job.error && <p>{entry.job.error}</p>}
+        <div className="pc-history-facts"><Badge>Retained artifact observation: {observations[0]?.status ?? 'unknown'}</Badge><span>Test / publication / execution: unknown</span></div>
+        {!!observations.length && <details><summary>Retained artifact observations ({observations.length})</summary><ul>{observations.map(observation => <li key={observation.id}><strong>{observation.status}</strong> / {dateTime(observation.checkedAt)}<p>{observation.reasons.join(' ')}</p></li>)}</ul></details>}
+        {entry.artifactUrl && entry.actions.includes('inspect-retained') && <a className="text-button" href={entry.artifactUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />Inspect retained Copilot Studio draft</a>}
+        {entry.actions.includes('verify-retained') && <button type="button" className="button button-secondary" disabled={!onVerifyStudioDraft || !selectedHistory?.current || !canMutateWorkflows || dirty || !!creatingId || !!savingId || !!creationState?.pending} onClick={() => void createStudioDraft(selected, entry.job.id)}><RefreshCw size={14} />Verify retained draft</button>}
+        {entry.job.status === 'failed' && !entry.artifactUrl && !entry.job.reconciliation && <p className="boundary-note">Creation result requires reconciliation. No retained URL does not prove that no native draft was created.</p>}
+        {entry.actions.includes('reconcile-creation') && <button type="button" className="button button-secondary" disabled={!selectedHistory?.current || !!creatingId || !!savingId} title={selectedHistory?.current ? undefined : 'Refresh history before recording a result.'} onClick={() => setReconcileTarget(reconcileDetails(selectedHistory?.data, entry.job))}><ClipboardCheck size={14} />Review interrupted creation</button>}
+        {entry.job.reconciliation && <p className="boundary-note">You recorded on {dateTime(entry.job.reconciliation.reconciledAt)} that no draft was found for this attempt. Your note: {entry.job.reconciliation.note}</p>}
+      </li>
+    })}</ol>
+    {selectedHistory?.data?.page?.hasMore && <div className="pc-history-more"><p>More process-wide history remains. Older jobs for this blueprint version may not be loaded.</p><button type="button" className="button button-secondary" disabled={selectedHistory.loading} onClick={() => setHistoryPages(current => current + 1)}><Plus size={15} />Load more history</button></div>}
+    {selectedHistory?.data && !selectedHistory.data.page?.hasMore && !processHistoryComplete(selectedHistory.data) && <p className="boundary-note">History completeness is unknown. Loaded records do not establish a complete history.</p>}
+  </section>
+
   const saveBar = selected && <footer className="pc-save-bar"><span>{busy ? savingId === selected.id ? 'Saving process' : 'Copilot Studio creation pending' : dirty ? 'Unsaved changes' : 'Saved record'}</span><div className="pc-actions">
     {activePresentation === 'overview' ? <button type="button" className="button button-secondary" disabled={busy} onClick={cancelEditing}><X size={15} />Cancel editing</button>
       : <IconButton label="Discard process changes" disabled={!dirty || busy} onClick={() => setDiscardId(selected.id)}><RotateCcw size={17} /></IconButton>}
@@ -829,6 +865,7 @@ export function ProcessCatalogView({ blueprints, creationBlueprints = blueprints
               {blueprintSummary}
             </>)}
             {activePresentation === 'workflows' && <>
+              {historyFirst && retainedHistory}
               <p className="pc-source-note">{blueprint?.name ?? 'Blueprint unavailable'}{blueprint ? ` / source v${blueprint.version}` : ''} / Process record v{selected.version}</p>
               {dirty && <p className="boundary-note">Unsaved process changes are retained, including details and workflow links. Creation is unavailable until they are saved.</p>}
               <form onSubmit={event => void saveProcess(event)}><section className="pc-section" aria-label="Registered workflows"><div className="pc-section-heading"><h3><Workflow size={15} />Registered workflows<span className="count">{workflowGroups.current.length}</span></h3><button type="button" className="button button-secondary" onClick={() => { if (canMutateWorkflows) setWorkflowTargetId(selected.id) }} disabled={!canMutateWorkflows || selected.workflows.length >= 30}><Plus size={15} />Register workflow link</button></div>
@@ -854,27 +891,7 @@ export function ProcessCatalogView({ blueprints, creationBlueprints = blueprints
               {externalCreation?.message && !externalCreation.pending && !externalCreation.error && <p className="pc-notice" role="status">{externalCreation.message}</p>}
               {(externalCreation?.error || !externalCreation && creationError?.id === selected.id) && <div className="inline-alert" role="alert"><CircleAlert size={16} /><span>{externalCreation?.error ?? creationError?.message}</span></div>}
               {externalCreation?.error && externalCreation.workflowUrl && studioWorkflowIdentity(externalCreation.workflowUrl) && <a href={externalCreation.workflowUrl} target="_blank" rel="noopener noreferrer" className="text-button"><ExternalLink size={15} />Inspect retained Copilot Studio draft</a>}
-              {!isNew && <section className="pc-history pc-section" aria-label="Retained generation history"><div className="pc-section-heading"><h3>Retained generation history</h3><IconButton label="Refresh generation history" disabled={!!selectedHistory?.loading} onClick={() => setHistoryRefresh(current => current + 1)}><RefreshCw size={16} className={selectedHistory?.loading ? 'spin' : ''} /></IconButton></div>
-                {selectedHistory?.loading && <p role="status">Loading retained history</p>}
-                {selectedHistory?.error && <div className="inline-alert" role="alert">{selectedHistory.error} {selectedHistory.data ? 'Records below are the last observation, not current status.' : 'No fallback jobs or artifacts are shown.'}</div>}
-                {blueprint && selectedHistory?.current && !scopedHistory.length && <p>{processHistoryComplete(selectedHistory.data) ? `No retained generation jobs for this blueprint v${blueprint.version} in the complete process history.` : `No jobs for this blueprint v${blueprint.version} in loaded history. Older jobs may remain.`}</p>}
-                {selectedHistory?.data && <p className="pc-source-note">{blueprint ? `${scopedHistory.length} jobs for this blueprint v${blueprint.version}` : 'Blueprint scope unavailable'} / {selectedHistory.data.jobs.length}{selectedHistory.data.page ? ` of ${selectedHistory.data.page.total}` : ''} process-wide jobs loaded.</p>}
-                {historyPending && <div className="monitoring-control"><p>{historyMonitoring ? 'Monitoring retained jobs for this process, including other blueprint versions.' : 'Monitoring stopped. Last observed jobs may still be running.'} Stopping monitoring does not cancel server work.</p><button type="button" className="button button-secondary" onClick={() => { if (historyMonitoring) onStopMonitoring?.(selectedId); else setHistoryRefresh(current => current + 1); setHistoryMonitoring(current => !current) }}>{historyMonitoring ? <Pause size={14} /> : <Play size={14} />}{historyMonitoring ? 'Stop monitoring' : 'Resume monitoring'}</button></div>}
-                <ol className="pc-history-list">{scopedHistory.map(entry => {
-                  const observations = entry.observations.filter(observation => observation.processId === selected.id && observation.manifestId === entry.manifestId && observation.artifactUrl === entry.artifactUrl).sort((left, right) => Date.parse(right.checkedAt) - Date.parse(left.checkedAt))
-                  return <li key={entry.job.id}><div className="pc-section-heading"><strong>{entry.job.id}</strong><Badge tone={entry.job.status === 'failed' ? 'warning' : 'neutral'}>{selectedHistory?.current ? entry.job.status : `Last observed: ${entry.job.status}`}</Badge></div><p>Process v{entry.job.processVersion} / blueprint v{entry.job.blueprintVersion}</p><p>{entry.job.stage}</p><p className="muted">Observed {dateTime(entry.job.updatedAt)}</p>{entry.job.error && <p>{entry.job.error}</p>}
-                    <div className="pc-history-facts"><Badge>Retained artifact observation: {observations[0]?.status ?? 'unknown'}</Badge><span>Test / publication / execution: unknown</span></div>
-                    {!!observations.length && <details><summary>Retained artifact observations ({observations.length})</summary><ul>{observations.map(observation => <li key={observation.id}><strong>{observation.status}</strong> / {dateTime(observation.checkedAt)}<p>{observation.reasons.join(' ')}</p></li>)}</ul></details>}
-                    {entry.artifactUrl && entry.actions.includes('inspect-retained') && <a className="text-button" href={entry.artifactUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />Inspect retained Copilot Studio draft</a>}
-                    {entry.actions.includes('verify-retained') && <button type="button" className="button button-secondary" disabled={!onVerifyStudioDraft || !selectedHistory?.current || !canMutateWorkflows || dirty || !!creatingId || !!savingId || !!creationState?.pending} onClick={() => void createStudioDraft(selected, entry.job.id)}><RefreshCw size={14} />Verify retained draft</button>}
-                    {entry.job.status === 'failed' && !entry.artifactUrl && !entry.job.reconciliation && <p className="boundary-note">Creation result requires reconciliation. No retained URL does not prove that no native draft was created.</p>}
-                    {entry.actions.includes('reconcile-creation') && <button type="button" className="button button-secondary" disabled={!selectedHistory?.current || !!creatingId || !!savingId} title={selectedHistory?.current ? undefined : 'Refresh history before recording a result.'} onClick={() => setReconcileTarget(reconcileDetails(selectedHistory?.data, entry.job))}><ClipboardCheck size={14} />Review interrupted creation</button>}
-                    {entry.job.reconciliation && <p className="boundary-note">You recorded on {dateTime(entry.job.reconciliation.reconciledAt)} that no draft was found for this attempt. Your note: {entry.job.reconciliation.note}</p>}
-                  </li>
-                })}</ol>
-                {selectedHistory?.data?.page?.hasMore && <div className="pc-history-more"><p>More process-wide history remains. Older jobs for this blueprint version may not be loaded.</p><button type="button" className="button button-secondary" disabled={selectedHistory.loading} onClick={() => setHistoryPages(current => current + 1)}><Plus size={15} />Load more history</button></div>}
-                {selectedHistory?.data && !selectedHistory.data.page?.hasMore && !processHistoryComplete(selectedHistory.data) && <p className="boundary-note">History completeness is unknown. Loaded records do not establish a complete history.</p>}
-              </section>}
+              {!historyFirst && retainedHistory}
             </>}
             {activePresentation === 'workflow' && (selectedWorkflow ? <>
               <p className="pc-source-note">{selected.name} / {blueprint?.name} / Source blueprint v{selectedWorkflow.blueprintVersion}</p>

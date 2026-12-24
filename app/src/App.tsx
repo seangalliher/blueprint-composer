@@ -314,7 +314,8 @@ function App({ renderDecisionLab }: AppProps = {}) {
 
   useEffect(() => {
     const initial = parseNavigation(window.location.search)
-    if (!initial.error) window.history.replaceState(null, '', `${window.location.pathname}${navigationSearch(initial.context, window.location.search)}`)
+    const anchor = initial.context.view === 'workflows' && initial.context.process && window.location.hash === '#generation-history' ? '#generation-history' : ''
+    if (!initial.error) window.history.replaceState(null, '', `${window.location.pathname}${navigationSearch(initial.context, window.location.search)}${anchor}`)
     const restore = () => {
       const next = parseNavigation(window.location.search)
       contextRef.current = next.context

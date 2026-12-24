@@ -55,7 +55,7 @@ export const studioDraftRequestSchema = z.strictObject({
 
 /**
  * What a person records after checking Copilot Studio for a draft that a failed attempt may have left behind. The
- * Composer cannot look, so this is an attestation. It is kept with the job, set once and never changed or removed.
+ * Composer can find possible matches, but the person must verify the result. It is kept with the job, set once and never changed or removed.
  */
 const reconciliationNote = z.string().trim().min(1).max(500).regex(/^[^\p{Cc}]+$/u, 'The note must be one line of text.')
 export const studioDraftReconcileRequestSchema = z.strictObject({ outcome: z.literal('no-draft-found'), note: reconciliationNote })

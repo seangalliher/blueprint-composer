@@ -194,7 +194,9 @@ the local process for a service-verified link to that blueprint revision in
 the selected environment. It keeps the other selections and sends no Studio
 request. If a link appears, use **Check Studio version** to compare it with
 the service. A missing link does not prove the draft was never created.
-Check process history and Studio before considering another attempt.
+Choose **Open process history** to go directly to the retained attempts for
+that process and blueprint revision. Use **Review interrupted creation**
+to look for possible matches in Studio before considering another attempt.
 
 For a service-verified workflow in the selected sandbox, choose **Check
 Studio version** beside the recorded link. Read the definition, revision
