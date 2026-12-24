@@ -116,6 +116,14 @@ the clerk's evidence, pay a refund or complete the process owner's review.
    Checking history never submits another test. If deactivation is unconfirmed, check the workflow in Studio and
    disable it there. Keep the same workspace until the result is reconciled.
 
+### Review a control before saving
+
+In the diagram editor, change the owner of an approval or insert a task on
+one of its routes. Expand **Review changes** in the inspector to compare the
+saved revision with your draft. Select **Edit** beside a control to go back
+to it. Undo and redo update the comparison. This review covers approvals,
+rules and decisions. It does not grant access or update a running workflow.
+
 ### Supplier invoice comparison
 
 Use the November 2026 **75.50.020.000** example above, choose **Record

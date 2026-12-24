@@ -1,6 +1,7 @@
 import type { Blueprint, ProcessNode } from './contracts'
 import type { Collection } from './collections'
 import { validateCollection } from './collections'
+import { isControl, sameEvidence } from './control-changes'
 import { validateBlueprint } from './blueprint'
 
 export const modes = ['Manual', 'Assisted', 'Prevention'] as const
@@ -92,10 +93,9 @@ export function fork(base: Blueprint, mode: Mode, c?: Collection): Blueprint {
 }
 export function controlLoss(base: Blueprint, next: Blueprint, c?: Collection) {
   const issues: string[] = []
-  const controls = (node: ProcessNode) => ['approval', 'rule', 'decision'].includes(node.kind)
   const routes = (b: Blueprint, id: string) => JSON.stringify(b.edges
     .filter(e => e.from === id).map(e => JSON.stringify([e.to, e.label ?? ''])).sort())
-  for (const before of base.nodes.filter(controls)) {
+  for (const before of base.nodes.filter(isControl)) {
     const after = next.nodes.find(m => m.id === before.id && m.kind === before.kind)
     if (!after) {
       issues.push('Missing control · ' + before.label)
@@ -106,10 +106,15 @@ export function controlLoss(base: Blueprint, next: Blueprint, c?: Collection) {
         before.instructions !== after.instructions) issues.push('Control purpose changed · ' + before.label)
     if (before.evidenceIds.some(id => !after.evidenceIds.includes(id)))
       issues.push('Required evidence removed · ' + before.label)
+    if (before.evidenceIds.some(id => {
+      const source = base.sources.find(s => s.id === id)
+      const revised = next.sources.find(s => s.id === id)
+      return source && revised && !sameEvidence(source, revised)
+    })) issues.push('Control evidence revised · ' + before.label)
     if (routes(base, before.id) !== routes(next, after.id))
       issues.push('Control routing changed · ' + before.label)
   }
-  for (const step of next.nodes.filter(controls)) {
+  for (const step of next.nodes.filter(isControl)) {
     if (!step.lane.trim() || /^unassigned$/i.test(step.lane.trim()))
       issues.push('Missing control owner · ' + step.label)
     if (!step.evidenceIds.length || step.evidenceIds.some(id => !next.sources.some(s => s.id === id)))

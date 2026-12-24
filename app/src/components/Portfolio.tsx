@@ -305,6 +305,7 @@ export function Portfolio() {
   if (view.drawing && subject && sheet?.nodes.length && !sample && !create && !draft && !error &&
       !recovery?.pending && !localStorage.getItem('composer.activeCheck')) {
     return <main className="pf drawing-room">
+      <h1 className="sr-only">Process diagram · {subject.name}</h1>
       <ProcessDiagram key={subject.id} trail={trail(subject)} blueprint={sheet} {...visualProps(subject,sheet)}
         workspace={{processId:subject.id,company:companyOf(subject),processVersion:subject.version,strategy:<>{strategyLink(subject,sheet)}{compare(subject,sheet)}</>,
           back:()=>{if(mapHome){preview(subject.id);go({...view,drawing:false})}else returnMap(subject)},

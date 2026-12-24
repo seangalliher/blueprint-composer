@@ -15,6 +15,7 @@ import type { Blueprint, ProcessNode } from '../domain/contracts'
 import { validateBlueprint } from '../domain/blueprint'
 import { validateCollection } from '../domain/collections'
 import { insertStep, updateStep } from '../ui/swimlanes'
+import { ControlChanges } from './ControlChanges'
 import { SopDiff } from './SopDiff'
 import { StepMap } from './StepMap'
 import { LaneBoard, type Context } from './LaneBoard'
@@ -497,6 +498,12 @@ export function VisualEditor({
                     </button>
                   </div>
                 </>
+              )}
+              {dirty && !adding && (
+                <ControlChanges saved={original} draft={draft} open={id => {
+                  pick(id)
+                  requestAnimationFrame(() => root.current?.querySelector<HTMLTextAreaElement>('.studio-dock textarea')?.focus())
+                }} />
               )}
               <datalist id="draft-roles">
                 {[...new Set(original.nodes.concat(draft.nodes).map((n) => n.lane))].map((l) => (
