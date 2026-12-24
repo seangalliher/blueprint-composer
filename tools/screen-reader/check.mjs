@@ -1,3 +1,4 @@
+import { returnJourney } from './returns.mjs'
 import { nvda } from '@guidepup/guidepup'
 import { createRequire } from 'node:module'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -101,7 +102,11 @@ try {
   )
   await checkpoint(page.getByRole('application', { name: /Case outcomes/ }), 'case outcomes', null)
   await checkpoint(page.getByText('All metric values', { exact: true }), 'all metric values')
-  await checkpoint(page.getByRole('application', { name: /Cycle time by case/ }), 'cycle time by case', null)
+  await checkpoint(
+    page.getByRole('application', { name: /Cycle time by case/ }),
+    'cycle time by case',
+    null,
+  )
   await page.keyboard.press('Escape')
   await checkpoint(page.getByRole('link', { name: 'Estimate costs and value' }), 'estimate costs')
   await checkpoint(page.getByRole('tab', { name: 'Process Design' }), 'process design')
@@ -114,6 +119,7 @@ try {
       null,
     )
   }
+  await returnJourney(page, base, started ? nvda : null)
   if (failures) throw Error(failures + ' expected NVDA announcements missing')
 } finally {
   try {

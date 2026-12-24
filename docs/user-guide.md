@@ -1405,3 +1405,9 @@ On an adopted company copy, choose **Company procedure** first. The parent docum
 5. Choose a recommendation and record the reason. This locks case selection for that review. **Download review** saves excerpts, reasons and aggregate case evidence locally. Treat the file as private. Close and reopen to start again. Changes to the process require a separate design edit.
 
 These counts describe a supplied file. They cannot verify a deployment, prove a control failed or authorize an exception.
+
+## Keyboard shortcuts through the process map
+
+On the portfolio map with the business areas visible, press Tab at the start of the page for **Skip to processes**. Press Enter to move to the list. Tab to a process and press Enter to select it. The next Tab reveals **Skip to workflow actions**. Press Enter and Tab through the linked workflow and agent counts to **Create workflow**. Continue tabbing past either shortcut to keep browsing normally.
+
+Opening **Blueprint library** from the keyboard places focus on the heading. The next Tab reaches **Start with a procedure**.

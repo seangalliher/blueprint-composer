@@ -243,3 +243,22 @@
 .starter-options fieldset { border:0; margin:0 0 14px; padding:0; min-width:0; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); }
 .starter-options label { min-width:0; }
 .starter-options input { width:100%; }
+
+.pf a.pf-skip {
+  position: fixed;
+  inset: 12px auto auto 12px;
+  z-index: 100;
+  background: var(--pbc-surface);
+  color: var(--pbc-link);
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  padding: 10px 16px;
+  max-width: calc(100vw - 24px);
+}
+.pf a.pf-skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+}

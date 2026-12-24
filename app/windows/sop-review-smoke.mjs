@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import { returnJourney } from '../../tools/screen-reader/returns.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -150,6 +151,7 @@ try {
   await expect(review.getByText(/Reported cases · unverified/)).toBeVisible()
   await expect(review.getByText(/1 recorded · 1 missing/)).toBeVisible()
   console.log('SOP comparison, company isolation and private notes passed')
+  await returnJourney(page, 'http://127.0.0.1:48969', null)
 } finally {
   await browser?.close()
   if (app?.exitCode === null) {

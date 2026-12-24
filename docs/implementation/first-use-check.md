@@ -107,3 +107,17 @@ manual step. Stop before signing in or deploying. Record which labels
 caused confusion and whether the participant thought saving a design had
 already changed a business system. These are observations about usability.
 Only a verified service run can establish what a workflow executed.
+
+## Automated Returns check
+
+Run the Windows screen reader workflow for NVDA, or build the app and run
+`node tools/screen-reader/check.mjs --rehearse` from the repository root
+with Edge and the dependencies in tools/screen-reader installed. The Returns
+exercise uses the same two sentences as the independent task. It follows the
+actual Tab order through source review, manager approval and advisory agent
+selection, then reloads the portfolio and checks that both branches survived.
+The harness supplies the file and reopens the page directly. The keyboard
+rehearsal repeats the final navigation in forced colors at 640 × 425.
+The speech run repeats individual Tab events to capture announcements.
+Counts cover forward navigation only and exclude speech capture repeats.
+Keep the automated result separate from participant observations.

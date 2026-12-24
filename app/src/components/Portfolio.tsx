@@ -1,6 +1,6 @@
 import type { DirectoryPlace } from './CompanyStructure'
 import { companyLabel } from '../domain/companies'
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Bot, BookOpen, Boxes, Building2, ChevronRight, Compass, FileText, LayoutGrid, List, Network, Plus, Search, Target, Workflow, X } from 'lucide-react'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import type { ManagedProcess, WorkflowLink } from '../domain/process-catalog'
@@ -319,15 +319,17 @@ export function Portfolio() {
   const totals=<p>{qty(areas.length,'business area')} · {qty(rows.length,'process')} · {qty(workflows.length,'workflow')} · {qty(roles.length,'agent step')}</p>
   const covered=rows.filter(p=>p.workflows.some(w=>w.lifecycle==='published' && w.blueprintVersion===blueprints.find(b=>b.id===p.blueprintId)?.version)).length
   const map = current && <div className="pf-map" data-folded={collapsed}>
-    <section className="area-tree" aria-label="Processes by business area">
+    <section id="process-areas" tabIndex={-1} className="area-tree" aria-label="Processes by business area">
       {(mapHome||sample) && <div className="map-totals">{mapHome&&<h1>Process portfolio</h1>}<strong>{covered} of {rows.length} with published flows</strong><progress aria-label="Published coverage" value={covered} max={rows.length}/><small>Current revisions · {rows.filter(p=>!p.workflows.length).length} unlinked</small></div>}
       {areas.map(a=><div key={a.name}>
         <button className="area-heading" onClick={()=>choose(a.name)} data-focus={active && stage===0 && a.name==='Source to pay'}>
           <span>{a.name}</span><small>{a.rows.length}</small><ChevronRight/>
         </button>
-        {a.rows.map(p=><button key={p.id} aria-pressed={p.id===current.id} onClick={()=>preview(p.id)}>
+        {a.rows.map(p=><Fragment key={p.id}><button aria-pressed={p.id===current.id} onClick={()=>preview(p.id)}>
           <span><span>{p.name}</span><small>{!sample && label(p)+' · '}{qty(p.workflows.length,'workflow')}</small></span>
-        </button>)}
+        </button>
+        {!sample && current.id===p.id && <a className="pf-skip" href="#workflow-actions" onClick={jumpToSection}>Skip to workflow actions</a>}
+        </Fragment>)}
       </div>)}
     </section>
     <section className="map-preview">
@@ -341,20 +343,29 @@ export function Portfolio() {
       {goal && <div className="strategy-strip"><Target/><span>{goal.objective}</span><strong>{goal.metric} · {goal.target} · {goal.period}</strong>
         {trail(current).step && <span>Accountable · {participant?.owner||'Unassigned'}</span>}</div>}
       {design && <ProcessDiagram key={current.id} trail={trail(current)} blueprint={design} {...visualProps(current,design)} save={sample?visualProps(current,design).save:undefined}/>}
-      <div className="pf-tools">
+      <div className="pf-tools" id="workflow-actions" tabIndex={-1} role="group" aria-label={current.name+" workflow actions"}>
         <button onClick={()=>open(current,'Workflows')}><Workflow/>{qty(current.workflows.length,'workflow')}</button>
         <button onClick={()=>open(current,'Agents')}><Bot/>{qty(agents(current).length,'agent step')}</button>
         <button onClick={()=>{open(current,'Workflows');setDraft(1)}}><Plus/>Create workflow</button>
       </div>
     </section>
   </div>
+  function jumpToSection(event: React.MouseEvent<HTMLAnchorElement>){
+    const target=document.getElementById(event.currentTarget.hash.slice(1))
+    event.preventDefault()
+    if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'})}
+  }
   return <div className="pf">
+    {mapHome&&!collapsed&&<a className="pf-skip" href="#process-areas" onClick={jumpToSection}>Skip to processes</a>}
     <aside><div className="pf-brand"><svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
         <path d="m3 12 15-8 15 8-15 8zM3 18l15 8 15-8M3 24l15 8 15-8"/>
         <path d="M18 4v16M3 12v12M33 12v12" strokeDasharray="2 3"/>
         <circle cx="18" cy="4" r="2.5" fill="currentColor"/>
       </svg> Composer</div>
-      <nav aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={name} disabled={busy} aria-current={name === page ? 'page' : undefined} onClick={() => go({ page: name, mode: name === 'Processes' ? 'List' : 'Map' })}><Icon/>{menuLabel(name)}</button>)}</nav>
+      <nav aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={name} disabled={busy} aria-current={name === page ? 'page' : undefined} onClick={event => {
+        go({ page: name, mode: name === 'Processes' ? 'List' : 'Map' })
+        if(!event.detail && name==='Blueprint library') requestAnimationFrame(()=>document.getElementById('library-heading')?.focus())
+      }}><Icon/>{menuLabel(name)}</button>)}</nav>
       <a href="https://coworkcookbook.com/" target="_blank" rel="noreferrer"><BookOpen/>Cowork Cookbook ↗</a>
     </aside>
     <main className="pf-main" data-map-home={mapHome}><header className="pf-between">{sample ? <span><Building2/> Northwind · Sample organization</span> : companies()}
@@ -448,7 +459,7 @@ export function Portfolio() {
                 <a href={workbench({ ...scope, view:'decision-lab' })}>Estimate costs and value <ArrowRight/></a></>}</>}
           </article>
         </> : id ? <p>Process unavailable. Return to the portfolio and refresh.</p> : <>
-          {!mapHome && <div className="pf-between"><h1>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page}</h1>
+          {!mapHome && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page}</h1>
             {['Portfolio','Processes'].includes(page) && actions}</div>}
           {['Portfolio','Processes','Workflows','Agents','Insights'].includes(page) && <>
             {!mapHome && !welcome && totals}
@@ -500,7 +511,7 @@ export function Portfolio() {
           </>}
           {!sample && ['Business Process Catalog','Blueprint library'].includes(page) && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
-          {page === 'Blueprint library' && <><BlueprintLibrary origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/>{guide}</>}
+          {page === 'Blueprint library' && <>{guide}<BlueprintLibrary origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/></>}
           {page === 'Company model' && ready && <CompanyModel place={place} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={sample}
             records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
             selection={modelSelection} change={setModelSelection} follow={(p,tab)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab)}}
