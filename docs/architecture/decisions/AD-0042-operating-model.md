@@ -43,7 +43,8 @@ operating revisions across targets. Preserve superseded evidence for audit.
 
 ## Navigation and feedback
 
-Use one object tree and contextual actions. When filtering by phase, count
+Keep actions in the company model beside the selected item. When filtering by
+phase, count
 distinct processes once in each matching phase and once overall. Show which
 revision matched. For a group, summarize coverage and blockers. Never assign
 every child the parent phase or infer that a company is live from a single asset.

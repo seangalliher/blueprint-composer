@@ -112,7 +112,10 @@ shared service must apply that boundary server-side before returning data.
 Keep secondary parents visible as references and expand each company once.
 Do not infer voting rights, operational control or ERP access from ownership.
 
-## Company Object Tree
+## Browsing the company model
+
+Use **Company model** for the destination and **Browse model** to expand the
+process hierarchy. Keep both views in the same company context.
 
 Treat a tree node as a reference into the company model. Group the visible
 processes by business area and show their linked objects. Build the reverse

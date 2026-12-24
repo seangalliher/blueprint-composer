@@ -10,6 +10,17 @@ company works. Its first implementation path is Dynamics 365 Finance and
 Supply Chain Management with Copilot Studio. A company can also model its
 processes without an ERP connection.
 
+## What you compose
+
+The **company model** shows how a particular company works. A **blueprint**
+describes a design you can reuse. For example, two companies can start with
+the same invoice blueprint and assign different people to review exceptions.
+A **workflow** runs the steps you have configured in a specific environment.
+
+Open **Company model** and choose **Browse model** to find a process by
+business area and see who and what it depends on. You can also start directly
+with an SOP or catalog process and add company goals later.
+
 ## Try the invoice example
 
 Start with a question. Can we pay more suppliers on time while keeping
