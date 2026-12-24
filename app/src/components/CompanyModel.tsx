@@ -16,6 +16,7 @@ import { current, type Strategy } from '../domain/strategy'
 import { participation } from '../ui/swimlanes'
 import { invoiceCollection, type Collection } from '../domain/collections'
 import { CompanyGoals } from './CompanyGoals'
+import { ModelIndex } from './ModelIndex'
 import './CompanyModel.css'
 
 function assetLinks({ assets: a }: Collection) {
@@ -167,32 +168,14 @@ export function CompanyModel({
             onChange={(e) => change({ term: e.target.value, processId: '' })}
           />
         </label>
-        <div className="model-count" role="status">
-          {matches.length} {matches.length === 1 ? 'process' : 'processes'} ·{' '}
-          {matches.filter((e) => e.valid).length} with current strategy
-        </div>
-        <div className="model-index">
-          {matches.map((e) => (
-            <button
-              key={e.p.id}
-              aria-pressed={active === e}
-              onClick={() => change({ term, processId: e.p.id })}
-            >
-              <span>
-                <small>
-                  {e.name} · {e.p.businessArea}
-                </small>
-                <strong>{e.p.name}</strong>
-                {e.valid
-                  ? e.s?.objective
-                  : e.s
-                    ? 'Review previous strategy'
-                    : 'Strategy not set'}
-              </span>
-              <ChevronRight />
-            </button>
-          ))}
-        </div>
+        <ModelIndex
+          matches={matches}
+          active={active}
+          select={(p) => change({ term, processId: p.id })}
+          inspect={inspect}
+          workflows={(p) => follow(p, 'Workflows')}
+          term={term}
+        />
       </section>
       {!active ? (
         <section>

@@ -152,3 +152,22 @@
   flex-wrap: wrap;
   margin-bottom: 6px;
 }
+
+.model-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr));
+  gap: 5px;
+  margin-top: 12px;
+}
+.pf .model-modes button {
+  white-space: normal;
+  font-size: 13px;
+  padding: 7px 3px;
+  flex-direction: column;
+  gap: 4px;
+}
+.pf .model-modes button[aria-pressed='true'] {
+  color: var(--pbc-link);
+  border-color: var(--pbc-link);
+  background: var(--pbc-accent-soft);
+}

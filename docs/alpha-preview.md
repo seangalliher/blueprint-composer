@@ -191,3 +191,12 @@ eligible step. Optionally specify the read-only workflow the agent calls,
 its revision, inputs and expected evidence. A failed lookup goes to human
 review. Saving keeps the plan in the local assignment and JSON export.
 It grants no access and creates no live Studio binding.
+
+### Find the work behind an asset
+
+In **Company model**, choose a company and use **People**, **AI agents**,
+**Workflows**, **Apps** or **Skills** beside the process search. Each result
+shows the process it belongs to. Choose a design dependency to open its
+step on the map. A linked workflow opens the process workflow list. Use
+**Processes** to return to objectives. Links describe the design and do
+not establish that an asset has been deployed or run.

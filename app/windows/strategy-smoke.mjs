@@ -187,6 +187,21 @@ try {
   await expect(field('KPI target')).toHaveValue('8')
   await button('Close dialog').click()
   await button('Company model').click()
+  for(const [category,asset,kind] of [
+    ['Workflows','Invoice review','approval'],
+    ['Apps','Invoice Exception Workbench','approval'],
+    ['AI agents','Invoice investigator','agent'],
+    ['Skills','Three-way matching','rule'],
+    ['Skills','Retrieve invoice evidence',null],
+  ]){
+    await page.getByRole('group',{name:'Browse company model'}).getByRole('button',{name:category,exact:true}).click()
+    const list=page.getByRole('group',{name:category+' in company model'})
+    await list.getByRole('button').filter({hasText:asset}).first().press('Enter')
+    const selected=page.locator('.lane-card[aria-pressed=true]')
+    if(kind) await expect(selected).toHaveAttribute('data-kind',kind)
+    else await expect(selected).toContainText(/evidence|invoice|receipt/i)
+    await button('Company model').click()
+  }
   await field('Search company model').fill('Three-way matching')
   await page.getByRole('button',{name:/Skill Three-way matching/}).click()
   await expect(page.locator('.lane-card[aria-pressed=true]')).toHaveAttribute('data-kind','rule')
