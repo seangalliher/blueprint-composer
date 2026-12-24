@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BlueprintStore } from './store.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
-import { libraryPack } from '../src/domain/library-pack.js'
+import { libraryPack, invoiceStarter } from '../src/domain/library-pack.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 
 it('pins two independent companies, preserves attribution and rejects stale or crossed saves',async()=>{
@@ -31,6 +31,11 @@ it('pins two independent companies, preserves attribution and rejects stale or c
     expect(first.workflows).toEqual([])
     expect(first.blueprintId).not.toBe(second.blueprintId)
     expect(s.blueprintOrigins()[first.blueprintId].credits[0].author).toBe('Sean Galliher')
+    const [implementation]=s.companyDesign(a.id).current.processes
+    expect(implementation.id).toBe(first.id)
+    expect(implementation.changes).toBe('Investigate')
+    expect(implementation.credits[0].author).toBe('Sean Galliher')
+    expect(implementation.foundation).toEqual([]) // This older pack carries no step bindings.
     const local=s.getBlueprint(first.blueprintId)!
     expect(local.reviewStatus).toBe('draft')
     expect(local.sources[0].id).toBe('review')
@@ -88,5 +93,26 @@ it('rechecks the company and adopted processes before recording a local design r
     const aligned=s.saveCompanyDesign({...next,previous:2,draft:{...next.draft,currency:'CAD'}})
     expect(aligned.history[0].reviewed).toBe(true)
    expect(s.companyDesign(c.id).fingerprint).not.toBe(fingerprint)
+  }finally{s.close();rmSync(path,{recursive:true,force:true})}
+})
+
+it('maps the imported collection to suggested controls using its step bindings',async()=>{
+  const path=mkdtempSync(join(tmpdir(),'company-plan-'))
+  const seeds=getSeedBlueprints()
+  const s=new BlueprintStore(path,seeds)
+  try {
+    const pack=await invoiceStarter(seeds.find(b=>b.id==='invoice-exception-triage')!)
+    const {result:{pack:local}}=await s.importPack(encodeProcessPack(pack),{
+      namespace:'example',localOwner:'AP',idempotencyKey:'starter',requestHash:'a'.repeat(64),
+    })
+    const c=s.saveCompany({name:'Holding',entity:'',version:1})
+    const p=local.processes[0].process
+    s.adoptProcess({companyId:c.id,companyVersion:c.version,processId:p.id,processVersion:p.version,
+      blueprintVersion:local.blueprints[0].version,owner:'AP',reviewer:'Controller',metric:'Days',
+      direction:'reduce',goal:'Shorten review',today:'Manual',changes:'Verify receipts'})
+    const [review]=s.companyDesign(c.id).current.processes
+    expect(review.foundation[1].requires).toEqual(['matching','tolerance'])
+    expect(review.foundation[3].requires).toEqual(['payables'])
+    expect(review.workflows).toEqual([])
   }finally{s.close();rmSync(path,{recursive:true,force:true})}
 })

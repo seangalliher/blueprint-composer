@@ -1565,7 +1565,7 @@ export class BlueprintStore {
     })
     const history=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 30').all(id).map(r=>JSON.parse(String(r.data)) as Proposal)
     const match=company.entity?d.companies.filter(c=>c.entity.toLowerCase()===company.entity.toLowerCase()).length:0
-    const current=assess(id,{pack:'Acquisition',environment:'Independent'},d,this.listProcesses(),this.listBlueprints())
+    const current=assess(id,{pack:'Acquisition',environment:'Independent'},d,this.listProcesses(),this.listBlueprints(),this.blueprintOrigins())
     return {current,duplicate:match>1,history,observations,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks})).digest('hex')}
   }
   saveCompanyDesign(value:unknown){

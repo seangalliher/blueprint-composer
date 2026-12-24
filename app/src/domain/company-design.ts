@@ -1,7 +1,9 @@
 import { coreFoundation, compareSetup } from './core-foundation.js'
 import { z } from 'zod'
 import type { Directory } from './companies'
-import type { ManagedProcess } from './process-catalog'
+import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
+import type { Origin } from './lineage'
+import { roles } from './invoice-redesign'
 import type { Blueprint } from './contracts'
 
 export const packs = {
@@ -68,6 +70,7 @@ export function assess(
   directory: Directory,
   records: ManagedProcess[],
   blueprints: Blueprint[],
+  origins: Record<string, Origin> = {},
 ) {
   const company = directory.companies.find((c) => c.id === companyId)
   if (!company) throw Error('Unknown company')
@@ -78,7 +81,7 @@ export function assess(
     .map((a) => {
       const p = records.find((x) => x.id === a.processId)
       const b = blueprints.find((x) => x.id === p?.blueprintId)
-      if (!p || !b) throw Error('Process or blueprint unavailable')
+      if (!p || !b || a.blueprintId !== b.id) throw Error('Process or blueprint unavailable')
       const source = records.find((x) => x.id === a.sourceId)
       const base = blueprints.find((x) => x.id === source?.blueprintId)
       const drift =
@@ -92,8 +95,20 @@ export function assess(
         a.reviewer.trim().toLowerCase() === p.ownerRole.trim().toLowerCase()
       )
         gaps.push(p.name + ' · Confirm an independent reviewer.')
+      const origin = origins[b.id]
+      const invoice = roles(b, origin?.collection)
       return {
         id: p.id,
+        foundation: invoice ? [
+          { step: invoice.read.label, requires: ['organization', 'procurement'], purpose: 'Collect purchase order and receipt evidence' },
+          { step: invoice.check.label, requires: ['matching', 'tolerance'], purpose: 'Check the variance against policy' },
+          { step: invoice.agent.label, requires: ['matching'], purpose: 'Explain the discrepancy without changing the invoice' },
+          { step: invoice.approval.label, requires: ['payables'], purpose: 'Keep approval independent from preparation' },
+        ] : [],
+        sourceVersion: a.sourceVersion,
+        baseVersion: a.baseVersion,
+        changes: a.changes,
+        credits: origin?.credits.map(({ title, author, version }) => ({ title, author, version })) ?? [],
         name: p.name,
         area: p.businessArea,
         version: p.version,
@@ -107,6 +122,8 @@ export function assess(
         workflows: p.workflows.map((w) => ({
           name: w.name,
           stage: w.lifecycle,
+          environment: studioWorkflowIdentity(w.url)?.environmentId,
+          serviceRevision: w.serviceRevision,
           verification: w.verification,
           version: w.blueprintVersion,
           current: w.blueprintVersion === b.version,

@@ -1,3 +1,4 @@
+import { ImplementationReview } from './ImplementationReview'
 import { setupPlan } from '../domain/setup-plan'
 import type { CompanyView, Design } from '../domain/company-design'
 
@@ -68,9 +69,7 @@ export function CorePlan({
       </p>
       {!view.current.processes.length && <p>No processes assigned yet.</p>}
       {view.current.processes.map((p) => (
-        <button type="button" key={p.id} onClick={() => inspect(p.id)}>
-          {p.area} · {p.name} · {p.owner}
-        </button>
+        <ImplementationReview key={p.id} process={p} draft={draft} plan={plan} open={() => inspect(p.id)} />
       ))}
     </>
   )
