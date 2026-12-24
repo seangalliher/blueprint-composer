@@ -1,8 +1,19 @@
 import { createContext, useContext } from 'react'
-import type { Blueprint } from '../domain/contracts'
+import type { Blueprint, NodeKind } from '../domain/contracts'
 import { simulateBlueprintCredits } from '../domain/credit-simulation'
 import { layers, participation } from '../ui/swimlanes'
 import type { Context } from './LaneBoard'
+
+const guidance: Record<NodeKind, string> = {
+  trigger: 'Check who may start this process and which company they can act for.',
+  read: 'Verify the source, company scope and read permissions in the source system.',
+  rule: 'Compare this workflow rule with the policy version enforced by the system of record.',
+  decision: 'Check both branches and the escalation path when evidence is missing.',
+  agent: 'Treat agent advice as a proposal. Verify its delegated permissions and escalation limits.',
+  approval: 'Verify the reviewer’s identity, independence and approval of the exact requested change.',
+  action: 'Verify authorization in the system of record and reconcile its receipt before retrying.',
+  end: 'Confirm the business result against the source record before recording success.',
+}
 
 export const choices = [...layers, 'Controls', 'Cost', 'Readiness'] as const
 export type Lens = (typeof choices)[number]
@@ -19,7 +30,7 @@ export function inspect(b: Blueprint, { collection, cadence, workflows = [] }: C
   const hits = b.nodes.filter((n) => {
     switch (lens) {
       case 'Controls':
-        return ['rule', 'decision', 'approval'].includes(n.kind)
+        return ['rule', 'decision', 'approval', 'agent', 'action'].includes(n.kind)
       case 'Cost':
         return charged.has(n.id)
       case 'Readiness':
@@ -51,7 +62,7 @@ export function inspect(b: Blueprint, { collection, cadence, workflows = [] }: C
           b.version +
           ' · runtime unverified'
         : lens === 'Controls'
-          ? count + ' approval, decision or rule steps'
+          ? count + ' control points · Review rules, approvals and delegated actions'
           : lens
             ? count + ' mapped ' + (count === 1 ? 'step' : 'steps') + ' · ' + lens
             : ''
@@ -62,6 +73,11 @@ export function useLayer(b: Blueprint, selected: string) {
   const value = useContext(LayerContext)
   if (!value) return null
   const result = inspect(b, value.context, value.trail.lens)
+  const node = b.nodes.find(n=>n.id===selected)
+  if(value.trail.lens==='Controls' && node) {
+    const role = node.lane.trim() || 'Unassigned'
+    return {...value.trail,...result,caption:role+' · '+guidance[node.kind]+' · Enforcement unverified'}
+  }
   const step = result.estimate?.steps.find((s) => s.nodeId === selected)
   const selectedCost = step
     ? ' · Selected step: ' + step.totalCredits + ' credits, ' + step.humanMinutes + ' min'

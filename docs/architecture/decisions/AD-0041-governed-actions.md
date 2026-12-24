@@ -1,0 +1,60 @@
+---
+title: Keep business extensions above the ERP core
+status: Proposed
+---
+
+# AD-0041 · Govern business actions at the system of record
+
+- Human decision owner: Project maintainer
+- Delivery status: Design guidance and read-only inspection under #121
+- Dependencies: AD-0040, company-specific process revisions, #115 and #117
+
+## Decision
+
+For Dynamics 365 companies, keep ledger, posting, accounting validation,
+identity and authoritative policy checks in Dynamics 365. Prefer Copilot Studio
+workflows for orchestration, agents for bounded assistance and apps for the
+experience. Describe each proposed operation in business terms. A connector
+binding, an MCP tool and a successful workflow run each establish different
+facts. None alone proves that the ERP enforces a particular control.
+
+Apply this boundary to other systems of record as well. A standalone company
+needs no ERP mapping to design a process. If the core lacks an operation or
+control, expose the gap. Refer it to an owner for review before enabling a
+consequential action. Avoid recreating posting logic in a flow.
+
+## One model for configuration and extensions
+
+Model the ERP foundation itself (#122). Keep intended, applied and observed
+configuration distinct for every target. Shared setup, legal entities, ledger
+settings and process-specific policies have their own dependencies. A new
+company needs a reviewed setup plan and verification of each prerequisite
+before a dependent workflow can be enabled. An existing company starts with
+read-only discovery and reconciliation. Missing evidence means unknown.
+
+Keep the catalog reference, actual procedure and proposed process as distinct
+versions (#123). Link each redesigned step to its source purpose and controls.
+Several manual lookups may become one governed read. Route ambiguous evidence
+to a reviewer. Never drop a required control when a manual step disappears.
+
+## First Implementation Slice
+
+Use the Controls overlay to identify the design responsibility of the selected
+step and the evidence still required. An agent may explain an invoice
+exception. A human can approve the specific proposed resolution. The
+[experimental pilot](../../invoice-pilot.md) creates a note through a connector.
+Neither a note nor approval delegates authority to post or pay.
+
+## Validation
+
+- Exercise the same selected step in swimlanes and flow. Check proposed rules,
+  human approval, agent advice and system actions independently.
+- Treat missing evidence as unknown. A source citation, a workflow link or an
+  agent explanation cannot serve as a runtime control receipt.
+- Before allowing a new write, verify delegation, target, action version,
+  control owner, expected effect, retry behavior and the reconciliation path.
+  Require a fresh review on changes. Keep private evidence out of shared packs.
+- Track live enforcement, revocation and failure tests separately in #121.
+
+See [Getting Ready for Frontier ERP](https://www.linkedin.com/pulse/getting-ready-frontier-erp-sean-galliher-t3ppe/)
+for the design rationale.
