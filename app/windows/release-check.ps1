@@ -1,0 +1,46 @@
+# Validate the reviewed main build before Windows runs the installer.
+function Confirm-ComposerCandidate {
+  param($Run, [string]$RunId, [string]$Digest, [string]$Version, [string]$Folder)
+  if ($Version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+\z' -or
+      $RunId -cnotmatch '^[1-9][0-9]{0,18}\z' -or $Digest -cnotmatch '^[a-f0-9]{64}\z') {
+    throw 'Invalid candidate parameters'
+  }
+  if ("$($Run.id)" -cne $RunId -or $Run.path -cne '.github/workflows/ci.yml' -or
+      $Run.conclusion -cne 'success' -or $Run.event -cne 'push' -or $Run.head_branch -cne 'main' -or
+      $Run.head_sha -cnotmatch '^[a-f0-9]{40}\z' -or
+      $Run.head_repository.full_name -cne 'seangalliher/blueprint-composer') {
+    throw 'Expected successful Composer CI on main'
+  }
+  $name = "ProcessBlueprintComposer-$Version-win-x64.exe"
+  $files = @(Get-ChildItem -LiteralPath $Folder -Filter '*.exe')
+  if ($files.Count -ne 1 -or $files[0].Name -cne $name -or
+      (Get-FileHash -LiteralPath $files[0].FullName).Hash.ToLowerInvariant() -cne $Digest -or
+      (Get-Content -LiteralPath "$Folder/SHA256SUMS.txt" -Raw).TrimEnd() -cne "$Digest  $name") {
+    throw 'Installer or checksum differs from the reviewed candidate'
+  }
+  $record = Get-Content -LiteralPath "$Folder/composer.build.json" -Raw | ConvertFrom-Json
+  if ($record.source -cne 'actions' -or $record.version -cne $Version -or
+      $record.repository -cne $Run.head_repository.full_name -or $record.commit -cne $Run.head_sha -or
+      $record.runId -cne $RunId -or $record.attempt -cne "$($Run.run_attempt)" -or
+      $record.unsigned -isnot [bool] -or !$record.unsigned -or $record.tag) {
+    throw 'Unexpected candidate identity'
+  }
+}
+
+function Confirm-ComposerRelease {
+  param($Release, [string]$Version, [string]$Commit, [string]$TagCommit)
+  $tag = "v$Version"
+  if ($Release.tag_name -cne $tag -or $Release.draft -ne $false -or !$Release.published_at -or
+      $TagCommit -cne $Commit -or $Release.body -notmatch '\bunsigned\b') {
+    throw 'Check published version, source commit and unsigned disclosure'
+  }
+  $names = @("ProcessBlueprintComposer-$Version-win-x64.exe",'SHA256SUMS.txt','composer.build.json')
+  if (@($Release.assets).Count -ne $names.Count) {throw 'Unexpected public assets'}
+  foreach ($name in $names) {
+    $url = "https://github.com/seangalliher/blueprint-composer/releases/download/$tag/$name"
+    $matching = @($Release.assets | Where-Object {
+      $_.name -ceq $name -and $_.browser_download_url -ceq $url -and $_.state -ceq 'uploaded'
+    })
+    if ($matching.Count -ne 1) {throw "Missing or mismatched public asset $name"}
+  }
+}

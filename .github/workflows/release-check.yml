@@ -1,0 +1,94 @@
+name: Verify Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [rehearsal, public]
+        required: true
+      version:
+        description: Reviewed version without v
+        required: true
+        type: string
+      candidate:
+        description: Reviewed main CI run ID
+        required: true
+        type: string
+      digest:
+        description: Reviewed installer SHA-256 from the study record
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'seangalliher/blueprint-composer'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      MODE: ${{ inputs.mode }}
+      VERSION: ${{ inputs.version }}
+      CANDIDATE: ${{ inputs.candidate }}
+      DIGEST: ${{ inputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate inputs and exercise release checks
+        shell: pwsh
+        run: |
+          if ($env:MODE -cnotin 'rehearsal','public' -or $env:CANDIDATE -cnotmatch '^[1-9][0-9]{0,18}\z' -or
+              $env:VERSION -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+\z' -or
+              $env:DIGEST -cnotmatch '^[0-9a-f]{64}\z') {throw 'Invalid candidate'}
+          ./app/windows/release-check.tests.ps1
+      - name: Look up the reviewed build and retrieve its dependency list
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = "repos/$env:GITHUB_REPOSITORY"
+          $run = gh api "$repo/actions/runs/$env:CANDIDATE" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $run.head_sha -cnotmatch '^[0-9a-f]{40}\z') {throw 'Run unavailable'}
+          $run | ConvertTo-Json -Depth 12 | Set-Content run.json
+          foreach ($lock in 'app/package-lock.json','tools/studio-bridge/package-lock.json') {
+            gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/${lock}?ref=$($run.head_sha)" > $lock
+            if ($LASTEXITCODE -or !(Get-Content $lock -Raw | ConvertFrom-Json -AsHashtable).packages) {throw 'Lock unavailable'}
+          }
+          if ($env:MODE -ceq 'rehearsal') {
+            gh run download $env:CANDIDATE -n composer-windows-preview --dir app
+            if ($LASTEXITCODE) {throw 'Rehearsal needs an unexpired artifact'}
+          }
+      - name: Retrieve public release without credentials
+        if: inputs.mode == 'public'
+        shell: pwsh
+        run: |
+          . ./app/windows/release-check.ps1
+          $tag = "v$env:VERSION"
+          $api = "https://api.github.com/repos/$env:GITHUB_REPOSITORY"
+          $release = Invoke-RestMethod "$api/releases/tags/$tag"
+          $ref = Invoke-RestMethod "$api/git/ref/tags/$tag"
+          if ($ref.ref -cne "refs/tags/$tag") {throw 'Missing release tag'}
+          $target = $ref.object
+          if ($target.type -ceq 'tag' -and $target.sha -cmatch '^[0-9a-f]{40}\z') {
+            $target = (Invoke-RestMethod "$api/git/tags/$($target.sha)").object
+          }
+          if ($target.type -cne 'commit') {throw 'Expected release commit'}
+          $commit = $target.sha
+          $run = Get-Content run.json -Raw | ConvertFrom-Json
+          Confirm-ComposerRelease $release $env:VERSION $run.head_sha $commit
+          New-Item -ItemType Directory app/build | Out-Null
+          foreach ($asset in $release.assets) {
+            Invoke-WebRequest $asset.browser_download_url -OutFile "app/build/$($asset.name)"
+          }
+      - name: Verify exact reviewed bytes and test both installation modes
+        shell: pwsh
+        run: |
+          . ./app/windows/release-check.ps1
+          $run = Get-Content run.json -Raw | ConvertFrom-Json
+          Set-Location app
+          Confirm-ComposerCandidate $run $env:CANDIDATE $env:DIGEST $env:VERSION build
+          ./windows/smoke.ps1 -ExpectedCommit $run.head_sha -ExpectedRun $env:CANDIDATE -ExpectedAttempt $run.run_attempt
+          Write-Output "Passed $env:MODE check for $env:VERSION at $($run.head_sha) SHA-256 $env:DIGEST"

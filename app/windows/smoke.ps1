@@ -1,4 +1,9 @@
 # This test installs only on a disposable Windows runner, never over an existing profile.
+param(
+  [string]$ExpectedCommit=$env:GITHUB_SHA,
+  [string]$ExpectedRun=$env:GITHUB_RUN_ID,
+  [string]$ExpectedAttempt=$env:GITHUB_RUN_ATTEMPT
+)
 $ErrorActionPreference='Stop'
 $root=Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer'
 if ($env:GITHUB_ACTIONS -ne 'true' -or (Test-Path $root)) {throw 'Requires a clean Windows Actions worker'}
@@ -25,8 +30,8 @@ $installedRecord = Get-Content -Raw -LiteralPath "$root/current/composer.build.j
 if ($installedRecord -cne (Get-Content -Raw -LiteralPath 'build/composer.build.json')) {throw 'Build record differs'}
 $identity = $installedRecord | ConvertFrom-Json
 if ($identity.source -cne 'actions' -or $identity.version -cne $release -or
-    $identity.commit -cne $env:GITHUB_SHA -or $identity.repository -cne $env:GITHUB_REPOSITORY -or
-    $identity.runId -cne $env:GITHUB_RUN_ID -or $identity.attempt -cne $env:GITHUB_RUN_ATTEMPT -or
+    $identity.commit -cne $ExpectedCommit -or $identity.repository -cne $env:GITHUB_REPOSITORY -or
+    $identity.runId -cne $ExpectedRun -or $identity.attempt -cne $ExpectedAttempt -or
     $identity.unsigned -ne $true -or (Get-AuthenticodeSignature -LiteralPath $installer).Status -ne 'NotSigned') {
   throw 'Unexpected installer identity or signature status'
 }

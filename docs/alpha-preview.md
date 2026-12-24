@@ -421,6 +421,23 @@ and verification of the eventual public download. The [accessibility audit](stat
 covers automated NVDA announcements and keyboard navigation. Independent feedback
 from people who use screen readers is still valuable.
 
+### Maintainer download check
+
+Run [Verify Windows release](../.github/workflows/release-check.yml) on main.
+Enter the version without `v`, the main CI run ID and the lowercase installer
+SHA-256 from the independent study record. Keep that digest separate from the
+download. Use **rehearsal** before the Actions artifact expires. It installs
+the study build on a clean Windows runner and checks portfolio startup, notices,
+the optional connector and workspace preservation. It publishes nothing.
+
+After release approval, use a tag named `v` followed by the version at that
+same commit. Disclose that the installer is unsigned and attach the exact
+installer, `SHA256SUMS.txt` and `composer.build.json` from the study artifact.
+Run **public** to repeat the installation with anonymous GitHub downloads.
+This mode checks the release metadata and tag before fetching those three files.
+It needs the CI run metadata even after the artifact expires. Record the public
+check in #21 before announcing the download. A rehearsal cannot satisfy this gate.
+
 ## Bringing a download into My library
 
 Without Composer, you can read the [invoice example](https://github.com/seangalliher/process-blueprints/tree/eb9edf92befe467cb487f37af87faeac62ed7a55/vendor-invoice-exceptions)
