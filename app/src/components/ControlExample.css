@@ -1,0 +1,19 @@
+.modal.control-example { width: 660px; overflow: auto; }
+.control-case { display: grid; gap: 16px; padding: 0 20px 20px; line-height: 1.5; overflow-wrap: anywhere; }
+.control-case :is(p,h3) { margin: 4px 0; }
+.control-case small { color: var(--pbc-text-muted); }
+.control-inputs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 12px; }
+.control-inputs label { min-width: 0; display: grid; gap: 4px; }
+.control-inputs select { width: 100%; min-width: 0; }
+.control-case [role=status] { padding: 12px 16px; border-left: 3px solid var(--pbc-accent); background: var(--pbc-surface-soft); }
+.control-case summary { cursor: pointer; font-weight: 600; }
+.control-case > section:first-child { padding-top: 12px; }
+.control-inputs select {
+  padding: 8px;
+  min-height: 40px;
+  font: inherit;
+  color: var(--pbc-text);
+  background-color: var(--pbc-surface);
+  border: 1px solid var(--pbc-border-strong);
+  border-radius: 6px;
+}

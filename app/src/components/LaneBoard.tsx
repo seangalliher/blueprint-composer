@@ -164,7 +164,7 @@ export function LaneBoard({
               </button>
             )
           })}
-          <LayerMenu />
+          <LayerMenu blueprint={b} selected={selected} />
         </div>
         <div>
           <button

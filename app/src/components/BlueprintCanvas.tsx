@@ -109,7 +109,7 @@ function FlowTool({ blueprint, selectedId, onSelect, embedded, studio }: { embed
     <section className="blueprint-canvas" aria-label="Process blueprint" data-viewport-ready={initialized}>
       <header className="canvas-heading">
         <div><span className="eyebrow">Process map</span><span className="canvas-count">{overlay?.caption||blueprint.nodes.length+' steps / '+new Set(blueprint.nodes.map(node => node.lane)).size+' roles'}</span></div>
-        <LayerMenu flow/>
+        <LayerMenu flow blueprint={blueprint} selected={selectedId}/>
         <div className="segmented-control" role="group" aria-label="Process display">
           <IconButton label="Stage overview" aria-pressed={overview} onClick={() => setDisplay('overview')}><Layers size={16} /><span className="display-label">Stage overview</span></IconButton>
           <IconButton label="Diagram view" aria-pressed={display === 'graph'} onClick={() => setDisplay('graph')}><GitBranch size={16} /><span className="display-label">Diagram view</span></IconButton>

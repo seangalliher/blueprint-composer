@@ -446,3 +446,16 @@ The model follows saved references. Same-named agents in separate local
 blueprints stay distinct. Studio links refer to the same workflow only when
 both environment and workflow IDs match. A link alone cannot confirm runtime
 activity or grant permissions.
+
+## Try a control check offline
+
+Add the vendor invoice exception collection to your library. On its process map,
+select **Controls**, choose the AP approval step and select **Test controls**.
+Try **Same note already exists**, then **Switch company**. The old receipt
+stays with its original request. It cannot confirm a note in another company.
+Try **Connector timed out** and change the policy. You still need to find out
+what happened to the original request before considering another attempt.
+
+The examples use fixed synthetic data, including the policy and reviewer.
+They do not validate a customized design, check real permissions, or send a
+note to Finance. Close the example to return to the selected step.
