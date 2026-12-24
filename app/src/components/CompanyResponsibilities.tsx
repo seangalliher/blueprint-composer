@@ -45,16 +45,16 @@ export function CompanyResponsibilities({ companies, selected, records, locked, 
               {companies.map(c => <option key={c.id} value={c.id}>{companyLabel(c)}</option>)}
             </select>
           </label>
-          {!historical && <button onClick={() => update(records.filter(x => x.id !== r.id))}>Remove responsibility</button>}
+          {!historical && <button className="button button-secondary" onClick={() => update(records.filter(x => x.id !== r.id))}>Remove responsibility</button>}
         </fieldset>
       ))}
       {!historical && <div>
-        <button disabled={locked} onClick={() => add('service')}>Add service</button>
-        <button disabled={locked} onClick={() => add('decision')}>Add decision</button>
+        <button className="button button-secondary" disabled={locked} onClick={() => add('service')}>Add service</button>
+        <button className="button button-secondary" disabled={locked} onClick={() => add('decision')}>Add decision</button>
       </div>}
       {provided.length > 0 && <h4>For other companies</h4>}
       {provided.map(r => (
-        <button key={r.id} disabled={locked} onClick={() => select(r.company)}>
+        <button className="button button-secondary" key={r.id} disabled={locked} onClick={() => select(r.company)}>
           {names.get(r.company)} · {r.kind === 'service' ? 'Service' : 'Decision'} · {r.activity}
         </button>
       ))}

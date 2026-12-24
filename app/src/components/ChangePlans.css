@@ -1,0 +1,53 @@
+.modal.change-plans { width: 820px; overflow: auto; }
+.cp-body { padding: 16px 22px 22px; overflow-wrap: anywhere; }
+.cp-body fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.cp-body legend { font-weight: 600; color: var(--pbc-text-muted); }
+.cp-body label { display: block; margin: 12px 0; }
+.cp-body .cp-check, .cp-actions, .cp-row > div:last-child { display:flex; gap:8px; align-items:center; }
+.cp-actions { flex-wrap:wrap; margin: 10px 0; }
+.cp-body :is(input:not([type=checkbox]),select) {
+  display:block;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:10px;
+  margin:6px 0;
+  border-radius:6px;
+  border:1px solid var(--pbc-border-strong);
+  color:var(--pbc-text);
+  background:var(--pbc-surface);
+}
+.cp-body summary { cursor:pointer; font-weight:600; }
+.cp-list { display:grid; gap:6px; }
+.cp-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:center;
+  gap:12px;
+  padding:10px 0;
+  border-top:1px solid var(--pbc-border);
+}
+.cp-row small { display:block; margin-top:4px; color:var(--pbc-text-muted); }
+.cp-row button { margin-inline-start:auto; }
+.cp-body button { white-space:normal; }
+@media(max-width:640px) {
+  .cp-row { grid-template-columns:minmax(0,1fr); }
+  .cp-body { padding:12px; }
+}
+.cp-header { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; color:var(--pbc-link); }
+.cp-header, .cp-table h4 { padding:10px 12px; background:var(--pbc-surface-soft); border-radius:8px; }
+.cp-table h4 { margin:10px 0 0; }
+.cp-row { padding-inline:12px; }
+.cp-row[data-local=true] { border-inline-start:3px solid var(--pbc-accent); padding-inline-start:9px; }
+.cp-row .cp-local { color:var(--pbc-link); font-weight:600; }
+.cp-row button { flex-shrink:0; white-space:nowrap; }
+.cp-row span { min-width:0; }
+.cp-row input[aria-invalid=true] { outline:2px solid var(--pbc-text); }
+.cp-row > div { min-width:0; }
+.cp-body .button { max-width:100%; }
+@media (max-width:640px) {
+  .cp-header { grid-template-columns:1fr; }
+  .cp-row > div:last-child { flex-wrap:wrap; }
+  .cp-row button { margin:0; }
+}
+.cp-table h4 small { display:block; font-weight:400; margin-top:4px; }

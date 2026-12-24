@@ -1,4 +1,5 @@
 import { companyLabel } from '../domain/companies'
+import { ChangePlans } from './ChangePlans'
 import { ObjectTree } from './ObjectTree'
 import { ListTree } from 'lucide-react'
 import { CompanyDesign } from './CompanyDesign'
@@ -189,6 +190,7 @@ export function CompanyModel({
               open={(id) => switchCompany(id, '')}
             />
           )}
+          {org && <ChangePlans key={org.id} company={org.id}/>}
           {org && (
             <button onClick={() => showCore(org.id)}>
               <Database />

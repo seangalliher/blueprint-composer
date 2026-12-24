@@ -13,7 +13,7 @@ const root = join(
   'ProcessBlueprintComposer',
   'current',
 )
-const app = spawn(
+const startServer = () => spawn(
   installed ? join(root, 'runtime', 'node.exe') : process.execPath,
   ['dist-server/index.js'],
   {
@@ -29,15 +29,19 @@ const app = spawn(
     },
   },
 )
-app.stderr.pipe(process.stderr)
-let browser
-try {
+let app = startServer()
+async function ready() {
+  app.stderr.pipe(process.stderr)
   await Promise.race([
     once(app.stdout, 'data'),
     once(app, 'exit').then(() => {
       throw Error('Startup failed')
     }),
   ])
+}
+let browser
+try {
+  await ready()
   browser = await chromium.launch({ channel: 'msedge' })
   const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
   page.setDefaultTimeout(4000)
@@ -133,6 +137,12 @@ try {
   await field('Company name').fill('Northwind')
   await field('Legal entity code (optional)').fill('NW01')
   await button('Save company').click()
+  await button('Use shared process').click()
+  await field('Process owner').fill('Northwind finance')
+  await field('Reviewer role').fill('Controller')
+  await field('What changes').fill('Investigate purchase order variance')
+  await button('Create company draft').click()
+  await expect(page.locator('.company-context')).toContainText('Investigate purchase order variance')
   await button('Company design').click()
   await button('Configuration').click()
   await select('Target system', 'Dynamics 365')
@@ -174,6 +184,7 @@ try {
   await field('Financial dimensions').fill('Department')
   await field('Recorded financial dimensions').fill('Department')
   await field('Invoice matching policy').fill('Three-way')
+  await field('Invoice tolerance policy').fill('2%')
   await field('Report invoice matching policy absent').check()
   await field('Purchase order policy').fill('Purchase order required')
   await field('Operating unit').fill('Central')
@@ -200,10 +211,44 @@ try {
   await expect(dialog).toContainText('Saved locally')
   await button('Close dialog').click()
   await button('Company model').click()
+  await button('Change plans').click()
+  await field('Proposed company name').fill('Northwind JV')
+  await dialog.getByRole('checkbox').first().check()
+  await dialog.getByRole('combobox').selectOption('inherit')
+  await button('Create comparison').click()
+  await expect(dialog).toContainText('Source · 2%')
+  await button('Customize Invoice tolerance').click()
+  await field('Proposed Invoice tolerance').fill('1%')
+  await button('Save exceptions').click()
+  await expect(dialog).toContainText('Northwind JV · v2')
+  await button('Close dialog').click()
+  await button('Business Core').click()
+  await button('Compare core settings').click()
+  await expect(field('Invoice tolerance policy')).toHaveValue('2%')
+  await field('Invoice tolerance policy').fill('3%')
+  await button('Review').click()
+  await button('Save local draft').click()
+  await expect(dialog).toContainText('Saved locally')
+  await button('Close dialog').click()
+  await button('Change plans').click()
+  await button('Northwind JV · v2 · Source changed').click()
+  await dialog.getByRole('checkbox',{name:/Changes and exceptions/}).check()
+  await expect(dialog).toContainText('Previous · 2%')
+  await expect(dialog).toContainText('Source · 3%')
+  await expect(field('Proposed Invoice tolerance')).toHaveValue('1%')
+  if(process.argv.includes('--screens')) await page.screenshot({path:'build/variance120.png'})
+  await expect(button('Adopt reviewed changes')).toBeDisabled()
+  await field('Review owner').fill('Partner controller')
+  await dialog.getByRole('checkbox',{name:/owner reviewed/}).check()
+  await button('Adopt reviewed changes').click()
+  await expect(dialog).toContainText('Northwind JV · v3')
+  await expect(field('Proposed Invoice tolerance')).toHaveValue('1%')
+  await button('Close dialog').click()
   await button('Business Core').click()
   await expect(dialog).toContainText('Manual source · Manual review')
   await expect(dialog).toContainText('Plan missing setup')
   await button('Compare core settings').click()
+  await expect(field('Invoice tolerance policy')).toHaveValue('3%')
   await expect(field('Report invoice matching policy absent')).toBeChecked()
   await expect(field('Recorded accounting currency')).toHaveValue('CAD')
   page.once('dialog', (d) => d.accept())
@@ -212,8 +257,22 @@ try {
   await expect(field('Financial dimensions')).toHaveValue('Department')
   page.once('dialog', (d) => d.accept())
   await button('Close dialog').click()
+  await page.goto('about:blank')
+  app.stdin.end()
+  await once(app,'exit')
+  app=startServer()
+  await ready()
+  await page.goto('http://127.0.0.1:48966/?view=portfolio')
+  await expect(button('Open blueprint')).toBeVisible()
+  await field('Company').selectOption({label:'Northwind · NW01'})
+  await button('Company model').click()
+  await button('Change plans').click()
+  await button('Northwind JV · v3 · Draft').click()
+  await expect(field('Proposed Invoice tolerance')).toHaveValue('1%')
+  await expect(dialog).toContainText('Source · 3%')
+  await expect(dialog).toContainText('Source update reviewed by Partner controller')
   console.log(
-    'Three company designs, isolated drafts, ERP gaps and local recovery passed',
+    'Company designs, isolated drafts, ERP gaps and owner-reviewed exceptions after restart passed',
   )
 } finally {
   await browser?.close()

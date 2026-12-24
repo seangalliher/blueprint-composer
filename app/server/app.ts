@@ -513,6 +513,8 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     response.json(data)
   })
 
+  app.get('/api/company-changes/:id',(req,res)=>res.json(store.companyChanges(req.params.id)))
+  app.post('/api/company-changes/:id',(req,res)=>res.json(store.changeCompanyPlan(req.params.id,req.body)))
   app.get('/api/company-design/:id',(req,res)=>res.json(store.companyDesign(req.params.id)))
   app.post('/api/company-design',(req,res)=>res.json(store.saveCompanyDesign(req.body)))
   app.get('/api/execution-choices/:id',(req,res)=>res.json(store.executionChoices(req.params.id,req.query.blueprint,req.query.cadence)))

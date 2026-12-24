@@ -8,6 +8,7 @@ import {change as stepChange,cadence as planCadence,planRows,type Plan} from '..
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
+import { planCommand, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
 import { businessModel } from '../src/domain/business-model.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
@@ -175,6 +176,7 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS execution_choices(process TEXT NOT NULL, blueprint TEXT NOT NULL, cadence TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(process,blueprint,cadence));
         CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS company_changes (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_models (company TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY(company, version));
         CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
@@ -1478,6 +1480,68 @@ export class BlueprintStore {
       this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
       this.appendRevision('process_revisions', saved, 'native-link', original.version, `Verified draft ${workflowId} again after it moved (rev ${input.previousRevision} to ${input.serviceRevision})`)
       return saved
+    })
+  }
+
+  companyChanges(company:string):ChangeView {
+    const directory=this.directory()
+    if (!directory.companies.some(c=>c.id===company)) throw new ProcessCatalogError('invalid')
+    const row=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1').get(company)
+    const source=sourceDesign(company,directory,this.ownership(),row ? JSON.parse(String(row.data)) as Proposal : undefined,
+      this.listProcesses(),this.listBlueprints(),this.listStrategies())
+    const plans=this.database.prepare('SELECT record FROM company_changes WHERE company=? ORDER BY rowid DESC').all(company)
+      .map(r=>JSON.parse(String(r.record)) as CompanyChange)
+    return {source,plans,fingerprint:createHash('sha256').update(JSON.stringify(source)).digest('hex')}
+  }
+
+  changeCompanyPlan(company:string, value:unknown) {
+    const parsed=planCommand.safeParse(value)
+    if (!parsed.success) throw new ProcessCatalogError('invalid')
+    const command=parsed.data
+    return this.transaction(()=>{
+      const {source,plans,fingerprint}=this.companyChanges(company)
+      const updated=new Date().toISOString()
+      if (command.action!=='discard' && command.fingerprint!==fingerprint) throw new ProcessCatalogError('conflict')
+      if (command.action==='copy') {
+        if (plans.length>=30 || new Set(command.processes).size!==command.processes.length ||
+          command.processes.some(id=>!source.processes.some(p=>p.source===id))) throw new ProcessCatalogError('invalid')
+        const baseline=selectedBaseline(source,command.processes)
+        const next:CompanyChange={id:randomUUID(),name:command.name,baseline,version:1,updated,fingerprint,
+          copies:baseline.processes.map(p=>({source:p.source,id:randomUUID(),version:p.version,blueprint:p.blueprint,revision:p.revision})),
+          edits:command.policy==='inherit'?[]:baseline.fields.filter(f=>['policy','tolerance'].includes(f.key)&&f.value)
+            .map(({key,value})=>({key,value}))}
+        this.database.prepare('INSERT INTO company_changes VALUES (?,?,?)').run(next.id,company,JSON.stringify(next))
+      } else {
+        const plan=plans.find(p=>p.id===command.id)
+        if (!plan || plan.version!==command.version) throw new ProcessCatalogError('conflict')
+        if (command.action==='discard') {
+          this.database.prepare('DELETE FROM company_changes WHERE id=? AND company=?').run(plan.id,company)
+        } else {
+          const changed=plan.fingerprint!==fingerprint
+          if (changed && (command.action==='review' || !command.rebaseOwner)) throw new ProcessCatalogError('conflict')
+          const next:CompanyChange={...plan,version:plan.version+1,updated}
+          if (command.action==='review') next.reviewedBy=command.owner
+          else {
+            const processes=plan.copies.map(c=>c.source)
+            if(processes.some(id=>!source.processes.some(p=>p.source===id))) throw new ProcessCatalogError('conflict')
+            const baseline=selectedBaseline(source,processes)
+            const valid=new Map(compareChanges(baseline,baseline,[]).map(r=>[r.key,r]))
+            if (new Set(command.edits.map(e=>e.key)).size!==command.edits.length ||
+              command.edits.some(e=>{
+                const field=valid.get(e.key)
+                return !field || !validValue(field,e.value)
+              })) throw new ProcessCatalogError('invalid')
+            next.name=command.name
+            next.edits=command.edits
+            next.baseline=baseline
+            next.fingerprint=fingerprint
+            if (changed) next.rebaseOwner=command.rebaseOwner
+            delete next.reviewedBy
+          }
+          this.database.prepare('UPDATE company_changes SET record=? WHERE company=? AND id=?').run(JSON.stringify(next),company,plan.id)
+        }
+      }
+      return this.companyChanges(company)
     })
   }
 

@@ -396,6 +396,35 @@ step on the map. A linked workflow opens the process workflow list. Use
 **Processes** to return to objectives. Links describe the design and do
 not establish that an asset has been deployed or run.
 
+### Compare a proposed company
+
+1. Choose a company with an assigned process. In **Company model → Change
+   plans**, give the proposed company a name and select the processes to copy.
+   Choose whether invoice tolerance and company policy should follow reviewed
+   updates or start as local exceptions. Missing source values stay blank.
+2. Choose **Create comparison**. The plan has its own ID and a separate ID
+   for each selected process. The original company remains unchanged.
+3. Choose **Customize** beside Invoice tolerance. If the parent has a 2%
+   tolerance, enter 1% for a new venture. Compare the process owner, reviewer,
+   agent tasks and targets. **Undo edits** restores the last saved values.
+   **Save exceptions** stores a draft. **Reset** removes an exception.
+4. Reopen the plan after the source changes. Review the previous, latest
+   and proposed values. Check **Source revisions and estimates** even if
+   no values differ. A change to the wider company structure or a different
+   process in the same company can also trigger a review. A removed field
+   needs its local exception reset. Record the reviewing owner and confirm
+   the update. Local exceptions remain in place.
+5. Record the owner review of the resulting design. Further edits clear it.
+   **Discard plan** deletes the saved comparison after confirmation.
+
+This is a planning copy of selected fields. The original process map,
+connectors, source evidence and operations stay in their existing workspace.
+Ownership and tolerance here are descriptions. They cannot change the
+ownership graph or apply a matching rule. Credits and minutes are estimates
+for a normal case. Changing either updates the combined illustrative cost
+using the dated rates under **Source revisions and estimates**.
+A named review is self-reported. No access or deployment is authorized.
+
 ### Review company ownership and responsibilities
 
 In **Company model**, choose **Company structure**. Search or select a

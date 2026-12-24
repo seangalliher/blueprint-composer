@@ -135,3 +135,20 @@ and workflow IDs. Draft slots and linked deployments remain distinct.
 An adoption with its own blueprint can diverge, so never join objects across
 copies by title or inherited collection ID. A future shared object registry
 will need explicit references and change review for every affected variant.
+
+## Isolated change plans
+
+For a local comparison, derive the starting design from the selected company
+and its adopted processes. Copy a limited set of design fields under new plan
+and process IDs. Retain source IDs and revisions for comparison. Do not clone
+a workspace, executable agent instructions, ERP bindings, observed results,
+workflow links, evidence or credentials. Show modeled effort separately.
+The latest dated structure may be future-effective. Label its date.
+
+An inherited value follows the source only after explicit review of an
+updated baseline. A local exception stays local even when the new source
+happens to match it. Compare saved, latest and proposed values. Require
+resolution for exceptions whose source disappeared. Use optimistic checks
+on both the plan and the selected source snapshot, including on review.
+A named review is local planning evidence, never an authenticated approval
+or permission to provision a company. Keep the original organization intact.

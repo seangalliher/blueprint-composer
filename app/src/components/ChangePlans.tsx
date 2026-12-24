@@ -1,0 +1,169 @@
+import { useState } from 'react'
+import { CopyPlus } from 'lucide-react'
+import { DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS as rates } from '../domain/credit-simulation'
+import { estimateComparison, compareChanges, selectedBaseline, validValue, type ChangeView, type CompanyChange, type PlanCommand } from '../domain/company-change'
+import { requestJson } from '../ui/workbench'
+import { Modal } from '../ui/Controls'
+import './ChangePlans.css'
+
+type State = { data: ChangeView; plan?: CompanyChange }
+type Send = (input: PlanCommand) => void
+
+export function ChangePlans({ company }: { company:string }) {
+  const [state, set] = useState<State>()
+  const [open, show] = useState(false)
+  const [busy, wait] = useState(false)
+  const [error, warn] = useState('')
+  const [dirty, mark] = useState(false)
+  async function load(input?: PlanCommand) {
+    if (busy) return
+    show(true)
+    wait(true)
+    warn('')
+    try {
+      const data=await requestJson<ChangeView>('/api/company-changes/'+company,
+        input ? {method:'POST',body:JSON.stringify(input)} : undefined)
+      const plan = input?.action==='copy' ? data.plans[0] :
+        input && input.action!=='discard' ? data.plans.find(p=>p.id===input.id) : undefined
+      set({data,plan})
+      mark(false)
+    } catch {
+      warn('Could not confirm the plan. Reopen Change plans to check the latest saved version before trying again.')
+    } finally { wait(false) }
+  }
+  function leave(exit=false) {
+    if (busy || (dirty && !confirm('Discard unsaved edits to this plan?'))) return
+    mark(false)
+    warn('')
+    if(exit) { show(false); set(undefined) }
+    else if(state) set({data:state.data})
+  }
+  return <>
+    <button onClick={()=>load()}><CopyPlus/>Change plans</button>
+    {open && <Modal title="Change plans" titleId="change-plans" className="change-plans" onClose={()=>leave(true)}>
+      <div className="cp-body">
+        {busy && <p role="status">Checking saved designs…</p>}
+        {error && <p role="alert">{error}</p>}
+        {state && <fieldset disabled={busy || !!error}>
+          <legend>{state.data.source.name} · Local design only</legend>
+          {state.plan ? <Compare key={state.plan.id+':'+state.plan.version} data={state.data} plan={state.plan}
+            back={()=>leave()} mark={mark} send={load}/> :
+            <Choose data={state.data} send={load} select={plan=>set({...state,plan})}/>}
+        </fieldset>}
+      </div>
+    </Modal>}
+  </>
+}
+
+function Choose({data,send,select}:{data:ChangeView;send:Send;select:(plan:CompanyChange)=>void}) {
+  const [name,rename]=useState('')
+  const [ids,pick]=useState<string[]>([])
+  const [policy,choose]=useState<'local'|'inherit'>()
+  return <>
+    {data.plans.length>0 && <div className="cp-list">
+      <h3>Saved plans</h3>
+      {data.plans.map(p=><button className="button button-secondary" key={p.id} onClick={()=>select(p)}>
+        {p.name} · v{p.version} · {p.fingerprint!==data.fingerprint?'Source changed':p.reviewedBy?'Reviewed':'Draft'}
+      </button>)}
+    </div>}
+    <h3>Try a different company design</h3>
+    <p>Compare a venture or acquisition without changing the original company. Copies include selected design fields and estimates. Connections, access and operating records stay behind.</p>
+    {!data.source.processes.length ? <p>Assign a process to this company first.</p> :
+      data.plans.length>=30 ? <p>Discard an unused plan to make room for another.</p> : <>
+      <label>Proposed company name<input maxLength={160} value={name} onChange={e=>rename(e.target.value)}/></label>
+      <h4>Processes to copy</h4>
+      {data.source.processes.map(p=><label key={p.source} className="cp-check">
+        <input type="checkbox" checked={ids.includes(p.source)}
+          onChange={e=>pick(e.target.checked?[...ids,p.source]:ids.filter(id=>id!==p.source))}/>
+        {p.name} · Blueprint v{p.revision}
+      </label>)}
+      <label>How should policies change?
+        <select value={policy ?? ''} onChange={e=>choose(e.target.value as 'local'|'inherit')}>
+          <option value="" disabled>Choose a policy approach</option>
+          <option value="inherit">Follow reviewed source updates</option>
+          <option value="local">Keep current policy and tolerance as local exceptions</option>
+        </select>
+      </label>
+      {ids.length>100 && <p>Select up to 100 processes.</p>}
+      <button className="button button-primary" disabled={!name.trim() || !policy || !ids.length || ids.length>100}
+        onClick={()=>policy && send({action:'copy',name,processes:ids,policy,fingerprint:data.fingerprint})}>Create comparison</button>
+    </>}
+  </>
+}
+
+function Compare({plan,data,back,mark,send}:{plan:CompanyChange;data:ChangeView;back:()=>void;mark:(dirty:boolean)=>void;send:Send}) {
+  const [edits,write]=useState(plan.edits)
+  const [owner,sign]=useState('')
+  const [accepted,accept]=useState(false)
+  const [only,filter]=useState(false)
+  const stale=plan.fingerprint!==data.fingerprint
+  const ids=plan.copies.map(c=>c.source)
+  const missing=ids.some(id=>!data.source.processes.some(p=>p.source===id))
+  const latest=missing ? plan.baseline : selectedBaseline(data.source,ids)
+  const rows=compareChanges(plan.baseline,latest,edits)
+  const invalid=rows.some(r=>r.local && (r.latest===undefined || !validValue(r,r.proposed ?? '')))
+  const dirty=JSON.stringify(edits)!==JSON.stringify(plan.edits)
+  const ref={id:plan.id,version:plan.version,fingerprint:data.fingerprint}
+  function update(next:CompanyChange['edits']) {
+    write(next)
+    mark(JSON.stringify(next)!==JSON.stringify(plan.edits))
+    accept(false)
+  }
+  const shown=rows.filter(r=>!only || r.local || r.changed)
+  return <>
+    <div className="cp-actions">
+      <button className="button button-secondary" onClick={back}>All plans</button>
+      <button className="button button-secondary" disabled={!dirty} onClick={()=>update(plan.edits)}>Undo edits</button>
+      <button className="button button-secondary" onClick={()=>{if(confirm('Discard this saved plan and all its edits?')) send({action:'discard',id:plan.id,version:plan.version})}}>Discard plan</button>
+    </div>
+    <h3>{plan.name} · v{plan.version}{dirty?' · Unsaved changes':''}</h3>
+    <p>{stale?'Source changed. Review the previous and latest values before updating the plan.':dirty?'Draft':plan.reviewedBy?'Review recorded by '+plan.reviewedBy:'Draft'} {plan.rebaseOwner && 'Source update reviewed by '+plan.rebaseOwner+'.'}</p>
+    {missing ? <p role="alert">A copied process is no longer in the source. Start a new comparison.</p> : <>
+      <details><summary>Source revisions and estimates</summary>
+        <p>Structure v{plan.baseline.structureVersion ?? 0} → v{latest.structureVersion ?? 0} · Latest effective date {latest.effective ?? 'unavailable'}</p>
+        <p>Company design v{plan.baseline.designVersion ?? 0} → v{latest.designVersion ?? 0}</p>
+        {plan.copies.map(copy=>{
+          const p=latest.processes.find(item=>item.source===copy.source)!
+          return <p key={copy.id}>{p.name} · Original process v{copy.version}, blueprint v{copy.revision} · Latest process v{p.version}, blueprint v{p.revision}</p>
+        })}
+        <p>Normal case estimate using illustrative rates dated {rates.pricingDate} · USD {rates.creditPriceUsd} per credit and USD {rates.humanHourlyRateUsd} per human hour. The estimate excludes other expenses and uses no observed results.</p>
+      </details>
+      <label className="cp-check"><input type="checkbox" checked={only} onChange={e=>filter(e.target.checked)}/>Changes and exceptions only</label>
+      <div className="cp-table">
+        <div className="cp-header"><strong>Source · {data.source.name}</strong><strong>Proposed · {plan.name}</strong></div>
+        {shown.length===0 && <p>No differences to show.</p>}
+        {shown.map((r,i)=>{
+          const other=edits.filter(e=>e.key!==r.key)
+          return <div key={r.key}>
+            {shown[i-1]?.groupId!==r.groupId && <h4>{r.group}
+              {r.groupId!=='company' && <small>Estimated cost per normal case · Source {estimateComparison(rows.filter(x=>x.groupId===r.groupId),'latest')} → Proposed {estimateComparison(rows.filter(x=>x.groupId===r.groupId),'proposed')}</small>}
+            </h4>}
+            <div className="cp-row" data-local={r.local}>
+              <div><strong>{r.label}</strong>
+                {r.local && <small className="cp-local">Local exception</small>}
+                {r.changed && <small>Previous · {r.before || 'Not set'}</small>}
+                <small>Source · {r.latest===undefined?'Removed':r.latest || 'Not set'}</small>
+              </div>
+              <div>
+                {r.local ? <input value={r.proposed} maxLength={600} aria-label={'Proposed '+r.label}
+                  aria-invalid={r.latest===undefined || !validValue(r,r.proposed ?? '')}
+                  onChange={e=>update(edits.map(x=>x.key===r.key?{...x,value:e.target.value}:x))}/> :
+                  <span>{r.proposed || 'Not set'}</span>}
+                {(r.local || r.latest!==undefined) && <button className="button button-secondary" aria-label={(r.local?'Reset ':'Customize ')+r.label}
+                  onClick={()=>update(r.local?other:[...other,{key:r.key,value:r.latest ?? ''}])}>
+                  {r.local?'Reset':'Customize'}</button>}
+              </div>
+            </div>
+          </div>
+        })}
+      </div>
+      {invalid && <p role="alert">Fill in local values, use numbers for estimates and targets, and reset any removed fields.</p>}
+      {(stale || !dirty) && <label>Review owner<input value={owner} maxLength={160} onChange={e=>{sign(e.target.value);accept(false)}}/></label>}
+      {stale && <label className="cp-check"><input type="checkbox" checked={accepted} onChange={e=>accept(e.target.checked)}/>The owner reviewed source changes and local exceptions.</label>}
+      <p>This records a local review only. It cannot approve transactions, create a company or deploy workflows.</p>
+      {dirty || stale ? <button className="button button-primary" disabled={invalid || (stale && (!owner.trim() || !accepted))}
+        onClick={()=>send({...ref,action:'save',name:plan.name,edits,...(stale?{rebaseOwner:owner}:{})})}>{stale?'Adopt reviewed changes':'Save exceptions'}</button> :
+        <button className="button button-secondary" disabled={!owner.trim() || !!plan.reviewedBy} onClick={()=>send({...ref,action:'review',owner})}>Record owner review</button>}
+    </>}
+  </>
+}
