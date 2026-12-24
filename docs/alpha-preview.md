@@ -339,6 +339,15 @@ company. Select a shared process or narrow the view by capability or component.
 These filters follow current design links. A manual process report cannot
 establish whether an individual app or agent ran.
 
+In **Compare**, expand **Rollout by company**. It lists every matching variant
+before the phase filter. Check for teams still on an earlier revision, reports
+on more than one revision and companies with no reports. A single team's
+confirmation cannot establish that a rollout is complete. Changes to company
+configuration, ownership or strategy can invalidate a proposal even if the
+process diagram has stayed the same. Review the flagged baseline in **Change
+plans** before comparing responsibilities or invoice tolerance. Closing and
+reopening Group coverage within the company model keeps your date and filters.
+
 Switch between **As-is**, **To-be** and **Compare**. Phase counts overlap.
 A process adopted by three companies counts once, even with several plans.
 If only one variant has a report, that process appears in both **Operate**

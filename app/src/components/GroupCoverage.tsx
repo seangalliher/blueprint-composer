@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 import { ChartNoAxesColumn } from 'lucide-react'
-import { componentView, coverageFor, phases, reported, type Coverage } from '../domain/group-coverage'
+import {
+  componentView,
+  coverageFor,
+  phases,
+  reported,
+  rollout,
+  type Coverage,
+} from '../domain/group-coverage'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
 
@@ -85,7 +92,7 @@ function ComponentComparison({
   )
 }
 
-function Filters({ data, go }: { data: Coverage; go: (company: string, process: string) => void }) {
+function useCoverageFilters() {
   const [root, focus] = useState('')
   const [children, include] = useState(true)
   const [source, pick] = useState('')
@@ -93,6 +100,49 @@ function Filters({ data, go }: { data: Coverage; go: (company: string, process: 
   const [component, select] = useState('')
   const [mode, show] = useState('Compare')
   const [phase, filter] = useState<keyof typeof phases>()
+  return {
+    root,
+    focus,
+    children,
+    include,
+    source,
+    pick,
+    cap,
+    choose,
+    component,
+    select,
+    mode,
+    show,
+    phase,
+    filter,
+  }
+}
+
+function Filters({
+  data,
+  go,
+  selection,
+}: {
+  data: Coverage
+  go: (company: string, process: string) => void
+  selection: ReturnType<typeof useCoverageFilters>
+}) {
+  const {
+    root,
+    focus,
+    children,
+    include,
+    source,
+    pick,
+    cap,
+    choose,
+    component,
+    select,
+    mode,
+    show,
+    phase,
+    filter,
+  } = selection
   const scope = coverageFor(data, root, children, '', '', '')
   const view = coverageFor(data, root, children, source, cap, component)
   const rows = view.rows.filter((r) => !phase || phases[phase](r))
@@ -125,6 +175,9 @@ function Filters({ data, go }: { data: Coverage; go: (company: string, process: 
           }}
         >
           <option value="">All companies</option>
+          {root && !data.companies.some((c) => c.id === root) && (
+            <option value={root}>Previous company unavailable</option>
+          )}
           {data.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -149,6 +202,9 @@ function Filters({ data, go }: { data: Coverage; go: (company: string, process: 
         Shared process
         <select value={source} onChange={(e) => pick(e.target.value)}>
           <option value="">All shared processes</option>
+          {source && !names.has(source) && (
+            <option value={source}>Previous process outside scope</option>
+          )}
           {Array.from(names, ([id, name]) => (
             <option key={id} value={id}>
               {name}
@@ -162,6 +218,7 @@ function Filters({ data, go }: { data: Coverage; go: (company: string, process: 
           Company capability
           <select value={cap} onChange={(e) => choose(e.target.value)}>
             <option value="">All capabilities</option>
+            {cap && !caps.has(cap) && <option value={cap}>Previous capability outside scope</option>}
             {Array.from(caps, ([id, name]) => (
               <option key={id} value={id}>
                 {name}
@@ -173,6 +230,9 @@ function Filters({ data, go }: { data: Coverage; go: (company: string, process: 
           Process component
           <select value={component} onChange={(e) => select(e.target.value)}>
             <option value="">All components</option>
+            {component && !components.has(component) && (
+              <option value={component}>Previous component outside scope</option>
+            )}
             {Array.from(components, ([id, name]) => (
               <option key={id} value={id}>
                 {name}
@@ -227,6 +287,31 @@ function Filters({ data, go }: { data: Coverage; go: (company: string, process: 
           </button>
         ))}
       </div>
+      {mode === 'Compare' && view.rows.length > 0 && (
+        <details>
+          <summary>Rollout by company · {view.rows.length} local variants</summary>
+          <p>
+            All matching variants before the phase filter. Reports cover only the named teams or
+            workflows on {data.date}. A current report does not establish a complete rollout.
+          </p>
+          <ul>
+            {rollout(view.rows).map((item) => (
+              <li key={item.id}>
+                <strong>
+                  {item.company} · {item.name}
+                </strong>
+                <p>
+                  {item.state} · Current teams or sites {item.matching} · Earlier {item.earlier} ·
+                  Matching workflow revisions {item.workflows}
+                </p>
+                <p>
+                  Plans aligned with current design {item.aligned} · Recheck {item.stale}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {!rows.length && <p>No matching local processes. Check the filters above.</p>}
       {rows.map((r) => (
         <article key={r.id} className="operating-process">
@@ -285,20 +370,53 @@ function Filters({ data, go }: { data: Coverage; go: (company: string, process: 
                     {p.name} v{p.version} · Blueprint v{p.revision}
                     {!p.current && ' · Earlier design'}
                     <br />
-                    {p.owner} · Reviewer {p.reviewer}
+                    {!p.current || !p.aligned ? (
+                      <strong>Baseline changed. Review this proposal in Change plans.</strong>
+                    ) : (
+                      <>
+                        Owner ·{' '}
+                        {mode === 'Compare' && p.owner !== p.baselineOwner && p.baselineOwner + ' → '}
+                        {p.owner}
+                        <br />
+                        Reviewer ·{' '}
+                        {mode === 'Compare' &&
+                          p.reviewer !== p.baselineReviewer &&
+                          p.baselineReviewer + ' → '}
+                        {p.reviewer}
+                        {(p.tolerance || p.exception) && (
+                          <>
+                            <br />
+                            Company invoice tolerance ·{' '}
+                            {mode === 'Compare' &&
+                              p.exception &&
+                              p.exception !== p.tolerance &&
+                              (p.tolerance || 'Unknown') + ' → '}
+                            {p.exception || p.tolerance}
+                          </>
+                        )}
+                      </>
+                    )}
                     <br />
-                    {p.schedule ? p.schedule.start + ' to ' + p.schedule.end : 'Undated'}
+                    {p.schedule
+                      ? p.schedule.start +
+                        ' to ' +
+                        p.schedule.end +
+                        (data.date < p.schedule.start || data.date > p.schedule.end
+                          ? ' · Outside planned period'
+                          : ' · In planned period')
+                      : 'Undated'}
                   </p>
                 ))}
               </div>
             )}
           </div>
-          {r.simulations.map((s, i) => (
-            <p key={i}>
-              Simulation · Blueprint v{s.revision}
-              {!s.current && ' · Earlier design'}
-            </p>
-          ))}
+          {mode !== 'As-is' &&
+            r.simulations.map((s, i) => (
+              <p key={i}>
+                Simulation · Blueprint v{s.revision}
+                {!s.current && ' · Earlier design'}
+              </p>
+            ))}
           {r.builds.map((b, i) => (
             <p key={i}>
               Build · {b.name} · Service revision {b.service} · Blueprint v{b.revision}
@@ -315,6 +433,7 @@ function Filters({ data, go }: { data: Coverage; go: (company: string, process: 
 }
 
 export function GroupCoverage({ go }: { go: (company: string, process: string) => void }) {
+  const selection = useCoverageFilters()
   const [open, show] = useState(false)
   const [date, when] = useState(() => new Date().toISOString().slice(0, 10))
   const [data, set] = useState<Coverage | null>()
@@ -371,6 +490,7 @@ export function GroupCoverage({ go }: { go: (company: string, process: string) =
               <div hidden={loading}>
                 <Filters
                   data={data}
+                  selection={selection}
                   go={(company, id) => {
                     show(false)
                     go(company, id)

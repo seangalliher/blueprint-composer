@@ -1,3 +1,4 @@
+import { rollout } from '../src/domain/group-coverage.js'
 import { asOf } from '../src/domain/operating-history.js'
 import { it, expect } from 'vitest'
 import { randomUUID } from 'node:crypto'
@@ -58,7 +59,11 @@ it('keeps venture exceptions through reviewed parent updates and never copies en
     db.close()
     db=new BlueprintStore(path,seeds)
     expect(view().plans[0].edits).toEqual(save.edits)
+    const proposals=()=>db.groupCoverage('2025-03-15').rows.find(r=>r.id===process.id)!.proposals
+    expect(proposals()).toMatchObject([{aligned:true,current:true,tolerance:'2%',exception:'1%'}])
     policy('3%')
+    expect(proposals()).toMatchObject([{aligned:false,current:true}])
+    expect(rollout(db.groupCoverage('2025-03-15').rows)).toMatchObject([{aligned:0,stale:1,state:'Unknown'}])
     const latest=view()
     const rows=compareChanges(plan.baseline,latest.source,latest.plans[0].edits)
     expect(estimateComparison(rows,'latest')).not.toBe('Unknown')
@@ -71,6 +76,7 @@ it('keeps venture exceptions through reviewed parent updates and never copies en
     const review={action:'review',version:2,id:plan.id,fingerprint:latest.fingerprint,owner:'Manager'}
     expect(()=>act(review)).toThrow()
     expect(act({...update,rebaseOwner:'Manager'}).plans[0].edits).toEqual(save.edits)
+    expect(proposals()).toMatchObject([{aligned:true,current:true,tolerance:'3%',exception:'1%'}])
     expect(act({...review,version:3}).plans[0].reviewedBy).toBe('Manager')
     expect(act({...update,version:4,edits:[]}).plans[0].reviewedBy).toBeUndefined()
     expect(act({action:'discard',id:plan.id,version:5}).plans).toEqual([])
@@ -123,6 +129,13 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(at('2025-01-12').active.map(r=>r.control)).toEqual(['Dual signature','Two reviewers'])
     expect(at('2025-01-13').active[0].control).toBe('Two reviewers')
     expect(at('2025-02-01')).toMatchObject({operating:0,unknown:1})
+    const coverage=(date:string)=>rollout(db.groupCoverage(date).rows)
+    expect(coverage('2025-01-10')).toMatchObject([{state:'Current revision',matching:2,aligned:2,earlier:0}])
+    expect(coverage('2025-02-01')).toMatchObject([{state:'Unknown',matching:0,aligned:2}])
+    db.saveProcess({...p, ownerRole:'Acquisition AP'})
+    expect(coverage('2025-01-10')).toMatchObject([{state:'Earlier revision only',matching:0,earlier:2,stale:2}])
+    record({...base,owner:'Acquisition AP',fingerprint:view().fingerprint,target:'West',previous:3})
+    expect(coverage('2025-01-10')).toMatchObject([{state:'Mixed revisions',matching:1,earlier:2,stale:2}])
   } finally {
     db.close()
     rmSync(path,{recursive:true,force:true})

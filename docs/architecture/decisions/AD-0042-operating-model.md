@@ -93,3 +93,14 @@ Scope each component choice by company as well as object identity. A shared Stud
 Compare saved role and agent-task fields with their own baseline only where the company, process, design and applicable strategy revisions still match. A local plan changes responsibilities without proving any change to a deployed asset. Plans that have drifted remain visible but cannot supply a current component assignment.
 
 A decision to keep the design on a current follow-up review can open a reusable receipt-check preview. Reconstruct it entirely from the bundled public starter and the prevention transformation. Preserve the source credit and parent hash. The download is a draft with no evidence of effectiveness, even when the review used observed cases. Never transmit the file or change workspace sharing as a side effect. Require service verification for a published workflow to count as the current revision of an observed sample.
+
+## Rollout comparison
+
+Use the same full company baseline fingerprint as Change plans when displaying
+proposed assignments, reviewers and local policy exceptions. The date chooses
+ownership and reported activity. It does not rewind the workspace baseline.
+Keep stale proposals visible for review and withhold them from current comparisons.
+Count each local variant once before filtering by phase. Separate owner reports
+for earlier revisions, matching reports, mixed revisions and unknown coverage.
+A nonmatching service reference is context only. A local report does not prove
+completion at other sites. Count matching approved links separately from activity.

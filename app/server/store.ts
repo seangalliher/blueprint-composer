@@ -1575,20 +1575,35 @@ export class BlueprintStore {
       .map(r=>JSON.parse(String(r.record)) as CompanyChange)
     const history = this.database.prepare('SELECT record FROM invoice_journal').all()
       .map(r=>JSON.parse(String(r.record)) as Improvement)
-    return groupCoverage(directory,entries,goals,this.ownership(date)?.edges ?? [],reports,plans,history,date)
+    const baselines = new Map<string,string>()
+    const inputs = {directory,structure:this.ownership(),processes:entries.map(e=>e.p),
+      blueprints:[...blueprints.values()],goals:[...strategies.values()]}
+    for(const company of new Set(plans.map(p=>p.baseline.source))) {
+      if(directory.companies.some(c=>c.id===company))
+        baselines.set(company,this.changeBaseline(company,inputs).fingerprint)
+    }
+    return groupCoverage(directory,entries,goals,this.ownership(date)?.edges ?? [],reports,plans,history,date,baselines)
+  }
+
+  private changeBaseline(company:string, inputs = {
+    directory:this.directory(), structure:this.ownership(), processes:this.listProcesses(),
+    blueprints:this.listBlueprints(), goals:this.listStrategies(),
+  }) {
+    const {directory,structure,processes,blueprints,goals}=inputs
+    if (!directory.companies.some(c=>c.id===company)) throw new ProcessCatalogError('invalid')
+    const row=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1').get(company)
+    const source=sourceDesign(company,directory,structure,row ? JSON.parse(String(row.data)) as Proposal : undefined,
+      processes,blueprints,goals)
+    return {source,fingerprint:createHash('sha256').update(JSON.stringify(source)).digest('hex')}
   }
 
   companyChanges(company:string):ChangeView {
-    const directory=this.directory()
-    if (!directory.companies.some(c=>c.id===company)) throw new ProcessCatalogError('invalid')
-    const row=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1').get(company)
-    const source=sourceDesign(company,directory,this.ownership(),row ? JSON.parse(String(row.data)) as Proposal : undefined,
-      this.listProcesses(),this.listBlueprints(),this.listStrategies())
+    const baseline=this.changeBaseline(company)
     const plans=this.database.prepare('SELECT record FROM company_changes WHERE company=? ORDER BY rowid DESC').all(company)
       .map(r=>JSON.parse(String(r.record)) as CompanyChange)
     const reports=this.database.prepare('SELECT record FROM operating_reports WHERE company=? ORDER BY id').all(company)
       .map(r=>JSON.parse(String(r.record)) as Report)
-    return {source,plans,reports,fingerprint:createHash('sha256').update(JSON.stringify(source)).digest('hex')}
+    return {...baseline,plans,reports}
   }
 
   confirmManualWork(company: string, value: unknown) {

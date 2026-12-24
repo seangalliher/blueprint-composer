@@ -19,6 +19,7 @@ export function groupCoverage(
   plans: CompanyChange[],
   history: Improvement[],
   date: string,
+  baselines: ReadonlyMap<string, string> = new Map(),
 ) {
   const active = activeReports(reports, date)
   const objects = indexObjects(entries, '').processes
@@ -107,10 +108,15 @@ export function groupCoverage(
             version: c.version,
             revision: q.revision,
             schedule: c.schedule,
+            tolerance: c.baseline.fields.find((f) => f.key === 'tolerance')?.value,
+            exception: c.edits.find((e) => e.key === 'tolerance')?.value,
+            baselineOwner: fieldValue(q, 'owner'),
+            baselineReviewer: fieldValue(q, 'reviewer'),
             owner: fieldValue(q, 'owner', c),
             reviewer: fieldValue(q, 'reviewer', c),
             current: q.blueprint === b?.id && q.revision === b.version && q.version === p?.version,
             aligned:
+              baselines.get(a.companyId) === c.fingerprint &&
               c.baseline.version === directory.companies.find((co) => co.id === a.companyId)?.version &&
               q.strategy === (entry?.valid ? entry.s?.version : undefined),
             assignments: q.fields.flatMap((f) => {
@@ -237,6 +243,38 @@ export const phases = {
   Operate: reported,
   Unknown: (r: Row) => !reported(r),
 }
+export function rollout(rows: Row[]) {
+  return rows.map((row) => {
+    const earlier = row.observations.filter((o) => !o.current).length
+    const matching = row.observations.length - earlier
+    const workflows = new Set(
+      row.cases
+        .filter((c) => c.current)
+        .map((c) => JSON.stringify([c.environmentId, c.workflowId, c.service])),
+    )
+    const state =
+      matching || workflows.size
+        ? earlier
+          ? 'Mixed revisions'
+          : 'Current revision'
+        : earlier
+          ? 'Earlier revision only'
+          : 'Unknown'
+    const stale = row.proposals.filter((p) => !p.current || !p.aligned).length
+    return {
+      id: row.id,
+      company: row.label,
+      name: row.name,
+      state,
+      matching,
+      earlier,
+      workflows: workflows.size,
+      stale,
+      aligned: row.proposals.length - stale,
+    }
+  })
+}
+
 export function coverageFor(
   data: Coverage,
   root: string,

@@ -285,7 +285,7 @@ it('requires exact workflow activity on the chosen day, even for a published pro
   }
   const comparison = () =>
     componentView(
-      groupCoverage(directory, [entry], new Map(), [], [], [plan], fixture().history, '2026-01-01')
+      groupCoverage(directory, [entry], new Map(), [], [], [plan], fixture().history, '2026-01-01', new Map([['one', 'test']]))
         .rows[0],
       agent.id,
     )!
