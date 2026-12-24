@@ -28,6 +28,18 @@ modeling do not need a tenant or Microsoft sign-in.
 6. In **Agents**, compare the invoice recipe with the scope of your process. Use
    synthetic inputs for rehearsal. Stop here for a local evaluation.
 
+## Follow a company objective
+
+Choose **Company model** and select a company. Search by process, objective,
+capability or responsible role. Choose a result to see its target, the capability
+it supports and who can act. Select a person or agent to open that exact step on
+the process map. Return to **Company model** to resume the search.
+
+When two companies use the same shared process, **Other versions of this process**
+lets you switch between their targets. Each company keeps its own strategy.
+A target represents an intention. Use operational evidence to assess results.
+Earlier revisions require review before their assignments appear as current.
+
 ## What travels with a design
 
 | Area | Available in this preview | Boundary |

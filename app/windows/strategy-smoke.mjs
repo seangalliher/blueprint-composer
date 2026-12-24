@@ -1,4 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -95,6 +96,28 @@ try {
   await page.reload()
   await expect(button('Open blueprint')).toBeVisible()
   await field('Company').selectOption({ label: 'Parent' })
+  await button('Company model').click()
+  const model = page.getByRole('region', { name: 'Strategy and process' })
+  await expect(model).toContainText('Parent controller')
+  await expect(model).toContainText('reduce to 8')
+  await expect(model).toContainText('Read only')
+  await checkAccess(page, 'Company model')
+  if (process.argv.includes('--screens')) await page.screenshot({ path: 'build/company-model.png' })
+  await model.getByRole('button',{name:/Joint venture/}).click()
+  await expect(field('Company').locator('option:checked')).toHaveText('Joint venture')
+  await expect(model).toContainText('Joint venture controller')
+  await expect(model).toContainText('reduce to 12')
+  await page.setViewportSize({ width:390, height:844 })
+  expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+  await page.setViewportSize({ width:1280, height:840 })
+  await model.getByRole('button',{name:/Parent/}).click()
+  await field('Search company model').fill('Parent controller')
+  await model.getByRole('button',{name:/Explain variances/}).press('Enter')
+  await expect(page.locator('.lane-card[aria-pressed=true]')).toHaveAttribute('data-kind','agent')
+  await expect(field('Company').locator('option:checked')).toHaveText('Parent')
+  await button('Company model').click()
+  await expect(field('Search company model')).toHaveValue('Parent controller')
+  await button('Portfolio').click()
   await field('Search portfolio').fill('Pay suppliers on time')
   await page.getByRole('button',{name:/^Strategy( ·|$)/}).click()
   await expect(field('KPI target')).toHaveValue('8')

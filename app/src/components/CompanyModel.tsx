@@ -1,0 +1,274 @@
+import { useMemo, type ReactNode } from 'react'
+import {
+  ArrowRight,
+  Bot,
+  Building2,
+  ChevronRight,
+  Network,
+  Search,
+  Target,
+  UserRound,
+} from 'lucide-react'
+import type { Blueprint, BootstrapData } from '../domain/contracts'
+import type { Directory } from '../domain/companies'
+import type { ManagedProcess } from '../domain/process-catalog'
+import { current, type Strategy } from '../domain/strategy'
+import { participation } from '../ui/swimlanes'
+import './CompanyModel.css'
+
+type Selection = { term: string; processId: string }
+type Props = {
+  directory: Directory
+  records: ManagedProcess[]
+  blueprints: Blueprint[]
+  origins?: BootstrapData['origins']
+  plans: Strategy[]
+  company: string
+  sample: boolean
+  selection: Selection
+  change: (next: Selection) => void
+  inspect: (p: ManagedProcess, step?: string) => void
+  strategy: (p: ManagedProcess, b: Blueprint) => ReactNode
+  switchCompany: (id: string, processId: string) => void
+}
+
+export function CompanyModel({
+  directory,
+  records,
+  blueprints,
+  origins,
+  plans,
+  company,
+  sample,
+  selection,
+  change,
+  inspect,
+  strategy,
+  switchCompany,
+}: Props) {
+  const entries = useMemo(() => {
+    const adoption = new Map(directory.adoptions.map((a) => [a.processId, a]))
+    const companies = new Map(directory.companies.map((c) => [c.id, c]))
+    const strategies = new Map(plans.map((s) => [s.processId, s]))
+    const designs = new Map(blueprints.map((b) => [b.id, b]))
+    return records.map((p) => {
+      const a = adoption.get(p.id)
+      const org = a && companies.get(a.companyId)
+      const name = sample
+        ? 'Northwind'
+        : (org?.name ?? (a ? 'Unknown company' : 'Shared & unassigned'))
+      const b = designs.get(p.blueprintId)
+      const s = strategies.get(p.id)
+      const valid = !!(b && s && current(s, p, b))
+      const terms = [
+        p.name,
+        p.businessArea,
+        name,
+        org?.entity,
+        p.ownerRole,
+        s?.objective,
+        s?.capability,
+        s?.metric,
+        ...(valid
+          ? (s?.assignments.map(
+              (item) => item.owner + ' ' + item.contribution,
+            ) ?? [])
+          : []),
+        ...(b?.nodes.map((n) => n.label) ?? []),
+      ]
+        .join(' ')
+        .toLowerCase()
+      return {
+        p,
+        b,
+        s,
+        valid,
+        terms,
+        name,
+        org,
+        companyId: a?.companyId ?? 'shared',
+        source: a?.sourceId ?? p.id,
+      }
+    })
+  }, [records, directory, blueprints, plans, sample])
+  const { term, processId } = selection
+  const matches = entries.filter(
+    (e) =>
+      (!company || e.companyId === company) &&
+      e.terms.includes(term.trim().toLowerCase()),
+  )
+  const active = matches.find((e) => e.p.id === processId) ?? matches[0]
+  const siblings =
+    active &&
+    entries.filter((e) => e.source === active.source && e.p.id !== active.p.id)
+  const plan = active?.valid ? active.s : undefined
+  const collection = active?.b && origins?.[active.b.id]?.collection
+  const methods = active?.b && participation(active.b, collection)
+  return (
+    <div className="company-model">
+      <section aria-label="Find a process">
+        <label className="model-search">
+          <Search />
+          <input
+            aria-label="Search company model"
+            value={term}
+            placeholder="Company, objective, role or process"
+            onChange={(e) => change({ term: e.target.value, processId: '' })}
+          />
+        </label>
+        <div className="model-count" role="status">
+          {matches.length} {matches.length === 1 ? 'process' : 'processes'} ·{' '}
+          {matches.filter((e) => e.valid).length} with current strategy
+        </div>
+        <div className="model-index">
+          {matches.map((e) => (
+            <button
+              key={e.p.id}
+              aria-pressed={active === e}
+              onClick={() => change({ term, processId: e.p.id })}
+            >
+              <span>
+                <small>
+                  {e.name} · {e.p.businessArea}
+                </small>
+                <strong>{e.p.name}</strong>
+                {e.valid
+                  ? e.s?.objective
+                  : e.s
+                    ? 'Review previous strategy'
+                    : 'Strategy not set'}
+              </span>
+              <ChevronRight />
+            </button>
+          ))}
+        </div>
+      </section>
+      {!active ? (
+        <section>
+          <h2>
+            {term ? 'No matching processes' : 'No processes in this selection'}
+          </h2>
+          {term ? (
+            <button onClick={() => change({ term: '', processId: '' })}>
+              Clear search
+            </button>
+          ) : (
+            <p>Choose another company or add a process from the portfolio.</p>
+          )}
+        </section>
+      ) : (
+        <section aria-label="Strategy and process">
+          <div className="pf-between">
+            <strong>
+              <Building2 /> {active.name}
+              {active.org?.entity ? ' · ' + active.org.entity : ''}
+            </strong>
+            {active.b && strategy(active.p, active.b)}
+          </div>
+          <div className="model-chain">
+            <div>
+              <Target />
+              <small>Objective</small>
+              <h2>
+                {plan?.objective ??
+                  (active.s
+                    ? 'Earlier revision · review strategy'
+                    : 'Set an objective in Strategy')}
+              </h2>
+              {plan && (
+                <p>
+                  Target · {plan.metric} · {plan.direction} to {plan.target} ·{' '}
+                  {plan.period}
+                </p>
+              )}
+            </div>
+            <div>
+              <Network />
+              <small>Business capability</small>
+              <strong>{plan?.capability ?? 'Unconfirmed'}</strong>
+            </div>
+            <div>
+              <UserRound />
+              <small>
+                {active.p.businessArea} · {active.p.ownerRole}
+              </small>
+              <strong>{active.p.name}</strong>
+              {active.b && (
+                <button onClick={() => inspect(active.p)}>
+                  Open process map <ArrowRight />
+                </button>
+              )}
+            </div>
+          </div>
+          {active.b && (
+            <>
+              <h3>People and agents</h3>
+              {active.b.nodes
+                .filter(
+                  (n) =>
+                    n.kind === 'agent' ||
+                    n.kind === 'approval' ||
+                    plan?.assignments.some((a) => a.stepId === n.id),
+                )
+                .map((n) => {
+                  const a = plan?.assignments.find((x) => x.stepId === n.id)
+                  const Icon = n.kind === 'agent' ? Bot : UserRound
+                  return (
+                    <button
+                      key={n.id}
+                      className="model-role"
+                      onClick={() => inspect(active.p, n.id)}
+                    >
+                      <Icon />
+                      <span>
+                        <strong>{n.label}</strong>
+                        {a?.owner || 'Owner unassigned'}
+                        {a?.contribution ? ' · ' + a.contribution : ''}
+                        {a?.authority && (
+                          <small>Authority · {a.authority}</small>
+                        )}
+                        {a?.escalation && (
+                          <small>Escalation · {a.escalation}</small>
+                        )}
+                        <small>
+                          Suggested ·{' '}
+                          {methods?.get(n.id)?.method ?? 'Review needed'}
+                        </small>
+                      </span>
+                      <ArrowRight />
+                    </button>
+                  )
+                })}
+              {!plan?.assignments.length && (
+                <p>
+                  Use Strategy to assign responsibilities to specific steps.
+                </p>
+              )}
+            </>
+          )}
+          {!!siblings?.length && (
+            <>
+              <h3>Other versions of this process</h3>
+              {siblings.map((e) => (
+                <button
+                  className="model-role"
+                  key={e.p.id}
+                  onClick={() => switchCompany(e.companyId, e.p.id)}
+                >
+                  <Building2 />
+                  <span>
+                    <strong>{e.name}</strong>
+                    {e.valid && e.s
+                      ? e.s.metric + ' · ' + e.s.target + ' · ' + e.s.period
+                      : 'No current target'}
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
+            </>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}

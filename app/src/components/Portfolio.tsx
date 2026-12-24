@@ -25,6 +25,7 @@ import { ProcessGrouping } from './ProcessGrouping'
 import { ProcessGuide } from './ProcessGuide'
 import type { OutcomeSession } from '../ui/outcome-scorecard-helpers'
 import {InvoiceLab} from './InvoiceLab'
+import {CompanyModel} from './CompanyModel'
 import {StrategyLink} from './Strategy'
 import {exampleStrategy,type Strategy} from '../domain/strategy'
 import type {Focus,Trail} from './MapLayers'
@@ -64,6 +65,7 @@ function rehearsalResult() { return invoiceRehearsal(true, 10, 10) }
 export function Portfolio() {
   const sample = new URLSearchParams(location.search).get('org') === 'sample'
   const [data, setData] = useState<{ processes: ManagedProcess[]; blueprints: Blueprint[]; origins?: BootstrapData['origins']; mode?: BootstrapData['capabilities']['mode'] }>(() => sample ? sampleOrganization() : { processes: [], blueprints: [] })
+  const [modelSelection,setModelSelection]=useState({term:'',processId:''})
   const [plans,setPlans]=useState<Strategy[]>(()=>sample?[exampleStrategy(data.processes.find(p=>p.id===invoiceId)!,data.blueprints.find(b=>b.id===example)!)]:[])
   const [directory,setDirectory] = useState<Directory>({companies:[],adoptions:[]})
   const [ready, setReady] = useState(sample)
@@ -489,6 +491,16 @@ export function Portfolio() {
           {!sample && ['Business Process Catalog','Blueprint library'].includes(page) && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
           {page === 'Blueprint library' && <><BlueprintLibrary origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/>{guide}</>}
+          {page === 'Company model' && ready && <CompanyModel directory={directory} company={view.company} sample={sample}
+            records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
+            selection={modelSelection} change={setModelSelection}
+            switchCompany={(company,processId)=>{setModelSelection({term:'',processId});go({page:'Company model',company})}}
+            inspect={(p,step)=>{
+              setModelSelection(old=>({...old,processId:p.id}))
+              trail(p).update({step,flow:false,lens:undefined})
+              preview(p.id)
+              go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'})
+            }}/>}
           {page === 'Connections' && <article><h2>Copilot Studio</h2>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode}/></Suspense>}</article>}
           {page === 'Settings' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
           {page === 'Help & tours' && <article><h2>Explore Northwind</h2><p>Follow an invoice exception through a sample company. No sign-in required.</p><button className="pf-primary" onClick={visitSample}>Start tour</button>

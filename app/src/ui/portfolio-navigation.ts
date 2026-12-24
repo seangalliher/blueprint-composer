@@ -1,8 +1,9 @@
-import { Activity, Bot, BookOpen, CircleHelp, ClipboardList, LayoutGrid, Library, Plug, Settings, Workflow } from 'lucide-react'
+import { Network, Activity, Bot, BookOpen, CircleHelp, ClipboardList, LayoutGrid, Library, Plug, Settings, Workflow } from 'lucide-react'
 
 // Keep route keys stable for existing links and saved workspaces.
 export const portfolioMenu = [
   { page:'Portfolio', icon:LayoutGrid, group:'workspace' },
+  { page:'Company model', icon:Network, group:'workspace' },
   { page:'Processes', icon:ClipboardList, group:'workspace' },
   { page:'Business Process Catalog', icon:BookOpen, group:'design' },
   { page:'Blueprint library', icon:Library, group:'design' },

@@ -1,0 +1,96 @@
+---
+title: Group strategy, company structure and operating models
+status: Proposed
+---
+
+# AD-0040 · Navigate one Business Information Model
+
+- Human decision owner: Project maintainer
+- Delivery status: Initial process navigation only. Group relationships remain proposed.
+- Dependencies: Existing company variants, process strategies and blueprint revisions.
+
+## First Implementation Slice
+
+Use existing company assignments to browse process objectives, capabilities,
+responsibilities and related variants. Keep earlier revisions visible for
+review without presenting their assignments as current. Preserve the selected
+company and process when following an agent into its swimlane.
+
+A fictional interaction
+study exists under app/design on the design branch. The Windows Alpha stores
+process strategies and company variants. It does not implement this group model.
+
+Build on [company portfolios](AD-0028-company-portfolio.md),
+[portable collections](AD-0029-blueprint-collections.md) and
+[Design Studio](AD-0031-design-studio.md).
+
+## Why this matters
+
+A controller planning a joint venture needs to see who can approve an exception,
+which evidence the partner can see and which review target applies. Knowing the
+parent owns half the venture answers none of those questions. A single tree
+also fails when a shared service operates payables for several subsidiaries.
+
+## Proposed decision
+
+Keep one versioned model with several ways in. A user can start at a group
+objective, a company, a business capability or a target environment. Keep the
+selected company, effective date, scenario and permissions visible throughout
+the journey. Going back restores the previous selection and filters.
+
+| View | Question it answers | Relationship to store |
+| --- | --- | --- |
+| Organization | Who owns which entity on this date? | Dated ownership interests with separate voting rights and control decisions |
+| Strategy | What would count as success? | Objectives and measurable key results with owners, units, baselines, targets and review periods |
+| Capabilities | Which companies do this work, and how? | Many-to-many links to a shared design, a local revision, a service provider or a separate design |
+| Change plans | What would change if this deal closed? | Explicit scenario differences against a pinned baseline, including retained operations and unresolved decisions |
+| Implementation | What is actually in use? | Reviewed environment mappings, asset revisions and dated verification evidence |
+| Outcomes | Did the business improve? | Observed measures with scope and provenance, linked to the goal and the revision in operation |
+
+Use stable identifiers independent of names, external systems and tenant IDs.
+A company can exist without a Dynamics legal entity. A group can include other
+groups. Support multiple owners, and show a reference when expanding a repeated
+entity. Count distinct entities once. Limit expansion to the selected branch.
+Provide a searchable list with the same actions as the visual representation.
+
+Changing an ownership percentage must never grant access or propagate a
+workflow, policy or deployment. Model governance, sharing agreements and
+operating responsibility explicitly. An environment may serve several companies
+and a company may use several environments. Require deliberate mapping before a
+deployment, including a fresh scope check if the user switches companies.
+
+## Change planning
+
+1. Capture the current structure and operating baseline with an effective date.
+2. Create an isolated proposal. Compare additions, removals and unchanged
+   designs. Show local exceptions, partner constraints and missing evidence.
+3. Have owners review each proposed adoption. Include finance, supply chain,
+   roles, approvals and record access. Reconcile intervening baseline changes.
+4. Prepare a reviewed deployment plan from selected revisions. Show automatic,
+   manual and blocked tasks separately. A scenario never authorizes execution.
+5. Verify each deployed asset before recording implementation. A failed step
+   stays visible. Reversing a plan cannot undo posted transactions.
+6. Compare measured results with targets and expose missing coverage. Feed
+   reviewed lessons into a new proposal or a sanitized reusable blueprint.
+
+## Validation
+
+- An 80% acquisition retains legacy inquiry access until open balances reconcile.
+  Compare the target's 1% invoice tolerance with the parent's 2% policy.
+  Show who can approve a change and which steps need cutover evidence.
+- A 50/50 venture retains independent access and partner approval rules.
+  Changing its target to 17 minutes leaves the parent's 8-minute target intact.
+- One capability supports two objectives and several company variants. The
+  reverse path from an agent shows its limits, accountable person and goals.
+- Test search, keyboard navigation and context restoration with hundreds of
+  entities. Verify two same-named companies never merge and that inaccessible
+  branches do not leak names, counts or outcomes.
+- Keep simulated and measured values distinct. A quicker invoice review alone
+  cannot establish that suppliers were paid on time.
+
+## Consequences
+
+Existing process objectives remain local until their owners link them to shared
+records. Never infer identity from display text. The model needs migration,
+access checks, revision history and conflict handling. The prototype only
+illustrates selected paths. Track production work in #115–#120.
