@@ -142,6 +142,30 @@ mismatched steps block that confirmation. Verify the draft again if the
 revision changed in Studio. Publishing here enables only a manual advisory
 workflow. The confirmation does not authorize a run or a business transaction.
 
+## Review several blueprints together
+
+Open **Workflows → Plan deployment**. Select processes in the current
+company view or switch to all companies before starting. You can plan
+offline. For a design with no process, assign an owner and save the
+process first. Reopen the planner to include it.
+
+1. Expand the environment settings to sign in and choose **Use environment**.
+   The company is the owner of the process. The environment is the Studio
+   destination. Changing the destination clears the active review.
+2. Compare blueprint revisions, agent steps, controls and dependencies.
+   Company setup, separate apps and skills remain manual. Check recorded
+   links in the selected environment before creating anything.
+3. Choose **Review in Studio** for one process. Composer checks saved
+   attempts. **Validate draft (read-only)** sends the definition to Studio.
+   Inspect coverage and confirm the individual draft only if it fits.
+4. A returned draft adds a link to that process. Other selected designs
+   stay untouched. If a response is lost, inspect the process history and
+   the environment before retrying. Do not assume an empty list rules out
+   an interrupted write.
+
+Closing the planner clears the selection. Saved links remain in the portfolio.
+Publish and test decisions are separate from draft creation.
+
 ## Separate invoice rehearsal
 
 Use this example to understand the controls while evaluating the preview.

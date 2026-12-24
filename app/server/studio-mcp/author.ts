@@ -60,7 +60,16 @@ export interface CreatedDraftReceipt {
   readonly revision: string
 }
 
+type DeploymentTarget = { signInKey: string; environmentId: string; blueprintId: string }
+type ValidationOptions = {
+  modelSeriesMap?: Readonly<Record<string, string>>
+  environmentModels?: EnvironmentModelList
+  signal?: AbortSignal
+  deployment?: DeploymentTarget
+}
+
 export interface CreateDraftConfirmation {
+  readonly deployment?: DeploymentTarget & { ownedFieldsHash: string }
   readonly confirmEnvironmentId: string
   readonly confirmDisplayName: string
   readonly modelSeriesMap?: Readonly<Record<string, string>>
@@ -333,7 +342,7 @@ export class StudioMcpWorkflowAuthor {
     return bindings[0]
   }
 
-  private async requireReadyEnvironment() {
+  private async requireReadyEnvironment(deployment?: DeploymentTarget) {
     const status = await this.connection.status()
     if (!status.signedIn) throw new DetailedApiError('STUDIO_SIGNIN_REQUIRED', 'Sign in to Copilot Studio before authoring.')
     if (!status.environment) throw new DetailedApiError('STUDIO_ENVIRONMENT_NOT_FOUND', 'Select a Copilot Studio environment before authoring.')
@@ -341,14 +350,22 @@ export class StudioMcpWorkflowAuthor {
       throw new DetailedApiError('STUDIO_ENVIRONMENT_REFUSED', `Environment type ${status.environment.type ?? 'unknown'} is not allowed for authoring.`)
     }
     if (!status.ready) throw new DetailedApiError('STUDIO_MCP_UNAVAILABLE', 'The Copilot Studio MCP service tools are not ready.')
+    if (deployment && (
+      status.signInKey !== deployment.signInKey ||
+      status.environment.id.toLowerCase() !== deployment.environmentId.toLowerCase() ||
+      status.environment.canAuthor === false || status.environment.isDefault ||
+      !['sandbox', 'developer'].includes(status.environment.type?.toLowerCase() ?? '')
+    )) throw new DetailedApiError('INVALID_STUDIO_CONNECTION_REQUEST', 'The deployment target changed. Review the account and environment again.')
     return status.environment
   }
 
   private async validateDraftUnlocked(
     plan: StudioDraftPlan,
-    options: { modelSeriesMap?: Readonly<Record<string, string>>; environmentModels?: EnvironmentModelList; signal?: AbortSignal } = {},
+    options: ValidationOptions = {},
   ): Promise<StudioWorkflowValidationResult & { connectionBinding: AgentNodeConnectionBinding; resolvedEnvironmentModels?: EnvironmentModelList; resolvedModelSeriesMap: Readonly<Record<string, string>> }> {
-    const environment = await this.requireReadyEnvironment()
+    if (options.deployment && options.deployment.blueprintId !== plan.blueprintId)
+      throw new DetailedApiError('VERSION_CONFLICT', 'Select the current blueprint again.')
+    const environment = await this.requireReadyEnvironment(options.deployment)
     const liveTools = await this.assertContractApprovedUnlocked()
 
     // Check live environment model availability before remote validate/create so unavailable models never trigger a write (#46).
@@ -404,6 +421,7 @@ export class StudioMcpWorkflowAuthor {
       environmentModels: envModels,
       asOf: evaluatedAt,
     })
+    if (options.deployment) await this.requireReadyEnvironment(options.deployment)
     const outcome = await this.connection.callOnlineTool(
       'manage_workflows',
       {
@@ -438,7 +456,7 @@ export class StudioMcpWorkflowAuthor {
 
   async validateDraft(
     plan: StudioDraftPlan,
-    options: { modelSeriesMap?: Readonly<Record<string, string>>; environmentModels?: EnvironmentModelList; signal?: AbortSignal } = {},
+    options: ValidationOptions = {},
   ): Promise<StudioWorkflowValidationResult> {
     return this.connection.runExclusive(() => this.validateDraftUnlocked(plan, options), options.signal)
   }
@@ -449,13 +467,15 @@ export class StudioMcpWorkflowAuthor {
         throw new DetailedApiError('STUDIO_CALL_TIMEOUT', 'Draft creation was cancelled before validation.')
       }
       const validation = await this.validateDraftUnlocked(plan, {
+        deployment: confirmation.deployment,
         modelSeriesMap: confirmation.modelSeriesMap,
         environmentModels: confirmation.environmentModels,
         signal: confirmation.signal,
       })
       if (confirmation.confirmEnvironmentId.trim().toLowerCase() !== validation.environmentId.toLowerCase()
-        || confirmation.confirmDisplayName !== validation.displayName) {
-        throw new DetailedApiError('INVALID_STUDIO_CONNECTION_REQUEST', 'Exact-scope confirmation does not match the selected environment or draft name.')
+        || confirmation.confirmDisplayName !== validation.displayName
+        || (confirmation.deployment && confirmation.deployment.ownedFieldsHash !== validation.ownedFieldsHash)) {
+        throw new DetailedApiError('INVALID_STUDIO_CONNECTION_REQUEST', 'Exact-scope confirmation does not match the selected environment, draft name or reviewed definition.')
       }
       if (!validation.valid) {
         throw new DetailedApiError('STUDIO_CALL_FAILED', 'Draft validation reported blocking findings; creation was not attempted.')
@@ -511,6 +531,7 @@ export class StudioMcpWorkflowAuthor {
           }
         }
       }
+      if (confirmation.deployment) await this.requireReadyEnvironment(confirmation.deployment)
       confirmation.beforeCreate?.(validation.connectionBinding, validation.resolvedModelSeriesMap)
       if (confirmation.signal?.aborted) {
         throw new DetailedApiError('STUDIO_CALL_TIMEOUT', 'Draft creation was cancelled before issuing the remote write.')

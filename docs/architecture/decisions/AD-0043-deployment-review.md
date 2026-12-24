@@ -1,0 +1,32 @@
+---
+title: Review a deployment by process revision
+status: Proposed
+---
+
+# AD-0043 · Review a deployment by process revision
+
+- Human decision owner: Project maintainer
+- Delivery status: Desktop review implemented with simulated targets. Live multi-process deployment remains unverified.
+- Dependencies: [Studio MCP](AD-0014-copilot-studio-mcp-transport.md), [environment readiness](AD-0017-environment-readiness-and-provisioning.md) and [#115](https://github.com/seangalliher/blueprint-composer/issues/115).
+
+## First Implementation Slice
+
+Start with saved process blueprints and imported library collections in Workflows. Keep editor changes, deployment review and operational evidence separate.
+
+## Context
+
+A company can use more than one Studio environment. A shared process can support several companies. A workflow link is a record of a prior action and can outlive its target or source revision.
+
+## Proposed decision
+
+Let the user assemble a local selection before connecting. Pin each choice to company, process and blueprint identities and revisions, including library provenance where available. A library design must have a process owner before authoring. Keep dependency planning separate from the service definition.
+
+Review the selected set against one specific account and non-production environment. A change of scope invalidates the target review and closes the active authoring surface. Review one process at a time with the existing Studio controls. A selection cannot confer consent, create a workflow, enable it or start a run. Preserve normal per-operation confirmation, service checks and recovery. Never replay a partial deployment automatically.
+
+## Consequences
+
+The selection is transient. Stored workflow links survive reopening. Show links as recorded evidence with their revision and target and require service verification for current state. Missing or stale links cannot establish what happened after an interrupted call. Keep proposed company configuration, standalone agents, apps and skills explicit until their own adapters support verified actions.
+
+## Validation
+
+Use the invoice collection to review two designs. Switch environments after confirmation and check that creation requires a fresh review. Simulate a successful first draft and a lost second response. Verify that the first link stays visible and that no request repeats automatically. Server tests must refuse a changed sign-in, target, blueprint or compiled definition before creation.

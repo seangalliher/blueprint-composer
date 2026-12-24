@@ -1,0 +1,138 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import type { Blueprint } from '../domain/contracts'
+import { deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/deployment-review'
+import type { StudioConnectionStatus } from '../ui/studio-mcp-client'
+import { loadProcessHistory } from '../ui/process-catalog-helpers'
+import { navigationSearch } from '../ui/navigation'
+import './DeploymentReview.css'
+
+export interface DeploymentChoices {
+  designs: Design[]
+  unused: Blueprint[]
+  assign: (id: string) => void
+  visit: (design: Design) => void
+}
+
+type Props = DeploymentChoices & {
+  status: StudioConnectionStatus | null
+  selected: string
+  ready: boolean
+  disabled: boolean
+  author: (design: Design & { blueprint: Blueprint }, lost: () => void) => ReactNode
+}
+
+type Choice = { id: string; name: string; pin: string }
+export function DeploymentReview(props: Props) {
+  const { designs, status, selected, ready, disabled, unused, assign } = props
+  const [choices, choose] = useState<Choice[]>([])
+  const [query, search] = useState('')
+  const scope = deploymentScope(status, selected, ready)
+  const shown = designs.filter(({process, company, blueprint, origin}) =>
+    [company, process.name, process.businessArea, blueprint?.name, origin?.collection?.name]
+      .join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const remove = (id: string) => choose(old => old.filter(c => c.id !== id))
+  return <section aria-label="Blueprint selection" className="deploy-review">
+    <div><h3>Choose process blueprints</h3>
+      <p>Select designs for this session. Review and confirm each draft separately.</p></div>
+    <input className="deploy-search" type="search" aria-label="Find a blueprint or company" placeholder="Find a blueprint or company"
+      value={query} onChange={e => search(e.target.value)} />
+    <div className="deploy-options">
+      {shown.map(d => <label key={d.process.id}>
+        <input type="checkbox" disabled={disabled} checked={choices.some(c => c.id === d.process.id)}
+          onChange={e => e.target.checked
+            ? choose(old => [...old, {id:d.process.id, name:d.process.name, pin:revisionKey(d)}])
+            : remove(d.process.id)} />
+        <span><strong>{d.process.name}</strong><small>{d.company} · {d.process.businessArea} · {d.origin?.credits.length ? 'Library' : 'Local'}{d.blueprint && ' · v' + d.blueprint.version}</small></span>
+      </label>)}
+      {!shown.length && <p>{designs.length ? 'No matching processes.' : 'Save a process first or assign a library design below.'}</p>}
+    </div>
+    {unused.length > 0 && <details><summary>Designs without a process ({unused.length})</summary>
+      <p>Assign an owner and a process before review. This opens a separate design and ends this selection.</p>
+      {unused.map(b => <button className="button button-secondary" type="button" disabled={disabled} key={b.id} onClick={() => assign(b.id)}>Assign {b.name} · v{b.version}</button>)}
+    </details>}
+    {!!choices.length && <ReviewSet key={JSON.stringify([scope,choices])} {...props}
+      choices={choices} enabled={!!scope} remove={remove}/>}
+  </section>
+}
+
+function ReviewSet({ choices, designs, enabled, status, selected, remove, author, visit, disabled }: Props & {
+  choices: Choice[]
+  enabled: boolean
+  remove: (id:string) => void
+}) {
+  const [active, select] = useState('')
+  const env = status?.environment
+  const items = choices.map(c => {
+    const d = designs.find(d => d.process.id === c.id)
+    return { c, d, review:d && inspectDesign(d, c.pin, status?.signedIn ? env?.id : undefined) }
+  })
+  const recorded = items.filter(item => item.review?.receipts.length).length
+  return <>
+    <div className="deploy-summary">
+      <strong>{choices.length} selected</strong>
+      <span>{status?.signedIn && env ? 'Studio · '+env.name+' · '+(env.type ?? 'Unknown type') : 'Local planning'}</span>
+      {status?.signedIn && env && <span>{recorded} of {items.length} linked here</span>}
+    </div>
+    {!enabled && <p role="status">{env && status?.signedIn && selected && env.id !== selected
+      ? 'The selection has changed. Choose Use environment above to switch. Links still refer to '+env.name+'.'
+      : 'Review locally. To continue in Studio, choose a non-default sandbox or developer environment above and check readiness and maker access.'}</p>}
+    {enabled && <p>Reviewing as {status?.account}. Check Studio history before retrying an interrupted operation.</p>}
+    {items.map(({c,d,review}) => {
+      if (!d || !review) return <p key={c.id}>{c.name} is unavailable. <button disabled={disabled} onClick={() => remove(c.id)}>Remove</button></p>
+      const { process:p, blueprint:b, origin, company } = d
+      const collection = origin?.collection
+      const { receipts, controls, agents, blocked } = review
+      const canOpen = enabled && !blocked && !!b
+      return <section key={p.id} className="deploy-item" aria-label={p.name}>
+        <div className="deploy-heading">
+          <div><small>{company} · {p.ownerRole}</small><h4>{p.name}</h4></div>
+          <small>Process v{p.version} · {b ? 'Blueprint v'+b.version : 'Missing design'}</small>
+        </div>
+        <details>
+          <summary>{agents.length} agent {agents.length===1?'step':'steps'} · {controls.length} {controls.length===1?'control':'controls'} to review{collection && ' · '+collection.name+' v'+collection.revision}</summary>
+          <p>Studio can propose an advisory workflow. Check what each step will do during validation.</p>
+          <ul>{[...agents,...controls].map(n => <li key={n.id}>{n.lane} · {n.label} ({n.kind})</li>)}</ul>
+          {collection && <>
+            <strong>Dependencies to arrange separately</strong>
+            <ul>{Object.entries(collection.assets).filter(([kind]) => !['process','workflow'].includes(kind))
+              .map(([kind,asset]) => <li key={kind}>{kind === 'businessSkill' ? 'Business skill' : kind} · {asset.name}</li>)}</ul>
+            <p>Company setup, standalone agents, apps and skills require separate review. This action installs none of them.</p>
+          </>}
+        </details>
+        {receipts.map(w => <p className="deploy-receipt" key={w.url}>Recorded {w.lifecycle} · {w.name} · Blueprint v{w.blueprintVersion}
+          {b?.version !== w.blueprintVersion && ' (different revision)'} · {w.verification}
+          {w.serviceRevision && ' · Studio revision '+w.serviceRevision}</p>)}
+        {blocked && !receipts.length && <p>{blocked}</p>}
+        {canOpen && <button className="button button-primary" type="button" disabled={disabled} aria-expanded={active===p.id}
+          onClick={() => select(active===p.id ? '' : p.id)}>{active===p.id?'Close review':'Review in Studio'}</button>}
+        {blocked && <button className="button button-secondary" type="button" disabled={disabled} onClick={() => visit(d)}>Open process</button>}
+        {canOpen && b && active===p.id && <CheckHistory design={{...d,blueprint:b}} author={author}/>}
+      </section>
+    })}
+  </>
+}
+
+function CheckHistory({design, author}: {design: Design & {blueprint: Blueprint}; author: Props['author']}) {
+  const [state, setState] = useState<'checking'|'clear'|'failed'|'inspect'>('checking')
+  const {process:p,blueprint:b} = design
+  useEffect(() => {
+    if (state !== 'checking') return
+    const controller = new AbortController()
+    void loadProcessHistory(p.id,11,controller.signal).then(history => {
+      if (controller.signal.aborted) return
+      const unresolved = history.jobs.some(job => job.status==='queued' || job.status==='running' ||
+        (job.status==='failed' && (!job.reconciliation || !!job.workflowUrl)))
+      setState(history.page?.hasMore || history.jobs.length>1000 ? 'failed' : unresolved ? 'inspect' : 'clear')
+    }).catch(() => { if (!controller.signal.aborted) setState('failed') })
+    return () => controller.abort()
+  }, [p.id,state])
+  if (state==='clear') return author(design,()=>setState('inspect'))
+  if (state==='checking') return <p role="status">Checking saved attempts…</p>
+  const history = navigationSearch({view:'processes',process:{id:p.id,version:p.version},blueprint:{id:b.id,version:b.version}},location.search)
+  return <div>
+    <p role="alert">{state==='failed' ? 'Could not verify the complete draft history.' :
+      'Draft creation is unconfirmed. Check the process and Studio before attempting another draft.'}</p>
+    <a href={history+'&from=portfolio'}>Open process history</a>
+    {state==='failed' && <button className="button button-secondary" onClick={()=>setState('checking')}>Check history again</button>}
+  </div>
+}

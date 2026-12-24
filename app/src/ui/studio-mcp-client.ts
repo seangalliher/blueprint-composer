@@ -421,8 +421,9 @@ export async function disconnectStudio(fetcher: typeof fetch = fetch): Promise<S
   return parseResponse(response, studioConnectionStatusSchema)
 }
 
+export type DeploymentTarget = { signInKey: string; environmentId: string; blueprintId: string }
 export async function validateStudioMcpDraft(
-  request: { processId: string; processVersion: number; blueprintVersion: number },
+  request: { processId: string; processVersion: number; blueprintVersion: number; deployment?: DeploymentTarget },
   fetcher: typeof fetch = fetch,
 ): Promise<StudioMcpValidation> {
   const response = await fetcher('/api/studio/mcp/validate', {
@@ -440,6 +441,7 @@ export async function createStudioMcpDraft(
     blueprintVersion: number
     confirmEnvironmentId: string
     confirmDisplayName: string
+    deployment?: DeploymentTarget & { ownedFieldsHash: string }
   },
   fetcher: typeof fetch = fetch,
 ): Promise<StudioMcpCreateResponse> {

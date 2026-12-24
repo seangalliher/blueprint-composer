@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { DeploymentReview, type DeploymentChoices } from './DeploymentReview'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckCircle2, CircleAlert, Cloud, ExternalLink, LoaderCircle, LogIn, LogOut, RefreshCw, ShieldCheck, Workflow } from 'lucide-react'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
@@ -84,6 +85,7 @@ function describePublishFailure(failure: unknown): string {
 }
 
 export interface StudioMcpPanelProps {
+  deployment?: DeploymentChoices
   mode: BootstrapData['capabilities']['mode'] | undefined
   process?: ManagedProcess
   blueprint?: Blueprint
@@ -95,6 +97,8 @@ export interface StudioMcpPanelProps {
 }
 
 interface StudioMcpAuthoringSectionProps {
+  onUnconfirmed?: () => void
+  target?: import('../ui/studio-mcp-client').DeploymentTarget
   status: StudioConnectionStatus
   process: ManagedProcess
   blueprint: Blueprint
@@ -107,6 +111,8 @@ interface StudioMcpAuthoringSectionProps {
 }
 
 function StudioMcpAuthoringSection({
+  onUnconfirmed,
+  target,
   status,
   process,
   blueprint,
@@ -284,6 +290,7 @@ function StudioMcpAuthoringSection({
         nextModels = null
       }
       const next = await validateStudioMcpDraft({
+        deployment: target,
         processId: process.id,
         processVersion: process.version,
         blueprintVersion: blueprint.version,
@@ -310,11 +317,13 @@ function StudioMcpAuthoringSection({
     if (!validation || !matchedValidation || !confirmed) return
     const requestContext = contextKey
     setBusyAction('create')
+    setConfirmedForKey(null)
     onBusyChange?.(true)
     setError(null)
     setReverifiedState(null)
     try {
       const response = await createStudioMcpDraft({
+        deployment: target && {...target, ownedFieldsHash: validation.ownedFieldsHash},
         processId: process.id,
         processVersion: process.version,
         blueprintVersion: blueprint.version,
@@ -329,6 +338,8 @@ function StudioMcpAuthoringSection({
       setConfirmedForKey(null)
     } catch (failure) {
       if (activeContextRef.current !== requestContext) return
+      setValidationState(null)
+      onUnconfirmed?.()
       setError(failure instanceof Error ? failure.message : 'MCP draft creation failed.')
     } finally {
       onBusyChange?.(false)
@@ -597,6 +608,10 @@ function StudioMcpAuthoringSection({
   )
 }
 
+function TargetSettings({ compact, label, children }: { compact: boolean; label: string; children: ReactNode }) {
+  return compact ? <details className="deploy-settings"><summary><h3>{label}</h3></summary>{children}</details> : children
+}
+
 export function StudioMcpPanel({
   mode,
   process,
@@ -606,7 +621,9 @@ export function StudioMcpPanel({
   retainedJobs = [],
   onBusyChange,
   onProcessUpdated,
+  deployment,
 }: StudioMcpPanelProps) {
+  const [reviewBusy, setReviewBusy] = useState(false)
   const [status, setStatusState] = useState<StudioConnectionStatus | null>(null)
   const [environments, setEnvironments] = useState<StudioEnvironment[]>([])
   const [selectedEnvId, setSelectedEnvId] = useState('')
@@ -750,7 +767,7 @@ export function StudioMcpPanel({
       <section className="studio-mcp-panel is-inactive" aria-labelledby="studio-mcp-title">
         <header className="studio-mcp-heading">
           <div>
-            <h4 id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</h4>
+            {deployment ? <h3 id="studio-mcp-title"><Cloud size={15}/>Studio environment</h3> : <h4 id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</h4>}
             <p>Author and verify unpublished drafts directly through Microsoft&apos;s Copilot Studio MCP bridge without browser automation.</p>
           </div>
           <Badge>Not active</Badge>
@@ -758,6 +775,7 @@ export function StudioMcpPanel({
         <p className="studio-mcp-hint">
           To enable service authoring, set <code className="mono">COPILOT_STUDIO_TRANSPORT=mcp</code> in <code className="mono">.env</code>, install the optional bridge once with <code className="mono">npm run studio:install --prefix app</code>, and restart the API.
         </p>
+        {deployment && <DeploymentReview {...deployment} status={null} selected="" ready={false} disabled={false} author={()=>null}/>}
       </section>
     )
   }
@@ -957,7 +975,7 @@ export function StudioMcpPanel({
   }
 
   // The actions of the panel that use the connection wait while any of them runs, including the ones of the section that creates environments.
-  const anythingBusy = !!busyAction || provisioningBusy
+  const anythingBusy = !!busyAction || provisioningBusy || reviewBusy
   const capacityForEnvironment = readinessCapacity && readyEnvironmentId && readinessCapacity.environmentId.toLowerCase() === readyEnvironmentId.toLowerCase() ? readinessCapacity : null
   // The workflows that a person has read, or why they could not be, belong to the account and the environment that the page showed when it
   // was asked. They are not the state of another connection that this page reads later, for example after it was changed in another tab.
@@ -969,9 +987,13 @@ export function StudioMcpPanel({
   const blocks=new Map<string,string>()
   if(failed && status?.environment)blocks.set(status.environment.id,failed.next??failed.detail)
   const advice = adviseEnvironments(environments, status?.allowedEnvironmentTypes, selectedEnvId,blocks)
+  const listedTarget = environments.find(e => e.id === selectedEnvId)
 
   return (
     <section className="studio-mcp-panel" aria-labelledby="studio-mcp-title">
+      <TargetSettings compact={!!deployment} label={status?.signedIn && status.environment
+        ? 'Change environment or check readiness · '+status.environment.name
+        : 'Connect to Studio or choose an environment'}>
       <header className="studio-mcp-heading">
         <div>
           <h4 id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</h4>
@@ -1075,7 +1097,7 @@ export function StudioMcpPanel({
                   </section>
                 })}
               </details>}
-              <EnvironmentProvisioningPanel disabled={!!busyAction} signInKey={status.signInKey} onAvailable={() => setRefreshTick(tick => tick + 1)} onBusyChange={setProvisioningBusy} />
+              <EnvironmentProvisioningPanel disabled={!!busyAction || reviewBusy} signInKey={status.signInKey} onAvailable={() => setRefreshTick(tick => tick + 1)} onBusyChange={setProvisioningBusy} />
               {status.environment && status.environmentAllowed === false && (
                 <div className="inline-alert" role="alert">
                   <CircleAlert size={16} />
@@ -1122,6 +1144,17 @@ export function StudioMcpPanel({
         </div>
       )}
 
+      </TargetSettings>
+      {deployment && <DeploymentReview {...deployment} status={status} selected={selectedEnvId}
+        ready={readiness.ready && canMutate && !!listedTarget && !listedTarget.isDefault && listedTarget.canAuthor !== false && !error} disabled={anythingBusy || inventoryBusy}
+        author={({process:p,blueprint:b},lost) => status?.signInKey && status.environment && <StudioMcpAuthoringSection
+          onUnconfirmed={lost}
+          target={{signInKey:status.signInKey, environmentId:status.environment.id, blueprintId:b.id}}
+          key={JSON.stringify([p.id,p.version,b.id,b.version])} status={status} process={p} blueprint={b}
+          dirty={false} canMutate={canMutate} retainedJobs={[]} connectionBusy={anythingBusy || inventoryBusy}
+          onBusyChange={value => { setReviewBusy(value); onBusyChange?.(value) }}
+          onProcessUpdated={onProcessUpdated}
+        />}/>}
       {process && blueprint && status?.ready && (
         <StudioMcpAuthoringSection
           key={`${process.id}:${blueprint.id}:${status.environment?.id ?? ''}`}
@@ -1137,7 +1170,7 @@ export function StudioMcpPanel({
         />
       )}
 
-      {status?.ready && (
+      {!deployment && status?.ready && (
         <div className="studio-mcp-retained">
           <div className="tool-group">
             <button

@@ -40,7 +40,14 @@ const querySchema = z.string().trim().min(1).max(512)
 const environmentIdQuerySchema = z.string().trim().min(1).max(160)
 const jobIdSchema = z.string().trim().min(1).max(160).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/)
 const workflowGuidSchema = z.string().trim().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+const deploymentTarget = z.strictObject({
+  environmentId: workflowGuidSchema,
+  signInKey: z.string().regex(/^[a-f0-9]{32}$/),
+  blueprintId: z.string().min(1).max(160),
+})
+const mcpValidationSchema = studioDraftRequestSchema.extend({ deployment: deploymentTarget.optional() })
 const mcpCreateSchema = studioDraftRequestSchema.extend({
+  deployment: deploymentTarget.extend({ ownedFieldsHash: z.string().regex(/^[a-f0-9]{64}$/) }).optional(),
   confirmEnvironmentId: z.string().trim().min(1).max(160),
   confirmDisplayName: z.string().trim().min(1).max(160),
 })
@@ -493,7 +500,7 @@ export function registerStudioConnectionRoutes(
 
   app.post('/api/studio/mcp/validate', async (request, response) => {
     request.socket.setTimeout(90_000)
-    const parsed = studioDraftRequestSchema.safeParse(request.body)
+    const parsed = mcpValidationSchema.safeParse(request.body)
     if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
     const process = store.getProcess(parsed.data.processId)
     const blueprint = process && store.getBlueprint(process.blueprintId)
@@ -505,7 +512,7 @@ export function registerStudioConnectionRoutes(
     let plan
     try { plan = buildMappedStudioPlan(process, blueprint, { includeDecisions: true, environmentModels: envModels }) }
     catch { throw draftPlanFailure(blueprint) }
-    const result = await author.validateDraft(plan)
+    const result = await author.validateDraft(plan, { deployment: parsed.data.deployment })
     response.json({
       valid: result.valid,
       environmentId: result.environmentId,
@@ -600,6 +607,7 @@ export function registerStudioConnectionRoutes(
       const draft = await author.createDraft(plan, {
         confirmEnvironmentId: parsed.data.confirmEnvironmentId,
         confirmDisplayName: parsed.data.confirmDisplayName,
+        deployment: parsed.data.deployment,
         signal: abortController.signal,
         beforeCreate: (connectionBinding, resolvedModelSeriesMap) => {
           const latestProcess = store.getProcess(parsed.data.processId)

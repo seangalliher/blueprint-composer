@@ -98,6 +98,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0032](AD-0032-host-correction.md) | One bounded host correction | P2 | Proposed |
 | [AD-0033](AD-0033-process-grouping.md) | Process grouping | P2 | Read-only preview |
 | [AD-0034](AD-0034-record-lists.md) | Record lists in procedures | P2 | Proposed |
+| [AD-0043](AD-0043-deployment-review.md) | Review a deployment by process revision | P1 | Proposed |
 | [AD-0042](AD-0042-operating-model.md) | Operating model lifecycle across scopes | P1 | Proposed |
 | [AD-0041](AD-0041-governed-actions.md) | Governed business actions | P1 | Proposed |
 | [AD-0040](AD-0040-group-model.md) | Group strategy and operating models | P1 | Proposed |
@@ -201,6 +202,7 @@ future live phases.
 | AD-0032 | Proposed | 16 samples evaluated under #11. No live correction triggered. |
 | AD-0033 | Proposed | Read-only discovery and workflow coverage preview under #10. |
 | AD-0034 | Proposed | Preserve explicit record lists as evidence under #9. |
+| AD-0043 | Proposed | Select process revisions locally and require separate Studio checks and confirmations. |
 | AD-0042 | Proposed | Concurrent operating and proposed revisions across the business. |
 | AD-0041 | Proposed | Separate extension design and system evidence under #121. |
 | AD-0040 | Proposed | Group navigation, ownership and change proposals under #116 and #117. |

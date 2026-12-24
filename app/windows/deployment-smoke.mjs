@@ -1,0 +1,176 @@
+// Run after npm run build. Uses a disposable workspace.
+import { checkAccess } from './accessibility-check.mjs'
+import { chromium, expect } from '@playwright/test'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
+// Pass --installed to exercise the shipped runtime, API and UI without touching user data.
+const installed = process.argv.includes('--installed')
+const root = installed
+  ? join(process.env.LOCALAPPDATA, 'ProcessBlueprintComposer', 'current')
+  : ''
+const runtime = installed ? join(root, 'runtime', 'node.exe') : process.execPath
+const launch = (workspace) =>
+  spawn(runtime, ['dist-server/index.js'], {
+    cwd: installed ? join(root, 'app') : process.cwd(),
+    env: {
+      SYSTEMROOT: process.env.SYSTEMROOT,
+      USERPROFILE: process.env.USERPROFILE,
+      LOCALAPPDATA: process.env.LOCALAPPDATA,
+      PORT: '48965',
+      PBC_DESKTOP: '1',
+      PBC_DATA_DIR: join(dir, workspace),
+      PBC_DEV_ORIGINS: '',
+    },
+  })
+let app
+async function start(workspace) {
+  app = launch(workspace)
+  app.stderr.pipe(process.stderr)
+  await Promise.race([
+    once(app.stdout, 'data'),
+    once(app, 'exit').then(() => {
+      throw Error('Startup failed')
+    }),
+  ])
+}
+let browser
+try {
+  await start('source')
+  browser = await chromium.launch({ channel: 'msedge' })
+  const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
+  page.setDefaultTimeout(4000)
+  page.on('pageerror', (e) => console.error(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) console.error(r.status(), r.url())
+  })
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await page.goto('http://127.0.0.1:48965/?view=portfolio')
+  const field = (name) => page.getByLabel(name, { exact: true })
+  const library = () => button('Blueprint library').click()
+  const add = async () => {
+    await field('Local owner role').fill('Finance')
+    await page.getByRole('checkbox').check()
+    await button('Add to my library').click()
+    await expect(page.locator('.drawing-room .lane-board')).toBeVisible()
+  }
+  await library()
+  await button('Community').click()
+  await page.getByRole('button', { name: /Complete collection/ }).click()
+  const cases = page.getByRole('combobox', { name: /Try a case/ })
+  await expect(page.getByText(/Quantities differ/)).toBeVisible()
+  await button('Return for investigation').click()
+  await expect(page.getByText(/Returned to the investigator/)).toBeVisible()
+  await cases.selectOption('2')
+  await expect(page.getByText(/Quantities differ/)).toBeVisible()
+  await cases.selectOption('1')
+  await expect(page.getByText(/Quantities match/)).toBeVisible()
+  await button('Keep draft').click()
+  await expect(page.getByText(/Simulation only/)).toBeVisible()
+  await expect(button('Edit diagram')).toHaveCount(0)
+
+  await add()
+
+  const source = (await (await page.request.get('http://127.0.0.1:48965/api/process-catalog')).json()).find(p=>p.ownerRole==='Finance')
+  expect(source).toBeDefined()
+  const records = [source,{...source,id:'local-two',name:'Regional invoice review'}]
+  const envs = ['West','East'].map((name,i)=>({id:'11111111-1111-4111-8111-11111111111'+i, name, type:'Sandbox',canAuthor:true}))
+  let env=envs[0]
+  const signInKey='a'.repeat(32)
+  const now=new Date().toISOString()
+  const status=()=>({transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,account:'owner@example.org',signInKey,
+    environment:env,environmentAllowed:true,onlineToolCount:12,ready:true,contractVerified:true,checkedAt:now})
+  const writes=[], validations=[]
+  await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{jobs:[],artifacts:[],entries:[]}}))
+  await page.route('**/api/process-catalog',route=>route.fulfill({json:records}))
+  await page.route('**/api/companies',route=>route.fulfill({json:{companies:[{id:'north',name:'North Ltd',version:1,entity:''}],
+    adoptions:[{companyId:'north',processId:'local-two',blueprintId:source.blueprintId}]}}))
+  await page.route('**/api/studio/**',async route=>{
+    const req=route.request(),path=new URL(req.url()).pathname
+    const reply=json=>route.fulfill({json})
+    if(path.endsWith('/connection'))return reply(status())
+    if(path.endsWith('/environments'))return reply({environments:envs})
+    if(path.endsWith('/environment')){
+      env=envs.find(e=>e.id===req.postDataJSON().environment)
+      return reply(status())
+    }
+    if(path.endsWith('/capacity'))return reply({status:'known',available:50,entitled:50,used:0,payAsYouGo:false,environmentId:env.id,unit:'credits',checkedAt:now})
+    if(path.endsWith('/unresolved'))return reply({attempts:[]})
+    if(path.endsWith('/models'))return reply({status:'unavailable'})
+    if(path.endsWith('/validate')){
+      const input=req.postDataJSON()
+      validations.push(input)
+      return reply({valid:true,environmentId:env.id,environmentName:env.name,displayName:'Invoice review',ownedFieldsHash:'f'.repeat(64),findings:[],
+        plan:{name:'Invoice review',processId:input.processId,processVersion:input.processVersion,blueprintId:source.blueprintId,
+          blueprintVersion:input.blueprintVersion,agentCount:1,unconfiguredNodeCount:0}})
+    }
+    if(path.endsWith('/create')){
+      const input=req.postDataJSON()
+      writes.push(input)
+      if (input.processId==='local-two') return route.abort()
+      const workflowId='22222222-2222-4222-8222-222222222222'
+      const url='https://copilotstudio.microsoft.com/environments/'+env.id+'/flows/'+workflowId
+      const link={name:'Invoice review',url,verification:'service-verified',lifecycle:'draft',ownedFieldsHash:'f'.repeat(64)}
+      const updated={...source,version:source.version+1,workflows:[{...link,blueprintVersion:input.blueprintVersion,linkedAt:now,serviceRevision:'rev-1'}]}
+      records[0]=updated
+      return reply({process:updated,draft:{...link,workflowId,environmentId:env.id,environmentName:env.name,revision:'rev-1',verifiedAt:now}})
+    }
+    if(req.method()!=='GET')writes.push(path)
+    return route.abort()
+  })
+  await page.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
+  await button('Plan deployment').click()
+  const plan=page.getByRole('region',{name:'Blueprint selection'})
+  await expect(plan).toBeVisible()
+  await plan.getByRole('checkbox').first().check()
+  await plan.getByRole('checkbox').last().check()
+  await expect(plan).toContainText('2 selected')
+  await expect(plan).toContainText('North Ltd')
+  await expect(plan).toContainText('Dependencies to arrange separately')
+  const validate=async()=>{
+    await button('Review in Studio').first().click()
+    await button('Validate draft (read-only)').click()
+    await expect(button('Create draft in Copilot Studio')).toBeDisabled()
+    await page.getByLabel(/Confirm creating one unpublished/).check()
+  }
+  expect(writes).toEqual([])
+  await validate()
+  const picker=page.locator('#studio-mcp-environment')
+  await page.locator('.deploy-settings > summary').click()
+  await picker.selectOption(envs[1].id)
+  await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
+  await button('Use environment').click()
+  await expect(plan).toContainText('Studio · East')
+  await validate()
+  expect(validations.map(v=>v.deployment.environmentId)).toEqual(envs.map(e=>e.id))
+  expect(writes).toEqual([])
+  await button('Create draft in Copilot Studio').click()
+  await expect(plan).toContainText('1 of 2 linked here')
+  await expect(plan).toContainText('Studio revision rev-1')
+  expect(writes).toHaveLength(1)
+  expect(writes[0].deployment).toEqual({environmentId:env.id,signInKey,blueprintId:source.blueprintId,ownedFieldsHash:'f'.repeat(64)})
+  await checkAccess(page,'deployment')
+  await validate()
+  await button('Create draft in Copilot Studio').click()
+  await expect(plan.getByRole('alert')).toContainText('Draft creation is unconfirmed')
+  await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
+  await expect(plan.getByRole('link',{name:'Open process history'})).toHaveAttribute('href',/processId=local-two/)
+  await expect(plan).toContainText('1 of 2 linked here')
+  expect(writes).toHaveLength(2)
+  await picker.selectOption(envs[0].id)
+  await button('Use environment').click()
+  await expect(plan).toContainText('Studio · West')
+  await expect(plan).toContainText('0 of 2 linked here')
+  expect(writes).toHaveLength(2)
+  console.log('Invoice collection, company context, target switch and partial deployment passed')
+} finally {
+  await browser?.close()
+  if (app.exitCode === null) {
+    app.stdin.end()
+    await once(app, 'exit')
+  }
+  rmSync(dir, { recursive: true, force: true })
+}

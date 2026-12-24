@@ -530,6 +530,32 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     }
   })
 
+  it('pins a deployment review to the account, target, blueprint and compiled fields', async () => {
+    const { plan } = samplePlan()
+    const { connection, calls } = makeMcpHarness()
+    try {
+      await connection.selectEnvironment(SANDBOX_ENV_ID)
+      const author = new StudioMcpWorkflowAuthor(connection, async () => approvedBaseline())
+      const signInKey = (await connection.status()).signInKey!
+      expect(signInKey).toBeTruthy()
+      const deployment = { environmentId: SANDBOX_ENV_ID, signInKey, blueprintId: plan.blueprintId }
+      for (const changed of [{ environmentId: 'another-target' }, { signInKey: 'other-user' }, { blueprintId: 'other-design' }]) {
+        await expect(author.validateDraft(plan, { deployment: {...deployment,...changed} })).rejects.toThrow()
+      }
+      expect(calls.filter(c=>c.action==='validate')).toHaveLength(0)
+      const { ownedFieldsHash } = await author.validateDraft(plan, { deployment })
+      const base = { confirmDisplayName: plan.name, confirmEnvironmentId: SANDBOX_ENV_ID }
+      await expect(author.createDraft(plan, {...base, deployment:{...deployment, ownedFieldsHash:'0'.repeat(64)}}))
+        .rejects.toMatchObject({code:'INVALID_STUDIO_CONNECTION_REQUEST'})
+      expect(calls.filter(c=>c.action==='create')).toHaveLength(0)
+      const draft=await author.createDraft(plan,{...base,deployment:{...deployment,ownedFieldsHash}})
+      expect(draft.verification).toBe('service-verified')
+      expect(calls.filter(c=>c.action==='create')).toHaveLength(1)
+    } finally {
+      await connection.close()
+    }
+  })
+
   it('refuses create when validation fails and fails when readback drifts', async () => {
     const { plan } = samplePlan()
 

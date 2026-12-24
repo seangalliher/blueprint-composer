@@ -1,0 +1,26 @@
+.deploy-review { display:grid; gap:12px; min-width:0; overflow-wrap:anywhere; }
+.deploy-review :is(p,h3,h4) { margin:0; }
+.deploy-review small { display:block; color:var(--pbc-text-muted); }
+.deploy-review > input { width:100%; }
+.deploy-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); max-height:250px; overflow:auto; gap:8px; padding:3px; }
+.deploy-options label { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--pbc-border); border-radius:10px; cursor:pointer; }
+.deploy-options label:has(:checked) { background:var(--pbc-accent-soft); border-color:var(--pbc-accent); }
+.deploy-options input { flex:none; width:18px; height:18px; accent-color:var(--pbc-accent); }
+.deploy-summary { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:12px; background:var(--pbc-surface-soft); border-radius:10px; }
+.deploy-item { display:grid; gap:8px; justify-items:start; min-width:0; padding:14px 0; border-top:1px solid var(--pbc-border); }
+.deploy-item > * { min-width:0; max-width:100%; }
+.deploy-item summary { color:var(--pbc-link); }
+.deploy-item details[open] summary { margin-bottom:8px; }
+.deploy-settings[open] { display:grid; gap:12px; }
+.deploy-settings summary { padding-block:6px; overflow-wrap:anywhere; }
+.deploy-settings summary h3 { display:inline; font-size:1rem; }
+.deploy-dialog .studio-mcp-panel { margin:0; border:0; padding:clamp(12px,3vw,24px); min-width:0; }
+.deploy-settings { border-radius:10px; padding:6px 14px; background:var(--pbc-surface-soft); }
+.deploy-settings[open] { padding-bottom:14px; }
+.deploy-review .deploy-search { min-width:0; padding:10px 14px; background:var(--pbc-surface); color:var(--pbc-text); border:1px solid var(--pbc-border); border-radius:9px; }
+.deploy-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; flex-wrap:wrap; }
+.deploy-item .deploy-heading h4 { font-size:1.05rem; }
+.deploy-review .deploy-summary { color:var(--pbc-link); background:var(--pbc-accent-soft); }
+.deploy-review .deploy-receipt { border-inline-start:3px solid var(--pbc-success); padding:4px 10px; }
+.deploy-review > details .button { margin:4px; white-space:normal; max-width:100%; }
+.deploy-review p { color:var(--pbc-text-muted); }

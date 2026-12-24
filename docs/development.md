@@ -542,6 +542,13 @@ runtime. This copies the workbook to a disposable workspace, customizes a
 catalog process and imports a synthetic SOP file. It checks both designs on
 reopen and stops at Connect and validate. No Studio run is covered here.
 
+Run `node windows/deployment-smoke.mjs` from a built app with Edge and
+port 48965 available. Add `--installed` to use the packaged binaries.
+This imports the invoice collection in a disposable workspace, simulates
+a second company and intercepts Studio calls. It checks target changes,
+individual confirmation, a partially completed selection and a lost
+creation response. Set `PBC_A11Y=1` for both accessibility viewports.
+
 The isolated browser checks in `src/ui/*.browser.test.ts` are opt-in and need
 Microsoft Edge. Set `PBC_CATALOG_UI_TEST=1`, `PBC_DECISION_LAB_UI_TEST=1` or
 `PBC_REVIEW_QUEUE_UI_TEST=1`, then run the matching file from the `app` directory,

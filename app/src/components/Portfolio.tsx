@@ -79,6 +79,7 @@ export function Portfolio() {
   const [tour, teach] = useState(sample && new URLSearchParams(location.search).has('tour'))
   const [create, setCreate] = useState('')
   const [cadence, change] = useState<Cadence>('Recurring')
+  const [planning, planDeployment] = useState(false)
   const [draft, setDraft] = useState(0)
   const [score, setScore] = useState(false)
   const [sessions, remember] = useState<Record<string, OutcomeSession>>({})
@@ -489,7 +490,9 @@ export function Portfolio() {
                 {!rows.length ? noRows : mode==='Cards' ? grid : mode==='Map' ? map : <article>{rows.map(processRow)}</article>}
                 {mode==='Cards' && rows.length > 0 && <><h2>Process directory</h2><article>{rows.slice(0,5).map(processRow)}<button className="pf-link" onClick={() => go({ page:'Processes',mode:'List' })}>All processes <ArrowRight/></button></article></>}
               </>}
-              {page==='Workflows' && <article><h2>Workflow inventory</h2><p>Recorded status by process and revision. Select a workflow to inspect its history.</p>{workflows.map(({p,w}) => workflowRow(p,w))}{!workflows.length && noRows}
+              {page==='Workflows' && <article><h2>Workflow inventory</h2>
+                {!sample && <button className="pf-primary" onClick={() => planDeployment(true)}>Plan deployment <ArrowRight/></button>}
+                <p>Recorded status by process and revision. Select a workflow to inspect its history.</p>{workflows.map(({p,w}) => workflowRow(p,w))}{!workflows.length && noRows}
                 <button onClick={() => go({page:'Processes',mode:'List'})}>Choose a process to create a workflow</button></article>}
               {page==='Agents' && <article><h2>Agent responsibilities by process</h2><p>Expand an agent step to see its role and the process it supports.</p>{roles.map(roleRow)}{!roles.length && noRows}</article>}
               {page==='Insights' && <article><h2>Process outcomes</h2><p>Choose a process to examine outcomes and costs.</p>{rows.map(p => <button key={p.id} className="pf-row" onClick={() => open(p,'Outcomes')}><Target/><span>{p.name}<small>{!sample && label(p)+' · '}{p.outcome.metric}</small></span><em>{sample?'Sample':'Goal'}</em><ChevronRight/></button>)}{!rows.length && noRows}</article>}
@@ -524,6 +527,18 @@ export function Portfolio() {
       <label>Business goal<input name="goal" maxLength={480}/></label><label>Measure to reduce<input name="metric" maxLength={160} placeholder="Minutes per review"/></label>
       <button disabled={busy || create==='new'} className="pf-primary">Save process</button>{!sample && <button type="button" onClick={() => {setCreate('');go({page:'Blueprint library'})}}>Import a procedure instead</button>}
     </form></Modal>}
+    {planning && !sample && page==='Workflows' && <Modal title="Plan deployment" titleId="pf-deploy" className="pf-draft deploy-dialog"
+      onClose={() => { if(!busy) planDeployment(false) }}>
+      <Suspense fallback="Loading deployment review…">
+        <Studio mode={data.mode} onBusyChange={lock} onProcessUpdated={updated} deployment={{
+          designs:processes.map(p => ({process:p,blueprint:blueprints.find(b=>b.id===p.blueprintId),
+            company:label(p),companyId:companyOf(p),origin:data.origins?.[p.blueprintId]})),
+          unused:view.company && view.company!=='shared' ? [] : templates.filter(b=>!records.some(p=>p.blueprintId===b.id)),
+          assign:key=>{planDeployment(false);setCreate(key)},
+          visit:({process:p})=>{planDeployment(false);open(p,'Workflows')},
+        }}/>
+      </Suspense>
+    </Modal>}
     {draft>0 && process && blueprint && <Modal className="pf-draft" title="Create workflow" titleId="pf-draft" onClose={() => { if (!busy) setDraft(0) }}>
       <div className="pf-form"><small>{process.businessArea} / {process.name} · v{blueprint.version}</small>
         <h2>{['','Review the work','Confirm responsibilities','Connect and validate'][draft]}</h2>
