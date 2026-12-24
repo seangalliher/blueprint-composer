@@ -1,7 +1,7 @@
 ---
 title: Status and limitations
 description: What Process Blueprint Composer does today, what it does not do yet, and how each claim is checked in the 0.1 developer preview.
-ms.date: 2026-12-23
+ms.date: 2026-12-24
 ---
 
 Process Blueprint Composer is a developer preview for one person working on one
@@ -121,7 +121,15 @@ steps, and it refuses to truncate silently.
 * **Group existing assets.** The [Studio process preview](user-guide.md#process-catalog-and-copilot-studio-drafts)
   can compare saved definitions and request an unpublished process draft with
   verified workflow and optional agent references. [Live grouping verification](https://github.com/seangalliher/blueprint-composer/issues/10)
-  remains outstanding. A matching definition alone cannot confirm publication state.
+  confirmed the goal, seven ordered steps and one workflow reference on
+  an unpublished draft. Reusable agent deployment is tracked in [#102](https://github.com/seangalliher/blueprint-composer/issues/102).
+* **Rehearse one decision in Teams.** [Two installed Alpha 34 examples](https://github.com/seangalliher/blueprint-composer/issues/125)
+  used the packaged UI and runtime in isolated workspaces. The Returns SOP
+  reached owner review after a late approval. The supplier invoice catalog
+  scenario flagged a $1.50 variance on a $100 order and routed the rejected
+  brief to revision. Both workflows returned to Draft after one run each.
+  They used synthetic inputs, a single review agent and the operator's own
+  Teams connection. No ERP access or other recipients were involved.
 * **Check for an existing invoice note.** The [guided invoice check](invoice-pilot.md#connected-pilot--read-only-finance-check)
   can create a manual workflow. A separate confirmation authorizes activation,
   one check and a deactivation attempt. It changes Studio and may consume credits.

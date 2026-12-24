@@ -4,7 +4,10 @@ The Alpha goal is to turn either a standard operating procedure (SOP) document
 or a Microsoft Business Process Catalog process into an editable blueprint
 and deploy that blueprint as a working Copilot Studio workflow.
 
-[Both paths need end-to-end verification](https://github.com/seangalliher/blueprint-composer/issues/125).
+[Two installed examples passed in a live sandbox](https://github.com/seangalliher/blueprint-composer/issues/125).
+Start with [Returns](#from-a-procedure) or [Supplier invoices](#from-the-catalog).
+The examples show how a person can approve or reject a synthetic case through
+Teams. Neither example connects to Finance or changes business records.
 The general Studio compiler supports review workflows. Proposed connectors,
 approvals and business actions can remain unconfigured. Check what will
 actually run before deploying. A missing required action is a gap.
@@ -32,7 +35,7 @@ and assignments against the new revision before continuing.
 Use a test workspace. These steps save local designs. Stop at **Connect and
 validate** to finish without sending a definition to Studio.
 
-**From a procedure**
+#### From a procedure
 
 1. Save this text as `Returns.txt` in a plain text editor.
 
@@ -50,14 +53,17 @@ validate** to finish without sending a definition to Studio.
 4. Reopen Returns. Check that the agent sits between the check and the
    manager's approval. Follow both branches on the map. The process owner
    reviews the design separately from the manager's business decision. The
-   generated review workflow cannot collect that approval.
+   ordinary review draft leaves that approval to a person. The separate
+   [Teams rehearsal](#try-one-teams-rehearsal-in-the-desktop-app) can test
+   just the manager decision.
 
-**From the catalog**
+#### From the catalog
 
 1. In **Process catalog**, load the November 2026 Microsoft catalog and
    search for `75.50.020.000`. If you use another release, check its process
    ID and scenario before following the example.
-2. Keep the initial scenario. Set **Owner role** to *Regional controller*.
+2. Select **Record supplier invoices in Dynamics 365 Finance**. Set
+   **Owner role** to *Regional controller*.
    Add *Check regional invoice reference* as a new line after the existing
    steps. Choose **Create workflow blueprint**.
 3. Reopen the process from **Portfolio**. Check the new step on the map,
@@ -118,7 +124,9 @@ Check the manual steps and the controller's approval. A saved catalog design
 with another scenario, a separate intake agent or an extra decision is
 outside this rehearsal.
 
-The supplied test case has one unit received, a $100 order, a $101.50 invoice
+The rehearsal accepts only the built-in test case. Changing the invoice or
+using another company requires a different workflow. The supplied case
+has one unit received, a $100 order, a $101.50 invoice
 and a 1% price tolerance. Studio checks the synthetic quantities, duplicate
 flag, receipt and regional reference, then compares prices in cents. The
 $1.50 difference exceeds $1. The controller can accept the brief or return
@@ -259,6 +267,7 @@ without a Dynamics 365 mapping.
 | Copilot document interpretation | With workspace consent, a local agent host sends staged text to GitHub Copilot and proposes steps with source quotes. | Uses your Copilot entitlement. Check for extra or missing steps. Choose local extraction to keep the text on your device. |
 | Studio workflow | Validate a design, create a review draft and separately confirm publication of a verified revision. | Publishing turns the workflow on. Check omitted actions and connections in Studio before use. |
 | Studio process | Compare workflows and optional standalone agent references. Review and request one unpublished sandbox process draft. | Draft creation changes Studio. A [sandbox check with one workflow passed](https://github.com/seangalliher/blueprint-composer/issues/10). References do not create agents or install apps. |
+| Teams rehearsal | Create a separate sandbox workflow and send one synthetic decision to your own account. Reopen the result after restart. | The Returns approval reached owner review. The catalog rejection returned a price discrepancy for revision. Tests may use Copilot credits. People still supply evidence and perform follow-up. |
 | Guided invoice check | Create a manual sandbox workflow. With separate confirmation, activate it, check for a previous test note once and attempt to disable it. | Reads Finance and may use credits. Current checks contain no Teams or Finance write action. Confirm deactivation in Studio if interrupted. |
 | Operations | Local observations tied to invoice revisions and before/after comparisons | User-supplied results and synthetic examples are not independently verified telemetry. |
 
