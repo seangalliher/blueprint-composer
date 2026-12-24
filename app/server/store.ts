@@ -8,6 +8,7 @@ import {change as stepChange,cadence as planCadence,planRows,type Plan} from '..
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
+import { stepMapInput, validLinks, type MapView } from '../src/domain/step-map.js'
 import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks } from '../src/domain/object-tree.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
@@ -181,6 +182,11 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS company_designs(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS execution_choices(process TEXT NOT NULL, blueprint TEXT NOT NULL, cadence TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(process,blueprint,cadence));
         CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
+        CREATE TABLE IF NOT EXISTS step_maps (
+          process TEXT NOT NULL, company TEXT NOT NULL, blueprint TEXT NOT NULL,
+          source INTEGER NOT NULL, target INTEGER NOT NULL, revision INTEGER NOT NULL, record TEXT NOT NULL,
+          PRIMARY KEY(process,company,blueprint,source,target,revision)
+        );
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS operating_reports (id INTEGER PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_changes (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
@@ -1487,6 +1493,41 @@ export class BlueprintStore {
       this.database.prepare('UPDATE process_catalog SET record = ? WHERE id = ?').run(JSON.stringify(saved), saved.id)
       this.appendRevision('process_revisions', saved, 'native-link', original.version, `Verified draft ${workflowId} again after it moved (rev ${input.previousRevision} to ${input.serviceRevision})`)
       return saved
+    })
+  }
+
+  stepMap(id: string, from?: number, to?: number): MapView {
+    const p = this.getProcess(id)
+    if (!p) throw new ProcessCatalogError('invalid')
+    const company = this.directory().adoptions.find(a => a.processId === id)?.companyId ?? ''
+    const versions = this.database.prepare('SELECT version FROM blueprint_revisions WHERE id=? ORDER BY version DESC')
+      .all(p.blueprintId).map(r => Number(r.version))
+    const target = to ?? versions[0]
+    const source = from ?? versions.find(v => v < target)
+    if (!source || source >= target) throw new ProcessCatalogError('invalid')
+    const before = this.getBlueprintRevision(p.blueprintId, source)?.snapshot
+    const after = this.getBlueprintRevision(p.blueprintId, target)?.snapshot
+    if (!before || !after) throw new ProcessCatalogError('invalid')
+    const history = this.database.prepare(
+      'SELECT record FROM step_maps WHERE process=? AND company=? AND blueprint=? AND source=? AND target=? ORDER BY revision DESC'
+    ).all(id,company,p.blueprintId,source,target).map(r => JSON.parse(String(r.record)) as MapView['history'][number])
+    return {processVersion:p.version,company,versions,before,after,history}
+  }
+
+  saveStepMap(id: string, value: unknown) {
+    const parsed = stepMapInput.safeParse(value)
+    if (!parsed.success) throw new ProcessCatalogError('invalid')
+    const input = parsed.data
+    return this.transaction(() => {
+      const view = this.stepMap(id,input.from,input.to)
+      if (view.company !== input.company || view.processVersion !== input.processVersion ||
+          view.after.id !== input.blueprint || view.versions[0] !== input.to ||
+          view.history.length !== input.previous) throw new ProcessCatalogError('conflict')
+      if (!validLinks(view.before,view.after,input.links)) throw new ProcessCatalogError('invalid')
+      this.database.prepare('INSERT INTO step_maps VALUES (?,?,?,?,?,?,?)').run(
+        id,input.company,input.blueprint,input.from,input.to,input.previous+1,
+        JSON.stringify({...input,recorded:new Date().toISOString()}))
+      return this.stepMap(id,input.from,input.to)
     })
   }
 

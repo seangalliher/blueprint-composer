@@ -15,6 +15,7 @@ import type { Blueprint, ProcessNode } from '../domain/contracts'
 import { validateBlueprint } from '../domain/blueprint'
 import { validateCollection } from '../domain/collections'
 import { insertStep, updateStep } from '../ui/swimlanes'
+import { StepMap } from './StepMap'
 import { LaneBoard, type Context } from './LaneBoard'
 import { BlueprintCanvas } from './BlueprintCanvas'
 import { KindIcon, nodeKinds } from '../ui/Controls'
@@ -428,6 +429,7 @@ export function VisualEditor({
               </div>
               <span>{step.description}</span>
               <div>
+                {workspace && original.version>1 && <StepMap process={workspace.processId} blueprint={original} selected={step.id}/>}
                 {trail && <button onClick={() => trail.implementation(step.id)}>View implementation</button>}
                 {routes.map((e) => (
                   <button

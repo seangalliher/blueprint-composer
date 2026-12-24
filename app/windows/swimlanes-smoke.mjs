@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -175,6 +176,44 @@ try {
   await expect(page.locator('.lane-card').getByText('Finance reviews the proposal')).toBeVisible()
   await expect(page.locator('.lane-card')).toHaveCount(11)
   await expect(page.locator('.lane-band').getByText('Finance reviewer')).toBeVisible()
+  const comparison=page.getByRole('dialog',{name:'Trace changes'})
+  await page.locator('.lane-card').getByText('Verify review record').click()
+  await button('Trace changes').click()
+  await expect(comparison).toContainText('Later steps without a source · 1')
+  const checks=comparison.getByRole('checkbox')
+  await checks.first().check()
+  await checks.nth(1).check()
+  await button('Undo link').click()
+  await expect(checks.nth(1)).not.toBeChecked()
+  await button('Redo link').click()
+  await expect(checks.nth(1)).toBeChecked()
+  await button('Trace from earlier design').click()
+  await expect(comparison.getByRole('checkbox',{name:'Verify review record'})).toBeChecked()
+  await comparison.getByLabel('Why did the work change?').fill('Trace both inputs to the extra review.')
+  const request=page.waitForRequest(r=>r.url().includes('/api/step-maps/') && r.method()==='POST')
+  await button('Save step links').click()
+  await expect(comparison.getByText(/Step links saved locally/)).toBeVisible()
+  const sent=await request
+  const payload=sent.postDataJSON()
+  for(const [patch,code] of [[{},409],[{previous:1,company:'other'},409],[{previous:1,links:[...payload.links,payload.links[0]]},422]]){
+    const actual=await page.evaluate(async ({url,body})=>(await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).status,
+      {url:sent.url(),body:{...payload,...patch}})
+    expect(actual).toBe(code)
+  }
+  await checkAccess(page,'Trace saved revisions')
+  await button('Close dialog').click()
+  await button('Portfolio').click()
+  await page.reload()
+  await button('Open blueprint').click()
+  await page.locator('.lane-card').getByText('Verify review record').click()
+  await button('Trace changes').click()
+  await expect(comparison).toContainText('Saved mapping v1')
+  await expect(checks.first()).toBeChecked()
+  await expect(checks.nth(1)).toBeChecked()
+  await comparison.getByText(/Earlier steps to check/).click()
+  await expect(comparison.getByText(/Control owner changed/).first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(comparison).not.toBeVisible()
   await button('Edit diagram').click()
   await dlg.getByLabel('Step name').fill('Discard this change')
   page.once('dialog', (d) => d.accept())

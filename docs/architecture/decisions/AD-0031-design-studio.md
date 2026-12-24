@@ -175,3 +175,15 @@ completion time and access barriers for tracing an agent or application
 change. Keep the flat view as the shipping default. Do not adopt a spatial
 option without evidence of better understanding. Automated runs validate
 the instrument only.
+
+## Review relationships between saved designs
+
+For a specific local process and its blueprint, retain many-to-many links
+between two immutable saved revisions. Suggest identical step IDs as a
+starting point. Require a user save before storing a mapping. Keep revisions
+of the mapping itself, including the reason for a change. Reject saves after
+a process, blueprint, company assignment or mapping revision changes.
+Show missing owners, source changes, decisions and route changes separately
+from coverage. An explanation for omitted work cannot clear a control gap.
+These local annotations never change execution, grant approval, move to a
+different company or ship with a portable blueprint.

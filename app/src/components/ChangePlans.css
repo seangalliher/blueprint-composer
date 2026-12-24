@@ -29,6 +29,8 @@
   padding:10px 0;
   border-top:1px solid var(--pbc-border);
 }
+.cp-body .step-map-review { align-items:start; }
+.cp-body .step-map-review > div:last-child { display:block; max-height: min(40vh,420px); overflow:auto; }
 .cp-row small { display:block; margin-top:4px; color:var(--pbc-text-muted); }
 .cp-row button { margin-inline-start:auto; }
 .cp-body button { white-space:normal; }
@@ -53,3 +55,22 @@
   .cp-row button { margin:0; }
 }
 .cp-table h4 small { display:block; font-weight:400; margin-top:4px; }
+.step-map .modal-inner > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--pbc-surface);
+  border-bottom: 1px solid var(--pbc-border);
+}
+.modal.step-map { scroll-padding-top: 84px; }
+.step-map .step-map-review > div:first-child {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  background: var(--pbc-surface-soft);
+  border-inline-start: 3px solid var(--pbc-accent);
+  border-radius: 8px;
+}
+.step-map .cp-check { cursor: pointer; margin: 4px 0; padding: 6px; border-radius: 6px; }
+.step-map .cp-check:has(input:checked) { background: var(--pbc-surface-soft); font-weight: 600; }
+.step-map .cp-body > fieldset > details { margin-block: 10px; }

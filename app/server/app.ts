@@ -533,6 +533,15 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
   app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
   app.post('/api/invoice-design', (req,res)=>res.json(store.reviewInvoiceDesign(req.body)))
+  app.get('/api/step-maps/:id', (req,res) => {
+    const query = z.strictObject({
+      from:z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.int()).optional(),
+      to:z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.int()).optional(),
+    }).safeParse(req.query)
+    if (!query.success) return res.status(400).json({message:'Choose saved revisions.'})
+    res.json(store.stepMap(req.params.id,query.data.from,query.data.to))
+  })
+  app.post('/api/step-maps/:id',(req,res)=>res.json(store.saveStepMap(req.params.id,req.body)))
   app.get('/api/group-coverage', (req,res) => {
     const date = z.iso.date().safeParse(req.query.date)
     if (!date.success) return res.status(400).json({ message:'Choose a valid operating date.' })

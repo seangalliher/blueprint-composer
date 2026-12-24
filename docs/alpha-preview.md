@@ -229,6 +229,27 @@ modeling do not need a tenant or Microsoft sign-in.
 6. In **Agents**, compare the invoice recipe with the scope of your process. Use
    synthetic inputs for rehearsal. Stop here for a local evaluation.
 
+## Trace changes between saved revisions
+
+Open a local process with at least two saved blueprint revisions. Select a
+step in Swimlanes or Flow and choose **Trace changes**. Pick earlier and later
+designs. Check the catalog references above the comparison. Composer initially
+matches unchanged step IDs. These suggestions need review.
+
+For example, if one clerk lookup becomes separate order and receipt checks,
+start from the earlier lookup and select both checks. To show two tasks
+combined into a review, trace from the later review and select both original
+tasks. Undo and redo work on the links. Clear every successor to record an
+omitted step. Review the earlier steps flagged for missing roles, changed
+evidence or routes, and any new work without a source.
+
+Explain the redesign and choose **Save step links**. Reopen **Mapping history**
+to inspect earlier explanations and relationships. After another blueprint
+revision, select the earlier pair to inspect it read-only. Mappings belong to
+this process in the local workspace. They do not edit the diagram, clear
+control warnings, grant access or generate a workflow. Check the process
+itself before creating a Studio draft.
+
 ## Follow a company objective
 
 Choose **Company model** and select a company. Use **Set company goals** to
