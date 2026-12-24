@@ -347,7 +347,7 @@
   background: none;
   color: #52636a;
 }
-@media (min-width: 1000px) and (max-width: 1400px) {
+@media (min-width: 1000px) and (max-width: 1279px) {
   .atlas-frame:has(.object-tree) .atlas-grid,
   .atlas-frame:has(.object-tree) .atlas-resources {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -371,5 +371,164 @@
   .object-tree {
     max-height: calc(100dvh - 140px);
     min-height: 300px;
+  }
+}
+
+.tree-scroll > details > summary {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  list-style: none;
+}
+.tree-scroll > details > summary:after {
+  content: '›';
+  font-size: 20px;
+  padding: 4px 10px;
+}
+.tree-scroll > details[open] > summary:after {
+  transform: rotate(90deg);
+}
+.tree-scroll [aria-current='page'] {
+  background: #def3ec;
+  color: #135949;
+}
+.atlas .atlas-link > span:first-child {
+  flex: 1;
+}
+.phase-filter,
+.phase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.phase-filter {
+  margin: -8px 0 18px;
+}
+.phase-filter button {
+  padding: 7px 11px;
+  font-size: 13px;
+}
+.phase-filter button[aria-pressed='true'] {
+  background: #183b39;
+  color: white;
+}
+.phase-filter button span {
+  opacity: 0.8;
+}
+.phase {
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: #eef2fa;
+  color: #385c86;
+}
+.phase[data-phase='Simulate'] {
+  background: #f1ebfc;
+  color: #654599;
+}
+.phase[data-phase='Build'] {
+  background: #fff2dc;
+  color: #85530f;
+}
+.phase[data-phase='Operate'] {
+  background: #e2f6ed;
+  color: #16634d;
+}
+.atlas header select {
+  max-width: 100%;
+  min-width: 0;
+}
+.atlas-frame main {
+  min-width: 0;
+  width: 100%;
+}
+@media (min-width: 1280px) {
+  .atlas-frame:has(.object-tree) .atlas-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .atlas-frame:has(.object-tree) .atlas-resources {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) and (max-width: 1500px) {
+  .atlas main {
+    padding: 18px 22px;
+  }
+  .atlas section {
+    padding: 14px;
+  }
+  .atlas-grid {
+    gap: 12px;
+  }
+  .atlas .atlas-link {
+    padding: 9px 0;
+  }
+  .atlas-heading {
+    margin: 8px 0 20px;
+  }
+  .atlas section p {
+    margin: 8px 0;
+  }
+}
+.atlas header select {
+  width: auto;
+  max-width: min(100%, 310px);
+  margin: 0;
+  font-weight: 600;
+}
+.atlas header .logo {
+  margin-right: auto;
+}
+.atlas header button {
+  white-space: nowrap;
+}
+
+.revision {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 3px;
+  color: #645090;
+}
+.version-pair {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+@media (max-width: 560px) {
+  .atlas header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 6px;
+  }
+  .atlas header .logo {
+    grid-column: 1/3;
+  }
+  .atlas header small {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .atlas header select {
+    width: 100%;
+    font-size: 13px;
+    padding: 8px 2px;
+  }
+  .atlas header button {
+    font-size: 13px;
+    padding: 8px 5px;
+    gap: 3px;
+  }
+  .phase-filter {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+  }
+  .phase-filter button {
+    display: grid;
+    gap: 2px;
+    padding: 7px 0;
+    font-size: 12px;
+    justify-content: center;
   }
 }

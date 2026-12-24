@@ -78,11 +78,10 @@ const assets = [
 ]
 import { Group } from './Group'
 import { entities as seed } from './entities'
-import { ModelMenu, ModelButton } from './ModelMenu'
+import { MapButton } from './MapButton'
 export function App() {
   const groupNav = React.useRef(null),
     processNav = React.useRef({})
-  const [menu, setMenu] = useState(location.hash === '#workspace' ? null : 0)
   const generation = React.useRef(0)
   const [overview, browse] = useState(
     location.hash === '#workspace'
@@ -96,7 +95,7 @@ export function App() {
           ? { id, start: step, generation: ++generation.current }
           : null,
       )
-    setMenu(null)
+
     choose(id)
     if (mode === 'atlas') enter(-1)
     else if (mode === 'group') {
@@ -135,7 +134,7 @@ export function App() {
       <div hidden={active !== null}>
         <Group
           navRef={groupNav}
-          menu={setMenu}
+          map={(id) => jump(id, 'atlas', 'Business processes')}
           entities={entities}
           labels={labels}
           models={models}
@@ -184,20 +183,11 @@ export function App() {
             model={models[overview.id]}
             goal={goals[overview.id]}
             start={overview.start}
-            menu={() => setMenu(overview.id)}
+            companies={entities}
+            switchCompany={(id) => jump(id, 'atlas', overview.start)}
             drill={(m, s, f) => jump(overview.id, m, s, f, m !== 'group')}
           />
         </div>
-      )}
-      {menu !== null && (
-        <ModelMenu
-          models={models}
-          companies={entities}
-          id={menu}
-          goals={goals}
-          jump={jump}
-          close={() => setMenu(null)}
-        />
       )}
       {entities.map((x) => (
         <div key={x.id} hidden={active !== x.id}>
@@ -213,7 +203,7 @@ export function App() {
             navRef={(fn) => {
               processNav.current[x.id] = fn
             }}
-            openMenu={() => setMenu(x.id)}
+            openMap={() => jump(x.id, 'atlas', 'Business processes')}
             strategy={() => jump(x.id, 'group', 1)}
             model={models[x.id]}
             entity={x}
@@ -236,7 +226,7 @@ export function App() {
 function Process({
   returnToModel,
   navRef,
-  openMenu,
+  openMap,
   strategy,
   model,
   label,
@@ -301,7 +291,7 @@ function Process({
           <Layers />
           Blueprint Composer
         </div>
-        <ModelButton open={openMenu} />
+        <MapButton open={openMap} />
         <span className="org">
           {' '}
           {entity.name} <small>Sample</small>

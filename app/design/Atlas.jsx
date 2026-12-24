@@ -22,7 +22,16 @@ import {
   Target,
   Network,
 } from 'lucide-react'
-import { ModelButton } from './ModelMenu'
+const inPhase = (p, x) =>
+  x === 'All' ||
+  p.phase === x ||
+  (x === 'Operate' && p.operatingRevision != null)
+const phases = ['Design', 'Simulate', 'Build', 'Operate']
+const badge = (p) => (
+  <span className="phase" data-phase={p.phase}>
+    {p.phase}
+  </span>
+)
 import { portfolio, resources } from './portfolio'
 import { systemFor } from './coreStatus'
 const areaIcons = [ShoppingCart, Landmark, Wallet, ChartLine, Truck, Factory]
@@ -32,7 +41,8 @@ export function Atlas({
   goal,
   model,
   start,
-  menu,
+  companies,
+  switchCompany,
   drill,
   label,
   limit,
@@ -42,9 +52,9 @@ export function Atlas({
     goal,
     model,
   )
-  const [tree, showTree] = React.useState(false)
+  const [tree, showTree] = React.useState(() => innerWidth >= 1000)
   const [trail, set] = React.useState([{ page: start }])
-  const { page, item, term = '' } = trail.at(-1)
+  const { page, item, phase = 'All', term = '' } = trail.at(-1)
   const kind = resources.indexOf(page)
   const process = page === 'Process' ? processes[item] : null
   const area = page === 'Area' ? areas[item] : null
@@ -66,7 +76,16 @@ export function Atlas({
       key={p.id}
       onClick={() => go('Process', p.id)}
     >
-      {p.name}
+      <span>
+        {p.name}
+        {p.operatingRevision && (
+          <span className="revision">
+            v{p.operatingRevision} operating · v{p.operatingRevision + 1} in
+            simulation
+          </span>
+        )}
+      </span>
+      {!p.operatingRevision && badge(p)}
       <ChevronRight />
     </button>
   )
@@ -106,7 +125,7 @@ export function Atlas({
       systemFor(entity) +
       ' to the processes that depend on them.',
     'Business processes':
-      'Choose an area to see its capabilities, objectives and processes.',
+      'Explore the operating model. A process can be live while its next version is in simulation.',
     'Company strategy':
       'Follow a strategy to the objectives and processes that support it.',
     'Business OKRs':
@@ -123,16 +142,11 @@ export function Atlas({
     Skills: 'See where teams and agents reuse the same instructions.',
   }
   const Icon = icons[kind]
-  const coverage = areas.filter((a) =>
-    matches(
-      [
-        a.name,
-        a.objective,
-        a.capability,
-        ...processes.filter((p) => p.area === a).map((p) => p.name),
-      ].join(' '),
-    ),
+  const found = processes.filter((p) =>
+    [p.name, p.area.name, p.area.objective, p.area.capability].some(matches),
   )
+  const visible = found.filter((p) => inPhase(p, phase))
+  const coverage = areas.filter((a) => visible.some((p) => p.area === a))
   return (
     <div className="atlas">
       <header>
@@ -140,12 +154,23 @@ export function Atlas({
           <Layers />
           Blueprint Composer
         </div>
-        <ModelButton open={menu} />
+
         <button aria-expanded={tree} onClick={() => showTree(!tree)}>
           <ListTree />
           Object tree
         </button>
-        <b>{entity.name}</b>
+        <select
+          aria-label="Model company"
+          value={entity.id}
+          onChange={(e) => switchCompany(+e.target.value)}
+        >
+          {companies.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <button onClick={() => drill('group', 0)}>Structure</button>
         <small>Sample</small>
       </header>
       <div className="atlas-frame">
@@ -158,7 +183,18 @@ export function Atlas({
             directory={directory}
             go={(destination, id) => {
               if (innerWidth < 1000) showTree(false)
-              go(destination, id)
+              move(
+                id == null
+                  ? [{ page: destination }]
+                  : [
+                      {
+                        page: ['Area', 'Process'].includes(destination)
+                          ? 'Business processes'
+                          : destination,
+                      },
+                      { page: destination, item: id },
+                    ],
+              )
             }}
             page={page}
             item={item}
@@ -216,7 +252,10 @@ export function Atlas({
                   placeholder="Find by name or process"
                   value={term}
                   onChange={(e) =>
-                    set([...trail.slice(0, -1), { page, term: e.target.value }])
+                    set([
+                      ...trail.slice(0, -1),
+                      { page, phase, term: e.target.value },
+                    ])
                   }
                 />
               </label>
@@ -247,6 +286,31 @@ export function Atlas({
               </div>
             </>
           )}
+          {page === 'Business outcomes' && (
+            <button onClick={() => go('Company strategy')}>
+              Feedback to strategy
+            </button>
+          )}
+          {page === 'Business processes' && (
+            <div
+              className="phase-filter"
+              role="group"
+              aria-label="Process phase"
+            >
+              {['All', ...phases].map((x) => (
+                <button
+                  key={x}
+                  data-phase={x}
+                  aria-pressed={phase === x}
+                  onClick={() =>
+                    set([...trail.slice(0, -1), { page, term, phase: x }])
+                  }
+                >
+                  {x} <span>{found.filter((p) => inPhase(p, x)).length}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {page === 'Business processes' && (
             <div className="atlas-grid">
               {coverage.map((a) => (
@@ -256,11 +320,11 @@ export function Atlas({
                     <ChevronRight />
                   </button>
                   <p>{a.objective}</p>
-                  {processes.filter((p) => p.area === a).map(link)}
+                  {visible.filter((p) => p.area === a).map(link)}
                 </section>
               ))}
               {!coverage.length && (
-                <p>No matching areas. Try another process name.</p>
+                <p>No matching processes. Try another phase or search.</p>
               )}
             </div>
           )}
@@ -280,7 +344,11 @@ export function Atlas({
                   .filter((p) => p.area === area)
                   .map((p) => (
                     <section key={p.id}>
+                      {badge(p)}
                       <h2>{p.name}</h2>
+                      {p.operatingRevision && (
+                        <p>v1 is operating. You’re exploring v2.</p>
+                      )}
                       <p>
                         {p.steps[0]} → {p.steps[3]}
                       </p>
@@ -301,13 +369,30 @@ export function Atlas({
               <section className="atlas-path">
                 <div className="atlas-heading">
                   <h2>How the work flows</h2>
-                  {process.id === 0 && (
-                    <button className="primary" onClick={() => drill(1)}>
-                      Open editable blueprint
-                      <ArrowRight />
-                    </button>
+                  {process.operatingRevision ? (
+                    <span className="version-pair">
+                      <span className="phase" data-phase="Operate">
+                        v1 · Operating
+                      </span>
+                      <span className="phase" data-phase="Simulate">
+                        v2 · In simulation
+                      </span>
+                    </span>
+                  ) : (
+                    badge(process)
                   )}
-                </div>
+                  {process.id === 0 && (
+                    <div className="phase-actions">
+                      <button className="primary" onClick={() => drill(1)}>
+                        Open editable blueprint
+                        <ArrowRight />
+                      </button>
+                      <button onClick={() => drill(2)}>Simulate</button>
+                      <button onClick={() => drill(3)}>Build</button>
+                      <button onClick={() => drill(4)}>Review results</button>
+                    </div>
+                  )}
+                </div>{' '}
                 <div className="atlas-line" data-invoice={process.id === 0}>
                   {(process.id === 0
                     ? [

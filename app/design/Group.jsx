@@ -51,10 +51,10 @@ const plans = [
     'The JV controller works under a partner-approved policy.',
   ],
 ]
-import { ModelButton } from './ModelMenu'
+import { MapButton } from './MapButton'
 export function Group({
   navRef,
-  menu,
+  map,
   models,
   assign,
   entities,
@@ -148,7 +148,7 @@ export function Group({
           <Layers />
           Blueprint Composer
         </div>
-        <ModelButton open={() => menu(i ?? selected)} />
+        <MapButton open={() => map(i ?? selected)} />
         <span className="org">
           {visible?.name} <small>Sample</small>
         </span>

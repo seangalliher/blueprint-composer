@@ -53,7 +53,10 @@ export function ObjectTree({
       rows: processes.filter(
         (p) =>
           p.area === a &&
-          (match(a.name) || match(p.name) || p.links.flat().some(match)),
+          (match('Business processes') ||
+            match(a.name) ||
+            match(p.name) ||
+            p.links.flat().some(match)),
       ),
     }))
     .filter((x) => x.rows.length)
@@ -103,8 +106,15 @@ export function ObjectTree({
           )
           .map(([name, I]) => leaf(name, name, undefined, I))}
         {!!mapped.length && (
-          <details open>
-            <summary>Business processes</summary>
+          <details open={!!query || page === 'Process' || page === 'Area'}>
+            <summary>
+              {leaf(
+                'Business processes',
+                'Business processes',
+                undefined,
+                Network,
+              )}
+            </summary>
             {mapped.map(({ a, rows }) => (
               <details
                 key={a.id}
@@ -115,6 +125,7 @@ export function ObjectTree({
                 }
               >
                 <summary>{a.name}</summary>
+                {leaf('View area', 'Area', a.id, Layers)}
                 {rows.map((p) => (
                   <details
                     key={p.id}
@@ -147,7 +158,7 @@ export function ObjectTree({
         )}
         {groups.map(({ name, i, entries }) => (
           <details key={name} open={!!query || page === name}>
-            <summary>{name}</summary>
+            <summary>{leaf(name, name, undefined, icons[i])}</summary>
             {entries.map((e) =>
               leaf(e.name, name, e.name, icons[i], e.uses.length),
             )}

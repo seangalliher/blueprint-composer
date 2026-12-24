@@ -48,7 +48,13 @@ try {
     })
     p.setDefaultTimeout(2500)
     await p.goto(new URL('../build/Composer.html', import.meta.url).href)
-    const click = (t) => p.getByRole('button', { name: t, exact: true }).click()
+    const click = async (t) => {
+      const scoped = p
+        .locator('.atlas:visible main:visible')
+        .getByRole('button', { name: t, exact: true })
+      if (await scoped.count()) return scoped.first().click()
+      return p.getByRole('button', { name: t, exact: true }).click()
+    }
     const check = async () => {
       if (
         await p.evaluate(
@@ -57,13 +63,27 @@ try {
       )
         throw Error('overflow')
     }
-    await p.getByRole('dialog', { name: 'Company model' }).waitFor()
+    const pane = p.getByRole('complementary', { name: 'Company Object Tree' })
+    if (
+      (await p.getByRole('dialog').count()) ||
+      (await pane.isVisible()) !== width >= 1000
+    )
+      throw Error('initial navigation')
+    await check()
     await p.screenshot({ path: 'build/model-start-' + width + '.png' })
-    await click('Close menu')
-    await click('Invoice exception review')
-    await click('Company model')
-    await click('Business processes')
-    await click('Company model')
+    const filters = p.getByRole('group', { name: 'Process phase' })
+    await filters.getByRole('button', { name: /Operate/ }).click()
+    await p
+      .locator('main:visible .atlas-link')
+      .getByText(/v1 operating/)
+      .waitFor()
+    await filters.getByRole('button', { name: /Simulate/ }).click()
+    if ((await p.locator('main:visible .atlas-link').count()) !== 3)
+      throw Error('phase filter')
+    await p.locator('main:visible .atlas-link').first().click()
+    await click('Back')
+    if ((await p.locator('main:visible .atlas-link').count()) !== 3)
+      throw Error('phase lost')
     await click('Structure')
     await check()
     await p.screenshot({
@@ -212,26 +232,23 @@ try {
       .selectOption({ label: 'Northwind Canada' })
     if (!(await inline.isChecked()) || !(await lookup.isChecked()))
       throw Error('handoff isolation')
-    const menu = p.getByRole('dialog')
+    const home = async () => {
+      if (!(await p.locator('.atlas').isVisible())) await click('Process map')
+    }
     const visit = async (name, match) => {
-      await click('Company model')
-      await menu.getByRole('button', { name, exact: true }).click()
+      await home()
+      if (!(await pane.isVisible())) await click('Object tree')
+      await pane.getByRole('button', { name, exact: true }).first().click()
       await p.getByRole('main').getByText(match).first().waitFor()
       await check()
     }
-    await click('Company model')
-    await p.screenshot({ path: 'build/menu-' + width + '.png' })
-    if (await menu.evaluate((el) => el.scrollWidth > el.clientWidth))
-      throw Error('wide menu')
-    await p.keyboard.press('Escape')
     await visit('Business OKRs', /Edit review target/)
     await click('Edit review target')
     const field = p.getByRole('main').getByLabel('Target minutes')
     await field.fill('7')
-    await click('Company model')
-    await menu.getByText('6 measures').waitFor()
-    await menu.getByLabel('Model company').selectOption('0')
-    await menu.getByRole('button', { name: 'Business OKRs' }).click()
+    await home()
+    await p.getByLabel('Model company').selectOption('0')
+    await visit('Business OKRs', /Edit review target/)
     await click('Edit review target')
     if ((await field.inputValue()) === '7') throw Error('shared target')
     await visit('Business Core', /Dynamics 365 Finance/)
@@ -256,9 +273,9 @@ try {
     await click('View Business Core')
     await click('Test this policy')
     await p.getByRole('main').getByText('Ask the buyer').waitFor()
-    await click('Company model')
-    await menu.getByLabel('Model company').selectOption('4')
-    await menu.getByRole('button', { name: 'Business Core' }).click()
+    await home()
+    await p.getByLabel('Model company').selectOption('4')
+    await visit('Business Core', /Compare invoice policy/)
     await click('Compare invoice policy')
     await main.getByText('Partner ERP').waitFor()
     await main.getByText('No evidence for this target').waitFor()
@@ -269,7 +286,11 @@ try {
     await visit('Workflows', /Invoice review/)
     await visit('Strategic objectives', /Pay suppliers on time/)
     await visit('Business outcomes', /Awaiting payment evidence/)
-    await visit('Feedback to strategy', /Protect partner commitments/)
+    await click('Feedback to strategy')
+    await main
+      .getByText(/Protect partner commitments/)
+      .first()
+      .waitFor()
     await visit('Business capabilities', /Invoice verification/)
     await visit('Operational results', /Compare review times/)
     await visit('Business processes', /Source to pay/)
@@ -310,17 +331,24 @@ try {
       .getByRole('heading', { name: 'Receipt reconciliation' })
       .waitFor()
     await check()
-    await click('Object tree')
-    const pane = p.getByRole('complementary', { name: 'Company Object Tree' })
+    if (!(await pane.isVisible())) await click('Object tree')
     await pane.getByLabel('Find object').fill('Buyer')
     await pane.getByRole('button', { name: /Buyer/ }).first().click()
     await main.getByRole('heading', { name: 'Buyer' }).waitFor()
     await check()
     await p.screenshot({ path: 'build/object-tree-' + width + '.png' })
     if (await pane.isVisible()) await click('Close tree')
-    await visit('Simulate', /Test a policy change/)
-    await visit('Build', /Prepare a deployment/)
-    await visit('Structure', /Northwind Group/)
+    await visit('Business processes', /Source to pay/)
+    await main.locator('.atlas-link').first().click()
+    for (const [action, heading] of [
+      ['Simulate', /Test a policy change/],
+      ['Build', /Prepare a deployment/],
+    ]) {
+      await click(action)
+      await main.getByText(heading).first().waitFor()
+      await click('← Back to overview')
+    }
+    await click('Structure')
     console.log('passed', width)
   }
 } finally {
