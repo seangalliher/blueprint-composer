@@ -10,10 +10,20 @@ export const methods = [
   'App',
   'Workflow',
   'Workflow + inline agent',
+  'Workflow + reusable agent',
 ] as const
 export type Method = (typeof methods)[number]
 const id = z.string().trim().min(1).max(300)
 export const cadence = z.enum(['One case', 'Recurring'])
+export const lookupContract = z.strictObject({
+  workflow: id,
+  revision: id,
+  inputs: id,
+  returns: id,
+  access: z.literal('read-only'),
+  onFailure: z.literal('human review'),
+})
+export type LookupContract = z.infer<typeof lookupContract>
 export const decision = z
   .object({
     node: id,
@@ -22,8 +32,10 @@ export const decision = z
     reason: z.string().trim().min(1).max(700),
     reference: z.string().trim().max(300),
     checked: z.boolean(),
+    lookup: lookupContract.optional(),
   })
   .strict()
+  .refine((d) => !d.lookup || d.method === 'Workflow + reusable agent')
 export type Decision = z.infer<typeof decision>
 export const change = z.strictObject({
   process: id,
@@ -50,9 +62,16 @@ export type Plan = {
   choices: SavedDecision[]
 }
 
-export function candidates(n: ProcessNode, preferred: string, hasEvidence: boolean, conserve = false) {
+export function candidates(
+  n: ProcessNode,
+  preferred: string,
+  hasEvidence: boolean,
+  conserve = false,
+) {
   const control = ['approval', 'action'].includes(n.kind)
-  const rule = !n.evidenceIds.includes('local-parser-policy') && ['rule', 'decision'].includes(n.kind)
+  const rule =
+    !n.evidenceIds.includes('local-parser-policy') &&
+    ['rule', 'decision'].includes(n.kind)
   const first =
     control || n.evidenceIds.includes('local-parser-policy') || !hasEvidence
       ? 'Person'
@@ -64,8 +83,16 @@ export function candidates(n: ProcessNode, preferred: string, hasEvidence: boole
   return methods
     .map((method) => {
       const human = method === 'Person'
-      const blocked = (!human && control) || (!human && rule && !['Rule', 'Workflow'].includes(method))
-      const assist = ['Skill', 'Business skill', 'Cowork recipe', 'Workflow + inline agent'].includes(method)
+      const blocked =
+        (!human && control) ||
+        (!human && rule && !['Rule', 'Workflow'].includes(method))
+      const assist = [
+        'Skill',
+        'Business skill',
+        'Cowork recipe',
+        'Workflow + inline agent',
+        'Workflow + reusable agent',
+      ].includes(method)
       const fit = blocked
         ? 99
         : method === first
@@ -106,13 +133,21 @@ export function candidates(n: ProcessNode, preferred: string, hasEvidence: boole
                     ? 'Supervise a single case with a reusable prompt.'
                     : method === 'Workflow'
                       ? 'Use for predictable routing and integrations.'
-                      : 'Scope model judgment to one bounded workflow step.'
+                      : method === 'Workflow + reusable agent'
+                        ? 'Call an independently maintained agent. Specify the evidence it can request and where control returns.'
+                        : 'Scope model judgment to one bounded workflow step.'
       return { method, blocked, rank, cost, reason }
     })
     .sort((a, b) => a.rank - b.rank)
 }
 
-export function planRows(b: Blueprint, owner: string, mode: Cadence, plan?: Plan, conserve = false) {
+export function planRows(
+  b: Blueprint,
+  owner: string,
+  mode: Cadence,
+  plan?: Plan,
+  conserve = false,
+) {
   const byId = new Map(b.sources.map((s) => [s.id, s]))
   return executionPlan(b, owner, mode).map((row) => {
     const n = row.node
@@ -120,7 +155,10 @@ export function planRows(b: Blueprint, owner: string, mode: Cadence, plan?: Plan
       .map((id) => byId.get(id))
       .filter((s) => s !== undefined)
       .filter((s) => s.id !== 'local-parser-policy' && !!s.text.trim())
-    const missing = !evidence.length || n.id === 'unstructured-review'||n.id.startsWith('review-source-')
+    const missing =
+      !evidence.length ||
+      n.id === 'unstructured-review' ||
+      n.id.startsWith('review-source-')
     const category = n.evidenceIds.includes('local-parser-policy')
       ? evidence[0]?.text.match(/^\| \d+ \| (Approval|Rule|Task) \| /)?.[1]
       : undefined
@@ -131,7 +169,9 @@ export function planRows(b: Blueprint, owner: string, mode: Cadence, plan?: Plan
           ? {
               ...n,
               kind: 'rule' as const,
-              evidenceIds: n.evidenceIds.filter((id) => id !== 'local-parser-policy'),
+              evidenceIds: n.evidenceIds.filter(
+                (id) => id !== 'local-parser-policy',
+              ),
             }
           : n
     const choices = candidates(allocationNode, row.method, !missing, conserve)
@@ -168,10 +208,12 @@ export function guidance(n: ProcessNode, method: Method) {
   const mapping =
     method === 'Person'
       ? 'Record review outside the draft unless a human approval is explicitly wired.'
-      : method === 'Workflow + inline agent' && n.kind === 'agent'
-        ? 'The compiler uses the existing agent instructions. Validate its tools in Studio.'
-        : method === 'Workflow' || method === 'Rule'
-          ? 'Check the actual routes and conditions in the compiled draft.'
-          : 'Planning reference only. This choice is not automatically bound in Studio.'
+      : method === 'Workflow + reusable agent'
+        ? 'Design only. Verify the agent, its workflow dependencies and their permissions separately in Studio.'
+        : method === 'Workflow + inline agent' && n.kind === 'agent'
+          ? 'The compiler uses the existing agent instructions. Validate its tools in Studio.'
+          : method === 'Workflow' || method === 'Rule'
+            ? 'Check the actual routes and conditions in the compiled draft.'
+            : 'Planning reference only. This choice is not automatically bound in Studio.'
   return { connector, mapping }
 }

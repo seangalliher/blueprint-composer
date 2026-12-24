@@ -256,6 +256,15 @@ describe('local Express API', () => {
     expect((await read('Recurring')).data).toMatchObject({revision:1,choices:[choice]})
     expect((await read('One case')).data).toBeNull()
     expect((await post({previous:1,choice:null})).data).toMatchObject({revision:2,choices:[]})
+    const lookup={workflow:'Receipt lookup',revision:'v2',inputs:'Purchase order',returns:'Receipt lines',access:'read-only',onFailure:'human review'}
+    const assigned={...choice,method:'Workflow + reusable agent',reference:'Investigator',lookup}
+    for(const unsafe of [{...assigned,method:'Person'},{...assigned,lookup:{...lookup,access:'write'}},{...assigned,lookup:{...lookup,revision:''}},{...assigned,lookup:{...lookup,onFailure:'continue'}}]){
+      expect((await post({previous:2,choice:unsafe})).status).toBe(422)
+    }
+    expect((await post({previous:2,node:'invoice-approval',choice:{...assigned,node:'invoice-approval'}})).status).toBe(422)
+    expect((await post({previous:2,choice:assigned})).status).toBe(200)
+    expect((await read('Recurring')).data).toMatchObject({revision:3,choices:[assigned]})
+    expect((await read('One case')).data).toBeNull()
   })
 
   it('checks exact passages and binds local skill approval to one content revision',async()=>{

@@ -9,7 +9,9 @@ import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
 // Pass --installed to exercise the shipped runtime, API and UI without touching user data.
 const installed = process.argv.includes('--installed')
-const root = installed ? join(process.env.LOCALAPPDATA, 'ProcessBlueprintComposer', 'current') : ''
+const root = installed
+  ? join(process.env.LOCALAPPDATA, 'ProcessBlueprintComposer', 'current')
+  : ''
 const runtime = installed ? join(root, 'runtime', 'node.exe') : process.execPath
 const launch = (workspace) =>
   spawn(runtime, ['dist-server/index.js'], {
@@ -74,19 +76,31 @@ try {
 
   async function open() {
     await button('Process details').click()
-    await page.locator('.pf-tabs').getByRole('button', { name: 'Overview', exact: true }).click()
+    await page
+      .locator('.pf-tabs')
+      .getByRole('button', { name: 'Overview', exact: true })
+      .click()
     await page.getByText('Step assignments', { exact: true }).click()
     await button('Review step assignments').click()
     await expect(button('Export saved decisions')).toBeEnabled()
   }
   await open()
   await checkAccess(page, 'Step assignments')
-  const row = page.locator('.allocation details.pf-step').filter({ hasText: 'Execution method' }).nth(1)
+  const row = page
+    .locator('.allocation details.pf-step')
+    .filter({ hasText: 'Execution method' })
+    .nth(1)
   await row.locator('summary').first().click()
-  await row.getByRole('combobox', { name: 'Execution method' }).selectOption('App')
+  await row
+    .getByRole('combobox', { name: 'Execution method' })
+    .selectOption('App')
   await row.getByLabel('Accountable role').fill('AP clerk')
-  await row.getByLabel('Recipe, skill, app or agent reference').fill('Exception inbox')
-  await row.getByLabel('Decision and approval conditions').fill('Check receipts before sending for approval.')
+  await row
+    .getByLabel('Recipe, skill, app or agent reference')
+    .fill('Exception inbox')
+  await row
+    .getByLabel('Decision and approval conditions')
+    .fill('Check receipts before sending for approval.')
   await row.getByRole('checkbox').check()
   await button('Save choice').first().click()
   await expect(page.getByText(/Saved to this process/)).toBeVisible()
@@ -108,7 +122,9 @@ try {
   await expect(row.getByLabel(/I checked this allocation/)).not.toBeChecked()
   await row.getByRole('button', { name: 'Undo suggestion' }).click()
   await expect(row.getByLabel(/I checked this allocation/)).toBeChecked()
-  await expect(row.getByLabel('Recipe, skill, app or agent reference')).toHaveValue('Exception inbox')
+  await expect(
+    row.getByLabel('Recipe, skill, app or agent reference'),
+  ).toHaveValue('Exception inbox')
   const download = page.waitForEvent('download')
   await button('Export saved decisions').click()
   const { readFileSync } = await import('node:fs')
@@ -116,10 +132,53 @@ try {
   expect(plan.steps[1].choice.reference).toBe('Exception inbox')
   expect(plan.steps[1].choice.node).toBe(plan.steps[1].id)
   await button('One case').click()
-  await expect(row.locator('summary').first()).not.toContainText('Reviewed · App')
+  await expect(row.locator('summary').first()).not.toContainText(
+    'Reviewed · App',
+  )
   await button('Recurring').click()
   await expect(row.locator('summary').first()).toContainText('Reviewed · App')
-  console.log('Company process choices, cadence isolation, reload and JSON passed')
+  const agent = page
+    .locator('.allocation details.pf-step')
+    .filter({ hasText: 'Execution method' })
+    .filter({ hasText: /Explain the invoice exception/ })
+    .first()
+  await agent.locator('summary').first().click()
+  const method = agent.getByRole('combobox', { name: 'Execution method' })
+  await method.selectOption('Workflow + reusable agent')
+  await agent
+    .getByLabel('Recipe, skill, app or agent reference')
+    .fill('Invoice investigator')
+  await agent.getByLabel('Accountable role').fill('AP lead')
+  await agent
+    .getByLabel('Decision and approval conditions')
+    .fill('Escalate missing evidence.')
+  await agent.getByLabel(/Let the agent call/).check()
+  await expect(agent.getByText('Save choice')).toBeDisabled()
+  await agent.getByLabel('Lookup workflow').fill('Read receipt')
+  await agent.getByLabel('Workflow revision').fill('v2')
+  await agent.getByLabel('Inputs to the lookup').fill('Order number')
+  await agent.getByLabel('Evidence returned to the agent').fill('Receipt lines')
+  await expect(
+    agent.getByText('Agent calls Read receipt for Receipt lines'),
+  ).toBeVisible()
+  await checkAccess(page, 'Agent handoffs')
+  await agent.getByLabel(/I checked this allocation/).check()
+  await agent.getByText('Save choice').click()
+  await expect(agent.locator('summary').first()).toContainText(
+    'Reviewed · Workflow + reusable agent → Read receipt',
+  )
+  await page.reload()
+  await button('Open blueprint').click()
+  await open()
+  await expect(agent.locator('summary').first()).toContainText('Read receipt')
+  await agent.locator('summary').first().click()
+  await expect(agent.getByLabel('Workflow revision')).toHaveValue('v2')
+  await method.selectOption('Workflow + inline agent')
+  await expect(agent.getByLabel('Lookup workflow')).toHaveCount(0)
+  await expect(agent.getByLabel(/I checked this allocation/)).not.toBeChecked()
+  console.log(
+    'Company choices, cadence isolation, nested handoffs, reload and JSON passed',
+  )
 } finally {
   await browser?.close()
   if (app.exitCode === null) {

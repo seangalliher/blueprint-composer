@@ -1,6 +1,12 @@
 import { DesignAdvice } from './DesignAdvice'
 import { useEffect, useState } from 'react'
-import { guidance, planRows, type Plan, type Decision } from '../domain/choices'
+import {
+  guidance,
+  lookupContract,
+  planRows,
+  type Plan,
+  type Decision,
+} from '../domain/choices'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Cadence } from '../domain/execution-plan'
@@ -25,7 +31,9 @@ function Choice({
       : {
           node: n.id,
           method: row.method,
-          owner: n.evidenceIds.includes('local-parser-policy') ? n.lane : row.responsible,
+          owner: n.evidenceIds.includes('local-parser-policy')
+            ? n.lane
+            : row.responsible,
           reason: '',
           reference: '',
           checked: false,
@@ -38,14 +46,24 @@ function Choice({
   }
   const option = choices.find((c) => c.method === draft.method)!
   const { connector, mapping } = guidance(n, draft.method)
+  const reusable = draft.method === 'Workflow + reusable agent'
+  const incomplete =
+    !!draft.lookup && !lookupContract.safeParse(draft.lookup).success
   const requiresRef = !['Person', 'Workflow', 'Rule'].includes(draft.method)
   return (
     <details className="pf-step">
       <summary>
         <span>{n.label}</span>
         <strong>
-          {selected ? (stale ? 'Recheck · ' : selected.checked ? 'Reviewed · ' : 'Draft · ') : ''}
+          {selected
+            ? stale
+              ? 'Recheck · '
+              : selected.checked
+                ? 'Reviewed · '
+                : 'Draft · '
+            : ''}
           {row.method}
+          {selected?.lookup ? ' → ' + selected.lookup.workflow : ''}
         </strong>
       </summary>
       <div className="step-body">
@@ -64,12 +82,16 @@ function Choice({
         {!n.evidenceIds.includes('local-parser-policy') && <p>{row.handoff}</p>}
         {n.id === 'unstructured-review' && (
           <p>
-            Open the original procedure and turn each verified task into a numbered line. Reimport it as a new
-            draft and compare the evidence before compilation.
+            Open the original procedure and turn each verified task into a
+            numbered line. Reimport it as a new draft and compare the evidence
+            before compilation.
           </p>
         )}
         {n.kind === 'approval' || n.kind === 'action' ? (
-          <small>Human authorization required. Never delegate a final decision or write to an agent.</small>
+          <small>
+            Human authorization required. Never delegate a final decision or
+            write to an agent.
+          </small>
         ) : null}
         <details>
           <summary>Evidence and alternatives</summary>
@@ -91,7 +113,12 @@ function Choice({
           ))}
         </details>
         <DesignAdvice
-          key={JSON.stringify([draft.method, draft.reason, draft.reference, choices[0].method])}
+          key={JSON.stringify([
+            draft.method,
+            draft.reason,
+            draft.reference,
+            choices[0].method,
+          ])}
           row={row}
           busy={busy}
           draft={draft}
@@ -117,7 +144,13 @@ function Choice({
             Execution method
             <select
               value={draft.method}
-              onChange={(e) => update({ method: e.target.value as Decision['method'], reference: '' })}
+              onChange={(e) =>
+                update({
+                  method: e.target.value as Decision['method'],
+                  reference: '',
+                  lookup: undefined,
+                })
+              }
             >
               {choices.map((c) => (
                 <option disabled={c.blocked} key={c.method}>
@@ -131,7 +164,11 @@ function Choice({
           </small>
           <label>
             Accountable role
-            <input maxLength={300} value={draft.owner} onChange={(e) => update({ owner: e.target.value })} />
+            <input
+              maxLength={300}
+              value={draft.owner}
+              onChange={(e) => update({ owner: e.target.value })}
+            />
           </label>
           <label>
             {requiresRef
@@ -143,6 +180,81 @@ function Choice({
               onChange={(e) => update({ reference: e.target.value })}
             />
           </label>
+          {reusable && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!draft.lookup}
+                  onChange={(e) =>
+                    update({
+                      lookup: e.target.checked
+                        ? {
+                            workflow: '',
+                            revision: '',
+                            inputs: '',
+                            returns: '',
+                            access: 'read-only',
+                            onFailure: 'human review',
+                          }
+                        : undefined,
+                    })
+                  }
+                />
+                Let the agent call a read-only workflow
+              </label>
+              {draft.lookup && (
+                <>
+                  {(
+                    [
+                      ['workflow', 'Lookup workflow'],
+                      ['revision', 'Workflow revision'],
+                      ['inputs', 'Inputs to the lookup'],
+                      ['returns', 'Evidence returned to the agent'],
+                    ] as const
+                  ).map(([key, title]) => (
+                    <label key={key}>
+                      {title}
+                      <input
+                        maxLength={300}
+                        value={draft.lookup?.[key]}
+                        onChange={(e) =>
+                          update({
+                            lookup: { ...draft.lookup!, [key]: e.target.value },
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                  <small>
+                    If evidence is missing or the lookup fails, stop for human
+                    review.
+                  </small>
+                </>
+              )}
+            </>
+          )}
+          {draft.method.startsWith('Workflow +') && (
+            <div className="handoff-path" aria-label="Proposed handoffs">
+              <b>Proposed handoffs</b>
+              <ol>
+                <li>
+                  Workflow {reusable ? 'calls' : 'runs'}{' '}
+                  {draft.reference.trim() ||
+                    (reusable ? 'a reusable agent' : 'an inline agent')}
+                </li>
+                {draft.lookup && (
+                  <li>
+                    Agent calls{' '}
+                    {draft.lookup.workflow.trim() || 'the lookup workflow'} for{' '}
+                    {draft.lookup.returns.trim() || 'evidence'}
+                  </li>
+                )}
+                <li>Agent returns its recommendation to the workflow</li>
+              </ol>
+              <small>Planning only. No tools or permissions are granted.</small>
+            </div>
+          )}
           <label>
             Decision and approval conditions
             <textarea
@@ -160,6 +272,7 @@ function Choice({
             <input
               type="checkbox"
               disabled={
+                incomplete ||
                 missing ||
                 option.blocked ||
                 !draft.owner.trim() ||
@@ -177,13 +290,19 @@ function Choice({
           <div className="pf-tools">
             <button
               type="button"
-              disabled={option.blocked || !draft.owner.trim() || !draft.reason.trim()}
+              disabled={
+                incomplete ||
+                option.blocked ||
+                !draft.owner.trim() ||
+                !draft.reason.trim()
+              }
               onClick={() =>
                 save({
                   node: n.id,
                   method: draft.method,
                   owner: draft.owner,
                   reference: draft.reference,
+                  lookup: draft.lookup,
                   reason: draft.reason,
                   checked: draft.checked,
                 })
@@ -206,7 +325,15 @@ function Choice({
   )
 }
 
-export function PlanReview({ p, b, mode }: { p: ManagedProcess; b: Blueprint; mode: Cadence }) {
+export function PlanReview({
+  p,
+  b,
+  mode,
+}: {
+  p: ManagedProcess
+  b: Blueprint
+  mode: Cadence
+}) {
   const [conserve, compare] = useState(false)
   const [filter, filterRows] = useState(false)
   const [plan, set] = useState<Plan>()
@@ -245,22 +372,37 @@ export function PlanReview({ p, b, mode }: { p: ManagedProcess; b: Blueprint; mo
     try {
       const saved = await requestJson<Plan>('/api/execution-choices', {
         method: 'POST',
-        body: JSON.stringify({ ...scope, previous: plan?.revision ?? 0, node, choice }),
+        body: JSON.stringify({
+          ...scope,
+          previous: plan?.revision ?? 0,
+          node,
+          choice,
+        }),
       })
       set(saved)
       say('Saved to this process. Studio and the diagram are unchanged.')
     } catch {
-      say('Could not save. Check fields and reopen to load the latest revision.')
+      say(
+        'Could not save. Check fields and reopen to load the latest revision.',
+      )
     } finally {
       lock(false)
     }
   }
   const rows = planRows(b, p.ownerRole, mode, plan, conserve)
   const stale = ({ node, selected: c }: Row) =>
-    !!c && (c.kind !== node.kind || c.processVersion !== p.version || c.blueprintVersion !== b.version)
-  const reviewed = rows.filter((r) => !stale(r) && r.selected?.checked && !r.missing).length
-  const pending = rows.filter((r) => stale(r) || !r.selected?.checked || r.missing)
-  const removed = plan?.choices.filter((c) => !rows.some((r) => r.node.id === c.node)) ?? []
+    !!c &&
+    (c.kind !== node.kind ||
+      c.processVersion !== p.version ||
+      c.blueprintVersion !== b.version)
+  const reviewed = rows.filter(
+    (r) => !stale(r) && r.selected?.checked && !r.missing,
+  ).length
+  const pending = rows.filter(
+    (r) => stale(r) || !r.selected?.checked || r.missing,
+  )
+  const removed =
+    plan?.choices.filter((c) => !rows.some((r) => r.node.id === c.node)) ?? []
   function download() {
     const steps = rows.map((r) => ({
       id: r.node.id,
@@ -299,19 +441,27 @@ export function PlanReview({ p, b, mode }: { p: ManagedProcess; b: Blueprint; mo
         Review responsibilities · {reviewed}/{rows.length}
       </h3>
       <p>
-        Choose who does each step. Costs are relative. The diagram and compiler still use the saved blueprint.
-        Keep local notes private.
+        Choose who does each step. Costs are relative. The diagram and compiler
+        still use the saved blueprint. Keep local notes private.
       </p>
       <label>
-        <input type="checkbox" checked={conserve} onChange={(e) => compare(e.target.checked)} /> Prefer fewer
-        model calls in suggestions
+        <input
+          type="checkbox"
+          checked={conserve}
+          onChange={(e) => compare(e.target.checked)}
+        />{' '}
+        Prefer fewer model calls in suggestions
       </label>
       <small>
-        Compare staff time, licensing and model usage. This reorders suggestions only. Your choices and form
-        entries stay in place.
+        Compare staff time, licensing and model usage. This reorders suggestions
+        only. Your choices and form entries stay in place.
       </small>
       <div className="pf-tools">
-        <button type="button" aria-pressed={filter} onClick={() => filterRows(!filter)}>
+        <button
+          type="button"
+          aria-pressed={filter}
+          onClick={() => filterRows(!filter)}
+        >
           Needs review · {pending.length}
         </button>
         <button type="button" disabled={busy} onClick={download}>

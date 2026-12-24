@@ -45,6 +45,17 @@ exception. A human can approve the specific proposed resolution. The
 [experimental pilot](../../invoice-pilot.md) creates a note through a connector.
 Neither a note nor approval delegates authority to post or pay.
 
+## Agent and workflow handoffs
+
+A process may combine an inline agent with calls to a reusable agent. A
+reusable agent may in turn request evidence from a separate workflow.
+Represent the direction of each handoff in a local step assignment. Require
+an explicit version reference, inputs and returned evidence for a proposed
+lookup. Restrict the first nested case to a single read-only leaf with
+escalation on failure. The draft describes intent only. Never bind arbitrary
+references as tools or infer access from the design. A named dependency
+requires separate target verification before implementation.
+
 ## Validation
 
 - Exercise the same selected step in swimlanes and flow. Check proposed rules,

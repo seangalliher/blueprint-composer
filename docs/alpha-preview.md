@@ -183,3 +183,11 @@ context and supplied document text through the selected host to its model
 and may consume credits. Only submit authorized material. Importing and
 reviewing a file gives no authority to run a model, publish a workflow,
 grant permissions or write to an ERP. Each live action needs its own review.
+
+### Plan a handoff
+
+In Review step assignments, choose **Workflow + reusable agent** on an
+eligible step. Optionally specify the read-only workflow the agent calls,
+its revision, inputs and expected evidence. A failed lookup goes to human
+review. Saving keeps the plan in the local assignment and JSON export.
+It grants no access and creates no live Studio binding.
