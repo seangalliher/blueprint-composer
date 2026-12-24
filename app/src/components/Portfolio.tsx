@@ -31,6 +31,7 @@ import type {Focus,Trail} from './MapLayers'
 import {participation} from '../ui/swimlanes'
 import './Portfolio.css'
 import './PortfolioMap.css'
+import './PortfolioStart.css'
 
 const Studio = lazy(async () => ({ default: (await import('./StudioMcpPanel')).StudioMcpPanel }))
 const Setup = lazy(async () => ({ default: (await import('./SetupCheckPanel')).SetupCheckPanel }))
@@ -240,7 +241,7 @@ export function Portfolio() {
   const companies = (focus?:ManagedProcess) => <Companies directory={directory} companyId={view.company} records={records} designs={blueprints}
     focus={focus} disabled={busy} refresh={()=>reload(x=>x+1)} select={company=>go({company})}
     open={(p,c)=>go({company:c ?? companyOf(p),page:'Processes',id:p.id,area:p.businessArea})}/>
-  const newButton = <button className="pf-primary" onClick={() => setCreate('new')} disabled={!ready || busy}><Plus size={17}/>New process</button>
+  const newButton = <button className={page==='Portfolio' && !records.length ? undefined : "pf-primary"} onClick={() => setCreate('new')} disabled={!ready || busy}><Plus size={17}/>New process</button>
   const guide = !sample && <ProcessGuide onRefresh={() => reload(x => x + 1)} demo={visitSample}/>
   const workflowRow = (p: ManagedProcess, w: WorkflowLink) => <button key={p.id + w.url} data-focus={active && stage === 4 && w === process?.workflows[0]} className="pf-row" onClick={() => open(p, 'Workflows', w)}>
     <Workflow/><span><strong>{w.name}</strong><small>{!sample && label(p)+' · '}{p.name} · Blueprint v{w.blueprintVersion}</small></span><em>{w.lifecycle}</em><ChevronRight/></button>
@@ -270,6 +271,8 @@ export function Portfolio() {
       return saved
     }
   })
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const welcome = page==='Portfolio' && ready && !sample && records.length===0 && !error && !recovery?.pending && !localStorage.getItem('composer.activeCheck')
   const starter = !sample && !records.length && blueprints.find(b=>b.id===example)
   const current = rows.find(p=>p.id===previewId) ?? (sample && rows.find(p=>p.id===invoiceId) || areas[0]?.rows[0])
   const design = blueprints.find(b=>b.id===current?.blueprintId)
@@ -438,14 +441,36 @@ export function Portfolio() {
           {!mapHome && <div className="pf-between"><h1>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page}</h1>
             {['Portfolio','Processes'].includes(page) && actions}</div>}
           {['Portfolio','Processes','Workflows','Agents','Insights'].includes(page) && <>
-            {!mapHome && totals}
+            {!mapHome && !welcome && totals}
             {!ready ? <p>Loading workspace…</p> : <>
-              {!sample && (!records.length || localStorage.getItem('composer.activeCheck')) && page === 'Portfolio' && <section className="pf-welcome">
+              {welcome ? <div className="portfolio-start">
+                <section className="start-feature">
+                  <div>
+                    <h2>Start your process map</h2>
+                    <p>Choose a blueprint and adapt it to the way your company works. Your first draft stays on this device.</p>
+                    <button className="pf-primary" onClick={()=>go({page:'Blueprint library'})}>Browse blueprints <ArrowRight/></button>
+                  </div>
+                  <div className="start-sketch" aria-hidden="true">
+                    <span><FileText/>Invoice received</span><ChevronRight/>
+                    <span><Bot/>Check evidence</span><ChevronRight/>
+                    <span><Target/>Human review</span>
+                  </div>
+                </section>
+                <section className="start-paths" aria-label="Other ways to start">
+                  <div>{guide}<p>Turn an existing document into a process draft.</p></div>
+                  <div><button onClick={() => go({page:'Business Process Catalog'})}><BookOpen/>Browse catalog</button><p>Find a Dynamics 365 business process.</p></div>
+                  <div><button onClick={visitSample}><Compass/>Explore Northwind</button><p>Take a guided tour with a sample company.</p></div>
+                </section>
+                {starter && <details className="starter-preview" onToggle={e=>setPreviewOpen(e.currentTarget.open)}><summary>Preview the invoice exception blueprint</summary>
+                  {previewOpen && <ProcessDiagram blueprint={starter}/>}
+                </details>}
+                <button className="start-connect" onClick={()=>go({page:'Connections'})}>Choose or create a Copilot Studio environment <ChevronRight/></button>
+              </div> : !sample && (!records.length || localStorage.getItem('composer.activeCheck')) && page === 'Portfolio' && <section className="pf-welcome">
                 <h2>Start your process map</h2><p>Explore a sample company, import a procedure or choose a process from the Dynamics 365 catalog.</p>
                 <div className="pf-tools"><button className="pf-primary" onClick={() => go({page:'Business Process Catalog'})}><BookOpen/>Browse catalog</button>{guide}<button onClick={visitSample}><Compass/>Explore Northwind</button>
                 </div></section>}
               {!sample && view.company && view.company!=='shared' && !processes.length && <article><h2>Bring a process into this company</h2><p>{shared.length?'Choose Use shared process above to start from an existing design.':'Create a shared process first, then select Use in a company on its overview.'}</p></article>}
-              {starter && page==='Portfolio' && <section className="starter-preview">
+              {!welcome && starter && page==='Portfolio' && <section className="starter-preview">
                 <div className="pf-between"><h3>Example · Vendor invoice exceptions</h3><button onClick={()=>go({page:'Blueprint library'})}>Browse blueprints <ArrowRight/></button></div>
                 <ProcessDiagram blueprint={starter}/>
               </section>}

@@ -19,11 +19,16 @@ installer with the checkbox selected to add the connector later. Back up
 your workspace before reinstalling. For unattended tests, `/quiet-local`
 omits the connector and `/quiet` includes it. Neither starts the app.
 
-Open **Process Blueprint Composer** from Start. With a saved process, the
-blueprint fills the window. Select a step to see its details and follow a branch.
-Press Escape to dismiss the details. Use the title to switch between processes,
-or choose **Portfolio** to browse by business area and filter by company.
-Choose **Open blueprint** to return to the drawing. Swimlanes show one row
+Open **Process Blueprint Composer** from Start. On your first visit, choose
+**Browse blueprints** to adapt a template, **Start with a procedure** to use
+your own document or **Explore Northwind** for a sample tour. You can also
+browse the Dynamics 365 catalog. You can design locally without signing in.
+
+Composer opens on **Portfolio**. Filter by company and business area, select a
+process and choose **Open blueprint** to fill the window with the drawing.
+Select a step to see its details and follow a branch. Press Escape to dismiss
+the details. Use the title to switch processes or **Portfolio** to return
+to the map. Swimlanes show one row
 per responsible role. Use Flow for Stages, All steps and List. Choose
 **Process details** for context or **Edit diagram** to make changes.
 Open any process to inspect its blueprint, workflows, agents and outcomes.

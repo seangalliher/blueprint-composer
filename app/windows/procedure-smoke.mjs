@@ -146,6 +146,7 @@ try {
   })
   await page.goto('http://127.0.0.1:48968/?view=portfolio')
   await expect(page.getByText('Vendor invoice exception resolution (1% price review)', { exact: true }).first()).toBeVisible()
+  await button('Open blueprint').click()
   await expect(button('Edit diagram')).toBeVisible()
   await page.locator('.lane-card[data-kind=approval]').first().click()
   await button('View implementation').click()
