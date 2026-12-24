@@ -155,6 +155,25 @@ it('rechecks the company and adopted processes before recording a local design r
     expect(comparison.history[1].draft.core).toBeUndefined()
     const aligned=s.saveCompanyDesign({...next,previous:2,draft:{...next.draft,currency:'CAD'}})
     expect(aligned.history[0].reviewed).toBe(true)
+    const peer=s.saveCompany({name:'Seller',entity:'a',version:1})
+    const review=()=>s.saveCompanyDesign({...next,previous:3,fingerprint:s.companyDesign(c.id).fingerprint,draft:{...next.draft,currency:'CAD'}})
+    expect(review).toThrow()
+    const mapPeer=(id:string)=>{
+      const state=s.companyDesign(peer.id)
+      s.saveCompanyDesign({...input,company:peer.id,previous:state.history[0]?.version??0,reviewed:false,
+        fingerprint:state.fingerprint,draft:{...next.draft,core:{...core,entity:'a',environmentId:id,observation:undefined}}})
+    }
+    const other='22345678-1234-4123-8123-123456789abc'
+    mapPeer(other)
+    const separate=s.companyDesign(c.id)
+    expect(separate.peers).toEqual([{name:'Seller',environmentId:other}])
+    mapPeer(environmentId.toUpperCase())
+    expect(()=>s.saveCompanyDesign({...next,previous:3,reviewed:false,fingerprint:separate.fingerprint})).toThrow()
+    expect(review).toThrow()
+    mapPeer(other)
+    expect(review().history[0].reviewed).toBe(true)
+    mapPeer('')
+    expect(s.companyDesign(c.id).fingerprint).not.toBe(separate.fingerprint)
    expect(s.companyDesign(c.id).fingerprint).not.toBe(fingerprint)
   }finally{s.close();rmSync(path,{recursive:true,force:true})}
 })

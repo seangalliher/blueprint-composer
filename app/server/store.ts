@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
-import {packs as companyPacks,proposal,assess,type Proposal,type CompanyView} from '../src/domain/company-design.js'
+import {packs as companyPacks,proposal,assess,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
@@ -1714,9 +1714,16 @@ export class BlueprintStore {
       return [a,p,source?.version,source?.blueprintId,this.getBlueprint(a.baseId)?.version,this.getBlueprint(p.blueprintId)?.version]
     })
     const history=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 30').all(id).map(r=>JSON.parse(String(r.data)) as Proposal)
-    const match=company.entity?d.companies.filter(c=>c.entity.toLowerCase()===company.entity.toLowerCase()).length:0
+    const latest=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1')
+    const peers=d.companies.filter(c=>company.entity&&c.id!==id&&c.entity.toLowerCase()===company.entity.toLowerCase()).map(c=>{
+      const row=latest.get(c.id)
+      const draft=row?(JSON.parse(String(row.data)) as Proposal).draft:undefined
+      const core=draft?.environment==='Dynamics 365'?draft.core:undefined
+      return {name:companyLabel(c),environmentId:core&&core.entity===c.entity?core.environmentId:''}
+    })
+    const match=company.entity?peers.length+1:0
     const current=assess(id,{pack:'Acquisition',environment:'Independent'},d,this.listProcesses(),this.listBlueprints(),this.blueprintOrigins())
-    return {current,duplicate:match>1,history,observations,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks})).digest('hex')}
+    return {current,duplicate:match>1,peers,history,observations,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   saveCompanyDesign(value:unknown){
     const input=proposal.parse(value)
@@ -1724,8 +1731,7 @@ export class BlueprintStore {
       const state=this.companyDesign(input.company)
       if((state.history[0]?.version??0)!==input.previous||state.fingerprint!==input.fingerprint)throw new ApiError('VERSION_CONFLICT')
       if(input.draft.core && (input.draft.environment!=='Dynamics 365' || input.draft.core.entity!==state.current.company.entity))throw new ApiError('VERSION_CONFLICT')
-      const assessment=assess(input.company,input.draft,this.directory(),this.listProcesses(),this.listBlueprints())
-      if(input.reviewed&&assessment.gaps.length)throw new ApiError('VERSION_CONFLICT')
+      if(input.reviewed&&designIssues(state.current,input.draft,state.duplicate,state.peers).length)throw new ApiError('VERSION_CONFLICT')
       const record:Proposal={...input,version:input.previous+1,date:new Date().toISOString()}
       this.database.prepare('INSERT INTO company_designs VALUES (?,?,?)').run(input.company,record.version,JSON.stringify(record))
       return this.companyDesign(input.company)

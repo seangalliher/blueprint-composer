@@ -1,4 +1,4 @@
-import { coreFoundation, compareSetup } from './core-foundation.js'
+import { coreFoundation, compareSetup, validId } from './core-foundation.js'
 import { z } from 'zod'
 import type { Directory } from './companies'
 import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
@@ -139,6 +139,14 @@ export function assess(
   )
   return { ...current, gaps: issues(current, d, duplicate), pack }
 }
+export type PeerTarget = { name: string; environmentId: string }
+export function targetRelation(d: Partial<Design>, peer: PeerTarget) {
+  const id = d.core?.environmentId
+  if (!id || !validId(id) || !validId(peer.environmentId)) return 'environment unknown'
+  return id.toLowerCase() === peer.environmentId.toLowerCase()
+    ? 'same environment'
+    : 'different environment'
+}
 export function issues(
   {
     company,
@@ -151,15 +159,19 @@ export function issues(
   },
   d: Pick<Design, 'pack' | 'environment'> & Partial<Design>,
   duplicate: boolean,
+  peers: PeerTarget[] = [],
 ): string[] {
   const gaps = [...base],
     pack = packs[d.pack]
   if (d.environment === 'Dynamics 365' && !company.entity)
     gaps.push('Add the intended legal entity code before ERP setup.')
-  if (d.environment === 'Dynamics 365' && company.entity && duplicate)
-    gaps.push(
-      'This legal entity code is also used elsewhere. Check environment boundaries.',
-    )
+  if (d.environment === 'Dynamics 365' && company.entity && duplicate) {
+    const relations = peers.map(peer => targetRelation(d, peer))
+    if (relations.includes('same environment'))
+      gaps.push('Another company uses this legal entity in the same environment. Check Core setup.')
+    if (!relations.length || relations.includes('environment unknown'))
+      gaps.push('This legal entity code is shared. Specify the environment for each company in Core setup.')
+  }
   if (d.environment === 'Dynamics 365' && d.core) {
     if (d.core.entity !== company.entity)
       gaps.push('Recheck the legal entity in Core setup.')
@@ -203,6 +215,7 @@ export type Proposal = z.infer<typeof proposal> & {
 export type CompanyView = {
   current: ReturnType<typeof assess>
   duplicate: boolean
+  peers?: PeerTarget[]
   fingerprint: string
   history: Proposal[]
   observations: Record<string, number>

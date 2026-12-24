@@ -318,6 +318,8 @@ try {
   const fixture = async route => {
     const response = await route.fetch()
     const json = await response.json()
+    json.duplicate=true
+    json.peers=[{name:'East',environmentId:envId},{name:'West',environmentId:crypto.randomUUID()},{name:'North',environmentId:''}]
     json.current.processes.find(p=>p.area==='Source to pay').workflows=[{
       name:'Invoice review', stage:'draft', environment:envId, workflowId,
       verification:'service-verified', serviceRevision:'initial', version:1, current:false
@@ -354,6 +356,11 @@ try {
   await expect(dialog).toContainText('Select the linked sandbox')
   await expect(dialog).not.toContainText('Revision changed')
   expect(driftReads).toBe(1)
+  await button('Core setup').click()
+  for (const label of ['East · same environment','West · different environment','North · environment unknown'])
+    await expect(dialog).toContainText(label)
+  await checkAccess(page,'Legal entity scope')
+  await dialog.getByRole('button',{name:'Business Core',exact:true}).click()
   await page.unroute('**/api/company-design/*',fixture)
   await expect(dialog).toContainText('Plan missing setup')
   await button('Compare core settings').click()

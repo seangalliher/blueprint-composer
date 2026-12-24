@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import {
   design,
   issues,
+  targetRelation,
   packs,
   type Design,
   type CompanyView,
@@ -67,7 +68,7 @@ export function CompanyDesign({
   }, [id])
   const latest = view?.history[0]
   const pack = packs[draft.pack]
-  const gaps = view ? issues(view.current, draft, view.duplicate) : []
+  const gaps = view ? issues(view.current, draft, view.duplicate, view.peers) : []
   const valid = design.safeParse(draft).success
   function update(d: Partial<Design>) {
     edit({ ...draft, ...d })
@@ -320,6 +321,15 @@ export function CompanyDesign({
             <>
               {view.current.company.entity && (!draft.core || draft.core.entity === view.current.company.entity) && (
                 <FinanceDefinitions draft={draft} entity={view.current.company.entity} apply={update} />
+              )}
+              {view.duplicate && (
+                <section>
+                  <h3>Other companies using {view.current.company.entity}</h3>
+                  <p>Compared using the latest local designs. This does not verify ERP access.</p>
+                  <ul>{view.peers?.map(peer => (
+                    <li key={peer.name}>{peer.name} · {targetRelation(draft, peer)}</li>
+                  ))}</ul>
+                </section>
               )}
               <CoreSetup
                 draft={draft}

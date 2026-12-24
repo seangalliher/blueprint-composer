@@ -425,6 +425,10 @@ design → Configuration**, choose Dynamics 365. Fill in the country, currency,
 calendar and chart of accounts. Open **Core setup** to describe account
 structures, financial dimensions, the company ledger, invoice matching and tolerances.
 A shared chart of accounts can serve companies with different ledgers and currencies.
+If two companies use the same legal entity code, save their environment IDs
+in separate drafts first. Core setup compares the latest saved designs.
+A shared or unknown environment blocks local review. Different environments
+allow separate reviews but do not establish ERP readiness.
 
 In **Core setup → Reuse finance settings**, name and version the four definitions
 to download a private JSON template. The file includes the chart, calendar,
