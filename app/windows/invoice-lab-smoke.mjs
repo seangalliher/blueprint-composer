@@ -129,6 +129,7 @@ try {
   await expect(dialog.locator('.lab-controls')).toContainText('$33.00')
   await review('Promote to local draft')
   await page.reload()
+  await button('Open blueprint').click()
   await expect(page.locator('.lane-card')).toHaveCount(13)
   await compare()
   await dialog.getByRole('button', { name: /Assisted/ }).click()

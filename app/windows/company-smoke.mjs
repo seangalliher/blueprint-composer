@@ -52,6 +52,7 @@ try {
   await button('View shared process').click()
   await expect(page.getByText('Compare companies (2)')).toBeVisible()
   await page.reload()
+  await button('Open blueprint').click()
   await field('Switch process').selectOption({index:1})
   await expect(page.locator('.sheet-title small')).toContainText(/Parent|Joint venture|Shared/)
   await button('Portfolio').click()

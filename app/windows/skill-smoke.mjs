@@ -152,6 +152,7 @@ try {
     writeFileSync('build/synthetic-manifest.json', manifest)
   }
   await page.reload()
+  await button('Open blueprint').click()
   await handoff()
   await expect(panel).toContainText('7 exports prepared')
   await panel.getByText('Use in Copilot Studio', {exact:true}).click()

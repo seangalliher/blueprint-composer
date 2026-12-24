@@ -58,18 +58,18 @@
 }
 .lab-controls {
   padding: 7px 12px;
-  background: var(--pbc-rail);
-  color: var(--pbc-rail-ink);
+  background: var(--pbc-surface-soft);
+  color: var(--pbc-text);
   border-radius: 9px;
   font-size: 14px;
 }
 .lab-controls input {
   flex: 1 1 120px;
   min-width: 80px;
-  accent-color: var(--pbc-mint);
+  accent-color: var(--pbc-link);
 }
 .lab-controls strong {
-  color: var(--pbc-mint);
+  color: var(--pbc-link);
 }
 .pf .invoice-lab .lane-scroll {
   height: auto;
@@ -102,8 +102,8 @@
   border-radius: 6px;
 }
 .lab-review button:not(:disabled) {
-  background: var(--pbc-rail);
-  color: var(--pbc-rail-ink);
+  background: var(--pbc-surface-soft);
+  color: var(--pbc-text);
 }
 .lab-review button:disabled {
   opacity: 0.55;
@@ -134,7 +134,7 @@
 }
 .invoice-lab .step-price {
  display:block;
- color:var(--pbc-mint);
+ color:var(--pbc-link);
  font-size:12px;
 }
 .invoice-lab .lab-input + .lab-input {margin-top:12px}

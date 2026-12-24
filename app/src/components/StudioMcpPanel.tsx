@@ -958,7 +958,7 @@ export function StudioMcpPanel({
       <header className="studio-mcp-heading">
         <div>
           <h4 id="studio-mcp-title"><Cloud size={15} />Copilot Studio MCP Server</h4>
-          <p>Sign in with your Microsoft work account, select a non-production environment, validate, and deploy an unpublished review draft.</p>
+          <p>Use this connection to validate and create workflow drafts. Sign in with your work account and choose an existing non-production environment.</p>
         </div>
         <div className="tool-group">
           {bridgeMissing ? (

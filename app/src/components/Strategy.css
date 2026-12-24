@@ -42,14 +42,14 @@
 }
 .strategy-path {
   padding: 12px 16px;
-  color: var(--pbc-rail-ink);
-  background: var(--pbc-rail);
+  color: var(--pbc-text);
+  background: var(--pbc-surface-soft);
   border-radius: 9px;
   overflow-wrap: anywhere;
 }
 .strategy-path svg,
 .strategy-list svg {
-  color: var(--pbc-mint);
+  color: var(--pbc-link);
 }
 .strategy-goal,
 .strategy-result,
@@ -97,13 +97,13 @@
   max-height: 41vh;
   overflow: auto;
   gap: 4px;
-  background: var(--pbc-drawing);
+  background: var(--pbc-surface-soft);
   padding: 6px;
   border-radius: 10px;
 }
 .strategy .strategy-list button {
   background: transparent;
-  color: var(--pbc-rail-ink);
+  color: var(--pbc-text);
   border: 1px solid transparent;
   border-radius: 6px;
   flex-wrap: nowrap;
@@ -113,11 +113,11 @@
 }
 .strategy-list button[aria-pressed='true'],
 .strategy-list button:hover {
-  background: var(--pbc-rail-active);
-  border-color: var(--pbc-mint);
+  background: var(--pbc-accent-soft);
+  border-color: var(--pbc-link);
 }
 .strategy .strategy-list small {
-  color: var(--pbc-mint);
+  color: var(--pbc-link);
 }
 .strategy footer {
   position: sticky;
@@ -138,8 +138,8 @@
   border: 1px solid var(--pbc-border);
 }
 .strategy footer button[type='submit'] {
-  color: var(--pbc-rail-ink);
-  background: var(--pbc-rail);
+  color: var(--pbc-text);
+  background: var(--pbc-surface-soft);
 }
 .strategy summary {
   cursor: pointer;

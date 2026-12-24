@@ -99,6 +99,7 @@ try {
   expect(body).toContain('CC BY 4.0')
   await button('Save handoff version').click()
   await page.reload()
+  await button('Open blueprint').click()
   await handoff()
   await page.getByText('Earlier handoffs').click()
   await button('Restore copy 1').click()

@@ -67,7 +67,7 @@ try {
     await expect(field('Company').locator('option:checked')).toHaveText(name)
   }
   await page.goto('http://127.0.0.1:48966/?view=portfolio')
-  await button('Portfolio').click()
+  await expect(button('Open blueprint')).toBeVisible()
 
   const dialog = page.getByRole('dialog')
   const select = (name, value) => dialog.getByRole('combobox', { name }).selectOption(value)
@@ -98,7 +98,7 @@ try {
     await expect(dialog).toContainText('Saved locally')
     await button('Close dialog').click()
     await page.goto('http://127.0.0.1:48966/?view=portfolio')
-    await button('Portfolio').click()
+    await expect(button('Open blueprint')).toBeVisible()
     await field('Company').selectOption({ label: company })
     await button('Company design').click()
     await expect(dialog.getByRole('combobox', { name: 'Starting point' })).toHaveValue(pack)

@@ -530,7 +530,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('tours the actual portfolio a
       forbiddenRequests.push(url.pathname)
       return route.abort()
     })
-    await page.goto(frontend + '/?view=portfolio&org=sample&tour=1')
+    await page.goto(frontend + '/?view=portfolio&org=sample&tour=1', { timeout: 30000 })
     const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
     for (let step = 1; step <= 6; step++) {
       await uiExpect(page.locator('.pf-hint')).toContainText(step + ' of 8')

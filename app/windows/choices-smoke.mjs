@@ -91,6 +91,7 @@ try {
   await button('Save choice').first().click()
   await expect(page.getByText(/Saved to this process/)).toBeVisible()
   await page.reload()
+  await button('Open blueprint').click()
   await open()
   await expect(row.locator('summary').first()).toContainText('Reviewed · App')
   await row.locator('summary').first().click()

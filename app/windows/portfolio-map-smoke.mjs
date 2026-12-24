@@ -170,6 +170,8 @@ try {
   await shot('small13')
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
   await page.getByRole('link', { name: 'Exit sample' }).click()
+  await expect(page.getByRole('heading', { name: 'Process portfolio' })).toBeVisible()
+  await button('Open blueprint').click()
   await expect(page.locator('.drawing-room .lane-board')).toBeVisible()
   console.log('Portfolio, overlays, implementation, return path and sample tour passed.')
   const journal = join(dir, 'source', 'guided-operation.json')

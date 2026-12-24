@@ -56,7 +56,7 @@ type View = typeof start
 function initial(): View {
   const url = new URLSearchParams(location.search)
   const page = url.get('section') as Page
-  return { ...start, drawing: true, page: portfolioMenu.some(item => item.page === page) ? page : 'Portfolio' }
+  return { ...start, page: portfolioMenu.some(item => item.page === page) ? page : 'Portfolio' }
 }
 function rehearsalResult() { return invoiceRehearsal(true, 10, 10) }
 

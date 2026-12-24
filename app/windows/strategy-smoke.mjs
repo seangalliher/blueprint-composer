@@ -67,7 +67,7 @@ try {
     await expect(field('Company').locator('option:checked')).toHaveText(name)
   }
   await page.goto('http://127.0.0.1:48974/?view=portfolio')
-  await button('Portfolio').click()
+  await expect(button('Open blueprint')).toBeVisible()
   for (const [company, target] of [
     ['Parent', '8'],
     ['Joint venture', '12'],
@@ -93,7 +93,7 @@ try {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   }
   await page.reload()
-  await button('Portfolio').click()
+  await expect(button('Open blueprint')).toBeVisible()
   await field('Company').selectOption({ label: 'Parent' })
   await field('Search portfolio').fill('Pay suppliers on time')
   await page.getByRole('button',{name:/^Strategy( ·|$)/}).click()

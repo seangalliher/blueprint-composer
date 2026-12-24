@@ -16,10 +16,10 @@
 .pf .area-tree .map-totals {
   padding: 15px;
   border-radius: 10px;
-  color: var(--pbc-rail-ink);
+  color: var(--pbc-text);
   margin: 0 0 10px;
-  background-color: var(--pbc-rail);
-  background-image: radial-gradient(var(--pbc-rail-active) 1px, transparent 1px);
+  background-color: var(--pbc-surface-soft);
+  background-image: radial-gradient(var(--pbc-accent-soft) 1px, transparent 1px);
   background-size: 10px 10px;
 }
 .pf .area-tree .map-totals h1 {
@@ -37,7 +37,7 @@
   display: block;
   width: 100%;
   height: 7px;
-  accent-color: var(--pbc-mint);
+  accent-color: var(--pbc-link);
   margin: 7px 0;
 }
 .pf .area-tree button:not(.modal *) {

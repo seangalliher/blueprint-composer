@@ -393,10 +393,10 @@ export function EnvironmentProvisioningPanel({ disabled, signInKey, onAvailable,
       {/* It is outside the section, so that what happens is still said when the section is closed. */}
       <p className="sr-only" role="status" ref={announcer} />
       <details className="studio-provisioning" ref={root} onToggle={toggled}>
-        <summary data-focus="summary">Create a new Sandbox or Developer environment</summary>
+        <summary data-focus="summary">Admin · Create a new Sandbox or Developer environment (optional)</summary>
         <div className="studio-provisioning-body">
           <p className="studio-mcp-hint">
-            If none of your environments suits, you can create one here. It uses the Power Platform CLI that you installed and signed in yourself, and it needs a license, database capacity and a tenant policy that allow it.
+            Already have an environment? Select it above. Only creating a new environment here requires a separate Power Platform CLI sign-in, a license, database capacity and permission from your organization.
           </p>
           {busy === 'overview' && <p className="studio-mcp-meta" role="status"><LoaderCircle size={14} className="spin" /> Reading what the Power Platform CLI offers…</p>}
           {error && <div className="inline-alert" role="alert" tabIndex={-1} data-focus="alert"><CircleAlert size={16} /><span>{error}</span></div>}
