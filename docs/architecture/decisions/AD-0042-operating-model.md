@@ -7,7 +7,13 @@ status: Proposed
 
 - Human decision owner: Project maintainer
 - Delivery status: Interaction study with sample phases only.
-- Related decisions: [group model](AD-0040-group-model.md) and [governed actions](AD-0041-governed-actions.md).
+- Dependencies: [group model](AD-0040-group-model.md) and [governed actions](AD-0041-governed-actions.md).
+
+## First Implementation Slice
+
+Start with a process blueprint, its Studio workflow revision and evidence
+from a reviewed test. Allow optional strategy and configuration references.
+Keep broader lifecycle modeling outside the first public Alpha release gates.
 
 ## Decision proposed
 
@@ -48,7 +54,7 @@ use this evidence to propose another change or contribute a reusable blueprint.
 Exclude local data, credentials and target bindings from shared designs.
 Never deploy, write back or publish a proposal as a side effect of comparison.
 
-## Acceptance scenario
+## Validation
 
 A parent acquires a subsidiary. Keep the parent operating on invoice review v1
 and simulate v2 for the acquisition. Compare shared and local controls. Roll
