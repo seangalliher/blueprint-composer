@@ -1435,6 +1435,15 @@ AP. The 1% design sends the price difference to the buyer for investigation.
 Set units received to zero to see why both designs check receipts first.
 Both use a separate $100 line limit. AP retains responsibility for review.
 
+Open **Estimate buyer workload across invoices** and choose **Try seven
+invoices**. Two lines need a buyer under the standard rule and four under the
+stricter rule. At 15 minutes per review and $60 per hour, that adds 30 minutes
+and $30 of buyer labor. Inspect each route to see which invoices changed.
+You can also build a sample by editing the line above and choosing **Add
+current line** for each independent invoice, up to 50. Blank assumptions
+leave time or cost unknown. Estimates cover only the buyer step. They
+cannot establish savings, risk reduction or actual performance.
+
 Choose **Save and open** to create the other local blueprint once. Choose
 **Open** to revisit it. The two processes retain separate workflow links.
 Example values stay in the preview. Use **Create workflow** to review the

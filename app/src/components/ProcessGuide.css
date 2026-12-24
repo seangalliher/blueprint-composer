@@ -24,6 +24,9 @@
 .guide-map div:nth-child(2), .guide-callout { background: var(--pbc-accent-soft); }
 .guide-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .guide-fields input, .guide-fields select { border: 1px solid var(--pbc-border); background: var(--pbc-bg); color: inherit; font: inherit; padding: 10px; border-radius: 8px; min-width: 0; }
+.buyer-load { overflow-wrap: anywhere; }
+.buyer-load li { padding-block: 10px; border-bottom: 1px solid var(--pbc-border); }
+.buyer-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .guide-body summary { cursor: pointer; color: var(--pbc-accent); padding: 10px 0; font-weight: 600; }
 .guide-body pre { white-space: pre-wrap; }
 .guide footer { border-top: 1px solid var(--pbc-border); }

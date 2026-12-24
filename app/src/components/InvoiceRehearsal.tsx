@@ -1,3 +1,4 @@
+import { BuyerLoad } from './BuyerLoad'
 import { useId, useState } from 'react'
 import { exampleLine, rehearseInvoice } from '../domain/invoice-rehearsal'
 
@@ -104,6 +105,7 @@ export function InvoiceRehearsal({
           <p>Correct the highlighted values to compare the rules.</p>
         )}
       </div>
+      <BuyerLoad line={result.input ? line : undefined} busy={busy} />
       {result.input && (
         <details>
           <summary>Use this example in Studio</summary>

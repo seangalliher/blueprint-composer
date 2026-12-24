@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { compareBuyerLoad, exampleBatch } from '../../src/domain/buyer-load.js'
 import { exampleLine, rehearseInvoice } from '../../src/domain/invoice-rehearsal.js'
 import { REPO_ROOT } from '../paths.js'
 import { invoicePilot } from './invoice-pilot.js'
@@ -89,6 +90,17 @@ it.each([false, true])(
       else: { actions: Record<string, { inputs: string }> }
     }
     const [condition, expected] = step.expression.and[0]!.equals
+    const batch = compareBuyerLoad(exampleBatch, '15', '60')!
+    const projected = strict ? batch.strict : batch.standard
+    const routes = exampleBatch.map((line, index) => {
+      const input = rehearseInvoice(line).input!
+      const investigate = interpret(condition, input) === expected
+      const branch = Object.values(investigate ? step.actions : step.else.actions)[0]!.inputs
+      const route = investigate ? interpret(branch, input) : branch
+      expect(batch.cases[index][strict ? 'strict' : 'standard']).toBe(route)
+      return route
+    })
+    expect(projected.count).toBe(routes.filter(route => route === buyer).length)
     for (const [patch, standard, tighter] of cases) {
       const result = rehearseInvoice({ ...exampleLine, ...patch })
       if (!result.input) throw Error('Invalid case')
