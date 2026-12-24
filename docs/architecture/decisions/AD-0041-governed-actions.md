@@ -116,3 +116,43 @@ reporting success. Discard the proposed definition. This check cannot create
 or enable a workflow, contact a reviewer or supply a publish grant. Keep
 ordinary draft creation tool-free until separately governed connected
 deployment and run verification exist.
+
+### Explicit connected rehearsal drafts · #125
+
+In guided sandbox mode, a verified preview may offer a separate one-use
+confirmation for creating an unpublished Teams rehearsal. The operator
+reviews the environment, signed-in recipient, source versions, name and
+limited effects. The card contains fixed test text. The inline reviewer
+receives the same source material as in the validated draft. Neither source
+content nor agent output can change the recipient, binding or connector inputs.
+
+Use the existing authoring grant. Expire the confirmation after ten minutes
+and repeat validation under the same identity. Require identical proposed
+content and one owned Teams connection. Write the intent exclusively before
+dispatch. On uncertainty, withhold another create even after a restart.
+Check the returned service definition, binding, revision, identity and draft
+state before adding a process link. Retain the original process revision
+separately from the linked revision and check both on reopen. Store only
+local identifiers and fingerprints in the operation record. Exclude the
+card, source text, account and credentials.
+
+Creation never publishes or runs the workflow. A new explicit action must
+authorize each activation, test and cleanup. An interrupted test must be
+reconciled against fresh history before another start. A timed-out bridge
+request alone cannot establish whether a person acted.
+
+A checked link is distinct from an authorization. Reconstruct its source
+revision using the immutable local history and verify current Studio content.
+For each rehearsal require a fresh read, a short-lived ticket and separate
+operator confirmations to activate with cleanup and to submit a single
+synthetic case. Use the existing guided sandbox grants. Test only the exact
+revision returned by the approved publication, after readback. Keep the
+receipt bound to a stable account and tenant fingerprint across restarts,
+while using the session-specific sign-in key for each operation.
+
+Reserve a test attempt before activation. Compare service history to the
+previous evidence, and require exactly one new run and mutually exclusive
+branch outcomes. A missing test response is never permission to retry.
+Use an independent bridge for submitting the test, so an uncertain test
+does not prevent the main connection from deactivating the same workflow.
+Recovery can inspect and turn off that workflow without starting a new run.

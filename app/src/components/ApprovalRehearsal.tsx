@@ -1,0 +1,280 @@
+import { useState } from 'react'
+import { z } from 'zod'
+import { managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
+import type { StudioMcpValidation } from '../ui/studio-mcp-client'
+
+const offer = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('ready'), key: z.uuid(), name: z.string() }),
+  z.object({
+    state: z.literal('linked'),
+    name: z.string(),
+    source: z.number(),
+    live: z.enum(['Draft', 'Activated']),
+    revision: z.string(),
+    pending: z.boolean(),
+    key: z.uuid().optional(),
+    outcome: z.string().optional(),
+    url: z.string().refine((url) => !!studioWorkflowIdentity(url)),
+  }),
+  z.object({ state: z.literal('uncertain') }),
+  z.object({ state: z.literal('unavailable') }),
+])
+const preview = z.object({ verified: z.literal(true), draft: offer.optional() })
+
+export function ApprovalRehearsal({
+  process,
+  validation,
+  role,
+  identity,
+  account,
+  disabled,
+  busy,
+  saved,
+}: {
+  process: ManagedProcess
+  validation: StudioMcpValidation
+  role: string
+  identity: string
+  account: string
+  disabled: boolean
+  busy: (value: boolean) => void
+  saved: (value: ManagedProcess) => void
+}) {
+  const [checked, setChecked] = useState<z.infer<typeof preview>>()
+  const [error, setError] = useState('')
+  const [outcome, report] = useState('')
+  const [send, allow] = useState(false)
+  const [pending, setPending] = useState('')
+  const [confirmed, confirm] = useState(false)
+  const draft = checked?.draft
+  const input = {
+    processId: process.id,
+    processVersion: process.version,
+    blueprintVersion: validation.plan.blueprintVersion,
+    signInKey: identity,
+    environment: validation.environmentId,
+    fingerprint: validation.ownedFieldsHash,
+  }
+
+  async function submit(create: boolean) {
+    if (pending || disabled || (create && (!confirmed || draft?.state !== 'ready'))) return
+    setError('')
+    report('')
+    allow(false)
+    setPending(create ? 'Creating draft…' : 'Checking Teams…')
+    busy(true)
+    confirm(false)
+    setChecked(undefined)
+    try {
+      const response = await fetch('/api/studio/mcp/' + (create ? 'approval-draft' : 'approval-preview'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          create && draft?.state === 'ready'
+            ? { input, key: draft.key, name: draft.name, confirm: 'create-unpublished' }
+            : input,
+        ),
+      })
+      if (!response.ok) throw Error()
+      const data = await response.json()
+      if (create) saved(managedProcessSchema.parse(data.process))
+      else setChecked(preview.parse(data))
+    } catch {
+      setError(
+        create
+          ? 'Creation could not be confirmed. Check Studio and reload the process before proceeding.'
+          : 'Unable to verify the routes. Check your sandbox and Teams connection, then validate the draft again.',
+      )
+    } finally {
+      setPending('')
+      busy(false)
+    }
+  }
+
+  async function test() {
+    if (
+      disabled ||
+      pending ||
+      draft?.state !== 'linked' ||
+      !draft.key ||
+      (!draft.pending && (!send || !confirmed || draft.live !== 'Draft'))
+    )
+      return
+    busy(true)
+    setPending(draft.pending ? 'Checking history…' : 'Check your Teams chat for the test card…')
+    setError('')
+    report('')
+    setChecked(undefined)
+    confirm(false)
+    allow(false)
+    try {
+      const r = await fetch('/api/studio/mcp/approval-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          input,
+          key: draft.key,
+          revision: draft.revision,
+          confirm: draft.pending
+            ? 'inspect-and-disable'
+            : { activateAndDisable: true, sendOneTestToSelf: true },
+        }),
+      })
+      if (!r.ok) throw Error()
+      const { result, matched } = z
+        .object({
+          disabled: z.literal(true),
+          matched: z.boolean().optional(),
+          result: z.enum(['owner', 'revision', 'inconclusive', 'waiting', 'unresolved']),
+        })
+        .parse(await r.json())
+      const explanation = {
+        owner: 'Approval led to owner review.',
+        revision: 'The decision led to revision.',
+        inconclusive: 'The actions did not prove a decision.',
+        waiting: 'The run is still pending. Respond in Teams and check the routes again.',
+        unresolved: 'The start is unresolved. Check Studio history. Do not repeat the test.',
+      }
+      report(
+        'Workflow off. ' +
+          explanation[result] +
+          (matched === false ? ' Based on the only new run in Studio history.' : ''),
+      )
+    } catch {
+      setError(
+        'Check the workflow in Studio now. Verify it is off, then check approval routes to recover the test. Do not repeat the run.',
+      )
+    } finally {
+      setPending('')
+      busy(false)
+    }
+  }
+
+  return (
+    <details>
+      <summary>Check Teams approval for {role}</summary>
+      <p>
+        Check a separate sandbox workflow with your own Teams connection. The ordinary review draft below
+        still omits approval.
+      </p>
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={disabled || !!pending}
+        onClick={() => void submit(false)}
+      >
+        {pending || 'Check approval routes (read-only)'}
+      </button>
+      {outcome && <p role="status">{outcome}</p>}
+      {error && <p role="alert">{error}</p>}
+      {checked && (
+        <p role="status">
+          Studio accepted the test definition. Your approval leads to owner review. Rejection leads to
+          revision. No card was sent.
+        </p>
+      )}
+      {draft?.state === 'ready' && (
+        <>
+          <h4>{draft.name}</h4>
+          <p>
+            {validation.environmentName} · Process v{process.version} · Blueprint v{input.blueprintVersion}
+          </p>
+          <p>
+            Creating this draft saves your agent instructions and source excerpts in Studio. When run, the
+            agent reviews supplied details. A fixed test card goes to {account} only. No ERP actions are
+            included.
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => confirm(e.target.checked)}
+              disabled={disabled}
+            />
+            Create one unpublished Teams draft in {validation.environmentName} and link it to this process.
+          </label>
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={!confirmed || disabled}
+            onClick={() => void submit(true)}
+          >
+            Create Teams draft
+          </button>
+        </>
+      )}
+      {draft?.state === 'linked' && (
+        <>
+          <p>
+            <a href={draft.url} target="_blank" rel="noreferrer">
+              {draft.name}
+            </a>{' '}
+            · Created from process v{draft.source} · Current process v{process.version} · {draft.live}
+          </p>
+          {draft.outcome && (
+            <p>
+              Last result ·{' '}
+              {draft.outcome === 'owner'
+                ? 'Owner review'
+                : draft.outcome === 'revision'
+                  ? 'Revision required'
+                  : 'Inconclusive'}
+            </p>
+          )}
+          {draft.key && (
+            <>
+              <p>
+                {validation.environmentName} · Studio revision {draft.revision}
+              </p>
+              {draft.pending ? (
+                <p>A test was started earlier. Check its outcome without sending another card.</p>
+              ) : (
+                <>
+                  <p>
+                    Use a saved sign-in. Keep Composer open and respond in Teams. If the connector stops
+                    waiting, check the history before another run. This test can consume Copilot credits.
+                  </p>
+                  <label>
+                    <input
+                      type="checkbox"
+                      disabled={disabled}
+                      checked={confirmed}
+                      onChange={(e) => confirm(e.target.checked)}
+                    />
+                    Activate this revision for one rehearsal and turn it off afterward.
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      disabled={disabled}
+                      checked={send}
+                      onChange={(e) => allow(e.target.checked)}
+                    />
+                    Send one synthetic test card to {account} in Teams. No ERP transactions.
+                  </label>
+                </>
+              )}
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={disabled || (!draft.pending && (!send || !confirmed))}
+                onClick={() => void test()}
+              >
+                {draft.pending ? 'Check history and turn off' : 'Run one Teams test'}
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {draft?.state === 'uncertain' && (
+        <p role="alert">
+          An earlier creation is on record. Check Studio and the saved process link before making another
+          design.
+        </p>
+      )}
+      {draft?.state === 'unavailable' && (
+        <p>Draft creation is unavailable. Check the number of linked workflows.</p>
+      )}
+    </details>
+  )
+}

@@ -13,6 +13,7 @@ import { projectWorkflowGroup, workflowGroupingPlan } from './grouping.js'
 import { buildStudioDraftPlan } from '../../src/domain/studio-draft.js'
 import { manualDesign, designProcess } from '../microsoft-catalog.js'
 import { EMBEDDED_AGENT_NODE_BINDING } from './workflow-compiler.js'
+import { pilotGrants } from './guided.js'
 import { approvalPreview } from './approval-preview.js'
 import { rehearsalGate, modelApprovals } from '../../src/domain/procedure-approvals.js'
 import { reconcileProcedure } from '../../src/domain/procedure-review.js'
@@ -102,6 +103,9 @@ const groupingTools: ToolDescriptor[] = [
 ]
 
 function makeMcpHarness(options: {
+  teams?: boolean
+  history?: string[]
+  late?: {waiting:boolean}
   grouping?: boolean
   changedProcessSchema?: () => boolean
   outline?: { data:Record<string, unknown>; unsafe:boolean }
@@ -204,6 +208,9 @@ function makeMcpHarness(options: {
             ? {...creationDescriptor,inputSchema:{...creationDescriptor.inputSchema,extra:true}} : creationDescriptor]}}
         }
         if (action === 'list_connections') {
+          if (options.teams) return {json:{status:'succeeded',data:{environmentId:activeEnvId,connections:[
+            {connectorId:'shared_teams',connectionId:'test',connectionReferenceLogicalName:'teams',status:'Connected',isOwner:true},
+          ]}}}
           if (options.omitAgentNodeConnection) return { json: { connections: [] } }
           return {
             json: {
@@ -225,6 +232,7 @@ function makeMcpHarness(options: {
         const parameters = (args.parameters ?? {}) as Record<string, unknown>
         calls.push({ action, parameters })
         if (action === 'validate') {
+          if(options.teams) return {json:{valid:true,findings:[],...parameters}}
           await options.onValidate?.()
           if (options.validationValid === false) {
             return { json: { valid: false, findings: [{ severity: 'error', code: 'INVALID_SCHEMA', message: 'Missing required trigger input.' }] } }
@@ -250,7 +258,24 @@ function makeMcpHarness(options: {
             },
           }
         }
+        if(options.teams && options.history){
+          const saved=persisted.get(CREATED_FLOW_ID)!
+          if(action==='list_runs') return {json:{items:options.history.map(runId=>({runId,status:options.late?.waiting?'Running':'Succeeded'}))}}
+          if(action==='test'){
+            options.history.push('run-125')
+            if(options.late)return {json:{status:'succeeded',data:{}}}
+            return {json:{runId:'run-125',executedRevision:saved.revision}}
+          }
+          if(action==='set_enabled'){
+            if(parameters.enabled!==false)throw Error()
+            saved.state='Draft'
+            return {json:{success:true}}
+          }
+          if(action==='list_run_actions') return {json:{actions:['step_1_review_agent','Manager_review','Approval_result','Pending_owner_review','Revision_required']
+            .map(actionName=>({actionName,status:actionName===(options.late?'Pending_owner_review':'Revision_required')?'Skipped':'Succeeded'}))}}
+        }
         if (action === 'get_summary') {
+          if(options.teams)return {json:{summary:{workflowId:CREATED_FLOW_ID,displayName:persisted.get(CREATED_FLOW_ID)?.displayName,state:persisted.get(CREATED_FLOW_ID)?.state}}}
           await options.publishing?.onSummaryRead?.()
           const stored = persisted.get(String(parameters.workflowId ?? ''))
           return stored ? { json: { status: 'succeeded', data: { summary: { state: stored.state } } } } : { isError: true, text: 'Not found.' }
@@ -282,6 +307,7 @@ function makeMcpHarness(options: {
           }
           return {
             json: {
+              ...(options.teams?{...identity,connections:stored.connectionReferences,editUrl:'https://copilotstudio.microsoft.com/environments/'+activeEnvId+'/flows/'+workflowId}:{}),
               ...(options.grouping ? identity : { workflowId }),
               revision: stored.revision,
               displayName: stored.displayName,
@@ -306,11 +332,12 @@ function makeMcpHarness(options: {
 }
 
 /** Serves the real routes over a loopback port, backed by the harness bridge, and returns a JSON poster and a closer. */
-async function startPublishRoutes(harness: ReturnType<typeof makeMcpHarness>, dataDirectory: string, publisher?: StudioPublisherOptions) {
+async function startPublishRoutes(harness: ReturnType<typeof makeMcpHarness>, dataDirectory: string, publisher?: StudioPublisherOptions, guided=false, rehearsalConnection?:()=>StudioConnection) {
   const runtime = createApp(domain, {
     dataDirectory,
-    env: { PORT: '4174', COPILOT_STUDIO_TRANSPORT: 'mcp' },
+    env: { PORT: '4174', COPILOT_STUDIO_TRANSPORT: 'mcp', PBC_GUIDED_SANDBOX: guided?'1':'0' },
     TEST_ONLY: {
+      rehearsalConnection,
       studioConnection: harness.connection,
       studioContractBaseline: async () => ({
         ...approvedBaseline([publishableManageWorkflowsTool, discoverResourcesTool, ...(harness.grouping ? groupingTools : [])]),
@@ -1444,6 +1471,88 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       harness.persisted.get(CREATED_FLOW_ID)!.revision = 'rev-2'
       expect((await postJson(path,input)).json.code).toBe('STUDIO_CALL_REFUSED')
     } finally { await close() }
+  })
+
+  it.each(['linked','tampered','lost','late','changed'])('creates a confirmed Teams rehearsal once and recovers %s after restart', async mode=>{
+    const linked=['linked','late','changed'].includes(mode)
+    const late=mode==='late'?{waiting:true}:undefined
+    const dir=makeTempDir()
+    const task='Check receipt'
+    const action='Review the return'
+    const choice=manualDesign({name:'Returns',area:'Retail',owner:'Clerk',mode:'procedure',
+      text:reconcileProcedure('Returns',task+' '+action,[
+        {kind:'Task',action:task,role:'Clerk',quote:task},
+        {kind:'Approval',action,role:'Manager',quote:action},
+      ])})
+    choice.blueprint=modelApprovals(choice.blueprint,[{step:2,role:'Manager',action}])!
+    const db=new BlueprintStore(dir,[])
+    db.saveStartingDesign(choice)
+    db.saveEditedBlueprint(addReviewAgent(choice.blueprint,{afterNodeId:'step-1',purpose:'explain-exceptions'}).blueprint)
+    await db.close()
+    let remote:ReturnType<typeof makeMcpHarness>['persisted']|undefined
+    for(const reopen of [false,true]){
+      const history:string[]=[]
+      const h=makeMcpHarness({teams:true,history,late,tamperReadback:mode==='tampered'||(reopen&&mode==='changed'),createFails:mode==='lost',
+        publishing:{grants:pilotGrants,tool:publishableManageWorkflowsTool}})
+      await h.connection.selectEnvironment(SANDBOX_ENV_ID)
+      if(remote) for(const [k,v] of remote) h.persisted.set(k,v)
+      remote=h.persisted
+      const api=await startPublishRoutes(h,dir,undefined,true,()=>{
+        const isolated=makeMcpHarness({teams:true,history,late,publishing:{grants:pilotGrants,tool:publishableManageWorkflowsTool}})
+        for(const [k,v] of h.persisted)isolated.persisted.set(k,v)
+        return isolated.connection
+      })
+      try {
+        const source={processId:choice.process.id,processVersion:reopen&&linked?2:1,blueprintVersion:2}
+        const validated=await api.postJson('/api/studio/mcp/validate',source)
+        expect(validated.status).toBe(200)
+        const input={...source,environment:SANDBOX_ENV_ID,signInKey:(await h.connection.status()).signInKey,
+          fingerprint:validated.json.ownedFieldsHash}
+        const preview=await api.postJson('/api/studio/mcp/approval-preview',input)
+        if(reopen && mode==='changed'){
+          expect(preview.status).toBe(409)
+          expect(h.calls.some(c=>['create','publish','test'].includes(c.action))).toBe(false)
+          continue
+        }
+        expect(preview.status).toBe(200)
+        const offer=preview.json.draft
+        if(reopen){
+          expect(offer.state).toBe(linked?'linked':'uncertain')
+          if(linked){
+            expect(offer.source).toBe(1)
+            const url='/api/studio/mcp/approval-test'
+            const test={input,key:offer.key,revision:offer.revision,confirm:{activateAndDisable:true,sendOneTestToSelf:true}}
+            expect((await api.postJson(url,{...test,confirm:{activateAndDisable:true}})).status).toBe(400)
+            expect((await api.postJson(url,{...test,revision:'different'})).status).toBe(409)
+            const run=await api.postJson(url,test)
+            if(late){
+              expect(run.json).toEqual({disabled:true,result:'waiting'})
+              expect(h.persisted.get(CREATED_FLOW_ID)?.state).toBe('Draft')
+              const check=(await api.postJson('/api/studio/mcp/approval-preview',input)).json.draft
+              expect(check.pending).toBe(true)
+              late.waiting=false
+              const final=await api.postJson(url,{...test,key:check.key,confirm:'inspect-and-disable'})
+              expect(final.json).toEqual({disabled:true,result:'revision',matched:false})
+            }else expect(run.json).toEqual({disabled:true,result:'owner',matched:true})
+            expect((await api.postJson(url,test)).status).toBe(409)
+            expect(history).toHaveLength(1)
+            expect(h.persisted.get(CREATED_FLOW_ID)?.state).toBe('Draft')
+          }else expect(offer.key).toBeUndefined()
+        } else {
+          expect(offer.state).toBe('ready')
+          const url='/api/studio/mcp/approval-draft'
+          const request={input,name:offer.name,key:offer.key,confirm:'create-unpublished'}
+          expect((await api.postJson(url,{...request,recipient:'other@example.test'})).status).toBe(400)
+          expect((await api.postJson(url,{...request,name:'wrong'})).status).toBe(409)
+          const result=await api.postJson(url,request)
+          expect(result.status).toBe(linked?200:409)
+          if(linked)expect(result.json.process.workflows).toMatchObject([{lifecycle:'draft',blueprintVersion:2}])
+          expect((await api.postJson(url,request)).status).toBe(409)
+        }
+        expect(h.calls.filter(c=>c.action==='create')).toHaveLength(reopen?0:1)
+        expect(h.calls.some(c=>['publish','test','set_enabled'].includes(c.action))).toBe(reopen&&linked)
+      } finally {await api.close()}
+    }
   })
 
   it.each(['SOP', 'catalog'])('preserves %s provenance and actual advisory scope across publication and reopen (#125)', async source => {

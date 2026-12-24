@@ -83,6 +83,32 @@ leads to revision. A timeout cannot advance the process. Studio receives a
 validation request only. No card is sent, and creating the ordinary review
 draft still leaves the approval unconfigured.
 
+### Try one Teams rehearsal in the desktop app
+
+Use only synthetic source material and a sandbox where you have permission to
+create and run workflows. Review the information that will be saved in Studio.
+This path checks a human decision after one advisory agent. It cannot collect
+the clerk's evidence, pay a refund or complete the process owner's review.
+
+1. After the read-only check, confirm the sandbox and select **Create Teams
+   draft**. Composer reads back the definition before linking the unpublished
+   workflow. If the result is uncertain, inspect Studio before proceeding.
+2. Reopen the process, validate the draft again and check Teams approval.
+   The saved source version should precede the version that added the link.
+   A changed definition or a different account blocks the test.
+3. With a remembered sign-in, review the account and revision. Confirm
+   activation and cleanup, then separately confirm a single card to yourself.
+   Choose **Run one Teams test**. It can use Copilot credits.
+4. Respond to the private test card in Teams. Approval should lead to pending
+   owner review. Rejection should lead to revision. Confirm the workflow is
+   off and compare the result with Studio run history.
+5. If Composer stopped waiting, reopen the same process, validate and check
+   approval routes again. **Check history and turn off** never submits another
+   test. If deactivation is unconfirmed, check the workflow in Studio and
+   disable it there. Keep the same workspace until the result is reconciled.
+
+### Ordinary review drafts
+
 When you reopen a saved draft, Composer checks the local plan for that
 workflow and revision before showing the publish confirmation. Missing or
 mismatched steps block that confirmation. Verify the draft again if the

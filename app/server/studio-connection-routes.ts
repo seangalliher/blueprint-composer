@@ -11,6 +11,7 @@ import { recoverGrouping } from './studio-mcp/process-recovery.js'
 import { linkedAvailability } from './studio-mcp/standalone-references.js'
 import { normalizeProcessReadback, compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup, workflowGroupingPlan, visibleGrouping, type AgentReference } from './studio-mcp/grouping.js'
 import { rehearsalGate } from '../src/domain/procedure-approvals.js'
+import { previewRequest, type ApprovalDrafts } from './studio-mcp/approval-drafts.js'
 import { checkApprovalPreview } from './studio-mcp/approval-preview.js'
 import { studioCoverage } from '../src/domain/studio-coverage.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
@@ -95,6 +96,7 @@ export function registerStudioConnectionRoutes(
   loadContractBaseline: () => Promise<ContractSnapshot | undefined> = async () => undefined,
   hooks: {
     contractDirectory?: string
+    approvalDrafts?: ApprovalDrafts
     getEnvironmentModels?: (environmentId: string) => EnvironmentModelList | undefined
     onEnvironmentModelsObserved?: (list: EnvironmentModelList) => void
     onDisconnected?: () => void
@@ -430,12 +432,31 @@ export function registerStudioConnectionRoutes(
     return undefined
   }
 
-  app.post('/api/studio/mcp/approval-preview', async (request, response) => {
+  app.post('/api/studio/mcp/approval-test',async(request,response)=>{
+    response.set('Cache-Control','no-store')
+    request.socket.setTimeout(360000)
+    const parsed=z.strictObject({
+      input:previewRequest,key:z.uuid(),revision:z.string().min(1).max(160),
+      confirm:z.union([z.literal('inspect-and-disable'),z.strictObject({
+        activateAndDisable:z.literal(true),sendOneTestToSelf:z.literal(true),
+      })]),
+    }).safeParse(request.body)
+    if(!hooks.approvalDrafts || !parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const {input,key,revision,confirm}=parsed.data
+    try {
+      response.json(await hooks.approvalDrafts.test(input,key,revision,confirm==='inspect-and-disable'))
+    } catch {
+      response.status(409).json({verified:false})
+    }
+  })
+
+  app.post(['/api/studio/mcp/approval-preview','/api/studio/mcp/approval-draft'], async (request, response) => {
     response.set('Cache-Control', 'no-store')
     request.socket.setTimeout(180_000)
-    const parsed = studioDraftRequestSchema.extend({
-      environment: z.guid(), signInKey: z.string().regex(/^[a-f0-9]{32}$/), fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-    }).safeParse(request.body)
+    const creating = request.path.endsWith('/approval-draft')
+    const confirmation = creating ? z.strictObject({input:previewRequest,key:z.uuid(),name:z.string().min(1),confirm:z.literal('create-unpublished')}).safeParse(request.body) : undefined
+    if (creating && (!hooks.approvalDrafts || !confirmation?.success)) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const parsed = previewRequest.safeParse(confirmation?.data?.input ?? request.body)
     if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
     const input = parsed.data
     const process = store.getProcess(input.processId)
@@ -446,7 +467,7 @@ export function registerStudioConnectionRoutes(
         store.getBlueprint(process.blueprintId)?.version === input.blueprintVersion
     }
     if (!current()) throw new ApiError('VERSION_CONFLICT')
-    try {
+    const validate = async () => {
       const s = await connection.status()
       if (!s.ready || s.environment?.type?.toLowerCase() !== 'sandbox' ||
           s.signInKey !== input.signInKey || s.environment.id !== input.environment) throw Error()
@@ -455,12 +476,19 @@ export function registerStudioConnectionRoutes(
       const result = await author.validateDraft(plan)
       if (!current() || !result.valid || result.environmentId !== input.environment ||
         result.ownedFieldsHash !== input.fingerprint) throw Error()
-      await checkApprovalPreview(connection, await loadContractBaseline(), result.payload, input)
+      return checkApprovalPreview(connection, await loadContractBaseline(), result.payload, input)
+    }
+    try {
+      if (confirmation?.success && hooks.approvalDrafts) {
+        const updated = await hooks.approvalDrafts.create(input,confirmation.data.key,confirmation.data.name,validate)
+        return response.json({process:updated})
+      }
+      const flow = await validate()
+      if (!current()) throw new ApiError('VERSION_CONFLICT')
+      response.json({verified:true,draft:await hooks.approvalDrafts?.offer(input,flow)})
     } catch {
       return response.status(409).json({verified:false})
     }
-    if (!current()) throw new ApiError('VERSION_CONFLICT')
-    response.json({verified:true})
   })
 
   app.post('/api/studio/mcp/validate', async (request, response) => {

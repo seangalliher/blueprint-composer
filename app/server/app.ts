@@ -32,8 +32,9 @@ import { handleComposerMcpMessage } from './composer-mcp/server.js'
 import { StudioConnection, signInKey } from './studio-mcp/connection.js'
 import { loadLatestSnapshot, type ContractSnapshot } from './studio-mcp/contract.js'
 import { registerMicrosoftCatalog } from './microsoft-catalog.js'
+import { ApprovalDrafts } from './studio-mcp/approval-drafts.js'
 import { registerGuide, pilotGrants } from './studio-mcp/guided.js'
-import { approvedPublishGrants, processAgentOutline, reviewedProcessDraft } from './studio-mcp/policy.js'
+import { approvedTestExecutionGrants, BRIDGE_TOOLS, approvedPublishGrants, processAgentOutline, reviewedProcessDraft } from './studio-mcp/policy.js'
 import type { StudioPublisherOptions } from './studio-mcp/publish.js'
 import { StudioMcpSession } from './studio-mcp/session.js'
 import { blueprintSchema, catalogUploadSchema, documentExtractUploadSchema, generationRequestSchema, hasUnsafeNarrative, identifierSchema, MAX_CATALOG_BYTES, MAX_CATALOG_JSON_BYTES, MAX_DOCUMENT_EXTRACT_BYTES, MAX_DOCUMENT_EXTRACT_JSON_BYTES, MAX_JSON_BYTES, proofEvidenceListSchema } from './validation.js'
@@ -46,6 +47,7 @@ interface TestOnlyDependencies {
   studioAuthor?: StudioAuthor
   studioAccess?: () => StudioAccessEvidence
   studioConnection?: StudioConnection
+  rehearsalConnection?: () => StudioConnection
   provisioner?: EnvironmentProvisioner
   studioContractBaseline?: () => Promise<ContractSnapshot | undefined>
   studioPublisherOptions?: StudioPublisherOptions
@@ -289,6 +291,20 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
       }),
     })
     : undefined
+  const approvalDrafts = guided && studioConnection ? new ApprovalDrafts(join(configuration.dataDirectory, 'approval-drafts'),store,studioConnection,{
+    baseline:options.TEST_ONLY?.studioContractBaseline ?? (()=>loadLatestSnapshot(join(configuration.dataDirectory,'studio-contract'))),
+    open:options.TEST_ONLY?.rehearsalConnection ?? (() => {
+      if (options.TEST_ONLY) throw Error('Missing test bridge')
+      return new StudioConnection({
+        allowedEnvironmentTypes:['sandbox'],
+        openSession:()=>StudioMcpSession.open({
+          transport:createBridgeTransport(),
+          grants:[...approvedTestExecutionGrants.filter(g=>!('sideEffect' in g) || g.sideEffect!=='authoring-write'),{tool:BRIDGE_TOOLS.clearReadCache,sideEffect:'session'}],
+          expectServer:{name:BRIDGE_SERVER_NAME,versions:SUPPORTED_BRIDGE_VERSIONS},
+        }),
+      })
+    }),
+  }) : undefined
   const drainGuide = registerGuide(app, store, guided ? studioConnection : undefined, options.TEST_ONLY?.studioContractBaseline
     ?? (() => loadLatestSnapshot(join(configuration.dataDirectory, 'studio-contract'))), configuration.dataDirectory)
   if (studioConnection) {
@@ -296,7 +312,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     const loadContractBaseline = options.TEST_ONLY?.studioContractBaseline
       ?? (() => loadLatestSnapshot(contractDirectory))
     registerStudioConnectionRoutes(app, studioConnection, store, loadContractBaseline, {
-      contractDirectory,
+      contractDirectory, approvalDrafts,
       getEnvironmentModels: environmentId => environmentModelsByEnv.get(environmentId.toLowerCase()),
       onEnvironmentModelsObserved: list => {
         environmentModelsByEnv.set(list.environmentId.toLowerCase(), list)
@@ -650,7 +666,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     close: () => {
       appClosing = true
       activeAgentHostController?.abort()
-      closing ??= Promise.all([worker.close(), studioWorker.close(), drainGuide().then(() => studioConnection?.close()), activeAgentHostOperation]).then(() => store.close())
+      closing ??= Promise.all([worker.close(), studioWorker.close(), Promise.all([drainGuide(),approvalDrafts?.drain()]).then(() => studioConnection?.close()), activeAgentHostOperation]).then(() => store.close())
       return closing
     },
   }

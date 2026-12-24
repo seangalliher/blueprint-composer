@@ -62,7 +62,7 @@ export function approvalPreview(base: CompiledWorkflowPayload, page: unknown, ac
     },
   }
   return {
-    displayName: 'Composer sandbox approval preview',
+    displayName: 'Composer sandbox approval rehearsal',
     connections: { ...base.connectionReferences, [id]: {
       api: {name:id}, connectionName: binding.connectionId,
       connection: {connectionReferenceLogicalName:binding.connectionReferenceLogicalName}, runtimeSource:'embedded',
@@ -105,5 +105,6 @@ export async function checkApprovalPreview(
     check(isDeepStrictEqual(data.connections, proposed.connections) &&
       isDeepStrictEqual(strip(data.definition), strip(proposed.definition)))
     check(await guard() === account)
+    return proposed
   })
 }
