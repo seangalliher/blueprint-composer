@@ -12,7 +12,9 @@ import { reviewForCreation } from './process-recovery.js'
 import { projectWorkflowGroup, workflowGroupingPlan } from './grouping.js'
 import { buildStudioDraftPlan } from '../../src/domain/studio-draft.js'
 import { manualDesign, designProcess } from '../microsoft-catalog.js'
-import { modelApprovals } from '../../src/domain/procedure-approvals.js'
+import { EMBEDDED_AGENT_NODE_BINDING } from './workflow-compiler.js'
+import { approvalPreview } from './approval-preview.js'
+import { rehearsalGate, modelApprovals } from '../../src/domain/procedure-approvals.js'
 import { reconcileProcedure } from '../../src/domain/procedure-review.js'
 import { createApp } from '../app.js'
 import { extractAgentNodeConnections, parseValidationFindings, StudioMcpWorkflowAuthor } from './author.js'
@@ -365,6 +367,31 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(policy.decide('manage_workflows', manageWorkflowsTool, { action: denied }).allowed).toBe(false)
     }
     expect(policy.decide(BRIDGE_TOOLS.setupConnection, { name: BRIDGE_TOOLS.setupConnection, inputSchema: {} }, {}).allowed).toBe(false)
+  })
+
+  it('uses only the sandbox reviewer and a unique owned connection for a separate Teams preview', () => {
+    const { plan } = samplePlan()
+    const base = compileStudioWorkflowDefinition({ ...plan, decisions: [], agents: plan.agents.slice(0,1) }, EMBEDDED_AGENT_NODE_BINDING)
+    const before = structuredClone(base)
+    const binding = { connectorId:'shared_teams', connectionId:'test', status:'Connected', isOwner:true, connectionReferenceLogicalName:'test_teams' }
+    const page = {connections:[binding]}
+    const account = 'Reviewer@example.test'
+    const preview = approvalPreview(base, page, account)
+    expect(base).toEqual(before)
+    const { Manager_review, Approval_result } = preview.definition.actions
+    expect(Manager_review.inputs.parameters['body/body/recipient/to']).toBe('reviewer@example.test')
+    expect(Manager_review.inputs.parameters['body/body/messageBody']).not.toContain('@{')
+    expect(Approval_result.runAfter.Manager_review).toEqual(['Succeeded'])
+    expect(Approval_result.expression.and).toEqual([
+      {equals:["@body('Manager_review')?['data']?['decision']", 'approve']},
+      {equals:["@toLower(coalesce(body('Manager_review')?['responder']?['userPrincipalName'],''))",'reviewer@example.test']},
+    ])
+    expect(Approval_result.actions.Pending_owner_review.type).toBe('Compose')
+    expect(Approval_result.else.actions.Revision_required.type).toBe('Compose')
+    for (const invalid of [{connections:[]}, {connections:[binding,binding]}, {...page,hasMore:true},
+      {...page,nextLink:'more'}, {connections:[{...binding,isOwner:false}]}, {connections:[{...binding,status:'Disconnected'}]}])
+      expect(() => approvalPreview(base, invalid, account)).toThrow()
+    expect(() => approvalPreview(base, page, '@{triggerBody()}')).toThrow()
   })
 
   it('deterministically compiles trigger/chaining prompt bindings and strictly rejects any structural or model readback drift', () => {
@@ -1445,6 +1472,11 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       }).blueprint)
     } finally { await db.close() }
 
+    if (source === 'SOP') {
+      expect(rehearsalGate(blueprint)?.lane).toBe('Manager')
+      expect(rehearsalGate(choice.blueprint)).toBeUndefined()
+      expect(rehearsalGate({...blueprint, edges:blueprint.edges.filter(e=>e.id!=='reject-step-2')})).toBeUndefined()
+    } else expect(rehearsalGate(blueprint)).toBeUndefined()
     const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
     await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
     const { postJson, close } = await startPublishRoutes(harness, dir)

@@ -74,6 +74,15 @@ missing facts. Its label can still describe a price threshold. Such a check
 does not enforce that threshold or direct the remaining agents. Review every
 missing control before using a draft. Treat an incomplete process as a rehearsal.
 
+For a reviewed SOP with a single review agent immediately before the last
+human approval, try **Check Teams approval** after validating in a sandbox.
+You need one connected Teams connection that you own. This checks a separate
+test definition with you as the reviewer. The card uses fixed sample text.
+Only an approval from your account leads to pending owner review. A rejection
+leads to revision. A timeout cannot advance the process. Studio receives a
+validation request only. No card is sent, and creating the ordinary review
+draft still leaves the approval unconfigured.
+
 When you reopen a saved draft, Composer checks the local plan for that
 workflow and revision before showing the publish confirmation. Missing or
 mismatched steps block that confirmation. Verify the draft again if the

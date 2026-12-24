@@ -100,3 +100,19 @@ Raw extraction and existing revisions stay unchanged.
 A modeled branch supplies no credentials, authority or evidence of a response.
 Until an approval is bound and verified, Studio coverage must identify that
 gap. Neither the source nor an advisory agent can choose an approver account.
+
+### Isolated Teams feasibility check
+
+An operator can separately check one terminal human decision after a single
+advisory review in a sandbox. Validate a second definition against the
+operator's own unique connected Teams binding. The reviewer is always the
+signed-in operator. Only static test text reaches the proposed card. The
+agent has no means to populate a connector input. A matching responder and
+literal approval are both required to reach pending owner review. An invalid
+response routes to revision and a failed or timed-out request cannot advance.
+
+Recheck the environment, identity, saved revision and base definition before
+reporting success. Discard the proposed definition. This check cannot create
+or enable a workflow, contact a reviewer or supply a publish grant. Keep
+ordinary draft creation tool-free until separately governed connected
+deployment and run verification exist.

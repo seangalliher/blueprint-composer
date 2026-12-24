@@ -10,6 +10,8 @@ import { prepareProcess } from './studio-mcp/process-create.js'
 import { recoverGrouping } from './studio-mcp/process-recovery.js'
 import { linkedAvailability } from './studio-mcp/standalone-references.js'
 import { normalizeProcessReadback, compareSavedProcess, groupRequest, groupingRefused, linkedWorkflows, projectWorkflowGroup, workflowGroupingPlan, visibleGrouping, type AgentReference } from './studio-mcp/grouping.js'
+import { rehearsalGate } from '../src/domain/procedure-approvals.js'
+import { checkApprovalPreview } from './studio-mcp/approval-preview.js'
 import { studioCoverage } from '../src/domain/studio-coverage.js'
 import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
@@ -427,6 +429,39 @@ export function registerStudioConnectionRoutes(
     }
     return undefined
   }
+
+  app.post('/api/studio/mcp/approval-preview', async (request, response) => {
+    response.set('Cache-Control', 'no-store')
+    request.socket.setTimeout(180_000)
+    const parsed = studioDraftRequestSchema.extend({
+      environment: z.guid(), signInKey: z.string().regex(/^[a-f0-9]{32}$/), fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    }).safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const input = parsed.data
+    const process = store.getProcess(input.processId)
+    const blueprint = process && store.getBlueprint(process.blueprintId)
+    if (!process || !blueprint || !rehearsalGate(blueprint)) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const current = () => {
+      return store.getProcess(input.processId)?.version === input.processVersion &&
+        store.getBlueprint(process.blueprintId)?.version === input.blueprintVersion
+    }
+    if (!current()) throw new ApiError('VERSION_CONFLICT')
+    try {
+      const s = await connection.status()
+      if (!s.ready || s.environment?.type?.toLowerCase() !== 'sandbox' ||
+          s.signInKey !== input.signInKey || s.environment.id !== input.environment) throw Error()
+      const environmentModels = await withDisconnectSignal(response, signal => resolveFreshEnvironmentModels(signal))
+      const plan = buildMappedStudioPlan(process, blueprint, { includeDecisions:true, environmentModels })
+      const result = await author.validateDraft(plan)
+      if (!current() || !result.valid || result.environmentId !== input.environment ||
+        result.ownedFieldsHash !== input.fingerprint) throw Error()
+      await checkApprovalPreview(connection, await loadContractBaseline(), result.payload, input)
+    } catch {
+      return response.status(409).json({verified:false})
+    }
+    if (!current()) throw new ApiError('VERSION_CONFLICT')
+    response.json({verified:true})
+  })
 
   app.post('/api/studio/mcp/validate', async (request, response) => {
     request.socket.setTimeout(90_000)

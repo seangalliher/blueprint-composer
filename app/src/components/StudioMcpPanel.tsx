@@ -4,6 +4,7 @@ import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
 import type { StudioDraftJob } from '../domain/studio-draft'
 import { reviewAgentGuidance } from '../domain/review-agents'
+import { rehearsalGate } from '../domain/procedure-approvals'
 import { RetainedReview, WorkflowCoverage } from './WorkflowCoverage'
 import { Badge } from '../ui/Controls'
 import { latestOnly } from '../ui/latest-only'
@@ -115,6 +116,7 @@ function StudioMcpAuthoringSection({
   onBusyChange,
   onProcessUpdated,
 }: StudioMcpAuthoringSectionProps) {
+  const [approvalCheck, setApprovalCheck] = useState<{validation:StudioMcpValidation; identity:string; ok:boolean} | null>(null)
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [validationState, setValidationState] = useState<{ contextKey: string; data: StudioMcpValidation; capacity: StudioCreditCapacity | null; models: StudioEnvironmentModelsResponse | null } | null>(null)
@@ -171,6 +173,7 @@ function StudioMcpAuthoringSection({
   const confirmed = confirmedForKey === contextKey
   const createdDraft = createdState?.contextKey === contextKey ? createdState.data : null
   const matchedValidation = validationMatchesContext(validation, status, process, blueprint) && !capacityBlocked
+  const gate = rehearsalGate(blueprint)
   const canAuthor = Boolean(status.ready && !dirty && canMutate && !busyAction && !connectionBusy)
   const agentGuidance = reviewAgentGuidance(blueprint)
   const verifiableJobs = retainedJobs.filter(job => job.status === 'failed' && Boolean(job.workflowUrl))
@@ -376,6 +379,43 @@ function StudioMcpAuthoringSection({
             Environment: {validation.environmentName} / {validation.plan.agentCount} inline agent(s){validation.plan.decisionCount ? ` / ${validation.plan.decisionCount} decision condition(s)` : ''} / {validation.plan.unconfiguredNodeCount} unconfigured control(s) / Fingerprint <code className="mono">{validation.ownedFieldsHash.slice(0, 12)}</code>
           </p>
           <WorkflowCoverage blueprint={blueprint} plan={validation.plan} />
+          {gate && validation.valid && status.environment?.type?.toLowerCase() === 'sandbox' &&
+            status.signInKey && status.account && !dirty && (
+            <details>
+              <summary>Check Teams approval for {gate.lane}</summary>
+              <p>Test a separate definition with your own Teams connection as the reviewer.
+                Studio checks the routes without sending a card. The review draft below still omits approval.</p>
+              <button type="button" className="button button-secondary" disabled={!canAuthor}
+                onClick={async () => {
+                  const identity = status.signInKey!
+                  setConfirmedForKey(null)
+                  setApprovalCheck(null)
+                  setBusyAction('check-approval')
+                  onBusyChange?.(true)
+                  let ok = false
+                  try {
+                    const response = await fetch('/api/studio/mcp/approval-preview', {
+                      method:'POST', headers:{'Content-Type':'application/json'},
+                      body: JSON.stringify({processId:process.id, processVersion:process.version,
+                        blueprintVersion:blueprint.version, signInKey:identity, environment:status.environment!.id,
+                        fingerprint:validation.ownedFieldsHash}),
+                    })
+                    ok = response.ok && (await response.json()).verified === true
+                  } catch { /* Show the same recovery guidance without exposing connector errors. */ }
+                  finally {
+                    setApprovalCheck({validation,identity,ok})
+                    onBusyChange?.(false)
+                    setBusyAction(current => current === 'check-approval' ? null : current)
+                  }
+                }}>
+                {busyAction === 'check-approval' ? 'Checking Teams…' : 'Check approval routes (read-only)'}
+              </button>
+              {approvalCheck?.validation === validation && approvalCheck.identity === status.signInKey &&
+                <p role="status">{approvalCheck.ok
+                  ? 'Studio accepted the test definition. Your approval leads to owner review. Rejection leads to revision. No card was sent.'
+                  : 'Unable to verify the routes. Check your sandbox and Teams connection, then validate the draft again.'}</p>}
+            </details>
+          )}
           <p className="studio-mcp-meta">
             Copilot Credit capacity:{' '}
             {capacity?.status === 'known'

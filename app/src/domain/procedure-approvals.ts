@@ -32,3 +32,19 @@ export function modelApprovals(draft: Blueprint, routes: ReturnType<typeof appro
   model.assumptions.push('Reviewed SOP approvals continue on approval and stop for revision on rejection or timeout. Approval requests require configuration.')
   return model
 }
+
+// This rehearsal follows a single straight review path up to a terminal approval.
+export function rehearsalGate(b: Blueprint) {
+  const gates = b.nodes.filter(n => n.kind === 'approval' && n.id !== 'document-approval')
+  const gate = gates[0]
+  if (gates.length !== 1 || b.generator !== 'local-parser' ||
+      procedureCategory(gate, new Map(b.sources.map(s => [s.id, s]))) !== 'Approval') return
+  const exits = b.edges.filter(e => e.from === gate.id)
+  if (exits.length !== 2 ||
+      !exits.some(e => e.label === 'Approved' && e.to === 'document-approval') ||
+      !exits.some(e => e.label === 'Rejected or timed out' && e.to === 'document-revise')) return
+  const agents = b.nodes.filter(n => n.kind === 'agent')
+  if (agents.length !== 1 || !b.edges.some(e => e.from === agents[0].id && e.to === gate.id)) return
+  if (b.nodes.some(n => n.kind === 'action' || n.kind === 'decision' || n.kind === 'read')) return
+  return gate
+}

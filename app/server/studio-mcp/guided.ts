@@ -54,7 +54,7 @@ function ensure(value: unknown): asserts value {
 type RunAction = { actionName: string; status: string }
 
 // A partial list cannot establish uniqueness or the absence of earlier activity.
-function requireCompletePage(value: unknown) {
+export function requireCompletePage(value: unknown) {
   if (!value || typeof value !== 'object') return
   const page = value as Record<string, unknown>
   for (const key of ['hasMore', 'truncated', 'isTruncated']) {
