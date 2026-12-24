@@ -83,3 +83,14 @@
     max-height: 26dvh;
   }
 }
+
+.company-duties { margin: 12px 0; }
+.company-duties summary { cursor: pointer; font-weight: 600; padding-block: 8px; }
+.company-duties fieldset {
+  border: 1px solid var(--pbc-border);
+  border-radius: 8px;
+  margin: 10px 0;
+  min-width: 0;
+}
+.company-duties button { margin: 4px 4px 4px 0; white-space: normal; overflow-wrap: anywhere; }
+.company-duties input { box-sizing: border-box; }

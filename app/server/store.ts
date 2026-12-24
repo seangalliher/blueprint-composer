@@ -8,7 +8,7 @@ import {change as stepChange,cadence as planCadence,planRows,type Plan} from '..
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
-import { ownershipProblem, structure } from '../src/domain/ownership.js'
+import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
 import { businessModel } from '../src/domain/business-model.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { companyLabel, companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
@@ -515,7 +515,14 @@ export class BlueprintStore {
       const previous = this.ownership()
       if ((previous?.version ?? 0) !== draft.version || (previous && previous.effective > draft.effective))
         throw new ProcessCatalogError('conflict')
-      if (ownershipProblem(this.directory().companies, draft.edges)) throw new ProcessCatalogError('invalid')
+      const { companies } = this.directory()
+      // An ownership-only update from an earlier client must preserve assignments.
+      if (!draft.responsibilities && previous?.responsibilities) draft.responsibilities = previous.responsibilities
+      const prior = new Map(previous?.responsibilities?.map(r => [r.id, r.company]))
+      if (ownershipProblem(companies, draft.edges) ||
+          responsibilityProblem(companies, draft.responsibilities ?? []) ||
+          draft.responsibilities?.some(r => prior.has(r.id) && prior.get(r.id) !== r.company))
+        throw new ProcessCatalogError('invalid')
       const saved = { ...draft, version: draft.version + 1 }
       this.database.prepare('INSERT INTO ownership_history VALUES (?,?,?)').run(saved.version, saved.effective, JSON.stringify(saved))
       return saved

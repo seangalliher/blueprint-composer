@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BlueprintStore } from './store.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
-import { ownershipRows, ownershipProblem } from '../src/domain/ownership.js'
+import { ownershipRows, ownershipProblem, visibleResponsibilities } from '../src/domain/ownership.js'
 
 it('preserves effective ownership, corrections and independent company data on reopen', () => {
   const path = mkdtempSync(join(tmpdir(), 'ownership-'))
@@ -107,4 +107,43 @@ it('keeps 600 same-named companies distinct in a deep ownership chain', () => {
   }))
   expect(ownershipProblem(companies, edges)).toBe('')
   expect(ownershipRows(companies, edges).at(-1)?.depth).toBe(599)
+})
+
+it('keeps service and decision assignments independent of ownership and access', () => {
+  const path = mkdtempSync(join(tmpdir(), 'operations-'))
+  let db = new BlueprintStore(path, getSeedBlueprints())
+  try {
+    const [parent, partner, venture] = ['Parent', 'Partner', 'Venture'].map(name =>
+      db.saveCompany({ name, entity: '', version: 1 }))
+    const first = db.saveOwnership({ version: 0, effective: '2026-01-01', edges: [
+      {owner: parent.id, child: venture.id, basisPoints: 5000},
+      {owner: partner.id, child: venture.id, basisPoints: 5000},
+    ] })
+    const task = { id: randomUUID(), company: venture.id, responsible: parent.id, kind: 'service', activity: 'Invoice review' }
+    const decision = { ...task, id: randomUUID(), responsible: venture.id, kind: 'decision' }
+    const reciprocal = { ...task, id: randomUUID(), company: parent.id, responsible: venture.id, activity: 'Reporting' }
+    const responsibilities = [task, decision, reciprocal]
+    const second = db.saveOwnership({ ...first, effective: '2026-03-01', responsibilities })
+    expect(second.edges).toEqual(first.edges)
+    for (const bad of [
+      { ...task, activity: '' }, { ...task, responsible: randomUUID() },
+      { ...task, company: partner.id }, { ...task, kind: 'grant' }, { ...task, canPublish: true },
+    ]) expect(() => db.saveOwnership({ ...second, responsibilities: [bad] })).toThrow()
+    expect(() => db.saveOwnership({ ...second, responsibilities: [task, { ...task, id: randomUUID(), activity: ' INVOICE REVIEW ' }] })).toThrow()
+    expect(() => db.saveOwnership({ ...second, responsibilities: [task, { ...decision, id: task.id }] })).toThrow()
+    const third = db.saveOwnership({ version: second.version, effective: '2026-04-01', edges: [] })
+    expect(() => db.saveOwnership({ ...second, responsibilities: [] })).toThrow()
+    db.close()
+    db = new BlueprintStore(path, getSeedBlueprints())
+    expect(db.ownership('2026-02-01')).toEqual(first)
+    expect(db.ownership('2026-03-01')).toEqual(second)
+    expect(db.ownership()?.responsibilities).toEqual(responsibilities)
+    expect(visibleResponsibilities([partner, venture], responsibilities)).toEqual([decision])
+    expect(visibleResponsibilities([parent, partner], responsibilities)).toEqual([])
+    expect(db.directory().adoptions).toEqual([])
+    expect(db.saveOwnership({ ...third, responsibilities: [] }).responsibilities).toEqual([])
+  } finally {
+    db.close()
+    rmSync(path, { recursive: true, force: true })
+  }
 })

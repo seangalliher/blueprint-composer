@@ -5,11 +5,14 @@ import type { Company } from '../domain/companies'
 import {
   ownershipProblem,
   ownershipRows,
+  responsibilityProblem,
+  type Responsibility,
   type Structure,
   type Holding,
 } from '../domain/ownership'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
+import { CompanyResponsibilities } from './CompanyResponsibilities'
 import './CompanyStructure.css'
 
 const api = '/api/company-ownership'
@@ -65,7 +68,8 @@ function StructureEditor({
       initialScroll.current = undefined
     }
   }, [data])
-  const [undo, remember] = useState<Holding[]>()
+  const [undo, remember] = useState<Structure>()
+  const [assignments, assign] = useState<Responsibility[]>()
   const [error, warn] = useState('')
   const [busy, saving] = useState(false)
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
@@ -80,7 +84,7 @@ function StructureEditor({
     requestJson<Structure | null>(api + (asOf ? '?date=' + asOf : ''))
       .then((saved) => {
         if (!live) return
-        if (saved && ownershipProblem(companies, saved.edges)) {
+        if (saved && (ownershipProblem(companies, saved.edges) || responsibilityProblem(companies, saved.responsibilities ?? []))) {
           warn(
             'The company directory changed. Refresh the workspace before editing ownership.',
           )
@@ -97,7 +101,8 @@ function StructureEditor({
     }
   }, [asOf, today, companies])
   const edges = draft ?? data?.edges ?? []
-  const problem = ownershipProblem(companies, edges)
+  const duties = assignments ?? data?.responsibilities ?? []
+  const problem = ownershipProblem(companies, edges) || responsibilityProblem(companies, duties)
   const rows = ownershipRows(companies, problem ? (data?.edges ?? []) : edges)
   const visible = rows.filter(
     (r) =>
@@ -125,7 +130,7 @@ function StructureEditor({
     }
     drag('')
   }
-  async function save(values: Holding[], restoring = false) {
+  async function save(values: Holding[], restoring?: Structure) {
     if (!data || busy || asOf) return
     saving(true)
     warn('')
@@ -136,9 +141,11 @@ function StructureEditor({
           effective,
           version: data.version,
           edges: values,
+          responsibilities: restoring ? restoring.responsibilities ?? [] : duties,
         }),
       })
-      remember(restoring ? undefined : data.edges)
+      remember(restoring ? undefined : data)
+      assign(undefined)
       set(saved)
       change(undefined)
     } catch {
@@ -155,15 +162,14 @@ function StructureEditor({
       titleId="ownership-title"
       className="ownership"
       onClose={() => {
-        if (!busy && (!draft || confirm('Discard ownership changes?'))) {
+        if (!busy && (!draft || confirm('Discard changes to company structure?'))) {
           rememberPlace(undefined)
           close()
         }
       }}
     >
       <p>
-        Ownership only. Access, operating authority and workflow assignments
-        stay separate.
+        Ownership, services and decision authority are independent. Changes stay in this workspace.
       </p>
       <div className="ownership-tools">
         <button aria-pressed={tree} onClick={() => hierarchy(true)}>
@@ -213,7 +219,7 @@ function StructureEditor({
             {companies.length} companies ·{' '}
             {data.version
               ? 'Revision ' + data.version + ' · Effective ' + data.effective
-              : 'No ownership recorded'}
+              : 'No relationships recorded'}
             {draft ? ' · Unsaved changes' : ''}
           </p>
           {tree && !asOf && (
@@ -300,6 +306,15 @@ function StructureEditor({
               >
                 Open company model
               </button>
+              <CompanyResponsibilities companies={companies} selected={selected}
+                records={duties} locked={busy} historical={!!asOf}
+                update={next => {
+                  change(edges)
+                  assign(next)
+                  warn('')
+                }}
+                select={pick}
+              />
               <h4>Direct owners</h4>
               {!edges.some((e) => e.child === selected) && (
                 <p>No owner recorded</p>
@@ -414,6 +429,7 @@ function StructureEditor({
                         disabled={busy}
                         onClick={() => {
                           change(undefined)
+                          assign(undefined)
                           warn('')
                         }}
                       >
@@ -426,7 +442,7 @@ function StructureEditor({
                         disabled={
                           busy || !effective || effective < data.effective
                         }
-                        onClick={() => save(undo, true)}
+                        onClick={() => save(undo.edges, undo)}
                       >
                         <Undo2 />
                         Undo last save

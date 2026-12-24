@@ -6,13 +6,45 @@ const edge = z.strictObject({
   child: z.uuid(),
   basisPoints: z.number().int().min(1).max(10000),
 })
+const responsibility = z.strictObject({
+  id: z.uuid(),
+  company: z.uuid(),
+  responsible: z.uuid(),
+  kind: z.enum(['service', 'decision']),
+  activity: z.string().trim().min(1).max(160),
+})
+export type Responsibility = z.infer<typeof responsibility>
+
 export const structure = z.strictObject({
   version: z.number().int().nonnegative(),
   effective: z.iso.date(),
   edges: z.array(edge).max(4000),
+  responsibilities: z.array(responsibility).max(4000).optional(),
 })
 export type Structure = z.infer<typeof structure>
 export type Holding = z.infer<typeof edge>
+
+export function responsibilityProblem(companies: Company[], records: Responsibility[]) {
+  const ids = new Set(companies.map(c => c.id))
+  const seen = new Set<string>()
+  const links = new Set<string>()
+  if (records.length > 4000) return 'The directory supports up to 4,000 responsibilities.'
+  for (const r of records) {
+    if (!ids.has(r.company) || !ids.has(r.responsible)) return 'Refresh the company list before editing responsibilities.'
+    if (seen.has(r.id)) return 'Duplicate responsibility identifier.'
+    seen.add(r.id)
+    if (!r.activity.trim()) return 'Describe the activity before saving.'
+    const key = JSON.stringify([r.company, r.kind, r.responsible, r.activity.trim().toLowerCase()])
+    if (links.has(key)) return 'This responsibility is already recorded.'
+    links.add(key)
+  }
+  return ''
+}
+
+export function visibleResponsibilities(allowed: Company[], records: Responsibility[]) {
+  const ids = new Set(allowed.map(c => c.id))
+  return records.filter(r => ids.has(r.company) && ids.has(r.responsible))
+}
 
 export function ownershipProblem(companies: Company[], edges: Holding[]) {
   const children = new Map(companies.map((c) => [c.id, new Set<string>()]))

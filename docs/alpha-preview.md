@@ -396,7 +396,7 @@ step on the map. A linked workflow opens the process workflow list. Use
 **Processes** to return to objectives. Links describe the design and do
 not establish that an asset has been deployed or run.
 
-### Review company ownership
+### Review company ownership and responsibilities
 
 In **Company model**, choose **Company structure**. Search or select a
 company in either Hierarchy or List. Drag a company onto its owner in
@@ -405,12 +405,19 @@ single owner starts at 100%. Review the stake before saving. To model a
 50/50 venture, set the first stake to 50% and add the other owner. A partner
 reference points to the same venture. The directory counts each company once.
 
+To separate work from ownership, select the venture and open **Work and
+decisions**. Choose **Add service**, enter *Review supplier invoices* and
+choose the parent as the responsible company. Choose **Add decision**, enter
+*Approve exceptions* and keep the venture responsible. Save the structure.
+Select the parent and open **Work and decisions** to see its work for other
+companies. Follow the service link back to the venture to edit the assignment.
+
 The default view includes the latest planned revision. **As of** shows the
-ownership links effective on the chosen day using today's company directory.
+relationships effective on the chosen day using today's company directory.
 It does not reconstruct historical names or company existence. Save an
 effective date at or after the latest revision. **Undo last save** is available
-during this editing session and appends a correction. Only local ownership
-changes. No access rights, approvals, deployments or ERP records change.
+during this editing session and appends a correction. These records document the local design.
+They grant no access and change no approvals, deployments or ERP records.
 
 If two companies share a name, give each a distinct **Location or business
 unit** in Manage companies. The directory uses the combined label and keeps

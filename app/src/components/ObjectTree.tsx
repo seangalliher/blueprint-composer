@@ -160,7 +160,7 @@ export function ObjectTree({
             <ArrowLeft />
             Back to model
           </button>
-          <h3>{active.title}</h3>
+          <h2 className="object-title">{active.title}</h2>
           <small>
             {active.kind} · Used by {active.uses.length}{' '}
             {active.uses.length === 1 ? 'process' : 'processes'}

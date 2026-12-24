@@ -6,7 +6,7 @@ status: Proposed
 # AD-0040 · Navigate one Business Information Model
 
 - Human decision owner: Project maintainer
-- Delivery status: Initial process navigation only. Group relationships remain proposed.
+- Delivery status: Local company goals, ownership and operating relationships. Shared access control remains proposed.
 - Dependencies: Existing company variants, process strategies and blueprint revisions.
 
 ## First Implementation Slice
@@ -18,7 +18,13 @@ company and process when following an agent into its swimlane.
 
 A fictional interaction
 study exists under app/design on the design branch. The Windows Alpha stores
-process strategies and company variants. It does not implement this group model.
+process strategies and company variants. Ownership snapshots also record
+service and decision responsibilities by company ID and activity. Local
+responsibility assignments may point back to the company itself. Unlike
+ownership, services can run in both directions. An earlier client omitting
+responsibilities during a save retains the previous assignments. An explicit
+empty list clears them. Views filter both participants before displaying a
+link. The desktop workspace remains single-user and has no tenant ACL.
 
 Build on [company portfolios](AD-0028-company-portfolio.md),
 [portable collections](AD-0029-blueprint-collections.md) and
