@@ -1480,6 +1480,7 @@ export class BlueprintStore {
     return this.transaction(()=>{
       const state=this.companyDesign(input.company)
       if((state.history[0]?.version??0)!==input.previous||state.fingerprint!==input.fingerprint)throw new ApiError('VERSION_CONFLICT')
+      if(input.draft.core && (input.draft.environment!=='Dynamics 365' || input.draft.core.entity!==state.current.company.entity))throw new ApiError('VERSION_CONFLICT')
       const assessment=assess(input.company,input.draft,this.directory(),this.listProcesses(),this.listBlueprints())
       if(input.reviewed&&assessment.gaps.length)throw new ApiError('VERSION_CONFLICT')
       const record:Proposal={...input,version:input.previous+1,date:new Date().toISOString()}

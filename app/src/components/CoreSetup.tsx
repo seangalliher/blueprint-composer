@@ -1,0 +1,269 @@
+import { useState } from 'react'
+import {
+  validId,
+  compareSetup,
+  emptyFoundation,
+  type CoreFoundation,
+} from '../domain/core-foundation'
+import type { Design } from '../domain/company-design'
+import {
+  fetchStudioConnectionStatus,
+  type StudioEnvironment,
+} from '../ui/studio-mcp-client'
+import './CoreSetup.css'
+
+export function CoreSetup({
+  draft,
+  entity,
+  change,
+}: {
+  draft: Design
+  entity: string
+  change: (c: CoreFoundation) => void
+}) {
+  const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  const [looking, look] = useState(false)
+  const [candidate, offer] = useState<StudioEnvironment | null>()
+  async function preview() {
+    look(true)
+    try {
+      const s = await fetchStudioConnectionStatus()
+      const e = s.environment
+      offer(
+        s.signedIn &&
+          !s.signingIn &&
+          s.environmentAllowed !== false &&
+          e &&
+          validId(e.id)
+          ? e
+          : null,
+      )
+    } catch {
+      offer(null)
+    } finally {
+      look(false)
+    }
+  }
+  const c = draft.core ?? emptyFoundation(entity)
+  const recorded = c.observation
+  const rows = compareSetup(entity, draft, c)
+  function reset(patch: Partial<CoreFoundation>) {
+    if (
+      recorded &&
+      !confirm(
+        'Remove recorded values from this draft before changing the target?',
+      )
+    )
+      return
+    change({ ...c, ...patch, observation: undefined })
+  }
+  if (!entity)
+    return (
+      <p>Add a legal entity code in Manage companies before comparing setup.</p>
+    )
+  if (c.entity !== entity)
+    return (
+      <>
+        <p>
+          The design refers to a different legal entity. Previously recorded
+          values are hidden.
+        </p>
+        <button
+          type="button"
+          onClick={() => reset({ entity, environmentId: '' })}
+        >
+          Use {entity} and reset target
+        </button>
+      </>
+    )
+  return (
+    <div className="core-setup" data-recorded={!!recorded}>
+      <h3>Dynamics 365 · {entity}</h3>
+      <p>
+        Plan the company foundation first. Recorded values are manual
+        observations. Composer has not checked the environment.
+      </p>
+      <label>
+        Implementation path
+        <select
+          value={c.mode}
+          onChange={(e) =>
+            reset({ mode: e.target.value as CoreFoundation['mode'] })
+          }
+        >
+          <option>New company</option>
+          <option>Existing company</option>
+        </select>
+      </label>
+      <label>
+        Power Platform environment ID
+        <input
+          value={c.environmentId}
+          placeholder="Environment GUID"
+          maxLength={36}
+          onChange={(e) =>
+            reset({ environmentId: e.target.value.trim().toLowerCase() })
+          }
+        />
+      </label>
+      <div>
+        <button type="button" disabled={looking} onClick={preview}>
+          {looking ? 'Checking…' : 'Check Studio selection'}
+        </button>
+        {candidate === null && (
+          <p role="status">
+            No eligible selection found. Choose a target in Connections or enter
+            its ID here.
+          </p>
+        )}
+        {candidate && !looking && (
+          <div role="status">
+            <p>
+              {candidate.name} · {candidate.type ?? 'Type unknown'} ·{' '}
+              {candidate.id}
+            </p>
+            {candidate.id.toLowerCase() === c.environmentId ? (
+              <small>
+                Same environment ID. Check the legal entity in Dynamics
+                separately.
+              </small>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  reset({ environmentId: candidate.id.toLowerCase() })
+                }
+              >
+                Use this ID in the draft
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {c.environmentId && !validId(c.environmentId) && (
+        <small role="alert">Enter a valid environment GUID.</small>
+      )}
+      {c.mode === 'Existing company' && !recorded && (
+        <button
+          type="button"
+          disabled={!validId(c.environmentId)}
+          onClick={() =>
+            change({
+              ...c,
+              observation: {
+                environmentId: c.environmentId,
+                entity,
+                date: '',
+                source: '',
+                values: {},
+              },
+            })
+          }
+        >
+          Compare recorded settings
+        </button>
+      )}
+      {recorded && (
+        <>
+          <label>
+            Source of settings
+            <input
+              value={recorded.source}
+              placeholder="For example, controller review"
+              maxLength={160}
+              onChange={(e) =>
+                change({
+                  ...c,
+                  observation: { ...recorded, source: e.target.value },
+                })
+              }
+            />
+          </label>
+          <label>
+            Checked on
+            <input
+              type="date"
+              max={today}
+              value={recorded.date}
+              onChange={(e) =>
+                change({
+                  ...c,
+                  observation: { ...recorded, date: e.target.value },
+                })
+              }
+            />
+          </label>
+          {(!recorded.source.trim() || !recorded.date) && (
+            <small>Enter a source and date to save this comparison.</small>
+          )}
+          <button type="button" onClick={() => reset({})}>
+            Remove comparison
+          </button>
+        </>
+      )}
+      {(['Legal entity', 'Ledger', 'Accounts payable'] as const).map(
+        (group, i) => (
+          <section key={group}>
+            <h3>
+              {i + 1}. {group}
+            </h3>
+            {rows
+              .filter((row) => row.group === group)
+              .map(({ key, label, target, status }) => (
+                <div className="core-setting" key={key}>
+                  {key === 'structures' ||
+                  key === 'dimensions' ||
+                  key === 'matching' ||
+                  key === 'tolerance' ? (
+                    <label>
+                      {label}
+                      <input
+                        maxLength={160}
+                        value={c[key]}
+                        onChange={(e) =>
+                          change({ ...c, [key]: e.target.value })
+                        }
+                      />
+                    </label>
+                  ) : (
+                    <div>
+                      <small>{label}</small>
+                      <strong>{target || 'Set in Configuration'}</strong>
+                    </div>
+                  )}
+                  {recorded && (
+                    <label>
+                      Recorded {label.toLowerCase()}
+                      <input
+                        maxLength={160}
+                        value={recorded.values[key] ?? ''}
+                        onChange={(e) =>
+                          change({
+                            ...c,
+                            observation: {
+                              ...recorded,
+                              values: {
+                                ...recorded.values,
+                                [key]: e.target.value,
+                              },
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                  )}
+                  <small data-difference={status === 'Different'}>
+                    {status}
+                  </small>
+                </div>
+              ))}
+          </section>
+        ),
+      )}
+      <p>
+        Review these settings before enabling dependent workflows. Saving a
+        draft makes no changes in Dynamics 365.
+      </p>
+    </div>
+  )
+}

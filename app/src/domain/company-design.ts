@@ -1,3 +1,4 @@
+import { coreFoundation, compareSetup } from './core-foundation.js'
 import { z } from 'zod'
 import type { Directory } from './companies'
 import type { ManagedProcess } from './process-catalog'
@@ -6,28 +7,38 @@ import type { Blueprint } from './contracts'
 export const packs = {
   Acquisition: {
     capability: 'Integrate a purchased business',
-    policy: 'Confirm the cutover date and separate invoice entry from approval.',
-    foundation: 'Map supplier IDs, open invoices and opening balances before cutover.',
-    application: 'Retain legacy inquiry access while moving payables into the target system.',
-    technology: 'Test identity mapping and duplicate controls on a copy of the data.',
+    policy:
+      'Confirm the cutover date and separate invoice entry from approval.',
+    foundation:
+      'Map supplier IDs, open invoices and opening balances before cutover.',
+    application:
+      'Retain legacy inquiry access while moving payables into the target system.',
+    technology:
+      'Test identity mapping and duplicate controls on a copy of the data.',
     dependencies: ['Source to pay', 'Record to report'],
     rollback:
       'Reconcile the final legacy export before switching. New postings require reconciliation and compensating entries.',
   },
   'Joint venture': {
     capability: 'Operate a company with two partners',
-    policy: 'Agree partner review limits and a process for resolving deadlocks.',
-    foundation: 'Agree ownership percentages, dimensions and intercompany accounts.',
-    application: 'Isolate partner ledgers and route joint commitments for independent review.',
-    technology: 'Test partner isolation and restrict cross-company data access.',
+    policy:
+      'Agree partner review limits and a process for resolving deadlocks.',
+    foundation:
+      'Agree ownership percentages, dimensions and intercompany accounts.',
+    application:
+      'Isolate partner ledgers and route joint commitments for independent review.',
+    technology:
+      'Test partner isolation and restrict cross-company data access.',
     dependencies: ['Record to report', 'Source to pay'],
     rollback:
       'Removing a connection does not reverse a partner commitment. Obtain both partners’ agreement on the unwind plan.',
   },
   'Professional services': {
     capability: 'Deliver and bill client work',
-    policy: 'Require independent acceptance of time, rates and reimbursable expenses.',
-    foundation: 'Agree client contracts, rate cards, project categories and tax groups.',
+    policy:
+      'Require independent acceptance of time, rates and reimbursable expenses.',
+    foundation:
+      'Agree client contracts, rate cards, project categories and tax groups.',
     application: 'Connect project accounting to invoicing and receivables.',
     technology: 'Test project security and prevent duplicate time imports.',
     dependencies: ['Project to profit', 'Order to cash'],
@@ -37,6 +48,7 @@ export const packs = {
 } as const
 const text = z.string().trim().min(1).max(600)
 export const design = z.strictObject({
+  core: coreFoundation.optional(),
   pack: z.enum(['Acquisition', 'Joint venture', 'Professional services']),
   owner: text,
   policy: text,
@@ -52,7 +64,7 @@ export const design = z.strictObject({
 export type Design = z.infer<typeof design>
 export function assess(
   companyId: string,
-  d: Pick<Design, 'pack' | 'environment'>,
+  d: Pick<Design, 'pack' | 'environment'> & Partial<Design>,
   directory: Directory,
   records: ManagedProcess[],
   blueprints: Blueprint[],
@@ -70,9 +82,15 @@ export function assess(
       const source = records.find((x) => x.id === a.sourceId)
       const base = blueprints.find((x) => x.id === source?.blueprintId)
       const drift =
-        source?.version !== a.sourceVersion || base?.id !== a.baseId || base?.version !== a.baseVersion
-      if (drift) gaps.push(p.name + ' · Compare with the updated shared design.')
-      if (!a.reviewer.trim() || a.reviewer.trim().toLowerCase() === p.ownerRole.trim().toLowerCase())
+        source?.version !== a.sourceVersion ||
+        base?.id !== a.baseId ||
+        base?.version !== a.baseVersion
+      if (drift)
+        gaps.push(p.name + ' · Compare with the updated shared design.')
+      if (
+        !a.reviewer.trim() ||
+        a.reviewer.trim().toLowerCase() === p.ownerRole.trim().toLowerCase()
+      )
         gaps.push(p.name + ' · Confirm an independent reviewer.')
       return {
         id: p.id,
@@ -97,7 +115,9 @@ export function assess(
     })
   const current = { company, processes, issues: gaps }
   const duplicate = directory.companies.some(
-    (c) => c.id !== companyId && c.entity.toLowerCase() === company.entity.toLowerCase(),
+    (c) =>
+      c.id !== companyId &&
+      c.entity.toLowerCase() === company.entity.toLowerCase(),
   )
   return { ...current, gaps: issues(current, d, duplicate), pack }
 }
@@ -106,8 +126,12 @@ export function issues(
     company,
     processes,
     issues: base,
-  }: { company: Directory['companies'][number]; processes: { area: string }[]; issues: string[] },
-  d: Pick<Design, 'pack' | 'environment'>,
+  }: {
+    company: Directory['companies'][number]
+    processes: { area: string }[]
+    issues: string[]
+  },
+  d: Pick<Design, 'pack' | 'environment'> & Partial<Design>,
   duplicate: boolean,
 ): string[] {
   const gaps = [...base],
@@ -115,7 +139,31 @@ export function issues(
   if (d.environment === 'Dynamics 365' && !company.entity)
     gaps.push('Add the intended legal entity code before ERP setup.')
   if (d.environment === 'Dynamics 365' && company.entity && duplicate)
-    gaps.push('This legal entity code is also used elsewhere. Check environment boundaries.')
+    gaps.push(
+      'This legal entity code is also used elsewhere. Check environment boundaries.',
+    )
+  if (d.environment === 'Dynamics 365' && d.core) {
+    if (d.core.entity !== company.entity)
+      gaps.push('Recheck the legal entity in Core setup.')
+    if (!d.core.environmentId)
+      gaps.push('Choose the intended Dynamics environment in Core setup.')
+    const rows = compareSetup(
+      company.entity,
+      {
+        country: d.country ?? '',
+        calendar: d.calendar ?? '',
+        currency: d.currency ?? '',
+        ledger: d.ledger ?? '',
+      },
+      d.core,
+    )
+    for (const row of rows) {
+      if (row.status === 'Different')
+        gaps.push(
+          row.label + ' differs from the recorded value. Review Core setup.',
+        )
+    }
+  }
   for (const area of pack.dependencies)
     if (!processes.some((p) => p.area.toLowerCase() === area.toLowerCase()))
       gaps.push('Adopt a process in ' + area + '.')
@@ -128,7 +176,10 @@ export const proposal = z.strictObject({
   draft: design,
   reviewed: z.boolean(),
 })
-export type Proposal = z.infer<typeof proposal> & { version: number; date: string }
+export type Proposal = z.infer<typeof proposal> & {
+  version: number
+  date: string
+}
 export type CompanyView = {
   current: ReturnType<typeof assess>
   duplicate: boolean

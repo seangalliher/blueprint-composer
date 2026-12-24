@@ -1,6 +1,13 @@
 import { useState, useEffect } from 'react'
-import { design, issues, packs, type Design, type CompanyView } from '../domain/company-design'
+import {
+  design,
+  issues,
+  packs,
+  type Design,
+  type CompanyView,
+} from '../domain/company-design'
 import { requestJson } from '../ui/workbench'
+import { CoreSetup } from './CoreSetup'
 import { Modal } from '../ui/Controls'
 function start(pack: Design['pack']): Design {
   const { policy, application, technology, foundation } = packs[pack]
@@ -64,9 +71,11 @@ export function CompanyDesign({
     say('')
   }
   function leave() {
-    return !busy && (!dirty || confirm('Discard unsaved company design changes?'))
+    return (
+      !busy && (!dirty || confirm('Discard unsaved company design changes?'))
+    )
   }
-  function field(k: keyof Design, label: string, max = 600) {
+  function field(k: Exclude<keyof Design, 'core'>, label: string, max = 600) {
     return (
       <label>
         {label}
@@ -81,7 +90,11 @@ export function CompanyDesign({
           <input
             value={draft[k]}
             maxLength={max}
-            onChange={(e) => update({ [k]: max <= 3 ? e.target.value.toUpperCase() : e.target.value })}
+            onChange={(e) =>
+              update({
+                [k]: max <= 3 ? e.target.value.toUpperCase() : e.target.value,
+              })
+            }
           />
         )}
       </label>
@@ -115,6 +128,7 @@ export function CompanyDesign({
   return (
     <Modal
       title={'Company design' + (view ? ' · ' + view.current.company.name : '')}
+      className="company-design"
       titleId="company-plan"
       onClose={() => {
         if (leave()) close()
@@ -139,8 +153,18 @@ export function CompanyDesign({
             <small>{gaps.length} open checks</small>
           </div>
           <div className="pf-tools">
-            {['Capabilities', 'Configuration', 'Review'].map((t) => (
-              <button type="button" key={t} aria-pressed={tab === t} onClick={() => show(t)}>
+            {[
+              'Capabilities',
+              'Configuration',
+              ...(draft.environment === 'Dynamics 365' ? ['Core setup'] : []),
+              'Review',
+            ].map((t) => (
+              <button
+                type="button"
+                key={t}
+                aria-pressed={tab === t}
+                onClick={() => show(t)}
+              >
                 {t}
               </button>
             ))}
@@ -154,7 +178,9 @@ export function CompanyDesign({
                   onChange={(e) => {
                     if (
                       !dirty ||
-                      confirm('Replace the proposed policy, data, app and technology with pack defaults?')
+                      confirm(
+                        'Replace the proposed policy, data, app and technology with pack defaults?',
+                      )
                     ) {
                       const next = start(e.target.value as Design['pack'])
                       update({
@@ -176,7 +202,10 @@ export function CompanyDesign({
               <p>Target capabilities · {pack.dependencies.join(' + ')}</p>
               <b>Current operating model</b>
               {!view.current.processes.length && (
-                <p>Use a shared process in this company to map your first capability.</p>
+                <p>
+                  Use a shared process in this company to map your first
+                  capability.
+                </p>
               )}
               {view.current.processes.map((p) => (
                 <details key={p.id} className="pf-step">
@@ -187,7 +216,8 @@ export function CompanyDesign({
                     {p.goal} · {p.metric}
                   </p>
                   <small>
-                    {p.owner} · Reviewer {p.reviewer || 'missing'} · Design v{p.revision}
+                    {p.owner} · Reviewer {p.reviewer || 'missing'} · Design v
+                    {p.revision}
                   </small>
                   {p.workflows.map((w, i) => (
                     <p key={i}>
@@ -197,8 +227,8 @@ export function CompanyDesign({
                   ))}
                   {!p.workflows.length && <p>No workflow linked</p>}
                   <p>
-                    {view.observations[p.id] ?? 0} follow-up comparisons for this version. A link alone does
-                    not establish performance.
+                    {view.observations[p.id] ?? 0} follow-up comparisons for
+                    this version. A link alone does not establish performance.
                   </p>
                   <button
                     type="button"
@@ -210,7 +240,11 @@ export function CompanyDesign({
                   </button>
                 </details>
               ))}
-              <button type="button" className="pf-primary" onClick={() => show('Configuration')}>
+              <button
+                type="button"
+                className="pf-primary"
+                onClick={() => show('Configuration')}
+              >
                 Design target company
               </button>
             </>
@@ -221,7 +255,19 @@ export function CompanyDesign({
                 Target system
                 <select
                   value={draft.environment}
-                  onChange={(e) => update({ environment: e.target.value as Design['environment'] })}
+                  onChange={(e) => {
+                    if (
+                      draft.core &&
+                      !confirm(
+                        'Remove Dynamics setup from this draft when switching systems?',
+                      )
+                    )
+                      return
+                    update({
+                      environment: e.target.value as Design['environment'],
+                      core: undefined,
+                    })
+                  }}
                 >
                   <option>Independent</option>
                   <option>Dynamics 365</option>
@@ -229,8 +275,8 @@ export function CompanyDesign({
               </label>
               {draft.environment === 'Dynamics 365' && (
                 <small>
-                  Legal entity · {view.current.company.entity || 'Not linked'} · verify the target environment
-                  separately
+                  Legal entity · {view.current.company.entity || 'Not linked'} ·
+                  verify the target environment separately
                 </small>
               )}
               {field('owner', 'Design owner', 160)}
@@ -242,24 +288,45 @@ export function CompanyDesign({
               {field('foundation', 'Data prerequisites')}
               {field('application', 'Application design')}
               {field('technology', 'Technology controls')}
-              <button type="button" className="pf-primary" onClick={() => show('Review')}>
+              <button
+                type="button"
+                className="pf-primary"
+                onClick={() => show('Review')}
+              >
                 Check dependencies
               </button>
             </>
+          )}
+          {tab === 'Core setup' && draft.environment === 'Dynamics 365' && (
+            <CoreSetup
+              draft={draft}
+              entity={view.current.company.entity}
+              change={(core) => update({ core })}
+            />
           )}
           {tab === 'Review' && (
             <>
               <h3>
                 {draft.pack} · {draft.environment}
               </h3>
+              {draft.environment === 'Dynamics 365' && (
+                <p>
+                  ERP setup unverified ·{' '}
+                  {draft.core?.mode ?? 'No implementation path chosen'} ·{' '}
+                  {draft.core?.environmentId || 'No environment specified'}
+                </p>
+              )}
               {!valid && (
                 <p>
-                  Complete configuration first. Check the owner, two-letter country, three-letter currency,
-                  calendar, accounts and design fields.
+                  Complete configuration first. Check the owner, two-letter
+                  country, three-letter currency, calendar, accounts and design
+                  fields.
                 </p>
               )}
               <p>
-                {[draft.country, draft.currency, draft.calendar, draft.ledger].filter(Boolean).join(' · ')}
+                {[draft.country, draft.currency, draft.calendar, draft.ledger]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
               {gaps.map((gap, i) => (
                 <p key={i}>{gap}</p>
@@ -267,8 +334,9 @@ export function CompanyDesign({
               <b>Rollback considerations</b>
               <p>{pack.rollback}</p>
               <p>
-                Local design only. Codes and settings need validation in the target system. This does not
-                provision an environment or configure a legal entity.
+                Local design only. Codes and settings need validation in the
+                target system. This does not provision an environment or
+                configure a legal entity.
               </p>
               <label>
                 <input
@@ -277,9 +345,15 @@ export function CompanyDesign({
                   disabled={!!gaps.length || !valid}
                   onChange={(e) => check(e.target.checked)}
                 />{' '}
-                I reviewed the design and dependencies as {draft.owner || 'the owner'}.
+                I reviewed the design and dependencies as{' '}
+                {draft.owner || 'the owner'}.
               </label>
-              <button type="button" className="pf-primary" disabled={!valid} onClick={save}>
+              <button
+                type="button"
+                className="pf-primary"
+                disabled={!valid}
+                onClick={save}
+              >
                 {agree ? 'Record owner review' : 'Save local draft'}
               </button>
               {view.history.length > 1 && (
@@ -292,7 +366,12 @@ export function CompanyDesign({
                         type="button"
                         onClick={() => {
                           if (leave()) {
-                            update(r.draft)
+                            update({
+                              ...r.draft,
+                              core: r.draft.core
+                                ? { ...r.draft.core, observation: undefined }
+                                : undefined,
+                            })
                             show('Configuration')
                           }
                         }}

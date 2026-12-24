@@ -60,6 +60,30 @@ version without changing them.
 A target represents an intention. Use operational evidence to assess results.
 Earlier revisions require review before their assignments appear as current.
 
+## Compare a proposed Dynamics 365 foundation
+
+From **Manage companies**, assign the intended legal entity code. In **Company
+design → Configuration**, choose Dynamics 365. Fill in the country, currency,
+calendar and chart of accounts. Open **Core setup** to describe account
+structures, financial dimensions, invoice matching and tolerances.
+
+Select **New company** to plan setup or **Existing company** to compare
+settings. Enter the Power Platform environment ID or use **Check Studio
+selection** to preview the current Studio target. Check its name, type and
+ID before copying it into the draft. This lookup cannot establish that the
+legal entity exists or that you have ERP permissions.
+
+For an existing company, choose **Compare recorded settings**. Enter a dated
+source and the settings you observed. Keep confidential data out of free text.
+A difference blocks owner sign-off but you can save a draft. Missing values
+stay unknown. A match means only that the two entries agree. Review records
+are local and can become stale. Changing the target or copying an earlier
+design into a draft clears its recorded settings.
+
+This preview cannot discover, create or configure a Dynamics company. It
+does not establish deployment readiness. Choose **Independent** for designs
+without a Dynamics 365 mapping.
+
 ## What travels with a design
 
 | Area | Available in this preview | Boundary |

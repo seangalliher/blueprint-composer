@@ -1,0 +1,64 @@
+.core-setup {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.core-setting {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--pbc-border);
+  padding: 10px 0;
+}
+.core-setting strong {
+  display: block;
+}
+.core-setting [data-difference='true'] {
+  font-weight: 700;
+  color: var(--pbc-link);
+}
+.core-setting label,
+.core-setting input {
+  min-width: 0;
+}
+.pf .modal.company-design {
+  width: min(820px, 96vw);
+  overflow: auto;
+}
+.pf .company-design .pf-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pf .company-design .core-setup,
+.pf .company-design .core-setup section,
+.pf .company-design .core-setup .core-setting,
+.pf .company-design .core-setting > div {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pf .company-design .core-setup input,
+.pf .company-design .core-setup select {
+  min-width: 0;
+  width: 100%;
+}
+.pf .company-design .core-setup button {
+  justify-self: start;
+}
+.pf .company-design .core-setup h3 {
+  margin: 6px 0;
+}
+.pf .company-design .core-setup .core-setting {
+  grid-template-columns: minmax(0, 1fr) 110px;
+  gap: 12px;
+}
+.pf .company-design .core-setup[data-recorded='true'] .core-setting {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 110px;
+}
+@media (max-width: 640px) {
+  .pf .company-design .core-setup[data-recorded='true'] .core-setting {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}

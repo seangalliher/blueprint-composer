@@ -1,0 +1,95 @@
+import { z } from 'zod'
+
+export const setup = [
+  ['country', 'Country', 'Legal entity'],
+  ['currency', 'Accounting currency', 'Ledger'],
+  ['calendar', 'Fiscal calendar', 'Ledger'],
+  ['ledger', 'Chart of accounts', 'Ledger'],
+  ['structures', 'Account structures', 'Ledger'],
+  ['dimensions', 'Financial dimensions', 'Ledger'],
+  ['matching', 'Invoice matching policy', 'Accounts payable'],
+  ['tolerance', 'Invoice tolerance policy', 'Accounts payable'],
+] as const
+export type Setting = (typeof setup)[number][0]
+export const validId = (id: string) => z.uuid().safeParse(id).success
+const short = z.string().trim().max(160)
+const optionalValues = z.partialRecord(
+  z.enum([
+    'country',
+    'currency',
+    'calendar',
+    'ledger',
+    'structures',
+    'dimensions',
+    'matching',
+    'tolerance',
+  ]),
+  short,
+)
+export const coreFoundation = z
+  .strictObject({
+    environmentId: z.union([z.uuid(), z.literal('')]),
+    entity: z.string().trim().max(24),
+    mode: z.enum(['New company', 'Existing company']),
+    structures: short,
+    dimensions: short,
+    matching: short,
+    tolerance: short,
+    observation: z
+      .strictObject({
+        environmentId: z.uuid(),
+        entity: z.string().trim().min(1).max(24),
+        date: z.iso
+          .date()
+          .refine((date) => date <= new Date().toISOString().slice(0, 10)),
+        source: short.min(1),
+        values: optionalValues,
+      })
+      .optional(),
+  })
+  .refine(
+    (c) =>
+      !c.observation ||
+      (c.observation.environmentId === c.environmentId &&
+        c.observation.entity === c.entity &&
+        c.mode === 'Existing company'),
+  )
+export type CoreFoundation = z.infer<typeof coreFoundation>
+export function emptyFoundation(entity: string): CoreFoundation {
+  return {
+    entity,
+    environmentId: '',
+    mode: 'New company',
+    structures: '',
+    dimensions: '',
+    matching: '',
+    tolerance: '',
+  }
+}
+export function compareSetup(
+  companyEntity: string,
+  design: Record<'country' | 'currency' | 'calendar' | 'ledger', string>,
+  core: CoreFoundation,
+) {
+  const recorded =
+    core.entity === companyEntity &&
+    core.mode === 'Existing company' &&
+    core.environmentId &&
+    core.observation?.environmentId === core.environmentId &&
+    core.observation.entity === companyEntity
+      ? core.observation
+      : undefined
+  const intended = { ...design, ...core }
+  return setup.map(([key, label, group]) => {
+    const target = intended[key].trim()
+    const actual = recorded?.values[key]?.trim()
+    const status = !target
+      ? 'No target'
+      : !actual
+        ? 'Unknown'
+        : target === actual
+          ? 'Matches entry'
+          : 'Different'
+    return { key, label, group, target, actual, status }
+  })
+}

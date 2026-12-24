@@ -1,4 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -7,7 +8,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'company-browser-'))
 const installed = process.argv.includes('--installed')
-const root = join(process.env.LOCALAPPDATA, 'ProcessBlueprintComposer', 'current')
+const root = join(
+  process.env.LOCALAPPDATA,
+  'ProcessBlueprintComposer',
+  'current',
+)
 const app = spawn(
   installed ? join(root, 'runtime', 'node.exe') : process.execPath,
   ['dist-server/index.js'],
@@ -51,11 +56,15 @@ try {
   }
   await page.goto('http://127.0.0.1:48966/?view=portfolio')
   await button('New process').click()
-  await page.locator('select[name=blueprint]').selectOption('invoice-exception-triage')
+  await page
+    .locator('select[name=blueprint]')
+    .selectOption('invoice-exception-triage')
   await field('Business area').fill('Source to pay')
   await field('Owner role').fill('Group finance')
   await button('Save process').click()
-  await expect(button('Edit process details').or(page.getByText('Edit process details'))).toBeVisible()
+  await expect(
+    button('Edit process details').or(page.getByText('Edit process details')),
+  ).toBeVisible()
   for (const name of ['Parent', 'Joint venture']) {
     await add(name)
     await button('Use shared process').click()
@@ -63,14 +72,17 @@ try {
     await field('Reviewer role').fill(name + ' lead')
     await field('What changes').fill(name + ' policy')
     await button('Create company draft').click()
-    await expect(page.locator('.company-context').getByText(name + ' policy')).toBeVisible()
+    await expect(
+      page.locator('.company-context').getByText(name + ' policy'),
+    ).toBeVisible()
     await expect(field('Company').locator('option:checked')).toHaveText(name)
   }
   await page.goto('http://127.0.0.1:48966/?view=portfolio')
   await expect(button('Open blueprint')).toBeVisible()
 
   const dialog = page.getByRole('dialog')
-  const select = (name, value) => dialog.getByRole('combobox', { name }).selectOption(value)
+  const select = (name, value) =>
+    dialog.getByRole('combobox', { name }).selectOption(value)
   for (const [company, pack] of [
     ['Parent', 'Acquisition'],
     ['Joint venture', 'Joint venture'],
@@ -101,18 +113,92 @@ try {
     await expect(button('Open blueprint')).toBeVisible()
     await field('Company').selectOption({ label: company })
     await button('Company design').click()
-    await expect(dialog.getByRole('combobox', { name: 'Starting point' })).toHaveValue(pack)
+    await expect(
+      dialog.getByRole('combobox', { name: 'Starting point' }),
+    ).toHaveValue(pack)
     if (pack === 'Professional services') {
       await button('Review').click()
       await dialog.getByText('Previous versions').click()
       await button('Copy to draft').click()
       await button('Capabilities').click()
-      await expect(dialog.getByRole('combobox', { name: 'Starting point' })).toHaveValue('Acquisition')
+      await expect(
+        dialog.getByRole('combobox', { name: 'Starting point' }),
+      ).toHaveValue('Acquisition')
       page.once('dialog', (d) => d.accept())
     }
     await button('Close dialog').click()
   }
-  console.log('Three company designs, isolated drafts, ERP gaps and local recovery passed')
+  await button('Manage companies').click()
+  await page.getByRole('dialog').getByText('Add company').click()
+  await field('Company name').fill('Northwind')
+  await field('Legal entity code (optional)').fill('NW01')
+  await button('Save company').click()
+  await button('Company design').click()
+  await button('Configuration').click()
+  await select('Target system', 'Dynamics 365')
+  await field('Design owner').fill('Controller')
+  await field('Country code (2 letters)').fill('us')
+  await field('Accounting currency (3 letters)').fill('usd')
+  await field('Fiscal calendar').fill('Jan to Dec')
+  await field('Chart of accounts').fill('Group ledger')
+  await button('Core setup').click()
+  await select('Implementation path', 'Existing company')
+  const envId = '12345678-1234-4123-8123-123456789abc'
+  await page.route('**/api/studio/connection', (route) =>
+    route.fulfill({
+      json: {
+        transport: 'mcp',
+        bridgeVersion: 'test',
+        ring: 'test',
+        signedIn: true,
+        signingIn: false,
+        onlineToolCount: 0,
+        ready: false,
+        checkedAt: '2025-11-01',
+        environment: { id: envId, name: 'Training', type: 'Sandbox' },
+      },
+    }),
+  )
+  await button('Check Studio selection').click()
+  await expect(dialog).toContainText('Training · Sandbox')
+  await expect(field('Power Platform environment ID')).toHaveValue('')
+  await button('Use this ID in the draft').click()
+  await expect(field('Power Platform environment ID')).toHaveValue(envId)
+  await expect(dialog).toContainText(
+    'Check the legal entity in Dynamics separately',
+  )
+  await button('Compare recorded settings').click()
+  await field('Source of settings').fill('Manual review')
+  await field('Checked on').fill('2025-11-01')
+  await field('Recorded accounting currency').fill('CAD')
+  await field('Financial dimensions').fill('Department')
+  await field('Recorded financial dimensions').fill('Department')
+  await expect(dialog).toContainText('Matches entry')
+  await checkAccess(page, 'Compare ERP setup')
+  if (process.argv.includes('--screens'))
+    await page.screenshot({ path: 'build/setup-comparison.png' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
+    true,
+  )
+  await page.setViewportSize({ width: 1280, height: 840 })
+  await button('Review').click()
+  await expect(dialog).toContainText('Accounting currency differs')
+  await button('Save local draft').click()
+  await expect(dialog).toContainText('Saved locally')
+  await button('Close dialog').click()
+  await button('Company design').click()
+  await button('Core setup').click()
+  await expect(field('Recorded accounting currency')).toHaveValue('CAD')
+  page.once('dialog', (d) => d.accept())
+  await select('Implementation path', 'New company')
+  await expect(field('Recorded accounting currency')).toHaveCount(0)
+  await expect(field('Financial dimensions')).toHaveValue('Department')
+  page.once('dialog', (d) => d.accept())
+  await button('Close dialog').click()
+  console.log(
+    'Three company designs, isolated drafts, ERP gaps and local recovery passed',
+  )
 } finally {
   await browser?.close()
   if (app.exitCode === null) {

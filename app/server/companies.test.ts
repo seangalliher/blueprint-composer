@@ -74,7 +74,19 @@ it('rechecks the company and adopted processes before recording a local design r
    const v=s.saveCompanyDesign({...input,fingerprint})
    expect(v.history[0].reviewed).toBe(true)
    expect(()=>s.saveCompanyDesign({...input,fingerprint})).toThrow()
-   s.saveCompany({...c,name:'Updated buyer'})
+   const mapped=s.saveCompany({...c,entity:'A',name:'Updated buyer'})
+    const environmentId='12345678-1234-4123-8123-123456789abc'
+    const core={environmentId,entity:mapped.entity,mode:'Existing company',structures:'',dimensions:'',matching:'',tolerance:'',
+      observation:{environmentId,entity:'A',date:'2025-11-01',source:'Manual review',values:{currency:'CAD'}}}
+    const next={...input,previous:1,fingerprint:s.companyDesign(c.id).fingerprint,draft:{...draft,environment:'Dynamics 365',core}}
+    expect(()=>s.saveCompanyDesign(next)).toThrow()
+    expect(()=>s.saveCompanyDesign({...next,reviewed:false,draft:{...next.draft,core:{...core,entity:'B',observation:undefined}}})).toThrow()
+    expect(()=>s.saveCompanyDesign({...next,reviewed:false,draft:{...draft,core}})).toThrow()
+    const comparison=s.saveCompanyDesign({...next,reviewed:false})
+    expect(comparison.history[0].draft.core?.observation?.values.currency).toBe('CAD')
+    expect(comparison.history[1].draft.core).toBeUndefined()
+    const aligned=s.saveCompanyDesign({...next,previous:2,draft:{...next.draft,currency:'CAD'}})
+    expect(aligned.history[0].reviewed).toBe(true)
    expect(s.companyDesign(c.id).fingerprint).not.toBe(fingerprint)
   }finally{s.close();rmSync(path,{recursive:true,force:true})}
 })
