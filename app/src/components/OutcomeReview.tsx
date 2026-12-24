@@ -1,3 +1,4 @@
+import { ReceiptPattern } from './ReceiptPattern'
 import { useState } from 'react'
 import type { goalEvidence } from '../domain/goal-evidence'
 import type { GoalTrace } from '../domain/goal-trace'
@@ -50,6 +51,8 @@ export function OutcomeReview({
             </p>
             {r.feedback && <p>Qualitative feedback · {r.feedback}</p>}
             <p>Reason · {r.reason}</p>
+            {i === 0 && row.stage === 'later' && row.revisionCurrent && r.revision === trace.revision &&
+              r.decision === 'Keep current design' && <ReceiptPattern key={r.recorded} />}
           </article>
         ))}
       <form

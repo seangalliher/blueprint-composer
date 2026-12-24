@@ -3,7 +3,7 @@ import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'company-browser-'))
@@ -217,6 +217,20 @@ try {
   await expect(review.locator('article')).toHaveCount(1)
   await expect(review.locator('article')).toContainText('Reviewers want the receipt earlier.')
   await expect(review.locator('article')).toContainText('Correct disposition cannot establish payment date.')
+  await expect(review.getByText('Preview reusable design')).toHaveCount(0)
+  await review.getByLabel('Cases covered').fill('Private scope 872')
+  await review.getByLabel('Period start').fill('2025-01-01')
+  await review.getByLabel('Period end').fill('2027-12-31')
+  await review.getByLabel('Next step').selectOption('Keep current design')
+  await review.getByLabel('Reason for decision').fill('Local control 179')
+  await review.getByRole('button', {name:'Save review'}).click()
+  await review.getByText('Preview reusable design').click({timeout:5000})
+  const file = await review.getByLabel('Exact blueprint file').inputValue()
+  expect(file).not.toMatch(/Private scope|Local control|Reviewers want|demo-0|copilotstudio.microsoft.com/i)
+  expect(JSON.parse(file).blueprints[0].nodes.some(n=>n.id==='early-gate')).toBe(true)
+  const patternDownload = page.waitForEvent('download')
+  await review.getByText('Download receipt blueprint').click()
+  expect(readFileSync(await (await patternDownload).path(),'utf8')).toBe(file)
   await checkAccess(page,'Saved outcome review')
   await expect(panel).not.toContainText('Parent')
   console.log('Optimize, follow-up, company target review and cross-company reuse passed')

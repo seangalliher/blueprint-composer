@@ -23,6 +23,7 @@ function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number) {
         w.url === t.deployment &&
         w.serviceRevision === t.revision &&
         w.blueprintVersion === t.version &&
+        w.verification === 'service-verified' &&
         w.lifecycle === 'published',
     )
   const gaps: string[] = []
@@ -33,6 +34,7 @@ function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number) {
   )
     gaps.push('Process or blueprint changed')
   if (!simulation && !link) gaps.push('Published workflow link or service revision changed')
+  const revisionCurrent = !gaps.length
   const times = t.records.flatMap((r) => r.events.map((e) => Date.parse(e.at)))
   const first = Math.min(...times)
   const last = Math.max(...times)
@@ -49,6 +51,7 @@ function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number) {
   return [
     {
       simulation,
+      revisionCurrent,
       identity,
       gaps,
       first,

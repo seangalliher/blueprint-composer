@@ -1,3 +1,6 @@
+import { receiptPattern } from './receipt-pattern'
+import { decodeProcessPack, encodeProcessPack, portableHash } from './process-packs'
+import { invoiceStarter } from './library-pack'
 import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
 import { sourceDesign, type CompanyChange } from './company-change'
@@ -27,6 +30,24 @@ p.workflows = [
 ]
 const entry: TreeEntry = { p, b, companyId: 'one', name: 'Company', valid: true, links: [] }
 const now = Date.parse('2026-03-01T00:00:00Z')
+
+it('requires service verification for a current operating revision', () => {
+  const copy = structuredClone(entry)
+  copy.p.workflows[0].verification = 'user-linked'
+  expect(goalEvidence(copy, fixture(), now)[0].revisionCurrent).toBe(false)
+  expect(goalEvidence(entry, fixture(), now)[0].revisionCurrent).toBe(true)
+})
+
+it('round trips the generalized receipt design with the public parent only', async () => {
+  const file = await receiptPattern()
+  const pack = decodeProcessPack(file)
+  expect(await receiptPattern()).toBe(file)
+  expect(pack.blueprints[0].nodes.some(n => n.id === 'early-gate')).toBe(true)
+  expect(pack.processes[0].process.workflows).toEqual([])
+  expect(pack.sources[1].rights.basis).toContain('CC-BY-4.0')
+  const hash = await portableHash(encodeProcessPack(await invoiceStarter(b)))
+  expect(pack.references[0].locator).toBe('parents/' + hash.slice(7))
+})
 
 function fixture(simulation = false) {
   const trace = traceExample('one', p, b)
