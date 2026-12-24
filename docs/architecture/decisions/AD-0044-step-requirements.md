@@ -23,7 +23,20 @@ A changed revision, removed step or different company requires an explicit new m
 Show the old rationale and allow removal before saving. Reject invalid or duplicate links
 inside the existing optimistic transaction. Older designs have no manual links.
 Keep suggested invoice links separate. Neither kind verifies the ERP, changes a shared
-blueprint or authorizes deployment. A future portable template needs explicit rebinding.
+blueprint or authorizes deployment. Portable templates require explicit rebinding.
+
+## Portable requirements
+
+Export a single process's current requirements as composer.requirements.v1. Only the
+template name and version, step labels and kinds, settings and reasons travel. Review
+free text before sharing. Omit internal identifiers, configuration values, evidence,
+connections, owner decisions and company metadata. No remote lookup occurs.
+
+Suggest a destination only for a unique match by label and kind. Review every row,
+including missing, ambiguous and occupied destinations. Allow explicit same-kind
+remapping or skipping. Adding links to the draft is atomic and preserves existing
+requirements. Keep the template name, version and source step label for attribution.
+Local edits and deployment decisions remain the receiving company's responsibility.
 
 ## Validation
 

@@ -1,3 +1,4 @@
+import { fitsProposal } from '../domain/requirement-template'
 import { companyLabel } from '../domain/companies'
 import { useState, useEffect } from 'react'
 import {
@@ -71,7 +72,8 @@ export function CompanyDesign({
   const pack = packs[draft.pack]
   const gaps = view ? issues(view.current, draft, view.duplicate, view.peers) : []
   const stale = view && draft.requirements?.some(link => !currentStep(view.current.processes, link))
-  const valid = design.safeParse(draft).success && !stale
+  const oversized = view && !fitsProposal(draft, { company: id, fingerprint: view.fingerprint, version: latest?.version ?? 0 })
+  const valid = design.safeParse(draft).success && !stale && !oversized
   function update(d: Partial<Design>) {
     edit({ ...draft, ...d })
     mark(true)
@@ -358,7 +360,8 @@ export function CompanyDesign({
               {draft.requirements?.some(r => !r.reason.trim()) && (
                 <p>Explain each linked setting in Business Core or remove the incomplete requirement.</p>
               )}
-              {!valid && !stale && !draft.requirements?.some(r => !r.reason.trim()) && (
+              {oversized && <p>This draft exceeds 512 KB. Shorten the reasons or remove requirements in Business Core.</p>}
+              {!valid && !stale && !oversized && !draft.requirements?.some(r => !r.reason.trim()) && (
                 <p>
                   Complete configuration first. Check the owner, two-letter
                   country, three-letter currency, calendar, accounts and design

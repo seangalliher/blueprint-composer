@@ -87,6 +87,7 @@ try {
   const dialog = page.getByRole('dialog')
   const select = (name, value) =>
     dialog.getByRole('combobox', { name }).selectOption(value)
+  let reusable
   for (const [company, pack] of [
     ['Parent', 'Acquisition'],
     ['Joint venture', 'Joint venture'],
@@ -105,9 +106,37 @@ try {
       await button('Remove requirement').click()
     }
     await expect(dialog).toContainText('Company requirements · 0')
-    await button('Link a core setting').click()
-    await select('Required setting', 'Chart of accounts')
+    if (company === 'Joint venture') {
+      await dialog.getByText('Reuse process requirements', { exact: true }).click()
+      const uploadRequirements = () => field('Open requirements template').setInputFiles({
+        name: 'requirements.json', mimeType: 'application/json', buffer: reusable,
+      })
+      await uploadRequirements()
+      await expect(dialog).toContainText('Suggested match')
+      await expect(dialog).toContainText('Company requirements · 0')
+      await checkAccess(page, 'Review imported requirements')
+      await button('Add reviewed links').click()
+      await expect(dialog).toContainText('Imported from Shared accounts · v1')
+      await expect(dialog.getByRole('textbox', { name: 'Why this step needs it' })).toHaveValue('Parent account mapping')
+      await uploadRequirements()
+      await expect(dialog).toContainText('Already linked')
+      await expect(button('Add reviewed links')).toBeDisabled()
+      await button('Cancel import').click()
+    } else {
+      await button('Link a core setting').click()
+      await select('Required setting', 'Chart of accounts')
+    }
     await dialog.getByRole('textbox', { name: 'Why this step needs it' }).fill(company + ' account mapping')
+    if (pack === 'Acquisition') {
+      await dialog.getByText('Reuse process requirements', { exact: true }).click()
+      await dialog.getByText('Save a reusable template · 1').click()
+      await field('Requirements template name').fill('Shared accounts')
+      const download = page.waitForEvent('download')
+      await button('Download requirements template').click()
+      reusable = readFileSync(await (await download).path())
+      const parsed = JSON.parse(reusable.toString())
+      if (Object.keys(parsed.rows[0]).sort().join() !== 'kind,label,reason,setting') throw Error('Unexpected template data')
+    }
     await checkAccess(page,'Process requirements')
     await expect(dialog).not.toContainText('Dependent operations blocked')
     await button('Capabilities').click()
@@ -139,6 +168,7 @@ try {
     await dialog.locator('summary').filter({hasText:'Source to pay'}).first().click()
     await expect(dialog.getByRole('textbox', { name: 'Why this step needs it' })).toHaveValue(company + ' account mapping')
     await expect(dialog.getByRole('combobox', { name: 'Required setting' })).toHaveValue('ledger')
+    if (company === 'Joint venture') await expect(dialog).toContainText('Imported from Shared accounts · v1')
     if (pack === 'Professional services') {
       await button('Review').click()
       await dialog.getByText('Previous versions').click()

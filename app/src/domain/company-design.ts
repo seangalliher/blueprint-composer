@@ -1,4 +1,5 @@
 import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
+import { requirementSource } from './requirement-template.js'
 import { z } from 'zod'
 import type { Directory } from './companies'
 import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
@@ -50,6 +51,7 @@ export const packs = {
 } as const
 const text = z.string().trim().min(1).max(600)
 const requirement = z.strictObject({
+  source: requirementSource.optional(),
   process: text,
   blueprint: text,
   revision: z.int().positive(),
@@ -119,7 +121,7 @@ export function assess(
       const invoice = roles(b, origin?.collection)
       return {
         id: p.id,
-        steps: b.nodes.map(({ id, label }) => ({ id, label })),
+        steps: b.nodes.map(({ id, label, kind }) => ({ id, label, kind })),
         foundation: invoice ? [
           { step: invoice.read.label, requires: ['organization', 'procurement'], purpose: 'Collect purchase order and receipt evidence' },
           { step: invoice.check.label, requires: ['matching', 'tolerance'], purpose: 'Check the variance against policy' },

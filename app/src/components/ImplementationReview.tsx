@@ -1,5 +1,7 @@
 import { setup } from '../domain/core-foundation'
 import { currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
+import { fitsProposal } from '../domain/requirement-template'
+import { RequirementTemplate } from './RequirementTemplate'
 import { WorkflowReadback, type CompanySnapshot } from './WorkflowReadback'
 import type { setupPlan } from '../domain/setup-plan'
 
@@ -71,11 +73,14 @@ export function ImplementationReview({
         <>
           <h4>Company requirements · {links.length}</h4>
           <p>Link a step to the company setting it needs. Save with the company design in Review.</p>
+          <RequirementTemplate process={p} all={all} links={links} change={change}
+            fits={requirements => !snapshot || fitsProposal({ ...draft, requirements }, snapshot)} />
           {links.map((link, index) => {
             const row = plan?.steps.find(s => s.id === 'foundation.' + link.setting)
             return (
               <fieldset key={index}>
                 <legend>Requirement {index + 1} · Blueprint v{link.revision}</legend>
+                {link.source && <p>Imported from {link.source.name} · v{link.source.version} · {link.source.label}</p>}
                 <label>
                   Process step
                   <select value={link.step} onChange={e => {
