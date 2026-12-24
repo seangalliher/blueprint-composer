@@ -1391,3 +1391,17 @@ The starting prompt adapts Sean Galliher's
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It narrows
 the investigation to a single invoice and omits workbook creation, OneDrive
 storage and email drafting.
+
+## Compare a saved SOP with actual practice
+
+Open a blueprint created from a procedure and select a step. Choose **Compare SOP**. To check a policy update, choose **Revised procedure**. To work from the original alone, choose **Review saved SOP against cases**.
+
+On an adopted company copy, choose **Company procedure** first. The parent document stays private. Use the same baseline file when reopening your case log. The log includes a fingerprint of this procedure. Check suggested links by wording, especially after a role change.
+
+1. Expand **Compare with actual practice**. Try the two synthetic cases first. The second case repeats the first instruction, omits the second if present and has one unmapped event.
+2. For a company-specific process, download the example JSON. Keep its company, process and blueprint identifiers and versions intact. Set source to "reported". Replace origin with a short non-sensitive label and population with the total eligible case count. Replace all example cases. A shared template accepts synthetic cases only.
+3. Map events using **Step IDs for this log**. Use a unique anonymous key for each case. Use null for an unknown activity. Include 1–200 cases with 1–400 visits per case, in strictly increasing UTC time order with milliseconds. The file must fit in 2 MB. Leave out names and business references.
+4. Choose **Case log (JSON)**. The counts show cases with at least one visit, no visit, multiple visits or a first visit after a later instruction. A case may appear in multiple counts. Sequence is measured against document order. Branches, incomplete logging and sample selection can explain differences. Review the full text and confirm the control with its owner.
+5. Choose a recommendation and record the reason. This locks case selection for that review. **Download review** saves excerpts, reasons and aggregate case evidence locally. Treat the file as private. Close and reopen to start again. Changes to the process require a separate design edit.
+
+These counts describe a supplied file. They cannot verify a deployment, prove a control failed or authorize an exception.

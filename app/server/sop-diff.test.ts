@@ -39,3 +39,21 @@ it('refuses an unverifiable baseline or an empty step set', () => {
   local.nodes[1].evidenceIds = []
   expect(compareProcedure(local, local).rows[0].design).toBeUndefined()
 })
+
+it('uses the saved row identities when reviewing practice without an incoming file', () => {
+  const result = compareProcedure(sop('Verify', 'Verify'))
+  expect(result.rows.map((r) => r.match?.id)).toEqual(['step-1', 'step-2'])
+  expect(result.unlinked).toEqual([])
+})
+
+it('uses unique wording for tentative company matches without copying the parent evidence', () => {
+  const local = sop('Check', 'Repeat', 'Repeat')
+  local.sources = []
+  local.nodes.forEach((n) => {
+    n.evidenceIds = ['review']
+  })
+  const result = compareProcedure(local, undefined, sop('Repeat', 'Check', 'New'))
+  expect(result.rows.map((r) => r.design?.id)).toEqual([undefined, 'step-1', undefined])
+  expect(result.rows[1].design?.quote).toBeUndefined()
+  expect(local.sources).toEqual([])
+})

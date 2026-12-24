@@ -1,3 +1,6 @@
+import { ProcedureEvidence, EvidenceSummary } from './ProcedureEvidence'
+import type { ProcedureScope, ProcedureSummary } from '../domain/procedure-events'
+import { hashDecisionValue } from '../domain/decision-lab'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { parseRequirementDocument } from '../domain/blueprint'
@@ -18,9 +21,12 @@ function Source({ step }: { step: Instruction }) {
     </div>
   )
 }
-type Review = ReturnType<typeof compareProcedure> & { filename: string; text: string }
-export function SopDiff({ model }: { model: Blueprint }) {
-  const saved = storedProcedure(model)
+type Review = ReturnType<typeof compareProcedure> & { filename?: string; text?: string }
+export function SopDiff({ model, scope }: { model: Blueprint; scope: ProcedureScope }) {
+  const [summary, report] = useState<ProcedureSummary>()
+  const [provided, supply] = useState<{ source: Blueprint; digest: string }>()
+  const saved = storedProcedure(provided?.source ?? model)
+  const localScope = provided ? { ...scope, procedureDigest: provided.digest } : scope
   const [open, show] = useState(false)
   const [view, set] = useState<Review>()
   const [error, warn] = useState('')
@@ -30,18 +36,24 @@ export function SopDiff({ model }: { model: Blueprint }) {
   >({})
   const [changes, filter] = useState(true)
   const [dirty, mark] = useState(false)
-  if (!saved) return null
+  if (!saved && (scope.company === 'shared' || !model.nodes.some((n) => /^step-\d+$/.test(n.id))))
+    return null
   function leave() {
     return !dirty || confirm('Discard your review notes? Download a copy first to keep them.')
   }
-  async function read(file: File) {
+  async function read(file?: File) {
     wait(true)
     warn('')
+    report(undefined)
     set(undefined)
     record({})
     mark(false)
     filter(true)
     try {
+      if (!file) {
+        set(compareProcedure(model, undefined, provided?.source))
+        return
+      }
       if (file.size > 800000 && !/\.(docx|pdf)$/i.test(file.name))
         throw Error('Choose a smaller text document.')
       const binary = /\.(docx|pdf)$/i.test(file.name)
@@ -49,7 +61,17 @@ export function SopDiff({ model }: { model: Blueprint }) {
         : undefined
       const text = binary?.text ?? (await file.text())
       const incoming = parseRequirementDocument(file.name, text, binary?.structure)
-      set({ ...compareProcedure(model, incoming), filename: file.name, text })
+      if (!saved) {
+        const result = compareProcedure(model, undefined, incoming)
+        const digest = await hashDecisionValue({
+          text,
+          steps: result.rows.map((r) => [r.old.id, r.old.action, r.old.role]),
+        })
+        supply({ source: incoming, digest })
+        set(result)
+        return
+      }
+      set({ ...compareProcedure(model, incoming, provided?.source), filename: file.name, text })
     } catch (e) {
       warn(e instanceof Error ? e.message : 'Could not read the procedure.')
     } finally {
@@ -57,16 +79,28 @@ export function SopDiff({ model }: { model: Blueprint }) {
     }
   }
   const linked = new Set(Object.values(decisions).map((d) => d.match))
-  const visible = view?.rows.filter(
-    (r) => !changes || !r.match || r.moved || r.localChange || r.match.quote !== r.old.quote,
-  )
+  const visits = new Map(summary?.counts.map((c) => [c.step, c]))
+  const visible = view?.rows.filter((r) => {
+    const count = visits.get(r.old.id)
+    return (
+      !!(count && (count.missing || count.repeated || count.outOfOrder)) ||
+      !changes ||
+      !r.match ||
+      r.moved ||
+      r.localChange ||
+      r.match.quote !== r.old.quote
+    )
+  })
   function download() {
-    if (!view || !saved) return
+    if (busy || !view || !saved) return
     downloadText(
       'procedure-review.json',
       JSON.stringify(
         {
           status: 'Local review only',
+          scope: localScope,
+          sourceBasis: provided ? 'Reviewer-supplied company procedure' : 'Saved evidence',
+          caseSummary: summary,
           reviewedAt: new Date().toISOString(),
           blueprint: model.name,
           version: model.version,
@@ -75,8 +109,10 @@ export function SopDiff({ model }: { model: Blueprint }) {
           rows: view.rows.map(({ old, design, match, moved }) => ({
             old,
             design,
-            incoming: match ?? view.next.find((x) => x.id === decisions[old.id]?.match),
-            exactActionAndRole: !!match,
+            incoming: !view.filename
+              ? undefined
+              : (match ?? view.next.find((x) => x.id === decisions[old.id]?.match)),
+            exactActionAndRole: view.filename ? !!match : undefined,
             moved,
             decision: decisions[old.id]?.choice || 'Undecided',
             note: decisions[old.id]?.note,
@@ -102,6 +138,8 @@ export function SopDiff({ model }: { model: Blueprint }) {
               className="change-plans sop-review"
               onClose={() => {
                 if (!busy && leave()) {
+                  supply(undefined)
+                  report(undefined)
                   show(false)
                   set(undefined)
                   record({})
@@ -112,11 +150,25 @@ export function SopDiff({ model }: { model: Blueprint }) {
             >
               <div className="cp-body">
                 <p>
-                  Compare a new procedure with {saved.title} and your saved design (v{model.version}).
+                  {saved
+                    ? 'Compare ' + saved.title + ' with your saved design (v' + model.version + ').'
+                    : 'Company copies omit the original document. Choose your company SOP for this review only.'}
+                  {provided &&
+                    ' Local steps are suggested by unique matching wording. Check roles and links yourself.'}
                   Your design stays unchanged. Review notes last until you close this window.
                 </p>
+                {saved && !view && (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() => void read()}
+                  >
+                    Review saved SOP against cases
+                  </button>
+                )}
                 <label>
-                  Revised procedure
+                  {saved ? 'Revised procedure' : 'Company procedure'}
                   <input
                     type="file"
                     disabled={busy}
@@ -130,24 +182,40 @@ export function SopDiff({ model }: { model: Blueprint }) {
                 </label>
                 {busy && <p role="status">Reading locally…</p>}
                 {error && <p role="alert">{error}</p>}
-                {view && (
+                {saved && view && (
                   <>
-                    <p role="status">
-                      {view.filename} · {view.rows.filter((r) => r.match).length} of {view.rows.length}{' '}
-                      original steps matched by unique action and role.
-                    </p>
+                    {view.filename ? (
+                      <p role="status">
+                        {view.filename} · {view.rows.filter((r) => r.match).length} of {view.rows.length}{' '}
+                        original steps matched by unique action and role.
+                      </p>
+                    ) : (
+                      <p role="status">Reviewing {view.rows.length} instructions</p>
+                    )}
                     <p>
                       Check the full text for policies, approvals and other context outside extracted
                       steps. Matches cannot verify controls or routes.
                     </p>
                     <details>
-                      <summary>Saved procedure</summary>
+                      <summary>{provided ? 'Company procedure' : 'Saved procedure'}</summary>
                       <div style={{ whiteSpace: 'pre-wrap' }}>{saved.text}</div>
                     </details>
-                    <details>
-                      <summary>New procedure</summary>
-                      <div style={{ whiteSpace: 'pre-wrap' }}>{view.text}</div>
-                    </details>
+                    {view.filename && (
+                      <details>
+                        <summary>New procedure</summary>
+                        <div style={{ whiteSpace: 'pre-wrap' }}>{view.text}</div>
+                      </details>
+                    )}
+                    <ProcedureEvidence
+                      busy={busy}
+                      wait={wait}
+                      scope={localScope}
+                      steps={view.rows.map((r) => r.old)}
+                      summary={summary}
+                      change={report}
+                      locked={dirty}
+                    />
+                    {summary && <EvidenceSummary data={summary} />}
                     {view.unlinked.length > 0 && (
                       <details open>
                         <summary>New or unmatched instructions ({view.unlinked.length})</summary>
@@ -172,6 +240,7 @@ export function SopDiff({ model }: { model: Blueprint }) {
                       <p>No differences in the matched steps. Check any unmatched instructions above.</p>
                     )}
                     {visible?.map(({ old, design, localChange, match, moved }) => {
+                      const visit = visits.get(old.id)
                       const d = decisions[old.id] ?? {}
                       function change(value: typeof d) {
                         mark(true)
@@ -183,6 +252,14 @@ export function SopDiff({ model }: { model: Blueprint }) {
                           <div>
                             <strong>Original · {old.id}</strong>
                             <Source step={old} />
+                            {visit && (
+                              <p>
+                                <strong>Case evidence</strong>
+                                <br />
+                                {visit.seen} recorded · {visit.missing} missing · {visit.repeated}{' '}
+                                repeated · {visit.outOfOrder} first recorded after a later step
+                              </p>
+                            )}
                             <h3>
                               {!design
                                 ? 'No verified local link'
@@ -196,13 +273,15 @@ export function SopDiff({ model }: { model: Blueprint }) {
                               </p>
                             )}
                           </div>
-                          <fieldset>
+                          <fieldset disabled={busy}>
                             <legend>
-                              {match
-                                ? moved
-                                  ? 'Position changed'
-                                  : 'Same action and role'
-                                : 'Check for a change or removal'}
+                              {!view.filename
+                                ? 'Review this instruction'
+                                : match
+                                  ? moved
+                                    ? 'Position changed'
+                                    : 'Same action and role'
+                                  : 'Check for a change or removal'}
                             </legend>
                             {!match && (
                               <label>
@@ -230,7 +309,7 @@ export function SopDiff({ model }: { model: Blueprint }) {
                                 </select>
                               </label>
                             )}
-                            {proposal && <Source step={proposal} />}
+                            {view.filename && proposal && <Source step={proposal} />}
                             <label>
                               Recommendation
                               <select
@@ -263,7 +342,7 @@ export function SopDiff({ model }: { model: Blueprint }) {
                       )
                     })}
                     <p>The local file includes source excerpts and review notes. Keep it private.</p>
-                    <button className="button button-secondary" onClick={download}>
+                    <button className="button button-secondary" disabled={busy} onClick={download}>
                       Download review
                     </button>
                   </>

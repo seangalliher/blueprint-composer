@@ -15,11 +15,11 @@ export function instructions(b: Blueprint) {
     })
 }
 export type Instruction = ReturnType<typeof instructions>[number]
-export function compareProcedure(local: Blueprint, incoming: Blueprint) {
-  const saved = storedProcedure(local)
+export function compareProcedure(local: Blueprint, incoming?: Blueprint, supplied?: Blueprint) {
+  const saved = storedProcedure(supplied ?? local)
   if (!saved) throw Error('No saved procedure.')
   const baseline = instructions(parseRequirementDocument(saved.title, saved.text, saved.structure))
-  const next = instructions(incoming)
+  const next = incoming ? instructions(incoming) : baseline
   if (!baseline.length || !next.length)
     throw Error(
       'Use a procedure with numbered steps, bullets or a step table. Check unstructured passages separately.',
@@ -28,13 +28,20 @@ export function compareProcedure(local: Blueprint, incoming: Blueprint) {
   const current = instructions(local)
   const rows = baseline.map((old, i) => {
     const candidates = next.filter((x) => key(x) === key(old))
-    const match =
-      candidates.length === 1 &&
-      baseline.filter((x) => key(x) === key(old)).length === 1 &&
-      !/^Review source requirement on line /.test(old.action)
+    const match = !incoming
+      ? old
+      : candidates.length === 1 &&
+          baseline.filter((x) => key(x) === key(old)).length === 1 &&
+          !/^Review source requirement on line /.test(old.action)
         ? candidates[0]
         : undefined
-    const design = current.find((x) => x.id === old.id && x.quote === old.quote && x.quote !== undefined)
+    const design = supplied
+      ? baseline.filter((x) => x.action === old.action).length === 1 &&
+        current.filter((x) => x.action === old.action).length === 1 &&
+        !/^Review source requirement on line /.test(old.action)
+        ? current.find((x) => x.action === old.action)
+        : undefined
+      : current.find((x) => x.id === old.id && x.quote === old.quote && x.quote !== undefined)
     return {
       old,
       design,

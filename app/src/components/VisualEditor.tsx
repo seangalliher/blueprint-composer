@@ -24,7 +24,7 @@ import './Studio.css'
 import { LayerContext } from './MapLayers'
 
 export type SaveDesign = (edited: Blueprint) => Promise<Blueprint>
-export type StudioSpace = { strategy?:React.ReactNode; title: React.ReactNode; back: () => void; details: () => void; processId: string }
+export type StudioSpace = { company:string; processVersion:number; strategy?:React.ReactNode; title: React.ReactNode; back: () => void; details: () => void; processId: string }
 
 function recover(key: string, original: Blueprint) {
   if (!key) return
@@ -430,7 +430,7 @@ export function VisualEditor({
               </div>
               <span>{step.description}</span>
               <div>
-                {workspace && <SopDiff model={original}/>}
+                {workspace && <SopDiff key={JSON.stringify([workspace.company, workspace.processId, workspace.processVersion, original.id, original.version])} model={original} scope={{company:workspace.company,process:workspace.processId,processVersion:workspace.processVersion,blueprint:original.id,version:original.version}}/>}
                 {workspace && original.version>1 && <StepMap process={workspace.processId} blueprint={original} selected={step.id}/>}
                 {trail && <button onClick={() => trail.implementation(step.id)}>View implementation</button>}
                 {routes.map((e) => (
