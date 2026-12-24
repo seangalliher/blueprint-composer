@@ -413,8 +413,9 @@ export function CompanyDesign({
                           if (leave()) {
                             update({
                               ...r.draft,
+                              requirements: r.draft.requirements,
                               core: r.draft.core
-                                ? { ...r.draft.core, observation: undefined }
+                                ? { ...r.draft.core, observation: undefined, ledgerImport: undefined }
                                 : undefined,
                             })
                             show('Configuration')

@@ -215,6 +215,8 @@ export function issues(
       d.core,
     )
     for (const row of rows) {
+      if (row.status === 'Conflicting sources')
+        gaps.push(row.label + ' has conflicting sources. Check the ledger and manual entry.')
       if (row.status === 'Reported absent')
         gaps.push(row.label + ' was reported absent. Review Core setup.')
       if (row.status === 'Different')

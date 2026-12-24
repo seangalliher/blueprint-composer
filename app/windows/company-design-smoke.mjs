@@ -226,10 +226,30 @@ try {
   await expect(dialog).toContainText(
     'Check the legal entity in Dynamics separately',
   )
+  await dialog.getByText('Compare the Finance ledger · NW01').click()
+  const origin = 'https://test.operations.dynamics.com'
+  await field('Finance and Operations URL').fill(origin)
+  await expect(dialog.getByRole('textbox',{name:'Ledger query'})).toHaveValue(/NW01.*ChartOfAccounts.*top=2/)
+  const ledgerResponse = id => JSON.stringify({
+    '@odata.context': origin + '/data/$metadata#Ledgers(LegalEntityId,Name,AccountingCurrency,FiscalCalendar,ChartOfAccounts)',
+    value: [{LegalEntityId: id, Name: 'Demo', AccountingCurrency: 'USD', FiscalCalendar: 'Jan to Dec', ChartOfAccounts: 'Group ledger'}],
+  })
+  const responseBox = dialog.getByRole('textbox',{name:'Paste the JSON response only'})
+  await responseBox.fill(ledgerResponse('OTHER'))
+  await expect(dialog).toContainText('Expected one matching ledger')
+  await responseBox.fill(ledgerResponse('NW01'))
+  await expect(button('Use ledger in draft')).toBeVisible()
+  await checkAccess(page,'Ledger comparison')
+  await button('Use ledger in draft').click()
+  await expect(dialog).toContainText('Matches import')
   await button('Compare recorded settings').click()
   await field('Source of settings').fill('Manual review')
   await field('Checked on').fill('2025-11-01')
   await field('Recorded accounting currency').fill('CAD')
+  await expect(dialog).toContainText('Conflicting sources')
+  await button('Remove imported ledger').click()
+  await expect(dialog).not.toContainText('Conflicting sources')
+  await expect(field('Recorded accounting currency')).toHaveValue('CAD')
   await field('Financial dimensions').fill('Department')
   await field('Recorded financial dimensions').fill('Department')
   await field('Invoice matching policy').fill('Three-way')

@@ -45,6 +45,9 @@ export function CorePlan({
             ERP setup is unverified. This checklist cannot deploy changes.
           </p>
           {plan.conflicts.map(message => <p key={message}>{message}</p>)}
+          {draft.core?.ledgerImport && !plan.blocked && (
+            <small>Owner-supplied ledger · {draft.core.ledgerImport.host} · Imported {draft.core.ledgerImport.importedAt} · Unverified</small>
+          )}
           {draft.core?.observation && !plan.blocked && (
             <small>
               Manual source · {draft.core.observation.source} · {draft.core.observation.date}

@@ -1,3 +1,4 @@
+import { LedgerComparison } from './LedgerComparison'
 import { useState } from 'react'
 import {
   validId,
@@ -49,13 +50,13 @@ export function CoreSetup({
   const rows = compareSetup(entity, draft, c)
   function reset(patch: Partial<CoreFoundation>) {
     if (
-      recorded &&
+      (recorded || c.ledgerImport) &&
       !confirm(
         'Remove recorded values from this draft before changing the target?',
       )
     )
       return
-    change({ ...c, ...patch, observation: undefined })
+    change({ ...c, ...patch, observation: undefined, ledgerImport: undefined })
   }
   if (!entity)
     return (
@@ -80,8 +81,8 @@ export function CoreSetup({
     <div className="core-setup" data-recorded={!!recorded}>
       <h3>Dynamics 365 · {entity}</h3>
       <p>
-        Plan the company foundation first. Recorded values are manual
-        observations. Composer has not checked the environment.
+        Compare the intended setup with manual observations or an imported ledger.
+        Composer has not verified the environment.
       </p>
       <label>
         Implementation path
@@ -143,6 +144,9 @@ export function CoreSetup({
       {c.environmentId && !validId(c.environmentId) && (
         <small role="alert">Enter a valid environment GUID.</small>
       )}
+      {c.mode === 'Existing company' && validId(c.environmentId) && (
+        <LedgerComparison key={c.environmentId + ':' + entity} core={c} change={change} />
+      )}
       {c.mode === 'Existing company' && !recorded && (
         <button
           type="button"
@@ -196,7 +200,9 @@ export function CoreSetup({
           {(!recorded.source.trim() || !recorded.date) && (
             <small>Enter a source and date to save this comparison.</small>
           )}
-          <button type="button" onClick={() => reset({})}>
+          <button type="button" onClick={() => {
+            if (confirm('Remove manual observations from this draft?')) change({ ...c, observation: undefined })
+          }}>
             Remove comparison
           </button>
         </>
@@ -210,7 +216,7 @@ export function CoreSetup({
           </h3>
           {rows
             .filter((row) => row.group === group)
-            .map(({ key, label, target, status }) => (
+            .map(({ key, label, target, status, supplied }) => (
               <div className="core-setting" key={key}>
                 {key === 'companyLedger' ||
                 key === 'organization' ||
@@ -234,6 +240,7 @@ export function CoreSetup({
                     <strong>{target || 'Set in Configuration'}</strong>
                   </div>
                 )}
+                {supplied && <div><small>Ledger import · Unverified</small><strong>{supplied}</strong></div>}
                 {recorded && (
                   <div>
                     <label>
@@ -284,7 +291,7 @@ export function CoreSetup({
                 )}
                 <small
                   data-difference={
-                    status === 'Different' || status === 'Reported absent'
+                    status === 'Different' || status === 'Reported absent' || status === 'Conflicting sources'
                   }
                 >
                   {status}

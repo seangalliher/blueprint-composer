@@ -48,6 +48,10 @@ export function setupPlan(
     if (reusable) satisfied.add(key)
     const action = blocked
       ? 'Confirm target and evidence'
+      : row.status === 'Conflicting sources'
+        ? 'Resolve conflicting sources'
+        : row.status === 'Matches import'
+          ? 'Confirm in Finance'
       : !row.target
         ? 'Define target'
         : row.status === 'Different'

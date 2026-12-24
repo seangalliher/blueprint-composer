@@ -98,6 +98,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0032](AD-0032-host-correction.md) | One bounded host correction | P2 | Proposed |
 | [AD-0033](AD-0033-process-grouping.md) | Process grouping | P2 | Read-only preview |
 | [AD-0034](AD-0034-record-lists.md) | Record lists in procedures | P2 | Proposed |
+| [AD-0045](AD-0045-ledger-comparison.md) | Compare owner-supplied ledger results with the company design | P1 | Proposed |
 | [AD-0044](AD-0044-step-requirements.md) | Link company setup requirements to adopted process steps | P1 | Proposed |
 | [AD-0043](AD-0043-deployment-review.md) | Review a deployment by process revision | P1 | Proposed |
 | [AD-0042](AD-0042-operating-model.md) | Operating model lifecycle across scopes | P1 | Proposed |
@@ -203,6 +204,7 @@ future live phases.
 | AD-0032 | Proposed | 16 samples evaluated under #11. No live correction triggered. |
 | AD-0033 | Proposed | Read-only discovery and workflow coverage preview under #10. |
 | AD-0034 | Proposed | Preserve explicit record lists as evidence under #9. |
+| AD-0045 | Proposed | Compare scoped Finance ledger responses without asserting live verification. |
 | AD-0044 | Proposed | Scope owner-defined core dependencies to a company and exact adopted step revision. |
 | AD-0043 | Proposed | Select process revisions locally and require separate Studio checks and confirmations. |
 | AD-0042 | Proposed | Concurrent operating and proposed revisions across the business. |
