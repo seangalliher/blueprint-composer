@@ -1,3 +1,4 @@
+import { InvoiceOutcomeCheck } from './InvoiceOutcomeCheck'
 import { ReceiptPattern } from './ReceiptPattern'
 import { useState } from 'react'
 import type { goalEvidence } from '../domain/goal-evidence'
@@ -32,7 +33,7 @@ export function OutcomeReview({
         .slice()
         .reverse()
         .map((r, i) => (
-          <article key={i}>
+          <article key={r.previous}>
             <strong>
               {r.decision} · {r.target.metric} · {r.target.period}
             </strong>
@@ -49,6 +50,15 @@ export function OutcomeReview({
                 ? 'Context only · ' + r.reasons.join(' · ')
                 : 'Scope confirmed at review · Operator report'}
             </p>
+            {r.unit === 'Correct cases (%)' && !row.simulation && row.revisionCurrent &&
+              r.revision === trace.revision && r.aligned && !r.reasons.length && (
+                <InvoiceOutcomeCheck
+                  url={'/api/invoice-journal/' + encodeURIComponent(row.sample.trace.process)}
+                  reference={row.reference}
+                  cohort={row.stage}
+                  review={{ previous: r.previous, result: r.result, revision: r.revision }}
+                />
+              )}
             {r.feedback && <p>Qualitative feedback · {r.feedback}</p>}
             <p>Reason · {r.reason}</p>
             {i === 0 && row.stage === 'later' && row.revisionCurrent && r.revision === trace.revision &&

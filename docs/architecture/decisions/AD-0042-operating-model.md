@@ -104,3 +104,13 @@ Count each local variant once before filtering by phase. Separate owner reports
 for earlier revisions, matching reports, mixed revisions and unknown coverage.
 A nonmatching service reference is context only. A local report does not prove
 completion at other sites. Count matching approved links separately from activity.
+
+## Compare signed case verdicts with a quality goal
+
+A saved operator review supplies a mapping to a company result. A separate
+signed report covers individual verdicts only. Recheck the saved review,
+company goals, process, publication and case scope after reading the reviewer
+key. Show a temporary percentage-point difference only for complete, matching
+verdicts in a closed, owner-mapped reporting period. A target comparison cannot
+certify the operator's scope, attribute value to automation or measure savings.
+Leave the journal, shared design and company result unchanged.

@@ -63,7 +63,11 @@ function fixture() {
   const select = { reference: id, cohort: 'baseline' as const }
   return { journal, select, trace }
 }
-async function signedFixture({ journal, select, trace } = fixture()) {
+async function signedFixture({ journal, select, trace }: {
+  journal: Journal
+  select: { reference: string; cohort: 'baseline' | 'later' }
+  trace: ReturnType<typeof traceExample>
+} = fixture()) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const read = async (id: string) =>
     id === trace.company ? publicKey.export({ type: 'spki', format: 'der' }).toString('base64') : undefined
@@ -154,11 +158,55 @@ function retained(directory: string) {
     store.close()
   }
 }
-async function exercise(managed: boolean) {
+function qualityFixture(directory: string) {
+  const initial = retained(directory)
+  const store = new BlueprintStore(directory, getSeedBlueprints())
+  try {
+    const { company, process, blueprint, deployment } = initial.trace
+    const p = store.getProcess(process)!
+    const b = store.getBlueprint(blueprint)!
+    const before = store.getBlueprintRevision(blueprint, initial.trace.version)!.snapshot
+    const trace = traceExample(company, p, before, undefined, b)
+    trace.source = 'observed'
+    trace.population = trace.records.length
+    trace.deployment = deployment
+    trace.revision = 'rev2'
+    trace.records[0].correct = false
+    const workflows = [{ ...p.workflows[0], blueprintVersion: b.version, serviceRevision: trace.revision }]
+    store['database'].prepare('UPDATE process_catalog SET record=? WHERE id=?').run(
+      JSON.stringify({ ...p, workflows }), process,
+    )
+    const reference = initial.select.reference
+    store.recordFollowup(process, { reference, consent: true, trace })
+    const cap = randomUUID()
+    const result = randomUUID()
+    const model = store.saveCompanyModel({
+      companyId: company, companyVersion: store.directory().companies[0].version, version: 0,
+      strategy: 'Pay accurately',
+      objectives: [{ id: randomUUID(), owner: 'AP', name: 'Improve review', results: [
+        { id: result, metric: 'Correct cases (%)', baseline: 70, target: 95, period: 'February', capabilities: [cap] },
+      ] }],
+      capabilities: [{ id: cap, name: 'Review', processes: [{
+        processId: process, processVersion: p.version, blueprintId: blueprint, blueprintVersion: b.version,
+      }] }],
+    })
+    const review = { previous: 0, result, revision: 1 }
+    const journal = store.reviewOutcome(process, {
+      ...review, reference, stage: 'later', unit: 'Correct cases (%)', aligned: true,
+      population: 'All exceptions', start: '2026-02-01', end: '2026-02-28', feedback: '',
+      decision: 'Explore a change', reason: 'Review incorrect decisions',
+    })
+    expect(journal.history[0].reviews![0].reasons).toEqual([])
+    return { journal, trace, select: { reference, cohort: 'later' as const }, review, model }
+  } finally {
+    store.close()
+  }
+}
+async function exercise(managed: boolean, quality = false) {
   const directory = mkdtempSync(join(tmpdir(), 'composer-verification-'))
   try {
-    const data = retained(directory)
-    const { journal, select, trace, read, signed, scope } = await signedFixture(data)
+    const data = quality ? qualityFixture(directory) : retained(directory)
+    const { journal, select, trace, read, signed, scope, report } = await signedFixture(data)
     const runtime = createApp(domain, { dataDirectory: directory })
     const server = createServer(runtime.app)
     const keyRead = managed ? undefined : vi.spyOn(policy, 'installedReviewerKey').mockImplementation(read)
@@ -166,14 +214,14 @@ async function exercise(managed: boolean) {
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
       const address = server.address()
       if (!address || typeof address === 'string') throw Error('No test server')
-      const post = (value: unknown) =>
+      const post = (value: unknown, path = '/api/invoice-journal/' + trace.process + '/check') =>
         new Promise<{ status: number | undefined; body: unknown }>((resolve, reject) => {
           const req = request(
             {
               host: '127.0.0.1',
               port: address.port,
               method: 'POST',
-              path: '/api/invoice-journal/' + trace.process + '/check',
+              path,
               headers: {
                 Host: '127.0.0.1:' + runtime.configuration.port,
                 'Content-Type': 'application/json',
@@ -191,6 +239,30 @@ async function exercise(managed: boolean) {
         })
       expect(await post(select)).toEqual({ status: 200, body: { scope } })
       if (keyRead) expect(keyRead).not.toHaveBeenCalled()
+      if ('review' in data) {
+        const review = data.review
+        report.issuedAt = '2026-03-01T00:00:00Z'
+        const compare = () => post({ ...signed(), review })
+        expect(await compare()).toMatchObject({ body: { quality: { pending: expect.stringMatching(/disputed/) } } })
+        report.verdicts = trace.records.map(r => ({ case: r.case, correct: r.correct }))
+        report.verdicts[0].correct = null
+        expect(await compare()).toMatchObject({ body: { quality: { pending: expect.stringMatching(/missing/) } } })
+        report.verdicts[0].correct = true
+        expect(await compare()).toMatchObject({ body: { quality: { pending: expect.stringMatching(/disputed/) } } })
+        report.verdicts[0].correct = false
+        expect(await post({ ...signed(), review: { ...review, result: randomUUID() } }))
+          .toMatchObject({ body: { quality: { pending: expect.stringMatching(/Reopen/) } } })
+        const count = trace.records.length
+        const percentage = (count - 1) / count * 100
+        expect(await compare()).toMatchObject({
+          status: 200, body: { quality: { correct: count - 1, count, percentage, target: 95, gap: percentage - 95 } },
+        })
+        expect(await post({ ...signed(), review: { ...review, target: 0 } })).toMatchObject({ status: 400 })
+        data.model.objectives[0].results[0].target = 90
+        expect(await post(data.model, '/api/company-model')).toMatchObject({ status: 200 })
+        expect(await compare()).toMatchObject({ body: { quality: { pending: expect.stringMatching(/Reopen/) } } })
+        return
+      }
       if (managed) {
         const unconfigured = { status: 200, body: { unconfigured: true } }
         expect(await post(signed())).toEqual(unconfigured)
@@ -246,6 +318,8 @@ async function exercise(managed: boolean) {
 }
 it('checks the local API against a retained cohort and re-reads policy after key removal', () =>
   exercise(false))
+it('compares only matched signed follow-up cases against a current reviewed quality goal', () =>
+  exercise(false, true))
 if (process.env.PBC_TEST_REVIEW_POLICY === '1') {
   it('rechecks managed Windows reviewer policy across rotation and removal', async () => {
     expect(process.platform).toBe('win32')

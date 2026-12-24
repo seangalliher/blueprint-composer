@@ -99,3 +99,20 @@ and current signatures, and after removal. Only a random test company’s
 public key is installed. The test reopens the database to check that the
 journal is unchanged. This exercise supplies no evidence about real
 invoices or an organization's independent review system.
+
+## Compare quality with a company target
+
+Save a review using **Correct cases (%)** for an observed sample. Confirm
+the measure, population and period with the objective owner. For a complete
+review linked to the current design, open **Compare quality with signed
+verdicts**. Download the scope and follow the independent review steps above.
+Upload the signed report there to see how the confirmed percentage compares
+with the target. For example, 93 correct cases out of 100 against a 95%
+target gives a difference of −2 percentage points.
+
+Composer checks the current local goal and deployment records again.
+A changed revision, incomplete sample, open reporting period (UTC),
+unresolved disagreement or missing verdict prevents a comparison. The
+operator remains responsible for matching the sample to the goal. The
+reviewer confirms only the individual verdicts. Closing the evidence view
+clears the comparison. It never updates the goal or establishes savings.

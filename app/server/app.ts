@@ -528,6 +528,12 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     const request = inspectionRequest.safeParse(req.body)
     const result = request.success && await checkInvoiceOutcomes(store.invoiceJournal(req.params.id),request.data)
     if (!result) { res.status(400).json({code:'INVALID_INVOICE_RECEIPT'}); return }
+    if (request.success && request.data.review && result.results) {
+      const { reference, cohort, review } = request.data
+      const quality = store.compareInvoiceQuality(req.params.id, reference, cohort, review, result.results)
+      res.json({ ...result, quality: quality ?? { pending: 'Reopen the company model and check the target, scope and operating revision.' } })
+      return
+    }
     res.json(result)
   })
   app.post('/api/invoice-journal/:id/review', (req, res) => res.json(store.reviewOutcome(req.params.id, req.body)))

@@ -231,6 +231,7 @@ try {
   const patternDownload = page.waitForEvent('download')
   await review.getByText('Download receipt blueprint').click()
   expect(readFileSync(await (await patternDownload).path(),'utf8')).toBe(file)
+  await expect(review.getByText('Compare quality with signed verdicts')).toHaveCount(0)
   await checkAccess(page,'Saved outcome review')
   await expect(panel).not.toContainText('Parent')
   console.log('Optimize, follow-up, company target review and cross-company reuse passed')

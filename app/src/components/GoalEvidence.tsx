@@ -94,8 +94,8 @@ export function GoalEvidence({ entry, trace }: { entry: TreeEntry; trace?: GoalT
         {entry.p.outcome.description} · {entry.p.outcome.metric}
       </p>
       <p>
-        Time saved and target attainment are unknown here. A successful run confirms execution. Owner
-        feedback adds context. Neither measures improvement.
+        A successful run alone cannot show time saved. For a complete observed sample, save a
+        Correct cases (%) review and compare signed case verdicts with the quality target.
       </p>
       {open && trace?.paths.length && <Cases key={entry.companyId + entry.p.id + ':' + trace.revision} entry={entry} trace={trace} />}
     </details>

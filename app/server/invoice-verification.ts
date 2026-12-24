@@ -10,7 +10,14 @@ const receipt = z.strictObject({
   message: z.string().min(1).max(300000),
   signature: z.string().regex(/^[a-zA-Z0-9+/]{86}==$/),
 })
-export const inspectionRequest = selection.extend({ receipt: receipt.optional() })
+export const inspectionRequest = selection.extend({
+  receipt: receipt.optional(),
+  review: z.strictObject({
+    previous: z.number().int().nonnegative(),
+    result: z.uuid(),
+    revision: z.number().int().positive(),
+  }).optional(),
+})
 const outcome = z.strictObject({
   case: z.string().regex(/^[a-zA-Z0-9_-]{1,48}$/),
   correct: z.boolean().nullable(),

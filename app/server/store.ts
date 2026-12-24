@@ -1802,6 +1802,45 @@ export class BlueprintStore {
     return journal(rows.map(row=>JSON.parse(String(row.record)) as Improvement),company,p)
   }
 
+  compareInvoiceQuality(
+    id: string,
+    reference: string,
+    stage: 'baseline' | 'later',
+    selection: { previous: number; result: string; revision: number },
+    verified: { case: string; status: string; verdict?: boolean | null }[],
+  ) {
+    const journal = this.invoiceJournal(id)
+    const row = journal.history.find(x => x.id === reference)
+    const review = row?.reviews?.[selection.previous]
+    const company = this.directory().companies.find(c => c.id === row?.company)
+    const p = this.getProcess(id)
+    const b = p && this.getBlueprint(p.blueprintId)
+    if (!p || !b || !company || !review || review.stage !== stage ||
+      review.reference !== reference || review.revision !== selection.revision ||
+      review.result !== selection.result || review.unit !== 'Correct cases (%)' ||
+      review.reasons.length || !review.aligned) return
+    const entry = { p, b, companyId: company.id, name: company.name, valid: true, links: [] }
+    const trace = traceGoals(company, this.companyModel(company.id), [entry]).get(id)
+    const path = trace?.paths.find(x => x.result.id === selection.result)
+    if (!path || trace?.revision !== selection.revision) return
+    const { target, baseline } = path.result
+    if (target < 0 || target > 100 || baseline < 0 || baseline > 100) return
+    const now = Date.now()
+    const sample = goalEvidence(entry, journal, now)
+      .find(x => x.reference === reference && x.stage === stage)
+    if (!sample || assessOutcome(sample, review).reasons.length) return
+    if (Date.parse(review.end) + 86400000 > now)
+      return { pending: 'The reporting period is still open.' }
+    const records = sample.sample.trace.records
+    if (verified.length !== records.length || verified.some((v, i) =>
+      v.case !== records[i].case || v.status !== 'matched' ||
+      typeof v.verdict !== 'boolean' || v.verdict !== records[i].correct))
+      return { pending: 'Resolve missing or disputed verdicts before comparing quality.' }
+    const correct = verified.filter(v => v.verdict).length
+    const percentage = correct / records.length * 100
+    return { correct, count: records.length, percentage, baseline, target, gap: percentage - target }
+  }
+
   reviewOutcome(id: string, value: unknown) {
     const parsed = reviewInput.safeParse(value)
     if (!parsed.success) throw new ProcessCatalogError('invalid')
