@@ -5,7 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
 import {packs as companyPacks,proposal,assess,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
-import { buildMappedStudioPlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
+import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
+import { invoicePolicy } from '../src/domain/invoice-price.js'
 import {skillImpact} from '../src/domain/skill-impact.js'
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
@@ -81,6 +82,19 @@ export type RevisionMigration = z.infer<typeof revisionMigrationSchema>
 export interface Revision<Snapshot> extends RevisionMetadata {
   snapshot: Snapshot
 }
+function localBlueprint(b: Blueprint, blueprintId: string, createdAt: string): Blueprint {
+  return {
+    ...b,id:blueprintId,version:1,createdAt,reviewStatus:'draft',
+    sources:[{id:'review',title:'Local review required',kind:'policy',provenance:'synthetic',text:'Confirm local policies and supply company evidence before use.'}],
+    assumptions:['Review this company draft independently before use.'],
+    nodes:b.nodes.map(node=>{
+      const next = {...node,evidenceIds:['review']}
+      delete next.agentModel
+      return next
+    }),
+  }
+}
+
 export type BlueprintRevision = Revision<Blueprint>
 export type ProcessRevision = Revision<ManagedProcess>
 export interface RevisionHistory {
@@ -639,16 +653,7 @@ export class BlueprintStore {
         reviewer:input.reviewer,today:input.today,changes:input.changes,
       }
       if (!current) {
-        const copy:Blueprint = {
-          ...b,id:blueprintId,version:1,createdAt:new Date().toISOString(),reviewStatus:'draft',
-          sources:[{id:'review',title:'Local review required',kind:'policy',provenance:'synthetic',text:'Confirm local policies and supply company evidence before use.'}],
-          assumptions:['Review this company draft independently before use.'],
-          nodes:b.nodes.map(node=>{
-            const next = {...node,evidenceIds:['review']}
-            delete next.agentModel
-            return next
-          }),
-        }
+        const copy = localBlueprint(b, blueprintId, new Date().toISOString())
         if (!validateBlueprint(copy).valid) throw new ProcessCatalogError('blueprint')
         this.database.prepare('INSERT INTO blueprints VALUES (?,?)').run(copy.id,JSON.stringify(copy))
         this.appendRevision('blueprint_revisions',copy,'create',null,'Adopted shared design v'+b.version)
@@ -920,6 +925,19 @@ export class BlueprintStore {
     })
   }
 
+  studioPlan(...args: Parameters<typeof buildStudioDraftPlan>) {
+    const [process, blueprint, options] = args
+    const adoption = this.directory().adoptions.find(a => a.processId === process.id)
+    if (!adoption || invoicePolicy(adoption.sourceId) === undefined) return buildMappedStudioPlan(...args)
+    const source = this.getProcessRevision(adoption.sourceId, adoption.sourceVersion)?.snapshot
+    const base = this.getBlueprintRevision(adoption.baseId, adoption.baseVersion)?.snapshot
+    if (!source || !base || source.blueprintId !== base.id || adoption.blueprintId !== blueprint.id ||
+        process.blueprintId !== blueprint.id || !isDeepStrictEqual(
+          { ...blueprint, version: 1 }, localBlueprint(base, blueprint.id, blueprint.createdAt),
+        )) throw new Error('Restore the adopted invoice steps before validating this policy.')
+    return companyInvoicePlan(source, base, process, blueprint, options)
+  }
+
   invoiceAlternative(source:string, strict:boolean, version:number, blueprintVersion:number, targetVersion:number) {
     return this.transaction(()=>{
       const current=invoicePilot(source,undefined,undefined,strict)
@@ -979,7 +997,9 @@ export class BlueprintStore {
   }
 
   private artifactRepository(): SqliteArtifactRepository {
-    return this.artifacts ??= new SqliteArtifactRepository(this.database, text => createHash('sha256').update(text).digest('hex'))
+    return this.artifacts ??= new SqliteArtifactRepository(
+      this.database, text => createHash('sha256').update(text).digest('hex'), this.studioPlan.bind(this),
+    )
   }
 
   listStudioDraftJobs(processId: string, limit = 50, offset = 0) {
@@ -1011,7 +1031,7 @@ export class BlueprintStore {
         ...snapshot, id: `manifest-${job.id}`, createdAt: job.createdAt, targetScope,
         compiler: { id: 'buildStudioDraftPlan', version: '1', contentHash: hash(buildStudioDraftPlan.toString()) },
         prompt: { id: 'submitted-review-instructions', version: '1', contentHash: hash(JSON.stringify(snapshot.plan.agents.map(agent => agent.instructions))) },
-      }, hash, { environmentModels: options.environmentModels, asOf: options.asOf })
+      }, hash, { compileInvoice: this.studioPlan.bind(this), environmentModels: options.environmentModels, asOf: options.asOf })
       repository.saveGeneration(job.id, manifest, snapshot)
       return job
     })

@@ -1,3 +1,4 @@
+import { invoicePolicy } from '../domain/invoice-price'
 import { companyLabel } from '../domain/companies'
 import {CompanyDesign} from './CompanyDesign'
 import { useState, type FormEvent } from 'react'
@@ -85,6 +86,11 @@ export function Companies({directory, companyId, select, records, designs, focus
           : <button disabled={disabled} onClick={()=>manage()}><Plus/>Add company</button>}
         </div></div>
       {link && <><small>Based on {base?.name} · process v{link.sourceVersion} · blueprint v{link.baseVersion}{link.reviewer && ' · Reviewer '+link.reviewer}</small>
+        {invoicePolicy(link.sourceId) !== undefined && <p>
+          Adopted price rule · {invoicePolicy(link.sourceId) ? '1%' : '2%'} or $100 per line.
+          Confirm the rule in Studio validation before creating a draft. Edited steps require restoring
+          the adopted design. Company notes and goals stay local.
+        </p>}
         {changed && <p role="status">Shared design updated. Your local steps are unchanged. Review the shared process before editing.</p>}
         {!!differences.length && <details><summary>Compare step text with shared design ({differences.length})</summary>
           {differences.map(d=><div key={d.id} className="company-context"><div><small>Shared</small>{d.shared}</div><div><small>Company draft</small>{d.local}</div></div>)}

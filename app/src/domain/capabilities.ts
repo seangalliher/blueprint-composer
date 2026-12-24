@@ -4,7 +4,7 @@ import { recommendAgentModel } from './agent-models'
 import { evaluateEnvironmentModelAvailability, environmentModelListSchema, type EnvironmentModelList } from './environment-models'
 import type { Blueprint } from './contracts'
 import { managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
-import { buildStudioDraftPlan, MAX_COMPILED_DECISIONS, pickBinaryDecisionBranches, studioDraftJobSchema, studioReviewOutputSchema, type StudioDraftJob, type StudioDraftPlan } from './studio-draft'
+import { buildStudioDraftPlan, reviewDraftName, MAX_COMPILED_DECISIONS, pickBinaryDecisionBranches, studioDraftJobSchema, studioReviewOutputSchema, type StudioDraftJob, type StudioDraftPlan } from './studio-draft'
 
 const identifier = z.string().min(1).max(200).regex(/\S/)
 const reason = z.string().min(1).max(1000)
@@ -226,6 +226,7 @@ export function buildReviewBindings(plan: StudioDraftPlan): ReviewBindings {
 }
 
 export const plannedDecisionConditionSchema = z.strictObject({
+  rule: z.enum(['invoice-line-v1', 'invoice-line-strict-v1']).optional(),
   sourceNodeId: identifier,
   label: z.string().min(1).max(120),
   afterAgentSourceNodeId: identifier.nullable(),
@@ -341,25 +342,32 @@ export type GenerationManifestInput = z.infer<typeof generationManifestInputSche
 export function createGenerationManifest(
   input: GenerationManifestInput,
   hash: ArtifactHasher,
-  options: { retained?: boolean; includeDecisions?: boolean; environmentModels?: EnvironmentModelList; asOf?: string } = {},
+  options: { compileInvoice?: typeof buildStudioDraftPlan; retained?: boolean; includeDecisions?: boolean; environmentModels?: EnvironmentModelList; asOf?: string } = {},
 ): GenerationManifest {
   const parsed = generationManifestInputSchema.parse(input)
   const { process, blueprint, plan } = parsed
   // Preserve legacy retained plans (which predate compiled decisions) while still checking decision-enabled plans strictly.
   const includeDecisions = options.includeDecisions ?? (plan.decisions !== undefined)
-  const compiled = buildStudioDraftPlan(process, blueprint, {
+  const invoice = plan.decisions?.some(decision => decision.rule !== undefined)
+  const compile = invoice ? options.compileInvoice : buildStudioDraftPlan
+  if (!compile) throw new Error('A reviewed invoice mapping is required.')
+  const compiled = compile(process, blueprint, {
     pinModels: !options.retained,
     includeDecisions,
     environmentModels: options.environmentModels,
     asOf: options.asOf,
   })
+  const titles = [compiled.name]
+  if (options.retained && !invoice) titles.push(reviewDraftName(process, blueprint.version, true))
   const source = (instructions: string) => canonicalArtifactJson(instructionParts(instructions).source)
   if (plan.processId !== process.id || plan.processVersion !== process.version || plan.blueprintId !== blueprint.id || plan.blueprintVersion !== blueprint.version
-    || !(plan.name === compiled.name || (plan.name.startsWith(`${compiled.name} `) && /^[a-f0-9]{8}$/.test(plan.name.slice(compiled.name.length + 1))))
+    || !titles.some(title => plan.name === title || (plan.name.startsWith(title + ' ') && /^[a-f0-9]{8}$/.test(plan.name.slice(title.length + 1))))
     || canonicalArtifactJson(plan.unconfiguredNodeIds) !== canonicalArtifactJson(compiled.unconfiguredNodeIds)
     || canonicalArtifactJson(plan.decisions ?? []) !== canonicalArtifactJson(compiled.decisions ?? [])
     || plan.agents.length !== compiled.agents.length
-    || plan.agents.some((agent, index) => agent.sourceNodeId !== compiled.agents[index]!.sourceNodeId || agent.name !== compiled.agents[index]!.name || source(agent.instructions) !== source(compiled.agents[index]!.instructions)
+    || plan.agents.some((agent, index) => agent.sourceNodeId !== compiled.agents[index]!.sourceNodeId || agent.name !== compiled.agents[index]!.name
+      || (invoice && agent.instructions !== compiled.agents[index]!.instructions)
+      || source(agent.instructions) !== source(compiled.agents[index]!.instructions)
       || (!options.retained && canonicalArtifactJson(agent.model ?? null) !== canonicalArtifactJson(compiled.agents[index]!.model ?? null)))) {
     throw new Error('The owned plan does not match the original process and blueprint snapshots.')
   }

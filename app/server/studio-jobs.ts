@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { buildGenerationPreflight, canonicalArtifactJson, targetScopeSchema, type GenerationPreflight } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
 import { studioWorkflowIdentity } from '../src/domain/process-catalog.js'
-import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema, type StudioDraftJob, type StudioDraftPlan } from '../src/domain/studio-draft.js'
 import { validateBrowserEndpoint, validateGeneratorUrl, type NativeConfiguration } from './config.js'
 import { abortable, settlesWithin } from './deadline.js'
@@ -96,10 +95,10 @@ export class StudioDraftWorker {
     const environmentModels = preflight.targetScope ? this.environmentModelsProvider(preflight.targetScope.environmentId) : undefined
     let plan
     try {
-      plan = buildMappedStudioPlan(process, blueprint, { includeDecisions: this.includeDecisions, environmentModels, asOf: preflight.checkedAt })
+      plan = this.store.studioPlan(process, blueprint, { includeDecisions: this.includeDecisions, environmentModels, asOf: preflight.checkedAt })
       validateStudioDraftPlan(plan, { environmentModels, asOf: preflight.checkedAt })
     }
-    catch { throw draftPlanFailure(blueprint) }
+    catch { throw draftPlanFailure(blueprint, this.store.directory().adoptions.find(a => a.processId === process.id)?.sourceId) }
     const job = this.store.createRetainedStudioDraft({ process, blueprint, plan }, preflight.targetScope!, { environmentModels, asOf: preflight.checkedAt })
     return this.start(job, plan, undefined, preflight.preflightToken)
   }
@@ -139,7 +138,7 @@ export class StudioDraftWorker {
           }
           const process = this.store.getProcess(job.processId)!
           const blueprint = this.store.getBlueprint(job.blueprintId)!
-          if (!isDeepStrictEqual(buildMappedStudioPlan(process, blueprint), plan)) throw new ApiError('VERSION_CONFLICT')
+          if (!isDeepStrictEqual(this.store.studioPlan(process, blueprint), plan)) throw new ApiError('VERSION_CONFLICT')
           validateStudioDraftPlan(plan)
           accessChecked = true
           this.store.updateStudioDraft(job.id, { stage: 'Target access checked; creating one unpublished tool-free review draft' })

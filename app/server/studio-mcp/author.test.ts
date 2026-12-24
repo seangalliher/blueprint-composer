@@ -1,4 +1,6 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { REPO_ROOT } from '../paths.js'
+import { invoicePilot } from './invoice-pilot.js'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -558,6 +560,48 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     } finally {
       await connection.close()
     }
+  })
+
+  it('validates the adopted price rule and reads back a separate company workflow', async () => {
+    const dir = makeTempDir()
+    const db = new BlueprintStore(dir, getSeedBlueprints())
+    const { process, blueprint } = invoicePilot(readFileSync(join(REPO_ROOT,
+      'samples/process-documents/source-to-pay/invoice-exception-triage.md'), 'utf8'), undefined, undefined, true)
+    const company = db.saveCompany({name:'Company fixture', entity:'', version:1})
+    db.saveEditedBlueprint(blueprint)
+    db.saveProcess(process)
+    const p = db.adoptProcess({companyId:company.id,companyVersion:1,processId:process.id,
+      processVersion:1,blueprintVersion:1,owner:'AP',reviewer:'Controller',metric:'Minutes',
+      direction:'reduce',goal:'Review promptly',today:'Manual',changes:'Price check'})
+    db.close()
+    const h = makeMcpHarness({grouping:true,publishing:{grants:approvedPublishGrants,tool:publishableManageWorkflowsTool}})
+    await h.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const api = await startPublishRoutes(h,dir)
+    try {
+      const deployment = {company:{id:company.id,version:1}, environmentId:SANDBOX_ENV_ID,
+        signInKey:(await h.connection.status()).signInKey,blueprintId:p.blueprintId}
+      const data = {processId:p.id,processVersion:1,blueprintVersion:1}
+      const valid = await api.postJson('/api/studio/mcp/validate',{...data,deployment})
+      expect(valid.status).toBe(200)
+      expect(valid.json.plan.coverage).toContainEqual(expect.objectContaining({
+        id:'step-4',status:'Price rule',behavior:expect.stringContaining('1% or $100.00'),
+      }))
+      const created = await api.postJson('/api/studio/mcp/create',{...data,confirmEnvironmentId:SANDBOX_ENV_ID,
+        confirmDisplayName:valid.json.displayName,deployment:{...deployment,ownedFieldsHash:valid.json.ownedFieldsHash}})
+      expect(created.status, JSON.stringify(created.json)).toBe(201)
+      const result = await api.postJson('/api/studio/mcp/drift',{processId:p.id,environmentId:SANDBOX_ENV_ID,
+        workflowId:CREATED_FLOW_ID,deployment:{...deployment,processVersion:created.json.process.version,blueprintVersion:1}})
+      expect(result).toMatchObject({status:200,json:{status:'aligned',lifecycle:'draft'}})
+      const records = (await api.getJson('/api/process-catalog')).json as unknown as typeof process[]
+      expect(records.find(r=>r.id===process.id)?.workflows).toEqual([])
+    } finally { await api.close() }
+    const reopened = new BlueprintStore(dir, getSeedBlueprints())
+    try {
+      const history = reopened.getProcessHistory(p.id)
+      expect(history.artifacts).toHaveLength(1)
+      expect(history.artifacts[0].manifest.plannedDecisions?.[0].rule).toBe('invoice-line-strict-v1')
+      expect(reopened.getProcessHistory(process.id).jobs).toHaveLength(0)
+    } finally { reopened.close() }
   })
 
   it('blocks stale company reviews and duplicate deployment links before Studio creation', async () => {

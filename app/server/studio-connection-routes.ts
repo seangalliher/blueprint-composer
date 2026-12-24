@@ -14,7 +14,6 @@ import { rehearsalGate } from '../src/domain/procedure-approvals.js'
 import { previewRequest, type ApprovalDrafts } from './studio-mcp/approval-drafts.js'
 import { checkApprovalPreview } from './studio-mcp/approval-preview.js'
 import { studioCoverage } from '../src/domain/studio-coverage.js'
-import { buildMappedStudioPlan } from './studio-mcp/invoice-pilot.js'
 import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
 import { createExactScopeApproval, generateEvaluationCasesFromBlueprint } from '../src/domain/service-evaluation.js'
 import { ApiError, DetailedApiError, safeError } from './errors.js'
@@ -538,7 +537,7 @@ export function registerStudioConnectionRoutes(
       if (!s.ready || s.environment?.type?.toLowerCase() !== 'sandbox' ||
           s.signInKey !== input.signInKey || s.environment.id !== input.environment) throw Error()
       const environmentModels = await withDisconnectSignal(response, signal => resolveFreshEnvironmentModels(signal))
-      const plan = buildMappedStudioPlan(process, blueprint, { includeDecisions:true, environmentModels })
+      const plan = store.studioPlan(process, blueprint, { includeDecisions:true, environmentModels })
       const result = await author.validateDraft(plan)
       if (!current() || !result.valid || result.environmentId !== input.environment ||
         result.ownedFieldsHash !== input.fingerprint) throw Error()
@@ -570,8 +569,8 @@ export function registerStudioConnectionRoutes(
     checkDeploymentSelection(store, process, parsed.data.deployment)
     const envModels = await withDisconnectSignal(response, signal => resolveFreshEnvironmentModels(signal))
     let plan
-    try { plan = buildMappedStudioPlan(process, blueprint, { includeDecisions: true, environmentModels: envModels }) }
-    catch { throw draftPlanFailure(blueprint) }
+    try { plan = store.studioPlan(process, blueprint, { includeDecisions: true, environmentModels: envModels }) }
+    catch { throw draftPlanFailure(blueprint, store.directory().adoptions.find(a => a.processId === process.id)?.sourceId) }
     const result = await author.validateDraft(plan, { deployment: parsed.data.deployment })
     response.json({
       valid: result.valid,
@@ -652,8 +651,8 @@ export function registerStudioConnectionRoutes(
     try {
       const envModels = await resolveFreshEnvironmentModels(abortController.signal)
       let plan
-      try { plan = buildMappedStudioPlan(process, blueprint, { includeDecisions: true, environmentModels: envModels }) }
-      catch { throw draftPlanFailure(blueprint) }
+      try { plan = store.studioPlan(process, blueprint, { includeDecisions: true, environmentModels: envModels }) }
+      catch { throw draftPlanFailure(blueprint, store.directory().adoptions.find(a => a.processId === process.id)?.sourceId) }
 
       const targetScope = targetScopeSchema.safeParse({
         origin: 'https://copilotstudio.microsoft.com',

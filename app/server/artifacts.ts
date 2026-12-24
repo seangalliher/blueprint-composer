@@ -1,3 +1,4 @@
+import type { buildStudioDraftPlan } from '../src/domain/studio-draft.js'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import {
@@ -17,7 +18,7 @@ export interface ArtifactRepository {
 type ArtifactDatabase = Pick<DatabaseSync, 'exec' | 'prepare'>
 const pageSchema = z.strictObject({ limit: z.number().int().min(1).max(1000), offset: z.number().int().nonnegative() })
 
-function requireSnapshot(manifest: GenerationManifest, value: GenerationSnapshot, hash: ArtifactHasher, options: { retained?: boolean } = {}): GenerationSnapshot {
+function requireSnapshot(manifest: GenerationManifest, value: GenerationSnapshot, hash: ArtifactHasher, options: { retained?: boolean; compileInvoice?: typeof buildStudioDraftPlan } = {}): GenerationSnapshot {
   const snapshot = generationSnapshotSchema.parse(value)
   const { contentHash: _capabilityHash, ...capability } = manifest.capability
   const { contentHash: _bindingHash, ...bindings } = manifest.bindings
@@ -40,7 +41,10 @@ export class SqliteArtifactRepository implements ArtifactRepository {
   private readonly database: ArtifactDatabase
   private readonly hash: ArtifactHasher
 
-  constructor(database: ArtifactDatabase, hash: ArtifactHasher) {
+  private readonly compileInvoice?: typeof buildStudioDraftPlan
+
+  constructor(database: ArtifactDatabase, hash: ArtifactHasher, compileInvoice?: typeof buildStudioDraftPlan) {
+    this.compileInvoice = compileInvoice
     this.database = database
     this.hash = hash
     database.exec(`
@@ -84,7 +88,7 @@ export class SqliteArtifactRepository implements ArtifactRepository {
   saveGeneration(jobId: string, value: GenerationManifest, original: GenerationSnapshot): GenerationArtifact {
     generationArtifactSchema.shape.jobId.parse(jobId)
     const manifest = validateGenerationManifest(value, this.hash)
-    const snapshot = requireSnapshot(manifest, original, this.hash)
+    const snapshot = requireSnapshot(manifest, original, this.hash, { compileInvoice: this.compileInvoice })
     const existing = this.get(jobId)
     if (existing) {
       if (existing.manifest.manifestHash !== manifest.manifestHash || canonicalArtifactJson(existing.snapshot) !== canonicalArtifactJson(snapshot)) {
@@ -140,7 +144,7 @@ export class SqliteArtifactRepository implements ArtifactRepository {
     if (!row) return undefined
     const manifest = validateGenerationManifest(JSON.parse(row.manifest as string), this.hash)
     if (manifest.id !== row.manifest_id || manifest.process.id !== row.process_id || manifest.createdAt !== row.created_at) throw new Error('Stored generation identity mismatch.')
-    const snapshot = requireSnapshot(manifest, JSON.parse(row.snapshot as string) as GenerationSnapshot, this.hash, { retained: true })
+    const snapshot = requireSnapshot(manifest, JSON.parse(row.snapshot as string) as GenerationSnapshot, this.hash, { retained: true, compileInvoice: this.compileInvoice })
     const observations = this.database.prepare('SELECT record FROM artifact_observations WHERE job_id = ? ORDER BY julianday(checked_at), rowid').all(jobId)
     return generationArtifactSchema.parse({ jobId, manifest, snapshot, artifactUrl: row.artifact_url, observations: observations.map(record => JSON.parse(record.record as string)) })
   }

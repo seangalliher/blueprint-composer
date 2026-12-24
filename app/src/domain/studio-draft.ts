@@ -155,10 +155,12 @@ export function companyDraftReference(id: string) {
   return /^company-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-([0-9a-f]{12})$/i.exec(id)?.[1].toUpperCase()
 }
 
-export function reviewDraftName(process: Pick<ManagedProcess, 'name' | 'id'>, version: number) {
+export function reviewDraftName(process: Pick<ManagedProcess, 'name' | 'id'>, version: number, legacy = false) {
   const ref = companyDraftReference(process.id)
   if (!ref) return `PBC ${process.name.slice(0, 65)} v${version}`
-  const title = process.name.slice(0, 52).replace(/[\uD800-\uDBFF]$/, '').trimEnd()
+  const name = !legacy && process.name === 'Vendor invoice exception resolution (1% price review)'
+    ? 'Vendor invoice exception resolution (1% review)' : process.name
+  const title = name.slice(0, 52).replace(/[\uD800-\uDBFF]$/, '').trimEnd()
   return `PBC ${title} ${ref} v${version}`
 }
 

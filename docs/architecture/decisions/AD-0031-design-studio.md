@@ -197,3 +197,27 @@ existing design opens unchanged, including its own workflow references.
 Reject edited mappings, stale versions and company copies. Never carry a
 connection, approval, workflow or execution from one process to the other.
 Keep the separate Finance check and illustrative collection lab independent.
+
+## Company adoption of a reviewed invoice policy
+
+The shared comparison still creates only shared alternatives. A company can
+adopt either or both. Resolve the selected policy from the stored adoption
+and its immutable process and blueprint revisions. Validate that source using
+the same AP-SOP-014 digest and exact mapping as the shared workflow. Rebuild
+the expected sanitized copy before compiling a company draft. Refuse changes
+to executable content instead of silently falling back to an advisory branch.
+An exact restoration may use the new local revision.
+
+Use the local process and blueprint identities, the reviewed public outcome
+and the sanitized local steps. Keep company profile, goals, reviewer notes,
+source workflows and original evidence out of the generated draft. Retain
+the deterministic price and quantity checks and tool-free AP review. Changes
+to a shared policy never silently revise an existing local adoption. This
+does not authorize a connected operation or enable the separate ERP pilot.
+
+The generation manifest must retain and verify the exact invoice rule.
+For a mapped decision, reconstruct the approved plan from pinned versions
+on the server when recording and reopening it. Compare its instructions
+and branch mapping. A stored rule does not grant permission to select a
+compiler. Unknown or mismatched rules fail validation. Continue to reopen
+older advisory artifacts using their original generic compilation.

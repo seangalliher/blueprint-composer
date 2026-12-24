@@ -1437,3 +1437,20 @@ Example values stay in the preview. Use **Create workflow** to review the
 selected rule before any Studio deployment. This comparison only supports
 the two reviewed supplied-data designs. It leaves Finance settings, company
 copies and the separate sandbox check unchanged.
+
+### Apply a reviewed invoice policy to a company
+
+Choose the shared 1% or 2% process and **Use in a company**. Set a local
+owner, reviewer and outcome. Each company gets its own steps and workflow
+links. To compare two thresholds in one company, adopt both shared processes.
+
+In **Workflows → Plan deployment**, select the company draft and validate it
+in Studio. Check **Price rule** on step 4. Confirm the percentage and the
+$100 line limit before creating anything. The draft uses supplied case
+details. It leaves ERP settings and invoices alone. Independent approval
+still requires a person.
+
+The price mapping follows the adopted source revision. Editing the steps
+breaks that mapping. Restore the reviewed design before trying again.
+A previous advisory workflow stays unchanged. Check its own history before
+assuming it uses a price rule.

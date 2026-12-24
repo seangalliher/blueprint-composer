@@ -1,3 +1,8 @@
+export function invoicePolicy(id: string) {
+  if (id === 'procure-to-pay-invoice-review-strict') return true
+  if (id === 'procure-to-pay-invoice-review') return false
+}
+
 /** One USD invoice line. Prices are integer cents, quantity is a whole number. */
 export function invoicePricePolicy(strict: boolean) {
   const percent = strict ? 1 : 2

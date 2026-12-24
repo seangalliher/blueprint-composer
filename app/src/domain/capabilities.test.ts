@@ -91,6 +91,13 @@ describe('AD-0005 capability coverage', () => {
     const mcpManifest = createGenerationManifest({ ...legacyInput, plan: mcpPlan }, hash, { includeDecisions: true })
     expect(mcpManifest.plannedDecisions?.length).toBe(decisions.length)
     expect(mcpManifest.manifestHash).not.toBe(legacyManifest.manifestHash)
+    const local = { ...legacyInput.process, id: 'company-00000000-0000-4000-8000-123456abcdef',
+      name: 'Vendor invoice exception resolution (1% price review)' }
+    const old = buildStudioDraftPlan(local, legacyInput.blueprint)
+    old.name = 'PBC ' + local.name.slice(0, 52) + ' 123456ABCDEF v' + legacyInput.blueprint.version
+    const previous = { ...legacyInput, process: local, plan: old }
+    expect(() => createGenerationManifest(previous, hash)).toThrow()
+    expect(createGenerationManifest(previous, hash, { retained: true }).expectedArtifact.name).toBe(old.name)
 
     // Phrase-aware polarity classification must not invert negated phrases or prepositions regardless of outgoing-edge order.
     for (const [positiveLabel, negativeLabel] of [['No missing facts', 'Missing facts'], ['Eligible', 'Not eligible'], ['In valid range', 'Out of range']] as const) {
