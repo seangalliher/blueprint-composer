@@ -5,6 +5,8 @@ import { deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/
 import type { StudioConnectionStatus } from '../ui/studio-mcp-client'
 import { loadProcessHistory } from '../ui/process-catalog-helpers'
 import { navigationSearch } from '../ui/navigation'
+import { LinkedChecks } from './LinkedChecks'
+import { linkCheck } from '../ui/linked-checks'
 import { WorkflowReadback } from './WorkflowReadback'
 import { requestJson } from '../ui/workbench'
 import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
@@ -76,6 +78,12 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
     return { c, d, review:d && inspectDesign(d, c.pin, status?.signedIn ? env?.id : undefined) }
   })
   const recorded = items.filter(item => item.review?.receipts.length).length
+  const scope = deploymentScope(status, selected, enabled)
+  const links = scope && env?.type?.toLowerCase() === 'sandbox' && status?.signInKey && items.length > 1
+    ? items.flatMap(({ d, review }) => d && review ? review.receipts.map(link => ({
+        link, design: d, request: linkCheck(d, link, env.id, status.signInKey!),
+      })) : [])
+    : []
   return <>
     <div className="deploy-summary">
       <strong>{choices.length} selected</strong>
@@ -86,6 +94,9 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
       ? 'The selection has changed. Choose Use environment above to switch. Links still refer to '+env.name+'.'
       : 'Review locally. To continue in Studio, choose a non-default sandbox or developer environment above and check readiness and maker access.'}</p>}
     {enabled && <p>Reviewing as {status?.account}. Check Studio history before retrying an interrupted operation.</p>}
+    {scope && links.length > 0 && <LinkedChecks
+      key={JSON.stringify(links.map(({design,link}) => [revisionKey(design),link]))}
+      rows={links} scope={scope} disabled={disabled}/>}
     <DeploymentSupport disabled={disabled} target={enabled && env?.type?.toLowerCase()==='sandbox' && status?.signInKey &&
       items.some(({d})=>d?.origin?.collection)
       ? {environmentId:env.id,signInKey:status.signInKey} : undefined}>

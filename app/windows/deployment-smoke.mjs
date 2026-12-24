@@ -123,6 +123,9 @@ try {
     if(path.endsWith('/drift')){
       const input=req.postDataJSON()
       reads.push(input)
+      if (input.processId === 'local-two')
+        return reply({workflowId:input.workflowId,environmentId:env.id,revision:'rev-2',status:'aligned',
+          lifecycle:'draft',checkedAt:now,driftReasons:[]})
       return reply({workflowId:input.workflowId,environmentId:env.id,revision:'rev-2',status:'drifted',
         lifecycle:'published',checkedAt:now,driftReasons:['Name changed']})
     }
@@ -233,6 +236,14 @@ try {
   await expect(plan).toContainText('Studio revision rev-2')
   await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
   expect(reads).toHaveLength(1)
+  const group=plan.getByRole('region',{name:'Linked workflow comparison'})
+  await button('Check linked workflows (2)').click()
+  await expect(group).toContainText('Matches saved link and current blueprint · 1 of 2')
+  await expect(group).toContainText('Definition changed')
+  await expect(group).toContainText('Matches saved link')
+  expect(reads.slice(1).map(r=>r.deployment.company)).toEqual([null,{id:'north',version:1}])
+  expect(reads[2].processId).toBe('local-two')
+  await checkAccess(page,'Compare linked workflows')
   // Restore the incomplete fixture for the separate restart test below.
   records[1]=original
   expect(writes[1].deployment.company).toEqual({id:'north',version:1})
@@ -243,7 +254,8 @@ try {
   await expect(plan).toContainText('Studio · West')
   await expect(plan).toContainText('0 of 2 linked here')
   await expect(plan).not.toContainText('Definition changed in Studio')
-  expect(reads).toHaveLength(1)
+  await expect(group).toHaveCount(0)
+  expect(reads).toHaveLength(3)
   expect(writes).toHaveLength(2)
   await page.reload()
   await button('Plan deployment').click()

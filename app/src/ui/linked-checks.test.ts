@@ -1,0 +1,78 @@
+import { expect, it } from 'vitest'
+import { sampleOrganization } from './portfolio'
+import { deploymentScope } from './deployment-review'
+import { checkLinks, compareLink, linkCheck } from './linked-checks'
+import type { StudioConnectionStatus, StudioWorkflowDrift } from './studio-mcp-client'
+
+const data = sampleOrganization()
+const process = data.processes.find(p => p.blueprintId === 'invoice-exception-triage')!
+const blueprint = data.blueprints.find(b => b.id === process.blueprintId)!
+const design = { process, blueprint, companyId: 'north', companyVersion: 2, company: 'North' }
+const environmentId = '00000000-0000-4000-8000-000000000000'
+const workflowId = '11111111-1111-4111-8111-111111111111'
+const link = { ...process.workflows[0], lifecycle: 'draft' as const, serviceRevision: 'r1',
+  url: 'https://copilotstudio.microsoft.com/environments/' + environmentId + '/flows/' + workflowId,
+  verification: 'service-verified' as const, blueprintVersion: blueprint.version }
+const request = linkCheck(design, link, environmentId, 'key')!
+const row = { design, link, request }
+const report: StudioWorkflowDrift = { workflowId, environmentId, lifecycle:'draft', status:'aligned',
+  revision:'r1', checkedAt:'2026-03-04T00:00:00Z', driftReasons:[] }
+const session: StudioConnectionStatus = {
+  transport:'mcp', bridgeVersion:'test',ring:'test',signedIn:true, signingIn:false,
+  account:'owner@example.org',signInKey:'key',onlineToolCount:10,environmentAllowed:true,
+  environment:{id:environmentId,type:'Sandbox',name:'Trial sandbox'},contractVerified:true,
+  ready:true,checkedAt:report.checkedAt,
+}
+const scope = deploymentScope(session, environmentId, true)!
+
+it('checks the exact company, target, revision, definition and lifecycle', () => {
+  expect(request.deployment.company).toEqual({id:'north',version:2})
+  expect(linkCheck(design,link,workflowId,'key')).toBeUndefined()
+  expect(linkCheck(design,{...link,verification:'user-linked'},environmentId,'key')).toBeUndefined()
+  expect(linkCheck({...design,companyVersion:undefined},link,environmentId,'key')).toBeUndefined()
+  expect(compareLink(row,report)).toBe('Matches saved link')
+  for (const change of [{environmentId:workflowId},{workflowId:environmentId},{checkedAt:'invalid'},
+    {lifecycle:'unknown' as const},{revision:'unknown'},{revision:undefined}])
+    expect(compareLink(row,{...report,...change})).toBe('Unverified')
+  expect(compareLink(row,{...report,status:'missing'})).toBe('Not found')
+  expect(compareLink(row,{...report,driftReasons:['changed']})).toBe('Definition changed')
+  expect(compareLink(row,{...report,revision:'r2'})).toBe('Revision changed')
+  expect(compareLink(row,{...report,lifecycle:'published'})).toBe('State changed')
+  expect(compareLink({...row,link:{...link,blueprintVersion:link.blueprintVersion+1}},report))
+    .toBe('Different blueprint revision')
+})
+
+it('keeps failed and manual links separate without retrying',async()=>{
+  let reads=0
+  const results=await checkLinks([row,{...row,request:undefined},row],scope,new AbortController().signal,()=>{},async url=>{
+    if(url==='/api/studio/connection')return Response.json(session)
+    expect(url).toBe('/api/studio/mcp/drift')
+    return ++reads===1 ? new Response('',{status:503}) : Response.json(report)
+  })
+  expect(reads).toBe(2)
+  expect(results.map(r=>r.outcome)).toEqual(['Unverified','Unverified','Matches saved link'])
+})
+
+it('stops between reads without checking a second draft or returning a partial report', async () => {
+  const controller = new AbortController()
+  let reads = 0
+  await expect(checkLinks([row, row], scope, controller.signal, () => controller.abort(), async url => {
+    if (url === '/api/studio/connection') return Response.json(session)
+    reads++
+    return Response.json(report)
+  })).rejects.toMatchObject({ name: 'AbortError' })
+  expect(reads).toBe(1)
+})
+
+it('discards the entire snapshot if the session changes during or after the reads',async()=>{
+  for(const changeAt of [1,2,3]){
+    let checks=0,reads=0
+    await expect(checkLinks([row,row],scope,new AbortController().signal,()=>{},async url=>{
+      if(url==='/api/studio/connection')
+        return Response.json(++checks===changeAt?{...session,signInKey:'other'}:session)
+      reads++
+      return Response.json(report)
+    })).rejects.toThrow('Target changed')
+    expect(reads).toBe(changeAt-1)
+  }
+})

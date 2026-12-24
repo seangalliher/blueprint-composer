@@ -241,6 +241,15 @@ another draft. Changing the environment clears the comparison.
    the environment before retrying. Do not assume an empty list rules out
    an interrupted write.
 
+With multiple processes selected in a sandbox, **Check linked workflows**
+compares the selected processes’ saved links with Studio one at a time.
+The button counts eligible service-verified links. The results count
+individual links, including any that could not be verified. Processes
+without links are outside the comparison. A match requires the current
+blueprint, matching definition, revision and draft or published state.
+Changing the selection, sandbox or sign-in clears the snapshot. No runs,
+publications or link updates happen during the check.
+
 Before starting, choose **Save or resume a selection → Save selection**.
 Keep the downloaded JSON file private. It contains fingerprints of the
 selected designs for matching in this workspace. Closing the planner

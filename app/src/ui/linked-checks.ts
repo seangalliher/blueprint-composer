@@ -1,0 +1,76 @@
+import type { WorkflowLink } from '../domain/process-catalog'
+import { studioWorkflowIdentity } from '../domain/process-catalog'
+import { type Design, deploymentScope } from './deployment-review'
+import {
+  checkStudioMcpWorkflowDrift, fetchStudioConnectionStatus, type StudioWorkflowDrift,
+} from './studio-mcp-client'
+
+export function linkCheck(d: Design, link: WorkflowLink, environmentId: string, signInKey: string) {
+  const identity = studioWorkflowIdentity(link.url)
+  if (!identity || identity.environmentId !== environmentId.toLowerCase() ||
+    link.verification !== 'service-verified' || !d.blueprint || d.process.blueprintId !== d.blueprint.id ||
+    (d.companyId !== 'shared' && !d.companyVersion)) return
+  return {
+    ...identity,
+    processId: d.process.id,
+    deployment: {
+      signInKey, environmentId, processVersion: d.process.version,
+      company: d.companyId === 'shared' ? null : { id: d.companyId, version: d.companyVersion! },
+      blueprintId: d.blueprint.id, blueprintVersion: d.blueprint.version,
+    },
+  }
+}
+
+export type LinkedCheck = {
+  design: Design
+  link: WorkflowLink
+  request: ReturnType<typeof linkCheck>
+}
+
+export function compareLink({ link, request }: LinkedCheck, report: StudioWorkflowDrift) {
+  if (!request || report.environmentId !== request.environmentId || report.workflowId !== request.workflowId ||
+    !Number.isFinite(Date.parse(report.checkedAt))) return 'Unverified'
+  if (report.status === 'missing') return 'Not found'
+  if (report.status === 'drifted' || report.driftReasons.length) return 'Definition changed'
+  if (request.deployment.blueprintVersion !== link.blueprintVersion) return 'Different blueprint revision'
+  if (!report.revision || !link.serviceRevision ||
+    [report.revision, link.serviceRevision].some(v => !v.trim() || /^(unknown|unversioned)$/i.test(v.trim())) ||
+    !report.lifecycle || report.lifecycle === 'unknown' || link.lifecycle === 'unknown') return 'Unverified'
+  if (report.lifecycle !== link.lifecycle) return 'State changed'
+  if (report.revision !== link.serviceRevision) return 'Revision changed'
+  return 'Matches saved link'
+}
+
+type Result = { outcome: ReturnType<typeof compareLink>; checkedAt?: string }
+export async function checkLinks(
+  rows: LinkedCheck[], scope: string, signal: AbortSignal,
+  progress: (count: number) => void, fetcher: typeof fetch = fetch,
+) {
+  const results: Result[] = []
+  const assertTarget = async (environment: string) => {
+    signal.throwIfAborted()
+    const status = await fetchStudioConnectionStatus(fetcher, signal)
+    signal.throwIfAborted()
+    if (status.signingIn || status.environment?.type?.toLowerCase() !== 'sandbox' ||
+        deploymentScope(status, environment, true) !== scope) throw Error('Target changed')
+  }
+  for (const row of rows) {
+    signal.throwIfAborted()
+    let result: Result = { outcome: 'Unverified' }
+    if (row.request) {
+      await assertTarget(row.request.environmentId)
+      try {
+        const report = await checkStudioMcpWorkflowDrift(row.request, fetcher, signal)
+        const outcome = compareLink(row, report)
+        if (outcome !== 'Unverified') result = { outcome, checkedAt: report.checkedAt }
+      } catch {
+        signal.throwIfAborted()
+      }
+    }
+    results.push(result)
+    progress(results.length)
+  }
+  const first = rows.find(r => r.request)?.request
+  if (first) await assertTarget(first.environmentId)
+  return results
+}
