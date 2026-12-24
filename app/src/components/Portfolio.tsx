@@ -548,6 +548,8 @@ export function Portfolio() {
       onClose={() => { if(!busy) planDeployment(false) }}>
       <Suspense fallback="Loading deployment review…">
         <Studio mode={data.mode} onBusyChange={lock} onProcessUpdated={updated} deployment={{
+          savedLink:(current,base)=>setData(old=>({...old,processes:old.processes.map(
+            entry=>entry.id===base.id && entry.version===base.version ? current : entry)})),
           designs:processes.map(p => {
             const companyId=companyOf(p)
             const profile=directory.companies.find(c=>c.id===companyId)

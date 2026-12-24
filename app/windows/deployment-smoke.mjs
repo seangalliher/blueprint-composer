@@ -179,6 +179,33 @@ try {
   await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
   await expect(plan.getByRole('link',{name:'Open process history'})).toHaveAttribute('href',/processId=local-two/)
   await expect(plan).toContainText('1 of 2 linked here')
+  await button('Refresh saved link').click()
+  await expect(plan).toContainText('No new verified link here yet')
+  const original=records[1]
+  const receipt={...records[0].workflows[0],name:'Regional review',serviceRevision:'rev-2',
+    url:records[0].workflows[0].url.replace('22222222','33333333')}
+  records[1]={...original,version:original.version+1,workflows:[{...receipt,url:receipt.url.replace(env.id,envs[0].id)}]}
+  await button('Refresh saved link').click()
+  await expect(plan).toContainText('No new verified link here yet')
+  await expect(plan).toContainText('1 of 2 linked here')
+  for(const invalid of [{...receipt,blueprintVersion:receipt.blueprintVersion+1},{...receipt,verification:'manual'}]){
+    records[1]={...original,version:original.version+1,workflows:[invalid]}
+    await button('Refresh saved link').click()
+    await expect(plan).toContainText('No new verified link here yet')
+    await expect(plan).toContainText('1 of 2 linked here')
+  }
+  await page.route('**/api/process-catalog',route=>route.abort(),{times:1})
+  await button('Refresh saved link').click()
+  await expect(plan).toContainText('Could not confirm this process revision')
+  await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
+  records[1]={...original,version:original.version+1,workflows:[receipt]}
+  await button('Refresh saved link').click()
+  await expect(plan).toContainText('2 of 2 linked here')
+  await expect(plan).toContainText('Studio revision rev-2')
+  await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
+  expect(reads).toHaveLength(1)
+  // Restore the incomplete fixture for the separate restart test below.
+  records[1]=original
   expect(writes[1].deployment.company).toEqual({id:'north',version:1})
   await expect(plan).toContainText('Company v1 · No ERP mapping')
   expect(writes).toHaveLength(2)

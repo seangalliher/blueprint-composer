@@ -6,12 +6,14 @@ import type { StudioConnectionStatus } from '../ui/studio-mcp-client'
 import { loadProcessHistory } from '../ui/process-catalog-helpers'
 import { navigationSearch } from '../ui/navigation'
 import { WorkflowReadback } from './WorkflowReadback'
-import { studioWorkflowIdentity } from '../domain/process-catalog'
+import { requestJson } from '../ui/workbench'
+import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
 import { DeploymentSelection } from './DeploymentSelection'
 import type { Choice } from '../ui/deployment-selection'
 import './DeploymentReview.css'
 
 export interface DeploymentChoices {
+  savedLink: (current: ManagedProcess, base: ManagedProcess) => void
   designs: Design[]
   unused: Blueprint[]
   assign: (id: string) => void
@@ -61,7 +63,7 @@ export function DeploymentReview(props: Props) {
   </section>
 }
 
-function ReviewSet({ choices, designs, enabled, status, selected, remove, author, visit, disabled }: Props & {
+function ReviewSet({ choices, designs, enabled, status, selected, remove, author, visit, disabled, savedLink }: Props & {
   choices: Choice[]
   enabled: boolean
   remove: (id:string) => void
@@ -129,15 +131,32 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
         {canOpen && <button className="button button-primary" type="button" disabled={disabled} aria-expanded={active===p.id}
           onClick={() => select(active===p.id ? '' : p.id)}>{active===p.id?'Close review':'Review in Studio'}</button>}
         {blocked && <button className="button button-secondary" type="button" disabled={disabled} onClick={() => visit(d)}>Open process</button>}
-        {canOpen && b && active===p.id && <CheckHistory design={{...d,blueprint:b}} author={author}/>}
+        {canOpen && b && active===p.id && <CheckHistory design={{...d,blueprint:b}} author={author} environment={env!.id} savedLink={savedLink}/>}
       </section>
     })}
   </>
 }
 
-function CheckHistory({design, author}: {design: Design & {blueprint: Blueprint}; author: Props['author']}) {
+function CheckHistory({design, author, environment, savedLink}: {environment:string; savedLink: Props['savedLink']; design: Design & {blueprint: Blueprint}; author: Props['author']}) {
   const [state, setState] = useState<'checking'|'clear'|'failed'|'inspect'>('checking')
+  const [receipt, lookup] = useState<'idle'|'loading'|'missing'|'error'>('idle')
   const {process:p,blueprint:b} = design
+  useEffect(() => {
+    if (receipt !== 'loading') return
+    const controller = new AbortController()
+    void requestJson<ManagedProcess[]>('/api/process-catalog', { signal:controller.signal }).then(records => {
+      if (controller.signal.aborted) return
+      const current = records.find(record => record.id === p.id)
+      if (!current || current.blueprintId !== b.id || current.version < p.version) return lookup('error')
+      const linked = current.workflows.some(w =>
+        studioWorkflowIdentity(w.url)?.environmentId === environment.toLowerCase() &&
+        w.verification === 'service-verified' && w.blueprintVersion === b.version)
+      if (!linked || current.version === p.version) return lookup('missing')
+      lookup('idle')
+      savedLink(current,p)
+    }).catch(() => { if (!controller.signal.aborted) lookup('error') })
+    return () => controller.abort()
+  }, [receipt,p,b,environment,savedLink])
   useEffect(() => {
     if (state !== 'checking') return
     const controller = new AbortController()
@@ -155,6 +174,14 @@ function CheckHistory({design, author}: {design: Design & {blueprint: Blueprint}
   return <div>
     <p role="alert">{state==='failed' ? 'Could not verify the complete draft history.' :
       'Draft creation is unconfirmed. Check the process and Studio before attempting another draft.'}</p>
+    {state==='inspect' && <>
+      <button type="button" className="button button-secondary" disabled={receipt==='loading'}
+        onClick={()=>lookup('loading')}>Refresh saved link</button>
+      <p role="status">{receipt==='loading' ? 'Checking local records…'
+        : receipt==='missing' ? 'No new verified link here yet. A draft may still exist in Studio. Check history before retrying.'
+        : receipt==='error' ? 'Could not confirm this process revision. Reload the portfolio and check history.'
+        : 'Look for a verified link saved locally for this blueprint and environment. This sends no Studio request.'}</p>
+    </>}
     <a href={history+'&from=portfolio'}>Open process history</a>
     {state==='failed' && <button className="button button-secondary" onClick={()=>setState('checking')}>Check history again</button>}
   </div>

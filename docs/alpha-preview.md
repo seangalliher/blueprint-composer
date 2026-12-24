@@ -189,6 +189,13 @@ company copy. It adds no company name or legal entity code. Existing drafts
 keep their original names. Use the saved workflow link and environment to
 verify identity before acting.
 
+If a create response is lost, choose **Refresh saved link**. Composer checks
+the local process for a service-verified link to that blueprint revision in
+the selected environment. It keeps the other selections and sends no Studio
+request. If a link appears, use **Check Studio version** to compare it with
+the service. A missing link does not prove the draft was never created.
+Check process history and Studio before considering another attempt.
+
 For a service-verified workflow in the selected sandbox, choose **Check
 Studio version** beside the recorded link. Read the definition, revision
 and lifecycle separately. A changed definition deserves review even if the
