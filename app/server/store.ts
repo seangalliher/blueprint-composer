@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
 import {definitions, financeValues} from '../src/domain/finance-template.js'
-import {packs as companyPacks,proposal,assess,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
+import {packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
@@ -1746,6 +1746,7 @@ export class BlueprintStore {
       const state=this.companyDesign(input.company)
       if((state.history[0]?.version??0)!==input.previous||state.fingerprint!==input.fingerprint)throw new ApiError('VERSION_CONFLICT')
       if(input.draft.core && (input.draft.environment!=='Dynamics 365' || input.draft.core.entity!==state.current.company.entity))throw new ApiError('VERSION_CONFLICT')
+      if(input.draft.requirements?.some(link=>!currentStep(state.current.processes,link)))throw new ApiError('VERSION_CONFLICT')
       if(input.reviewed&&designIssues(state.current,input.draft,state.duplicate,state.peers).length)throw new ApiError('VERSION_CONFLICT')
       const record:Proposal={...input,version:input.previous+1,date:new Date().toISOString()}
       this.database.prepare('INSERT INTO company_designs VALUES (?,?,?)').run(input.company,record.version,JSON.stringify(record))

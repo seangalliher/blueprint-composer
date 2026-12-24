@@ -1,4 +1,5 @@
-import type { CompanyView, Design } from '../domain/company-design'
+import { setup } from '../domain/core-foundation'
+import { currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
 import { WorkflowReadback, type CompanySnapshot } from './WorkflowReadback'
 import type { setupPlan } from '../domain/setup-plan'
 
@@ -8,14 +9,25 @@ export function ImplementationReview({
   plan,
   draft,
   open,
+  change,
 }: {
   process: CompanyView['current']['processes'][number]
   snapshot?: CompanySnapshot
   plan: ReturnType<typeof setupPlan>
   draft: Design
   open: () => void
+  change?: (links: Requirement[]) => void
 }) {
   const p = process
+  const all = draft.requirements ?? []
+  const links = all.filter(link => currentStep([p], link))
+  const available = (step: string, key: string, except?: Requirement) =>
+    !all.some(r => r !== except && r.process === p.id && r.step === step && r.setting === key)
+  const next = p.steps.find(s => setup.some(([key]) => available(s.id, key)))
+  const setting = next && setup.find(([key]) => available(next.id, key))?.[0]
+  function replace(link: Requirement, patch: Partial<Requirement>) {
+    change?.(all.map(r => r === link ? { ...r, ...patch } : r))
+  }
   return (
     <details className="pf-step" style={{ overflowWrap: 'anywhere' }}>
       <summary>
@@ -54,8 +66,57 @@ export function ImplementationReview({
             ))}
           </ol>
         </>
-      ) : (
-        <p>Review the steps manually to identify required controls.</p>
+      ) : !links.length && <p>Review the steps manually to identify required controls.</p>}
+      {change && (
+        <>
+          <h4>Company requirements · {links.length}</h4>
+          <p>Link a step to the company setting it needs. Save with the company design in Review.</p>
+          {links.map((link, index) => {
+            const row = plan?.steps.find(s => s.id === 'foundation.' + link.setting)
+            return (
+              <fieldset key={index}>
+                <legend>Requirement {index + 1} · Blueprint v{link.revision}</legend>
+                <label>
+                  Process step
+                  <select value={link.step} onChange={e => {
+                    const step = p.steps.find(s => s.id === e.target.value)!
+                    replace(link, { step: step.id, label: step.label })
+                  }}>
+                    {p.steps.map((s, i) => (
+                      <option key={s.id} value={s.id} disabled={!available(s.id, link.setting, link)}>
+                        {i + 1}. {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Required setting
+                  <select value={link.setting} onChange={e =>
+                    replace(link, { setting: e.target.value as Requirement['setting'] })}>
+                    {setup.map(([key, label]) => (
+                      <option key={key} value={key} disabled={!available(link.step, key, link)}>{label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Why this step needs it
+                  <textarea rows={2} maxLength={600} value={link.reason}
+                    onChange={e => replace(link, { reason: e.target.value })} />
+                </label>
+                {row && <p>{row.action} · {row.status}{row.waiting.length ? ' · Depends on ' + row.waiting.join(', ') : ''}</p>}
+                <button type="button" onClick={() => change(all.filter(r => r !== link))}>
+                  Remove requirement
+                </button>
+              </fieldset>
+            )
+          })}
+          {next && setting && all.length < 200 && (
+            <button type="button" onClick={() => change([...all, {
+              process: p.id, blueprint: p.blueprint, revision: p.revision,
+              step: next.id, label: next.label, setting, reason: '',
+            }])}>Link a core setting</button>
+          )}
+        </>
       )}
       <h4>Implementation status</h4>
       {plan ? (

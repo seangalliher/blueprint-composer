@@ -1,4 +1,4 @@
-import { coreFoundation, compareSetup, validId } from './core-foundation.js'
+import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
 import { z } from 'zod'
 import type { Directory } from './companies'
 import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
@@ -49,7 +49,27 @@ export const packs = {
   },
 } as const
 const text = z.string().trim().min(1).max(600)
+const requirement = z.strictObject({
+  process: text,
+  blueprint: text,
+  revision: z.int().positive(),
+  step: text,
+  label: z.string().min(1).max(1000),
+  setting: z.enum(setup.map(([key]) => key)),
+  reason: text,
+})
+export type Requirement = z.infer<typeof requirement>
+export function currentStep(
+  processes: { id: string; blueprint: string; revision: number; steps: { id: string; label: string }[] }[],
+  link: Requirement,
+) {
+  return processes.some(p => p.id === link.process && p.blueprint === link.blueprint &&
+    p.revision === link.revision && p.steps.some(s => s.id === link.step && s.label === link.label))
+}
 export const design = z.strictObject({
+  requirements: z.array(requirement).max(200).refine(rows =>
+    new Set(rows.map(r => JSON.stringify([r.process, r.step, r.setting]))).size === rows.length,
+  ).optional(),
   core: coreFoundation.optional(),
   pack: z.enum(['Acquisition', 'Joint venture', 'Professional services']),
   owner: text,
@@ -99,6 +119,7 @@ export function assess(
       const invoice = roles(b, origin?.collection)
       return {
         id: p.id,
+        steps: b.nodes.map(({ id, label }) => ({ id, label })),
         foundation: invoice ? [
           { step: invoice.read.label, requires: ['organization', 'procurement'], purpose: 'Collect purchase order and receipt evidence' },
           { step: invoice.check.label, requires: ['matching', 'tolerance'], purpose: 'Check the variance against policy' },

@@ -100,6 +100,15 @@ try {
     await dialog.locator('summary').filter({hasText:'Source to pay'}).first().click()
     await expect(dialog).toContainText('Independent design')
     await expect(dialog).toContainText(company + ' policy')
+    if (pack === 'Professional services') {
+      await expect(dialog.getByRole('textbox', { name: 'Why this step needs it' })).toHaveValue('Parent account mapping')
+      await button('Remove requirement').click()
+    }
+    await expect(dialog).toContainText('Company requirements · 0')
+    await button('Link a core setting').click()
+    await select('Required setting', 'Chart of accounts')
+    await dialog.getByRole('textbox', { name: 'Why this step needs it' }).fill(company + ' account mapping')
+    await checkAccess(page,'Process requirements')
     await expect(dialog).not.toContainText('Dependent operations blocked')
     await button('Capabilities').click()
     await button('Design target company').click()
@@ -126,6 +135,10 @@ try {
     await expect(
       dialog.getByRole('combobox', { name: 'Starting point' }),
     ).toHaveValue(pack)
+    await button('Business Core').click()
+    await dialog.locator('summary').filter({hasText:'Source to pay'}).first().click()
+    await expect(dialog.getByRole('textbox', { name: 'Why this step needs it' })).toHaveValue(company + ' account mapping')
+    await expect(dialog.getByRole('combobox', { name: 'Required setting' })).toHaveValue('ledger')
     if (pack === 'Professional services') {
       await button('Review').click()
       await dialog.getByText('Previous versions').click()

@@ -1,6 +1,7 @@
+import { setup } from '../domain/core-foundation'
 import { ImplementationReview } from './ImplementationReview'
 import { setupPlan } from '../domain/setup-plan'
-import type { CompanyView, Design } from '../domain/company-design'
+import { currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
 
 export function CorePlan({
   view,
@@ -8,15 +9,26 @@ export function CorePlan({
   dirty,
   configure,
   inspect,
+  change,
 }: {
   view: CompanyView
   draft: Design
   dirty: boolean
   configure: (page: string) => void
   inspect: (id: string) => void
+  change: (links: Requirement[]) => void
 }) {
   const entity = view.current.company.entity
   const plan = setupPlan(entity, draft, view)
+  const links = draft.requirements ?? []
+  const outdated = links.filter(link => !currentStep(view.current.processes, link))
+  const usage = new Map<string, string[]>()
+  for (const link of links) {
+    const process = view.current.processes.find(p => currentStep([p], link))
+    if (!process) continue
+    const id = 'foundation.' + link.setting
+    usage.set(id, [...(usage.get(id) ?? []), process.name + ' · ' + link.label + ' · ' + link.reason])
+  }
   return (
     <>
       <h3>Business Core · {draft.environment}</h3>
@@ -68,6 +80,12 @@ export function CorePlan({
                   {row.shared ? 'Potentially shared' : 'Company'} · {row.status}
                   {row.waiting.length ? ' · Depends on ' + row.waiting.join(', ') : ''}
                 </small>
+                {usage.has(row.id) && (
+                  <details>
+                    <summary>Linked steps · {usage.get(row.id)?.length}</summary>
+                    {usage.get(row.id)?.map((description, i) => <p key={i}>{description}</p>)}
+                  </details>
+                )}
               </li>
             ))}
           </ol>
@@ -82,6 +100,20 @@ export function CorePlan({
         Edit foundation
       </button>
       <h3>Processes to review</h3>
+      {!!outdated.length && (
+        <section>
+          <h4>Changed step links</h4>
+          <p>The process or blueprint changed. Remove these old links and map the current steps before saving.</p>
+          {outdated.map((link, i) => (
+            <p key={i}>
+              {view.current.processes.find(p => p.id === link.process)?.name ?? 'Previous process'} · v{link.revision} · {link.label} · {setup.find(([key]) => key === link.setting)?.[1]} · {link.reason}{' '}
+              <button type="button" onClick={() => change(links.filter(item => item !== link))}>
+                Remove old link
+              </button>
+            </p>
+          ))}
+        </section>
+      )}
       <p>
         These processes belong to the company. Check which records and policies each uses before
         implementing changes.
@@ -96,6 +128,7 @@ export function CorePlan({
             version: view.history[0]?.version ?? 0,
           }}
           process={p}
+          change={change}
           draft={draft}
           plan={plan}
           open={() => inspect(p.id)}

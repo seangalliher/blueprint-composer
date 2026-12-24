@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import {
   design,
   issues,
+  currentStep,
   targetRelation,
   packs,
   type Design,
@@ -69,7 +70,8 @@ export function CompanyDesign({
   const latest = view?.history[0]
   const pack = packs[draft.pack]
   const gaps = view ? issues(view.current, draft, view.duplicate, view.peers) : []
-  const valid = design.safeParse(draft).success
+  const stale = view && draft.requirements?.some(link => !currentStep(view.current.processes, link))
+  const valid = design.safeParse(draft).success && !stale
   function update(d: Partial<Design>) {
     edit({ ...draft, ...d })
     mark(true)
@@ -81,7 +83,7 @@ export function CompanyDesign({
       !busy && (!dirty || confirm('Discard unsaved company design changes?'))
     )
   }
-  function field(k: Exclude<keyof Design, 'core'>, label: string, max = 600) {
+  function field(k: Exclude<keyof Design, 'core' | 'requirements'>, label: string, max = 600) {
     return (
       <label>
         {label}
@@ -309,6 +311,7 @@ export function CompanyDesign({
           )}
           {tab === 'Business Core' && (
             <CorePlan
+              change={requirements => update({ requirements })}
               dirty={dirty}
               draft={draft}
               view={view}
@@ -351,7 +354,11 @@ export function CompanyDesign({
                   {draft.core?.environmentId || 'No environment specified'}
                 </p>
               )}
-              {!valid && (
+              {stale && <p>Review changed step links in Business Core before saving.</p>}
+              {draft.requirements?.some(r => !r.reason.trim()) && (
+                <p>Explain each linked setting in Business Core or remove the incomplete requirement.</p>
+              )}
+              {!valid && !stale && !draft.requirements?.some(r => !r.reason.trim()) && (
                 <p>
                   Complete configuration first. Check the owner, two-letter
                   country, three-letter currency, calendar, accounts and design

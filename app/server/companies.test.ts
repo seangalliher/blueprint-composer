@@ -139,7 +139,16 @@ it('rechecks the company and adopted processes before recording a local design r
    expect(()=>s.saveCompanyDesign(input)).toThrow()
    const fingerprint=s.companyDesign(c.id).fingerprint
    expect(()=>s.saveCompanyDesign({...input,fingerprint,draft:{...draft,environment:'Dynamics 365'}})).toThrow()
-   const v=s.saveCompanyDesign({...input,fingerprint})
+   const p=s.companyDesign(c.id).current.processes[0]
+   const step=p.steps[0]
+   const link={process:p.id,blueprint:p.blueprint,revision:p.revision,step:step.id,label:step.label,setting:'ledger',reason:'Confirm the group accounts'}
+   const saveLinks=(requirements:unknown[])=>s.saveCompanyDesign({...input,fingerprint,draft:{...draft,requirements}})
+   for(const patch of [{process:'another'}, {blueprint:'wrong'}, {revision:p.revision+1}, {step:'removed'}, {label:'renamed'}, {reason:' '}, {setting:'unknown'}]){
+     expect(()=>saveLinks([{...link,...patch}])).toThrow()
+   }
+   expect(()=>saveLinks([link,link])).toThrow()
+   const v=saveLinks([link])
+   expect(v.history[0].draft.requirements).toEqual([link])
    expect(v.history[0].reviewed).toBe(true)
    expect(()=>s.saveCompanyDesign({...input,fingerprint})).toThrow()
    const mapped=s.saveCompany({...c,entity:'A',name:'Updated buyer'})
