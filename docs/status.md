@@ -206,6 +206,16 @@ sends staged text to GitHub Copilot and uses the signed-in account’s entitleme
   tour, invoice catalog starter, scorecard (including three charts) and Decision
   Lab. The test positions focus before each control and captures NVDA's Tab
   announcement. It uses a synthetic workspace and automated field entry.
+  A [separate Returns run](https://github.com/seangalliher/blueprint-composer/actions/runs/51598257649)
+  on 2026-12-24 UTC with NVDA 2026.3.2 and Edge 159.0.4402.55 reached the
+  procedure importer, manager classification, workflow actions, advisory
+  agent controls and saved revision using keyboard navigation. It reopened
+  the agent-assisted design after checking both approval branches. NVDA
+  needed 65 forward Tabs and used Shift+Tab from Portfolio to reach the
+  first shortcut on both reloads. The keyboard rehearsal used 56 forward
+  Tabs, down from 168 before the navigation changes with the same two
+  processes. These automated counts exclude repeated speech probes and
+  file selection. They do not predict completion time for first-time users.
   To repeat, run **Windows screen reader** in Actions. No speech log is uploaded.
 
   Separate keyboard-only passes on Windows used Chromium 158.0.8127.18 at

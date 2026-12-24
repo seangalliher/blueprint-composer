@@ -1408,6 +1408,6 @@ These counts describe a supplied file. They cannot verify a deployment, prove a 
 
 ## Keyboard shortcuts through the process map
 
-On the portfolio map with the business areas visible, press Tab at the start of the page for **Skip to processes**. Press Enter to move to the list. Tab to a process and press Enter to select it. The next Tab reveals **Skip to workflow actions**. Press Enter and Tab through the linked workflow and agent counts to **Create workflow**. Continue tabbing past either shortcut to keep browsing normally.
+On the portfolio map with the business areas visible, press Tab at the start of the page for **Skip to processes**. If NVDA starts on the Portfolio button after a reload, press Shift+Tab to reach the shortcut. Press Enter to move to the list. Tab to a process and press Enter to select it. The next Tab reveals **Skip to workflow actions**. Press Enter and Tab through the linked workflow and agent counts to **Create workflow**. Continue tabbing past either shortcut to keep browsing normally.
 
 Opening **Blueprint library** from the keyboard places focus on the heading. The next Tab reaches **Start with a procedure**.
