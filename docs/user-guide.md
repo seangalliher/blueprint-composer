@@ -8,6 +8,20 @@ do. For installation, see the [development guide](development.md).
 
 ## Company portfolios in the desktop Alpha
 
+Composer starts on the portfolio. Choose the company, then select a process to
+preview its design. **Open blueprint** gives the drawing the full window.
+**Portfolio** takes you back to the map. The surrounding workspace follows the
+system light or dark theme. The drawing keeps its blueprint colors.
+
+To rename a step in an editable design, double-click it or focus it and press
+**F2**. **Enter** accepts the change and **Escape** cancels it. Both return
+keyboard focus to the step. Review the change before saving a revision.
+
+To create workflow drafts in an existing environment, open **Connections** and
+sign in to Copilot Studio. Use the optional administrator section only if you
+need to create a new environment. That action requires a separate Power Platform
+CLI sign-in.
+
 1. Choose **Manage companies** and **Add company**. Enter a name and, optionally, a legal entity code. Use distinct names for each company.
 2. Open **Shared & unassigned**. Existing records start here. Create a process from a starter, procedure or catalog entry, or open an existing process.
 3. On **Overview**, choose **Use in a company**. Alternatively, select a company in the header and choose **Use shared process**. Set the owner, reviewer, current practice, target, local changes and success measure.

@@ -38,7 +38,9 @@ let browser
 try {
   await start('source')
   browser = await chromium.launch({ channel: 'msedge' })
-  const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
+  const desktop = process.argv.includes('--desktop-dark')
+  const viewport = desktop ? { width: 1600, height: 900 } : { width: 1280, height: 800 }
+  const page = await browser.newPage({ viewport, colorScheme: desktop ? 'dark' : 'light' })
   page.setDefaultTimeout(4000)
   page.on('pageerror', (e) => console.error(e.message))
   page.on('response', (r) => {
@@ -69,7 +71,7 @@ try {
   await expect(page.getByText(/Simulation only/)).toBeVisible()
   await expect(button('Edit diagram')).toHaveCount(0)
   await add()
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', desktop ? 'dark' : 'light')
   const lane = page.locator('.lane-scroll')
   await expect(page.locator('.lane-card')).toHaveCount(10)
   const agent = page.locator('.lane-card[data-kind=agent]').first()
@@ -78,11 +80,12 @@ try {
   await expect(field('Rename selected step')).toBeVisible()
   await field('Rename selected step').press('Escape')
   await button('Close editor').click()
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.setViewportSize(viewport)
   await agent.dblclick()
   const inline = field('Rename selected step')
   await inline.fill('Review the invoice discrepancy')
   await inline.press('Enter')
+  await expect(agent).toBeFocused()
   await expect(page.getByRole('textbox', { name: 'Step name', exact: true })).toHaveValue(
     'Review the invoice discrepancy',
   )
@@ -102,9 +105,13 @@ try {
   expect(await page.getByRole('button',{name:/^Fit .*swimlanes$/}).innerText()).toBe(zoom)
   await expect(agent).toHaveAttribute('aria-pressed', 'true')
   await button('Close inspector').click()
-  await agent.press('F2')
+  await agent.focus()
+  const beforeRename = await lane.evaluate(el => [el.scrollLeft, el.scrollTop])
+  await page.keyboard.press('F2')
   await inline.fill('Temporary')
   await inline.press('Escape')
+  await expect(agent).toBeFocused()
+  expect(await lane.evaluate(el => [el.scrollLeft, el.scrollTop])).toEqual(beforeRename)
   await expect(page.getByRole('textbox', { name: 'Step name', exact: true })).toHaveValue(
     'Review the invoice discrepancy',
   )
@@ -113,7 +120,7 @@ try {
   await expect(button('Save revision')).toBeInViewport()
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
   await page.emulateMedia({ forcedColors: 'none' })
-  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.setViewportSize(viewport)
   page.once('dialog', (d) => d.accept())
   await page.reload()
   await button('Open blueprint').click()

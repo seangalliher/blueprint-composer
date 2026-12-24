@@ -187,6 +187,9 @@ export function VisualEditor({
     }
     more(false)
     show(false)
+    focusSelectedStep()
+  }
+  function focusSelectedStep() {
     requestAnimationFrame(() =>
       root.current
         ?.querySelector<HTMLElement>(
@@ -401,10 +404,12 @@ export function VisualEditor({
             position(undefined)
           }}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
             if (event.key === 'Escape' || event.key === 'Enter') {
               event.preventDefault()
               if (event.key === 'Escape') event.currentTarget.value = step.label
               event.currentTarget.blur()
+              focusSelectedStep()
             }
           }}
         />
