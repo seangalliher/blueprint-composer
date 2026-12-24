@@ -31,6 +31,11 @@ export function fork(base: Blueprint, mode: Mode, c?: Collection): Blueprint {
     b.nodes = b.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n))
   }
   if (mode === 'Manual') {
+    replace(read.id, {
+      lane: 'AP clerk',
+      label: 'Open the invoice, purchase order and receipt screens',
+      description: 'Collect the invoice amount, ordered quantity and confirmed receipts for comparison.',
+    })
     replace(agent.id, {
       kind: 'read',
       label: 'Investigate the variance by hand',
@@ -86,12 +91,30 @@ export function fork(base: Blueprint, mode: Mode, c?: Collection): Blueprint {
   return b
 }
 export function controlLoss(base: Blueprint, next: Blueprint, c?: Collection) {
-  const lost = base.nodes.filter(
-    (n) =>
-      ['approval', 'rule', 'decision'].includes(n.kind) &&
-      !next.nodes.some((m) => m.id === n.id && m.kind === n.kind),
-  )
-  const issues = lost.map((n) => 'Missing control · ' + n.label)
+  const issues: string[] = []
+  const controls = (node: ProcessNode) => ['approval', 'rule', 'decision'].includes(node.kind)
+  const routes = (b: Blueprint, id: string) => JSON.stringify(b.edges
+    .filter(e => e.from === id).map(e => JSON.stringify([e.to, e.label ?? ''])).sort())
+  for (const before of base.nodes.filter(controls)) {
+    const after = next.nodes.find(m => m.id === before.id && m.kind === before.kind)
+    if (!after) {
+      issues.push('Missing control · ' + before.label)
+      continue
+    }
+    if (before.lane !== after.lane) issues.push('Control owner changed · ' + before.label)
+    if (before.label !== after.label || before.description !== after.description ||
+        before.instructions !== after.instructions) issues.push('Control purpose changed · ' + before.label)
+    if (before.evidenceIds.some(id => !after.evidenceIds.includes(id)))
+      issues.push('Required evidence removed · ' + before.label)
+    if (routes(base, before.id) !== routes(next, after.id))
+      issues.push('Control routing changed · ' + before.label)
+  }
+  for (const step of next.nodes.filter(controls)) {
+    if (!step.lane.trim() || /^unassigned$/i.test(step.lane.trim()))
+      issues.push('Missing control owner · ' + step.label)
+    if (!step.evidenceIds.length || step.evidenceIds.some(id => !next.sources.some(s => s.id === id)))
+      issues.push('Missing control evidence · ' + step.label)
+  }
   if (!validateBlueprint(next).valid) issues.push('Invalid routes or approval bypass')
   if (c)
     try {

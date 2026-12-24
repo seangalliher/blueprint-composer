@@ -142,3 +142,20 @@
 .journal-results {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
 .journal textarea {display:block; width:100%; min-height:96px}
 .journal button {margin:6px}
+.redesign-trace { overflow-wrap: anywhere; min-width: 0; }
+.redesign-trace select { display: block; width: 100%; min-width: 0; padding: 8px; }
+.trace-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+  margin-block: 12px;
+}
+.trace-sides section {
+  padding: 12px;
+  background: var(--pbc-surface);
+  border: 1px solid var(--pbc-border-strong);
+  border-radius: 10px;
+}
+.trace-sides h3 { margin: 0 0 10px; }
+.trace-sides p { margin: 4px 0; }
+.trace-sides button { display: block; margin-block: 10px; }

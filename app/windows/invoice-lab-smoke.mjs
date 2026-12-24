@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -113,6 +114,14 @@ try {
   await dialog.getByText('Redesign steps and control review').click()
   await expect(dialog.getByText(/Required collection bindings/)).toBeVisible()
   await dialog.getByRole('button', { name: /Assisted/ }).click()
+  const trace = dialog.locator('.redesign-trace')
+  await trace.getByRole('button',{name:/Trace back from/}).click()
+  await expect(trace.getByRole('combobox')).toBeFocused()
+  await expect(trace).toContainText('Manual · 2 linked steps')
+  await expect(trace).toContainText('Re-enter the same facts')
+  await dialog.getByRole('combobox', { name: 'Case', exact: true }).selectOption('Matched')
+  await trace.locator('summary').click()
+  await expect(trace).toContainText('1% · Escalate the price variance')
   await button('Play replay').click()
   await expect(scrub).toHaveValue('1')
   await button('Pause replay').click()
@@ -123,6 +132,14 @@ try {
   await expect(dialog.locator('.lab-controls')).toContainText('timed out')
   await dialog.getByRole('button', { name: /Prevention/ }).click()
   await dialog.getByRole('combobox', { name: 'Case', exact: true }).selectOption('Short receipt')
+  await trace.getByRole('combobox').selectOption({index:1})
+  await expect(trace).toContainText('Prevention · 3 linked steps')
+  await trace.locator('summary').click()
+  await expect(trace).toContainText('1% · Hold for Receiving')
+  await checkAccess(page,'Redesign controls')
+  await page.setViewportSize({width:390,height:844})
+  expect(await trace.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
+  await page.setViewportSize({width:1280,height:800})
   await dialog.getByText('Change assumptions').click()
   await dialog.getByLabel('Precheck minutes').fill('30')
   await scrub.press('End')

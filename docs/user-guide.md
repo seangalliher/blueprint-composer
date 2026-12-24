@@ -1264,6 +1264,19 @@ recognizes the invoice template by its structure. It does not infer the
 meaning of arbitrary imported procedures. Walk through a case with the
 slider, or play it. A hold is a possible correct outcome.
 
+Choose **Assisted** or **Prevention** and open **Redesign steps and
+control review**. Use **Trace a step** to follow the clerk's evidence
+gathering into parallel checks. **Trace back** on the investigation
+shows where the manual review packet went. Compare the roles, evidence
+and catalog revision when available. These links describe the invoice
+examples. The manual example is illustrative.
+
+For a price comparison, choose **Matched** and expand the tolerance
+example. A $101.50 invoice against a $100 order exceeds 1% but remains
+within 2%. Switch to **Short receipt** to see why either price policy
+still requires a hold. This illustration cannot change the replay or
+ERP policy. Confirm actual authority and separation of duties separately.
+
 Choose **Monthly economics** to compare the same volume across three
 designs. Enter mutually exclusive monthly counts, first-pass accuracy, rates,
 license allocation and the fraction of released hours that can actually

@@ -12,6 +12,7 @@ import { LaneBoard } from './LaneBoard'
 import './InvoiceLab.css'
 import { ImprovementJournal } from './ImprovementJournal'
 import type { Feedback } from '../domain/improvements'
+import { RedesignTrace } from './RedesignTrace'
 import { InvoiceEconomics } from './InvoiceEconomics'
 
 type Props = {
@@ -320,12 +321,8 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
           )}
           <details>
             <summary>Redesign steps and control review</summary>
-            <ol>
-              <li>Eliminate duplicate entry by the AP coordinator.</li>
-              <li>Simplify the handoff by combining findings into the review packet.</li>
-              <li>Move quantity checks to Receiving and read both records in parallel.</li>
-              <li>Automate evidence preparation for remaining cases. AP retains approval.</li>
-            </ol>
+            {mode !== 'Manual' && <RedesignTrace key={mode} base={base} manual={all[0].design}
+              target={selected.design} mode={mode} collection={c} scenario={scenario} />}
             <p>
               Changes from the manual example to {mode}. The assisted model uses the pinned source. Parallel
               reads require both results before continuing.
@@ -335,7 +332,7 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
                 <strong>{d.change}</strong> · {d.label} <code>{d.id}</code>
               </p>
             ))}
-            <p>{losses.length ? losses.join(' · ') : 'Approval and existing control steps retained.'}</p>
+            <p>{losses.length ? losses.join(' · ') : 'Existing control roles, evidence references and outgoing routes retained. Confirm permissions separately.'}</p>
           </details>
           {!sample && company !== 'shared' && (
             <ImprovementJournal p={p} b={b} base={base} company={company} c={c} stage={stage} />
