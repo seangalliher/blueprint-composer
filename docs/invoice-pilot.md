@@ -37,6 +37,19 @@ reviewed mapping require a new review. This local comparison does not
 connect to Finance or change an existing Studio workflow. The guided
 Finance duplicate check remains separate and uses the standard pilot.
 
+## What the Alpha demonstrated
+
+| Question | Evidence | Limit |
+| --- | --- | --- |
+| Did the Finance check find an existing marker? | One authorized live sandbox run confirmed it through action evidence. The workflow returned to Draft and a separate session confirmed its state. | A fresh workspace used the packaged runtime. Interactive Windows Setup was tested separately. |
+| Does a price rule affect routing? | Two independent Studio workflows received the same synthetic $101.50 invoice line against a $100 order. The 2% case took routine review and the 1% case requested investigation. Both returned to Draft. | Supplied line data only. Neither test queried Finance. |
+| How does the guide handle an interrupted start? | Simulated service tests covered lost responses, partial history, wrong company, stale connections and replay prevention. | Simulations cannot establish live service behavior for every failure. |
+| Is a supervised note safe to retry? | The experimental compiler checks the approved note and record versions. | No atomic guarantee across concurrent runs. Reconcile in Finance. Do not retry an uncertain write. |
+
+See [the pilot evidence log](https://github.com/seangalliher/blueprint-composer/issues/20).
+The read-only and price experiments tested separate paths. They provide no
+measurement of time saved, production readiness or business impact.
+
 ## Connected pilot · read-only Finance check
 
 For a guided duplicate check, choose a sandbox invoice that already has a
@@ -191,7 +204,8 @@ demo snapshot routed to AP for a prior posting. Two variations removed the
 posting and exercised routine review and a short receipt. Studio returned human
 review required and no execution in each brief. The first run exceeded the
 client wait. Check run history before another start. The saved workflow was
-disabled and read back as Draft. Price routing still needs a live case.
+disabled and read back as Draft. Those runs did not test price routing.
+The later synthetic comparison above tested the two price thresholds separately.
 After these runs, the local prompt was revised to lead with the computed route
 and omit yes/no shorthand. That wording has not been run in Studio.
 

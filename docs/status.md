@@ -127,8 +127,11 @@ steps, and it refuses to truncate silently.
   one check and a deactivation attempt. It changes Studio and may consume credits.
   New definitions only read Finance. Older supervised workflows can request
   Teams approval and write a note. Inspect existing drafts before use.
-  [Clean-install verification of the Finance-only path](https://github.com/seangalliher/blueprint-composer/issues/20)
-  is still pending.
+  [Alpha 34 evidence](https://github.com/seangalliher/blueprint-composer/issues/20)
+  covers one live read-only duplicate check from an isolated Windows package
+  and two separate live synthetic price comparisons. All three workflows
+  returned to Draft. Clean Windows setup was checked separately in CI. A
+  connected run immediately after interactive Setup is still unverified.
 
 ### Persistent Copilot host
 
