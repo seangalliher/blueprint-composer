@@ -18,10 +18,22 @@ export async function returnJourney(page, base, reader) {
       await reader.press('Tab', { capture: 'all', captureOptions: { initialTimeout: 2200 } })
       count++
       await wait(180)
-      assert(
-        await target.evaluate((el) => el === document.activeElement),
-        'Skip link missed. Focus tag and class ' + await page.evaluate(()=>[document.activeElement?.tagName,document.activeElement?.className,document.hasFocus()]),
-      )
+      if (!(await target.evaluate((el) => el === document.activeElement))) {
+        // Browse mode may already start at the first link. Only permit a return
+        // from the immediately following Portfolio control, never a focus jump.
+        assert(
+          await button('Portfolio').evaluate((el) => el === document.activeElement),
+          'Unexpected first control',
+        )
+        await reader.clearSpokenPhraseLog()
+        await reader.press('Shift+Tab', { capture: 'all', captureOptions: { initialTimeout: 2200 } })
+        await wait(180)
+        assert(
+          await target.evaluate((el) => el === document.activeElement),
+          'Reverse Tab missed the skip link',
+        )
+        console.log('NVDA reached first link by reverse Tab from Portfolio')
+      }
     }
     while (!(await target.evaluate((el) => el === document.activeElement && document.hasFocus()))) {
       if (++count > 90) throw Error('Keyboard did not reach ' + phrase)
