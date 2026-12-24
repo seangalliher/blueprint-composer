@@ -1,3 +1,5 @@
+import { Core } from './Core'
+import { coreStatus } from './coreStatus'
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -209,13 +211,14 @@ function Process({
 }) {
   const [mode, go] = useState(0),
     [step, pick] = useState(2),
+    [snapshot, setSnapshot] = useState(false),
     [env, select] = useState(''),
     [order, cart] = useState([true, true, false]),
     [reviewed, plan] = useState(false),
     [detail, show] = useState(0),
     [menu, toggle] = useState(false),
     [request, create] = useState('')
-  const revision = JSON.stringify([model, limit, env, order, label])
+  const revision = JSON.stringify([model, limit, env, snapshot, order, label])
   const review = reviewed === revision
   const steps = [...standardSteps]
   if (model.inline)
@@ -278,6 +281,7 @@ function Process({
                 <button
                   key={x}
                   onClick={() => {
+                    setSnapshot(x === 'Northwind · Test')
                     select(x)
                     create('')
                     plan(false)
@@ -352,10 +356,13 @@ function Process({
                   'Test a policy change',
                   'Prepare a deployment',
                   'Are we paying faster?',
+                  'Business Core',
                 ][mode]
               }
             </h1>
-            {mode === 0 ? (
+            {mode === 5 ? (
+              actionButton(2, 'Test this policy')
+            ) : mode === 0 ? (
               detail === 0 ? (
                 actionButton(1, 'Open blueprint')
               ) : (
@@ -581,6 +588,12 @@ function Process({
                 <hr />
                 <h3>Responsibility</h3>
                 <p>{step === 3 ? entity.note : description}</p>
+                {(step === 1 || context === 'app') && (
+                  <button onClick={() => next(5)}>
+                    View Business Core
+                    <ChevronRight />
+                  </button>
+                )}
                 {step === 1 && (
                   <label>
                     Price tolerance
@@ -606,6 +619,24 @@ function Process({
             </div>
           )}
 
+          {mode === 5 && (
+            <Core
+              snapshot={snapshot}
+              entity={entity}
+              env={env}
+              limit={limit}
+              policy={policy}
+              model={model}
+              chooseEnvironment={() => {
+                toggle(true)
+                window.scrollTo(0, 0)
+              }}
+              openStep={(i) => {
+                pick(i)
+                next(1)
+              }}
+            />
+          )}
           {mode === 2 && (
             <div className="split">
               <section className="paper">
@@ -665,6 +696,7 @@ function Process({
                       onSubmit={(e) => {
                         e.preventDefault()
                         if (request.trim()) {
+                          setSnapshot(false)
                           select(request.trim())
                           create('')
                           plan(false)
@@ -742,9 +774,18 @@ function Process({
                   {order[0] && !order[1]
                     ? 'Missing review agent'
                     : order.some(Boolean)
-                      ? 'Dependencies satisfied'
+                      ? 'Blueprint dependencies included'
                       : 'Choose a blueprint'}
                 </p>
+                {(order[0] || order[1]) && (
+                  <button className="core-link" onClick={() => next(5)}>
+                    <span>
+                      Business Core
+                      <small>{coreStatus(entity, snapshot, limit)}</small>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                )}
                 {order[2] && (
                   <p>Share the checklist manually with your reviewer.</p>
                 )}
@@ -763,6 +804,9 @@ function Process({
                 {review && (
                   <>
                     <h3>Sample plan ready</h3>
+                    {(order[0] || order[1]) && (
+                      <p>Confirm the core configuration before deployment.</p>
+                    )}
                     {assets.map(
                       (a, i) =>
                         order[i] && (

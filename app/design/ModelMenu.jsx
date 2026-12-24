@@ -1,4 +1,6 @@
 import React from 'react'
+import { systemFor } from './coreStatus'
+import { Database } from 'lucide-react'
 import {
   Network,
   Building2,
@@ -114,6 +116,9 @@ export function ModelMenu({ companies, id, goals, jump, close }) {
             {go('Workflows', Workflow, ['group', 4])}
             {go('Apps', Blocks, [1, 3, 'app'])}
             {go('Skills', GraduationCap, [1, 1, 'skill'])}
+          </div>
+          <div className="foundation">
+            {go('Business Core', Database, [5], systemFor(company))}
           </div>
           <div className="results">
             {go(

@@ -218,3 +218,47 @@ body:has(.model-menu[open]) {
     padding-block: 8px;
   }
 }
+
+.model-flow .foundation button {
+  background: #e5f0f0;
+  border-color: #9ebfbd;
+  color: #114f50;
+}
+.core-policy {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  background: #edf4f3;
+  border-radius: 12px;
+  padding: 18px;
+}
+.core-policy strong,
+.core-policy select {
+  display: block;
+  margin-top: 6px;
+  font-size: 19px;
+}
+.core-link {
+  width: 100%;
+  margin: 9px 0;
+  text-align: left;
+}
+.core-link span {
+  flex: 1;
+}
+.core-link small {
+  display: block;
+  background: none;
+  margin: 0;
+  padding: 0;
+  color: #51626f;
+  font-weight: 400;
+}
+@media (min-width: 521px) and (max-height: 840px) {
+  .model-flow {
+    gap: 9px;
+  }
+  .model-flow button {
+    padding-block: 8px;
+  }
+}
