@@ -1,3 +1,4 @@
+import { procedureCategory } from './procedure-category.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts'
 import type { StudioDraftPlan } from './studio-draft'
@@ -28,6 +29,7 @@ export function studioCoverage(
     plan.blueprintVersion !== blueprint.version
   )
     throw new Error('The workflow plan belongs to another blueprint revision.')
+  const sources = new Map(blueprint.sources.map((s) => [s.id, s]))
   const decisions = new Map(plan.decisions?.map((d) => [d.sourceNodeId, d]))
   const agents = new Map(plan.agents.map((a, i) => [a.sourceNodeId, i + 1]))
   return blueprint.nodes.map((n) => {
@@ -84,6 +86,16 @@ export function studioCoverage(
           ' Records a branch note only. The stated business rule is not enforced.',
       }
     }
+
+    if (procedureCategory(n, sources) === 'Approval')
+      return {
+        id,
+        status: 'Missing',
+        behavior:
+          'The SOP assigns approval to ' +
+          n.lane +
+          '. Studio does not request or wait for this approval.',
+      }
     const gaps = {
       approval: 'No approval is requested. No one is required to respond.',
       read: 'No data is retrieved. Supply the evidence manually.',

@@ -1,3 +1,4 @@
+import { procedureCategory } from '../domain/procedure-category'
 import { useState } from 'react'
 import type { Blueprint } from '../domain/contracts'
 import {
@@ -21,8 +22,11 @@ export function ReviewAgentSetup({
   busy: boolean
   lock: (busy: boolean) => void
 }) {
+  const sources = new Map(blueprint.sources.map((s) => [s.id, s]))
   const eligible = blueprint.nodes.filter(
-    (n) => !advisoryInsertionBlocker(blueprint, n.id),
+    (n) =>
+      !advisoryInsertionBlocker(blueprint, n.id) &&
+      procedureCategory(n, sources) !== 'Approval',
   )
   const [step, select] = useState('')
   const [purpose, choose] = useState<AdvisoryPurpose>('summarize-evidence')

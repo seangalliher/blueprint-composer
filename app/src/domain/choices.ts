@@ -1,3 +1,4 @@
+import { procedureCategory } from './procedure-category.js'
 import { z } from 'zod'
 import type { Blueprint, ProcessNode } from './contracts'
 import { executionPlan, type Cadence } from './execution-plan.js'
@@ -159,9 +160,7 @@ export function planRows(
       !evidence.length ||
       n.id === 'unstructured-review' ||
       n.id.startsWith('review-source-')
-    const category = n.evidenceIds.includes('local-parser-policy')
-      ? evidence[0]?.text.match(/^\| \d+ \| (Approval|Rule|Task) \| /)?.[1]
-      : undefined
+    const category = procedureCategory(n, byId)
     const allocationNode =
       category === 'Approval'
         ? { ...n, kind: 'approval' as const }

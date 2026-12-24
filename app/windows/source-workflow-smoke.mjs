@@ -167,6 +167,7 @@ try {
     .click()
   await next()
   await expect(button('Save revision with agent')).toBeDisabled()
+  await expect(field('Review after').locator('option')).toHaveCount(2)
   await field('Review after').selectOption({
     label: 'The clerk checks evidence.',
   })

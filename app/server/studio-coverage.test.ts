@@ -112,3 +112,30 @@ it('separates generic branch notes from the reviewed deterministic price rule', 
     studioCoverage(blueprint, plan).find((r) => r.id === 'step-4')?.behavior,
   ).toContain('1% or $100.00')
 })
+
+it('names the SOP approval owner separately from the generated review gate', () => {
+  const text =
+    '| Step | Classification | Action | Role | Source excerpt |\n|---|---|---|---|---|\n| 1 | Task | Inspect | Clerk | Check the item |\n| 2 | Approval | Accept return | Manager | Approval required |'
+  const { blueprint: source, process } = manualDesign({
+    name: 'Returns',
+    area: 'Retail',
+    owner: 'Clerk',
+    mode: 'procedure',
+    text,
+  })
+  const { blueprint } = addReviewAgent(source, {
+    afterNodeId: 'step-1',
+    purpose: 'summarize-evidence',
+  })
+  const plan = buildStudioDraftPlan(process, blueprint, {
+    includeDecisions: true,
+  })
+  const coverage = studioCoverage(blueprint, plan)
+  expect(coverage.find((r) => r.id === 'step-2')).toMatchObject({
+    status: 'Missing',
+    behavior: expect.stringContaining('approval to Manager'),
+  })
+  expect(
+    coverage.find((r) => r.id === 'document-approval')?.behavior,
+  ).toContain('No approval is requested')
+})
