@@ -7,7 +7,7 @@ description: Turn enterprise process documentation into evidence-linked blueprin
 
 **Windows Alpha · Apache 2.0**
 
-[Roadmap](https://github.com/seangalliher/blueprint-composer/issues/1) · [Architecture decisions](docs/architecture/decisions/README.md) · [Invoice walkthrough](docs/invoice-pilot.md)
+[Roadmap](https://github.com/seangalliher/blueprint-composer/issues/1) · [Architecture decisions](docs/architecture/decisions/README.md) · [Invoice walkthrough](docs/invoice-pilot.md) · [The Infinite Company Factory](docs/company-factory.md)
 
 The first application in Blueprint Composer is Process Blueprint Composer. The Windows preview opens a visual Design Studio. Start with a company and its processes, follow the work across swimlanes and review the people, agents and applications involved. [See the Alpha capability matrix and local walkthrough](docs/alpha-preview.md).
 

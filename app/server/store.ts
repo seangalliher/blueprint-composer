@@ -8,6 +8,7 @@ import {change as stepChange,cadence as planCadence,planRows,type Plan} from '..
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
+import { businessModel } from '../src/domain/business-model.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
 import { z } from 'zod'
@@ -173,6 +174,7 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS execution_choices(process TEXT NOT NULL, blueprint TEXT NOT NULL, cadence TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(process,blueprint,cadence));
         CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS company_models (company TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY(company, version));
         CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_profiles (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_adoptions (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), source TEXT NOT NULL, record TEXT NOT NULL, UNIQUE(company,source));
@@ -496,6 +498,39 @@ export class BlueprintStore {
   getBlueprint(id: string): Blueprint | undefined {
     const row = this.database.prepare('SELECT model FROM blueprints WHERE id = ?').get(id)
     return row ? JSON.parse(row.model as string) as Blueprint : undefined
+  }
+
+  companyModel(id: string, revision?: number) {
+    const row = revision === undefined
+      ? this.database.prepare('SELECT record FROM company_models WHERE company=? ORDER BY version DESC LIMIT 1').get(id)
+      : this.database.prepare('SELECT record FROM company_models WHERE company=? AND version=?').get(id, revision)
+    return row ? businessModel.parse(JSON.parse(row.record as string)) : null
+  }
+
+  saveCompanyModel(value: unknown) {
+    const input = businessModel.safeParse(value)
+    if (!input.success) throw new ProcessCatalogError('invalid')
+    const model = input.data
+    return this.transaction(() => {
+      const { companies, adoptions } = this.directory()
+      const previous = this.companyModel(model.companyId)
+      if ((previous?.version ?? 0) !== model.version ||
+        !companies.some(c => c.id === model.companyId && c.version === model.companyVersion))
+        throw new ProcessCatalogError('conflict')
+      const owned = new Set(adoptions.filter(a => a.companyId === model.companyId).map(a => a.processId))
+      for (const cap of model.capabilities) {
+        for (const link of cap.processes) {
+          if (!owned.has(link.processId)) throw new ProcessCatalogError('invalid')
+          const p = this.getProcess(link.processId)
+          if (!p || p.version !== link.processVersion || p.blueprintId !== link.blueprintId ||
+            this.getBlueprint(p.blueprintId)?.version !== link.blueprintVersion)
+            throw new ProcessCatalogError('conflict')
+        }
+      }
+      const saved = { ...model, version: model.version + 1 }
+      this.database.prepare('INSERT INTO company_models VALUES (?,?,?)').run(saved.companyId, saved.version, JSON.stringify(saved))
+      return saved
+    })
   }
 
   listStrategies() {

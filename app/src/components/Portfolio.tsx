@@ -493,7 +493,7 @@ export function Portfolio() {
           {page === 'Blueprint library' && <><BlueprintLibrary origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/>{guide}</>}
           {page === 'Company model' && ready && <CompanyModel directory={directory} company={view.company} sample={sample}
             records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
-            selection={modelSelection} change={setModelSelection}
+            selection={modelSelection} change={setModelSelection} follow={(p,tab)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab)}}
             switchCompany={(company,processId)=>{setModelSelection({term:'',processId});go({page:'Company model',company})}}
             inspect={(p,step)=>{
               setModelSelection(old=>({...old,processId:p.id}))

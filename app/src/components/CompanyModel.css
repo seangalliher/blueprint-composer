@@ -112,3 +112,38 @@
     padding: 14px;
   }
 }
+.company-goals {
+  grid-column: 1/-1;
+}
+.company-goals summary {
+  cursor: pointer;
+  color: var(--pbc-link);
+  padding: 10px 0;
+}
+.goal-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px;
+  border-top: 1px solid var(--pbc-border);
+  padding: 12px 0;
+}
+.goal-row button[aria-pressed='true'] {
+  background: var(--pbc-accent-soft);
+  color: var(--pbc-link);
+}
+.pf .strategy label.goal-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.pf .strategy .goal-check input {
+  width: 18px;
+  flex-shrink: 0;
+}
+.model-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}

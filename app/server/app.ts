@@ -512,6 +512,13 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
   app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
   app.post('/api/invoice-design', (req,res)=>res.json(store.reviewInvoiceDesign(req.body)))
+  app.get('/api/company-model/:id', (req,res) => res.json(store.companyModel(req.params.id)))
+  app.get('/api/company-model/:id/:version', (req,res) => {
+    const revision = Number(req.params.version)
+    if (!Number.isSafeInteger(revision) || revision < 1) return res.sendStatus(400)
+    return res.json(store.companyModel(req.params.id, revision))
+  })
+  app.post('/api/company-model', (req,res) => res.json(store.saveCompanyModel(req.body)))
   app.get('/api/strategy', (_,res)=>res.json(store.listStrategies()))
   app.post('/api/strategy', (req,res)=>res.json(store.saveStrategy(req.body)))
   app.get('/api/companies', (_,res)=>res.json(store.directory()))

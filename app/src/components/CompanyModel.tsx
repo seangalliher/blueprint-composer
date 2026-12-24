@@ -14,6 +14,7 @@ import type { Directory } from '../domain/companies'
 import type { ManagedProcess } from '../domain/process-catalog'
 import { current, type Strategy } from '../domain/strategy'
 import { participation } from '../ui/swimlanes'
+import { CompanyGoals } from './CompanyGoals'
 import './CompanyModel.css'
 
 type Selection = { term: string; processId: string }
@@ -27,6 +28,7 @@ type Props = {
   sample: boolean
   selection: Selection
   change: (next: Selection) => void
+  follow: (p: ManagedProcess, tab: 'Workflows' | 'Outcomes') => void
   inspect: (p: ManagedProcess, step?: string) => void
   strategy: (p: ManagedProcess, b: Blueprint) => ReactNode
   switchCompany: (id: string, processId: string) => void
@@ -43,6 +45,7 @@ export function CompanyModel({
   selection,
   change,
   inspect,
+  follow,
   strategy,
   switchCompany,
 }: Props) {
@@ -103,9 +106,31 @@ export function CompanyModel({
     entries.filter((e) => e.source === active.source && e.p.id !== active.p.id)
   const plan = active?.valid ? active.s : undefined
   const collection = active?.b && origins?.[active.b.id]?.collection
+  const org = !sample && directory.companies.find((c) => c.id === company)
   const methods = active?.b && participation(active.b, collection)
   return (
     <div className="company-model">
+      {org && (
+        <CompanyGoals
+          key={org.id}
+          company={org}
+          selected={active?.p.id}
+          choose={(id) => change({ term: '', processId: id })}
+          processes={entries.flatMap((e) =>
+            e.companyId === company && e.b
+              ? [
+                  {
+                    name: e.p.name,
+                    processId: e.p.id,
+                    processVersion: e.p.version,
+                    blueprintId: e.b.id,
+                    blueprintVersion: e.b.version,
+                  },
+                ]
+              : [],
+          )}
+        />
+      )}
       <section aria-label="Find a process">
         <label className="model-search">
           <Search />
@@ -168,7 +193,7 @@ export function CompanyModel({
           <div className="model-chain">
             <div>
               <Target />
-              <small>Objective</small>
+              <small>Process objective</small>
               <h2>
                 {plan?.objective ??
                   (active.s
@@ -194,9 +219,26 @@ export function CompanyModel({
               </small>
               <strong>{active.p.name}</strong>
               {active.b && (
-                <button onClick={() => inspect(active.p)}>
-                  Open process map <ArrowRight />
-                </button>
+                <>
+                  <div className="model-actions">
+                    <button onClick={() => inspect(active.p)}>
+                      Open process map <ArrowRight />
+                    </button>
+                    <button onClick={() => follow(active.p, 'Workflows')}>
+                      Review workflows
+                    </button>
+                    <button onClick={() => follow(active.p, 'Outcomes')}>
+                      View outcomes
+                    </button>
+                  </div>
+                  <small>
+                    {sample
+                      ? 'Sample only'
+                      : active.p.workflows.length
+                        ? 'Check run history to verify linked workflows.'
+                        : 'Local design · No workflow linked'}
+                  </small>
+                </>
               )}
             </div>
           </div>

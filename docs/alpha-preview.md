@@ -30,7 +30,20 @@ modeling do not need a tenant or Microsoft sign-in.
 
 ## Follow a company objective
 
-Choose **Company model** and select a company. Search by process, objective,
+Choose **Company model** and select a company. Use **Set company goals** to
+record a strategy, objectives and owners. Give each key result a metric,
+baseline, target and period. Link capabilities to the processes they use,
+then check the capabilities that support each result. Saving creates a local
+revision. Earlier process strategies remain separate until you explicitly
+link their processes. If a process changes, review the link before using it.
+
+For example, a finance director might want to move from 90% to 98% of invoices
+paid on time. Select the linked invoice exception process, then **Review
+workflows** to check Copilot Studio links or **View outcomes** to inspect the
+scorecard. A shorter review time alone cannot prove payment performance.
+These steps do not configure Dynamics 365 or publish a workflow.
+
+Search by process, objective,
 capability or responsible role. Choose a result to see its target, the capability
 it supports and who can act. Select a person or agent to open that exact step on
 the process map. Return to **Company model** to resume the search.
