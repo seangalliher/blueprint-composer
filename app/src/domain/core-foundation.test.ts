@@ -1,3 +1,5 @@
+import { financeValues, reuseFinance } from './finance-template'
+import { financeTemplate } from './core-foundation'
 import { setupPlan } from './setup-plan'
 import { describe, expect, it } from 'vitest'
 import {
@@ -43,11 +45,13 @@ describe('Dynamics company foundation', () => {
   it('keeps absent, different and manually matching values separate', () => {
     const rows = compareSetup('A', target, core)
     expect(rows.map((r) => r.status)).toEqual([
+      'Unknown',
       'Matches entry',
       'No target',
       'Different',
       'Unknown',
       'Unknown',
+      'No target',
       'No target',
       'No target',
       'No target',
@@ -115,7 +119,7 @@ describe('Dynamics company foundation', () => {
       },
     }
     const plan = setupPlan('A', draft)!
-    expect(plan.steps).toHaveLength(11)
+    expect(plan.steps).toHaveLength(13)
     expect(plan.canDeploy).toBe(false)
     expect(
       plan.steps.find((s) => s.id === 'foundation.matching'),
@@ -140,6 +144,35 @@ describe('Dynamics company foundation', () => {
         core: { ...emptyFoundation('A'), environmentId },
       })?.steps.find((s) => s.id === 'foundation.country')?.action,
     ).toBe('Plan manual setup')
+  })
+  it('keeps local ledgers and evidence independent when two entities reuse the same definitions', () => {
+    const template = financeTemplate.parse({
+      schema: 'composer.finance.v1', name: 'Group', version: 3,
+      ledger: 'Global', calendar: 'FY', dimensions: 'Department', structures: 'Main',
+    })
+    const draft: Design = {
+      ...proposal, application: 'Finance', foundation: 'ERP', technology: 'ERP',
+      owner: 'Controller', policy: 'AP', core: { ...core, companyLedger: 'North' },
+    }
+    const one = reuseFinance(draft, 'A', template)
+    const two = reuseFinance({
+      ...draft, currency: 'CAD',
+      core: { ...emptyFoundation('B'), environmentId, companyLedger: 'South' },
+    }, 'B', template)
+    expect(financeValues(one)).toEqual(financeValues(two))
+    expect(one.core?.observation).toEqual(core.observation)
+    expect(two.core?.observation).toBeUndefined()
+    expect(two.currency).toBe('CAD')
+    expect(two.core?.companyLedger).toBe('South')
+    expect(draft.ledger).toBe('Shared')
+    expect(one.core?.template?.version).toBe(3)
+    expect(() => reuseFinance(one, 'B', template)).toThrow()
+    expect(() => reuseFinance({ ...one, environment: 'Independent' }, 'A', template)).toThrow()
+    for (const add of [{ entity: 'B' }, { environmentId }, { observation: {} }, { version: 0 }])
+      expect(financeTemplate.safeParse({ ...template, ...add }).success).toBe(false)
+    const steps = setupPlan('A', one)!.steps
+    expect(steps.find(s => s.id === 'foundation.companyLedger')?.waiting).toContain('Accounting currency')
+    expect(steps.find(s => s.id === 'foundation.payables')?.waiting).toContain('Company ledger')
   })
   it('keeps standalone and legacy plans readable without adding target bindings', () => {
     for (const environment of [

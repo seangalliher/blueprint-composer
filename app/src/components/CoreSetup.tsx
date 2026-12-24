@@ -212,7 +212,8 @@ export function CoreSetup({
             .filter((row) => row.group === group)
             .map(({ key, label, target, status }) => (
               <div className="core-setting" key={key}>
-                {key === 'organization' ||
+                {key === 'companyLedger' ||
+                key === 'organization' ||
                 key === 'procurement' ||
                 key === 'payables' ||
                 key === 'structures' ||

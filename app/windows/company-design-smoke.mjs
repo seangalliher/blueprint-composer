@@ -3,7 +3,7 @@ import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'company-browser-'))
@@ -194,12 +194,38 @@ try {
   await field('Report invoice matching policy absent').check()
   await field('Purchase order policy').fill('Purchase order required')
   await field('Operating unit').fill('Central')
+  await field('Company ledger').fill('Private local ledger')
+  await field('Account structures').fill('Group structure')
+  await dialog.getByText('Reuse finance settings').click()
+  await field('Template name').fill('Common accounts')
+  const downloading = page.waitForEvent('download')
+  await button('Download finance template').click()
+  const bytes = readFileSync(await (await downloading).path(), 'utf8')
+  expect(JSON.parse(bytes)).toEqual({
+    schema:'composer.finance.v1',name:'Common accounts',version:1,
+    ledger:'Group ledger',calendar:'Jan to Dec',dimensions:'Department',structures:'Group structure'
+  })
+  const upload = text => field('Open finance template').setInputFiles({
+    name:'group.json',mimeType:'application/json',buffer:Buffer.from(text)
+  })
+  await upload(JSON.stringify({...JSON.parse(bytes),environmentId:envId}))
+  await expect(dialog).toContainText('No fields changed')
+  await field('Account structures').fill('Local structure')
+  await upload(bytes)
+  await expect(dialog).toContainText('Local structure → Group structure')
+  await expect(field('Account structures')).toHaveValue('Local structure')
+  await button('Apply four settings').click()
+  await expect(field('Account structures')).toHaveValue('Group structure')
+  await expect(field('Power Platform environment ID')).toHaveValue(envId)
+  await expect(field('Recorded accounting currency')).toHaveValue('CAD')
+  await expect(field('Company ledger')).toHaveValue('Private local ledger')
+  await checkAccess(page,'Finance template')
   await field('Payables controls').fill('Independent review')
   await button('Business Core').click()
   await expect(dialog).toContainText('Plan missing setup')
   await expect(dialog).toContainText('Resolve difference')
   await expect(dialog).toContainText('Depends on Invoice matching policy')
-  await expect(dialog.locator('.core-plan li')).toHaveCount(11)
+  await expect(dialog.locator('.core-plan li')).toHaveCount(13)
   await dialog.locator('summary').filter({hasText:'Source to pay'}).first().click()
   await expect(dialog).toContainText('Check the variance against policy')
   await expect(dialog).toContainText('Dependent operations blocked')
@@ -259,6 +285,9 @@ try {
   await button('Business Core').click()
   await button('Compare core settings').click()
   await expect(field('Invoice tolerance policy')).toHaveValue('2%')
+  await expect(dialog).toContainText('Based on Common accounts · v1')
+  await field('Financial dimensions').fill('Cost center')
+  await expect(dialog).toContainText('Local changes to Financial dimensions')
   await field('Invoice tolerance policy').fill('3%')
   await button('Review').click()
   await button('Save local draft').click()
@@ -284,11 +313,14 @@ try {
   await button('Compare core settings').click()
   await expect(field('Invoice tolerance policy')).toHaveValue('3%')
   await expect(field('Report invoice matching policy absent')).toBeChecked()
+  await expect(field('Recorded financial dimensions')).toHaveValue('Department')
+  await expect(field('Financial dimensions')).toHaveValue('Cost center')
   await expect(field('Recorded accounting currency')).toHaveValue('CAD')
   page.once('dialog', (d) => d.accept())
   await select('Implementation path', 'New company')
   await expect(field('Recorded accounting currency')).toHaveCount(0)
-  await expect(field('Financial dimensions')).toHaveValue('Department')
+  await expect(field('Financial dimensions')).toHaveValue('Cost center')
+  await expect(dialog).toContainText('Local changes to Financial dimensions')
   page.once('dialog', (d) => d.accept())
   await button('Close dialog').click()
   await page.goto('about:blank')

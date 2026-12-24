@@ -7,15 +7,17 @@ import {
 } from './core-foundation'
 
 const checklist: { key: Setting; requires: Setting[]; shared?: boolean }[] = [
+  { key: 'entity', requires: [] },
   { key: 'country', requires: [] },
-  { key: 'organization', requires: ['country'] },
+  { key: 'organization', requires: ['entity', 'country'] },
   { key: 'currency', requires: ['country'] },
   { key: 'calendar', requires: [], shared: true },
   { key: 'ledger', requires: [], shared: true },
   { key: 'dimensions', requires: ['ledger'], shared: true },
-  { key: 'structures', requires: ['dimensions', 'ledger'] },
+  { key: 'structures', requires: ['dimensions', 'ledger'], shared: true },
+  { key: 'companyLedger', requires: ['entity', 'currency', 'calendar', 'ledger', 'structures'] },
   { key: 'procurement', requires: ['organization', 'structures'] },
-  { key: 'payables', requires: ['currency', 'calendar', 'structures'] },
+  { key: 'payables', requires: ['companyLedger'] },
   { key: 'matching', requires: ['payables', 'procurement'] },
   { key: 'tolerance', requires: ['matching'] },
 ]
@@ -55,7 +57,7 @@ export function setupPlan(entity: string, draft: Design) {
                   : 'Collect evidence'
     return {
       id: 'foundation.' + key,
-      definitionVersion: 1,
+      definitionVersion: ['organization', 'structures', 'payables'].includes(key) ? 2 : 1,
       label: row.label,
       shared: !!shared,
       waiting,

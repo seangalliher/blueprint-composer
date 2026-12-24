@@ -162,3 +162,13 @@ target. Only current, complete observed cases within the period with a
 confirmed match can support a comparison. Preserve simulations, gaps and
 qualitative notes as context. No decision changes a goal, publishes notes,
 estimates savings or asserts attainment. Shared patterns carry no reviews.
+
+### Reusing finance definitions
+
+Keep the existing ledger field as the chart of accounts for compatibility. A
+company ledger is a separate local setting. Transfer only a named, versioned
+set of four target definitions (chart, fiscal calendar, dimensions and account
+structures). Preview every replacement before applying the set as one local
+edit. Retain the imported values for comparison with later edits. Never infer
+that matching names identify the same ERP object, transfer observations or
+change the destination environment, company ledger, currency or policies.

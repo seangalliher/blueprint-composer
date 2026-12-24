@@ -9,6 +9,7 @@ import {
 } from '../domain/company-design'
 import { requestJson } from '../ui/workbench'
 import { CorePlan } from './CorePlan'
+import { FinanceDefinitions } from './FinanceTemplate'
 import { CoreSetup } from './CoreSetup'
 import { Modal } from '../ui/Controls'
 function start(pack: Design['pack']): Design {
@@ -316,11 +317,16 @@ export function CompanyDesign({
             />
           )}
           {tab === 'Core setup' && draft.environment === 'Dynamics 365' && (
-            <CoreSetup
-              draft={draft}
-              entity={view.current.company.entity}
-              change={(core) => update({ core })}
-            />
+            <>
+              {view.current.company.entity && (!draft.core || draft.core.entity === view.current.company.entity) && (
+                <FinanceDefinitions draft={draft} entity={view.current.company.entity} apply={update} />
+              )}
+              <CoreSetup
+                draft={draft}
+                entity={view.current.company.entity}
+                change={(core) => update({ core })}
+              />
+            </>
           )}
           {tab === 'Review' && (
             <>

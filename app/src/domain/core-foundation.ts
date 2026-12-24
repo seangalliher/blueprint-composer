@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 export const setup = [
+  ['entity', 'Legal entity code', 'Legal entity'],
   ['country', 'Country', 'Legal entity'],
   ['organization', 'Operating unit', 'Legal entity'],
   ['currency', 'Accounting currency', 'Ledger'],
@@ -8,6 +9,7 @@ export const setup = [
   ['ledger', 'Chart of accounts', 'Ledger'],
   ['structures', 'Account structures', 'Ledger'],
   ['dimensions', 'Financial dimensions', 'Ledger'],
+  ['companyLedger', 'Company ledger', 'Ledger'],
   ['procurement', 'Purchase order policy', 'Procurement'],
   ['payables', 'Payables controls', 'Accounts payable'],
   ['matching', 'Invoice matching policy', 'Accounts payable'],
@@ -18,6 +20,8 @@ export const validId = (id: string) => z.uuid().safeParse(id).success
 const short = z.string().trim().max(160)
 const optionalValues = z.partialRecord(
   z.enum([
+    'entity',
+    'companyLedger',
     'country',
     'organization',
     'payables',
@@ -32,11 +36,23 @@ const optionalValues = z.partialRecord(
   ]),
   short.nullable(),
 )
+export const financeTemplate = z.strictObject({
+  schema: z.literal('composer.finance.v1'),
+  name: short.min(1),
+  version: z.int().positive().max(999999),
+  ledger: short.min(1),
+  calendar: short.min(1),
+  dimensions: short.min(1),
+  structures: short.min(1),
+})
+export type FinanceTemplate = z.infer<typeof financeTemplate>
 export const coreFoundation = z
   .strictObject({
     environmentId: z.union([z.uuid(), z.literal('')]),
     entity: z.string().trim().max(24),
     mode: z.enum(['New company', 'Existing company']),
+    companyLedger: short.optional(),
+    template: financeTemplate.optional(),
     organization: short.optional(),
     procurement: short.optional(),
     payables: short.optional(),

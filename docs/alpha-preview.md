@@ -351,7 +351,17 @@ Earlier revisions require review before their assignments appear as current.
 From **Manage companies**, assign the intended legal entity code. In **Company
 design → Configuration**, choose Dynamics 365. Fill in the country, currency,
 calendar and chart of accounts. Open **Core setup** to describe account
-structures, financial dimensions, invoice matching and tolerances.
+structures, financial dimensions, the company ledger, invoice matching and tolerances.
+A shared chart of accounts can serve companies with different ledgers and currencies.
+
+In **Core setup → Reuse finance settings**, name and version the four definitions
+to download a private JSON template. The file includes the chart, calendar,
+dimensions and account structures exactly as entered. Review names for
+sensitive information. Open it in the next company's Core setup, compare all
+four values and choose **Apply four settings**. Review and save the local draft.
+The recipient keeps its own entity, environment, ledger, currency, observations
+and policies. Later edits are marked against the imported values. Matching names
+alone cannot establish that two companies use the same records in Dynamics.
 
 Select **New company** to plan setup or **Existing company** to compare
 settings. Enter the Power Platform environment ID or use **Check Studio
