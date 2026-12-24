@@ -1,4 +1,5 @@
-// Run after npm run build. Uses two disposable local workspaces.
+// Run after npm run build. Uses disposable local workspaces.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -36,7 +37,7 @@ async function start(workspace) {
 }
 let browser
 try {
-  await start('source')
+  await start('first-use')
   browser = await chromium.launch({ channel: 'msedge' })
   const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
   page.setDefaultTimeout(4000)
@@ -55,6 +56,54 @@ try {
     await button('Process details').click()
     await expect(page.getByText('Open blueprint editor')).toBeVisible()
   }
+  const catalog = async () => (await page.request.get('http://127.0.0.1:48977/api/process-catalog')).json()
+  const before = await catalog()
+  const starter = page.getByRole('button', {name:/Complete collection/})
+  await button('Browse blueprints').click()
+  await starter.click()
+  await expect(page.getByText(/2 units more than the receipt confirms/)).toBeVisible()
+  const options = page.locator('summary').filter({hasText:'Make it yours'})
+  await options.press('Enter')
+  await field('Process name').fill('Regional supplier review')
+  await field('Reviewer role').fill('Regional controller')
+  await field('Measure to reduce').fill('Minutes to resolution')
+  await expect(button('Add to my library')).toBeDisabled()
+  await button('Update preview').click()
+  await expect(options).toContainText('Regional controller')
+  await expect(page.getByText('Reviewer · Regional controller',{exact:true})).toBeVisible()
+  await page.getByRole('checkbox').check()
+  await field('Measure to reduce').fill('Minutes to decision')
+  await button('Update preview').click()
+  await expect(options).toContainText('Minutes to decision')
+  await expect(page.getByRole('checkbox')).not.toBeChecked()
+  await button('Try a sample case').press('Enter')
+  await expect(page.getByRole('combobox',{name:/Try a case/})).toBeFocused()
+  await button('Go to save options').press('Enter')
+  await expect(field('Local owner role')).toBeFocused()
+  await checkAccess(page,'Adapt a starter')
+  if(process.argv.includes('--screens')) {
+    await options.evaluate(el=>el.scrollIntoView({block:'start'}))
+    await page.screenshot({path:'build/first-use-starter.png'})
+  }
+  await add()
+  app.stdin.end()
+  await once(app,'exit')
+  await start('first-use')
+  await page.goto('http://127.0.0.1:48977/?view=portfolio')
+  await expect(page.getByText('Regional supplier review').first()).toBeVisible()
+  const after = await catalog()
+  expect(after).toEqual(expect.arrayContaining(before))
+  const saved = after.filter(p=>!before.some(original=>original.id===p.id))
+  expect(saved).toHaveLength(1)
+  expect(saved[0].outcome.metric).toBe('Minutes to decision')
+  expect(saved[0].workflows).toEqual([])
+  await button('Open blueprint').click()
+  await expect(page.locator('.lane-card').filter({hasText:'Regional controller'})).toBeVisible()
+  console.log('First local draft retained reviewer and measure after restart.')
+  app.stdin.end()
+  await once(app,'exit')
+  await start('source')
+  await page.goto('http://127.0.0.1:48977/?view=portfolio')
   await library()
   if (process.env.PBC_PUBLIC_COLLECTION) {
     await page.locator('input[type=file]').setInputFiles(process.env.PBC_PUBLIC_COLLECTION)

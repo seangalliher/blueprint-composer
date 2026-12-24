@@ -367,6 +367,14 @@ Ask its author about unexpected differences before saving.
 For the process alone, use blueprint.json. For all seven designs, choose
 collection.json in the [Blueprint Explorer](https://composerblueprints.com/#explorer)
 or use **Community → Vendor invoice exceptions → Complete collection**.
+For the included starter, expand **Make it yours** to change the process
+name, reviewer role and measure before saving. Choose **Update preview**
+and check the human decision step. For example, a receipt for eight units
+against an invoice for ten leaves two units to investigate. The invoice
+investigator can explain the gap. A person decides what to do with the draft.
+This preview does not update the supplier invoice. Use **Try a sample case**
+to explore the discrepancy or **Go to save options** to jump to the owner field.
+
 Company and app designs are previews. After reviewing, enter an owner role
 and confirm to save an independent local draft. You can open the file,
 review it and model offline without a Copilot account or host.

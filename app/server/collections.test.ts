@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BlueprintStore } from './store.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
-import { invoiceStarter, libraryPack, creditExport, customizePack } from '../src/domain/library-pack.js'
+import { adaptInvoiceStarter, invoiceStarter, libraryPack, creditExport, customizePack } from '../src/domain/library-pack.js'
 import {
   decodeProcessPack,
   encodeProcessPack,
@@ -12,6 +12,7 @@ import {
   canonicalJson,
   portableHash,
 } from '../src/domain/process-packs.js'
+import { originFor } from '../src/domain/lineage.js'
 import { collectionKey, matchInvoice } from '../src/domain/collections.js'
 
 const seeds = getSeedBlueprints()
@@ -121,4 +122,22 @@ it('fails closed on missing designs, cycles, detached approvals, code and secret
     Object.assign(assets, { [key]: patch ? { ...assets[key], ...patch } : undefined })
     expect(() => validateProcessPack(p)).toThrow()
   }
+})
+
+it('adapts the bundled invoice before first save without losing evidence or author attribution', async () => {
+  const source = await invoiceStarter(invoice)
+  const edits = {title:'Regional exceptions', reviewer:'Regional controller', metric:'Minutes to decision'}
+  const draft = await adaptInvoiceStarter(invoice, edits)
+  const origin = originFor(draft)
+  expect(origin.credits.map(c=>c.author)).toEqual(['Local designer','Sean Galliher'])
+  expect(origin.credits[0].parent).toBe(await portableHash(encodeProcessPack(source)))
+  expect(origin.collection?.assets.workflow.reviewer).toBe(edits.reviewer)
+  expect(origin.collection?.assets.process.metric).toBe(edits.metric)
+  expect(draft.processes[0].process.outcome.metric).toBe(edits.metric)
+  expect(draft.blueprints[0].sources).toEqual(source.blueprints[0].sources)
+  expect(draft.blueprints[0].nodes.find(n=>n.kind==='approval')?.label).toContain(edits.reviewer)
+  expect(draft.processes[0].process.workflows).toEqual([])
+  expect(await invoiceStarter(invoice)).toEqual(source)
+  for(const field of ['title','reviewer','metric'])
+    await expect(adaptInvoiceStarter(invoice,{...edits,[field]:' '})).rejects.toThrow()
 })

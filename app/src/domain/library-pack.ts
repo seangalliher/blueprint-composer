@@ -1,9 +1,9 @@
 import { collectionKey, rebaseCollection, invoiceCollection } from './collections'
 import type { ManagedProcess } from './process-catalog'
 import type { Blueprint } from './contracts'
-import { canonicalJson, portableHash, validateProcessPack, PACK_SCHEMA_VERSION, type ProcessPack } from './process-packs'
+import { encodeProcessPack, canonicalJson, portableHash, validateProcessPack, PACK_SCHEMA_VERSION, type ProcessPack } from './process-packs'
 import { requireValidBlueprint } from './blueprint'
-import { cc, invoiceBasis, type Origin } from './lineage'
+import { cc, invoiceBasis, originFor, type Origin } from './lineage'
 
 export async function libraryPack(original: Blueprint, bundled = false, origin?:Origin, measure?:Pick<ManagedProcess['outcome'],'direction'|'metric'>) {
   if (origin?.restricted) throw Error('Restricted source')
@@ -99,4 +99,22 @@ export async function customizePack(input:ProcessPack, edits:{
   pack.sources[0].revision=String(c.revision)
   pack.revision=c.revision
   return validateProcessPack(pack)
+}
+
+// Build each preview from the same bundled starter. Editing a preview twice
+// must not invent an extra saved revision or remove the original evidence.
+export async function adaptInvoiceStarter(seed: Blueprint, edits: {title:string; reviewer:string; metric:string}) {
+  const original = await invoiceStarter(seed)
+  const parent = originFor(original, await portableHash(encodeProcessPack(original)))
+  const collection = original.extensions[collectionKey]!
+  const next = await libraryPack(seed, true, {...parent, collection:undefined},
+    {metric:edits.metric.trim(),direction:'reduce'})
+  collection.assets.process.metric = edits.metric.trim()
+  next.extensions[collectionKey] = collection
+  next.references[0].revision = 'Adapted invoice starter'
+  const draft = await customizePack(next, {
+    title:edits.title,reviewer:edits.reviewer,source:collection.assets.company.source,
+    app:collection.assets.app.name,prompt:collection.assets.skill.prompt,
+  })
+  return creditExport(draft, 'Local designer', 'Local process name, reviewer and measure')
 }

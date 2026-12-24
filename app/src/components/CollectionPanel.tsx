@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { CollectionSupport } from './CollectionSupport'
 import type { Blueprint } from '../domain/contracts'
 import { matchInvoice, type Collection } from '../domain/collections'
@@ -15,6 +15,7 @@ const labels = {
 }
 
 export function CollectionPanel({
+  caseRef,
   checkStudio,
   collection: c,
   blueprint,
@@ -25,6 +26,7 @@ export function CollectionPanel({
   dirty,
   busy,
 }: {
+  caseRef?: Ref<HTMLSelectElement>
   checkStudio?: boolean
   owner?: string
   blueprint: Blueprint
@@ -177,6 +179,7 @@ export function CollectionPanel({
           <label>
             Try a case
             <select
+              ref={caseRef}
               value={index}
               onChange={(e) => {
                 select(Number(e.target.value))
@@ -202,6 +205,11 @@ export function CollectionPanel({
               ? 'Quantities match. Check pricing and duplicates separately.'
               : 'Quantities differ. Investigate before proceeding.'}
           </p>
+          {row.invoiced !== row.received && <p>
+            The invoice lists {Math.abs(row.invoiced-row.received)} {Math.abs(row.invoiced-row.received) === 1 ? 'unit' : 'units'}{' '}
+            {row.invoiced > row.received ? 'more' : 'fewer'} than the receipt confirms.
+            Check the receipt before deciding whether to keep the draft.
+          </p>}
           <small>Reviewer · {reviewer ?? workflow.reviewer}</small>
           <div className="pf-tools">
             {app.actions.map((a) => (

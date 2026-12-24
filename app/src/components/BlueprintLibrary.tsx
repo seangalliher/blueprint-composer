@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { BookOpen, Plus } from 'lucide-react'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -7,9 +7,10 @@ import { originFor, libraryUrl as hub, type Origin } from '../domain/lineage'
 import { portableHash, encodeProcessPack } from '../domain/process-packs'
 import { ProcessDiagram } from './ProcessDiagram'
 import {CollectionComparison} from './CollectionComparison'
+import { StarterOptions } from './StarterOptions'
 import { CollectionPanel } from './CollectionPanel'
 import { collectionKey } from '../domain/collections'
-import { libraryPack, creditExport, invoiceStarter, customizePack } from '../domain/library-pack'
+import { adaptInvoiceStarter, libraryPack, creditExport, invoiceStarter, customizePack } from '../domain/library-pack'
 import { decodeProcessPack, PACK_LIMITS, type ProcessPack } from '../domain/process-packs'
 import { downloadText, requestJson } from '../ui/workbench'
 
@@ -28,11 +29,17 @@ export function Attribution({origin}:{origin:Origin}) {
   </details>
 }
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
-type Preview = { file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
+type Preview = { starter?:Blueprint; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
 export function BlueprintLibrary({blueprints,processes,sample,start,saved,origins}:{
   origins?: Record<string,Origin>
   blueprints:Blueprint[]; processes:ManagedProcess[]; sample:boolean; start:(id:string)=>void; saved:(process:ManagedProcess)=>void
 }) {
+  const sampleCase = useRef<HTMLSelectElement>(null)
+  const owner = useRef<HTMLInputElement>(null)
+  function focusField(field: HTMLElement | null) {
+    field?.focus({preventScroll:true})
+    field?.scrollIntoView({block:'center'})
+  }
   const [dirty,setDirty] = useState(false)
   const [author,credit] = useState('')
   const [changes,describe] = useState('')
@@ -75,13 +82,13 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
       describe('')
       const pack = decodeProcessPack(content)
       if (pack.blueprints.length!==1 || pack.processes.length!==1 || pack.sources.some(s=>s.classification!=='public') || Object.keys(pack.extensions).some(k=>k!==collectionKey)) throw Error()
-      show({file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
+      show({starter:complete && !(source instanceof File) ? source : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
     } catch { say('Use a single public Composer process pack under 2 MB. Check the design for private links, credentials and unsupported fields.') }
     finally { lock(false) }
   }
   const mismatch=!!preview?.file&&!!expected.trim()&&expected.trim().toLowerCase().replace(/^sha256:/,'')!==preview.file.digest.slice(7)
   async function add(p:Preview, localOwner:string) {
-    if (sample || busy || !localOwner || p.sharing || mismatch) return
+    if (sample || busy || dirty || !localOwner || p.sharing || mismatch) return
     lock(true)
     say('')
     try {
@@ -106,6 +113,19 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
       } catch { say('Check the collection fields for missing values, credentials or private links.') }
       finally { lock(false) }
     }
+    async function adapt(edits:Parameters<typeof adaptInvoiceStarter>[1]) {
+      if (!preview?.starter || busy) return
+      lock(true)
+      try {
+        const pack=await adaptInvoiceStarter(preview.starter,edits)
+        const content=encodeProcessPack(pack)
+        show({...preview,pack,content,hash:await portableHash(content),key:crypto.randomUUID()})
+        setDirty(false)
+        say('Preview updated. Review the steps, then add the draft to My library.')
+      } catch {
+        say('Check the process name, reviewer role and measure. Use sample values without private details.')
+      } finally { lock(false) }
+    }
     let current:ProcessPack|undefined
     try { current=preview.sharing ? creditExport(preview.pack,author,changes) : preview.pack }
     catch { current=undefined }
@@ -124,17 +144,26 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
           </details>
           {mismatch&&<p role="alert">Checksum mismatch. Verify the file before importing.</p>}</>:<small>Included with Composer</small>}
       </section>}
+      {preview.starter && collection && <>
+        <StarterOptions collection={collection} name={b.name} busy={busy}
+          edit={()=>{setDirty(true);say('Update the preview before adding this draft.')}} apply={adapt}/>
+        <div className="pf-tools">
+          <button type="button" disabled={busy} onClick={()=>focusField(sampleCase.current)}>Try a sample case</button>
+          <button type="button" disabled={busy||dirty} onClick={()=>focusField(owner.current)}>Go to save options</button>
+          <span role="status">{status}</span>
+        </div>
+      </>}
       <ProcessDiagram key={b.id} blueprint={b} collection={collection}/>
-      {collection && <CollectionPanel blueprint={b} key={preview.key} collection={collection} apply={preview.sharing?apply:undefined} dirty={()=>{setDirty(true);say('Apply changes before saving or downloading.')}} busy={busy}/>}
+      {collection && <CollectionPanel caseRef={sampleCase} blueprint={b} key={preview.key} collection={collection} apply={preview.sharing?apply:undefined} dirty={()=>{setDirty(true);say('Apply changes before saving or downloading.')}} busy={busy}/>}
       {collection&&preview.sharing&&!dirty&&<CollectionComparison key={'compare-'+preview.key} local={preview.pack}/>}
-      {collection && <p role="status">{status}</p>}
+      {collection && !preview.starter && <p role="status">{status}</p>}
       <details><summary>All step descriptions</summary>{b.nodes.map(n=><details key={n.id}><summary>{n.label} · {n.kind}</summary><p>{n.description}</p><p>{n.instructions}</p></details>)}</details>
       {preview.sharing && <>
         <label>Public credit or alias<input maxLength={120} placeholder="Anonymous contributor" value={author} onChange={e=>credit(e.target.value)}/></label>
         <label>What changed?<input maxLength={400} placeholder="Describe your edits or enter No other changes" value={changes} onChange={e=>describe(e.target.value)}/></label>
       </>}
       {current ? <Attribution origin={originFor(current,preview.sharing ? undefined : preview.hash)}/> : <p role="alert">Remove sensitive or invalid text from the credit and change note.</p>}
-      <label>Review the complete file<textarea readOnly rows={7} value={output}/></label>
+      <details><summary>Review the complete file</summary><textarea aria-label="Review the complete file" readOnly rows={7} value={output}/></details>
       {!collection && <p role="status">{status}</p>}
       {collection && preview.sharing && <form className="pf-form" onSubmit={e=>{
         e.preventDefault()
@@ -150,9 +179,9 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
         <a href={hub+'#contribute'} target="_blank" rel="noreferrer">How to contribute on GitHub ↗</a>
       </form> : <form className="pf-form" onSubmit={e=>{e.preventDefault();void add(preview,String(new FormData(e.currentTarget).get('owner')).trim())}}>
         <p>This creates an independent process and editable blueprint. No connections or workflows are activated.</p>
-        <label>Local owner role<input name="owner" required pattern=".*\S.*" maxLength={160} placeholder="Accounts payable lead"/></label>
-        <label><input type="checkbox" required/> I reviewed this draft and confirmed it is safe to import.</label>
-        <button disabled={busy||mismatch} className="pf-primary">Add to my library</button>
+        <label>Local owner role<input ref={owner} name="owner" required pattern=".*\S.*" maxLength={160} placeholder="Accounts payable lead"/></label>
+        <label><input key={preview.key} type="checkbox" disabled={dirty||busy} required/> I reviewed this draft and confirmed it is safe to import.</label>
+        <button disabled={busy||mismatch||dirty} className="pf-primary">Add to my library</button>
       </form>}
     </article>
   }
