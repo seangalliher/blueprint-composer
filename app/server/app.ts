@@ -528,6 +528,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     if (!result) { res.status(400).json({code:'INVALID_INVOICE_RECEIPT'}); return }
     res.json(result)
   })
+  app.post('/api/invoice-journal/:id/review', (req, res) => res.json(store.reviewOutcome(req.params.id, req.body)))
   app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
   app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
   app.post('/api/invoice-design', (req,res)=>res.json(store.reviewInvoiceDesign(req.body)))

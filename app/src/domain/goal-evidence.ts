@@ -81,9 +81,13 @@ export function goalEvidence(entry: TreeEntry, journal: Journal, now: number) {
       )
         return []
       const { rates } = row.action
-      return [row.later, row.baseline].flatMap((sample) =>
-        sample ? evidence(entry, sample, rates, now) : [],
-      )
+      return (['later', 'baseline'] as const).flatMap(stage => {
+        const sample = row[stage]
+        return sample ? evidence(entry, sample, rates, now).map(item => ({
+          ...item, stage, reference: row.id, previous: row.reviews?.length ?? 0,
+          reviews: row.reviews?.filter(r => r.stage === stage) ?? [],
+        })) : []
+      })
     })
     .sort((a, b) => b.last - a.last)
 }

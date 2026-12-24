@@ -29,6 +29,7 @@ export type Improvement = {
   owner: string
   recorded: string
   action: Feedback
+  reviews?: import('./outcome-review').OutcomeReview[]
   baseline?: Sample
   later?: Sample
 }

@@ -152,3 +152,13 @@ resolution for exceptions whose source disappeared. Use optimistic checks
 on both the plan and the selected source snapshot, including on review.
 A named review is local planning evidence, never an authenticated approval
 or permission to provision a company. Keep the original organization intact.
+
+## Local outcome review
+
+Keep a reviewer’s decision with its original invoice sample and company model
+revision. Recheck ownership, revision and target links on save. The reviewer
+supplies the reporting period, population and whether the unit matches the
+target. Only current, complete observed cases within the period with a
+confirmed match can support a comparison. Preserve simulations, gaps and
+qualitative notes as context. No decision changes a goal, publishes notes,
+estimates savings or asserts attainment. Shared patterns carry no reviews.

@@ -10,6 +10,9 @@ import {feedback, followup, journal, measure,type Improvement} from '../src/doma
 import {controlLoss, fork, roles as invoiceRoles} from '../src/domain/invoice-redesign.js'
 import { planCommand, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
+import { traceGoals } from '../src/domain/goal-trace.js'
+import { goalEvidence } from '../src/domain/goal-evidence.js'
+import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
 import { businessModel } from '../src/domain/business-model.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { companyLabel, companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
@@ -1647,6 +1650,36 @@ export class BlueprintStore {
     if(!company||!p)throw new ApiError('VERSION_CONFLICT')
     const rows=this.database.prepare('SELECT record FROM invoice_journal ORDER BY rowid DESC').all()
     return journal(rows.map(row=>JSON.parse(String(row.record)) as Improvement),company,p)
+  }
+
+  reviewOutcome(id: string, value: unknown) {
+    const parsed = reviewInput.safeParse(value)
+    if (!parsed.success) throw new ProcessCatalogError('invalid')
+    const input = parsed.data
+    return this.transaction(() => {
+      const journal = this.invoiceJournal(id)
+      const row = journal.history.find(x => x.id === input.reference)
+      const p = this.getProcess(id)
+      const b = p && this.getBlueprint(p.blueprintId)
+      const company = this.directory().companies.find(c => c.id === row?.company)
+      if (!row || !p || !b || !company || (row.reviews?.length ?? 0) !== input.previous)
+        throw new ApiError('VERSION_CONFLICT')
+      const entry = { p, b, companyId: company.id, name: company.name, valid: true, links: [] }
+      const trace = traceGoals(company, this.companyModel(company.id), [entry]).get(id)
+      const path = trace?.paths.find(x => x.result.id === input.result)
+      const sample = goalEvidence(entry, journal, Date.now())
+        .find(x => x.reference === input.reference && x.stage === input.stage)
+      if (!path || trace?.revision !== input.revision || !sample)
+        throw new ApiError('VERSION_CONFLICT')
+      const { metric, period, baseline, target } = path.result
+      row.reviews ??= []
+      row.reviews.push({
+        ...input, ...assessOutcome(sample, input), recorded: new Date().toISOString(),
+        target: { metric, period, baseline, target }, owner: path.objective.owner,
+      })
+      this.database.prepare('UPDATE invoice_journal SET record=? WHERE id=?').run(JSON.stringify(row), row.id)
+      return this.invoiceJournal(id)
+    })
   }
 
   recordFollowup(id:string,value:unknown) {

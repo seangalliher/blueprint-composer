@@ -257,6 +257,20 @@ workflows** to check Copilot Studio links or **View outcomes** to inspect the
 scorecard. A shorter review time alone cannot prove payment performance.
 These steps do not configure Dynamics 365 or publish a workflow.
 
+Under **Company targets**, open **Review evidence for these targets**, expand
+a saved invoice sample, then choose **Review against a target**. Pick the
+company result and the reading to examine. Describe which cases count and
+enter the reporting dates in UTC, including the last day. Confirm the scope
+only if the measure, unit, population and period match. For example, the
+percentage of correctly handled exceptions and the percentage paid on time
+have different meanings. Leave the box clear in this case.
+
+Record any qualitative feedback separately from your decision and reason.
+**Save review** keeps this assessment with the sample and goal revision in
+your local workspace. Other companies receive no notes through pattern reuse.
+Simulations, incomplete samples and scope gaps remain context only. Even a
+confirmed operator report does not certify the target or calculate savings.
+
 Use **Browse model** to expand an area and a process. Select a dependency to
 see its uses in the selected scope. Broad searches keep branches collapsed.
 Filtering to one process still lets you see where else its assets are used.

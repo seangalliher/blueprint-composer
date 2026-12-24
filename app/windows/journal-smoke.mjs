@@ -1,4 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -181,6 +182,42 @@ try {
   await expect(panel.getByText(/labor and credits per case · unknown/)).toBeVisible()
   await panel.getByText(/Simulation · Blueprint/).first().click()
   await expect(panel.getByText(/labor and credits per case · USD/)).toBeVisible()
+  const review = panel.locator('details').filter({has: page.locator('summary').filter({hasText:'Review against a target'})}).filter({hasNot: page.locator('details')}).first()
+  await review.locator('summary').click()
+  await review.getByLabel('Sample measure').selectOption('Correct cases (%)')
+  await review.getByLabel('Cases covered').fill('Short deliveries')
+  await review.getByLabel('Period start').fill('2027-01-01')
+  await review.getByLabel('Period end').fill('2027-12-31')
+  const aligned = review.getByRole('checkbox')
+  await aligned.check()
+  await review.getByLabel('Cases covered').fill('Short deliveries only')
+  await expect(aligned).not.toBeChecked()
+  await review.getByLabel('Qualitative feedback').fill('Reviewers want the receipt earlier.')
+  await review.getByLabel('Next step').selectOption('Collect more evidence')
+  await review.getByLabel('Reason for decision').fill('Correct disposition cannot establish payment date.')
+  const sent = page.waitForRequest(r => r.url().endsWith('/review') && r.method() === 'POST')
+  await review.getByRole('button', {name:'Save review'}).click()
+  const request = await sent
+  await expect(review.getByText(/Saved locally/)).toBeVisible()
+  await expect(review.locator('article')).toContainText('Context only')
+  await expect(review.locator('article')).toContainText('Events outside the reporting period')
+  const data = request.postDataJSON()
+  for (const [extra, code] of [[{},409],[{previous:1,revision:data.revision+1},409],
+    [{previous:1,result:crypto.randomUUID()},409],[{previous:1,reading:100},422]]) {
+    const response = await page.evaluate(async ({url,body}) => (await fetch(url,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+    })).status, {url:request.url(),body:{...data,...extra}})
+    expect(response).toBe(code)
+  }
+  await page.getByText('Review evidence for these targets').click()
+  await expect(panel.locator('article')).toHaveCount(0)
+  await page.getByText('Review evidence for these targets').click()
+  await panel.getByText(/Simulation · Blueprint/).first().click()
+  await review.locator('summary').click()
+  await expect(review.locator('article')).toHaveCount(1)
+  await expect(review.locator('article')).toContainText('Reviewers want the receipt earlier.')
+  await expect(review.locator('article')).toContainText('Correct disposition cannot establish payment date.')
+  await checkAccess(page,'Saved outcome review')
   await expect(panel).not.toContainText('Parent')
   console.log('Optimize, follow-up, company target review and cross-company reuse passed')
 } finally {

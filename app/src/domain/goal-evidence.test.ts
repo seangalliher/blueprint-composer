@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { assess, reviewInput, units } from './outcome-review'
 import { goalEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
@@ -83,4 +84,73 @@ it('flags changed process, deployment and clock separately from simulated eviden
   expect(sim.simulation).toBe(true)
   expect(sim.identity).toBeUndefined()
   expect(sim.suggestion).toContain('Collect actual cases')
+})
+
+it('calculates case readings and preserves reporting boundaries even with confirmed scope', () => {
+  const [row] = goalEvidence(entry, fixture(), now)
+  const data = {
+    start: '2026-01-01',
+    end: new Date(row.last).toISOString().slice(0, 10),
+    aligned: true,
+    unit: units[0],
+  }
+  expect(assess(row, data).reading).toBeNull()
+  const report = {
+    ...row,
+    gaps: [],
+    sample: {
+      ...row.sample,
+      summary: {
+        ...row.sample.summary,
+        count: 4,
+        population: 4,
+        minutes: 8,
+        credits: 0,
+        correct: 3,
+        deviations: 1,
+      },
+    },
+  }
+  expect(units.map((unit) => assess(report, { ...data, unit }).reading)).toEqual([2, 0, 75, 25])
+  expect(assess(report, data).reasons).toEqual([])
+  expect(assess(report, { ...data, aligned: false }).reasons).toContain('Scope unconfirmed')
+  expect(assess(report, { ...data, start: '2026-01-02' }).reasons).toContain(
+    'Events outside the reporting period',
+  )
+  expect(assess(report, { ...data, end: '2026-01-01' }).reasons).toContain(
+    'Events outside the reporting period',
+  )
+  expect(assess({ ...report, simulation: true }, data).reasons).toContain('Simulated cases')
+  expect(assess(row, data).reasons).toContain('Partial coverage')
+})
+
+it('requires a dated, reasoned decision and rejects invented readings', () => {
+  const input = {
+    reference: crypto.randomUUID(),
+    stage: 'later',
+    revision: 1,
+    result: crypto.randomUUID(),
+    previous: 0,
+    unit: units[1],
+    start: '2026-01-01',
+    end: '2026-02-28',
+    aligned: false,
+    population: 'All exceptions',
+    feedback: '',
+    decision: 'Explore a change',
+    reason: 'Compare receipt dates',
+  }
+  expect(reviewInput.safeParse(input).success).toBe(true)
+  for (const change of [
+    { end: '2026-02-29' },
+    { end: '2025-12-31' },
+    { reason: ' ' },
+    { population: '' },
+    { reading: 44 },
+    { aligned: 'true' },
+    { decision: 'Deploy' },
+    { unit: 'Savings' },
+  ]) {
+    expect(reviewInput.safeParse({ ...input, ...change }).success).toBe(false)
+  }
 })

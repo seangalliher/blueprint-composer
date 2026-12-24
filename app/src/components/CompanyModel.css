@@ -196,6 +196,16 @@
   display: none;
 }
 
+.goal-evidence .outcome-review fieldset, .goal-evidence article {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--pbc-border);
+  border-radius: 10px;
+  min-width: 0;
+}
+.goal-evidence .outcome-review :is(label, select, input, textarea) { min-width: 0; max-width: 100%; }
+.goal-evidence .outcome-review :is(select, textarea, input:not([type="checkbox"])) { width: 100%; }
 .goal-evidence { overflow-wrap: anywhere; }
 .goal-trace summary { cursor: pointer; color: var(--pbc-link); font-weight: 600; padding-block: 10px; }
 .pf .company-model .goal-trace button {
