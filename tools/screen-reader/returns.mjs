@@ -11,13 +11,16 @@ export async function returnJourney(page, base, reader) {
     let count = 0
     const firstLink = reader && phrase === 'skip to processes'
     if (firstLink) {
+      // NVDA may restore its browse cursor after a reload. Start at the document top.
+      await reader.press('Control+Home')
+      await wait(650)
       await reader.clearSpokenPhraseLog()
       await reader.press('Tab', { capture: 'all', captureOptions: { initialTimeout: 2200 } })
       count++
       await wait(180)
       assert(
         await target.evaluate((el) => el === document.activeElement),
-        'Skip to processes must be first',
+        'Skip link missed. Focus tag and class ' + await page.evaluate(()=>[document.activeElement?.tagName,document.activeElement?.className,document.hasFocus()]),
       )
     }
     while (!(await target.evaluate((el) => el === document.activeElement && document.hasFocus()))) {
