@@ -78,17 +78,17 @@ export function ObjectTree({
   ].filter(([name, , values]) => match(name) || values.some(match))
   const icons = [UserRound, Bot, Workflow, Blocks, GraduationCap]
   return (
-    <aside className="object-tree" aria-label="Company Object Tree">
+    <aside className="object-tree" aria-label="Company Explorer">
       <div className="tree-head">
-        <strong>Company Object Tree</strong>
-        <button aria-label="Close tree" onClick={close}>
+        <strong>Company Explorer</strong>
+        <button aria-label="Close explorer" onClick={close}>
           <X />
         </button>
       </div>
       <label>
         <Search />
         <input
-          aria-label="Find object"
+          aria-label="Search company"
           placeholder="Find a process, agent or role"
           value={term}
           onChange={(e) => filter(e.target.value)}
@@ -174,10 +174,10 @@ export function ObjectTree({
           )
           .map(([name, I]) => leaf(name, name, undefined, I))}
         {!mapped.length && !groups.length && !extras.length && (
-          <p>No matching objects</p>
+          <p>No matches in this company</p>
         )}
       </div>
-      <small>Counts show how many processes use each object.</small>
+      <small>Numbers show how many processes use each item.</small>
     </aside>
   )
 }
