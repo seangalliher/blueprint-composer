@@ -1,4 +1,10 @@
-import { useState, useRef, useLayoutEffect, useMemo } from 'react'
+import {
+  type ReactNode,
+  useState,
+  useRef,
+  useLayoutEffect,
+  useMemo,
+} from 'react'
 import {
   Bot,
   Blocks,
@@ -28,6 +34,28 @@ type Props = {
   inspect: (p: ManagedProcess, step?: string) => void
   workflows: (p: ManagedProcess) => void
 }
+// Keep the native disclosure keyboard behavior without mounting hidden branches.
+function Branch({
+  initial,
+  title,
+  children,
+}: {
+  initial: boolean
+  title: ReactNode
+  children: () => ReactNode
+}) {
+  const [expanded, setExpanded] = useState(initial)
+  return (
+    <details
+      open={expanded}
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary>{title}</summary>
+      {expanded && children()}
+    </details>
+  )
+}
+
 export function ObjectTree({
   entries,
   company,
@@ -68,44 +96,62 @@ export function ObjectTree({
         </small>
         {!areas.size && <p>No matching processes.</p>}
         {[...areas].map(([area, rows]) => (
-          <details key={area} open={!!term || areas.size === 1}>
-            <summary>
-              {area} · {rows.length}
-            </summary>
-            {rows.map(({ p, name }) => (
-              <details key={p.id} open={!!term || rows.length === 1}>
-                <summary>
-                  {p.name}
-                  <small>{name}</small>
-                </summary>
-                <button onClick={() => select(p)}>
-                  Show process details
-                  <ChevronRight />
-                </button>
-                {processes.get(p.id)?.map((o) => {
-                  const Icon = symbol(o.kind)
-                  return (
-                    <button
-                      key={o.id}
-                      onClick={(event) => {
-                        previous.current = event.currentTarget
-                        pick(o.id)
-                      }}
-                    >
-                      <Icon />
-                      <span>
-                        <small>{o.kind}</small>
-                        {o.title}
-                      </span>
-                      <b aria-label={'Used by ' + o.uses.length}>
-                        {o.uses.length}
-                      </b>
-                    </button>
-                  )
-                })}
-              </details>
-            ))}
-          </details>
+          <Branch
+            key={area}
+            initial={areas.size === 1 || (!!term && areas.size <= 10)}
+            title={
+              <>
+                {area} · {rows.length}
+              </>
+            }
+          >
+            {() =>
+              rows.map(({ p, name }) => (
+                <Branch
+                  key={p.id}
+                  initial={
+                    rows.length === 1 || (!!term && matches.length <= 10)
+                  }
+                  title={
+                    <>
+                      {p.name}
+                      <small>{name}</small>
+                    </>
+                  }
+                >
+                  {() => (
+                    <>
+                      <button onClick={() => select(p)}>
+                        Show process details
+                        <ChevronRight />
+                      </button>
+                      {processes.get(p.id)?.map((o) => {
+                        const Icon = symbol(o.kind)
+                        return (
+                          <button
+                            key={o.id}
+                            onClick={(event) => {
+                              previous.current = event.currentTarget
+                              pick(o.id)
+                            }}
+                          >
+                            <Icon />
+                            <span>
+                              <small>{o.kind}</small>
+                              {o.title}
+                            </span>
+                            <b aria-label={'Used by ' + o.uses.length}>
+                              {o.uses.length}
+                            </b>
+                          </button>
+                        )
+                      })}
+                    </>
+                  )}
+                </Branch>
+              ))
+            }
+          </Branch>
         ))}
       </div>
       {active && (

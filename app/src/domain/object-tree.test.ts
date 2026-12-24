@@ -1,3 +1,6 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ObjectTree } from '../components/ObjectTree'
 import { it, expect } from 'vitest'
 import { indexObjects, type TreeEntry } from './object-tree'
 import { getSeedBlueprints } from './seeds'
@@ -79,4 +82,36 @@ it('retains an unavailable step as a broken reference', () => {
   expect(
     [...objects.values()].find((o) => o.kind === 'Agent')?.uses[0].missing,
   ).toBe(true)
+})
+
+it('keeps a broad search compact and a focused result connected to its full company scope', () => {
+  const entries = Array.from({ length: 2000 }, (_, i) => {
+    const e = entry('p' + i, i < 1000 ? 'a' : 'b')
+    e.p.businessArea = 'Area ' + (i % 20)
+    e.p.name = 'Invoice ' + i
+    return e
+  })
+  const render = (matches: TreeEntry[]) =>
+    renderToStaticMarkup(
+      createElement(ObjectTree, {
+        company: 'a',
+        entries,
+        matches,
+        term: 'Invoice',
+        select: () => {},
+        inspect: () => {},
+        workflows: () => {},
+      }),
+    )
+  const all = render(entries)
+  expect(all.match(/<summary>/g)).toHaveLength(20)
+  expect(all).toContain('Area 19 · 50')
+  expect(all).not.toContain('Show process details')
+  const single = render([entries[975]])
+  expect(single).toContain('Invoice 975')
+  expect(single).toContain('Used by 1000')
+  expect(single).not.toContain('Used by 2000')
+  const area = render(entries.filter((e) => e.p.businessArea === 'Area 0'))
+  expect(area).toContain('Invoice 980')
+  expect(area).not.toContain('Show process details')
 })

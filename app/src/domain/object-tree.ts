@@ -33,6 +33,10 @@ export function indexObjects(entries: TreeEntry[], company: string) {
   for (const entry of entries) {
     if (company && entry.companyId !== company) continue
     const { p, b, collection } = entry
+    const nodes = new Map(b?.nodes.map((node) => [node.id, node]))
+    const agentSteps = new Set(
+      entry.links.filter((x) => x.type === 'Agent').map((x) => x.step),
+    )
     const linked: CompanyObject[] = []
     processes.set(p.id, linked)
     function add(
@@ -45,7 +49,7 @@ export function indexObjects(entries: TreeEntry[], company: string) {
       const object = objects.get(id) ?? { id, title, kind, uses: [] as Usage[] }
       object.uses.push({
         ...details,
-        missing: !!details.step && !b?.nodes.some((n) => n.id === details.step),
+        missing: !!details.step && !nodes.has(details.step),
         entry,
       })
       linked.push(object)
@@ -60,10 +64,7 @@ export function indexObjects(entries: TreeEntry[], company: string) {
     for (const node of b?.nodes ?? []) {
       const a = assignments.get(node.id)
       if (node.kind === 'agent') {
-        if (
-          !collection ||
-          !entry.links.some((x) => x.type === 'Agent' && x.step === node.id)
-        )
+        if (!collection || !agentSteps.has(node.id))
           add(['agent', b?.id, b?.version, node.id], 'Agent step', node.label, {
             detail: a?.contribution || node.description || node.label,
             step: node.id,
@@ -100,9 +101,7 @@ export function indexObjects(entries: TreeEntry[], company: string) {
           link.asset.name,
           {
             step: link.step,
-            detail:
-              b.nodes.find((n) => n.id === link.step)?.label ??
-              'Step unavailable',
+            detail: nodes.get(link.step)?.label ?? 'Step unavailable',
           },
         )
       }
