@@ -223,3 +223,18 @@ the underlying company ID stable. **Open company model** remembers the list
 or hierarchy, search, date and scroll position when you return to Company
 structure for that company in this session. Closing the directory directly
 clears the saved position.
+
+### Trace the Business Core
+
+In Company model, choose one local company and select **Business Core**.
+Independent companies can keep their own configuration. For Dynamics 365,
+use **Compare core settings** to specify the company and environment,
+then enter proposed values and optional manual observations. A blank recorded
+value means unknown. Select **Absent** only when the source confirms that
+the setting is missing. A missing target still needs a design decision.
+
+The ordered checklist surfaces differences and prerequisites. A matching
+entry suggests possible reuse. It cannot establish an environment binding,
+prove a policy is enforced, or authorize deployment. The processes below
+the checklist are the company's review candidates. Owners still need
+to identify their exact dependencies.

@@ -1,3 +1,4 @@
+import { setupPlan } from './setup-plan'
 import { describe, expect, it } from 'vitest'
 import {
   compareSetup,
@@ -43,9 +44,12 @@ describe('Dynamics company foundation', () => {
     const rows = compareSetup('A', target, core)
     expect(rows.map((r) => r.status)).toEqual([
       'Matches entry',
+      'No target',
       'Different',
       'Unknown',
       'Unknown',
+      'No target',
+      'No target',
       'No target',
       'No target',
       'No target',
@@ -88,6 +92,54 @@ describe('Dynamics company foundation', () => {
         }).success,
       ).toBe(false)
     }
+  })
+  it('orders setup, distinguishes missing entries and never promotes manual evidence to deployment', () => {
+    const draft: Design = {
+      ...proposal,
+      owner: 'Controller',
+      policy: 'AP',
+      foundation: 'Company',
+      technology: 'ERP',
+      application: 'Finance',
+      core: {
+        ...core,
+        matching: 'Three-way',
+        observation: {
+          ...core.observation!,
+          values: {
+            ...core.observation!.values,
+            matching: null,
+            ledger: 'Shared',
+          },
+        },
+      },
+    }
+    const plan = setupPlan('A', draft)!
+    expect(plan.steps).toHaveLength(11)
+    expect(plan.canDeploy).toBe(false)
+    expect(
+      plan.steps.find((s) => s.id === 'foundation.matching'),
+    ).toMatchObject({ status: 'Reported absent', action: 'Plan missing setup' })
+    expect(
+      plan.steps.find((s) => s.id === 'foundation.tolerance')?.waiting,
+    ).toEqual(['Invoice matching policy'])
+    expect(plan.steps.find((s) => s.id === 'foundation.ledger')).toMatchObject({
+      action: 'Review for reuse',
+      shared: true,
+    })
+    expect(issues(current, draft, false)).toContain(
+      'Invoice matching policy was reported absent. Review Core setup.',
+    )
+    expect(
+      setupPlan('B', draft)?.steps.every((x) => x.status === 'Unverified'),
+    ).toBe(true)
+    expect(setupPlan('A', { ...draft, environment: 'Independent' })).toBeNull()
+    expect(
+      setupPlan('A', {
+        ...draft,
+        core: { ...emptyFoundation('A'), environmentId },
+      })?.steps.find((s) => s.id === 'foundation.country')?.action,
+    ).toBe('Plan manual setup')
   })
   it('keeps standalone and legacy plans readable without adding target bindings', () => {
     for (const environment of [

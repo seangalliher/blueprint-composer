@@ -2,11 +2,14 @@ import { z } from 'zod'
 
 export const setup = [
   ['country', 'Country', 'Legal entity'],
+  ['organization', 'Operating unit', 'Legal entity'],
   ['currency', 'Accounting currency', 'Ledger'],
   ['calendar', 'Fiscal calendar', 'Ledger'],
   ['ledger', 'Chart of accounts', 'Ledger'],
   ['structures', 'Account structures', 'Ledger'],
   ['dimensions', 'Financial dimensions', 'Ledger'],
+  ['procurement', 'Purchase order policy', 'Procurement'],
+  ['payables', 'Payables controls', 'Accounts payable'],
   ['matching', 'Invoice matching policy', 'Accounts payable'],
   ['tolerance', 'Invoice tolerance policy', 'Accounts payable'],
 ] as const
@@ -16,6 +19,9 @@ const short = z.string().trim().max(160)
 const optionalValues = z.partialRecord(
   z.enum([
     'country',
+    'organization',
+    'payables',
+    'procurement',
     'currency',
     'calendar',
     'ledger',
@@ -24,13 +30,16 @@ const optionalValues = z.partialRecord(
     'matching',
     'tolerance',
   ]),
-  short,
+  short.nullable(),
 )
 export const coreFoundation = z
   .strictObject({
     environmentId: z.union([z.uuid(), z.literal('')]),
     entity: z.string().trim().max(24),
     mode: z.enum(['New company', 'Existing company']),
+    organization: short.optional(),
+    procurement: short.optional(),
+    payables: short.optional(),
     structures: short,
     dimensions: short,
     matching: short,
@@ -81,15 +90,18 @@ export function compareSetup(
       : undefined
   const intended = { ...design, ...core }
   return setup.map(([key, label, group]) => {
-    const target = intended[key].trim()
-    const actual = recorded?.values[key]?.trim()
+    const target = intended[key]?.trim() ?? ''
+    const entry = recorded?.values[key]
+    const actual = entry?.trim()
     const status = !target
       ? 'No target'
-      : !actual
-        ? 'Unknown'
-        : target === actual
-          ? 'Matches entry'
-          : 'Different'
+      : entry === null
+        ? 'Reported absent'
+        : !actual
+          ? 'Unknown'
+          : target === actual
+            ? 'Matches entry'
+            : 'Different'
     return { key, label, group, target, actual, status }
   })
 }

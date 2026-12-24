@@ -62,3 +62,22 @@
     gap: 6px;
   }
 }
+
+.pf .company-design .core-setup .core-absent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.pf .company-design .core-setup .core-absent input {
+  width: auto;
+}
+
+.core-plan li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pbc-border);
+}
+.core-plan small {
+  display: block;
+  color: var(--pbc-text-soft);
+}

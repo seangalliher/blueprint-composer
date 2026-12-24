@@ -171,3 +171,13 @@
   border-color: var(--pbc-link);
   background: var(--pbc-accent-soft);
 }
+
+.model-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.model-shortcuts:empty {
+  display: none;
+}

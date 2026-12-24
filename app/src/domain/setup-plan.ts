@@ -1,0 +1,67 @@
+import type { Design } from './company-design'
+import {
+  compareSetup,
+  coreFoundation,
+  emptyFoundation,
+  type Setting,
+} from './core-foundation'
+
+const checklist: { key: Setting; requires: Setting[]; shared?: boolean }[] = [
+  { key: 'country', requires: [] },
+  { key: 'organization', requires: ['country'] },
+  { key: 'currency', requires: ['country'] },
+  { key: 'calendar', requires: [], shared: true },
+  { key: 'ledger', requires: [], shared: true },
+  { key: 'dimensions', requires: ['ledger'], shared: true },
+  { key: 'structures', requires: ['dimensions', 'ledger'] },
+  { key: 'procurement', requires: ['organization', 'structures'] },
+  { key: 'payables', requires: ['currency', 'calendar', 'structures'] },
+  { key: 'matching', requires: ['payables', 'procurement'] },
+  { key: 'tolerance', requires: ['matching'] },
+]
+export function setupPlan(entity: string, draft: Design) {
+  if (draft.environment !== 'Dynamics 365') return null
+  const core = draft.core ?? emptyFoundation(entity)
+  const blocked =
+    !entity ||
+    entity !== core.entity ||
+    !core.environmentId ||
+    !coreFoundation.safeParse(core).success
+  const rows = compareSetup(entity, draft, core)
+  const byKey = new Map(rows.map((row) => [row.key, row]))
+  const satisfied = new Set<Setting>()
+  const steps = checklist.map(({ key, requires, shared }) => {
+    const row = byKey.get(key)!
+    const waiting = requires
+      .filter((k) => !satisfied.has(k))
+      .map((k) => byKey.get(k)!.label)
+    const reusable =
+      !blocked && !waiting.length && row.status === 'Matches entry'
+    if (reusable) satisfied.add(key)
+    const action = blocked
+      ? 'Confirm target and evidence'
+      : !row.target
+        ? 'Define target'
+        : row.status === 'Different'
+          ? 'Resolve difference'
+          : row.status === 'Reported absent'
+            ? 'Plan missing setup'
+            : waiting.length
+              ? 'Review prerequisites'
+              : reusable
+                ? 'Review for reuse'
+                : core.mode === 'New company'
+                  ? 'Plan manual setup'
+                  : 'Collect evidence'
+    return {
+      id: 'foundation.' + key,
+      definitionVersion: 1,
+      label: row.label,
+      shared: !!shared,
+      waiting,
+      action,
+      status: blocked ? 'Unverified' : row.status,
+    }
+  })
+  return { blocked, steps, canDeploy: false as const }
+}

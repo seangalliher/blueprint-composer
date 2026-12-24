@@ -201,42 +201,46 @@ export function CoreSetup({
           </button>
         </>
       )}
-      {(['Legal entity', 'Ledger', 'Accounts payable'] as const).map(
-        (group, i) => (
-          <section key={group}>
-            <h3>
-              {i + 1}. {group}
-            </h3>
-            {rows
-              .filter((row) => row.group === group)
-              .map(({ key, label, target, status }) => (
-                <div className="core-setting" key={key}>
-                  {key === 'structures' ||
-                  key === 'dimensions' ||
-                  key === 'matching' ||
-                  key === 'tolerance' ? (
-                    <label>
-                      {label}
-                      <input
-                        maxLength={160}
-                        value={c[key]}
-                        onChange={(e) =>
-                          change({ ...c, [key]: e.target.value })
-                        }
-                      />
-                    </label>
-                  ) : (
-                    <div>
-                      <small>{label}</small>
-                      <strong>{target || 'Set in Configuration'}</strong>
-                    </div>
-                  )}
-                  {recorded && (
+      {(
+        ['Legal entity', 'Ledger', 'Procurement', 'Accounts payable'] as const
+      ).map((group, i) => (
+        <section key={group}>
+          <h3>
+            {i + 1}. {group}
+          </h3>
+          {rows
+            .filter((row) => row.group === group)
+            .map(({ key, label, target, status }) => (
+              <div className="core-setting" key={key}>
+                {key === 'organization' ||
+                key === 'procurement' ||
+                key === 'payables' ||
+                key === 'structures' ||
+                key === 'dimensions' ||
+                key === 'matching' ||
+                key === 'tolerance' ? (
+                  <label>
+                    {label}
+                    <input
+                      maxLength={160}
+                      value={c[key] ?? ''}
+                      onChange={(e) => change({ ...c, [key]: e.target.value })}
+                    />
+                  </label>
+                ) : (
+                  <div>
+                    <small>{label}</small>
+                    <strong>{target || 'Set in Configuration'}</strong>
+                  </div>
+                )}
+                {recorded && (
+                  <div>
                     <label>
                       Recorded {label.toLowerCase()}
                       <input
                         maxLength={160}
                         value={recorded.values[key] ?? ''}
+                        disabled={recorded.values[key] === null}
                         onChange={(e) =>
                           change({
                             ...c,
@@ -251,15 +255,43 @@ export function CoreSetup({
                         }
                       />
                     </label>
-                  )}
-                  <small data-difference={status === 'Different'}>
-                    {status}
-                  </small>
-                </div>
-              ))}
-          </section>
-        ),
-      )}
+                    {!recorded.values[key]?.trim() && (
+                      <label className="core-absent">
+                        <input
+                          type="checkbox"
+                          aria-label={
+                            'Report ' + label.toLowerCase() + ' absent'
+                          }
+                          checked={recorded.values[key] === null}
+                          onChange={(e) =>
+                            change({
+                              ...c,
+                              observation: {
+                                ...recorded,
+                                values: {
+                                  ...recorded.values,
+                                  [key]: e.target.checked ? null : '',
+                                },
+                              },
+                            })
+                          }
+                        />
+                        Absent
+                      </label>
+                    )}
+                  </div>
+                )}
+                <small
+                  data-difference={
+                    status === 'Different' || status === 'Reported absent'
+                  }
+                >
+                  {status}
+                </small>
+              </div>
+            ))}
+        </section>
+      ))}
       <p>
         Review these settings before enabling dependent workflows. Saving a
         draft makes no changes in Dynamics 365.

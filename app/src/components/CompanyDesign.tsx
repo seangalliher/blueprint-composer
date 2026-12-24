@@ -8,6 +8,7 @@ import {
   type CompanyView,
 } from '../domain/company-design'
 import { requestJson } from '../ui/workbench'
+import { CorePlan } from './CorePlan'
 import { CoreSetup } from './CoreSetup'
 import { Modal } from '../ui/Controls'
 function start(pack: Design['pack']): Design {
@@ -27,10 +28,12 @@ function start(pack: Design['pack']): Design {
   }
 }
 export function CompanyDesign({
+  foundation = false,
   id,
   close,
   open,
 }: {
+  foundation?: boolean
   id: string
   close: () => void
   open: (id: string) => void
@@ -41,7 +44,7 @@ export function CompanyDesign({
   const [busy, lock] = useState(true)
   const [dirty, mark] = useState(false)
   const [agree, check] = useState(false)
-  const [tab, show] = useState('Capabilities')
+  const [tab, show] = useState(foundation ? 'Business Core' : 'Capabilities')
   useEffect(() => {
     let live = true
     requestJson<CompanyView>('/api/company-design/' + id)
@@ -128,7 +131,10 @@ export function CompanyDesign({
   }
   return (
     <Modal
-      title={'Company design' + (view ? ' · ' + companyLabel(view.current.company) : '')}
+      title={
+        'Company design' +
+        (view ? ' · ' + companyLabel(view.current.company) : '')
+      }
       className="company-design"
       titleId="company-plan"
       onClose={() => {
@@ -157,6 +163,7 @@ export function CompanyDesign({
             {[
               'Capabilities',
               'Configuration',
+              'Business Core',
               ...(draft.environment === 'Dynamics 365' ? ['Core setup'] : []),
               'Review',
             ].map((t) => (
@@ -297,6 +304,16 @@ export function CompanyDesign({
                 Check dependencies
               </button>
             </>
+          )}
+          {tab === 'Business Core' && (
+            <CorePlan
+              draft={draft}
+              view={view}
+              configure={show}
+              inspect={(id) => {
+                if (leave()) open(id)
+              }}
+            />
           )}
           {tab === 'Core setup' && draft.environment === 'Dynamics 365' && (
             <CoreSetup

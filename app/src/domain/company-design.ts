@@ -158,6 +158,8 @@ export function issues(
       d.core,
     )
     for (const row of rows) {
+      if (row.status === 'Reported absent')
+        gaps.push(row.label + ' was reported absent. Review Core setup.')
       if (row.status === 'Different')
         gaps.push(
           row.label + ' differs from the recorded value. Review Core setup.',

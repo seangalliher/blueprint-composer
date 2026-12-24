@@ -1,9 +1,11 @@
 import { companyLabel } from '../domain/companies'
-import { useMemo, type ReactNode } from 'react'
+import { CompanyDesign } from './CompanyDesign'
+import { useState, useMemo, type ReactNode } from 'react'
 import {
   ArrowRight,
   Bot,
   Building2,
+  Database,
   ChevronRight,
   Network,
   Search,
@@ -71,6 +73,7 @@ export function CompanyModel({
   strategy,
   switchCompany,
 }: Props) {
+  const [foundation, showCore] = useState('')
   const entries = useMemo(() => {
     const adoption = new Map(directory.adoptions.map((a) => [a.processId, a]))
     const companies = new Map(directory.companies.map((c) => [c.id, c]))
@@ -169,13 +172,32 @@ export function CompanyModel({
         />
       )}
       <section aria-label="Find a process">
-        {!sample && directory.companies.length > 0 && (
-          <CompanyStructure
-            place={place}
-            rememberPlace={rememberPlace}
-            companies={directory.companies}
-            company={company}
-            open={(id) => switchCompany(id, '')}
+        <div className="model-shortcuts">
+          {!sample && directory.companies.length > 0 && (
+            <CompanyStructure
+              place={place}
+              rememberPlace={rememberPlace}
+              companies={directory.companies}
+              company={company}
+              open={(id) => switchCompany(id, '')}
+            />
+          )}
+          {org && (
+            <button onClick={() => showCore(org.id)}>
+              <Database />
+              Business Core
+            </button>
+          )}
+        </div>
+        {org && foundation === org.id && (
+          <CompanyDesign
+            foundation
+            id={org.id}
+            close={() => showCore('')}
+            open={(id) => {
+              showCore('')
+              change({ processId: id, term: '' })
+            }}
           />
         )}
         <label className="model-search">

@@ -69,3 +69,20 @@ requires separate target verification before implementation.
 
 See [Getting Ready for Frontier ERP](https://www.linkedin.com/pulse/getting-ready-frontier-erp-sean-galliher-t3ppe/)
 for the design rationale.
+
+## Business Core dependencies
+
+Company setup is part of the versioned company design. Maintain a typed,
+ordered checklist with stable component keys and a separate definition
+version. Treat shared setup as a candidate for reuse. A matching name is
+insufficient to establish shared identity across environments. An explicit
+manual report of absence differs from an unknown value. Preserve the source,
+date and target of manual observations. Discard observations on a target
+change and exclude them from copied plans.
+
+The checklist is a planning aid for functional owners. Its ordering describes
+the dependencies of our invoice example. It makes no claim that an ERP
+supports automated creation in that sequence. Keep implementation blocked
+pending independent evidence of actual setup for the selected environment
+and legal entity. Neither manual comparison nor an owner review is an ERP
+verification receipt.
