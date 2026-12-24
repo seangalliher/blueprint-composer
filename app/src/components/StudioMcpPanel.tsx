@@ -385,7 +385,7 @@ function StudioMcpAuthoringSection({
           {gate && validation.valid && status.environment?.type?.toLowerCase() === 'sandbox' &&
             status.signInKey && status.account && !dirty && (
             <ApprovalRehearsal key={JSON.stringify([contextKey,status.signInKey,validation.ownedFieldsHash])}
-              process={process} validation={validation} role={gate.lane} identity={status.signInKey} account={status.account}
+              process={process} manual={blueprint.nodes.filter(n=>n.kind==='rule')} validation={validation} role={gate.lane} identity={status.signInKey} account={status.account}
               disabled={!canAuthor} busy={value=>{
                 if(value) setConfirmedForKey(null)
                 setBusyAction(value?'approval':null)

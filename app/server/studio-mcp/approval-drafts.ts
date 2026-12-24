@@ -120,6 +120,7 @@ export class ApprovalDrafts {
           signInKey: input.signInKey,
           url: link.url,
           agentKey: Object.keys(flow.definition.actions)[0],
+          invoice:'Compare_invoice_price' in flow.definition.actions,
         }
         // The test uses the previously verified binding, never a replacement discovered later.
         check(saved.digest && target.agentKey)

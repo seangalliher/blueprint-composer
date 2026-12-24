@@ -1,3 +1,4 @@
+import { invoiceRehearsal } from './catalog-invoice.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as pause } from 'node:timers/promises'
@@ -25,12 +26,16 @@ export interface RunTarget {
   signInKey: string
   url: string
   agentKey: string
+  invoice: boolean
 }
 
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
 const save = (path: string, data: unknown) =>
   writeFileSync(path, JSON.stringify(data), { flag: 'wx', flush: true })
-const prior = z.object({ runId: z.string().min(1), result: z.enum(['owner', 'revision', 'inconclusive']) })
+const prior = z.object({
+  runId: z.string().min(1),
+  result: z.enum(['owner', 'brief', 'revision', 'inconclusive']),
+})
 export function pendingAttempt(path: string) {
   const previous: string[] = []
   let last
@@ -47,14 +52,25 @@ function ensure(value: unknown): asserts value {
   if (!value) throw Error('Check the Teams rehearsal in Studio before continuing.')
 }
 type Action = { actionName: string; status: string }
-export function approvalOutcome(actions: Action[], agentKey: string) {
+export function approvalOutcome(actions: Action[], agentKey: string, invoice = false) {
   const matches = (key: string, status = 'Succeeded') => {
     const found = actions.filter((a) => a.actionName === key)
     return found.length === 1 && found[0].status === status
   }
   if (matches(agentKey) && matches('Manager_review') && matches('Approval_result')) {
-    if (matches('Pending_owner_review') && matches('Revision_required', 'Skipped')) return 'owner'
-    if (matches('Revision_required') && matches('Pending_owner_review', 'Skipped')) return 'revision'
+    if (
+      invoice &&
+      (!matches('Check_supplied_records') ||
+        !matches('Evidence_checked') ||
+        !matches('Compare_invoice_price') ||
+        !matches('Unsupported_case', 'Skipped') ||
+        !matches('Price_exception') ||
+        !matches('Within_tolerance', 'Skipped'))
+    )
+      return 'inconclusive'
+    const positive = invoice ? 'Brief_reviewed' : 'Pending_owner_review'
+    if (matches(positive) && matches('Revision_required', 'Skipped')) return invoice ? 'brief' : 'owner'
+    if (matches('Revision_required') && matches(positive, 'Skipped')) return 'revision'
   }
   return 'inconclusive'
 }
@@ -205,8 +221,9 @@ export async function runRehearsal(
             {
               ...scope,
               triggerInputs: {
-                caseDetails:
-                  'Synthetic rehearsal. The clerk checked the evidence. Explain the handoff only. No business transaction.',
+                caseDetails: t.invoice
+                  ? invoiceRehearsal
+                  : 'Synthetic rehearsal. The clerk checked the evidence. Explain the handoff only. No business transaction.',
               },
             },
             approve('run-workflow-test'),
@@ -257,7 +274,8 @@ export async function runRehearsal(
         ),
       })
       .parse(await call('list_run_actions', { runId: run.runId }))
-    const result = run.status === 'Succeeded' ? approvalOutcome(actions, t.agentKey) : 'inconclusive'
+    const result =
+      run.status === 'Succeeded' ? approvalOutcome(actions, t.agentKey, t.invoice) : 'inconclusive'
     new StudioMcpEvaluator(c, runner.baseline, undefined, store).reconcileUncertainTestStart(
       environmentId,
       workflowId,

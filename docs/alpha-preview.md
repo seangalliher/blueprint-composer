@@ -107,6 +107,22 @@ the clerk's evidence, pay a refund or complete the process owner's review.
    test. If deactivation is unconfirmed, check the workflow in Studio and
    disable it there. Keep the same workspace until the result is reconciled.
 
+### Supplier invoice comparison
+
+Use the November 2026 **75.50.020.000** example above, choose **Record
+supplier invoices in Dynamics 365 Finance** and keep a single review agent.
+Check the manual steps and the controller's approval. A saved catalog design
+with another scenario, a separate intake agent or an extra decision is
+outside this rehearsal.
+
+The supplied test case has one unit received, a $100 order, a $101.50 invoice
+and a 1% price tolerance. Studio checks the synthetic quantities, duplicate
+flag, receipt and regional reference, then compares prices in cents. The
+$1.50 difference exceeds $1. The controller can accept the brief or return
+it for revision. Check the price branch and decision separately in the run
+history. The source activities describe work a person would do in Finance.
+This rehearsal has no Finance connection and cannot post or pay an invoice.
+
 ### Ordinary review drafts
 
 When you reopen a saved draft, Composer checks the local plan for that

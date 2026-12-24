@@ -23,6 +23,7 @@ const preview = z.object({ verified: z.literal(true), draft: offer.optional() })
 
 export function ApprovalRehearsal({
   process,
+  manual,
   validation,
   role,
   identity,
@@ -32,6 +33,7 @@ export function ApprovalRehearsal({
   saved,
 }: {
   process: ManagedProcess
+  manual: { id: string; label: string; lane: string }[]
   validation: StudioMcpValidation
   role: string
   identity: string
@@ -47,6 +49,7 @@ export function ApprovalRehearsal({
   const [pending, setPending] = useState('')
   const [confirmed, confirm] = useState(false)
   const draft = checked?.draft
+  const invoice = process.bpc?.bpcSequenceId === '75.50.020.000'
   const input = {
     processId: process.id,
     processVersion: process.version,
@@ -125,12 +128,16 @@ export function ApprovalRehearsal({
         .object({
           disabled: z.literal(true),
           matched: z.boolean().optional(),
-          result: z.enum(['owner', 'revision', 'inconclusive', 'waiting', 'unresolved']),
+          result: z.enum(['owner', 'brief', 'revision', 'inconclusive', 'waiting', 'unresolved']),
         })
         .parse(await r.json())
       const explanation = {
         owner: 'Approval led to owner review.',
-        revision: 'The decision led to revision.',
+        brief:
+          'The workflow flagged the price difference and recorded review of the brief. Nothing was posted.',
+        revision: invoice
+          ? 'The workflow flagged the price difference. The brief was returned for revision.'
+          : 'The decision led to revision.',
         inconclusive: 'The actions did not prove a decision.',
         waiting: 'The run is still pending. Respond in Teams and check the routes again.',
         unresolved: 'The start is unresolved. Check Studio history. Do not repeat the test.',
@@ -157,6 +164,29 @@ export function ApprovalRehearsal({
         Check a separate sandbox workflow with your own Teams connection. The ordinary review draft below
         still omits approval.
       </p>
+      {manual.length > 0 && (
+        <details>
+          <summary>Manual preparation · {manual.length} steps</summary>
+          <p>
+            Supply and check these inputs before review. This rehearsal uses synthetic evidence. It cannot
+            perform these tasks in your systems.
+          </p>
+          <ol>
+            {manual.map((n) => (
+              <li key={n.id}>
+                {n.lane === 'Unassigned' ? 'Operator' : n.lane} · {n.label}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {invoice && (
+        <p>
+          Test a one-unit invoice for $101.50 against a $100 purchase order. The workflow checks supplied
+          quantities, receipt, duplicate flag and regional reference, then flags a difference above 1%. Review
+          the brief only. No Finance lookup, journal entry, posting or payment.
+        </p>
+      )}
       <button
         type="button"
         className="button button-secondary"
@@ -169,8 +199,11 @@ export function ApprovalRehearsal({
       {error && <p role="alert">{error}</p>}
       {checked && (
         <p role="status">
-          Studio accepted the test definition. Your approval leads to owner review. Rejection leads to
-          revision. No card was sent.
+          Studio accepted the test definition.{' '}
+          {invoice
+            ? 'Approval records the review of the discrepancy brief.'
+            : 'Your approval leads to owner review.'}{' '}
+          Rejection leads to revision. No card was sent.
         </p>
       )}
       {draft?.state === 'ready' && (
@@ -214,11 +247,13 @@ export function ApprovalRehearsal({
           {draft.outcome && (
             <p>
               Last result ·{' '}
-              {draft.outcome === 'owner'
-                ? 'Owner review'
-                : draft.outcome === 'revision'
-                  ? 'Revision required'
-                  : 'Inconclusive'}
+              {draft.outcome === 'brief'
+                ? 'Discrepancy brief reviewed'
+                : draft.outcome === 'owner'
+                  ? 'Owner review'
+                  : draft.outcome === 'revision'
+                    ? 'Revision required'
+                    : 'Inconclusive'}
             </p>
           )}
           {draft.key && (

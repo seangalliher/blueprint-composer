@@ -156,3 +156,15 @@ branch outcomes. A missing test response is never permission to retry.
 Use an independent bridge for submitting the test, so an uncertain test
 does not prevent the main connection from deactivating the same workflow.
 Recovery can inspect and turn off that workflow without starting a new run.
+
+### Catalog supplier invoice review
+
+Treat the Finance supplier invoice recording scenario as a separate
+rehearsal. Its one human decision reviews the discrepancy brief. An approved
+brief ends the rehearsal and never authorizes a posting. Only a one-agent
+design with that exact catalog provenance and terminal owner decision is
+eligible. Supply a synthetic invoice, order, receipt and regional reference.
+Do not send ERP data. Check supported inputs before the Teams step, compute
+the comparison with workflow expressions, and show the result separately
+from the reviewer's decision. Only fixed case data and fixed messages can
+reach the test card. Unsupported activities and transactions remain manual.

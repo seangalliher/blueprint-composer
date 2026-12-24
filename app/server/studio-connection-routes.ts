@@ -476,7 +476,7 @@ export function registerStudioConnectionRoutes(
       const result = await author.validateDraft(plan)
       if (!current() || !result.valid || result.environmentId !== input.environment ||
         result.ownedFieldsHash !== input.fingerprint) throw Error()
-      return checkApprovalPreview(connection, await loadContractBaseline(), result.payload, input)
+      return checkApprovalPreview(connection, await loadContractBaseline(), result.payload, input, !!blueprint.bpc)
     }
     try {
       if (confirmation?.success && hooks.approvalDrafts) {

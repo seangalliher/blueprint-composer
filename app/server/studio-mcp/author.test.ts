@@ -1585,7 +1585,11 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(rehearsalGate(blueprint)?.lane).toBe('Manager')
       expect(rehearsalGate(choice.blueprint)).toBeUndefined()
       expect(rehearsalGate({...blueprint, edges:blueprint.edges.filter(e=>e.id!=='reject-step-2')})).toBeUndefined()
-    } else expect(rehearsalGate(blueprint)).toBeUndefined()
+    } else {
+      expect(rehearsalGate(blueprint)?.lane).toBe('Regional controller')
+      expect(rehearsalGate({...blueprint,bpc:{...blueprint.bpc!,bpcSequenceId:'00.00.000.001'}})).toBeUndefined()
+    }
+    expect(rehearsalGate({...blueprint,edges:[...blueprint.edges,{id:'bypass',from:'step-1',to:'document-end'}]})).toBeUndefined()
     const harness = makeMcpHarness({ publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
     await harness.connection.selectEnvironment(SANDBOX_ENV_ID)
     const { postJson, close } = await startPublishRoutes(harness, dir)
