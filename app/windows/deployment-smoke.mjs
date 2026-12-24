@@ -54,7 +54,15 @@ try {
   const add = async () => {
     await field('Local owner role').fill('Finance')
     await page.getByRole('checkbox').check()
-    await button('Add to my library').click()
+    const [response] = await Promise.all([
+      page.waitForResponse(r => r.url() === 'http://127.0.0.1:48965/api/packs/import' &&
+        r.request().method() === 'POST', { timeout: 20000 }),
+      button('Add to my library').click(),
+    ])
+    expect(response.ok(), 'Import returned HTTP ' + response.status()).toBe(true)
+    const imported = await response.json()
+    expect(imported.pack.processes).toHaveLength(1)
+    expect(imported.pack.processes[0].process.ownerRole).toBe('Finance')
     await expect(page.locator('.drawing-room .lane-board')).toBeVisible()
   }
   await library()
