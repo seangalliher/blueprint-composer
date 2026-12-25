@@ -1,4 +1,5 @@
 import { InvoiceOutcomeCheck } from './InvoiceOutcomeCheck'
+import { ChangePlans } from './ChangePlans'
 import { ReceiptPattern } from './ReceiptPattern'
 import { useState } from 'react'
 import type { goalEvidence } from '../domain/goal-evidence'
@@ -28,13 +29,15 @@ export function OutcomeReview({
   const scope = { unit, start, end, aligned }
   const { reading, reasons } = assess(row, scope)
   const complete = start && end && start <= end
+  const latest = new Map(row.reviews.filter(r=>r.revision===trace.revision).map(r=>[r.result,r]))
+  const current = new Set(row.revisionCurrent ? trace.paths.map(p=>latest.get(p.result.id)) : [])
   return (
     <details>
       <summary>Review against a target · {row.reviews.length} saved</summary>
       {row.reviews
         .slice()
         .reverse()
-        .map((r, i) => (
+        .map((r) => (
           <article key={r.previous} tabIndex={-1} id={prefix + '-' + r.previous} aria-label={r.decision + ' · ' + r.target.metric}>
             <strong>
               {r.decision} · {r.target.metric} · {r.target.period}
@@ -63,7 +66,10 @@ export function OutcomeReview({
               )}
             {r.feedback && <p>Qualitative feedback · {r.feedback}</p>}
             <p>Reason · {r.reason}</p>
-            {i === 0 && row.stage === 'later' && row.revisionCurrent && r.revision === trace.revision &&
+            {r.decision==='Explore a change' && current.has(r) &&
+              <ChangePlans company={row.sample.trace.company} origin={{process:row.sample.trace.process,
+                review:{reference:row.reference,stage:row.stage,previous:r.previous,result:r.result,revision:r.revision}}}/>}
+            {row.stage === 'later' && current.has(r) &&
               r.decision === 'Keep current design' && <ReceiptPattern key={r.recorded} />}
           </article>
         ))}

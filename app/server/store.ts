@@ -2128,6 +2128,24 @@ export class BlueprintStore {
     })
   }
 
+  private planOrigin(companyId:string, id:string, input:import('../src/domain/company-change.js').ReviewSource) {
+    const p=this.getProcess(id)
+    const b=p && this.getBlueprint(p.blueprintId)
+    const company=this.directory().companies.find(c=>c.id===companyId)
+    if(!p || !b || !company) throw new ProcessCatalogError('conflict')
+    const entry={p,b,companyId,name:company.name,valid:true,links:[]}
+    const goals=traceGoals(company,this.companyModel(companyId),[entry]).get(id)
+    const row=goalEvidence(entry,this.invoiceJournal(id),Date.now()).find(r=>
+      r.reference===input.reference && r.stage===input.stage)
+    const review=row?.reviews.findLast(r=>r.result===input.result && r.revision===input.revision)
+    if(!row?.revisionCurrent || !goals || goals.revision!==input.revision ||
+      !goals.paths.some(path=>path.result.id===input.result) || !review ||
+      review.reference!==input.reference || review.previous!==input.previous ||
+      review.decision!=='Explore a change') throw new ProcessCatalogError('conflict')
+    return {...input,recorded:review.recorded,simulation:row.simulation,
+      contextual:row.simulation || !!row.gaps.length || !!review.reasons.length || review.reading===null}
+  }
+
   changeCompanyPlan(company:string, value:unknown) {
     const parsed=planCommand.safeParse(value)
     if (!parsed.success) throw new ProcessCatalogError('invalid')
@@ -2139,8 +2157,13 @@ export class BlueprintStore {
       if (command.action==='copy') {
         if (plans.length>=30 || new Set(command.processes).size!==command.processes.length ||
           command.processes.some(id=>!source.processes.some(p=>p.source===id))) throw new ProcessCatalogError('invalid')
+        const review=command.review
+        if(review && (command.processes.length!==1 || plans.some(({origin})=>
+          origin?.reference===review.reference && origin.previous===review.previous)))
+          throw new ProcessCatalogError('conflict')
+        const origin=review && this.planOrigin(company,command.processes[0],review)
         const baseline=selectedBaseline(source,command.processes)
-        const next:CompanyChange={id:randomUUID(),name:command.name,schedule:command.schedule,baseline,version:1,updated,fingerprint,
+        const next:CompanyChange={origin,id:randomUUID(),name:command.name,schedule:command.schedule,baseline,version:1,updated,fingerprint,
           copies:baseline.processes.map(p=>({source:p.source,id:randomUUID(),version:p.version,blueprint:p.blueprint,revision:p.revision})),
           edits:command.policy==='inherit'?[]:baseline.fields.filter(f=>['policy','tolerance'].includes(f.key)&&f.value)
             .map(({key,value})=>({key,value}))}

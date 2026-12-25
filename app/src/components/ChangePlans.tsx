@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { OperatingHistory } from './OperatingHistory'
 import { CopyPlus } from 'lucide-react'
 import { DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS as rates } from '../domain/credit-simulation'
-import { estimateComparison, compareChanges, selectedBaseline, validValue, type ChangeView, type CompanyChange, type PlanCommand } from '../domain/company-change'
+import { estimateComparison, compareChanges, selectedBaseline, validValue, type ChangeView, type CompanyChange, type PlanCommand, type ReviewSource } from '../domain/company-change'
 import { requestJson } from '../ui/workbench'
 import { Modal } from '../ui/Controls'
 import './ChangePlans.css'
@@ -11,7 +11,9 @@ import './ChangePlans.css'
 type State = { data: ChangeView; plan?: CompanyChange }
 type Send = (input: PlanCommand) => void
 
-export function ChangePlans({ company }: { company:string }) {
+type Origin = {process:string; review:ReviewSource}
+
+export function ChangePlans({ company, origin }: { company:string; origin?:Origin }) {
   const [state, set] = useState<State>()
   const [open, show] = useState(false)
   const [busy, wait] = useState(false)
@@ -26,12 +28,15 @@ export function ChangePlans({ company }: { company:string }) {
     try {
       const data=await requestJson<ChangeView>('/api/company-changes/'+company,
         input ? {method:'POST',body:JSON.stringify(input)} : undefined)
-      const plan = input?.action==='copy' ? data.plans[0] :
-        input && input.action!=='discard' ? data.plans.find(p=>p.id===input.id) : undefined
+      const existing=origin && data.plans.find(p=>p.origin?.reference===origin.review.reference &&
+        p.origin.previous===origin.review.previous)
+      const plan = !input ? existing : input.action==='copy' ? existing ?? data.plans[0] :
+        input.action!=='discard' ? data.plans.find(p=>p.id===input.id) : undefined
       set({data,plan})
       mark(false)
     } catch {
-      warn('Could not confirm the plan. Reopen Change plans to check the latest saved version before trying again.')
+      warn(origin ? 'Could not confirm this plan. Reopen the company model to check the latest decision and saved plans.' :
+        'Could not confirm the plan. Reopen Change plans to check the latest saved version before trying again.')
     } finally { wait(false) }
   }
   function leave(exit=false) {
@@ -43,52 +48,55 @@ export function ChangePlans({ company }: { company:string }) {
     else if(state) set({data:state.data})
   }
   return <>
-    <button onClick={()=>load()}><CopyPlus/>Change plans</button>
+    <button type="button" onClick={()=>load()}><CopyPlus/>{origin?'Plan this change':'Change plans'}</button>
     {open && <Modal title="Change plans" titleId="change-plans" className="change-plans" onClose={()=>leave(true)}>
       <div className="cp-body">
         {busy && <p role="status">Checking saved designs…</p>}
         {error && <p role="alert">{error}</p>}
         {state && <fieldset disabled={busy || !!error}>
           <legend>{state.data.source.name} · Local design only</legend>
-          {!state.plan && !history && <button className="button button-secondary" onClick={()=>browse(true)}>Operating history</button>}
+          {!origin && !state.plan && !history && <button className="button button-secondary" onClick={()=>browse(true)}>Operating history</button>}
           {history ? <OperatingHistory data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
           state.plan ? <Compare key={state.plan.id+':'+state.plan.version} data={state.data} plan={state.plan}
-            back={()=>leave()} mark={mark} send={load}/> :
-            <Choose data={state.data} send={load} select={plan=>set({...state,plan})}/>}
+            back={()=>leave(!!origin)} fromReview={!!origin} mark={mark} send={load}/> :
+            <Choose origin={origin} data={state.data} send={load} select={plan=>set({...state,plan})}/>}
         </fieldset>}
       </div>
     </Modal>}
   </>
 }
 
-function Choose({data,send,select}:{data:ChangeView;send:Send;select:(plan:CompanyChange)=>void}) {
-  const [name,rename]=useState('')
-  const [ids,pick]=useState<string[]>([])
+function Choose({data,send,select,origin}:{data:ChangeView;send:Send;select:(plan:CompanyChange)=>void;origin?:Origin}) {
+  const selected=data.source.processes.find(p=>p.source===origin?.process)
+  const [name,rename]=useState(selected?('Improve '+selected.name).slice(0,160):'')
+  const [ids,pick]=useState<string[]>(origin?[origin.process]:[])
   const [owner,assign]=useState('')
   const [start,from]=useState('')
   const [end,until]=useState('')
   const schedule=owner || start || end ? {owner,start,end} : undefined
   const [policy,choose]=useState<'local'|'inherit'>()
   return <>
-    {data.plans.length>0 && <div className="cp-list">
+    {!origin && data.plans.length>0 && <div className="cp-list">
       <h3>Saved plans</h3>
       {data.plans.map(p=><button className="button button-secondary" key={p.id} onClick={()=>select(p)}>
         {p.name} · v{p.version} · {p.fingerprint!==data.fingerprint?'Source changed':p.reviewedBy?'Reviewed':'Draft'}
       </button>)}
     </div>}
-    <h3>Try a different company design</h3>
-    <p>Compare a venture or acquisition without changing the original company. Copies include selected design fields and estimates. Connections, access and operating records stay behind.</p>
-    {!data.source.processes.length ? <p>Assign a process to this company first.</p> :
+    <h3>{origin?'Plan a process improvement':'Try a different company design'}</h3>
+    {origin?<p>Compare a proposed change to {selected?.name} with the current design. This local plan links to your decision. Cases and review notes stay in the journal.</p>:
+      <p>Compare a venture or acquisition without changing the original company. Copies include selected design fields and estimates. Connections, access and operating records stay behind.</p>}
+    {origin && !selected ? <p role="alert">The selected process is no longer available. Reopen the company model.</p> :
+      !data.source.processes.length ? <p>Assign a process to this company first.</p> :
       data.plans.length>=30 ? <p>Discard an unused plan to make room for another.</p> : <>
-      <label>Proposed company name<input maxLength={160} value={name} onChange={e=>rename(e.target.value)}/></label>
+      <label>{origin?'Change plan name':'Proposed company name'}<input maxLength={160} value={name} onChange={e=>rename(e.target.value)}/></label>
       <details><summary>Plan owner and dates (optional)</summary>
         <label>Plan owner role<input value={owner} maxLength={160} onChange={e=>assign(e.target.value)}/></label>
         <label>Planned start<input type="date" value={start} onChange={e=>from(e.target.value)}/></label>
         <label>Planned end<input type="date" min={start} value={end} onChange={e=>until(e.target.value)}/></label>
         {schedule && (!owner.trim() || !start || !end || end<start) && <p>Enter the owner and both dates in order, or leave all three blank.</p>}
       </details>
-      <h4>Processes to copy</h4>
-      {data.source.processes.map(p=><label key={p.source} className="cp-check">
+      {origin?<p>Blueprint v{selected?.revision} · Company goals v{origin.review.revision}</p>:<h4>Processes to copy</h4>}
+      {!origin && data.source.processes.map(p=><label key={p.source} className="cp-check">
         <input type="checkbox" checked={ids.includes(p.source)}
           onChange={e=>pick(e.target.checked?[...ids,p.source]:ids.filter(id=>id!==p.source))}/>
         {p.name} · Blueprint v{p.revision}
@@ -102,12 +110,12 @@ function Choose({data,send,select}:{data:ChangeView;send:Send;select:(plan:Compa
       </label>
       {ids.length>100 && <p>Select up to 100 processes.</p>}
       <button className="button button-primary" disabled={!!schedule && (!owner.trim() || !start || !end || end<start) || !name.trim() || !policy || !ids.length || ids.length>100}
-        onClick={()=>policy && send({action:'copy',schedule,name,processes:ids,policy,fingerprint:data.fingerprint})}>Create comparison</button>
+        onClick={()=>policy && send({action:'copy',review:origin?.review,schedule,name,processes:ids,policy,fingerprint:data.fingerprint})}>Create comparison</button>
     </>}
   </>
 }
 
-function Compare({plan,data,back,mark,send}:{plan:CompanyChange;data:ChangeView;back:()=>void;mark:(dirty:boolean)=>void;send:Send}) {
+function Compare({plan,data,back,mark,send,fromReview}:{fromReview:boolean;plan:CompanyChange;data:ChangeView;back:()=>void;mark:(dirty:boolean)=>void;send:Send}) {
   const [edits,write]=useState(plan.edits)
   const [owner,sign]=useState('')
   const [accepted,accept]=useState(false)
@@ -128,11 +136,12 @@ function Compare({plan,data,back,mark,send}:{plan:CompanyChange;data:ChangeView;
   const shown=rows.filter(r=>!only || r.local || r.changed)
   return <>
     <div className="cp-actions">
-      <button className="button button-secondary" onClick={back}>All plans</button>
+      <button className="button button-secondary" onClick={back}>{fromReview?'Back to outcome':'All plans'}</button>
       <button className="button button-secondary" disabled={!dirty} onClick={()=>update(plan.edits)}>Undo edits</button>
       <button className="button button-secondary" onClick={()=>{if(confirm('Discard this saved plan and all its edits?')) send({action:'discard',id:plan.id,version:plan.version})}}>Discard plan</button>
     </div>
     <h3>{plan.name} · v{plan.version}{dirty?' · Unsaved changes':''}</h3>
+    {plan.origin && <p>Original decision · Explore a change · Company goals v{plan.origin.revision} · {plan.origin.recorded.slice(0,10)} · {plan.origin.simulation?'Simulation':'Operator report'}{plan.origin.contextual?' · Context only':''}</p>}
     <p>{stale?'Source changed. Review the previous and latest values before updating the plan.':dirty?'Draft':plan.reviewedBy?'Review recorded by '+plan.reviewedBy:'Draft'} {plan.rebaseOwner && 'Source update reviewed by '+plan.rebaseOwner+'.'}</p>
     {plan.schedule && <p>{plan.schedule.owner} · Planned {plan.schedule.start} to {plan.schedule.end}</p>}
     {missing ? <p role="alert">A copied process is no longer in the source. Start a new comparison.</p> : <>

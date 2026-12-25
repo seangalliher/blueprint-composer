@@ -16,8 +16,13 @@ const version = z.int().positive()
 const planId = z.uuid()
 const fingerprint = z.string().regex(/^[a-f0-9]{64}$/)
 const schedule = z.strictObject({ owner:name, start:z.iso.date(), end:z.iso.date() }).refine(s=>s.start<=s.end)
+const reviewSource = z.strictObject({
+  reference:z.uuid(), stage:z.enum(['baseline','later']), previous:z.int().nonnegative(),
+  result:z.uuid(), revision:version,
+})
+export type ReviewSource = z.infer<typeof reviewSource>
 export const planCommand = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('copy'), schedule:schedule.optional(), name, processes: ids, fingerprint, policy: z.enum(['inherit','local']) }),
+  z.strictObject({ action: z.literal('copy'), review:reviewSource.optional(), schedule:schedule.optional(), name, processes: ids, fingerprint, policy: z.enum(['inherit','local']) }),
   z.strictObject({ action: z.literal('save'), id: planId, version, fingerprint, name, edits: z.array(edit).max(2000), rebaseOwner: name.optional() }),
   z.strictObject({ action: z.literal('review'), id: planId, version, fingerprint, owner: name }),
   z.strictObject({ action: z.literal('discard'), id: planId, version }),
@@ -77,6 +82,7 @@ export function sourceDesign(company: string, directory:Directory, structure:Str
 export type Baseline = ReturnType<typeof sourceDesign>
 export type CompanyChange = {
   id:string; version:number; name:string; baseline:Baseline; fingerprint:string
+  origin?: ReviewSource & {recorded:string; simulation:boolean; contextual:boolean}
   schedule?: z.infer<typeof schedule>
   copies:{ source:string; id:string; version:number; blueprint:string; revision:number }[]
   edits:z.infer<typeof edit>[]; reviewedBy?:string; rebaseOwner?:string; updated:string

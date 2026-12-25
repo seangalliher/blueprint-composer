@@ -546,6 +546,16 @@ your local workspace. Other companies receive no notes through pattern reuse.
 Simulations, incomplete samples and scope gaps remain context only. Even a
 confirmed operator report does not certify the target or calculate savings.
 
+Choose **Explore a change** and save the review. Under the latest decision
+for this target and sample, choose **Plan this change**. Name a proposal and
+choose whether to inherit policies or retain local exceptions. The plan
+opens with just this company process selected. Customize responsibilities
+or estimates, save exceptions and record an owner review. Reopen the plan
+from the same decision or **Company model → Change plans**. The plan retains
+its historical reference even after a later decision replaces the shortcut.
+A simulation can motivate a proposal but cannot prove an operating result.
+The public receipt blueprint contains no plan details.
+
 If a Studio comparison contradicts the saved link, the report stays visible
 with the check date. Review the workflow in Business Core. The report cannot
 count toward current deployment coverage or a current quality comparison.

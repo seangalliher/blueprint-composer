@@ -158,6 +158,42 @@ function retained(directory: string) {
     store.close()
   }
 }
+it('creates one local plan per current outcome decision without copying private review details',()=>{
+  const directory=mkdtempSync(join(tmpdir(),'outcome-plan-'))
+  const {trace,select,review,journal}=qualityFixture(directory)
+  const store=new BlueprintStore(directory,getSeedBlueprints())
+  try{
+    const company=trace.company
+    const input={action:'copy',name:'Earlier evidence',policy:'inherit',processes:[trace.process],
+      fingerprint:store.companyChanges(company).fingerprint,review:{...review,reference:select.reference,stage:'later'}}
+    const create=(patch:object={})=>store.changeCompanyPlan(company,{...input,review:{...input.review,...patch}})
+    for(const patch of [{reference:randomUUID()},{stage:'baseline'},{previous:1},{result:randomUUID()},{revision:2}])
+      expect(()=>create(patch)).toThrow()
+    const peer=store.saveCompany({name:'Other company',entity:'',version:1})
+    const source=store.listProcesses().find(x=>x.blueprintId==='invoice-exception-triage')!
+    const adopted=store.adoptProcess({companyId:peer.id,companyVersion:peer.version,
+      processId:source.id,processVersion:source.version,blueprintVersion:store.getBlueprint(source.blueprintId)!.version,
+      owner:'Finance',reviewer:'Manager',metric:'Time',goal:'Resolve invoices',today:'',changes:'',direction:'reduce'})
+    expect(()=>store.changeCompanyPlan(peer.id,{...input,processes:[adopted.id],
+      fingerprint:store.companyChanges(peer.id).fingerprint})).toThrow()
+    expect(store.companyChanges(peer.id).plans).toHaveLength(0)
+    const [plan]=create().plans
+    expect(plan.origin).toMatchObject({...input.review,simulation:false,contextual:false})
+    expect(JSON.stringify(plan)).not.toMatch(/Review incorrect decisions|All exceptions|copilotstudio\.microsoft\.com/)
+    expect(()=>create()).toThrow()
+    store.changeCompanyPlan(company,{action:'discard',id:plan.id,version:plan.version})
+    const r=journal.history[0].reviews![0]
+    store.reviewOutcome(trace.process,{...input.review,previous:1,unit:r.unit,aligned:true,
+      population:r.population,start:r.start,end:r.end,feedback:'',decision:'Keep current design',reason:'Reconsidered'})
+    expect(()=>create()).toThrow()
+    expect(()=>create({previous:1})).toThrow()
+    expect(store.companyChanges(company).plans).toHaveLength(0)
+  }finally{
+    store.close()
+    rmSync(directory,{recursive:true,force:true})
+  }
+})
+
 function qualityFixture(directory: string) {
   const initial = retained(directory)
   const store = new BlueprintStore(directory, getSeedBlueprints())

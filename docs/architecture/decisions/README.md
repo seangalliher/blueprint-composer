@@ -108,6 +108,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0063](AD-0063-studio-comparisons.md) | Keep scoped Studio comparisons | P1 | Proposed |
 | [AD-0064](AD-0064-process-comparison.md) | Compare process economics | P1 | Proposed |
 | [AD-0065](AD-0065-what-if-scenarios.md) | Save monthly scenarios | P1 | Proposed |
+| [AD-0066](AD-0066-outcome-plans.md) | Plan from a reviewed outcome | P1 | Proposed |
 | [AD-0062](AD-0062-studio-restrictions.md) | Retain Studio environment restrictions | P1 | Proposed |
 | [AD-0060](AD-0060-finance-history.md) | Compare saved Finance checks by target | P2 | Proposed |
 | [AD-0059](AD-0059-switch-history.md) | Retain synthetic invoice switch comparisons | P2 | Proposed |
@@ -234,6 +235,7 @@ future live phases.
 | AD-0063 | Proposed | Bring the last Studio comparison into company progress. |
 | AD-0064 | Proposed | Compare process economics before choosing automation. |
 | AD-0065 | Proposed | Keep saved scenarios separate from observed results. |
+| AD-0066 | Proposed | Trace a local change plan to a saved decision. |
 | AD-0062 | Proposed | Keep Studio access restrictions through partial status reads. |
 | AD-0060 | Proposed | Separate changed settings from changed check results. |
 | AD-0059 | Proposed | Bind local invoice checks to the saved revisions. |
