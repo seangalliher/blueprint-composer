@@ -722,6 +722,14 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(h.calls).toHaveLength(mark)
       expect(await planner({})).toMatchObject({status:200,json:{revision:'rev-1',status:'aligned',lifecycle:'draft'}})
       expect(h.calls.slice(mark).map(c=>c.action)).toEqual(['get_definition','get_summary'])
+      const coverage = async () => (await api.getJson('/api/group-coverage?date=2026-01-01')).json.rows
+      expect(await coverage()).toContainEqual(expect.objectContaining({id:p.id,builds:[expect.objectContaining({current:true})]}))
+      h.persisted.get(CREATED_FLOW_ID)!.revision='rev-2'
+      expect(await planner({})).toMatchObject({status:200,json:{revision:'rev-2'}})
+      expect((await api.getJson('/api/invoice-journal/'+p.id)).json.studioChecks)
+        .toEqual([expect.objectContaining({process:p.id,revision:'changed'})])
+      expect(await coverage()).toContainEqual(expect.objectContaining({id:p.id,builds:[
+        expect.objectContaining({current:false,conflict:expect.objectContaining({discrepancy:'Studio revision changed'})})]}))
       expect((await api.getJson('/api/company-design/'+company.id)).json.fingerprint).toBe(view.fingerprint)
     } finally { await api.close() }
   })

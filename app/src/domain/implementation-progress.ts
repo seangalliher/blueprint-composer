@@ -1,3 +1,4 @@
+import { compareLink } from './studio-evidence.js'
 import { checkPriceRule, currentStep, entityConflicts, type CompanyView, type Design } from './company-design'
 import { compareSetup } from './core-foundation'
 import { ledgerSelection, companyNextStep, comparisons, prerequisites, type FinanceReceipt } from './ledger-check'
@@ -5,14 +6,7 @@ import { ledgerSelection, companyNextStep, comparisons, prerequisites, type Fina
 type Process = CompanyView['current']['processes'][number]
 export function linkState(process:Process, environment?:string, checks:CompanyView['studioChecks']=[]) {
   return process.workflows.map(w=>{
-    const check = checks.find(c=>c.process===process.id && c.environment===w.environment && c.workflow===w.workflowId)
-    const discrepancy = !check ? undefined
-      : check.status==='missing' ? 'Workflow not found · check access'
-      : check.status==='drifted' ? 'Definition changed in Studio'
-      : check.lifecycle==='unknown' ? 'Studio state unconfirmed'
-      : check.lifecycle!==w.stage ? 'Studio reports '+check.lifecycle+' · saved state differs'
-      : check.revision==='changed' ? 'Studio revision changed'
-      : check.revision==='unknown' ? 'Studio revision unconfirmed' : undefined
+    const {check, discrepancy} = compareLink(checks,process.id,w.environment,w.workflowId,w.stage)
     const status = !w.current ? 'Earlier blueprint'
       : !w.environment ? 'Unknown target'
       : environment && environment.toLowerCase() !== w.environment.toLowerCase() ? 'Other environment'

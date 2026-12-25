@@ -33,7 +33,7 @@ export type Improvement = {
   baseline?: Sample
   later?: Sample
 }
-export type Journal = { history: Improvement[]; patterns: { id: string; source: Trace['source'] }[] }
+export type Journal = { studioChecks?: import('./company-design.js').StudioComparison[]; history: Improvement[]; patterns: { id: string; source: Trace['source'] }[] }
 export function measure(
   trace: Trace,
   company: string,

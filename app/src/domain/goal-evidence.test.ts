@@ -110,6 +110,31 @@ it('requires case evidence even with a published workflow and successful executi
   journal.history[0].baseline!.trace.company = 'two'
   expect(goalEvidence(entry, journal, now)).toEqual([])
 })
+const drift = {
+  process:p.id, environment:env, workflow:url.split('/').at(-1)!,
+  checkedAt:'2026-02-28T00:00:00Z',status:'drifted',lifecycle:'published',revision:'same',
+} as const
+
+it('keeps the original report while excluding a contradicted Studio link from target evidence',()=>{
+  const journal=fixture()
+  const saved=structuredClone(journal.history)
+  for (const change of [{}, {status:'missing'}, {status:'aligned',lifecycle:'draft'},
+    {status:'aligned',revision:'changed'}, {status:'aligned',revision:'unknown'}] as const) {
+    journal.studioChecks=[{...drift,...change}]
+    const [row]=goalEvidence(entry,journal,now)
+    expect(row.revisionCurrent).toBe(false)
+    expect(row.studio?.check?.checkedAt).toBe(drift.checkedAt)
+    expect(assess(row,{unit:units[0],aligned:true,start:'2026-01-01',end:'2026-02-01'}).reasons)
+      .toContain(row.studio?.discrepancy)
+  }
+  for (const change of [{status:'aligned'},{workflow:'other'},{process:'other'},{environment:'other'}] as const) {
+    journal.studioChecks=[{...drift,...change}]
+    expect(goalEvidence(entry,journal,now)[0].revisionCurrent).toBe(true)
+  }
+  expect(goalEvidence(entry,{...fixture(true),studioChecks:[drift]},now)[0].studio).toBeUndefined()
+  expect(journal.history).toEqual(saved)
+})
+
 it('flags changed process, deployment and clock separately from simulated evidence', () => {
   const changed = {
     ...entry,
@@ -273,6 +298,8 @@ it('requires exact workflow activity on the chosen day, even for a published pro
       [],
       journal.history,
       date,
+      new Map(),
+      (company,process)=>company==='one' && process.id===p.id ? journal.studioChecks??[] : [],
     )
   const data = snapshot(fixture())
   const row = data.rows[0]
@@ -285,6 +312,11 @@ it('requires exact workflow activity on the chosen day, even for a published pro
     { workflow: true, count: 1, service: 'v5' },
   ])
   expect(componentView(row, row.components[0].id)?.reports).toEqual([])
+  const stale = snapshot({...fixture(),studioChecks:[drift]}).rows[0]
+  expect(phases.Build(stale)).toBe(false)
+  expect(phases.Operate(stale)).toBe(false)
+  expect(stale.cases).toMatchObject([{current:false,count:1,conflict:{checkedAt:drift.checkedAt}}])
+  expect(componentView(stale,workflow.id)?.reports).toEqual([])
   const twin = {
     ...entry,
     companyId: 'child',

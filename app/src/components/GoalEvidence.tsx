@@ -65,7 +65,7 @@ function Cases({ entry, trace }: { entry: TreeEntry; trace: GoalTrace }) {
         })}
       </section>
       {rows.map(
-        ({ simulation, identity, gaps, first, last, days, cost, rates, sample, suggestion }, i) => {
+        ({ simulation, identity, studio, gaps, first, last, days, cost, rates, sample, suggestion }, i) => {
           const { trace: t, summary: s } = sample
           const average = (v: number | null) => (v === null ? 'unknown' : (v / s.count).toFixed(2))
           return (
@@ -84,6 +84,9 @@ function Cases({ entry, trace }: { entry: TreeEntry; trace: GoalTrace }) {
                   {t.revision}
                 </p>
               )}
+              {studio?.check && <p>Studio check · {new Date(studio.check.checkedAt).toLocaleString()} · {studio.discrepancy
+                ? 'Review the linked workflow in Business Core before using this sample for current targets.'
+                : 'Matches saved link. Case results still require independent review.'}</p>}
               <p>
                 Events from {new Date(first).toLocaleString()} to {new Date(last).toLocaleString()}
                 {days >= 0 && ' · Latest event ' + days + ' days ago'}

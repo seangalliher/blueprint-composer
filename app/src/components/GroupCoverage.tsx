@@ -344,6 +344,7 @@ function Filters({
                     <p>
                       Environment {c.environmentId} · Workflow {c.workflowId}
                     </p>
+                    {c.conflict && <p>{c.conflict.discrepancy} · {new Date(c.conflict.checkedAt).toLocaleString()}</p>}
                     {!c.current && (
                       <p>Earlier design or unconfirmed service link · Excluded from coverage</p>
                     )}
@@ -422,7 +423,8 @@ function Filters({
           {r.builds.map((b, i) => (
             <p key={i}>
               Build · {b.name} · Service revision {b.service} · Blueprint v{b.revision}
-              {!b.current && ' · Earlier design'}
+              {b.conflict ? ' · '+b.conflict.discrepancy+' · '+new Date(b.conflict.checkedAt).toLocaleString()
+                : !b.current && ' · Earlier design'}
             </p>
           ))}
           <button className="button button-secondary" onClick={() => go(r.company, r.id)}>

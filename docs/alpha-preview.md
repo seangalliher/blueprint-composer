@@ -512,6 +512,11 @@ your local workspace. Other companies receive no notes through pattern reuse.
 Simulations, incomplete samples and scope gaps remain context only. Even a
 confirmed operator report does not certify the target or calculate savings.
 
+If a Studio comparison contradicts the saved link, the report stays visible
+with the check date. Review the workflow in Business Core. The report cannot
+count toward current deployment coverage or a current quality comparison.
+A later matching check still cannot establish the accuracy of any case.
+
 Open **Company model → Group coverage** to see which local variants of a
 shared process have evidence. Select a parent to include its subsidiaries
 and joint ventures on the chosen date. Clear the subsidiaries option for one

@@ -1,3 +1,4 @@
+import { compareLink } from './studio-evidence.js'
 import type { TreeEntry } from './object-tree'
 import type { Journal, Sample } from './improvements'
 import { studioWorkflowIdentity } from './process-catalog'
@@ -5,7 +6,7 @@ import type { Rates } from './invoice-cost'
 
 // A case sample can inform a review. Never infer the meaning of a key
 // result from its free-text metric or convert workflow success into savings.
-function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number) {
+function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number, checks: Journal['studioChecks']) {
   const { trace: t, summary: s } = sample
   if (
     t.company !== entry.companyId ||
@@ -34,6 +35,10 @@ function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number) {
   )
     gaps.push('Process or blueprint changed')
   if (!simulation && !link) gaps.push('Published workflow link or service revision changed')
+  const studio = identity && link
+    ? compareLink(checks, t.process, identity.environmentId, identity.workflowId, link.lifecycle)
+    : undefined
+  if (studio?.discrepancy) gaps.push(studio.discrepancy)
   const revisionCurrent = !gaps.length
   const times = t.records.flatMap((r) => r.events.map((e) => Date.parse(e.at)))
   const first = Math.min(...times)
@@ -52,6 +57,7 @@ function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number) {
     {
       simulation,
       revisionCurrent,
+      studio,
       identity,
       gaps,
       first,
@@ -80,7 +86,8 @@ export function decisionsForTarget(rows: ReturnType<typeof goalEvidence>, result
     const review = row.reviews.findLast(r => r.result === result && r.revision === revision)
     if (!review) return []
     const source = row.simulation ? 'Simulation' : 'Operator report'
-    const context = !row.revisionCurrent ? 'Earlier design or deployment'
+    const context = row.studio?.discrepancy ? 'Check Studio deployment'
+      : !row.revisionCurrent ? 'Earlier design or deployment'
       : row.gaps.length || review.reasons.length || review.reading === null ? 'Context only'
       : 'Scope confirmed at review'
     return [{ index, review, source, context }]
@@ -100,7 +107,7 @@ export function goalEvidence(entry: TreeEntry, journal: Journal, now: number) {
       const { rates } = row.action
       return (['later', 'baseline'] as const).flatMap(stage => {
         const sample = row[stage]
-        return sample ? evidence(entry, sample, rates, now).map(item => ({
+        return sample ? evidence(entry, sample, rates, now, journal.studioChecks).map(item => ({
           ...item, stage, reference: row.id, previous: row.reviews?.length ?? 0,
           reviews: row.reviews?.filter(r => r.stage === stage) ?? [],
         })) : []

@@ -1,3 +1,5 @@
+import { compareLink } from './studio-evidence.js'
+import type { StudioComparison } from './company-design.js'
 import type { BusinessModel } from './business-model.js'
 import type { CompanyChange } from './company-change.js'
 import type { Directory } from './companies.js'
@@ -20,6 +22,7 @@ export function groupCoverage(
   history: Improvement[],
   date: string,
   baselines: ReadonlyMap<string, string> = new Map(),
+  readChecks?: (company: string, process: TreeEntry['p']) => StudioComparison[],
 ) {
   const active = activeReports(reports, date)
   const objects = indexObjects(entries, '').processes
@@ -30,6 +33,11 @@ export function groupCoverage(
     const entry = byId.get(id)
     const b = entry?.b
     const p = entry?.p
+    const checks = p && readChecks?.(a.companyId,p)
+    function comparison(target: { environmentId:string; workflowId:string }, stage:string) {
+      const {check,discrepancy} = compareLink(checks,id,target.environmentId,target.workflowId,stage)
+      return check && discrepancy ? { checkedAt:check.checkedAt, discrepancy } : undefined
+    }
     const company = companies.find((c) => c.id === a.companyId)
     const model = goals.get(a.companyId)
     const caps =
@@ -184,34 +192,32 @@ export function groupCoverage(
             w.serviceRevision === t.revision &&
             w.blueprintVersion === t.version,
         )
+        const conflict = link && comparison(target,link.lifecycle)
         return [
           {
             ...target,
+            conflict,
             count,
             visits: Array.from(visits, ([step, cases]) => ({ step, cases })),
             service: t.revision,
             revision: t.version,
             version: t.processVersion,
-            current: !!link && t.version === b.version && t.processVersion === p?.version,
+            current: !!link && !conflict && t.version === b.version && t.processVersion === p?.version,
           },
         ]
       })
-    const builds =
-      p?.workflows.flatMap((w) =>
-        w.verification === 'service-verified' &&
-        w.serviceRevision &&
-        w.lifecycle !== 'unknown' &&
-        studioWorkflowIdentity(w.url)
-          ? [
-              {
-                name: w.name,
-                service: w.serviceRevision,
-                revision: w.blueprintVersion,
-                current: w.blueprintVersion === b?.version,
-              },
-            ]
-          : [],
-      ) ?? []
+    const builds = p?.workflows.flatMap((w) => {
+      const target = studioWorkflowIdentity(w.url)
+      if (w.verification !== 'service-verified' || !w.serviceRevision || w.lifecycle === 'unknown' || !target) return []
+      const conflict = comparison(target,w.lifecycle)
+      return [{
+        name: w.name,
+        service: w.serviceRevision,
+        revision: w.blueprintVersion,
+        conflict,
+        current: !conflict && w.blueprintVersion === b?.version,
+      }]
+    }) ?? []
     return {
       id,
       company: a.companyId,

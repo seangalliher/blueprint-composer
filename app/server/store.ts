@@ -2026,7 +2026,8 @@ export class BlueprintStore {
       if(directory.companies.some(c=>c.id===company))
         baselines.set(company,this.changeBaseline(company,inputs).fingerprint)
     }
-    return groupCoverage(directory,entries,goals,this.ownership(date)?.edges ?? [],reports,plans,history,date,baselines)
+    return groupCoverage(directory,entries,goals,this.ownership(date)?.edges ?? [],reports,plans,history,date,baselines,
+      (company,p)=>this.studioChecks(company,p))
   }
 
   private changeBaseline(company:string, inputs = {
@@ -2127,12 +2128,21 @@ export class BlueprintStore {
     this.database.prepare('INSERT OR REPLACE INTO studio_comparisons VALUES (?,?,?,?,?,?)').run(
       company,process.id,check.environment,check.workflow,this.comparisonKey(process,link),JSON.stringify(check))
   }
+  private studioChecks(company:string, process:ManagedProcess):StudioComparison[] {
+    if (!process.workflows.length) return []
+    const select=this.database.prepare('SELECT binding,data FROM studio_comparisons WHERE company=? AND process=? AND environment=? AND workflow=?')
+    return process.workflows.flatMap(link=>{
+      const identity=studioWorkflowIdentity(link.url)
+      if (!identity || link.verification!=='service-verified') return []
+      const row=select.get(company,process.id,identity.environmentId,identity.workflowId)
+      return row && row.binding===this.comparisonKey(process,link) ? [JSON.parse(String(row.data)) as StudioComparison] : []
+    })
+  }
   companyDesign(id:string):CompanyView {
     const d=this.directory()
     const company=d.companies.find(c=>c.id===id)
     if(!company)throw new ApiError('VERSION_CONFLICT')
     const studioChecks:StudioComparison[]=[]
-    const storedChecks=this.database.prepare('SELECT binding,data FROM studio_comparisons WHERE company=? AND process=? AND environment=? AND workflow=?')
     const observations:Record<string,number>={}
     const counts=new Map<string,number>()
     for(const row of this.database.prepare('SELECT record FROM invoice_journal').all()){
@@ -2144,12 +2154,7 @@ export class BlueprintStore {
     const links=d.adoptions.filter(a=>a.companyId===id).map(a=>{
       const p=this.getProcess(a.processId),source=this.getProcess(a.sourceId)
       if(!p)throw new ApiError('VERSION_CONFLICT')
-      for (const link of p.workflows) {
-        const identity=studioWorkflowIdentity(link.url)
-        if (!identity || link.verification!=='service-verified') continue
-        const row=storedChecks.get(id,p.id,identity.environmentId,identity.workflowId)
-        if(row && row.binding===this.comparisonKey(p,link)) studioChecks.push(JSON.parse(String(row.data)) as StudioComparison)
-      }
+      studioChecks.push(...this.studioChecks(id,p))
       observations[p.id]=counts.get(JSON.stringify([p.id,p.blueprintId,this.getBlueprint(p.blueprintId)?.version]))??0
       return [a,p,source?.version,source?.blueprintId,this.getBlueprint(a.baseId)?.version,this.getBlueprint(p.blueprintId)?.version]
     })
@@ -2331,7 +2336,10 @@ export class BlueprintStore {
     const company=this.directory().adoptions.find(a=>a.processId===id&&a.blueprintId===p?.blueprintId)?.companyId
     if(!company||!p)throw new ApiError('VERSION_CONFLICT')
     const rows=this.database.prepare('SELECT record FROM invoice_journal ORDER BY rowid DESC').all()
-    return journal(rows.map(row=>JSON.parse(String(row.record)) as Improvement),company,p)
+    const result=journal(rows.map(row=>JSON.parse(String(row.record)) as Improvement),company,p)
+    const checks=this.studioChecks(company,p)
+    if (checks.length) result.studioChecks=checks
+    return result
   }
 
   compareInvoiceQuality(

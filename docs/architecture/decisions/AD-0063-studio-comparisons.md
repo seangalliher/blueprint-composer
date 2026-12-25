@@ -26,6 +26,14 @@ Show the result outside the company fingerprint and reusable design. A mismatch
 or incomplete check disqualifies that link from published counts. A read cannot
 promote a draft, authorize deployment or establish operating performance.
 
+## Operating evidence
+
+Use the same exact-link comparison for implementation progress, group coverage
+and company target reviews. Preserve historical reports and decisions. Exclude
+a contradicted workflow from current build and case coverage, including the
+server-side quality comparison. An independent manual process observation still
+stands on its own. An aligned comparison supplies no evidence of execution.
+
 ## Validation
 
 Exercise fresh and stale company requests with a simulated service, reopen the
