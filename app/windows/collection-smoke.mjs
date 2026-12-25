@@ -3,7 +3,7 @@ import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
@@ -75,7 +75,17 @@ try {
   const before = await catalog()
   const starter = page.getByRole('button', {name:/Complete collection/})
   await button('Browse blueprints').click()
-  await starter.click()
+  const downloaded=process.env.PBC_PUBLIC_COLLECTION
+  if(downloaded){
+    const input=page.locator('input[type=file]')
+    const changed=Buffer.concat([readFileSync(downloaded),Buffer.from(' ')])
+    await input.setInputFiles({name:'collection.json',mimeType:'application/json',buffer:changed})
+    await expect(page.getByText(/Source unverified/)).toBeVisible()
+    await expect(page.getByText(/Make it yours/)).toHaveCount(0)
+    await button('← Back to library').click()
+    await input.setInputFiles(downloaded)
+    await expect(page.getByText(/Exact match to the public invoice collection/)).toBeVisible()
+  }else await starter.click()
   await expect(page.getByText(/2 units more than the receipt confirms/)).toBeVisible()
   const options = page.locator('summary').filter({hasText:'Make it yours'})
   await options.press('Enter')
@@ -90,6 +100,17 @@ try {
   await field('Measure to reduce').fill('Minutes to decision')
   await button('Update preview').click()
   await expect(options).toContainText('Minutes to decision')
+  if(downloaded){
+    await expect(page.getByText(/checksum verifies the original download only/)).toBeVisible()
+    await page.getByText('Check the file checksum').click()
+    const digest=page.getByLabel('Expected SHA-256 (optional)')
+    await digest.fill('0'.repeat(64))
+    await expect(button('Add to my library')).toBeDisabled()
+    await digest.fill('9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c')
+    await page.getByText(/Attribution & history/).click()
+    await expect(page.getByText(/Invoice exception triage · v2 · Sean Galliher/)).toBeVisible()
+    await expect(page.getByText(/Parent pack · sha256:6686fb74a50916b5bc8b531464a56f91dfa821e0a8f95315f634ada4fb6cbc7e/)).toBeVisible()
+  }
   await expect(page.getByRole('checkbox')).not.toBeChecked()
   await button('Try a sample case').press('Enter')
   await expect(page.getByRole('combobox',{name:/Try a case/})).toBeFocused()
@@ -165,7 +186,7 @@ try {
   await expect(page.locator('dd').filter({hasText:'Finance systems lead'})).toHaveCount(1)
   await page.getByText('Compare a library update').click()
   const original=process.env.PBC_PUBLIC_COLLECTION ?? join(process.cwd(),'../samples/collections/vendor-invoice-exceptions.blueprint.json')
-  const update=JSON.parse((await import('node:fs')).readFileSync(original,'utf8'))
+  const update=JSON.parse(readFileSync(original,'utf8'))
   const c=update.extensions['x-pbc-collection-v1']
   c.revision++
   c.assets.skill.prompt='Compare receipts with updated policy.'
@@ -189,7 +210,6 @@ try {
   await library()
   await expect(page.getByText('Regional invoice review')).toHaveCount(0)
   const pick=page.locator('input[type=file]')
-  const {readFileSync}=await import('node:fs')
   const {createHash}=await import('node:crypto')
   const raw=readFileSync(path)
   const checksum=createHash('sha256').update(raw).digest('hex')

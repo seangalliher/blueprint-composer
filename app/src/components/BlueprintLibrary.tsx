@@ -29,7 +29,8 @@ export function Attribution({origin}:{origin:Origin}) {
   </details>
 }
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
-type Preview = { starter?:Blueprint; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
+const publicCollection='sha256:9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c'
+type Preview = { starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
 export function BlueprintLibrary({blueprints,processes,sample,start,saved,origins}:{
   origins?: Record<string,Origin>
   blueprints:Blueprint[]; processes:ManagedProcess[]; sample:boolean; start:(id:string)=>void; saved:(process:ManagedProcess)=>void
@@ -82,7 +83,8 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
       describe('')
       const pack = decodeProcessPack(content)
       if (pack.blueprints.length!==1 || pack.processes.length!==1 || pack.sources.some(s=>s.classification!=='public') || Object.keys(pack.extensions).some(k=>k!==collectionKey)) throw Error()
-      show({starter:complete && !(source instanceof File) ? source : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
+      const starterPack=source instanceof File ? file?.digest===publicCollection : complete
+      show({starter:starterPack ? pack : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
     } catch { say('Use a single public Composer process pack under 2 MB. Check the design for private links, credentials and unsupported fields.') }
     finally { lock(false) }
   }
@@ -137,7 +139,8 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
         <strong>{collection?'Full collection · Seven designs':'Process only · No companion app or skills included'}</strong>
         <small>{preview.pack.schemaVersion} · Revision {preview.pack.revision} · {b.nodes.length} steps · {b.bpc?.bpcAreaTitle??'No catalog area'} · {preview.pack.processes[0].process.outcome?.metric}</small>
         <p>Destination · My library on this computer. Creates a draft without requesting permissions, calling Copilot or connecting to business systems.</p>
-        {preview.file?<><p><bdi>{preview.file.name}</bdi> · {preview.file.digest==='sha256:9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c'?'Exact match to the public invoice collection at 9dfc68c':preview.file.digest===publicInvoice?'Exact match to the public invoice process at eb9edf9':'Source unverified. Confirm the sender and review the contents.'}</p>
+        {preview.file?<><p>Original file · <bdi>{preview.file.name}</bdi> · {preview.file.digest===publicCollection?'Exact match to the public invoice collection at 9dfc68c':preview.file.digest===publicInvoice?'Exact match to the public invoice process at eb9edf9':'Source unverified. Confirm the sender and review the contents.'}</p>
+          {preview.starter&&preview.pack!==preview.starter&&<p>Customized local draft. The checksum verifies the original download only.</p>}
           <details><summary>Check the file checksum</summary>
           <p style={{overflowWrap:'anywhere'}}>{preview.file.digest}</p>
           <label>Expected SHA-256 (optional)<input value={expected} onChange={e=>checkDigest(e.target.value)} maxLength={80}/></label>

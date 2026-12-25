@@ -101,10 +101,13 @@ export async function customizePack(input:ProcessPack, edits:{
   return validateProcessPack(pack)
 }
 
-// Build each preview from the same bundled starter. Editing a preview twice
+// Build each preview from the same reviewed starter. Editing a preview twice
 // must not invent an extra saved revision or remove the original evidence.
-export async function adaptInvoiceStarter(seed: Blueprint, edits: {title:string; reviewer:string; metric:string}) {
-  const original = await invoiceStarter(seed)
+export async function adaptInvoiceStarter(source: Blueprint | ProcessPack, edits: {title:string; reviewer:string; metric:string}) {
+  const original = 'schemaVersion' in source ? validateProcessPack(structuredClone(source)) : await invoiceStarter(source)
+  const seed = original.blueprints[0]
+  if(seed.id!=='invoice-exception-triage'||original.blueprints.length!==1||!original.extensions[collectionKey])
+    throw Error('Invoice starter required')
   const parent = originFor(original, await portableHash(encodeProcessPack(original)))
   const collection = original.extensions[collectionKey]!
   const next = await libraryPack(seed, true, {...parent, collection:undefined},

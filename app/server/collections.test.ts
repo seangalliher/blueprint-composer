@@ -128,6 +128,11 @@ it('adapts the bundled invoice before first save without losing evidence or auth
   const source = await invoiceStarter(invoice)
   const edits = {title:'Regional exceptions', reviewer:'Regional controller', metric:'Minutes to decision'}
   const draft = await adaptInvoiceStarter(invoice, edits)
+  const copy=structuredClone(source)
+  expect(await adaptInvoiceStarter(copy,edits)).toEqual(draft)
+  expect(await adaptInvoiceStarter(copy,{...edits,title:'Second preview'})).toEqual(await adaptInvoiceStarter(invoice,{...edits,title:'Second preview'}))
+  expect(copy).toEqual(source)
+  await expect(adaptInvoiceStarter(await libraryPack(invoice,true), edits)).rejects.toThrow()
   const origin = originFor(draft)
   expect(origin.credits.map(c=>c.author)).toEqual(['Local designer','Sean Galliher'])
   expect(origin.credits[0].parent).toBe(await portableHash(encodeProcessPack(source)))

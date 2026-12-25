@@ -530,6 +530,30 @@ that they run:
 | `schema`, `structure`, `unsafe-narrative` | The blueprint does not match the schema, breaks a graph rule (a step with no way forward, a decision without distinct labeled branches, an action that can be reached without an approval, and so on: the line names each rule), or holds code or a command in a description. |
 | `other` | Anything else. The line says which error. |
 
+## Public collection walkthrough
+
+From the app directory after a build, use the following optional PowerShell
+check. The first command visits the public library in fresh Edge contexts
+at desktop and phone widths. It checks the dependencies of the review app
+and downloads the complete collection. Stop if the reviewed digest changed.
+
+```powershell
+node windows/public-collection.mjs
+if ($LASTEXITCODE) { throw 'Check the public collection first' }
+$env:PBC_PUBLIC_COLLECTION = (Resolve-Path 'build/public-collection/390-collection.json').Path
+try {
+  node windows/collection-smoke.mjs
+} finally {
+  Remove-Item Env:PBC_PUBLIC_COLLECTION
+}
+```
+
+The second command uses disposable local workspaces. It checks a modified
+file loses the verified shortcut, adapts the original, verifies attribution,
+reopens the draft, and tests export and reimport. Add `--installed` to the
+second command to use the installed build. Studio responses are fixtures.
+This walkthrough does not perform a deployment.
+
 ## Build Verification
 
 Run the offline gates from the repository root:

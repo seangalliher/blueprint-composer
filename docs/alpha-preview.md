@@ -778,13 +778,19 @@ Ask its author about unexpected differences before saving.
 For the process alone, use blueprint.json. For all seven designs, choose
 collection.json in the [Blueprint Explorer](https://composerblueprints.com/#explorer)
 or use **Community → Vendor invoice exceptions → Complete collection**.
-For the included starter, expand **Make it yours** to change the process
+For the included starter or the exact [reviewed collection download](https://github.com/seangalliher/process-blueprints/blob/9dfc68cd9cb97967dc0123f5b775858324377ca1/vendor-invoice-exceptions/collection.json),
+expand **Make it yours** to change the process
 name, reviewer role and measure before saving. Choose **Update preview**
 and check the human decision step. For example, a receipt for eight units
 against an invoice for ten leaves two units to investigate. The invoice
 investigator can explain the gap. A person decides what to do with the draft.
 This preview does not update the supplier invoice. Use **Try a sample case**
 to explore the discrepancy or **Go to save options** to jump to the owner field.
+
+The file checksum refers to the original download. Your local draft records
+the parent collection and contributor credit separately. A newer or edited
+file may be unrecognized. Review it before importing. To customize another
+collection after import, choose **My library → Customize & export**.
 
 Company and app designs are previews. After reviewing, enter an owner role
 and confirm to save an independent local draft. You can open the file,
