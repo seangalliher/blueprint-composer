@@ -1,3 +1,4 @@
+import { controlChanges } from './control-changes.js'
 import type { Blueprint } from './contracts.js'
 
 // Follow every possible route, including retries. Conditions aren't evaluated here.
@@ -68,6 +69,35 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
   })
 }
 
+// Keep the adopted baseline intact. An alternate comparison against the
+// latest shared revision is advisory and never changes a local copy.
+export function sharedRevisionReview(adopted:Blueprint, latest:Blueprint, local:Blueprint, originalLocal:Blueprint) {
+  if (latest.id!==adopted.id || latest.version<=adopted.version) return
+  const proposed = controlChanges(adopted,latest)
+  // Adoption exchanges private evidence for a local review placeholder.
+  // Count edits from the original local copy, never this automatic replacement.
+  const edits = new Map(controlChanges(originalLocal,local).map(row=>[row.id,row]))
+  const differences = new Map(controlChanges(latest,local).map(row=>[row.id,row]))
+  const changes = proposed.map(row=>{
+    const unresolved = differences.get(row.id)
+    const localChange = edits.get(row.id)
+    const fields = [...new Set(row.changes.map(change=>change.field))]
+    const remaining = [...new Set(unresolved?.changes.map(change=>change.field))]
+    const aligned = fields.every(field=>!remaining.includes(field))
+    return {
+      id:row.id, label:row.label, warning:row.warning,
+      fields, remaining,
+      status:aligned ? 'Shared changes matched' : localChange ? 'Both designs changed' : 'Shared change only',
+    }
+  })
+  // A route upstream can bypass a required approval without changing its
+  // immediate entry or exit. Recheck reachability independently of field diffs.
+  function findings(source:Blueprint, target:Blueprint) {
+    return checkApprovals(source,target)?.filter(row=>row.issues.length || row.review.length)
+  }
+  return {changes,shared:findings(adopted,latest),local:findings(latest,local)}
+}
+
 export type ImpactReport = {
   source:string
   name:string
@@ -81,6 +111,7 @@ export type ImpactReport = {
     adopted:number
     local?:number
     checks?:ReturnType<typeof checkApprovals>
+    update?:ReturnType<typeof sharedRevisionReview>
     review:string[]
   }[]
 }

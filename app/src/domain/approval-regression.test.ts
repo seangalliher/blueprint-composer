@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { initialLinks, inspectLinks } from './step-map'
-import { checkApprovals } from './approval-regression'
+import { checkApprovals, sharedRevisionReview } from './approval-regression'
 import { getSeedBlueprints } from './seeds'
 import type { Blueprint, NodeKind } from './contracts'
 
@@ -41,6 +41,35 @@ it('ignores an outcome that already had a route around the original check', () =
   const after = {...before, edges:[...before.edges,edge('stop','stop')]}
   const result = inspectLinks(before,after,initialLinks(before,after))
   expect(result.forward.every(row=>!row.bypass)).toBe(true)
+})
+
+it('compares shared and local controls independently without exporting instruction text',()=>{
+  const latest = structuredClone(shared)
+  latest.version++
+  latest.nodes[1].lane='Regional controller'
+  latest.nodes[1].instructions='Private review instructions'
+  const local = structuredClone(shared)
+  local.id='local'
+  local.nodes[1].lane='Site manager'
+  const review=sharedRevisionReview(shared,latest,local,shared)!
+  expect(review.changes).toMatchObject([{status:'Both designs changed',fields:['Owner','Instructions']}])
+  expect(JSON.stringify(review)).not.toContain('Private review instructions')
+  expect(review.local?.[0].review).toContain('Role changed to Site manager.')
+  expect(sharedRevisionReview(shared,latest,shared,shared)?.changes[0].status).toBe('Shared change only')
+  expect(sharedRevisionReview(shared,latest,latest,shared)?.changes[0].status).toBe('Shared changes matched')
+  expect(sharedRevisionReview(shared,shared,local,shared)).toBeUndefined()
+  expect(sharedRevisionReview(shared,{...latest,id:'other'},local,shared)).toBeUndefined()
+})
+
+it('checks both removal and introduction of a required approval',()=>{
+  const latest = structuredClone(shared)
+  latest.version++
+  latest.nodes[1].kind='rule'
+  const review=sharedRevisionReview(shared,latest,shared,shared)!
+  expect(review.shared?.[0].issues).toContain('No approval at this step.')
+  expect(review.local).toEqual([])
+  expect(sharedRevisionReview({...latest,version:1},{...shared,version:2},latest,latest)?.local?.[0].issues).toContain('No approval at this step.')
+  expect(sharedRevisionReview(shared,{...latest,edges:[]},shared,shared)?.shared).toBeUndefined()
 })
 
 it('retains a reviewed retry cycle and refuses ambiguous graphs',()=>{

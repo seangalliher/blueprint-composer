@@ -151,7 +151,19 @@ it('adopts required and optional references atomically across independent compan
     expect(() => db.applyCompanyTemplate({ ...input, companyId:third.id })).toThrow()
     expect(db.listProcesses()).toEqual(before)
     expect(db.checkAdopters(selected[1])).toMatchObject({percent:1,rows:[{process:b.id,review:[expect.stringContaining('Shared source changed')]}]})
-    expect(db.checkAdopters(selected[0]).rows.every(row=>!row.review.length)).toBe(true)
+    expect(db.checkAdopters(selected[0]).rows.every(row=>!row.review.length && !row.update)).toBe(true)
+    const shared=db.getBlueprint(items[0].blueprintId)!
+    shared.nodes.find(n=>n.kind==='approval')!.lane='Group reviewer'
+    db.saveEditedBlueprint(shared)
+    const revised=db.checkAdopters(selected[0])
+    expect(revised.rows).toHaveLength(2)
+    expect(revised.excluded).toBe(1)
+    for (const row of revised.rows) {
+      expect(row.update?.changes).toMatchObject([{status:'Shared change only',fields:['Owner']}])
+      expect(row.update?.local?.[0].review[0]).toContain('Role changed')
+      expect(row.checks?.every(check=>!check.issues.length && !check.review.length)).toBe(true)
+    }
+    expect(db.listProcesses()).toEqual(before)
     expect(db.directory().adoptions).toHaveLength(3)
   } finally {
     db.close()

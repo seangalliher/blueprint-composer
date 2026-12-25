@@ -27,10 +27,11 @@ export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:
     {report && <>
       <p role="status">{report.name} · {report.rows.length} local designs · {report.excluded} companies without this process</p>
       <p>Latest shared blueprint · {report.latest ? 'v'+report.latest : 'Unavailable'}. Rerun after edits. These checks follow saved paths and step IDs. They cannot verify runtime conditions, access, agent behavior or external dependencies.</p>
+      {report.rows.some(row=>row.update) && <p><strong>Newer shared blueprint · {report.rows.filter(row=>row.update).length} local designs to review</strong>. Check changes before adopting. Local copies are unchanged.</p>}
       {report.rows.map(row=>{
         const failures = row.checks?.filter(s=>s.issues.length).length
         const state = failures ? 'Approval gap' : !row.checks ? 'Unable to check'
-          : !row.checks.length ? 'No shared approvals' : row.review.length || row.checks.some(c=>c.review.length)
+          : row.update ? 'Review changes' : !row.checks.length ? 'No shared approvals' : row.review.length || row.checks.some(c=>c.review.length)
           ? 'Review changes' : 'Approval paths retained'
         return <details key={row.process}>
           <summary>{row.label} · {state}</summary>
@@ -40,11 +41,29 @@ export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:
             <strong>{check.label} · {check.role}</strong>
             <p>{[...check.issues,...check.review].join(' ') || 'No path or role change detected.'}</p>
           </div>)}
+          {row.update && <section aria-label={'Shared revision comparison for '+row.label}>
+            <h3>Shared v{row.adopted} → v{report.latest}</h3>
+            {row.update.changes.length ? <ul>{row.update.changes.map(change=><li key={change.id}>
+              <strong>{change.label} · {change.status}</strong>
+              <p>Changed in shared design · {change.fields.join(', ')}</p>
+              {change.warning && <p>{change.warning}</p>}
+              {!!change.remaining.length && <p>Check local differences · {change.remaining.join(', ')}</p>}
+            </li>)}</ul> : <p>No changes to the compared control fields.</p>}
+            {(['shared','local'] as const).map(key=>{
+              const findings=row.update![key]
+              return <div key={key}>
+                <strong>{key==='shared'?'Does the new shared version keep the original approvals?':'Does the local design cover the latest approvals?'}</strong>
+                {!findings ? <p>Unable to compare approval paths.</p> :
+                  !findings.length ? <p>No approval differences detected.</p> :
+                  findings.map(item=><p key={item.id}>{item.label} · {[...item.issues,...item.review].join(' ')}</p>)}
+              </div>
+            })}
+          </section>}
           {row.local && <button className="button button-secondary" onClick={()=>go(row.company,row.process)}>Open {row.label} design</button>}
         </details>
       })}
       {report.percent && <>
-        <h4>What if the shared price limit changed?</h4>
+        <h3>What if the shared price limit changed?</h3>
         <p>Illustrative rule for all adopters above. Company overrides and deployed rules require separate checks.</p>
         <InvoiceSimulation source={report.percent+'%'} draft={report.percent===2?'1%':'2%'}/>
       </>}

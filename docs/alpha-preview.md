@@ -485,6 +485,12 @@ Choose **Check all adopters** to compare every local copy with the shared revisi
 it originally adopted, even outside the current organization filters. Expand a
 company to inspect missing approvals, paths around a decision and changed roles.
 The check follows step IDs and every possible route, including retry loops.
+If a newer version of the same shared blueprint exists, compare the control
+fields changed since adoption with the local copy. **Both designs changed**
+means the step changed on both sides and still differs. Check the listed
+fields before deciding what to keep. Separate path checks show whether
+the new shared design kept the original approvals and whether the local
+design covers the latest approvals. This never switches a company's version.
 A changed ID needs manual review. Conditions, real access, external dependencies
 and runtime behavior are outside this check. Rerun after edits. For the supported
 invoice price rules, inspect the synthetic 1% versus 2% cases separately from
