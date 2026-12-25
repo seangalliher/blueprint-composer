@@ -1,12 +1,33 @@
 import { useEffect, useState } from 'react'
 import type { ComparisonInput, SavedComparison } from '../domain/saved-comparison'
-import { compareProcess, inputs, levers } from '../domain/process-comparison'
+import { compareProcess, inputs, levers, type Assumptions } from '../domain/process-comparison'
 import { requestJson } from '../ui/workbench'
 
 type Props={
   draft: Omit<ComparisonInput,'name'>
   valid: boolean
   restore: (row:SavedComparison)=>void
+}
+
+const usd=(amount:number)=>amount.toLocaleString('en-US',{style:'currency',currency:'USD'})
+
+function Changes({row,draft}:{row:SavedComparison;draft:Assumptions}){
+  const changed=levers.filter(key=>draft[key]!==row.estimates[key])
+  if(!changed.length)return <small>Matches your current estimates.</small>
+  const saved=compareProcess(row.estimates)
+  const next=compareProcess(draft)
+  const delta=next.incremental-saved.incremental
+  const flipped=saved.bestAI.name!==next.bestAI.name||saved.bestPlain.name!==next.bestPlain.name
+  return <details>
+    <summary>Compare with current estimates · {changed.length} {changed.length===1?'change':'changes'}</summary>
+    <p>Saved → Current</p>
+    {changed.map(k=><div key={k}>{inputs[k][0]} · {row.estimates[k]} → {draft[k]}</div>)}
+    <p>First-year value of adding AI · {usd(saved.incremental)} → {usd(next.incremental)}</p>
+    <strong>{Math.abs(delta)<0.005?'Matches the saved value to the nearest cent':usd(Math.abs(delta))+(delta>0?' higher':' lower')+' than the saved estimate'}</strong>
+    {flipped&&<small>The strongest options changed. Current comparison · {next.bestAI.name} versus {next.bestPlain.name}.</small>}
+    {changed.includes('cases')&&<small>Monthly volume changed. Compare at equal volume to isolate the effect of a redesign.</small>}
+    <small>These are projections. The difference includes all changes listed above.</small>
+  </details>
 }
 
 export function ComparisonHistory({draft,valid,restore}:Props){
@@ -61,12 +82,13 @@ export function ComparisonHistory({draft,valid,restore}:Props){
       return <div key={row.id} className="wi-scenario">
         <strong>{row.name}</strong>
         <small>Process v{row.processVersion} · Blueprint v{row.blueprintVersion} · {new Date(row.savedAt).toLocaleString()}</small>
-        <div>{bestAI.name} versus {bestPlain.name} · {incremental.toLocaleString('en-US',{style:'currency',currency:'USD'})} first-year cash difference</div>
+        <div>{bestAI.name} versus {bestPlain.name} · {usd(incremental)} first-year cash difference</div>
         <small>{row.estimates.cases} cases per month · {row.edited.length} of {levers.length} inputs edited · Estimate only</small>
         <details>
           <summary>Review assumptions</summary>
           {levers.map(k=><div key={k}>{inputs[k][0]} · {row.estimates[k]} ({row.edited.includes(k)?'Your estimate':'Example'})</div>)}
         </details>
+        {current&&valid&&<Changes row={row} draft={draft.estimates}/>}
         {current?<button className="wi-reset" disabled={busy} onClick={()=>{
           restore(row)
           notify('Loaded '+row.name+'. The saved copy is unchanged.')

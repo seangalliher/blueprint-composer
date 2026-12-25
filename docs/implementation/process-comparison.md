@@ -64,6 +64,15 @@ selected step. Every case reaching the selected AI task is assumed eligible.
 
 Closing the comparison window discards the pin, share and case timings.
 
+## Compare with a saved scenario
+
+Change an input, then expand **Save or compare scenarios** and compare
+with a saved scenario on this revision. Each changed value reads from
+saved to current. The comparison recalculates the strongest alternatives
+with and without AI on both sides. Check for changes to volume or the
+baseline before attributing a difference to the proposed design.
+Loading a saved scenario replaces the monthly inputs in this view.
+
 ## Reading the monthly result
 
 Each case can enter one investigation. The model deducts prevented investigations
