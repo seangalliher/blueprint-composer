@@ -29,6 +29,7 @@ function Prerequisites({ row }: {
 
 export function ImplementationReview({
   switchBlock,
+  isolation,
   align,
   process,
   snapshot,
@@ -38,6 +39,7 @@ export function ImplementationReview({
   change,
 }: {
   switchBlock?:string
+  isolation?:CompanyView['isolation']
   align?:(process:string,percent:number)=>Promise<void>
   process: CompanyView['current']['processes'][number]
   snapshot?: CompanySnapshot
@@ -68,6 +70,16 @@ export function ImplementationReview({
         Shared process v{p.sourceVersion} · Shared blueprint v{p.baseVersion} · Company blueprint v
         {p.revision}
       </p>
+      {isolation && <details>
+        <summary>Local checks at save · {isolation.changed} of {isolation.cases} routes changed</summary>
+        <p>Composer compared the old and new invoice rules on synthetic lines and checked other companies using either shared invoice example.</p>
+        {isolation.peers.length?<ul>{isolation.peers.map((peer,index)=>
+          <li key={index}>{peer.label} · {peer.version?'Blueprint v'+peer.version+' · ':''}
+            {peer.route?peer.percent+'% unchanged · $101.50 invoice on a $100 order → '+peer.route:
+              'Saved records unchanged. Could not verify the local rule.'}</li>)}</ul>:
+          <p>No other company used these shared invoice examples.</p>}
+        <p>Local blueprint rules only. Other processes, integrations and live behavior were outside this check.</p>
+      </details>}
       {price && <div>
         <strong>Invoice routing · {p.priceRule}% or $100 per line</strong>
         <p>{price.message} {price.blocked ? 'Resolve the linked requirement and save the design before creating a Studio draft.' :

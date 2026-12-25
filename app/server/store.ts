@@ -10,6 +10,7 @@ import {change as stepChange,cadence as planCadence,planRows,type Plan} from '..
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { trialCase, trialInput, trialResult, type Trial } from '../src/domain/invoice-trial.js'
 import { checkApprovals, type ImpactReport } from '../src/domain/approval-regression.js'
+import { simulateTolerance } from '../src/domain/invoice-simulation.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
 import {skillImpact} from '../src/domain/skill-impact.js'
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
@@ -1061,6 +1062,11 @@ export class BlueprintStore {
     const [process, blueprint, options] = args
     const adoption = this.directory().adoptions.find(a => a.processId === process.id)
     if (!adoption || invoicePolicy(adoption.sourceId) === undefined) return buildMappedStudioPlan(...args)
+    return this.adoptedInvoicePlan(adoption,process,blueprint,options)
+  }
+
+  private adoptedInvoicePlan(adoption:Adoption,...args: Parameters<typeof buildStudioDraftPlan>) {
+    const [process,blueprint,options]=args
     const source = this.getProcessRevision(adoption.sourceId, adoption.sourceVersion)?.snapshot
     const base = this.getBlueprintRevision(adoption.baseId, adoption.baseVersion)?.snapshot
     if (!source || !base || source.blueprintId !== base.id || adoption.blueprintId !== blueprint.id ||
@@ -1110,6 +1116,37 @@ export class BlueprintStore {
     })
   }
 
+  // Include both shared variants. Detect even an accidental side effect during
+  // persistence, before the outer transaction commits. Never return peer records.
+  private invoicePeers(company:string) {
+    const {companies,adoptions}=this.directory()
+    const latest=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1')
+    const run=simulateTolerance('1%','2%')!
+    return adoptions.filter(a=>a.companyId!==company && invoicePolicy(a.sourceId)!==undefined)
+      .sort((a,b)=>a.processId.localeCompare(b.processId)).map(link=>{
+        const profile=companies.find(c=>c.id===link.companyId)
+        const process=this.getProcess(link.processId)
+        const blueprint=this.getBlueprint(link.blueprintId)
+        const design=latest.get(link.companyId)?.data
+        const label=profile?companyLabel(profile):'Unavailable company'
+        const row={label,version:blueprint?.version}
+        const snapshot={link,profile,process,blueprint,design}
+        if (!profile || !process || !blueprint) return {snapshot,row}
+        try {
+          const rule=this.adoptedInvoicePlan(link,process,blueprint,{includeDecisions:true}).decisions?.[0]?.rule
+          const percent=rule==='invoice-line-strict-v1'?1:rule==='invoice-line-v1'?2:undefined
+          if (!run.broken && percent && percent===(invoicePolicy(link.sourceId)?1:2)) {
+            const routes=run.rows.map(test=>percent===1?test.previous.route:test.next.route)
+            const first=run.rows.findIndex(test=>test.title==='$101.50 invoice')
+            return {snapshot,row:{...row,percent,route:routes[first]},routes}
+          }
+        } catch {
+          // A customized peer is protected from edits even when its rule cannot be compiled.
+        }
+        return {snapshot,row}
+      })
+  }
+
   alignInvoice(source:string, input:{company:string;version:number;fingerprint:string;process:string;percent:1|2}) {
     return this.transaction(()=>{
       const view = this.companyDesign(input.company)
@@ -1130,7 +1167,11 @@ export class BlueprintStore {
         throw new ApiError('VERSION_CONFLICT')
 
       // Both sides must compile from the reviewed SOP. Never overwrite customized nodes.
-      this.studioPlan(record,previous,{includeDecisions:true})
+      const prior=this.studioPlan(record,previous,{includeDecisions:true})
+      const sample=simulateTolerance(local.priceRule+'%',input.percent+'%')
+      if (!sample || sample.broken || prior.decisions?.[0]?.rule!==(local.priceRule===1?'invoice-line-strict-v1':'invoice-line-v1'))
+        throw new ApiError('VERSION_CONFLICT')
+      const protectedPeers=this.invoicePeers(input.company)
       const targetId = invoicePilot(source,undefined,undefined,input.percent===1).process.id
       if(directory.adoptions.some(a=>a.companyId===input.company && a.sourceId===targetId))
         throw new ApiError('VERSION_CONFLICT')
@@ -1146,7 +1187,9 @@ export class BlueprintStore {
         .run(targetId,JSON.stringify(next),record.id,input.company,link.sourceId)
       const process = this.persistProcess({...record,name:target.process.name},null,
         'Invoice policy '+link.sourceId+' v'+link.sourceVersion+' to '+targetId+' v'+next.sourceVersion)
-      this.studioPlan(process,revised,{includeDecisions:true})
+      const updatedPlan=this.studioPlan(process,revised,{includeDecisions:true})
+      if (updatedPlan.decisions?.[0]?.rule!==(input.percent===1?'invoice-line-strict-v1':'invoice-line-v1'))
+        throw new ApiError('VERSION_CONFLICT')
       const requirements = latest.draft.requirements!.map(r=>{
         if(r.process!==process.id) return r
         const step = revised.nodes.find(n=>n.id===r.step)
@@ -1156,7 +1199,8 @@ export class BlueprintStore {
       const saved = this.saveCompanyDesign({company:input.company,previous:latest.version,reviewed:false,
         fingerprint:this.companyDesign(input.company).fingerprint,draft:{...latest.draft,requirements}})
       this.checkCompanyPriceRule(process.id)
-      return saved
+      if (!isDeepStrictEqual(protectedPeers,this.invoicePeers(input.company))) throw new ApiError('VERSION_CONFLICT')
+      return {...saved,isolation:{process:process.id,cases:sample.rows.length,changed:sample.changed,peers:protectedPeers.map(p=>p.row)}}
     })
   }
 

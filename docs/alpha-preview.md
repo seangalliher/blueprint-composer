@@ -777,6 +777,14 @@ This switch is limited to the original, unmodified invoice examples without
 a template, workflow links, Studio draft history or an existing adoption
 of the other rule. No environment or external service changes.
 
+Expand **Local checks at save** immediately after the switch. Composer compares
+the two local rules using thirteen synthetic invoice lines. It also checks the
+saved records for other companies using either shared invoice variant before
+and after the change. Any unexpected difference rolls back the switch. A copy
+that cannot compile is labeled unverified. The report lasts for this save and
+covers local invoice examples only. It cannot verify tenant settings, connected
+workflows, customized rules or operating results.
+
 This is a planning copy of selected fields. The original process map,
 connectors, source evidence and operations stay in their existing workspace.
 Ownership and tolerance here are descriptions. They cannot change the

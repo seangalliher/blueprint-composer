@@ -268,7 +268,16 @@ export type Proposal = z.infer<typeof proposal> & {
   version: number
   date: string
 }
+export type InvoiceIsolation = {
+  process:string
+  cases:number
+  changed:number
+  peers:{label:string;version?:number;percent?:number;route?:string}[]
+}
+
 export type CompanyView = {
+  // One save response only. Never evidence of a deployed workflow.
+  isolation?:InvoiceIsolation
   current: ReturnType<typeof assess>
   duplicate: boolean
   peers?: PeerTarget[]

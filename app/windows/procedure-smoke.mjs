@@ -449,6 +449,11 @@ try {
   const adopted=await saveLocal('companies/adopt',{companyId:unit.id,companyVersion:1,processId:shared.id,
     processVersion:shared.version,blueprintVersion:1,owner:'AP',reviewer:'Controller',metric:'Minutes',
     direction:'reduce',goal:'Review promptly',today:'Manual',changes:'Price check'})
+  const peer=await saveLocal('companies',{name:'East operations',entity:'EAST',version:1})
+  await saveLocal('companies/adopt',{companyId:peer.id,companyVersion:1,processId:shared.id,
+    processVersion:shared.version,blueprintVersion:1,owner:'AP',reviewer:'Controller',metric:'Minutes',
+    direction:'reduce',goal:'Review promptly',today:'Manual',changes:'Keep current limits'})
+  const peerBefore=await readLocal('company-design/'+peer.id)
   const companyPlan=await readLocal('company-design/'+unit.id)
   const local=companyPlan.current.processes.find(p=>p.id===adopted.id)
   const rule=local.steps.find(step=>step.id==='step-4')
@@ -513,6 +518,9 @@ try {
   await button('Save 2% company revision').click()
   await expect(details.getByText(/Saved the 2% rule locally/)).toBeVisible()
   await expect(details.getByText(/company and workflow percentages match/)).toBeVisible()
+  await details.getByText('Local checks at save · 5 of 13 routes changed').click()
+  await expect(details).toContainText('East operations · Blueprint v1 · 1% unchanged')
+  expect((await readLocal('company-design/'+peer.id)).current).toEqual(peerBefore.current)
   await checkAccess(page,'Updated company invoice rule')
   await page.reload()
   await field('Company').selectOption({label:'West operations · WEST'})

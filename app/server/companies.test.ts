@@ -169,7 +169,24 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(db.getProcess(local.id)).toEqual(local)
     expect(db.getBlueprint(local.blueprintId)!.version).toBe(1)
     expect(db.companyDesign(company.id).fingerprint).toBe(one.fingerprint)
+    let editedPeer=false
+    try {
+      db.saveCompanyDesign=(input)=>{
+        const saved=original(input)
+        const peer=db.getBlueprint(sister.blueprintId)!
+        editedPeer=db.saveEditedBlueprint({...peer,name:'Unexpected peer edit'}).version===2
+        return saved
+      }
+      expect(()=>db.alignInvoice(source,one)).toThrow()
+    } finally {db.saveCompanyDesign=original}
+    expect(editedPeer).toBe(true)
+    expect(db.getBlueprint(sister.blueprintId)?.version).toBe(1)
+    expect(db.getBlueprint(local.blueprintId)?.version).toBe(1)
     const updated=db.alignInvoice(source,one)
+    expect(updated.isolation).toEqual({process:local.id,cases:13,changed:5,peers:[
+      {label:'East',version:1,percent:2,route:'AP - routine review'},
+    ]})
+    expect(db.companyDesign(company.id).isolation).toBeUndefined()
     expect(updated.history[0]).toMatchObject({version:2,reviewed:false,draft:{requirements:[{revision:2,reason:'Check price',label:expect.stringContaining('1%')}]}})
     expect(updated.history[1].draft.requirements![0].revision).toBe(1)
     expect(()=>db.alignInvoice(source,one)).toThrow()
@@ -190,7 +207,10 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(db.getProcess(local.id)).toMatchObject({version:2,ownerRole:'AP',outcome:local.outcome,workflows:[]})
     expect(db.getProcessRevision(local.id,1)!.snapshot).toEqual(local)
     const two={...design('2%'),percent:2 as const}
-    db.alignInvoice(source,two)
+    const customized=db.saveEditedBlueprint({...db.getBlueprint(sister.blueprintId)!,name:'East custom review'})
+    const reverse=db.alignInvoice(source,two)
+    expect(reverse.isolation.peers).toEqual([{label:'East',version:2}])
+    expect(db.getBlueprint(sister.blueprintId)).toEqual(customized)
     expect(compile(local).decisions![0].rule).toBe('invoice-line-v1')
     const next={...design('1%'),percent:1 as const}
     db.createStudioDraft(compile(local))

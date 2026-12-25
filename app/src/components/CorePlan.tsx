@@ -142,6 +142,7 @@ export function CorePlan({
         <ImplementationReview
           align={align}
           switchBlock={view.priceSwitchBlocks?.[p.id]}
+          isolation={align && view.isolation?.process===p.id?view.isolation:undefined}
           key={p.id}
           snapshot={{
             company: view.current.company.id,
