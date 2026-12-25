@@ -243,10 +243,16 @@ another draft. Changing the environment clears the comparison.
 
 With multiple processes selected in a sandbox, **Check linked workflows**
 compares the selected processes’ saved links with Studio one at a time.
-The button counts eligible service-verified links. The results count
-individual links, including any that could not be verified. Processes
-without links are outside the comparison. A match requires the current
-blueprint, matching definition, revision and draft or published state.
+The button counts eligible service-verified links. The first result counts
+**all selected processes**. A process needs a current selection and at least
+one link here, and every link must match. Use **Show process** to jump to
+a design that needs attention. If a link is missing, check process history
+and Studio before creating another draft. A missing receipt can mean the
+response was interrupted.
+
+The separate link count includes multiple workflows per process. A link
+match requires the current blueprint, matching definition, revision and
+draft or published state. A matching draft does not prove execution.
 Changing the selection, sandbox or sign-in clears the snapshot. No runs,
 publications or link updates happen during the check.
 

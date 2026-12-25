@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { checkLinks, type LinkedCheck } from '../ui/linked-checks'
+import { checkLinks, processCoverage, type SelectedProcess, type LinkedCheck } from '../ui/linked-checks'
 
-export function LinkedChecks({ rows, scope, disabled }: {
+export function LinkedChecks({ rows, scope, disabled, selected, locate }: {
+  selected: SelectedProcess[]
+  locate: (id: string) => void
   rows: LinkedCheck[]
   scope: string
   disabled: boolean
@@ -30,6 +32,8 @@ export function LinkedChecks({ rows, scope, disabled }: {
   }
   const eligible = rows.filter(row => row.request).length
   const matched = results?.filter(r => r.outcome === 'Matches saved link').length ?? 0
+  const coverage = results && processCoverage(selected, rows, results)
+  const attention = coverage?.filter(result => result.reason) ?? []
   return <section className="deploy-check" aria-label="Linked workflow comparison">
     <button className="button button-secondary" type="button" disabled={disabled || !eligible || count !== undefined}
       onClick={() => void check()}>Check linked workflows ({eligible})</button>
@@ -38,11 +42,20 @@ export function LinkedChecks({ rows, scope, disabled }: {
     <p role="status">
       {failed ? 'Could not confirm the same sandbox and sign-in. Refresh the connection and check again.'
         : count !== undefined ? 'Comparing saved links · ' + count + ' of ' + rows.length
-        : results ? 'Matches saved link and current blueprint · ' + matched + ' of ' + rows.length +
-          ' · Needs review · ' + (results.length - matched)
+        : results ? 'Processes with all links matching · ' + (selected.length - attention.length) + ' of ' + selected.length +
+          ' · Needs review · ' + attention.length
         : 'Read-only comparison with Studio. Only previously service-verified links can be checked.'}
     </p>
     {results && <>
+      {!!attention.length && <ul aria-label="Processes needing review">
+        {attention.map(({ item, reason }) => <li key={item.id}>
+          <strong>{item.company && item.company + ' · '}{item.name}</strong> · {reason}
+          {item.state !== 'unavailable' && <button type="button" className="button button-secondary"
+            aria-label={'Show process · ' + [item.company, item.name].filter(Boolean).join(' · ')}
+            onClick={() => locate(item.id)}>Show process</button>}
+        </li>)}
+      </ul>}
+      <strong>Matches saved link and current blueprint · {matched} of {rows.length} links</strong>
       <ul>{results.map((result,i) => {
         const { design, link } = rows[i]
         return <li key={i}>

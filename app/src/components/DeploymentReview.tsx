@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { companyDraftReference, reviewDraftName } from '../domain/studio-draft'
 import type { Blueprint } from '../domain/contracts'
 import { deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/deployment-review'
@@ -72,6 +72,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
   remove: (id:string) => void
 }) {
   const [active, select] = useState('')
+  const cards = useRef(new Map<string, HTMLElement>())
   const env = status?.environment
   const items = choices.map(c => {
     const d = designs.find(d => d.process.id === c.id)
@@ -95,7 +96,16 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
       : 'Review locally. To continue in Studio, choose a non-default sandbox or developer environment above and check readiness and maker access.'}</p>}
     {enabled && <p>Reviewing as {status?.account}. Check Studio history before retrying an interrupted operation.</p>}
     {scope && links.length > 0 && <LinkedChecks
-      key={JSON.stringify(links.map(({design,link}) => [revisionKey(design),link]))}
+      key={JSON.stringify([items.map(({d}) => d && revisionKey(d)), links.map(({link}) => link)])}
+      selected={items.map(({c,d}) => ({
+        id: c.id, name: d?.process.name ?? c.name, company: d?.company,
+        state: !d ? 'unavailable' : revisionKey(d) !== c.pin ? 'changed' : 'current',
+      }))}
+      locate={id => {
+        const card = cards.current.get(id)
+        card?.focus({ preventScroll: true })
+        card?.scrollIntoView({ block: 'start' })
+      }}
       rows={links} scope={scope} disabled={disabled}/>}
     <DeploymentSupport disabled={disabled} target={enabled && env?.type?.toLowerCase()==='sandbox' && status?.signInKey &&
       items.some(({d})=>d?.origin?.collection)
@@ -106,7 +116,11 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
       const collection = origin?.collection
       const { receipts, controls, agents, blocked } = review
       const canOpen = enabled && !blocked && !!b
-      return <section key={p.id} className="deploy-item" aria-label={p.name}>
+      return <section key={p.id} className="deploy-item" aria-label={p.name} tabIndex={-1}
+        ref={card => {
+          if (card) cards.current.set(p.id, card)
+          else cards.current.delete(p.id)
+        }}>
         <div className="deploy-heading">
           <div><small>{company} · {p.ownerRole}</small>
             {d.companyVersion && <small>Company v{d.companyVersion} · {d.entity ? 'Legal entity '+d.entity : 'No ERP mapping'}</small>}<h4>{p.name}</h4></div>

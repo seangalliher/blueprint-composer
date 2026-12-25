@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { sampleOrganization } from './portfolio'
 import { deploymentScope } from './deployment-review'
-import { checkLinks, compareLink, linkCheck } from './linked-checks'
+import { checkLinks, compareLink, linkCheck, processCoverage } from './linked-checks'
 import type { StudioConnectionStatus, StudioWorkflowDrift } from './studio-mcp-client'
 
 const data = sampleOrganization()
@@ -24,6 +24,22 @@ const session: StudioConnectionStatus = {
   ready:true,checkedAt:report.checkedAt,
 }
 const scope = deploymentScope(session, environmentId, true)!
+
+it('accounts for every selected process even when several links belong to the same process', () => {
+  const selected = { id: process.id, name: process.name, state: 'current' as const }
+  const another = { ...selected, id: 'other' }
+  const matched = { outcome: 'Matches saved link' as const }
+  const coverage = processCoverage([selected, another], [row, row], [matched, matched])
+  expect(coverage[0]).toMatchObject({ matched: 2, total: 2, reason: undefined })
+  expect(coverage[1].reason).toContain('No link here')
+  for (const outcomes of [[matched], [matched, { outcome: 'Not found' as const }]]) {
+    expect(processCoverage([selected], [row, row], outcomes)[0].reason).toContain('Review')
+  }
+  expect(processCoverage([selected], [{ ...row, request: undefined }], [matched])[0].matched).toBe(0)
+  for (const state of ['changed', 'unavailable'] as const) {
+    expect(processCoverage([{ ...selected, state }], [row], [matched])[0].reason).toBeTruthy()
+  }
+})
 
 it('checks the exact company, target, revision, definition and lifecycle', () => {
   expect(request.deployment.company).toEqual({id:'north',version:2})

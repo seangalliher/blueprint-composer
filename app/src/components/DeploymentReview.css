@@ -9,6 +9,9 @@
 .deploy-check { min-width:0; display:grid; gap:8px; justify-items:start; }
 .deploy-check ul { margin:0; padding-left:20px; max-width:100%; }
 .deploy-check li + li { margin-top:8px; }
+.deploy-check li .button { display:block; margin-top:6px; }
+.deploy-check li { overflow-wrap:anywhere; }
+.deploy-item:focus-visible { outline:2px solid var(--pbc-accent); outline-offset:2px; }
 .deploy-check .button { max-width:100%; white-space:normal; }
 .deploy-summary { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:12px; background:var(--pbc-surface-soft); border-radius:10px; }
 .deploy-item { display:grid; gap:8px; justify-items:start; min-width:0; padding:14px 0; border-top:1px solid var(--pbc-border); }

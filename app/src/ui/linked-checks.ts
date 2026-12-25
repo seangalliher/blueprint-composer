@@ -42,6 +42,33 @@ export function compareLink({ link, request }: LinkedCheck, report: StudioWorkfl
 }
 
 type Result = { outcome: ReturnType<typeof compareLink>; checkedAt?: string }
+export type SelectedProcess = {
+  id: string
+  name: string
+  company?: string
+  state: 'current' | 'changed' | 'unavailable'
+}
+
+export function processCoverage(selected: SelectedProcess[], rows: LinkedCheck[], results: Result[]) {
+  const byProcess = new Map<string, Result[]>()
+  rows.forEach(({ design, request }, i) => {
+    const id = design.process.id
+    const entries = byProcess.get(id) ?? []
+    entries.push(request && results[i] ? results[i] : { outcome: 'Unverified' })
+    byProcess.set(id, entries)
+  })
+  return selected.map(item => {
+    const links = byProcess.get(item.id) ?? []
+    const matched = links.filter(r => r.outcome === 'Matches saved link').length
+    const reason = item.state === 'unavailable' ? 'Process unavailable. Remove it and refresh the portfolio.'
+      : item.state === 'changed' ? 'Selection changed. Remove it and select the current revision.'
+      : !links.length ? 'No link here. Check process history before creating a draft.'
+      : matched !== links.length ? 'Review the workflow links below before continuing.'
+      : undefined
+    return { item, matched, total: links.length, reason }
+  })
+}
+
 export async function checkLinks(
   rows: LinkedCheck[], scope: string, signal: AbortSignal,
   progress: (count: number) => void, fetcher: typeof fetch = fetch,
