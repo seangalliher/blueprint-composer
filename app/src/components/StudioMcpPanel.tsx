@@ -1082,11 +1082,11 @@ export function StudioMcpPanel({
                 </button>
               </div>
               <div className="studio-mcp-env-row">
-                <label className="field" htmlFor="studio-mcp-environment">
-                  Target environment (non-production only)
+                <div className="field">
+                  <label htmlFor="studio-mcp-environment">Target environment (non-production only)</label>
                   <select
                     id="studio-mcp-environment"
-                    aria-describedby="studio-mcp-environment-note"
+                    aria-describedby="studio-mcp-environment-note studio-mcp-environment-id"
                     value={selectedEnvId}
                     disabled={anythingBusy || environments.length === 0}
                     onChange={event => setSelectedEnvId(event.target.value)}
@@ -1098,10 +1098,9 @@ export function StudioMcpPanel({
                       </option>
                     ))}
                   </select>
-                  <span id="studio-mcp-environment-note" className="studio-env-note">{advice.notes.get(selectedEnvId) ?? ''}
-                    {listedTarget && <span className="studio-env-id">Target ID · {listedTarget.id}</span>}
-                  </span>
-                </label>
+                  <span id="studio-mcp-environment-note" className="studio-env-note">{advice.notes.get(selectedEnvId) ?? ''}</span>
+                  <span id="studio-mcp-environment-id" className="studio-env-id">{listedTarget ? 'Target ID · '+listedTarget.id : ''}</span>
+                </div>
                 <button type="button" className="button button-secondary" disabled={anythingBusy || !selectedEnvId || environments.length === 0} onClick={() => void handleSelectEnvironment()}>
                   {busyAction === 'environment' ? <LoaderCircle size={15} className="spin" /> : <CheckCircle2 size={15} />}
                   Use environment

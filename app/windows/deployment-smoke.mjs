@@ -223,7 +223,7 @@ try {
   await expect(picker).toBeFocused()
   await expect(picker).toHaveValue(envs[1].id)
   await expect(picker.locator('option:checked')).toContainText(envs[1].id)
-  await expect(page.locator('#studio-mcp-environment-note')).toContainText(envs[1].id)
+  await expect(page.locator('#studio-mcp-environment-id')).toContainText(envs[1].id)
   expect(env.id).toBe(envs[0].id)
   await expect(plan.locator('.deploy-summary')).toContainText('Connected ID · '+envs[0].id)
   await expect(plan.locator('.deploy-summary')).not.toContainText(envs[1].id)
