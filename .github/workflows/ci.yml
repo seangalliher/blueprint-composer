@@ -68,10 +68,15 @@ jobs:
       - name: Build and smoke test the per-user installer
         shell: pwsh
         run: |
+          rustc --test src-tauri/src/library_links.rs -o "$env:RUNNER_TEMP/library-links.exe"
+          if ($LASTEXITCODE) {throw 'Library link test build failed'}
+          & "$env:RUNNER_TEMP/library-links.exe"
+          if ($LASTEXITCODE) {throw 'Library link tests failed'}
           node --test windows/app-notices.check.mjs
           if ($LASTEXITCODE) {throw 'Application notice tests failed'}
           ./windows/build-record.tests.ps1
           ./windows/build.ps1
+          $env:PBC_CHECK_LIBRARY_LINKS = '1'
           ./windows/smoke.ps1 -CheckJourneys
       - name: Check installed strategy, invoice reviews and deployment planning in Edge
         shell: pwsh

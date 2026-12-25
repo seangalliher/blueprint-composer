@@ -75,6 +75,15 @@ try {
   const before = await catalog()
   const starter = page.getByRole('button', {name:/Complete collection/})
   await button('Browse blueprints').click()
+  if(process.env.PBC_CHECK_LIBRARY_LINKS==='1'){
+    const repo='https://github.com/seangalliher/process-blueprints'
+    for(const [name,href] of [['Blueprint Explorer','https://composerblueprints.com/#explorer'],
+      ['Browse GitHub',repo],['open the invoice collection',repo+'/tree/main/vendor-invoice-exceptions']]){
+      const link=page.getByRole('link',{name:new RegExp(name)})
+      await expect(link).toHaveAttribute('href',href)
+      await expect(link).toHaveAttribute('target','_blank')
+    }
+  }
   const downloaded=process.env.PBC_PUBLIC_COLLECTION
   if(downloaded){
     const input=page.locator('input[type=file]')
@@ -176,6 +185,7 @@ try {
   await library()
   await button('My library').click()
   await button('Customize & export Invoice exception triage').click()
+  if(process.env.PBC_CHECK_LIBRARY_LINKS==='1')await expect(page.getByRole('link',{name:/How to contribute/})).toHaveAttribute('href','https://github.com/seangalliher/process-blueprints#contribute')
   await field('Collection name').fill('Regional invoice review')
   await field('App title').fill('Regional workbench')
   await field('App owner role').fill('Finance systems lead')

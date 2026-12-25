@@ -192,6 +192,7 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
     {!sample && <div className="pf-tools">
       <button disabled={busy} aria-pressed={!community} onClick={()=>browse(false)}>My library</button>
       <button disabled={busy} aria-pressed={community} onClick={()=>browse(true)}>Community</button>
+      <a href="https://composerblueprints.com/#explorer" target="_blank" rel="noreferrer">Blueprint Explorer ↗</a>
       <a href={hub} target="_blank" rel="noreferrer">Browse GitHub ↗</a>
     </div>}
     <article>

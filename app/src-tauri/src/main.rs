@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod library_links;
+
 use std::{
     env,
     io::{BufRead, BufReader},
@@ -117,7 +119,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .on_new_window(|url, _| {
                     if url.scheme() == "https"
                         && url.port().is_none()
-                        && (url.as_str() == "https://creativecommons.org/licenses/by/4.0/"
+                        && (library_links::allowed(url.as_str())
+                        || url.as_str() == "https://creativecommons.org/licenses/by/4.0/"
                         || matches!(
                             url.host_str(),
                             Some(
