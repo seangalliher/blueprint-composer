@@ -1,3 +1,4 @@
+import { starterKeys } from '../src/domain/industry-starters.js'
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
 import { z } from 'zod'
 import { join } from 'node:path'
@@ -582,8 +583,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     try { res.status(201).json(store.saveCompanyTemplate(req.body)) }
     catch { res.status(409).json({message:'Check the template name and shared revisions.'}) }
   })
-  app.post('/api/companies/templates/manufacturing', async (_,res) => {
-    try { res.status(201).json(await store.addManufacturingTemplate()) }
+  app.post('/api/companies/templates/manufacturing', async (req,res) => {
+    const input = z.strictObject({industry:z.enum(starterKeys).optional()}).safeParse(req.body ?? {})
+    if (!input.success) return res.status(400).json({message:'Choose a supported purchasing example.'})
+    try { res.status(201).json(await store.addManufacturingTemplate(input.data.industry)) }
     catch { res.status(409).json({ message:'Check the existing templates and refresh before trying again.' }) }
   })
   app.post('/api/companies/templates/apply', (req,res) => {

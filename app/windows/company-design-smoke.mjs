@@ -751,8 +751,8 @@ try {
   await button('Manage companies').click()
   await button('Company templates').click()
   await dialog.getByRole('combobox',{name:'Process template'}).selectOption({label:'Create a template'})
-  await dialog.getByText('Try a manufacturing example').click()
-  await button('Add manufacturing example').click()
+  await dialog.getByText('Try an industry example').click()
+  await button('Add industry example').click()
   await expect(dialog).toContainText('Two shared designs saved')
   await expect(dialog).toContainText('Production purchase approval')
   await expect(dialog).toContainText('Invoice exception triage')
@@ -772,6 +772,15 @@ try {
   const pair = fresh.adoptions.filter(a=>a.template?.name==='Manufacturing · Materials to invoice')
   expect(pair).toHaveLength(2)
   expect(pair.every(a=>a.companyId===fresh.companies.find(c=>c.name==='Factory').id)).toBe(true)
+  await button('Manage companies').click()
+  await button('Company templates').click()
+  for (const [industry, title] of [['Process manufacturing','Batch ingredient invoice review'],['Wholesale distribution','Warehouse replenishment invoice review']]) {
+    await dialog.getByRole('combobox',{name:'Process template'}).selectOption({label:'Create a template'})
+    await dialog.getByText('Try an industry example').click()
+    await dialog.getByRole('combobox',{name:'Industry example'}).selectOption(industry)
+    await button('Add industry example').click()
+    await expect(dialog).toContainText(title)
+  }
   console.log('Manufacturing pair, independent review and company assignment passed.')
   console.log(
     'Company designs, isolated drafts, ERP gaps and owner-reviewed exceptions after restart passed',

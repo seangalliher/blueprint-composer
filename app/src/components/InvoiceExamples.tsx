@@ -1,6 +1,7 @@
+import { starters, starterKeys, type Starter } from '../domain/industry-starters'
 import { useState } from 'react'
 import {
-  generateExamples, industries, quantities, readExamples, regions, standard,
+  generateExamples, industries, quantities, readExamples, regions,
   type Example, type Examples, type Settings,
 } from '../domain/invoice-examples'
 import { downloadBytes, downloadText } from '../ui/workbench'
@@ -12,9 +13,12 @@ import logic from '../../skills/composer-invoice-samples/scripts/examples.ts?raw
 import license from '../../../LICENSE?raw'
 import notice from '../../../NOTICE?raw'
 
-export function InvoiceExamples({examples, row, load}: {
+export function InvoiceExamples({examples, row, load, initial}: {
+  initial: Settings
   examples: Examples; row: Example; load: (next:Examples) => void
 }) {
+  const industry = examples.config.industry
+  const profile = Object.hasOwn(starters,industry) ? starters[industry as Starter] : undefined
   const [draft, change] = useState(examples.config)
   const [seed, enter] = useState(String(draft.seed))
   const [status, say] = useState('')
@@ -53,12 +57,20 @@ export function InvoiceExamples({examples, row, load}: {
   }
   function choice(label:string, value:string, options:object, select:(s:string)=>void) {
     return <label>{label}<select value={value} onChange={e=>select(e.target.value)}>
-      {Object.keys(options).map(o=><option key={o}>{o}</option>)}
+      {options===industries ? <>
+        <optgroup label="Dynamics 365 Finance and Supply Chain Management">
+          {starterKeys.map(key=><option key={key} value={key}>{starters[key].label}</option>)}
+        </optgroup>
+        <optgroup label="Other sample items">
+          {Object.keys(industries).filter(key=>!Object.hasOwn(starters,key)).map(key=><option key={key}>{key}</option>)}
+        </optgroup>
+      </> : Object.keys(options).map(o=><option key={o}>{o}</option>)}
     </select></label>
   }
   const valid = /^[1-9][0-9]{0,5}$/.test(seed)
   return <details className="lab-examples">
     <summary>Sample records · {order.item} · {receipt ? receipt.quantity + ' received' : 'No receipt'} · {invoice.quantity} billed</summary>
+    {profile && <p><strong>{profile.reference}</strong> · {profile.check}</p>}
     <p><strong>{examples.vendor.name}</strong> · {examples.vendor.id} · {examples.config.region} · {money(order.unitMinor)} per unit</p>
     <div className="example-documents">
       <div><strong>Order · {order.quantity} units</strong><span>{order.id} · {order.date}</span>{money(order.totalMinor)}</div>
@@ -84,7 +96,7 @@ export function InvoiceExamples({examples, row, load}: {
         {choice('Order size',draft.scale,quantities,scale=>change({...draft,scale:scale as Settings['scale']}))}
         <label>Seed (1–999999)<input inputMode="numeric" value={seed} aria-invalid={!valid} onChange={e=>enter(e.target.value)}/></label>
         <button className="button button-primary" disabled={!valid} onClick={()=>loadPack(generateExamples({...draft,seed:Number(seed)}))}>Generate cases</button>
-        <button className="button button-secondary" onClick={()=>loadPack(generateExamples(standard))}>Restore example</button>
+        <button className="button button-secondary" onClick={()=>loadPack(generateExamples(initial))}>Restore example</button>
       </fieldset>
       <p>Current pack · {examples.config.specialty} · {examples.config.region} · {examples.config.scale} · Seed {examples.config.seed}. Only synthetic records and generator settings are shared. Replay costs use the separate lab assumptions.</p>
       <button className="button button-secondary" onClick={()=>downloadText('invoice-samples.json',JSON.stringify(examples,null,2))}>Download current pack</button>

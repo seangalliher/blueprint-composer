@@ -10,15 +10,18 @@ import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { libraryPack, invoiceStarter } from '../src/domain/library-pack.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 
-it('installs both manufacturing designs atomically and keeps company drafts independent', async () => {
+import { starterKeys, starters } from '../src/domain/industry-starters.js'
+
+it.each(starterKeys)('installs the %s pair atomically and keeps company drafts independent', async industry => {
   const path=mkdtempSync(join(tmpdir(),'manufacturing-'))
   let db=new BlueprintStore(path,[])
   try {
-    const template=await db.addManufacturingTemplate()
+    const template=await db.addManufacturingTemplate(industry)
+    expect(template.name).toBe(starters[industry].template)
     const selected=template.items.map(i=>i.processId)
     expect(selected).toHaveLength(2)
     const before=db.listBlueprints()
-    await expect(db.addManufacturingTemplate()).rejects.toThrow()
+    await expect(db.addManufacturingTemplate(industry)).rejects.toThrow()
     expect(db.listBlueprints()).toEqual(before)
     expect(db.listProcesses()).toHaveLength(2)
     expect(Object.keys(db.blueprintOrigins())).toHaveLength(1)
@@ -42,6 +45,8 @@ it('installs both manufacturing designs atomically and keeps company drafts inde
       expect(invoice.workflows).toEqual([])
       const b=db.getBlueprint(order.blueprintId)!
       expect(b.nodes.find(n=>n.id==='step-3')).toMatchObject({kind:'approval',lane:'Purchasing manager'})
+      expect(b.nodes.some(n=>n.lane===starters[industry].role)).toBe(true)
+      expect(db.blueprintOrigins()[invoice.blueprintId].collection?.id).toBe(starters[industry].collection)
       expect(b.edges.filter(e=>e.from==='step-3').map(e=>e.label)).toEqual(['Approved','Rejected or timed out'])
       expect(b.nodes.filter(n=>n.kind==='agent')).toHaveLength(1)
       expect(db.blueprintOrigins()[invoice.blueprintId].collection?.assets.app.name).toBe('Invoice Exception Workbench')

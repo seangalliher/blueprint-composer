@@ -94,6 +94,11 @@ try {
   await examples.getByText(/Sample records/).click()
   await expect(examples).toContainText('Billed above received value by USD 50.00')
   await examples.getByText('Make or open a sample pack').click()
+  for (const [industry,item] of [['Process manufacturing','Flour sacks'],['Wholesale distribution','Bearing cases']]) {
+    await examples.getByLabel('Industry').selectOption(industry)
+    await button('Generate cases').click()
+    await expect(examples.locator('summary').first()).toContainText(item)
+  }
   await examples.getByLabel('Industry').selectOption('Construction')
   await examples.getByLabel('Specialty').selectOption('Residential')
   await examples.getByLabel('Region').selectOption('UK')

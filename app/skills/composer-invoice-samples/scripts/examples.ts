@@ -3,6 +3,8 @@ const cases = ['Matched','Short receipt','Missing evidence','Duplicate','Rejecte
 type Scenario = typeof cases[number]
 export const industries = {
   Manufacturing: { Automotive: 'Brake assemblies', Electronics: 'Circuit boards' },
+  'Process manufacturing': { 'Food and beverage': 'Flour sacks', 'Personal care': 'Soap base cartons' },
+  'Wholesale distribution': { 'Industrial supplies': 'Bearing cases', 'Consumer goods': 'Cookware cartons' },
   Construction: { Commercial: 'Steel beams', Residential: 'Window frames' },
   Retail: { Apparel: 'Jackets', Grocery: 'Coffee cartons' },
 } as const

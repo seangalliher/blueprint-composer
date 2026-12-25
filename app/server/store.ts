@@ -35,7 +35,9 @@ import { outcomePlanHistorySchema, outcomePlanRevisionSchema, outcomePlanSaveSch
 import { isolatedStateSchema, type IsolatedState } from '../src/domain/governance.js'
 import { initialProcessCatalog, managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
 import { purchaseApproval } from './manufacturing.js'
-import { invoiceStarter } from '../src/domain/library-pack.js'
+import { adaptInvoiceStarter, creditExport, invoiceStarter } from '../src/domain/library-pack.js'
+import { collectionKey } from '../src/domain/collections.js'
+import { starters, type Starter } from '../src/domain/industry-starters.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 import { templateLayers } from '../src/domain/template-layers.js'
@@ -914,11 +916,22 @@ export class BlueprintStore {
     return this.importWithDesigns(content, options)
   }
 
-  async addManufacturingTemplate() {
+  async addManufacturingTemplate(industry: Starter = 'Manufacturing') {
     const invoice = getSeedBlueprints().find(b => b.id === 'invoice-exception-triage')!
-    const content = encodeProcessPack(await invoiceStarter(invoice))
+    const profile = starters[industry]
+    const pack = industry === 'Manufacturing' ? await invoiceStarter(invoice) :
+      await adaptInvoiceStarter(invoice,{ title:profile.invoice, reviewer:'AP owner', metric:'Minutes per review' })
+    if (industry !== 'Manufacturing') {
+      const collection = pack.extensions[collectionKey]!
+      collection.id = profile.collection
+      collection.assets.process.purpose = profile.check
+      collection.assets.skill.prompt += ' ' + profile.check
+      pack.references[0].revision = 'Adapted invoice starter for ' + profile.label
+    }
+    const content = encodeProcessPack(industry === 'Manufacturing' ? pack :
+      creditExport(pack,'Blueprint Composer contributors','Industry review guidance and collection identifier'))
     const namespace = 'mfg-' + randomUUID()
-    const purchase = purchaseApproval(namespace + '-purchase')
+    const purchase = purchaseApproval(namespace + '-purchase', industry)
     let saved: CompanyTemplate | undefined
     await this.importWithDesigns(content, {
       namespace, localOwner: 'Accounts payable', idempotencyKey: namespace,
@@ -927,7 +940,7 @@ export class BlueprintStore {
       const buying = this.saveStartingDesign(purchase)
       const billing = imported.pack.processes[0].process
       saved = this.saveCompanyTemplate({
-        name: 'Manufacturing · Materials to invoice',
+        name: profile.template,
         items: [buying, billing].map(p => ({
           processId: p.id, processVersion: p.version, blueprintId: p.blueprintId, blueprintVersion: 1, required: true,
         })),

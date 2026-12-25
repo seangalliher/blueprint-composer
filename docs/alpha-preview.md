@@ -174,6 +174,10 @@ Play **Assisted** to follow the review, then **Prevention** to see how an earlie
 receipt check changes the handoff. Switch **Case** to try a missing receipt,
 a previous note, a rejection, a timeout or a match.
 
+The starter defaults match its purchasing scenario. You can still use Construction
+and Retail items or reopen an earlier pack. Changing sample items changes the
+records for rehearsal. It leaves the purchasing design intact.
+
 Under **Make or open a sample pack**, choose an industry, specialty, region, order
 size and seed. Generate six cases and download the current pack for another demo.
 Open the unchanged JSON file in another lab to reproduce those cases. The app
@@ -789,10 +793,25 @@ A changed source or an already adopted process blocks the selected set.
 If a required revision changed, review the shared design and save a new
 template. Existing company drafts stay intact.
 
-For a synthetic example, choose **Create a template → Try a manufacturing example →
-Add manufacturing example**. This adds two shared designs and a reusable template to
+For a synthetic example, choose **Create a template → Try an industry example**.
+Choose an industry, then **Add industry example**. Each example connects a different
+business need to [Source to pay](https://learn.microsoft.com/en-us/dynamics365/guidance/business-processes/source-to-pay-overview)
+and [invoice matching](https://learn.microsoft.com/en-us/dynamics365/finance/accounts-payable/accounts-payable-invoice-matching).
+
+| Example | Purchasing decision | Invoice rehearsal |
+| --- | --- | --- |
+| Discrete manufacturing | Compare components on the [production order](https://learn.microsoft.com/en-us/dynamics365/supply-chain/production-control/production-process-overview) with available stock. | Which assembly orders depend on the missing brake assemblies? |
+| Process manufacturing | Check [formula quantities](https://learn.microsoft.com/en-us/dynamics365/supply-chain/production-control/formulas-versions) and released ingredients for a batch. | Do received flour sacks cover demand? Check lot and unit details separately from quality release. |
+| Wholesale distribution | Check customer commitments against stock and [warehouse receipts](https://learn.microsoft.com/en-us/dynamics365/supply-chain/warehousing/warehouse-management-overview). | How many cases of bearings can the warehouse promise? |
+
+These are design questions for the team. The synthetic records cover purchase orders,
+receipts and invoices. They do not simulate production, quality checks or stock reservations.
+
+Each starter adds two shared designs and a reusable template to
 your local workspace. Expand **Review what’s included**, select a target company and
 enter a reviewer such as Factory controller. Add both local drafts together.
+
+For discrete manufacturing, try these steps.
 
 1. In **Production purchase approval**, follow a materials request from a planner
    to a buyer. An advisory agent summarizes evidence. Trace the purchasing manager’s

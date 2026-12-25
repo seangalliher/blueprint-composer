@@ -14,7 +14,8 @@ import './InvoiceLab.css'
 import { ImprovementJournal } from './ImprovementJournal'
 import type { Feedback } from '../domain/improvements'
 import { RedesignTrace } from './RedesignTrace'
-import { generateExamples, route, standard } from '../domain/invoice-examples'
+import { starterFor, starterSettings } from '../domain/industry-starters'
+import { generateExamples, route } from '../domain/invoice-examples'
 import { InvoiceExamples } from './InvoiceExamples'
 import { InvoiceEconomics } from './InvoiceEconomics'
 
@@ -56,7 +57,8 @@ function Lab({ company, b, c, p, sample, shared, reference, onSaved, close }: Pr
   const [costing, costView] = useState(false)
   const [mode, choose] = useState<Mode>('Prevention')
   const [scenario, scenarioTo] = useState<Scenario>('Short receipt')
-  const [examples, loadExamples] = useState(() => generateExamples(standard))
+  const initial = starterSettings(starterFor(c?.id) ?? 'Manufacturing')
+  const [examples, loadExamples] = useState(() => generateExamples(initial))
   const row = examples.rows.find(r => route(r) === scenario)!
   const [options, set] = useState(defaults)
   const [cursor, seek] = useState(0)
@@ -223,7 +225,7 @@ function Lab({ company, b, c, p, sample, shared, reference, onSaved, close }: Pr
             />
           ) : (
             <>
-              <InvoiceExamples examples={examples} row={row} load={next => {
+              <InvoiceExamples initial={initial} examples={examples} row={row} load={next => {
                 reset()
                 loadExamples(next)
                 sign('')

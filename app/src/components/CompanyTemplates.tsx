@@ -1,3 +1,4 @@
+import { starterKeys, starters, type Starter } from '../domain/industry-starters'
 import { templateLayers } from '../domain/template-layers'
 import { useEffect, useState } from 'react'
 import { companyLabel, type CompanyTemplate, type Directory } from '../domain/companies'
@@ -25,6 +26,9 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
   const [reviewer, assign] = useState('')
   const [message, say] = useState('')
   const [items, set] = useState<CompanyTemplate['items']>([])
+  const [industry,selectIndustry] = useState<Starter>('Manufacturing')
+  const profile = starters[industry]
+  const existing = templates?.find(t=>t.name.toLowerCase()===profile.template.toLowerCase())
   const [extras, include] = useState<string[]>([])
   useEffect(() => {
     const controller = new AbortController()
@@ -62,7 +66,7 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
   async function addExample() {
     lock(true)
     try {
-      const saved = await requestJson<CompanyTemplate>(endpoint + '/manufacturing', { method:'POST', body:'{}' })
+      const saved = await requestJson<CompanyTemplate>(endpoint + '/manufacturing', { method:'POST', body:JSON.stringify({industry}) })
       list(old => [saved, ...(old ?? [])])
       pick(saved.id)
       refresh()
@@ -101,16 +105,20 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
       </select>
     </label>
     {!template ? <>
-      {!templates.some(t => t.name.toLowerCase() === 'manufacturing · materials to invoice') && <details className="template-layers">
-        <summary>Try a manufacturing example</summary>
+      <details className="template-layers">
+        <summary>Try an industry example</summary>
         <section>
-          <strong>Materials to invoice</strong>
-          <p>A planner needs materials. A buyer checks the quote and an agent summarizes the evidence for a purchasing manager. Later, accounts payable investigates a mismatch between the order, receipt and supplier invoice.</p>
+          <label>Industry example<select disabled={busy} value={industry} onChange={e=>selectIndustry(e.target.value as Starter)}>
+            {starterKeys.map(key=><option key={key} value={key}>{starters[key].label}</option>)}
+          </select></label>
+          <strong>{profile.reference} → Source to pay</strong>
+          <p>{profile.context} An agent summarizes the evidence for a purchasing manager. Accounts payable later investigates an invoice mismatch.</p>
+          <p>{profile.check}</p>
           <p>Add two shared designs and one template locally. No orders, ERP records or Studio workflows are created.</p>
-          <button disabled={busy || !!name || !!items.length} onClick={() => void addExample()}>Add manufacturing example</button>
+          <button disabled={busy || !!name || !!items.length} onClick={() => existing ? pick(existing.id) : void addExample()}>{existing ? 'Open existing template' : 'Add industry example'}</button>
           {(!!name || !!items.length) && <p>Save or clear your current template first.</p>}
         </section>
-      </details>}
+      </details>
       <label>Template name<input maxLength={160} value={name} disabled={busy} onChange={e => rename(e.target.value)} /></label>
       <p>Choose up to 50 shared designs. Required processes travel together.</p>
       {!shared.length && <p>Save a shared process first.</p>}
