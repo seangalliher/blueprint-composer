@@ -5,6 +5,7 @@ import { processSetup, setupPlan } from '../domain/setup-plan'
 import { currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
 
 export function CorePlan({
+  onComparison,
   onTrial,
   align,
   view,
@@ -14,6 +15,7 @@ export function CorePlan({
   inspect,
   change,
 }: {
+  onComparison?:(result:import('../domain/company-design').StudioComparison)=>void
   onTrial?:(summary:import('../domain/invoice-trial').TrialSummary)=>void
   align?:(process:string,percent:number)=>Promise<void>
   view: CompanyView
@@ -179,6 +181,7 @@ export function CorePlan({
       {!view.current.processes.length && <p>No processes assigned yet.</p>}
       {((process && subset) ? [process] : view.current.processes).map((p) => (
         <ImplementationReview
+          onComparison={onComparison}
           onTrial={onTrial}
           align={align}
           switchBlock={view.priceSwitchBlocks?.[p.id]}

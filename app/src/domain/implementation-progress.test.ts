@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { checkPriceRule, packs, type CompanyView, type Design } from './company-design'
+import { studioComparison, checkPriceRule, packs, type CompanyView, type Design } from './company-design'
 import { deploymentSetup, financeCoverage } from './deployment-setup'
 import { emptyFoundation } from './core-foundation'
 import { checkedReceipt, financeChanges, ledgerSelection, type FinanceReceipt } from './ledger-check'
@@ -122,6 +122,14 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
   const independentView={...view,current,history:[{...view.history[0],draft:independent}]}
   expect(implementation(independentView,independent,false,receipt)).toMatchObject({erp:false,receipt:undefined})
   expect(implementation({...view,current},draft,false).processes[0].published).toBe(true)
+  const check=studioComparison(process.id,link.serviceRevision,{workflowId:link.workflowId,environmentId,
+    checkedAt:receipt.checkedAt,status:'aligned',revision:'s1',lifecycle:'published'})
+  const count=(patch:Partial<typeof check>)=>implementation({...view,current,studioChecks:[{...check,...patch}]},draft,false).processes[0].published
+  expect(count({})).toBe(true)
+  for(const patch of [{status:'missing'},{status:'drifted'},{lifecycle:'draft'},{lifecycle:'unknown'},
+    {revision:'changed'},{revision:'unknown'}] as const) expect(count(patch)).toBe(false)
+  for(const patch of [{environment:'other'},{workflow:'other'},{process:'other'}])
+    expect(count({...patch,status:'missing'})).toBe(true)
   for(const patch of [{environment:'other'},{current:false},{serviceRevision:undefined},{verification:'user-linked' as const}]){
     const updated={...current,processes:[{...process,workflows:[{...link,...patch}]}]}
     expect(implementation({...view,current:updated},draft,false).processes[0].published).toBe(false)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CompanyView } from '../domain/company-design'
+import { studioComparison, type StudioComparison, type CompanyView } from '../domain/company-design'
 import {
   checkStudioMcpWorkflowDrift,
   fetchStudioConnectionStatus,
@@ -11,12 +11,14 @@ type Workflow = CompanyView['current']['processes'][number]['workflows'][number]
 export type CompanySnapshot = { company: string; fingerprint: string; version: number }
 
 export function WorkflowReadback({
+  onComparison,
   snapshot,
   deployment,
   workflow,
   processId,
   disabled,
 }: {
+  onComparison?:(check:StudioComparison)=>void
   workflow: Omit<Workflow, 'linkedAt'>
   processId: string
   disabled?: boolean
@@ -70,6 +72,7 @@ export function WorkflowReadback({
         !Number.isFinite(Date.parse(result.checkedAt))
       )
         throw Error()
+      onComparison?.(studioComparison(processId,workflow.serviceRevision,result))
       set(result)
       say('')
     } catch {
@@ -87,6 +90,7 @@ export function WorkflowReadback({
       <button className={deployment ? "button button-secondary" : undefined} type="button" disabled={busy || disabled} onClick={() => read(environment, workflowId)}>
         Check Studio version
       </button>
+      {(snapshot || deployment?.company) && <small>Company progress keeps the latest comparison locally.</small>}
       <div role="status">
         {message}
         {report && (

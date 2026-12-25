@@ -705,6 +705,10 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(h.calls).toHaveLength(start)
       expect(await read({})).toMatchObject({status:200,json:{revision:'rev-1',status:'aligned',lifecycle:'draft'}})
       expect(h.calls.slice(start).map(c=>c.action)).toEqual(['get_definition','get_summary'])
+      const compared = (await api.getJson('/api/company-design/'+company.id)).json
+      expect(compared.fingerprint).toBe(view.fingerprint)
+      expect(compared.studioChecks).toEqual([{process:p.id,environment:SANDBOX_ENV_ID,workflow:CREATED_FLOW_ID,
+        checkedAt:expect.any(String),status:'aligned',lifecycle:'draft',revision:'same'}])
       const planner = (change: object, extra: object = {}) => api.postJson('/api/studio/mcp/drift', {
         processId:p.id, environmentId:SANDBOX_ENV_ID, workflowId:CREATED_FLOW_ID,
         deployment:{...target,processVersion:data.processVersion,blueprintVersion:1,...change}, ...extra,

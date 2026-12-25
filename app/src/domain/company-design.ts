@@ -275,7 +275,28 @@ export type InvoiceIsolation = {
   peers:{label:string;version?:number;percent?:number;route?:string}[]
 }
 
+export type StudioComparison = {
+  process: string
+  environment: string
+  workflow: string
+  checkedAt: string
+  status: 'aligned' | 'drifted' | 'missing'
+  lifecycle: 'draft' | 'published' | 'unknown'
+  revision: 'same' | 'changed' | 'unknown'
+}
+
+export function studioComparison(process:string, saved:string|undefined, result:{
+  environmentId:string; workflowId:string; checkedAt:string; revision?:string
+  status:StudioComparison['status']; lifecycle?:StudioComparison['lifecycle']
+}):StudioComparison {
+  const unknown = [saved,result.revision].some(v=>!v?.trim() || ['unknown','unversioned'].includes(v.trim().toLowerCase()))
+  return {process,environment:result.environmentId,workflow:result.workflowId,
+    checkedAt:result.checkedAt,status:result.status,lifecycle:result.lifecycle ?? 'unknown',
+    revision:unknown ? 'unknown' : result.revision===saved ? 'same' : 'changed'}
+}
+
 export type CompanyView = {
+  studioChecks?:StudioComparison[]
   // One save response only. Never evidence of a deployed workflow.
   isolation?:InvoiceIsolation
   current: ReturnType<typeof assess>

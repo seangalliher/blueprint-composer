@@ -348,6 +348,12 @@ export function CompanyDesign({
           )}
           {tab === 'Business Core' && (
             <CorePlan
+              onComparison={result=>set(current=>{
+                if(current?.current.company.id!==id) return current
+                const rest=(current.studioChecks??[]).filter(c=>c.process!==result.process ||
+                  c.environment!==result.environment || c.workflow!==result.workflow)
+                return {...current,studioChecks:[result,...rest]}
+              })}
               onTrial={summary=>set(current=>{
                 if(!current?.rehearsals || current.current.company.id!==id) return current
                 const rest=current.rehearsals.trials.filter(t=>t.process!==summary.process)

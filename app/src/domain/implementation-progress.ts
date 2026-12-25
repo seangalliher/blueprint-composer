@@ -3,15 +3,24 @@ import { compareSetup } from './core-foundation'
 import { ledgerSelection, companyNextStep, comparisons, prerequisites, type FinanceReceipt } from './ledger-check'
 
 type Process = CompanyView['current']['processes'][number]
-export function linkState(process:Process, environment?:string) {
+export function linkState(process:Process, environment?:string, checks:CompanyView['studioChecks']=[]) {
   return process.workflows.map(w=>{
+    const check = checks.find(c=>c.process===process.id && c.environment===w.environment && c.workflow===w.workflowId)
+    const discrepancy = !check ? undefined
+      : check.status==='missing' ? 'Workflow not found · check access'
+      : check.status==='drifted' ? 'Definition changed in Studio'
+      : check.lifecycle==='unknown' ? 'Studio state unconfirmed'
+      : check.lifecycle!==w.stage ? 'Studio reports '+check.lifecycle+' · saved state differs'
+      : check.revision==='changed' ? 'Studio revision changed'
+      : check.revision==='unknown' ? 'Studio revision unconfirmed' : undefined
     const status = !w.current ? 'Earlier blueprint'
       : !w.environment ? 'Unknown target'
       : environment && environment.toLowerCase() !== w.environment.toLowerCase() ? 'Other environment'
       : w.verification !== 'service-verified' || !w.serviceRevision ? 'Unverified link'
+      : discrepancy ? discrepancy
       : w.stage === 'published' ? 'Published at last check'
       : w.stage === 'draft' ? 'Studio draft' : 'Unknown status'
-    return { ...w, status }
+    return { ...w, status, check, discrepancy }
   })
 }
 
@@ -33,7 +42,7 @@ export function implementation(view:CompanyView, draft:Design, dirty:boolean, sa
   const rows = erp && draft.core ? compareSetup(view.current.company.entity,draft,draft.core) : []
   const differences = rows.filter(r=>['Different','Conflicting sources','Reported absent'].includes(r.status))
   const processes = view.current.processes.map(p=>{
-    const links = linkState(p,target)
+    const links = linkState(p,target,view.studioChecks)
     const required = draft.requirements?.filter(r=>currentStep([p],r)) ?? []
     const price = checkPriceRule(p,draft)
     const published = !price?.blocked && links.some(link=>link.status==='Published at last check') && !p.drift && !changed && !dirty && (!erp || !!target && draft.core?.entity===view.current.company.entity && !conflicts.length)
@@ -49,6 +58,8 @@ export function implementation(view:CompanyView, draft:Design, dirty:boolean, sa
       return focus('Review changed process dependencies before relying on earlier evidence.','Business Core','Review dependencies')
     const conflict = processes.find(p=>p.price?.blocked)
     if (conflict?.price) return focus(conflict.price.message,'Business Core','Review invoice rule')
+    const affected = processes.find(p=>p.links.some(w=>w.discrepancy && w.status===w.discrepancy))
+    if (affected) return focus('Check the Studio differences for '+affected.name+' before relying on its saved workflow.','Business Core','Inspect workflows')
     if (erp) {
       if (!view.current.company.entity) return focus('Add a legal entity code in Manage companies.','Configuration','Review company')
       if (conflicts.length || !target || draft.core?.entity!==view.current.company.entity)

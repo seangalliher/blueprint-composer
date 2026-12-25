@@ -1,3 +1,4 @@
+import { studioComparison } from '../src/domain/company-design.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { Express, RequestHandler } from 'express'
@@ -447,7 +448,7 @@ export function registerStudioConnectionRoutes(
     const retainedBinding = matchingJob ? store.getStudioDraftBinding(matchingJob.id) : undefined
     if (!retainedPlan || !retainedBinding) throw new ApiError('INVALID_STUDIO_DRAFT')
     const { modelSeriesMap, ...connectionBinding } = retainedBinding
-    if (deployment && (retainedPlan.processId !== process.id || retainedPlan.blueprintId !== process.blueprintId ||
+    if ((deployment || review) && (retainedPlan.processId !== process.id || retainedPlan.blueprintId !== process.blueprintId ||
         retainedPlan.blueprintVersion !== link.blueprintVersion)) throw new ApiError('VERSION_CONFLICT')
     if (account) request.socket.setTimeout(105_000)
     const report = await withDisconnectSignal(response, signal =>
@@ -459,6 +460,12 @@ export function registerStudioConnectionRoutes(
       }),
     )
     checkCompany()
+    const company = review?.company ?? deployment?.company?.id
+    if (company && account) {
+      if (report.environmentId !== targetEnvironmentId || report.workflowId !== targetWorkflowId ||
+          link.verification !== 'service-verified') throw new ApiError('VERSION_CONFLICT')
+      store.recordStudioComparison(company,process,link,studioComparison(process.id,link.serviceRevision,report))
+    }
     response.json(report)
   })
 

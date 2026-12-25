@@ -87,7 +87,9 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
         {process.price && <p>{process.price.message} {process.price.blocked && 'Studio draft blocked.'}</p>}
         {process.drift && <strong>Shared blueprint changed</strong>}
         {process.required.length>0 && <p>{process.required.length} linked prerequisites</p>}
-        {process.links.length ? <ul>{process.links.map((w,i)=><li key={i}>{w.name} · {w.status}</li>)}</ul> : <p>Local design only</p>}
+        {process.links.length ? <ul>{process.links.map((w,i)=><li key={i}>{w.name} · {w.status}
+          {w.discrepancy && w.discrepancy!==w.status && ' · '+w.discrepancy}
+          {w.check && <small> · Studio check {new Date(w.check.checkedAt).toLocaleString()}</small>}</li>)}</ul> : <p>Local design only</p>}
         <button type="button" onClick={()=>inspect(process.id)}>Open {process.name}</button>
       </div>)}
       <button type="button" onClick={()=>go('Business Core')}>Inspect process dependencies</button>

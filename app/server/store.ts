@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
 import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } from '../src/domain/ledger-check.js'
 import {definitions, financeValues} from '../src/domain/finance-template.js'
-import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
+import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { compareSamples, type SampleReceipt, type SampleReview } from '../src/domain/company-examples.js'
@@ -209,6 +209,9 @@ export class BlueprintStore {
           id TEXT PRIMARY KEY,
           model TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS studio_comparisons(
+          company TEXT NOT NULL, process TEXT NOT NULL, environment TEXT NOT NULL, workflow TEXT NOT NULL,
+          binding TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,process,environment,workflow));
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
         CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
         CREATE TABLE IF NOT EXISTS company_designs(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
@@ -2116,10 +2119,20 @@ export class BlueprintStore {
     })
   }
 
+  private comparisonKey(process:ManagedProcess, link:ManagedProcess['workflows'][number]) {
+    return createHash('sha256').update(JSON.stringify([process.blueprintId,link.url,link.blueprintVersion,
+      link.serviceRevision,link.linkedAt,link.lifecycle,link.verification])).digest('hex')
+  }
+  recordStudioComparison(company:string, process:ManagedProcess, link:ManagedProcess['workflows'][number], check:StudioComparison) {
+    this.database.prepare('INSERT OR REPLACE INTO studio_comparisons VALUES (?,?,?,?,?,?)').run(
+      company,process.id,check.environment,check.workflow,this.comparisonKey(process,link),JSON.stringify(check))
+  }
   companyDesign(id:string):CompanyView {
     const d=this.directory()
     const company=d.companies.find(c=>c.id===id)
     if(!company)throw new ApiError('VERSION_CONFLICT')
+    const studioChecks:StudioComparison[]=[]
+    const storedChecks=this.database.prepare('SELECT binding,data FROM studio_comparisons WHERE company=? AND process=? AND environment=? AND workflow=?')
     const observations:Record<string,number>={}
     const counts=new Map<string,number>()
     for(const row of this.database.prepare('SELECT record FROM invoice_journal').all()){
@@ -2131,6 +2144,12 @@ export class BlueprintStore {
     const links=d.adoptions.filter(a=>a.companyId===id).map(a=>{
       const p=this.getProcess(a.processId),source=this.getProcess(a.sourceId)
       if(!p)throw new ApiError('VERSION_CONFLICT')
+      for (const link of p.workflows) {
+        const identity=studioWorkflowIdentity(link.url)
+        if (!identity || link.verification!=='service-verified') continue
+        const row=storedChecks.get(id,p.id,identity.environmentId,identity.workflowId)
+        if(row && row.binding===this.comparisonKey(p,link)) studioChecks.push(JSON.parse(String(row.data)) as StudioComparison)
+      }
       observations[p.id]=counts.get(JSON.stringify([p.id,p.blueprintId,this.getBlueprint(p.blueprintId)?.version]))??0
       return [a,p,source?.version,source?.blueprintId,this.getBlueprint(a.baseId)?.version,this.getBlueprint(p.blueprintId)?.version]
     })
@@ -2183,7 +2202,7 @@ export class BlueprintStore {
       byProcess.set(trial.process,series)
     }
     const trials=Array.from(byProcess.values(),trialSummary)
-    return {current,duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
+    return {current,...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   recordFinanceCheck(value:unknown) {
     const receipt = financeReceipt.parse(value)

@@ -621,9 +621,16 @@ In **Business Core**, expand a process. For a service-verified workflow with
 a retained authoring plan, select its sandbox in Connections and choose
 **Check Studio version**. Composer reads the definition and state, compares
 the definition to the stored plan and shows whether the service revision
-changed. Check the linked blueprint version separately. The snapshot lasts
-only in this view. It never updates a link, confirms ERP readiness or proves
-the process ran. If the plan or identity cannot be verified, open Studio for
+changed. Check the linked blueprint version separately. For a company workflow,
+**Progress** keeps the latest comparison locally, including checks made during
+deployment review. Look for the time of the check under the process. A failed
+connection leaves the previous dated result in place.
+
+A missing workflow, a different definition, or a changed or unconfirmed state
+or revision removes that link from the published count. Check access before
+recreating anything. The comparison never updates a link, confirms ERP
+readiness or proves the process ran. The detailed response stays in the
+current view. If the plan or identity cannot be verified, open Studio for
 a manual review.
 
 Select **New company** to plan setup or **Existing company** to compare

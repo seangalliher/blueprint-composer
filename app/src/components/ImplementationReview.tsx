@@ -29,6 +29,7 @@ function Prerequisites({ row }: {
 }
 
 export function ImplementationReview({
+  onComparison,
   onTrial,
   switchBlock,
   isolation,
@@ -40,6 +41,7 @@ export function ImplementationReview({
   open,
   change,
 }: {
+  onComparison?:(result:import('../domain/company-design').StudioComparison)=>void
   onTrial?:(summary:import('../domain/invoice-trial').TrialSummary)=>void
   switchBlock?:string
   isolation?:CompanyView['isolation']
@@ -226,7 +228,7 @@ export function ImplementationReview({
               draft.core.environmentId.toLowerCase() !== w.environment &&
               ' · Different from the planned ERP environment. Confirm the connection.'}
           </p>
-          {snapshot && <WorkflowReadback workflow={w} snapshot={snapshot} processId={p.id} />}
+          {snapshot && <WorkflowReadback onComparison={onComparison} workflow={w} snapshot={snapshot} processId={p.id} />}
         </div>
       ))}
       <p>Copilot Cowork · Manual task handoff. Agent 365 · Governance review outside Composer.</p>
