@@ -161,18 +161,15 @@ try {
   await button('Save process').click()
   const r = await response
   expect(r.ok()).toBe(true)
-  expect((await r.json()).pilot).toBe(false)
+  const imported = await r.json()
+  expect(imported.pilot).toBe(false)
   expect(r.request().postDataJSON().source).toContain(
     '| 2 | Approval | A manager must approve the return. | Manager |',
   )
   await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
 
-  await button('Done').click()
-  await button('Portfolio').click()
-  await page
-    .getByRole('button', { name: /Returns/ })
-    .first()
-    .click()
+  await button('Open saved blueprint').click()
+  await expect(button('Process details')).toBeVisible()
   await next()
   await expect(button('Save revision with agent')).toBeDisabled()
   await expect(field('Review after').locator('option')).toHaveCount(2)
@@ -188,6 +185,7 @@ try {
   const saved = await saving
   expect(saved.ok()).toBe(true)
   const revision = await saved.json()
+  expect(revision.id).toBe(imported.processId)
   expect(revision.version).toBe(2)
   expect(revision.nodes.filter((n) => n.kind === 'agent')).toHaveLength(1)
   expect(revision.nodes).toContainEqual(expect.objectContaining({id:'step-2', lane:'Manager', kind:'approval'}))

@@ -32,7 +32,9 @@ function firstVisit() {
     return Boolean(localStorage.getItem(recovery))
   } catch { return false }
 }
-export function ProcessGuide({ onRefresh, demo }: { onRefresh: () => void; demo?: () => void }) {
+type Navigation = { blueprint?: (processId: string) => (() => void) | undefined }
+
+export function ProcessGuide({ onRefresh, demo, blueprint }: Navigation & { onRefresh: () => void; demo?: () => void }) {
   const [open, show] = useState(firstVisit)
   function close() {
     try { localStorage.setItem(welcome, 'seen') } catch { /* Storage may be disabled. */ }
@@ -40,11 +42,13 @@ export function ProcessGuide({ onRefresh, demo }: { onRefresh: () => void; demo?
   }
   return <>
     <button type="button" className="button button-primary" onClick={() => show(true)}><Workflow size={17}/>Start with a procedure</button>
-    {open && <Walkthrough close={close} refresh={onRefresh} demo={demo}/>}
+    {open && <Walkthrough close={close} refresh={onRefresh} demo={demo} blueprint={blueprint}/>}
   </>
 }
 
-function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () => void; demo?: () => void }) {
+function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: () => void; refresh: () => void; demo?: () => void }) {
+  const [savedId, setSavedId] = useState('')
+  const visit = savedId && blueprint?.(savedId)
   const [missing, setMissing] = useState(false)
   const [previous, setPrevious] = useState('')
   useEffect(() => {
@@ -188,7 +192,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
           <p>AP still owns matching, posting and payment.</p>
           <InvoiceRehearsal strict={strictPrice} select={setStrictPrice} busy={!!busy}/>
           {strictPrice && <p>Save a separate 1% process for supplied invoice data. The standard process and Finance sandbox check stay unchanged.</p>}</>
-          : <p>Review the extracted steps. You can refine roles and decisions in Processes. Only the reviewed invoice example supports sandbox testing.</p>}
+          : <p>Check the steps and roles. After saving, open your blueprint to review decisions and prepare a workflow. The guided Finance check is available only for the sample invoice.</p>}
         {doc.commentOpen && <p role="alert" className="guide-callout">{commentNotice}</p>}
         {!doc.pilot && !editing && doc.joined.length > 0 && <p className="guide-callout">
           <strong>Check joined lines in {doc.joined.length === 1 ? 'step' : 'steps'} {doc.joined.join(', ')}</strong>
@@ -206,7 +210,7 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
         <details><summary>Original procedure</summary><pre>{doc.source}</pre></details></>}
       </>}
       {step === 2 && <>
-        <p>Your blueprint is saved. Choose a sandbox and a pending invoice with an existing Composer test note.</p>
+        <p>Your blueprint is saved. For an optional Finance check, choose a sandbox and a pending invoice with an existing Composer test note.</p>
         {missing && doc.enabled ? <p>To connect, run Setup again and select the Studio connector. Your local processes will be preserved.</p> : !doc.enabled ? <p>For connected testing, start Composer with <code>npm run guided</code> from the app folder using Studio MCP.</p>
           : !account ? <>
             <p>Use the work account that owns your Finance connection. Check the browser profile before signing in.</p>
@@ -241,7 +245,12 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
             {draft && <p>Activation and one test may use Copilot credits. Composer will then disable the workflow. Keep this window open.</p>}</>}
         {draft && <a href={draft.url} target="_blank" rel="noreferrer">Open workflow in Studio ↗</a>}
       </>}
-      {step === 5 && !result && <p>Find {doc.title} in Processes to review the blueprint and map responsibilities.</p>}
+      {step === 5 && !result && (blueprint
+        ? <p>Review <strong>{doc.title}</strong> and check who owns each step. Choose Process details, then Create workflow when you’re ready.</p>
+        : <p>Find {doc.title} in Processes to review the blueprint and map responsibilities.</p>)}
+      {blueprint && savedId && ((step === 5 && !result) || (step === 2 && !account)) &&
+        <button type="button" className="button button-primary" disabled={!visit || !!busy}
+          onClick={() => { if (visit) { close(); visit() } }}>Open saved blueprint</button>}
       {busy && <p role="status"><LoaderCircle className="spin" size={16}/> {busy}</p>}
       {error && <p role="alert">{error}</p>}
     </section>
@@ -249,8 +258,9 @@ function Walkthrough({ close, refresh, demo }: { close: () => void; refresh: () 
     {step > 0 && <footer>
       {step <= 3 && !locked ? <button className="button button-secondary" disabled={!!busy} onClick={() => { warn(''); go(step - 1) }}>Back</button> : <span/>}
       {step === 1 && next(strictPrice ? 'Save 1% process' : doc.pilot ? 'Save and continue' : 'Save process', () => void work('Saving locally…', async () => {
-        const saved = await request<{ pilot: boolean; name: string }>(guide + '/save', { title: doc.title, strictPrice, approvals: editing && approvalRoutes(rows).length ? approvalRoutes(rows) : undefined, structure: editing ? undefined : doc.structure, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
+        const saved = await request<{ pilot: boolean; name: string; processId: string }>(guide + '/save', { title: doc.title, strictPrice, approvals: editing && approvalRoutes(rows).length ? approvalRoutes(rows) : undefined, structure: editing ? undefined : doc.structure, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
         if (strictPrice) setDoc(previous => ({ ...previous, title: saved.name, pilot: false }))
+        setSavedId(saved.processId)
         go(saved.pilot ? 2 : 5)
         refresh()
       }),editing&&(!confirmed||!rows.length))}

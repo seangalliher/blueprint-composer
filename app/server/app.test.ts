@@ -168,7 +168,13 @@ describe('local Express API', () => {
     const { source, enabled } = (await send('/api/guide')).data as { source: string; enabled: boolean }
     expect(enabled).toBe(false)
     const save = (text: string) => send('/api/guide/save', 'POST', { title: 'Example', source: text })
-    expect((await save('1. Check a document.\n2. Record feedback.')).data).toMatchObject({ pilot: false })
+    const custom = '1. Check a document.\n2. Record feedback.'
+    const first = (await save(custom)).data as { processId: string }
+    const second = (await save(custom)).data as { processId: string }
+    for (const result of [first, second]) {
+      expect(result).toMatchObject({ pilot: false, processId: expect.stringMatching(/^guided-/) })
+    }
+    expect(first.processId).not.toBe(second.processId)
     expect((await save(source)).data).toMatchObject({ pilot: true })
     for (let i = 0; i < 2; i++) {
       const alternate = await send('/api/guide/save', 'POST', { title: 'Example', source, strictPrice: true })

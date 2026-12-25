@@ -4,6 +4,11 @@ The Alpha goal is to turn either a standard operating procedure (SOP) document
 or a Microsoft Business Process Catalog process into an editable blueprint
 and deploy that blueprint as a working Copilot Studio workflow.
 
+After saving a procedure in the portfolio, choose **Open saved blueprint**.
+Even if another import has the same name, Composer opens the saved process by ID.
+Review the steps, then choose **Process details → Create workflow**.
+Opening the design makes no changes in Studio.
+
 [Two installed examples passed in a live sandbox](https://github.com/seangalliher/blueprint-composer/issues/125).
 Start with [Returns](#from-a-procedure) or [Supplier invoices](#from-the-catalog).
 The examples show how a person can approve or reject a synthetic case through

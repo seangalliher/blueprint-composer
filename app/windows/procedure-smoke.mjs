@@ -76,7 +76,7 @@ try {
   await checkAccess(page, 'Stricter invoice policy')
   await button('Save 1% process').click()
   await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
-  await expect(page.getByText(/Find .*1% price review/)).toBeVisible()
+  await expect(page.getByText(/1% price review/).first()).toBeVisible()
   await button('Done').click()
   // Simulate locally retained workflow links. The HTTP service test covers live-read refusals.
   const environment = '11111111-1111-4111-8111-111111111111'

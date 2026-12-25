@@ -178,7 +178,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       buildMappedStudioPlan(current ?? process, saved ?? blueprint, { includeDecisions: true })
       if (!saved) store.saveEditedBlueprint(blueprint)
       if (!current) store.saveProcess(process)
-      response.json({ pilot: !strictPrice, name: process.name })
+      response.json({ pilot: !strictPrice, name: process.name, processId: process.id })
     } else {
       const parsed = parseRequirementDocument(title, source, structure)
       const draft = approvals ? modelApprovals(parsed, approvals) : parsed
@@ -186,7 +186,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       const id = 'guided-' + randomUUID()
       store.saveStartingDesign({ blueprint: { ...draft, id }, process: { id, version: 1, name: draft.name, businessArea: 'Unclassified', ownerRole: 'Process owner',
         blueprintId: id, workflows: [], outcome: { description: 'Review the imported procedure', metric: 'Cycle time', direction: 'reduce' } } })
-      response.json({ pilot: false, name: draft.name })
+      response.json({ pilot: false, name: draft.name, processId: id })
     }
   })
   app.post('/api/finance/discovery', async (req, res) => {
