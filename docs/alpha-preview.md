@@ -79,6 +79,21 @@ validate** to finish without sending a definition to Studio.
    **Create workflow**. The added step describes a requirement. You still
    need to decide how to verify the reference.
 
+### Find out where a change could help
+
+On either saved blueprint, open **What if?**. Compare the cost of earlier
+checks with the cost of AI assistance. All starting numbers are examples.
+
+For Returns, choose **Trace a case** and follow the rejection route after
+adding the agent. Try 30 minutes of work at each of the three steps, 480
+minutes waiting for the manager and zero waiting elsewhere. Select the
+investigation for an AI brief. With the example acceptance and review times,
+the brief reduces expected time by 21.5 minutes. Cutting the manager's wait
+in half saves 240 minutes without removing the approval.
+
+These are local estimates. Closing discards them. See
+[how the comparison works](implementation/process-comparison.md).
+
 ### Review the draft in Studio
 
 After MCP validation, open **What will run in Studio**. The list describes

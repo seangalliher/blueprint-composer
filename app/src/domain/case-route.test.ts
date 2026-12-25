@@ -18,6 +18,17 @@ it('requires explicit route choices and recomputes only the path selected',()=>{
   expect(caseRoute({...example,edges:[{id:'a',from:start.id,to:start.id}]},choices).stop).toMatch(/repeat/)
   expect(caseRoute({...example,edges:[]},choices).stop).toMatch(/missing/)
 })
+it('shortens only the longest queue and preserves the time to decide',()=>{
+  const times=new Map([[task.id,{work:30,wait:10}],[approval.id,{work:5,wait:480}]])
+  const steps=[start,task,approval,yes]
+  expect(estimateRoute(steps,times,task.id,illustrative,50)).toMatchObject({
+    wait:490,work:35,savedWait:240,quicker:285,combined:263.5})
+  expect(estimateRoute(steps,times,'',illustrative,100)).toMatchObject({
+    savedWait:480,quicker:45,combined:45})
+  times.set(task.id,{work:30,wait:480})
+  expect(estimateRoute(steps,times,'',illustrative,50).savedWait).toBe(240)
+  for(const rate of [-1,101,NaN])expect(()=>estimateRoute(steps,times,'',illustrative,rate)).toThrow()
+})
 it('keeps waits and approvals even when AI replaces all investigation work',()=>{
   const times=new Map([[task.id,{work:30,wait:10}],[approval.id,{work:5,wait:480}]])
   const steps=[start,task,approval,yes]

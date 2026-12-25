@@ -11,11 +11,12 @@ export function CaseWalk({b,a}:{b:Blueprint;a:Assumptions}) {
   const [choices,choose]=useState(new Map<string,string>())
   const [times,record]=useState(new Map<string,Timing>())
   const [target,test]=useState('')
+  const [reduction,reduce]=useState(0)
   const [focus,select]=useState('')
   const {steps,stop,branch}=caseRoute(b,choices)
   const selected=b.nodes.find(n=>n.id===focus)??branch??steps[0]
   const work=steps.filter(n=>n.kind!=='trigger'&&n.kind!=='end')
-  const run=estimateRoute(steps,times,target,a)
+  const run=estimateRoute(steps,times,target,a,reduction)
   const tags=new Map(b.nodes.map(n=>[n.id,'Other route']))
   steps.forEach((n,i)=>tags.set(n.id,(i+1)+' · '+(n.kind==='approval'?'Human review':target===n.id?'AI brief':'On route')))
   const compare=work.some(n=>n.id===target&&canAssist(n))
@@ -37,7 +38,7 @@ export function CaseWalk({b,a}:{b:Blueprint;a:Assumptions}) {
           <input type="number" min={0} max={100000} step="any" aria-label={(key==='work'?'Work at ':'Wait at ')+n.label}
             value={Number.isFinite(values[key])?values[key]:''} placeholder="min"
             onFocus={()=>select(n.id)}
-            onChange={e=>record(new Map(times).set(n.id,{...values,[key]:e.target.valueAsNumber}))}/>
+            onChange={e=>{if(key==='wait')reduce(0);record(new Map(times).set(n.id,{...values,[key]:e.target.valueAsNumber}))}}/>
         </label>)}
         {routes.length>1&&<label>Route
           <select aria-label={'Route after '+n.label} value={choices.get(n.id)??''}
@@ -48,6 +49,7 @@ export function CaseWalk({b,a}:{b:Blueprint;a:Assumptions}) {
                 if(choices.has(step.id))next.set(step.id,choices.get(step.id)!)
               }
               if(e.target.value)next.set(n.id,e.target.value)
+              reduce(0)
               choose(next)
               select(n.id)
               test('')
@@ -67,13 +69,24 @@ export function CaseWalk({b,a}:{b:Blueprint;a:Assumptions}) {
         </select>
       </label>
       {!run.rows?<p>{work.length?'Enter work and wait times between 0 and 100,000 minutes for each step. Use 0 only for known zero time.':'No timed steps on this route.'}</p>:
-        <div role="status">
+        <div>
+          {run.longest.wait>0&&<div className="wi-slider">
+            <label>Reduce the longest wait by {reduction}%
+              <input type="range" aria-label="Reduce longest wait" min="0" max="100" step="5" value={reduction}
+                aria-valuetext={reduction+' percent'} onChange={e=>reduce(e.target.valueAsNumber)}/>
+            </label>
+            <small>Try routing the case sooner. The same person still reviews it. Waiting time does not count as staff savings.</small>
+          </div>}
+          <div role="status">
           <p>Current · {minutes(run.work+run.wait)} total · {minutes(run.work)} work · {minutes(run.wait)} waiting</p>
           {run.longest.wait>0&&<p>Longest wait · {run.longest.n.label} · {minutes(run.longest.wait)}</p>}
+          {run.savedWait>0&&<p>Faster routing · {minutes(run.quicker)} total · {minutes(run.savedWait)} less waiting</p>}
           {compare&&<>
             <p>With AI · {minutes(run.assisted+run.wait)} expected total · {minutes(Math.abs(run.work-run.assisted))} {run.work>=run.assisted?'saved':'added'}</p>
-            <small>One eligible case. Every brief takes {a.review} minutes to verify. {a.success}% replace the selected work. Other cases still require the full task. Adjust these assumptions under Monthly comparison. Waits stay fixed.</small>
+            {run.savedWait>0&&<p>Both changes · {minutes(run.combined)} expected total</p>}
+            <small>One eligible case. Every brief takes {a.review} minutes to verify. {a.success}% replace the selected work. Other cases still require the full task. Adjust these assumptions under Monthly comparison. The AI estimate alone keeps all waits unchanged.</small>
           </>}
+          </div>
         </div>}
     </div>}
     <small>This walkthrough follows a single route. It does not model concurrent work or update the monthly estimates.</small>

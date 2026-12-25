@@ -27,7 +27,13 @@ Enter active work and waiting minutes at each step. Look at the longest wait
 before testing a change. For an eligible investigation, compare a brief with
 the full task using the monthly review time and acceptance assumptions.
 Rules, decisions and approvals cannot be replaced. The expected time includes
-manual fallback on rejected briefs and preserves all waiting time. Compare
+manual fallback on rejected briefs and preserves all waiting time.
+
+Try **Reduce the longest wait** to test faster routing. For example, routing
+a request to a reviewer four hours sooner can shorten an eight-hour wait by
+half. The reviewer still performs the work. This estimate changes only one
+queue, even when two waits tie, and never treats waiting as labor savings.
+Changing the route or a wait duration resets the reduction. Compare
 a different route to see which work actually remains.
 
 This is a sequential estimate for one case. It does not model parallel tasks

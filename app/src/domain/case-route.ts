@@ -29,7 +29,9 @@ export function caseRoute(b: Blueprint, choices: ReadonlyMap<string,string>) {
 
 export type Timing={work:number;wait:number}
 export const canAssist=(n:ProcessNode)=>['action','read','agent'].includes(n.kind)
-export function estimateRoute(steps:ProcessNode[],times:ReadonlyMap<string,Timing>,target:string,a:Assumptions) {
+export function estimateRoute(steps:ProcessNode[],times:ReadonlyMap<string,Timing>,target:string,a:Assumptions,waitReduction=0) {
+  if(!Number.isFinite(waitReduction)||waitReduction<0||waitReduction>100)
+    throw Error('Wait reduction must be between 0 and 100 percent.')
   const items=steps.filter(n=>n.kind!=='trigger'&&n.kind!=='end')
   const missing=items.filter(n=>{
     const t=times.get(n.id)
@@ -47,5 +49,9 @@ export function estimateRoute(steps:ProcessNode[],times:ReadonlyMap<string,Timin
   const wait=rows.reduce((sum,r)=>sum+r.wait,0)
   const assisted=rows.reduce((sum,r)=>sum+r.assisted,0)
   const longest=rows.reduce((x,y)=>x.wait>=y.wait?x:y)
-  return {missing,rows,work,wait,assisted,longest}
+  // Change only one queue. Never convert elapsed waiting into labor savings.
+  const savedWait=longest.wait*waitReduction/100
+  const otherWait=wait-savedWait
+  return {missing,rows,work,wait,assisted,longest,savedWait,
+    quicker:work+otherWait,combined:assisted+otherWait}
 }
