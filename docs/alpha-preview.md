@@ -554,6 +554,12 @@ These filters follow current design links. A manual process report cannot
 establish whether an individual app or agent ran.
 
 Select one **Shared process** and expand **Check approvals across companies**.
+Expand an **Operator report** under **As-is** to follow an observed sample
+to its most recent review for each current strategic target. The selected
+date filters activity. The review shows the entire sample period and the date
+of the decision, which may be later. Partial evidence stays contextual.
+Earlier workflow links and obsolete goals cannot establish current results.
+
 Choose **Check all adopters** to compare every local copy with the shared revision
 it originally adopted, even outside the current organization filters. Expand a
 company to inspect missing approvals, paths around a decision and changed roles.

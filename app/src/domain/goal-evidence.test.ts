@@ -305,7 +305,7 @@ it('requires exact workflow activity on the chosen day, even for a published pro
       },
     ],
   }
-  const model = {
+  const model: import('./business-model').BusinessModel = {
     companyId: 'one',
     companyVersion: 1,
     version: 1,
@@ -344,6 +344,30 @@ it('requires exact workflow activity on the chosen day, even for a published pro
   expect(phases.Operate(row)).toBe(true)
   expect(row.cases).toMatchObject([{ environmentId: env, count: 1, current: true }])
   expect(JSON.stringify(data)).not.toContain('scenario')
+  expect(row.cases[0].outcomes).toEqual([])
+  const result=crypto.randomUUID()
+  const target={metric:'Quality',period:'January',target:99,baseline:90}
+  model.objectives=[{id:'goal',name:'Improve quality',owner:'Controller',results:[{id:result,...target,capabilities:['cap']}]}]
+  const reviewed=fixture()
+  const history=reviewed.history[0]
+  history.id=crypto.randomUUID()
+  const review={
+    ...reviewInput.parse({reference:history.id,stage:'baseline',revision:model.version,result,previous:0,
+      unit:units[2],start:'2026-01-01',end:'2026-01-31',aligned:true,population:'Local sample',
+      feedback:'Private comment',decision:'Explore a change',reason:'Private note'}),
+    reading:95,reasons:['Partial coverage'],recorded:'2026-03-01',owner:'Controller',target,
+  }
+  history.reviews=[{...review,reading:82},review,{...review,stage:'later',reading:10},
+    {...review,revision:2,reading:19},{...review,result:'other',reading:13}]
+  const outcomes=snapshot(reviewed).rows[0].cases[0].outcomes
+  expect(outcomes).toMatchObject([{reading:95,context:'Context only',objective:'Improve quality',
+    capabilities:['Pay suppliers'],decision:'Explore a change',end:'2026-01-31',recorded:'2026-03-01'}])
+  expect(JSON.stringify(outcomes)).not.toContain('Private')
+  expect(snapshot({...reviewed,studioChecks:[drift]}).rows[0].cases[0].outcomes).toEqual([])
+  model.companyVersion++
+  expect(snapshot(reviewed).rows[0].cases[0].outcomes).toEqual([])
+  model.companyVersion--
+  model.objectives=[]
   const workflow = row.components.find((c) => c.kind === 'Linked workflow')!
   expect(componentView(row, workflow.id)?.reports).toMatchObject([
     { workflow: true, count: 1, service: 'v5' },

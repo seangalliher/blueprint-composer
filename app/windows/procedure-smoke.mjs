@@ -560,6 +560,30 @@ try {
   await expect(resultFilter).toHaveValue('All designs')
   await expect(west).toBeVisible()
   await group.getByRole('button',{name:'Close dialog'}).click()
+  // Presentation fixture only. Real revision matching is covered by goal-evidence.test.
+  const reports=apiRoot+'group-coverage?*'
+  await page.route(reports,async route=>{
+    const response=await route.fetch()
+    const data=await response.json()
+    data.rows.find(row=>row.id===adopted.id).cases=[{current:true,count:2,version:1,revision:1,
+      service:'sample',environmentId:'Demo',workflowId:'Review',visits:[],
+      outcomes:[{strategy:'Reduce unpaid invoices',objective:'Improve accuracy',owner:'AP lead',
+        capabilities:['Match receipts'],goalRevision:3,metric:'Quality',target:99,period:'January',
+        start:'2026-01-01',end:'2026-01-31',unit:'Correct cases (%)',reading:95,
+        context:'Context only',decision:'Collect more evidence',recorded:'2026-02-04'}]}]
+    await route.fulfill({response,json:data})
+  })
+  await button('Group coverage').click()
+  await field('Coverage date (UTC)').fill('2026-01-15')
+  await group.getByText(/Operator report · 2 cases/).click()
+  await expect(group).toContainText('Improve accuracy · AP lead')
+  await expect(group).toContainText('Full sample · 2026-01-01 to 2026-01-31 · Correct cases (%) · 95')
+  await expect(group).toContainText('Context only · Collect more evidence · Reviewed 2026-02-04')
+  await checkAccess(page,'Whole sample outcome in daily coverage')
+  await button('To-be').click()
+  await expect(group).not.toContainText('Improve accuracy · AP lead')
+  await group.getByRole('button',{name:'Close dialog'}).click()
+  await page.unroute(reports)
   await button('Implementation').click()
   const details=page.getByRole('dialog')
   await expect(details.locator('.ip-next')).toContainText('Company design 2% and adopted workflow 1% differ.')

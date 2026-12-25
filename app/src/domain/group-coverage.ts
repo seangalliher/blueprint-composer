@@ -1,3 +1,5 @@
+import { traceGoals } from './goal-trace.js'
+import { decisionsForTarget, goalEvidence } from './goal-evidence.js'
 import { compareLink } from './studio-evidence.js'
 import type { StudioComparison } from './company-design.js'
 import type { BusinessModel } from './business-model.js'
@@ -27,6 +29,7 @@ export function groupCoverage(
   const active = activeReports(reports, date)
   const objects = indexObjects(entries, '').processes
   const byId = new Map(entries.map((e) => [e.p.id, e]))
+  const goalsByCompany = new Map<string, ReturnType<typeof traceGoals>>()
   const companies = directory.companies.map((c) => ({ id: c.id, name: companyLabel(c) }))
   const rows = directory.adoptions.map((a) => {
     const id = a.processId
@@ -158,8 +161,8 @@ export function groupCoverage(
           h.blueprint === b?.id &&
           h.action.kind === 'Optimize',
       )
-      .flatMap((h) => [h.baseline, h.later])
-      .flatMap((sample) => {
+      .flatMap(h => (['baseline','later'] as const).map(stage => ({ h, stage, sample:h[stage] })))
+      .flatMap(({h,stage,sample}) => {
         if (!sample || sample.summary.source !== 'observed') return []
         const t = sample.trace
         if (
@@ -193,6 +196,28 @@ export function groupCoverage(
             w.blueprintVersion === t.version,
         )
         const conflict = link && comparison(target,link.lifecycle)
+        const current = !!link && !conflict && t.version === b.version && t.processVersion === p?.version
+        // The selected day identifies activity. A saved decision covers its whole
+        // cohort and can have been recorded later. Never project it onto a day.
+        if (current && h.reviews?.length && !goalsByCompany.has(a.companyId))
+          goalsByCompany.set(a.companyId,traceGoals(directory.companies.find(c=>c.id===a.companyId),model,entries))
+        const trace = goalsByCompany.get(a.companyId)?.get(id)
+        const rows = current && entry && trace?.paths.length && h.reviews?.length
+          ? goalEvidence(entry, {history:[h], patterns:[], studioChecks:checks}, Date.now())
+              .filter(row => row.stage===stage && !row.simulation && row.revisionCurrent)
+          : []
+        const outcomes = rows.length && trace ? trace.paths.flatMap(path => {
+          const decision = decisionsForTarget(rows,path.result.id,trace.revision)[0]
+          if (!decision || decision.review.reference!==h.id) return []
+          const {review,context} = decision
+          return [{
+            strategy:trace.strategy, objective:path.objective.name, owner:review.owner,
+            capabilities:path.capabilities.map(c=>c.name), goalRevision:trace.revision,
+            metric:review.target.metric, target:review.target.target, period:review.target.period,
+            start:review.start,end:review.end,recorded:review.recorded,unit:review.unit,
+            reading:review.reading,decision:review.decision,context,
+          }]
+        }) : []
         return [
           {
             ...target,
@@ -202,7 +227,7 @@ export function groupCoverage(
             service: t.revision,
             revision: t.version,
             version: t.processVersion,
-            current: !!link && !conflict && t.version === b.version && t.processVersion === p?.version,
+            current, outcomes,
           },
         ]
       })

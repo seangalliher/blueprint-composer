@@ -345,6 +345,15 @@ function Filters({
                       Environment {c.environmentId} · Workflow {c.workflowId}
                     </p>
                     {c.conflict && <p>{c.conflict.discrepancy} · {new Date(c.conflict.checkedAt).toLocaleString()}</p>}
+                    {c.current && !c.outcomes.length && <p>No review linked to a current business target for this sample.</p>}
+                    {c.outcomes.map((o,j) => <div key={j}>
+                      <strong>{o.objective} · {o.owner}</strong>
+                      <p>Strategy v{o.goalRevision} · {o.strategy}<br/>Capability · {o.capabilities.join(', ')}</p>
+                      <p>Target · {o.metric} · {o.target} ({o.period})<br/>
+                        Full sample · {o.start} to {o.end} · {o.unit} · {o.reading===null?'Unavailable':o.reading.toLocaleString(undefined,{maximumFractionDigits:2})}
+                      </p>
+                      <p>{o.context} · {o.decision} · Reviewed {o.recorded.slice(0,10)}</p>
+                    </div>)}
                     {!c.current && (
                       <p>Earlier design or unconfirmed service link · Excluded from coverage</p>
                     )}
