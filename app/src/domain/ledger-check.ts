@@ -1,7 +1,10 @@
 import { z } from 'zod'
+import { financeTarget } from './finance-discovery.js'
+import { studioWorkflowIdentity } from './process-catalog.js'
 import { entityConflicts, type CompanyView } from './company-design.js'
 
 export const ledgerScope = z.strictObject({
+  preflight: z.literal(true).optional(),
   id: z.uuid(), version: z.int().positive(), fingerprint: z.string().length(64),
   environment: z.guid(), entity: z.string().regex(/^[A-Z0-9]{1,4}$/),
   country: z.string().regex(/^[A-Z]{2}$/), currency: z.string().regex(/^[A-Z]{3}$/),
@@ -14,9 +17,9 @@ export function ledgerSelection(view: CompanyView) {
   if (!rev || rev.company !== company.id || rev.fingerprint !== view.fingerprint ||
       (view.duplicate && entityConflicts(rev.draft,view.peers).length)) return
   const { core, environment, country, currency, calendar, ledger } = rev.draft
-  if (environment !== 'Dynamics 365' || core?.mode !== 'Existing company' ||
+  if (environment !== 'Dynamics 365' || !core ||
       core.entity !== company.entity || !/^[a-zA-Z0-9]{1,4}$/.test(core.entity)) return
-  return ledgerScope.safeParse({ id: company.id, version: rev.version, fingerprint: view.fingerprint,
+  return ledgerScope.safeParse({ ...(core.mode === 'New company' ? {preflight:true} : {}), id: company.id, version: rev.version, fingerprint: view.fingerprint,
     environment: core.environmentId, entity: core.entity.toUpperCase(), country, currency, calendar, ledger }).data
 }
 
@@ -26,3 +29,42 @@ export const comparisons = [
   ['Calendar', 'calendar', 'Fiscal calendar', 'Ledger', 'FiscalCalendar'],
   ['Chart', 'ledger', 'Chart of accounts', 'Ledger', 'ChartOfAccounts'],
 ] as const
+
+export const prerequisites = [
+  ['Entity', 'companyVisible', 'Legal entity', 'LegalEntities', 'LegalEntityId', 'entity'],
+  ['Books', 'ledgerVisible', 'Company ledger', 'Ledgers', 'LegalEntityId', 'entity'],
+  ['Currency', 'currency', 'Currency', 'Currencies', 'CurrencyCode', 'currency'],
+  ['Calendar', 'calendar', 'Fiscal calendar', 'FiscalCalendarsEntity', 'CalendarId', 'calendar'],
+  ['Chart', 'ledger', 'Chart of accounts', 'ChartOfAccounts', 'ChartOfAccounts', 'ledger'],
+] as const
+
+const reference = z.string().min(1).max(512)
+export const financeReceipt = z.strictObject({
+  selection: ledgerScope, host: financeTarget.shape.host,
+  workflow: z.string().max(1024), revision: reference, runId: reference,
+  checkedAt: z.iso.datetime(), disabled: z.literal(true),
+  comparison: z.record(z.string(), z.boolean()),
+}).refine(r => {
+  const link = studioWorkflowIdentity(r.workflow)
+  const checks = r.selection.preflight ? prerequisites : comparisons
+  return link?.environmentId === r.selection.environment.toLowerCase() &&
+    Object.keys(r.comparison).length === checks.length &&
+    checks.every(([,key]) => typeof r.comparison[key] === 'boolean')
+})
+export type FinanceReceipt = z.infer<typeof financeReceipt>
+
+export function companyNextStep(flags:Record<string,boolean>, hasProfile:boolean) {
+  if (flags.companyVisible === true || flags.ledgerVisible === true) {
+    return flags.companyVisible && flags.ledgerVisible
+      ? 'Stop. Review this code as an existing company before planning any changes.'
+      : 'Stop. Only one record is visible. Check permissions and reconcile the legal entity and ledger before retrying any setup.'
+  }
+  if (prerequisites.some(([,key])=>typeof flags[key] !== 'boolean'))
+    return 'The check is incomplete. Verify access and inspect the workflow history.'
+  const missing = prerequisites.filter(([,key,,,,source])=>source!=='entity' && !flags[key])
+  if (missing.length) return 'Check shared settings with the finance owner before proceeding. Not confirmed · ' +
+    missing.map(([, , label])=>label).join(', ')
+  return hasProfile
+    ? 'Confirm access, then check similar legal names and business addresses in Finance. Review localization and the shared settings with the owner.'
+    : 'Open Core setup and choose Prepare legal entity. Confirm the legal name, registered address and localization with the owner.'
+}

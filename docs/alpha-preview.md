@@ -766,6 +766,14 @@ In the desktop app, connect to the intended Studio sandbox. In **Core setup**, e
 
 The panel lists six setup tables from connector metadata. It sends no proposal or company fields, reads no ERP rows and changes no settings. A listed table does not establish access to a particular record. Missing or incomplete metadata leaves availability unknown. The panel retains the timestamped result only while open in Core setup. Recheck after changing sessions.
 
+### Check a proposed company before creation
+
+Choose **New company**, save the draft and open **Review → Check a proposed company in Finance**. Review the sandbox and independently verify its Finance host. Validate, create a manual draft, then choose whether to activate it for one check. Running may use credits. Studio retains the workflow and run history.
+
+The workflow searches for the exact proposed code in legal entities and ledgers, then checks the currency, fiscal calendar definition and chart by business key. It sends no address or legal name. A visible entity or ledger is a conflict. No visible row may reflect limited access. Confirm access, similar organization names and addresses separately. Reuse shared references only after reviewing their suitability. This preflight cannot authorize a write.
+
+Completed checks are retained in the private workspace after confirmed deactivation. Reopen Review to see the last completed check for that company revision and its exact dependencies. A new version or changed mapping requires a fresh check. The result records the point in time and cannot certify current readiness.
+
 ### Compare a saved design against a sandbox ledger
 
 Save an **Existing company** design with an environment ID. Open **Review → Compare an existing company with Finance**. The sandbox name must match the Finance hostname prefix. Independently confirm the URL before sending the company code, country, currency, calendar and chart to Studio. Use simple business keys only. Validation checks the connector fields and workflow definition without creating anything.

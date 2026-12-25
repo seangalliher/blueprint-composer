@@ -383,8 +383,8 @@ export function CompanyDesign({
               {gaps.map((gap, i) => (
                 <p key={i}>{gap}</p>
               ))}
-              {draft.core?.mode === 'Existing company' && !dirty && valid && latest && (
-                <LedgerCheck key={latest.version} view={view} lock={lock} />
+              {draft.core && !dirty && valid && latest && (
+                <LedgerCheck key={id+':'+latest.version+':'+view.fingerprint} view={view} lock={lock} />
               )}
               {draft.core?.profile && <DiscoveryHandoff view={view} dirty={dirty || !valid} />}
               <b>Rollback considerations</b>

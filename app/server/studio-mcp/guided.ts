@@ -183,6 +183,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     }
   })
   app.post('/api/finance/discovery', async (req, res) => {
+    req.socket.setTimeout(180000)
     res.set('Cache-Control', 'no-store')
     const input = financeTarget.safeParse(req.body)
     if (!input.success) return res.status(400).json({ message: 'Check the Finance URL and sandbox selection.' })
@@ -196,6 +197,12 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     } finally {
       busy = false
     }
+  })
+  app.post('/api/finance/last-check', (req,res) => {
+    res.set('Cache-Control','no-store')
+    const input = ledgerScope.safeParse(req.body)
+    if (!input.success) return res.status(400).json({message:'Select a saved company design.'})
+    return res.json({receipt:store.latestFinanceCheck(input.data) ?? null})
   })
   if (!c) return drain
   const call = async (action: string, parameters: object = {}, tool = 'manage_workflows') => {
@@ -260,7 +267,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       const {bindings, dataset, selected} = await invoiceConnections(env.name, discover)
       ensure(dataset === target.host && target.environment === env.id)
       stage = 'Confirm Finance exposes the required company and ledger fields.'
-      await checkColumns(dataset, selected[0]!.connectionId, discover, target.environment)
+      await checkColumns(dataset, selected[0]!.connectionId, discover, target.environment, scope.preflight)
       const flow = compileLedgerCheck(scope, dataset, bindings)
       stage = 'Studio did not validate this exact Finance comparison.'
       const check = z.object({valid:z.literal(true), findings:z.array(z.unknown()).max(0), definition, connections:z.unknown()})
@@ -279,7 +286,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     ensure(current.dataset === r.dataset)
     if ('scope' in r) {
       ensure(currentLedger(r.scope))
-      await checkColumns(r.dataset, current.selected[0]!.connectionId, discover, r.target.environment)
+      await checkColumns(r.dataset, current.selected[0]!.connectionId, discover, r.target.environment, r.scope.preflight)
     }
   }
   let review: Review | undefined
@@ -304,7 +311,8 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       operation, workflowId, environmentId, serviceRevision: scope.expectedRevision,
       blueprintId: scope.blueprintId, blueprintVersion: scope.blueprintVersion, id: randomUUID(),
       approvedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 180000).toISOString(),
-      note: 'scope' in r ? 'Operator confirmed one sandbox company and ledger check followed by deactivation.'
+      note: 'scope' in r ? (r.scope.preflight ? 'Operator confirmed one sandbox preflight and deactivation.'
+        : 'Operator confirmed one sandbox company and ledger check followed by deactivation.')
         : 'Operator confirmed one sandbox duplicate check followed by deactivation.',
     }, x => createHash('sha256').update(x).digest('hex'))
     await c!.runExclusive(async () => {
@@ -332,7 +340,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
         if ('scope' in r) ensure(currentLedger(r.scope))
       })
       const evaluator = new StudioMcpEvaluator(c!, baseline, undefined, store)
-      const start = await evaluator.executeApprovedTestRun({ ...scope, triggerInputs: { caseDetails: 'scope' in r ? 'LEDGER/' + r.scope.entity : 'CHECK/' + r.target.invoice } },
+      const start = await evaluator.executeApprovedTestRun({ ...scope, triggerInputs: { caseDetails: 'scope' in r ? (r.scope.preflight ? 'PREFLIGHT/' : 'LEDGER/') + r.scope.entity : 'CHECK/' + r.target.invoice } },
         approve('run-workflow-test')).catch(() => undefined)
       ensure(start?.status === 'matched' && start.runId && start.workflowId.toLowerCase() === workflowId.toLowerCase()
         && start.environmentId.toLowerCase() === environmentId.toLowerCase()
@@ -356,8 +364,9 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           })
           if ('scope' in r) {
             evidenceRun = start.runId
-            comparison = run.item.status === 'Succeeded' && currentLedger(r.scope) ? ledgerEvidence(run.actions) : undefined
-            outcome = comparison ? 'Compared one company and ledger. Finance was read only.'
+            comparison = run.item.status === 'Succeeded' && currentLedger(r.scope) ? ledgerEvidence(run.actions, r.scope.preflight) : undefined
+            outcome = comparison ? (r.scope.preflight ? 'Preflight complete. Visibility alone cannot confirm a free code or authorize creation.'
+              : 'Compared one company and ledger. Finance was read only.')
               : 'No confirmed comparison. Review the run in Studio. Missing records and permissions can look alike.'
             break
           }
@@ -461,6 +470,15 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       try {
         last.result = await test(r, draft)
         if (last.result.disabled) unlinkSync(marker)
+        if ('scope' in r && last.result.comparison && last.result.disabled) {
+          const { comparison, revision, runId, checkedAt } = last.result
+          try {
+            store.recordFinanceCheck({selection:r.scope,host:r.dataset,workflow:draft.editUrl,
+              comparison,revision,runId,checkedAt,disabled:true})
+          } catch {
+            last.result.outcome += ' Receipt not saved. Download this result before closing Review.'
+          }
+        }
         if (ledger) return
         return res.json(last.result)
       } catch (err) {

@@ -32,8 +32,8 @@ export function FinanceDiscovery({ environment }: { environment: string }) {
       }
       say('Reading connector metadata. Large table lists can take a minute…')
       const data = await requestJson<FinanceResult>('/api/finance/discovery', {
-        method: 'POST', body: JSON.stringify(target), signal: AbortSignal.timeout(180000),
-      })
+        method: 'POST', body: JSON.stringify(target),
+      },180000)
       if (data.host !== host || data.environment !== environment) throw Error('The target changed. Check your selection.')
       show(data)
       say('')

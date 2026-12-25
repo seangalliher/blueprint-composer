@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { comparisons, ledgerSelection } from '../domain/ledger-check'
+import { useEffect, useMemo, useState } from 'react'
+import { companyNextStep, comparisons, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
 import type { CompanyView } from '../domain/company-design'
 import { fetchStudioConnectionStatus } from '../ui/studio-mcp-client'
 import { downloadText, requestJson } from '../ui/workbench'
@@ -14,15 +14,32 @@ type Finding = {
 }
 
 export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:boolean)=>void }) {
-  const selection = ledgerSelection(view)
+  const selection = useMemo(()=>ledgerSelection(view),[view])
+  const [previous, remember] = useState<FinanceReceipt>()
+  const [unavailable, failed] = useState(false)
+  useEffect(()=>{
+    let active = true
+    if (selection) requestJson<{receipt:FinanceReceipt|null}>('/api/finance/last-check',{
+      method:'POST',body:JSON.stringify(selection),
+    }).then(data=>{if(active) remember(data.receipt ?? undefined)})
+      .catch(()=>{if(active) failed(true)})
+    return ()=>{active=false}
+  },[selection])
   const [target, choose] = useState<{environment:string; account:string; signInKey:string; host:string}>()
   const [review, confirm] = useState<{id:string;name:string}>()
   const [draft, save] = useState<{id:string;url:string}>()
   const [result, show] = useState<Finding>()
   const [message, say] = useState('')
   const [stopped, stop] = useState(false)
-  if (!selection) return <p>For a sandbox comparison, save an existing company with a unique target, a short alphanumeric code and simple chart and calendar names.</p>
+  if (!selection) return <p>For a sandbox comparison, save a company with a unique target, a short alphanumeric code and simple chart and calendar names.</p>
   const path = '/api/guide/ledger-'
+  const preflight = selection.preflight
+  const flags = result?.comparison ?? (!result && !review ? previous?.comparison : undefined)
+  function visible(key:string, conflict=false) {
+    if (!flags || typeof flags[key] !== 'boolean') return null
+    return <strong>{flags[key] ? conflict ? 'Already visible · stop' : 'Found' :
+      conflict ? 'No record visible · verify separately' : 'Not confirmed · check reference'}</strong>
+  }
   async function act() {
     if (!selection || stopped || result) return
     lock(true)
@@ -42,14 +59,14 @@ export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:bo
       } else if (!review) {
         say('Checking Finance fields and validating the comparison in Studio…')
         confirm(await requestJson<{id:string;name:string}>(path+'validate',{
-          method:'POST',body:JSON.stringify({...target,selection}),signal:AbortSignal.timeout(180000),
-        }))
+          method:'POST',body:JSON.stringify({...target,selection}),
+        },180000))
         say('Validated. Create a manual workflow in this sandbox only if the target and settings are correct.')
       } else if (!draft) {
         say('Creating and verifying one Studio draft…')
         save(await requestJson<{id:string;url:string}>(path+'create',{
-          method:'POST',body:JSON.stringify({id:review.id}),signal:AbortSignal.timeout(180000),
-        }))
+          method:'POST',body:JSON.stringify({id:review.id}),
+        },180000))
         say('Draft verified. Running may consume credits. Studio retains run history including the selected fields. Composer will activate once and attempt to disable the workflow afterward.')
       } else {
         say('Checking Finance and waiting for deactivation…')
@@ -79,18 +96,46 @@ export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:bo
     } finally { lock(false) }
   }
   return <details className="ledger-check">
-    <summary>Compare an existing company with Finance</summary>
-    <p>One manual Studio workflow reads the legal entity and ledger for {selection.entity} only. No ERP changes, agents or messages. Results stay here until you leave Review.</p>
+    <summary>{preflight ? 'Check a proposed company in Finance' : 'Compare an existing company with Finance'}</summary>
+    <p>{preflight ? 'Check for a conflicting code and look up the three shared ledger settings. The workflow sends no address or legal name. Check similar names and addresses separately before creation.' :
+      'One manual Studio workflow reads the legal entity and ledger for '+selection.entity+' only.'}
+      {' '}No ERP changes, agents or messages. Completed checks are saved locally.</p>
+    {unavailable && <p>Could not load the last saved check.</p>}
+    {previous && !review && <section>
+      <h4>Last completed check · {new Date(previous.checkedAt).toLocaleString()}</h4>
+      <p>{previous.host} · Historical result. Recheck before making decisions.</p>
+      <a href={previous.workflow} target="_blank" rel="noreferrer">View saved workflow</a>
+      <button type="button" onClick={()=>downloadText('saved-finance-check.json',JSON.stringify({
+        schema:'composer.finance.receipt.v1',...previous,
+      },null,2))}>Download saved check</button>
+    </section>}
     <p>Company design v{selection.version} · {target?.account} · {target?.host} · {selection.environment}</p>
-    <ul>{comparisons.map(([,key,label]) => <li key={key}>
-      {label} · {selection[key]} {result?.comparison && <strong>{result.comparison[key] === true ? 'Matches' :
-        result.comparison[key] === false ? 'Differs' : 'Unknown'}</strong>}
-    </li>)}</ul>
+    {preflight ? <ul>{prerequisites.map(([,key,label,,,source])=><li key={key}>
+      {label} · {selection[source]} {visible(key,source==='entity')}
+    </li>)}</ul> : <ul>{comparisons.map(([,key,label]) => <li key={key}>
+      {label} · {selection[key]} {flags && <strong>{flags[key] === true ? 'Matches' :
+        flags[key] === false ? 'Differs' : 'Unknown'}</strong>}
+    </li>)}</ul>}
+    {preflight && flags && <section>
+      <h4>Next step</h4>
+      <p>{companyNextStep(flags,!!view.history[0]?.draft.core?.profile)}</p>
+      <details>
+        <summary>How company setup proceeds</summary>
+        <ol>
+          <li>Verify the legal entity code, name and address. After authorized creation, read the entity back and check whether it already has a ledger.</li>
+          <li>Confirm the chart, fiscal calendar and accounting currency before any transactions. Verify the ledger and generated periods.</li>
+          <li>Check accounts, dimensions and active account structures before journals and posting rules.</li>
+          <li>Confirm sites and warehouses, then validate purchasing and payables controls before enabling invoice workflows.</li>
+        </ol>
+        <p>After an interruption, check the last saved record in Finance before repeating a step.</p>
+      </details>
+    </section>}
     {review && <p>{review.name}</p>}
     {draft && <a target="_blank" rel="noreferrer" href={draft.url}>Open workflow in Studio</a>}
     <p role="status">{message}</p>
     {!stopped && !result && <button type="button" onClick={act}>
-      {!target ? 'Review ledger target' : !review ? 'Validate comparison' : !draft ? 'Create comparison draft' : 'Activate, check once and disable'}
+      {!target ? 'Review ledger target' : !review ? (preflight ? 'Validate preflight' : 'Validate comparison') :
+        !draft ? (preflight ? 'Create preflight draft' : 'Create comparison draft') : 'Activate, check once and disable'}
     </button>}
     {result?.comparison && <button type="button" onClick={()=>downloadText('private-ledger-check.json',JSON.stringify({
       schema:'composer.ledger.check.v1',selection,host:target?.host,workflow:draft?.url,result,

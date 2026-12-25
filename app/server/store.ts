@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
+import { financeReceipt, ledgerSelection, type LedgerScope } from '../src/domain/ledger-check.js'
 import {definitions, financeValues} from '../src/domain/finance-template.js'
 import {packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
@@ -196,6 +197,8 @@ export class BlueprintStore {
           id TEXT PRIMARY KEY,
           model TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
+        CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
         CREATE TABLE IF NOT EXISTS company_designs(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS execution_choices(process TEXT NOT NULL, blueprint TEXT NOT NULL, cadence TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(process,blueprint,cadence));
         CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
@@ -1848,6 +1851,25 @@ export class BlueprintStore {
     const current=assess(id,{pack:'Acquisition',environment:'Independent'},d,this.listProcesses(),this.listBlueprints(),this.blueprintOrigins())
     return {current,duplicate:match>1,peers,sharedFinance,history,observations,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
+  recordFinanceCheck(value:unknown) {
+    const receipt = financeReceipt.parse(value)
+    const scope = receipt.selection
+    this.transaction(()=>{
+      if (!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id)))) throw new ApiError('VERSION_CONFLICT')
+      this.database.prepare('INSERT INTO finance_checks VALUES (?,?,?,?,?)').run(
+        scope.id,scope.version,receipt.workflow,receipt.runId,JSON.stringify(receipt))
+    })
+  }
+
+  latestFinanceCheck(scope:LedgerScope) {
+    if (!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id)))) return
+    const row = this.database.prepare('SELECT data FROM finance_checks WHERE company=? AND revision=? ORDER BY rowid DESC LIMIT 1')
+      .get(scope.id,scope.version)
+    if (!row) return
+    const receipt = financeReceipt.parse(JSON.parse(String(row.data)))
+    return isDeepStrictEqual(scope,receipt.selection) ? receipt : undefined
+  }
+
   saveCompanyDesign(value:unknown){
     const input=proposal.parse(value)
     return this.transaction(()=>{

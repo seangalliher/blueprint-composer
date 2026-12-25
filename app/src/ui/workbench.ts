@@ -68,8 +68,8 @@ export class ApiResponseError extends Error {
   }
 }
 
-export async function requestJson<Result>(path: string, init: RequestInit = {}): Promise<Result> {
-  const timeout = AbortSignal.timeout(20_000)
+export async function requestJson<Result>(path: string, init: RequestInit = {}, timeoutMs = 20_000): Promise<Result> {
+  const timeout = AbortSignal.timeout(timeoutMs)
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
   const response = await fetch(path, {
     ...init,
