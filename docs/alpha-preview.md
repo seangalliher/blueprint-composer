@@ -278,6 +278,19 @@ another draft. Changing the environment clears the comparison.
    the environment before retrying. Do not assume an empty list rules out
    an interrupted write.
 
+With two or more processes selected, choose **Check saved attempts** before
+starting an individual review. It reads local history only. Follow the history
+links to investigate running or uncertain attempts across environments.
+A missing draft link is checked against the selected destination when it is
+ready, or all destinations while planning offline. Incomplete history and
+changed designs need review too. Stop the check to discard partial results.
+
+A successful local creation record with no matching link blocks another
+draft through this selection in the same environment. Check the recorded
+workflow ID in Studio and restore the link to the original process if appropriate.
+A local check cannot detect a workflow created outside Composer or certify that
+a previous draft was deleted. Always check Studio before trying again.
+
 With multiple processes selected in a sandbox, **Check linked workflows**
 compares the selected processes’ saved links with Studio one at a time.
 The button counts eligible service-verified links. The first result counts

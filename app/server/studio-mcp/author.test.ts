@@ -633,6 +633,30 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     } finally { reopened.close() }
   })
 
+  it('refuses a selection with a retained success but no matching workflow link',async()=>{
+    const dir=makeTempDir()
+    const {blueprint,process,plan}=samplePlan()
+    const db=new BlueprintStore(dir,[blueprint])
+    const job=db.createStudioDraft(plan)
+    db.updateStudioDraft(job.id,{status:'succeeded',workflowUrl:'https://copilotstudio.microsoft.com/environments/'+SANDBOX_ENV_ID+'/flows/'+CREATED_FLOW_ID})
+    db.close()
+    const h=makeMcpHarness({grouping:true,publishing:{grants:approvedPublishGrants,tool:publishableManageWorkflowsTool}})
+    await h.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const api=await startPublishRoutes(h,dir)
+    try {
+      const deployment={company:null,environmentId:SANDBOX_ENV_ID,
+        signInKey:(await h.connection.status()).signInKey,blueprintId:blueprint.id}
+      const data={processId:process.id,processVersion:process.version,blueprintVersion:blueprint.version}
+      const blocked=await api.postJson('/api/studio/mcp/validate',{...data,deployment})
+      expect(blocked.status).toBe(409)
+      expect(JSON.stringify(blocked.json)).toContain('retained draft history')
+      const create=await api.postJson('/api/studio/mcp/create',{...data,confirmEnvironmentId:SANDBOX_ENV_ID,
+        confirmDisplayName:'Duplicate',deployment:{...deployment,ownedFieldsHash:'0'.repeat(64)}})
+      expect(create.status).toBe(409)
+      expect(h.calls.filter(c=>c.action==='create')).toHaveLength(0)
+    } finally {await api.close()}
+  })
+
   it('blocks stale company reviews and duplicate deployment links before Studio creation', async () => {
     const dir = makeTempDir()
     const { blueprint, process } = samplePlan()

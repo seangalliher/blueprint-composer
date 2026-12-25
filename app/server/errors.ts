@@ -1,6 +1,7 @@
 const errors = {
   INVALID_REQUEST: [400, 'Invalid request. Supply a name, domain, and one to five uniquely identified documents totaling at most 50000 text characters.'],
   INVALID_BLUEPRINT: [422, 'The blueprint is invalid. Check its structure, graph, and source evidence references.'],
+  STUDIO_DEPLOYMENT_HISTORY: [409, 'Check retained draft history and restore any missing workflow links before deploying this selection.'],
   VERSION_CONFLICT: [409, 'The blueprint has changed. Reload it before saving your edits.'],
   IMMUTABLE_BLUEPRINT: [422, 'Original sources and blueprint identity, creation date, and generator cannot be changed.'],
   NOT_FOUND: [404, 'The requested resource was not found.'],

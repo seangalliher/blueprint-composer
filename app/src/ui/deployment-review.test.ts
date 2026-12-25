@@ -1,7 +1,8 @@
 import { readSelection, saveSelection } from './deployment-selection'
 import { expect, it } from 'vitest'
 import { sampleOrganization } from './portfolio'
-import { deploymentScope, inspectDesign, revisionKey, type Design } from './deployment-review'
+import type { StudioDraftJob } from '../domain/studio-draft'
+import { attemptReview, deploymentScope, inspectDesign, revisionKey, type Design } from './deployment-review'
 import type { StudioConnectionStatus } from './studio-mcp-client'
 
 const sample = sampleOrganization()
@@ -10,6 +11,29 @@ const blueprint = sample.blueprints.find(b=>b.id===invoice.blueprintId)!
 const design:Design = {process:invoice, blueprint, companyId:'west',companyVersion:1, company:'West'}
 const pin = revisionKey(design)
 const env = {id:'00000000-0000-4000-8000-000000000000',name:'West',type:'Sandbox'}
+it('distinguishes process-wide interruptions from a missing link in one destination',()=>{
+  const workflowUrl='https://copilotstudio.microsoft.com/environments/'+env.id+'/flows/11111111-1111-4111-8111-111111111111'
+  const now='2026-01-01T00:00:00Z'
+  const job:StudioDraftJob={id:'example',processId:invoice.id,processVersion:1,blueprintId:blueprint.id,blueprintVersion:1,
+    createdAt:now,updatedAt:now,status:'succeeded',stage:'Done',sourceNodeIds:[],unconfiguredNodeIds:[],workflowUrl}
+  const empty={...invoice,workflows:[]}
+  const other='22222222-2222-4222-8222-222222222222'
+  expect(attemptReview(empty,{jobs:[job]},env.id)).toBe('detached')
+  expect(attemptReview(empty,{jobs:[job]},other)).toBe('clear')
+  expect(attemptReview(empty,{jobs:[job]})).toBe('detached')
+  expect(attemptReview(empty,{jobs:[{...job,workflowUrl:undefined}]},other)).toBe('detached')
+  const link={url:workflowUrl,verification:'service-verified' as const,lifecycle:'draft' as const,
+    name:'Recorded draft',blueprintVersion:1,linkedAt:now}
+  expect(attemptReview({...empty,workflows:[link]},{jobs:[job]},env.id)).toBe('clear')
+  expect(attemptReview({...empty,workflows:[{...link,url:workflowUrl.replace(env.id,other)}]},{jobs:[job]},env.id)).toBe('detached')
+  expect(attemptReview(empty,{jobs:[{...job,status:'running'}]},other)).toBe('active')
+  expect(attemptReview(empty,{jobs:[{...job,status:'failed'}]},other)).toBe('uncertain')
+  expect(attemptReview(empty,{jobs:[{...job,status:'failed',workflowUrl:undefined,
+    reconciliation:{outcome:'no-draft-found',note:'Checked',reconciledAt:now}}]},other)).toBe('clear')
+  expect(attemptReview(empty,{jobs:[],page:{hasMore:true}},other)).toBe('incomplete')
+  expect(attemptReview(empty,{jobs:Array(1001).fill(job)},other)).toBe('incomplete')
+})
+
 const status:StudioConnectionStatus = {
   transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,ready:true,
   account:'owner@example.org',signInKey:'key',onlineToolCount:10,environmentAllowed:true,

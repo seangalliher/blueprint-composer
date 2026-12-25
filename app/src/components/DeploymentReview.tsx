@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { companyDraftReference, reviewDraftName } from '../domain/studio-draft'
 import type { Blueprint } from '../domain/contracts'
-import { deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/deployment-review'
+import { attemptReview, historyPath, deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/deployment-review'
 import type { StudioConnectionStatus } from '../ui/studio-mcp-client'
 import { loadProcessHistory } from '../ui/process-catalog-helpers'
-import { navigationSearch } from '../ui/navigation'
+import { AttemptReview } from './AttemptReview'
 import { LinkedChecks } from './LinkedChecks'
 import { linkCheck } from '../ui/linked-checks'
 import { WorkflowReadback } from './WorkflowReadback'
@@ -95,6 +95,9 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
       ? 'The selection has changed. Choose Use environment above to switch. Links still refer to '+env.name+'.'
       : 'Review locally. To continue in Studio, choose a non-default sandbox or developer environment above and check readiness and maker access.'}</p>}
     {enabled && <p>Reviewing as {status?.account}. Check Studio history before retrying an interrupted operation.</p>}
+    {items.length>1 && !items.some(item=>item.c.id===active && enabled && !item.review?.blocked) && <AttemptReview
+      key={JSON.stringify([selected,status?.signInKey,env?.id,items.map(({d})=>d && revisionKey(d))])}
+      items={items} disabled={disabled} environment={scope ? env?.id : undefined}/>}
     {scope && links.length > 0 && <LinkedChecks
       key={JSON.stringify([items.map(({d}) => d && revisionKey(d)), links.map(({link}) => link)])}
       selected={items.map(({c,d}) => ({
@@ -169,7 +172,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
 }
 
 function CheckHistory({design, author, environment, savedLink}: {environment:string; savedLink: Props['savedLink']; design: Design & {blueprint: Blueprint}; author: Props['author']}) {
-  const [state, setState] = useState<'checking'|'clear'|'failed'|'inspect'>('checking')
+  const [state, setState] = useState<'checking'|'clear'|'failed'|'inspect'|'detached'>('checking')
   const [receipt, lookup] = useState<'idle'|'loading'|'missing'|'error'>('idle')
   const {process:p,blueprint:b} = design
   useEffect(() => {
@@ -193,19 +196,18 @@ function CheckHistory({design, author, environment, savedLink}: {environment:str
     const controller = new AbortController()
     void loadProcessHistory(p.id,11,controller.signal).then(history => {
       if (controller.signal.aborted) return
-      const unresolved = history.jobs.some(job => job.status==='queued' || job.status==='running' ||
-        (job.status==='failed' && (!job.reconciliation || !!job.workflowUrl)))
-      setState(history.page?.hasMore || history.jobs.length>1000 ? 'failed' : unresolved ? 'inspect' : 'clear')
+      const review=attemptReview(p,history,environment)
+      setState(review==='incomplete'?'failed':review==='active' || review==='uncertain'?'inspect':review)
     }).catch(() => { if (!controller.signal.aborted) setState('failed') })
     return () => controller.abort()
-  }, [p.id,state])
+  }, [p,state,environment])
   if (state==='clear') return author(design,()=>setState('inspect'))
   if (state==='checking') return <p role="status">Checking saved attempts…</p>
-  const history = navigationSearch({view:'workflows',process:{id:p.id,version:p.version},blueprint:{id:b.id,version:b.version}},location.search+'&from=portfolio')
   return <div>
     <p role="alert">{state==='failed' ? 'Could not verify the complete draft history.' :
+      state==='detached' ? 'A saved draft has no matching link. Inspect the existing workflow in Studio before creating another.' :
       'Draft creation is unconfirmed. Check the process and Studio before attempting another draft.'}</p>
-    {state==='inspect' && <>
+    {(state==='inspect' || state==='detached') && <>
       <button type="button" className="button button-secondary" disabled={receipt==='loading'}
         onClick={()=>lookup('loading')}>Refresh saved link</button>
       <p role="status">{receipt==='loading' ? 'Checking local records…'
@@ -213,7 +215,7 @@ function CheckHistory({design, author, environment, savedLink}: {environment:str
         : receipt==='error' ? 'Could not confirm this process revision. Reload the portfolio and check history.'
         : 'Look for a verified link saved locally for this blueprint and environment. This sends no Studio request.'}</p>
     </>}
-    <a href={history+'#generation-history'}>Open process history</a>
+    <a href={historyPath(design)}>Open process history</a>
     {state==='failed' && <button className="button button-secondary" onClick={()=>setState('checking')}>Check history again</button>}
   </div>
 }

@@ -14,7 +14,7 @@ import { rehearsalGate } from '../src/domain/procedure-approvals.js'
 import { previewRequest, type ApprovalDrafts } from './studio-mcp/approval-drafts.js'
 import { checkApprovalPreview } from './studio-mcp/approval-preview.js'
 import { studioCoverage } from '../src/domain/studio-coverage.js'
-import { studioDraftRequestSchema } from '../src/domain/studio-draft.js'
+import { missingDraftLink, studioDraftRequestSchema } from '../src/domain/studio-draft.js'
 import { createExactScopeApproval, generateEvaluationCasesFromBlueprint } from '../src/domain/service-evaluation.js'
 import { ApiError, DetailedApiError, safeError } from './errors.js'
 import { whileConnected } from './request-signal.js'
@@ -63,6 +63,10 @@ function checkDeploymentSelection(store: BlueprintStore, process: ManagedProcess
   if (!target) return
   const linked = process.workflows.some(w =>
     studioWorkflowIdentity(w.url)?.environmentId === target.environmentId.toLowerCase())
+  const attempts=store.listStudioDraftJobs(process.id,1000)
+  if (!attempts.complete || missingDraftLink(process,attempts.jobs,target.environmentId)) {
+    throw new ApiError('STUDIO_DEPLOYMENT_HISTORY')
+  }
   if (!matchesAssignment(store, process, target) || linked) {
     throw new DetailedApiError('VERSION_CONFLICT', 'Refresh the portfolio and review the company, blueprint and existing workflow links before continuing.')
   }

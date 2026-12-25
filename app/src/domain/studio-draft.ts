@@ -85,6 +85,21 @@ export const studioDraftJobSchema = studioDraftRequestSchema.extend({
 
 export type StudioDraftJob = z.infer<typeof studioDraftJobSchema>
 
+// A successful create is evidence of a previous draft even if a link was
+// subsequently removed. A matching name alone is never an identity.
+export function missingDraftLink(process:ManagedProcess,jobs:StudioDraftJob[],environment?:string) {
+  return jobs.some(job=>{
+    if (job.status!=='succeeded' || job.processId!==process.id) return false
+    const identity=job.workflowUrl && studioWorkflowIdentity(job.workflowUrl)
+    if (!identity) return true
+    if (environment && identity.environmentId!==environment.toLowerCase()) return false
+    return !process.workflows.some(link=>{
+      const saved=studioWorkflowIdentity(link.url)
+      return saved?.environmentId===identity.environmentId && saved.workflowId===identity.workflowId
+    })
+  })
+}
+
 function pinnedModel(
   blueprint: Blueprint,
   node: Blueprint['nodes'][number],
