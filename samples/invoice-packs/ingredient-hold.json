@@ -1,0 +1,185 @@
+{
+  "format": "composer-invoice-examples/1",
+  "author": "Blueprint Composer contributors",
+  "license": "Apache-2.0",
+  "config": {
+    "industry": "Process manufacturing",
+    "specialty": "Food and beverage",
+    "region": "UK",
+    "scale": "Small",
+    "seed": 4102
+  },
+  "currency": "GBP",
+  "vendor": {
+    "id": "DEMO-V-4102",
+    "name": "Example Supply 4102"
+  },
+  "rows": [
+    {
+      "order": {
+        "id": "DEMO-PO-4102-1",
+        "vendor": "DEMO-V-4102",
+        "item": "Flour sacks",
+        "date": "2026-04-01",
+        "quantity": 10,
+        "unitMinor": 9337,
+        "totalMinor": 93370
+      },
+      "receipt": {
+        "id": "DEMO-GR-4102-1",
+        "order": "DEMO-PO-4102-1",
+        "date": "2026-04-03",
+        "quantity": 10
+      },
+      "invoice": {
+        "id": "DEMO-INV-4102-1",
+        "vendor": "DEMO-V-4102",
+        "order": "DEMO-PO-4102-1",
+        "date": "2026-04-04",
+        "quantity": 10,
+        "totalMinor": 93370
+      },
+      "existingNote": null,
+      "review": null,
+      "expected": "Prepare a draft after review"
+    },
+    {
+      "order": {
+        "id": "DEMO-PO-4102-2",
+        "vendor": "DEMO-V-4102",
+        "item": "Flour sacks",
+        "date": "2026-04-02",
+        "quantity": 10,
+        "unitMinor": 9337,
+        "totalMinor": 93370
+      },
+      "receipt": {
+        "id": "DEMO-GR-4102-2",
+        "order": "DEMO-PO-4102-2",
+        "date": "2026-04-04",
+        "quantity": 8
+      },
+      "invoice": {
+        "id": "DEMO-INV-4102-2",
+        "vendor": "DEMO-V-4102",
+        "order": "DEMO-PO-4102-2",
+        "date": "2026-04-05",
+        "quantity": 10,
+        "totalMinor": 93370
+      },
+      "existingNote": null,
+      "review": null,
+      "expected": "Hold for Receiving"
+    },
+    {
+      "order": {
+        "id": "DEMO-PO-4102-3",
+        "vendor": "DEMO-V-4102",
+        "item": "Flour sacks",
+        "date": "2026-04-03",
+        "quantity": 10,
+        "unitMinor": 9337,
+        "totalMinor": 93370
+      },
+      "receipt": null,
+      "invoice": {
+        "id": "DEMO-INV-4102-3",
+        "vendor": "DEMO-V-4102",
+        "order": "DEMO-PO-4102-3",
+        "date": "2026-04-06",
+        "quantity": 10,
+        "totalMinor": 93370
+      },
+      "existingNote": null,
+      "review": null,
+      "expected": "Obtain the missing receipt"
+    },
+    {
+      "order": {
+        "id": "DEMO-PO-4102-4",
+        "vendor": "DEMO-V-4102",
+        "item": "Flour sacks",
+        "date": "2026-04-04",
+        "quantity": 10,
+        "unitMinor": 9337,
+        "totalMinor": 93370
+      },
+      "receipt": {
+        "id": "DEMO-GR-4102-4",
+        "order": "DEMO-PO-4102-4",
+        "date": "2026-04-06",
+        "quantity": 10
+      },
+      "invoice": {
+        "id": "DEMO-INV-4102-4",
+        "vendor": "DEMO-V-4102",
+        "order": "DEMO-PO-4102-4",
+        "date": "2026-04-07",
+        "quantity": 10,
+        "totalMinor": 93370
+      },
+      "existingNote": {
+        "invoice": "DEMO-INV-4102-4",
+        "id": "DEMO-NOTE-4102-4"
+      },
+      "review": null,
+      "expected": "Stop before a second note"
+    },
+    {
+      "order": {
+        "id": "DEMO-PO-4102-5",
+        "vendor": "DEMO-V-4102",
+        "item": "Flour sacks",
+        "date": "2026-04-05",
+        "quantity": 10,
+        "unitMinor": 9337,
+        "totalMinor": 93370
+      },
+      "receipt": {
+        "id": "DEMO-GR-4102-5",
+        "order": "DEMO-PO-4102-5",
+        "date": "2026-04-07",
+        "quantity": 10
+      },
+      "invoice": {
+        "id": "DEMO-INV-4102-5",
+        "vendor": "DEMO-V-4102",
+        "order": "DEMO-PO-4102-5",
+        "date": "2026-04-08",
+        "quantity": 10,
+        "totalMinor": 93370
+      },
+      "existingNote": null,
+      "review": "Rejected",
+      "expected": "Keep the original record"
+    },
+    {
+      "order": {
+        "id": "DEMO-PO-4102-6",
+        "vendor": "DEMO-V-4102",
+        "item": "Flour sacks",
+        "date": "2026-04-06",
+        "quantity": 10,
+        "unitMinor": 9337,
+        "totalMinor": 93370
+      },
+      "receipt": {
+        "id": "DEMO-GR-4102-6",
+        "order": "DEMO-PO-4102-6",
+        "date": "2026-04-08",
+        "quantity": 10
+      },
+      "invoice": {
+        "id": "DEMO-INV-4102-6",
+        "vendor": "DEMO-V-4102",
+        "order": "DEMO-PO-4102-6",
+        "date": "2026-04-09",
+        "quantity": 10,
+        "totalMinor": 93370
+      },
+      "existingNote": null,
+      "review": "Timed out",
+      "expected": "Escalate without a note"
+    }
+  ]
+}

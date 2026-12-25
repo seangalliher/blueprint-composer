@@ -162,6 +162,18 @@ try {
   expect(()=>execFileSync(process.execPath,args,{stdio:'pipe'})).toThrow()
   await button('Restore example').click()
   await expect(examples).toContainText('USD 50.00')
+  for(const [file,item,exercise] of [
+    ['assembly-reservation','Circuit boards','Do we have enough for assembly?'],
+    ['ingredient-hold','Flour sacks','Can the batch start?'],
+    ['warehouse-shortage','Bearing cases','Can we fill the customer order?'],
+  ]) {
+    const name=file+'.json'
+    const buffer=readFileSync(new URL('../../samples/invoice-packs/'+name,import.meta.url))
+    await examples.getByLabel('Open sample pack').setInputFiles({name,mimeType:'application/json',buffer})
+    await expect(examples.locator('summary').first()).toContainText(item)
+    await caseChoice.selectOption(file==='warehouse-shortage'?'Short receipt':'Matched')
+    await expect(examples.getByText(exercise)).toBeVisible()
+  }
   await examples.getByLabel('Open sample pack').setInputFiles(fromSkill)
   await expect(examples).toContainText('GBP 527.40')
   await examples.getByLabel('Open sample pack').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{}')})

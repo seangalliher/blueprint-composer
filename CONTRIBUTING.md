@@ -52,6 +52,12 @@ on your machine. Architecture decisions live in the
 [decision register](docs/architecture/decisions/README.md); propose a new or
 changed decision there before implementing a cross-cutting change.
 
+## Contribute a synthetic invoice pack
+
+Use the [sample pack guide](samples/invoice-packs/README.md) to generate
+a reproducible case, record what a reviewer should see and run the same
+validation as CI. Changes to the generator require a separate code review.
+
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) in the form
