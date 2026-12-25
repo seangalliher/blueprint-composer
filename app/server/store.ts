@@ -8,6 +8,7 @@ import {definitions, financeValues} from '../src/domain/finance-template.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
+import { checkApprovals, type ImpactReport } from '../src/domain/approval-regression.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
 import {skillImpact} from '../src/domain/skill-impact.js'
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
@@ -1803,6 +1804,34 @@ export class BlueprintStore {
         JSON.stringify({...input,recorded:new Date().toISOString()}))
       return this.stepMap(id,input.from,input.to)
     })
+  }
+
+  checkAdopters(source:string): ImpactReport {
+    const {companies,adoptions} = this.directory()
+    const selected = adoptions.filter(a=>a.sourceId===source)
+    if (!selected.length) throw new ProcessCatalogError('conflict')
+    const p = this.getProcess(source)
+    const shared = p && this.getBlueprint(p.blueprintId)
+    const strict = invoicePolicy(source)
+    const rows = selected.map(a=>{
+      const company = companies.find(c=>c.id===a.companyId)
+      const process = this.getProcess(a.processId)
+      const adopted = this.getBlueprintRevision(a.baseId,a.baseVersion)?.snapshot
+      const current = this.getBlueprint(a.blueprintId)
+      const local = current && this.getBlueprintRevision(current.id,current.version)?.snapshot
+      const review:string[] = []
+      if (!shared || p?.version!==a.sourceVersion || shared.id!==a.baseId || shared.version!==a.baseVersion)
+        review.push('Shared source changed or unavailable. Checks use the adopted revision.')
+      if (!a.reviewer.trim() || a.reviewer.trim().toLowerCase()===process?.ownerRole.trim().toLowerCase())
+        review.push('Confirm an independent reviewer.')
+      const checks = company && process?.blueprintId===a.blueprintId && adopted && local
+        ? checkApprovals(adopted, local) : undefined
+      return {company:a.companyId, label:company ? companyLabel(company) : 'Unknown company',
+        process:a.processId, adopted:a.baseVersion, local:local?.version, checks, review}
+    })
+    return {source,name:p?.name ?? 'Unavailable source',latest:shared?.version,
+      percent:strict===undefined ? undefined : strict ? 1 : 2,
+      excluded:companies.filter(c=>!selected.some(a=>a.companyId===c.id)).length,rows}
   }
 
   groupCoverage(date: string) {

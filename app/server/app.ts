@@ -550,6 +550,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.json(store.stepMap(req.params.id,query.data.from,query.data.to))
   })
   app.post('/api/step-maps/:id',(req,res)=>res.json(store.saveStepMap(req.params.id,req.body)))
+  app.get('/api/adoption-checks', (req,res) => {
+    const source = z.string().min(1).max(160).safeParse(req.query.source)
+    if (!source.success) return res.status(400).json({message:'Choose a shared process.'})
+    res.set('Cache-Control','no-store').json(store.checkAdopters(source.data))
+  })
   app.get('/api/group-coverage', (req,res) => {
     const date = z.iso.date().safeParse(req.query.date)
     if (!date.success) return res.status(400).json({ message:'Choose a valid operating date.' })

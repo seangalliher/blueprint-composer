@@ -1,3 +1,4 @@
+import { AdoptionChecks } from './AdoptionChecks'
 import { useEffect, useState } from 'react'
 import { ChartNoAxesColumn } from 'lucide-react'
 import {
@@ -212,6 +213,7 @@ function Filters({
           ))}
         </select>
       </label>
+      {source && names.has(source) && <AdoptionChecks key={JSON.stringify([source,data.date])} source={source} go={go}/>}
       <details open={cap || component ? true : undefined}>
         <summary>Filter by capability or component</summary>
         <label>

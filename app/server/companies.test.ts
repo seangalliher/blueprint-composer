@@ -89,6 +89,13 @@ it('adopts required and optional references atomically across independent compan
     expect(db.directory().adoptions).toEqual([])
     const [a,b] = db.applyCompanyTemplate(input)
     const [c] = db.applyCompanyTemplate({ ...input, companyId: second.id, selected: [selected[0]] })
+    const impact = db.checkAdopters(selected[0])
+    expect(impact).toMatchObject({percent:2,excluded:1})
+    expect(impact.rows.map(r=>r.process).sort()).toEqual([a.id,c.id].sort())
+    for(const row of impact.rows) {
+      expect(row.checks?.length).toBeGreaterThan(0)
+      expect(row.checks?.every(check=>!check.issues.length && !check.review.length)).toBe(true)
+    }
     expect(new Set([a,b,c].map(p => p.blueprintId)).size).toBe(3)
     expect([a,b,c].every(p => !p.workflows.length)).toBe(true)
     expect(db.studioPlan(b, db.getBlueprint(b.blueprintId)!, { includeDecisions:true }).decisions?.[0].rule).toBe('invoice-line-strict-v1')
@@ -102,6 +109,8 @@ it('adopts required and optional references atomically across independent compan
     db.saveEditedBlueprint(db.getBlueprint(items[1].blueprintId)!)
     expect(() => db.applyCompanyTemplate({ ...input, companyId:third.id })).toThrow()
     expect(db.listProcesses()).toEqual(before)
+    expect(db.checkAdopters(selected[1])).toMatchObject({percent:1,rows:[{process:b.id,review:[expect.stringContaining('Shared source changed')]}]})
+    expect(db.checkAdopters(selected[0]).rows.every(row=>!row.review.length)).toBe(true)
     expect(db.directory().adoptions).toHaveLength(3)
   } finally {
     db.close()

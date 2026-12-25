@@ -427,6 +427,16 @@ company. Select a shared process or narrow the view by capability or component.
 These filters follow current design links. A manual process report cannot
 establish whether an individual app or agent ran.
 
+Select one **Shared process** and expand **Check approvals across companies**.
+Choose **Check all adopters** to compare every local copy with the shared revision
+it originally adopted, even outside the current organization filters. Expand a
+company to inspect missing approvals, paths around a decision and changed roles.
+The check follows step IDs and every possible route, including retry loops.
+A changed ID needs manual review. Conditions, real access, external dependencies
+and runtime behavior are outside this check. Rerun after edits. For the supported
+invoice price rules, inspect the synthetic 1% versus 2% cases separately from
+the company's actual settings.
+
 In **Compare**, expand **Rollout by company**. It lists every matching variant
 before the phase filter. Check for teams still on an earlier revision, reports
 on more than one revision and companies with no reports. A single team's
