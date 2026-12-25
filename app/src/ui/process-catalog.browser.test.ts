@@ -1810,7 +1810,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('records that no draft was fo
       const body = route.request().postDataJSON()
       expect(body).toEqual({ jobId: failed.id, workflowId: 'first-match', environmentId: envId, signInKey: 'initial' })
       return route.fulfill({ json: {
-        ...body, workflowId: changed ? 'stale' : body.workflowId,
+        ...body, ticket: 'one-use', workflowId: changed ? 'stale' : body.workflowId,
         status: 'aligned', lifecycle: 'draft', checkedAt: new Date().toISOString(),
       } })
     })
@@ -1819,7 +1819,27 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('records that no draft was fo
     await dialog.getByRole('checkbox').check()
     await compare.click()
     await uiExpect(dialog).toContainText('The definition matches')
+    await uiExpect(dialog.getByRole('checkbox')).toHaveCount(0)
+    const restore = dialog.getByRole('button', { name: 'Verify and restore link' })
+    const confirmId = dialog.getByLabel('Workflow ID or URL from Studio')
+    await uiExpect(restore).toBeDisabled()
+    await confirmId.fill('wrong-id')
+    await uiExpect(restore).toBeDisabled()
+    await uiExpect(dialog).toContainText('Check the workflow ID')
+    await confirmId.fill('first-match')
+    await uiExpect(restore).toBeEnabled()
+    let restores = 0
+    await page.route('**/api/studio/mcp/restore-link', route => {
+      restores++
+      expect(route.request().postDataJSON()).toEqual({ jobId: failed.id, environmentId: envId,
+        workflowId: 'first-match', confirmedWorkflowId: 'first-match', ticket: 'one-use', signInKey: 'initial' })
+      return route.fulfill({ status: 409, json: { error: 'Revision changed' } })
+    })
+    await restore.click()
+    await uiExpect(dialog).toContainText('Could not confirm the restored link')
+    await uiExpect(restore).toHaveCount(0)
     await uiExpect(dialog.getByRole('checkbox')).not.toBeChecked()
+    expect(restores).toBe(1)
     changed = true
     await compare.click()
     await uiExpect(dialog).toContainText('Could not verify this candidate')

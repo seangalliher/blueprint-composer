@@ -935,7 +935,16 @@ export function ProcessCatalogView({ blueprints, creationBlueprints = blueprints
         changeDraft(addProcessWorkflow(workflowTarget, input))
         setWorkflowTargetId(null)
       }} />}
-      {reconcileTarget && <ReconcileCreationDialog key={reconcileTarget.job.id} target={reconcileTarget} onClose={() => setReconcileTarget(null)} onReconciled={() => {
+      {reconcileTarget && <ReconcileCreationDialog key={reconcileTarget.job.id} target={reconcileTarget}
+        onRestore={!dirty && savedSelection && savedSelection.id === reconcileTarget.job.processId &&
+          savedSelection.version === reconcileTarget.job.processVersion && !processHistorical && !blueprintHistorical &&
+          blueprint?.id === reconcileTarget.job.blueprintId && blueprint.version === reconcileTarget.job.blueprintVersion
+          ? updated => {
+            setReconcileTarget(null)
+            setMcpUpdatedProcess({ updated, base: savedSelection, source: blueprint })
+            setNotice('Draft link restored locally. Studio was unchanged.')
+          } : undefined}
+        onClose={() => setReconcileTarget(null)} onReconciled={() => {
         setReconcileTarget(null)
         setNotice('Recorded that no draft was found for that attempt. Creating another draft now needs a fresh preflight and your confirmation.')
         setHistoryRefresh(current => current + 1)

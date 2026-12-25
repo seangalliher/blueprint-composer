@@ -70,3 +70,18 @@ clear a write latch or retry. Require independent manual reconciliation.
 
 Exercise a simulated lost response after persistence, missing and changed identities,
 model or definition differences, a stale session, and a concurrent resolution.
+
+## Restore a local link after an explicit identity check
+
+Keep comparison advisory. A separate, owner-initiated action can restore a missing
+local link after the owner verifies the workflow ID in Studio. Require a recent
+single-use comparison tied to the job, selected sandbox, sign-in, workflow and
+service revision. Read the connection binding and definition again and recheck
+the identity, lifecycle and exact revision against the original plan. Refuse changed
+processes or blueprints, already-linked workflows and resolved attempts.
+
+Atomically retain the URL, append the local process revision and record how the
+failed job was recovered, including its prior stage and error. Only release a
+matching uncertain-write marker for that exact job. No creation, activation,
+publishing or execution occurs. On ambiguity, refresh the saved history before
+any further action.

@@ -321,11 +321,15 @@ export function registerStudioConnectionRoutes(
     ))
   })
 
+  const candidateScope = z.strictObject({
+    jobId: z.string().min(1).max(160), workflowId: z.guid(), environmentId: z.guid(),
+    signInKey: z.string().regex(/^[a-f0-9]{32}$/),
+  })
+  const previews = new Map<string, {
+    ticket: string; expires: number; workflowId: string; environmentId: string; signInKey: string; revision: string
+  }>()
   app.post('/api/studio/mcp/compare-candidate', async (request, response) => {
-    const parsed = z.strictObject({
-      jobId: z.string().min(1).max(160), workflowId: z.guid(), environmentId: z.guid(),
-      signInKey: z.string().regex(/^[a-f0-9]{32}$/),
-    }).safeParse(request.body)
+    const parsed = candidateScope.safeParse(request.body)
     if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
     const { jobId, workflowId, environmentId, signInKey } = parsed.data
     const { plan, binding, target } = store.interruptedCreation(jobId)
@@ -340,10 +344,58 @@ export function registerStudioConnectionRoutes(
         fresh: true, requireIdentity: true, reviewAccount: signInKey, modelSeriesMap, signal,
       }))
     store.interruptedCreation(jobId)
+    previews.delete(jobId)
+    let ticket
+    if (report.status === 'aligned' && report.lifecycle === 'draft' && report.revision &&
+        report.revision.length <= 160 && report.revision.trim() === report.revision) {
+      ticket = randomUUID()
+      if (previews.size >= 32) previews.delete(previews.keys().next().value!)
+      previews.set(jobId, { ticket, expires: Date.now() + 300_000, workflowId, environmentId,
+        signInKey, revision: report.revision })
+    }
     response.json({
-      jobId, workflowId, environmentId, status: report.status,
+      jobId, workflowId, environmentId, status: report.status, ticket,
       lifecycle: report.lifecycle ?? 'unknown', checkedAt: report.checkedAt,
     })
+  })
+
+  app.post('/api/studio/mcp/restore-link', async (request, response) => {
+    const parsed = candidateScope.extend({ ticket: z.uuid(), confirmedWorkflowId: z.guid() }).safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const { jobId, workflowId, environmentId, signInKey, ticket, confirmedWorkflowId } = parsed.data
+    const preview = previews.get(jobId)
+    if (createInFlight || !preview || preview.ticket !== ticket || preview.expires <= Date.now() ||
+        preview.environmentId !== environmentId || preview.workflowId !== workflowId ||
+        preview.signInKey !== signInKey || confirmedWorkflowId.toLowerCase() !== workflowId.toLowerCase())
+      throw new ApiError('VERSION_CONFLICT')
+    previews.delete(jobId)
+    const { plan, binding, target } = store.interruptedCreation(jobId)
+    if (target.environmentId?.toLowerCase() !== environmentId.toLowerCase()) throw new ApiError('VERSION_CONFLICT')
+    const { modelSeriesMap, ...connectionBinding } = binding
+    request.socket.setTimeout(225_000)
+    response.set('Cache-Control', 'no-store')
+    createInFlight = true
+    try {
+      const completed = await withDisconnectSignal(response, async signal => {
+        const options = { expectedEnvironmentId: environmentId.toLowerCase(), modelSeriesMap, signal }
+        const read = await author.readBackAndVerify(plan, workflowId.toLowerCase(), {
+          ...options, recoverySession: signInKey, connectionBinding,
+        })
+        if (!read.verification.matches || read.revision !== preview.revision) throw new ApiError('VERSION_CONFLICT')
+        const report = await observer.checkWorkflowDrift(workflowId.toLowerCase(), plan, connectionBinding, {
+          ...options, candidateName: plan.name, fresh: true, requireIdentity: true, reviewAccount: signInKey,
+        })
+        if (signal.aborted || report.status !== 'aligned' || report.lifecycle !== 'draft' ||
+            report.revision !== preview.revision || preview.expires <= Date.now()) throw new ApiError('VERSION_CONFLICT')
+        return store.restoreVerifiedLink(jobId, workflowId.toLowerCase(), preview.revision, read.verification.ownedFieldsHash)
+      })
+      if (uncertainWriteOwner?.jobId === jobId && connection.acknowledgeUncertainWriteIfReconciled(
+        { tool: uncertainWriteOwner.tool, at: uncertainWriteOwner.at }, completed.job.updatedAt,
+      )) uncertainWriteOwner = undefined
+      response.json(completed)
+    } finally {
+      createInFlight = false
+    }
   })
 
   app.post('/api/studio/mcp/drift', async (request, response) => {

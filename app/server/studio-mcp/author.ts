@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { evaluateEnvironmentModelAvailability, type EnvironmentModelList } from '../../src/domain/environment-models.js'
 import { studioWorkflowIdentity } from '../../src/domain/process-catalog.js'
 import type { StudioDraftPlan } from '../../src/domain/studio-draft.js'
-import { DetailedApiError } from '../errors.js'
+import { ApiError, DetailedApiError } from '../errors.js'
 import type { StudioConnection } from './connection.js'
 import { assertUsedToolsUnchanged, inlineResponseMode, unwrapMcpEnvelope, type ContractSnapshot } from './contract.js'
 import { parseEnvironmentModelList, skillsModelListArguments } from './observe.js'
@@ -626,11 +626,17 @@ export class StudioMcpWorkflowAuthor {
     plan: StudioDraftPlan,
     workflowId: string,
     expectedEnvironmentId: string | undefined,
-    options: { modelSeriesMap?: Readonly<Record<string, string>>; environmentModels?: EnvironmentModelList; connectionBinding: AgentNodeConnectionBinding; verifyBindingActive?: boolean; signal?: AbortSignal },
+    options: { modelSeriesMap?: Readonly<Record<string, string>>; environmentModels?: EnvironmentModelList; connectionBinding: AgentNodeConnectionBinding; verifyBindingActive?: boolean; recoverySession?: string; signal?: AbortSignal },
   ): Promise<{ environmentId: string; environmentName: string; revision?: string; verification: ReadbackVerificationResult }> {
     const environment = await this.requireReadyEnvironment()
     if (expectedEnvironmentId && environment.id.toLowerCase() !== expectedEnvironmentId.toLowerCase()) {
       throw new DetailedApiError('STUDIO_ENVIRONMENT_REFUSED', 'Active Copilot Studio environment does not match the workflow environment.')
+    }
+    if (options.recoverySession) {
+      const status = await this.connection.status(options.signal)
+      if (status.signInKey !== options.recoverySession || environment.type?.toLowerCase() !== 'sandbox' ||
+          environment.isDefault) throw new ApiError('VERSION_CONFLICT')
+      await this.connection.clearReadCache(options.signal)
     }
     const liveTools = await this.assertContractApprovedUnlocked()
     if (options.verifyBindingActive) {
@@ -675,12 +681,13 @@ export class StudioMcpWorkflowAuthor {
   async readBackAndVerify(
     plan: StudioDraftPlan,
     workflowId: string,
-    options: { expectedEnvironmentId?: string; connectionBinding: AgentNodeConnectionBinding; modelSeriesMap?: Readonly<Record<string, string>>; environmentModels?: EnvironmentModelList; signal?: AbortSignal },
+    options: { expectedEnvironmentId?: string; recoverySession?: string; connectionBinding: AgentNodeConnectionBinding; modelSeriesMap?: Readonly<Record<string, string>>; environmentModels?: EnvironmentModelList; signal?: AbortSignal },
   ): Promise<{ environmentId: string; environmentName: string; revision?: string; verification: ReadbackVerificationResult }> {
     return this.connection.runExclusive(
       () => this.readBackAndVerifyUnlocked(plan, workflowId, options.expectedEnvironmentId, {
         connectionBinding: options.connectionBinding,
         verifyBindingActive: true,
+        recoverySession: options.recoverySession,
         modelSeriesMap: options.modelSeriesMap,
         environmentModels: options.environmentModels,
         signal: options.signal,

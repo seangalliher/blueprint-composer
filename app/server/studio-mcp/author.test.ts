@@ -720,6 +720,59 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     } finally { await api.close() }
   })
 
+  it('restores one reviewed link after receipt loss using fresh reads and a single local transaction', async () => {
+    const dir = makeTempDir()
+    const { blueprint, process, plan } = samplePlan()
+    const db = new BlueprintStore(dir, [blueprint])
+    await db.close()
+    const h = makeMcpHarness({ grouping: true, loseCreateResponse: true,
+      publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool } })
+    await h.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const api = await startPublishRoutes(h, dir)
+    try {
+      await api.postJson('/api/studio/mcp/create', {
+        processId: process.id, processVersion: process.version, blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID, confirmDisplayName: plan.name,
+      })
+      const history = async () => (await api.getJson('/api/processes/' + process.id + '/history')).json
+      const job = (await history()).jobs[0]
+      const scope = { jobId: job.id, workflowId: CREATED_FLOW_ID, environmentId: SANDBOX_ENV_ID,
+        signInKey: (await h.connection.status()).signInKey }
+      const review = async () => (await api.postJson('/api/studio/mcp/compare-candidate', scope)).json.ticket
+      const restore = (ticket: string, patch = {}) => api.postJson('/api/studio/mcp/restore-link', {
+        ...scope, ticket, confirmedWorkflowId: CREATED_FLOW_ID, ...patch,
+      })
+      const saved = h.persisted.get(CREATED_FLOW_ID)!
+      const mark = h.calls.length
+      const first = await review()
+      expect(first).toBeTruthy()
+      expect((await restore(first, { confirmedWorkflowId: SANDBOX_ENV_ID })).status).toBe(409)
+      expect((await restore(first, { signInKey: '0'.repeat(32) })).status).toBe(409)
+      saved.revision = 'rev-2'
+      expect((await restore(first)).status).toBe(409)
+      expect((await restore(first)).status).toBe(409)
+      const second = await review()
+      saved.state = 'Activated'
+      expect((await restore(second)).status).toBe(409)
+      expect(await review()).toBeUndefined()
+      saved.state = 'Draft'
+      const third = await review()
+      h.tamper()
+      expect((await restore(third)).status).toBe(409)
+      expect((await history()).jobs[0]).toEqual(job)
+      h.tamper(false)
+      const final = await review()
+      const result = await restore(final)
+      expect(result).toMatchObject({ status: 200, json: {
+        job: { id: job.id, status: 'succeeded', recovery: { previousStage: job.stage, interruptedAt: job.updatedAt } },
+        process: { version: process.version + 1, workflows: [{ verification: 'service-verified', lifecycle: 'draft', serviceRevision: 'rev-2' }] },
+      } })
+      expect((await history()).artifacts[0].artifactUrl).toBe(result.json.job.workflowUrl)
+      expect((await restore(final)).status).toBe(409)
+      expect(h.calls.slice(mark).every(c => ['get_definition', 'get_summary', 'list_connections'].includes(c.action))).toBe(true)
+    } finally { await api.close() }
+  })
+
   it('pins a deployment review to the account, target, blueprint and compiled fields', async () => {
     const { plan } = samplePlan()
     const { connection, calls } = makeMcpHarness()

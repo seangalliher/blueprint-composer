@@ -1079,6 +1079,45 @@ export class BlueprintStore {
     return { plan, binding, target }
   }
 
+  restoreVerifiedLink(id: string, workflowId: string, serviceRevision: string, ownedFieldsHash: string) {
+    return this.transaction(() => {
+      const { plan, target } = this.interruptedCreation(id)
+      const job = this.getStudioDraft(id)!
+      const artifact = this.artifactRepository().get(id)!
+      const process = this.getProcess(job.processId)
+      const blueprint = this.getBlueprint(job.blueprintId)
+      const environment = target.environmentId?.toLowerCase()
+      const url = 'https://copilotstudio.microsoft.com/environments/' + environment + '/flows/' + workflowId
+      const occupied = (value: string) => {
+        const identity = studioWorkflowIdentity(value)
+        return identity?.environmentId === environment && identity?.workflowId === workflowId
+      }
+      if (!environment || !studioWorkflowIdentity(url) || artifact.artifactUrl || !process || !blueprint ||
+          process.version !== job.processVersion || process.blueprintId !== job.blueprintId ||
+          blueprint.version !== job.blueprintVersion || !isDeepStrictEqual(artifact.snapshot.process, process) ||
+          !isDeepStrictEqual(artifact.snapshot.blueprint, blueprint) ||
+          this.listProcesses().some(p => p.workflows.some(w => occupied(w.url))) ||
+          this.database.prepare('SELECT artifact_url FROM generation_artifacts WHERE artifact_url IS NOT NULL')
+            .all().some(row => occupied(String(row.artifact_url)))) throw new ApiError('VERSION_CONFLICT')
+      const restoredAt = new Date().toISOString()
+      this.rememberStudioDraftUrl(id, url)
+      this.resumeStudioDraft(id)
+      this.updateStudioDraft(id, { status: 'running', stage: 'Restoring a reviewed draft link' })
+      const result = this.completeServiceVerifiedDraft({
+        jobId: id, name: plan.name, url, serviceRevision, ownedFieldsHash, linkedAt: restoredAt,
+      })
+      const recovered: StudioDraftJob = {
+        ...result.job, stage: 'Draft link restored after owner confirmation and Studio verification',
+        recovery: {
+          previousStage: job.stage, previousError: job.error,
+          interruptedAt: job.updatedAt, restoredAt,
+        },
+      }
+      this.database.prepare('UPDATE studio_drafts SET record = ? WHERE id = ?').run(JSON.stringify(recovered), id)
+      return { process: result.process, job: recovered }
+    })
+  }
+
   getStudioDraftPlan(id: string): StudioDraftPlan | undefined {
     const row = this.database.prepare('SELECT plan FROM studio_drafts WHERE id = ?').get(id)
     return row ? JSON.parse(row.plan as string) as StudioDraftPlan : undefined

@@ -65,6 +65,10 @@ export const studioDraftReconciliationSchema = z.strictObject({
 export type StudioDraftReconciliation = z.infer<typeof studioDraftReconciliationSchema>
 
 export const studioDraftJobSchema = studioDraftRequestSchema.extend({
+  recovery: z.strictObject({
+    previousStage: z.string().max(200), previousError: z.string().max(1000).optional(),
+    interruptedAt: z.iso.datetime(), restoredAt: z.iso.datetime(),
+  }).optional(),
   id: z.string().min(1).max(160),
   blueprintId: z.string().min(1).max(160),
   status: z.enum(['queued', 'running', 'succeeded', 'failed']),
