@@ -52,7 +52,22 @@ try {
   const add = async () => {
     await field('Local owner role').fill('Finance')
     await page.getByRole('checkbox').check()
-    await button('Add to my library').click()
+    // A slow database write and a failed navigation need separate diagnostics.
+    // The catalog must refresh after this exact import, even on a cold first launch.
+    const [response] = await Promise.all([
+      page.waitForResponse(r=>r.url().endsWith('/api/packs/import') && r.request().method()==='POST',{timeout:15000}),
+      button('Add to my library').click(),
+    ])
+    expect(response.status()).toBe(201)
+    const result = await response.json()
+    expect(result).toMatchObject({persisted:true,replayed:false,externalCalls:0})
+    const process = result.pack.processes[0].process
+    // The earlier study build has a document title but no diagram heading.
+    await expect(page).toHaveTitle(process.name+' · Composer',{timeout:15000})
+    await expect(page.locator('main.drawing-room')).toBeVisible({timeout:15000})
+    const matches = (await catalog()).filter(row=>row.id===process.id)
+    expect(matches).toHaveLength(1)
+    expect(matches[0].blueprintId).toBe(process.blueprintId)
     await button('Process details').click()
     await expect(page.getByText('Open blueprint editor')).toBeVisible()
   }
@@ -84,6 +99,13 @@ try {
   if(process.argv.includes('--screens')) {
     await options.evaluate(el=>el.scrollIntoView({block:'start'}))
     await page.screenshot({path:'build/first-use-starter.png'})
+  }
+  if (process.argv.includes('--slow-import')) {
+    await page.route('**/api/packs/import',async route=>{
+      const response=await route.fetch()
+      await new Promise(resolve=>setTimeout(resolve,5000))
+      await route.fulfill({response})
+    },{times:1})
   }
   await add()
   app.stdin.end()
