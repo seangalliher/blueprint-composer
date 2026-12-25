@@ -1,7 +1,11 @@
+import { approvalCondition } from '../domain/procedure-approvals'
+import { procedureCategory } from '../domain/procedure-category'
+import { splitTableRow } from '../domain/table-text'
 import type { Blueprint } from '../domain/contracts'
 
 export function WorkflowResponsibilities({ blueprint }: { blueprint: Blueprint }) {
   const nodes = new Map(blueprint.nodes.map(n => [n.id, n]))
+  const sources = new Map(blueprint.sources.map(s=>[s.id,s]))
   const approvals = blueprint.nodes.filter(n => n.kind === 'approval')
   return <>
     {approvals.length > 0 && <section aria-label="Approval handoff" className="pf-approvals">
@@ -9,8 +13,14 @@ export function WorkflowResponsibilities({ blueprint }: { blueprint: Blueprint }
       <div>The standard Studio draft reviews the case without sending or waiting for approval. Check the intended routes below before connecting.</div>
       {approvals.map(n => {
         const routes = blueprint.edges.filter(e => e.from === n.id)
+        const evidence=n.evidenceIds.map(id=>sources.get(id)?.text).find(text=>text?.startsWith('| '))
+        const cells=evidence && procedureCategory(n,sources)==='Approval' ? splitTableRow(evidence,true) : undefined
+        const quote=cells?.length===5 && cells[1]==='Approval' ? cells[4] : undefined
+        const conditional=approvalCondition(n.label,quote??'') && n.id!=='document-approval'
         return <details key={n.id}>
-          <summary><strong>{n.lane}</strong> · {n.label}</summary>
+          <summary><strong>{n.lane}</strong> · {n.label}{conditional?' · Check condition':''}</summary>
+          {conditional && <div>Check which cases need approval. The standard draft does not evaluate this approval condition.</div>}
+          {quote && quote!==n.label && <div>Source excerpt · {quote}</div>}
           {routes.length === 0 && <div>No next step defined.</div>}
           {routes.map(e => <div key={e.id}>
             {e.label?.trim() || 'Unlabeled route'} → {nodes.get(e.to)?.label || 'Missing destination'}

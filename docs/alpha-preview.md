@@ -63,6 +63,11 @@ validate** to finish without sending a definition to Studio.
    This English keyword check can miss conditions or flag a prohibition.
    Review the entire source before confirming.
    Review **Human approvals**. Approval continues to process owner review.
+   Every case reaching a modeled approval goes through it. The guide flags
+   possible conditions in English actions and excerpts, even if the edited
+   action drops a threshold. Review scope manually. These cues can miss
+   conditions or flag ordinary wording. The standard Studio draft cannot
+   apply those approval rules.
    Rejection or timeout ends at **Revision required**. Choose **Preview
    blueprint** to follow each route before saving. Select a step and choose
    **Edit step** to return to that action. Previewing makes no changes.

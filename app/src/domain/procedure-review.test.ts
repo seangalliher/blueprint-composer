@@ -1,4 +1,4 @@
-import { modelApprovals, approvalRoutes } from './procedure-approvals'
+import { approvalCondition, modelApprovals, approvalRoutes } from './procedure-approvals'
 import { validateBlueprint } from './blueprint'
 import { planRows } from './choices'
 import { expect, it } from 'vitest'
@@ -106,6 +106,9 @@ it('offers only a review of explicit roles, preserving conditions and approval e
     ['Billing Specialist', 'Task'],
   ])
   expect(proposed[3].quote).toContain('2,500 USD')
+  expect(approvalCondition('Approve the credit memo.',proposed[3].quote)).toBe(true)
+  expect(approvalCondition('Approve if the rate is ≥ 5%.')).toBe(true)
+  expect(approvalCondition('Approve the return.','The manager approves the return.')).toBe(false)
   expect(proposed.every((r) => sample.text.includes(r.quote))).toBe(true)
   expect(candidatePassages('The clerk must not approve payments.')).toEqual([])
   expect(candidatePassages('~~~\nThe manager approves the return.\n~~~')).toEqual([])

@@ -7,7 +7,7 @@ import { procedureDefaults, type ProcedureContext } from '../domain/process-cata
 import {ProcedureReview} from './ProcedureReview'
 import { ProcedurePreview } from './ProcedurePreview'
 import type { Blueprint } from '../domain/contracts'
-import { approvalRoutes, modelApprovals } from '../domain/procedure-approvals'
+import { approvalCondition, approvalRoutes, modelApprovals } from '../domain/procedure-approvals'
 import {approvalCues,initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
 import './ProcessGuide.css'
@@ -270,7 +270,14 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
         {editing?<><div ref={editor}><ProcedureReview source={doc.source} rows={rows} change={r=>{assign(r);confirmReview(false);warn('')}}/></div>
         {approvalRoutes(rows).length > 0 && <section aria-label="Approval routes">
           <strong>Human approvals</strong>
-          <ul>{approvalRoutes(rows).map(({step,role}) => <li key={step}>Step {step} · {role || 'Choose a role'} → {step === rows.length ? 'Process owner review' : 'Step ' + (step + 1)} if approved</li>)}</ul>
+          <ul>{approvalRoutes(rows).map(({step,role,action}) => <li key={step}>
+            Step {step} · {role || 'Choose a role'} → {step === rows.length ? 'Process owner review' : 'Step ' + (step + 1)} if approved
+            {approvalCondition(action,rows[step-1].quote) && <div className="guide-callout">
+              <strong>Check when approval applies.</strong> This diagram sends every case reaching this step for review. It cannot evaluate a condition or skip the step.
+              <blockquote>{rows[step-1].quote}</blockquote>
+              <button type="button" className="button button-secondary" onClick={()=>editStep(step-1)}>Review step {step}</button>
+            </div>}
+          </li>)}</ul>
           <p>Rejection or timeout stops the process for revision. Saving draws these paths. No request will be sent.</p>
         </section>}
         <label><input type="checkbox" checked={confirmed} onChange={e=>confirmReview(e.target.checked)}/> I checked the order, roles and controls. Save my table and excerpts as the source for this local draft. The full document stays in my original file.</label></>:<>
