@@ -50,5 +50,19 @@ export function compareProcedure(local: Blueprint, incoming?: Blueprint, supplie
       moved: !!match && next.indexOf(match) !== i,
     }
   })
-  return { rows, next, unlinked: next.filter((x) => !rows.some((r) => r.match === x)) }
+  // Editor insertions have UUIDs, not the parser's numbered source IDs.
+  // Include ambiguous or detached numbered steps too. A matching label or
+  // an excerpt attached to a new task does not make it a source instruction.
+  const paired = new Set(rows.map(r => r.design?.id))
+  const boilerplate = new Set(['document-start', 'document-approval', 'document-end', 'document-revise'])
+  const names = new Map(local.nodes.map(n => [n.id, n.label]))
+  const unmatched = local.nodes.filter(n => !boilerplate.has(n.id) && !paired.has(n.id))
+    .map(n => ({
+      id:n.id, action:n.label, role:n.lane, kind:n.kind,
+      follows:local.edges.filter(e => e.to===n.id).map(e => ({
+        step:names.get(e.from) ?? 'Unknown step', branch:e.label,
+      })),
+      precedes:local.edges.filter(e => e.from===n.id).map(e => names.get(e.to) ?? 'Unknown step'),
+    }))
+  return { rows, next, unmatched, unlinked: next.filter((x) => !rows.some((r) => r.match === x)) }
 }

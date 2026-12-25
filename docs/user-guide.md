@@ -1412,6 +1412,8 @@ storage and email drafting.
 
 Open a blueprint created from a procedure and select a step. Choose **Compare SOP**. To check a policy update, choose **Revised procedure**. To work from the original alone, choose **Review saved SOP against cases**.
 
+Review **Design steps without a matching SOP instruction**. This includes tasks inserted in the editor and steps that could not be paired reliably. Check the preceding and following steps before deciding whether to keep a local exception or update the SOP. The private review file includes the task name, role, adjacent steps and your decision. Agent instructions are omitted from this list.
+
 On an adopted company copy, choose **Company procedure** first. The parent document stays private. Use the same baseline file when reopening your case log. The log includes a fingerprint of this procedure. Check suggested links by wording, especially after a role change.
 
 1. Expand **Compare with actual practice**. Try the two synthetic cases first. The second case repeats the first instruction, omits the second if present and has one unmapped event.

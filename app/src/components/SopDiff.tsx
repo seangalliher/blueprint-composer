@@ -7,7 +7,7 @@ import { parseRequirementDocument } from '../domain/blueprint'
 import type { Blueprint } from '../domain/contracts'
 import { compareProcedure, storedProcedure, type Instruction } from '../domain/sop-diff'
 import { downloadText } from '../ui/workbench'
-import { Modal } from '../ui/Controls'
+import { Modal, nodeKinds } from '../ui/Controls'
 import './ChangePlans.css'
 
 function Source({ step }: { step: Instruction }) {
@@ -21,6 +21,39 @@ function Source({ step }: { step: Instruction }) {
     </div>
   )
 }
+type Decision = { match?: string; choice?: string; note?: string }
+function Recommendation({value:d,change}:{value:Decision;change:(value:Decision)=>void}) {
+  return <>
+    <label>
+      Recommendation
+      <select
+        value={d.choice ?? ''}
+        onChange={(e) => change({ ...d, choice: e.target.value })}
+      >
+        {[
+          '',
+          'Keep local exception',
+          'Correct the procedure',
+          'Redesign this step',
+          'Ask the owner',
+        ].map((s) => (
+          <option key={s} value={s}>
+            {s || 'Undecided'}
+          </option>
+        ))}
+      </select>
+    </label>
+    <label>
+      Reason
+      <input
+        maxLength={500}
+        value={d.note ?? ''}
+        onChange={(e) => change({ ...d, note: e.target.value })}
+      />
+    </label>
+  </>
+}
+
 type Review = ReturnType<typeof compareProcedure> & { filename?: string; text?: string }
 export function SopDiff({ model, scope }: { model: Blueprint; scope: ProcedureScope }) {
   const [summary, report] = useState<ProcedureSummary>()
@@ -32,7 +65,7 @@ export function SopDiff({ model, scope }: { model: Blueprint; scope: ProcedureSc
   const [error, warn] = useState('')
   const [busy, wait] = useState(false)
   const [decisions, record] = useState<
-    Record<string, { match?: string; choice?: string; note?: string }>
+    Record<string, Decision>
   >({})
   const [changes, filter] = useState(true)
   const [dirty, mark] = useState(false)
@@ -116,6 +149,11 @@ export function SopDiff({ model, scope }: { model: Blueprint; scope: ProcedureSc
             moved,
             decision: decisions[old.id]?.choice || 'Undecided',
             note: decisions[old.id]?.note,
+          })),
+          unmatchedDesignSteps: view.unmatched.map(step => ({
+            ...step,
+            decision: decisions['local:'+step.id]?.choice || 'Undecided',
+            note: decisions['local:'+step.id]?.note,
           })),
           unpaired: view.unlinked.filter((x) => !linked.has(x.id)),
         },
@@ -216,6 +254,28 @@ export function SopDiff({ model, scope }: { model: Blueprint; scope: ProcedureSc
                       locked={dirty}
                     />
                     {summary && <EvidenceSummary data={summary} />}
+                    {view.unmatched.length>0 && <details open>
+                      <summary>Design steps without a matching SOP instruction ({view.unmatched.length})</summary>
+                      <p>These steps may be local additions or have an unclear source. Check each one with its owner.</p>
+                      {view.unmatched.map(step=>{
+                        const key='local:'+step.id
+                        return <div key={key} className="cp-row">
+                          <div>
+                            <strong>{step.action}</strong>
+                            <p>{nodeKinds[step.kind].label} · {step.role}</p>
+                            {step.follows.map((entry,i)=><p key={i}>After {entry.step}{entry.branch && ' · '+entry.branch}</p>)}
+                            {step.precedes.map((label,i)=><p key={i}>Before {label}</p>)}
+                          </div>
+                          <fieldset disabled={busy}>
+                            <legend>Review {step.action}</legend>
+                            <Recommendation value={decisions[key]??{}} change={value=>{
+                              mark(true)
+                              record({...decisions,[key]:value})
+                            }}/>
+                          </fieldset>
+                        </div>
+                      })}
+                    </details>}
                     {view.unlinked.length > 0 && (
                       <details open>
                         <summary>New or unmatched instructions ({view.unlinked.length})</summary>
@@ -237,7 +297,7 @@ export function SopDiff({ model, scope }: { model: Blueprint; scope: ProcedureSc
                       Only show differences
                     </label>
                     {!visible?.length && (
-                      <p>No differences in the matched steps. Check any unmatched instructions above.</p>
+                      <p>No differences in the matched steps. Check any unmatched steps above.</p>
                     )}
                     {visible?.map(({ old, design, localChange, match, moved }) => {
                       const visit = visits.get(old.id)
@@ -310,33 +370,7 @@ export function SopDiff({ model, scope }: { model: Blueprint; scope: ProcedureSc
                               </label>
                             )}
                             {view.filename && proposal && <Source step={proposal} />}
-                            <label>
-                              Recommendation
-                              <select
-                                value={d.choice ?? ''}
-                                onChange={(e) => change({ ...d, choice: e.target.value })}
-                              >
-                                {[
-                                  '',
-                                  'Keep local exception',
-                                  'Correct the procedure',
-                                  'Redesign this step',
-                                  'Ask the owner',
-                                ].map((s) => (
-                                  <option key={s} value={s}>
-                                    {s || 'Undecided'}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <label>
-                              Reason
-                              <input
-                                maxLength={500}
-                                value={d.note ?? ''}
-                                onChange={(e) => change({ ...d, note: e.target.value })}
-                              />
-                            </label>
+                            <Recommendation value={d} change={change}/>
                           </fieldset>
                         </div>
                       )

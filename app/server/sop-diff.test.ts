@@ -21,6 +21,21 @@ it('keeps edited design and original evidence apart from incoming rules', () => 
   expect(result.unlinked.map((x) => x.action)).toEqual(['Send payment'])
   expect(local).toEqual(before)
 })
+it('shows a local agent separately from the numbered step it quotes without exporting its instructions',()=>{
+  const local=sop('Check invoice','Ask the owner')
+  const original=local.nodes[1]
+  local.nodes.push({...original,id:'step-local',kind:'agent',instructions:'Private agent instructions'})
+  const route=local.edges.find(e=>e.from===original.id)!
+  route.to='step-local'
+  local.edges.push({id:'next',from:'step-local',to:'step-2'})
+  const result=compareProcedure(local)
+  expect(result.unmatched).toEqual([{id:'step-local',kind:'agent',role:original.lane,action:'Check invoice',
+    follows:[{step:'Check invoice'}],precedes:['Ask the owner']}])
+  expect(JSON.stringify(result)).not.toContain('Private agent instructions')
+  expect(result.rows[0].design?.id).toBe(original.id)
+  expect(compareProcedure(sop('Check invoice')).unmatched).toEqual([])
+})
+
 it('never picks one of two identical instructions on either side', () => {
   const two = sop('Record', 'Record')
   const one = sop('Record')
@@ -55,5 +70,6 @@ it('uses unique wording for tentative company matches without copying the parent
   const result = compareProcedure(local, undefined, sop('Repeat', 'Check', 'New'))
   expect(result.rows.map((r) => r.design?.id)).toEqual([undefined, 'step-1', undefined])
   expect(result.rows[1].design?.quote).toBeUndefined()
+  expect(result.unmatched.map(n=>n.id)).toEqual(['step-2','step-3'])
   expect(local.sources).toEqual([])
 })
