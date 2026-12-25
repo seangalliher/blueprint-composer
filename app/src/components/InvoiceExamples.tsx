@@ -1,7 +1,9 @@
+import { ProductionRehearsal } from './ProductionRehearsal'
+import { WarehouseRehearsal } from './WarehouseRehearsal'
 import { starters, starterKeys, type Starter } from '../domain/industry-starters'
 import { useState } from 'react'
 import {
-  generateExamples, industries, quantities, readExamples, regions,
+  generateExamples, route, industries, quantities, readExamples, regions,
   type Example, type Examples, type Settings,
 } from '../domain/invoice-examples'
 import { downloadBytes, downloadText } from '../ui/workbench'
@@ -81,6 +83,13 @@ export function InvoiceExamples({examples, row, load, initial}: {
     <p>{existingNote ? 'Existing note ' + existingNote.id + '. ' : review ? 'Reviewer response · ' + review + '. ' :
       receipt && receipt.quantity < invoice.quantity ? 'Billed above received value by ' + money(invoice.totalMinor-receipt.quantity*order.unitMinor) + '. ' : ''}
       Expected result · <strong>{row.expected}</strong></p>
+    {(industry==='Manufacturing' || industry==='Process manufacturing') && (route(row)==='Matched' ?
+      <ProductionRehearsal key={JSON.stringify(examples.config)} row={row} industry={industry}/> :
+      <p>Choose Matched above to see why production could still be short of stock.</p>)}
+    {industry==='Wholesale distribution' && route(row)!=='Short receipt' &&
+      <p>Choose Short receipt above to test a customer commitment.</p>}
+    {industry==='Wholesale distribution' && route(row)==='Short receipt' &&
+      <WarehouseRehearsal key={JSON.stringify(examples.config)} row={row} money={money}/>}
     <p>Choose a case above. Play Assisted to see when the reviewer gets involved, then try Prevention to see what Receiving can catch earlier.</p>
     <details>
       <summary>Make or open a sample pack</summary>

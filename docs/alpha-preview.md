@@ -846,8 +846,23 @@ and [invoice matching](https://learn.microsoft.com/en-us/dynamics365/finance/acc
 | Process manufacturing | Check [formula quantities](https://learn.microsoft.com/en-us/dynamics365/supply-chain/production-control/formulas-versions) and released ingredients for a batch. | Do received flour sacks cover demand? Check lot and unit details separately from quality release. |
 | Wholesale distribution | Check customer commitments against stock and [warehouse receipts](https://learn.microsoft.com/en-us/dynamics365/supply-chain/warehousing/warehouse-management-overview). | How many cases of bearings can the warehouse promise? |
 
-These are design questions for the team. The synthetic records cover purchase orders,
-receipts and invoices. They do not simulate production, quality checks or stock reservations.
+In the invoice lab, open **Sample records** and generate a small pack for a
+starter above. Try one of these local exercises.
+
+- **Discrete manufacturing · Matched**. Six components remain. Two are reserved
+  for repairs and assembly needs five. Simulate a supply request. The missing
+  unit stays outstanding and the reservation survives.
+- **Process manufacturing · Matched**. The batch needs nine units. Two of ten
+  are on hold. Simulate a quality release and check the available balance.
+- **Wholesale distribution · Short receipt**. A customer needs ten units.
+  Preview a separate purchase from the other company sharing the warehouse.
+  Its stock cannot close the original order. Return to the original example.
+  Receive the last two and compare the invoice and delivery gaps. Release
+  the inspected stock to cover the commitment.
+
+These use simple assumptions for one warehouse. They leave the original
+pack and replay unchanged. They do not post transactions, perform quality
+tests, reserve actual inventory or qualify a sandbox for deployment.
 
 Each starter adds two shared designs and a reusable template to
 your local workspace. Expand **Review what’s included**, select a target company and
