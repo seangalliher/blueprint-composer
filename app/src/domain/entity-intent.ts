@@ -37,7 +37,7 @@ export function identityGaps(code: string, profile: EntityProfile) {
 export function discoveryFile(draft: Design, entity: string, revision: number) {
   const core = draft.core
   if (draft.environment !== 'Dynamics 365' || !core?.profile || core.mode !== 'New company' ||
-      core.entity !== entity || !z.uuid().safeParse(core.environmentId).success ||
+      core.entity !== entity || !z.guid().safeParse(core.environmentId).success ||
       !Number.isSafeInteger(revision) || revision < 1 ||
       !/^[A-Z]{2}$/.test(draft.country) || !/^[A-Z]{3}$/.test(draft.currency) ||
       !draft.calendar.trim() || !draft.ledger.trim()) return

@@ -1,3 +1,5 @@
+import { inspectFinance } from './finance-discovery.js'
+import { financeTarget } from '../../src/domain/finance-discovery.js'
 import { randomUUID, createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
@@ -175,6 +177,21 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       store.saveStartingDesign({ blueprint: { ...draft, id }, process: { id, version: 1, name: draft.name, businessArea: 'Unclassified', ownerRole: 'Process owner',
         blueprintId: id, workflows: [], outcome: { description: 'Review the imported procedure', metric: 'Cycle time', direction: 'reduce' } } })
       response.json({ pilot: false, name: draft.name })
+    }
+  })
+  app.post('/api/finance/discovery', async (req, res) => {
+    res.set('Cache-Control', 'no-store')
+    const input = financeTarget.safeParse(req.body)
+    if (!input.success) return res.status(400).json({ message: 'Check the Finance URL and sandbox selection.' })
+    if (!c || busy || existsSync(marker)) return res.status(409).json({ message: 'Open a connected sandbox in the desktop app and finish any pending operations first.' })
+    busy = true
+    let message = 'Check the sandbox, Studio account and connector contract before continuing.'
+    try {
+      return res.json(await inspectFinance(c, baseline, input.data, requireCompletePage, m => { message = m }))
+    } catch {
+      return res.status(409).json({ message })
+    } finally {
+      busy = false
     }
   })
   if (!c) return drain

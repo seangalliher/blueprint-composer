@@ -1,3 +1,4 @@
+import { FinanceDiscovery } from './FinanceDiscovery'
 import { NewEntity } from './NewEntity'
 import { LedgerComparison } from './LedgerComparison'
 import { useState } from 'react'
@@ -147,6 +148,7 @@ export function CoreSetup({
       {c.environmentId && !validId(c.environmentId) && (
         <small role="alert">Enter a valid environment GUID.</small>
       )}
+      {validId(c.environmentId) && <FinanceDiscovery key={c.environmentId + c.mode + entity} environment={c.environmentId} />}
       {c.mode === 'New company' && (
         <NewEntity core={c} name={name} country={draft.country} change={change} />
       )}

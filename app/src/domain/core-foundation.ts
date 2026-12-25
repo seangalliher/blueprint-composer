@@ -18,7 +18,7 @@ export const setup = [
   ['tolerance', 'Invoice tolerance policy', 'Accounts payable'],
 ] as const
 export type Setting = (typeof setup)[number][0]
-export const validId = (id: string) => z.uuid().safeParse(id).success
+export const validId = (id: string) => z.guid().safeParse(id).success
 const short = z.string().trim().max(160)
 const optionalValues = z.partialRecord(
   z.enum([
@@ -50,7 +50,7 @@ export const financeTemplate = z.strictObject({
 export type FinanceTemplate = z.infer<typeof financeTemplate>
 export const coreFoundation = z
   .strictObject({
-    environmentId: z.union([z.uuid(), z.literal('')]),
+    environmentId: z.union([z.guid(), z.literal('')]),
     entity: z.string().trim().max(24),
     mode: z.enum(['New company', 'Existing company']),
     companyLedger: short.optional(),
@@ -66,7 +66,7 @@ export const coreFoundation = z
     profile: entityProfile.optional(),
     observation: z
       .strictObject({
-        environmentId: z.uuid(),
+        environmentId: z.guid(),
         entity: z.string().trim().min(1).max(24),
         date: z.iso
           .date()

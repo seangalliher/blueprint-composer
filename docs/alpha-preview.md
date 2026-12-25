@@ -760,6 +760,12 @@ requirements. These lists use your current step links, including unsaved
 edits. Suggested dependencies stay separate until you map them. Save the
 company design in **Review**.
 
+### Inspect setup tables in a Finance sandbox
+
+In the desktop app, connect to the intended Studio sandbox. In **Core setup**, expand **Check Finance tables in a sandbox**. Confirm the Finance URL separately in Power Platform admin center. Enter it, review the account and target, then select **Check setup tables**. One connected Finance connection owned by the signed-in account is required.
+
+The panel lists six setup tables from connector metadata. It sends no proposal or company fields, reads no ERP rows and changes no settings. A listed table does not establish access to a particular record. Missing or incomplete metadata leaves availability unknown. The panel retains the timestamped result only while open in Core setup. Recheck after changing sessions.
+
 ### Prepare a legal entity for discovery
 
 In **Company model → Business Core → Configuration**, enter company and ledger details. In **Core setup**, choose **New company**, specify the intended environment ID and select **Prepare legal entity**. Use the registered business address. Saved revisions retain these details locally. Shared finance templates exclude them.

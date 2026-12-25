@@ -202,7 +202,7 @@ try {
   await field('Chart of accounts').fill('Group ledger')
   await button('Core setup').click()
   await select('Implementation path', 'Existing company')
-  const envId = '12345678-1234-4123-8123-123456789abc'
+  const envId = '12345678-1234-e123-8123-123456789abc'
   await page.route('**/api/studio/connection', (route) =>
     route.fulfill({
       json: {
@@ -551,6 +551,27 @@ try {
   await button('Company model').click()
   await button('Business Core').click()
   await button('Core setup').click()
+  await page.route('**/api/studio/connection', route=>route.fulfill({json:{
+    transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,ready:true,
+    signInKey:'session',account:'review@example.org',environmentAllowed:true,
+    environment:{id:envId,name:'Training',type:'Sandbox'},onlineToolCount:1,checkedAt:'2026-01-01',
+  }}))
+  await page.route('**/api/finance/discovery', route=>{
+    expect(route.request().postDataJSON()).toEqual({environment:envId,account:'review@example.org',
+      signInKey:'session',host:'test.operations.dynamics.com'})
+    return route.fulfill({json:{environment:envId,host:'test.operations.dynamics.com',
+      checkedAt:'2026-01-01T12:00:00Z',listed:['LegalEntities','Currencies']}})
+  })
+  await dialog.getByText('Check Finance tables in a sandbox').click()
+  await field('Sandbox Finance URL').fill('https://test.operations.dynamics.com/')
+  await button('Review sandbox connection').click()
+  await expect(dialog).toContainText('review@example.org')
+  await button('Check setup tables').click()
+  await expect(dialog).toContainText('2 of 6 setup tables listed')
+  await expect(dialog).toContainText('Not listed · availability unknown')
+  await checkAccess(page,'Finance connector tables')
+  await field('Sandbox Finance URL').fill('https://other.operations.dynamics.com')
+  await expect(dialog).not.toContainText('2 of 6 setup tables listed')
   await button('Prepare legal entity').click()
   await expect(field('Legal name')).toHaveValue('Central')
   for (const [label,value] of Object.entries({

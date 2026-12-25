@@ -6,7 +6,7 @@ const code = z.string().regex(/^[a-zA-Z0-9_-]{1,24}$/)
 const text = z.string().trim().min(1).max(160)
 const currency = z.string().regex(/^[A-Z]{3}$/)
 export const ledgerEvidence = z.strictObject({
-  host, environmentId: z.uuid(), importedAt: z.iso.datetime(),
+  host, environmentId: z.guid(), importedAt: z.iso.datetime(),
   values: z.strictObject({
     entity: code, companyLedger: text, currency, calendar: text, ledger: text,
   }),
