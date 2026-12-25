@@ -17,6 +17,7 @@ import { FinanceDefinitions } from './FinanceTemplate'
 import { ErpCheck } from './ErpCheck'
 import { LedgerCheck } from './LedgerCheck'
 import { DiscoveryHandoff } from './NewEntity'
+import { SetupChanges } from './SetupChanges'
 import { CoreSetup } from './CoreSetup'
 import { Modal } from '../ui/Controls'
 function start(pack: Design['pack']): Design {
@@ -393,6 +394,7 @@ export function CompanyDesign({
                   {draft.core?.environmentId || 'No environment specified'}
                 </p>
               )}
+              <SetupChanges view={view} draft={draft} dirty={dirty} go={show}/>
               {stale && <p>Review changed step links in Business Core before saving.</p>}
               {draft.requirements?.some(r => !r.reason.trim()) && (
                 <p>Explain each linked setting in Business Core or remove the incomplete requirement.</p>

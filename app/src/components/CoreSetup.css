@@ -26,6 +26,21 @@
 .entity-review details {
   margin: 12px 0;
 }
+.setup-changes {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.setup-changes summary {
+  padding-block: 10px;
+  cursor: pointer;
+}
+.setup-changes section {
+  padding: 12px 0;
+  border-top: 1px solid var(--pbc-border);
+}
+.setup-changes section p {
+  margin-block: 6px;
+}
 .core-setup {
   display: grid;
   gap: 12px;

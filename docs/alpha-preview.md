@@ -990,6 +990,20 @@ Choose **Compare companies** from Progress or open Implementation without select
 
 A completed preflight counts shared references separately from company creation. A matching ledger check covers four values only. The workflow summary counts processes with a published, service-verified link for the current blueprint and applicable target. The saved status is historical. Recheck live status before rollout. Opening Progress reads only the local workspace.
 
+### Review a change to an existing company
+
+Open **Company model → Core setup** and update the plan, manual observations
+or imported ledger. In **Review**, expand **Setup changes since** to compare
+the draft with the last saved design. After saving, the comparison uses the
+preceding revision. A change in the recorded evidence can appear even when
+the planned value stayed the same. Check the source and date with the customer.
+Removing a value leaves a gap. Marking it absent records an explicit finding.
+
+Follow the dependency paths to identify steps to retest. Previous links remain
+visible in this comparison when removed from the new design. Switching company
+code, environment or implementation path starts a separate comparison. This
+local review cannot detect unreported changes or update the sandbox.
+
 ### Compare completed Finance checks
 
 In **Company model → Review**, expand the Finance check and choose **Compare

@@ -1,8 +1,9 @@
-import { entityConflicts, type CompanyView, type Design } from './company-design'
+import { currentStep, entityConflicts, type CompanyView, type Design } from './company-design'
 import {
   compareSetup,
   coreFoundation,
   emptyFoundation,
+  type CoreFoundation,
   type Setting,
 } from './core-foundation'
 
@@ -100,4 +101,44 @@ export function setupPlan(
     }),
   }))
   return { blocked, conflicts, steps: traced, canDeploy: false as const }
+}
+
+// Compare like-for-like recorded values. Blank, absent and unavailable are
+// distinct. Never carry private observations across entities or environments.
+export function setupChanges(
+  entity:string, baseline:Design, draft:Design,
+  processes:Parameters<typeof currentStep>[0],
+) {
+  const before=baseline.core, after=draft.core
+  if(!entity || !before || !after || baseline.environment!=='Dynamics 365' ||
+      draft.environment!=='Dynamics 365' || before.entity!==entity || after.entity!==entity ||
+      before.mode!==after.mode || !before.environmentId ||
+      before.environmentId.toLowerCase()!==after.environmentId.toLowerCase() ||
+      !coreFoundation.safeParse(before).success || !coreFoundation.safeParse(after).success) return []
+  const plan=setupPlan(entity,draft)!
+  const original=compareSetup(entity,baseline,before)
+  const links=[...(draft.requirements ?? [])]
+  const prior=(baseline.requirements ?? []).filter(old=>!links.some(r=>
+    r.process===old.process && r.blueprint===old.blueprint && r.revision===old.revision &&
+    r.step===old.step && r.setting===old.setting))
+  function entry(core:CoreFoundation,key:Setting) {
+    const value=core.observation?.values[key]
+    return value===null ? null : value?.trim() || undefined
+  }
+  return compareSetup(entity,draft,after).flatMap((row,i)=>{
+    const old=original[i]
+    const planned=old.target!==row.target
+    const was=entry(before,row.key), now=entry(after,row.key)
+    const manual=was!==now
+    const imported=old.supplied!==row.supplied ||
+      (!!row.supplied && before.ledgerImport?.host!==after.ledgerImport?.host)
+    if(!planned && !manual && !imported) return []
+    const affected=[...links,...prior].flatMap(link=>{
+      const source=plan.steps.find(s=>s.key===link.setting)
+      const path=link.setting===row.key ? [row.label] : source?.ancestors.get(row.key)
+      if(!path) return []
+      return [{link,path,removed:prior.includes(link),stale:!currentStep(processes,link)}]
+    })
+    return [{row,old,was,now,planned,manual,imported,affected}]
+  })
 }

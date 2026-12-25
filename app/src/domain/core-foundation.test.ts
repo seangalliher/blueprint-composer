@@ -1,6 +1,6 @@
 import { financeValues, reuseFinance } from './finance-template'
 import { financeTemplate } from './core-foundation'
-import { setupPlan } from './setup-plan'
+import { setupPlan, setupChanges } from './setup-plan'
 import { describe, expect, it } from 'vitest'
 import {
   compareSetup,
@@ -42,6 +42,33 @@ const proposal = {
 } as const
 
 describe('Dynamics company foundation', () => {
+  it('compares plans and evidence independently and follows removed and indirect dependencies',()=>{
+    const link={process:'p',blueprint:'b',revision:1,step:'s',label:'Check tolerance',setting:'tolerance' as const,reason:'AP'}
+    const processes=[{id:'p',blueprint:'b',revision:1,steps:[{id:'s',label:'Check tolerance'}]}]
+    const base={...proposal,requirements:[link]} as Design
+    const changed={...base,currency:'GBP',core:{...core,observation:{...core.observation!,values:{country:'US',currency:'EUR'}}}}
+    const [diff]=setupChanges('A',base,changed,processes)
+    expect(diff).toMatchObject({manual:true,planned:true,was:'CAD',now:'EUR',old:{target:'USD'},row:{target:'GBP',status:'Different'}})
+    expect(diff.affected).toMatchObject([{removed:false,stale:false,path:['Accounting currency','Company ledger','Payables controls','Invoice matching policy','Invoice tolerance policy']}])
+    expect(setupChanges('A',base,{...changed,requirements:[]},processes)[0].affected[0].removed).toBe(true)
+    expect(setupChanges('A',base,changed,[])[0].affected[0].stale).toBe(true)
+    expect(setupChanges('A',base,base,processes)).toEqual([])
+    expect(setupChanges('B',base,changed,processes)).toEqual([])
+    expect(setupChanges('A',base,{...changed,environment:'Independent'},processes)).toEqual([])
+    expect(setupChanges('A',base,{...changed,core:{...emptyFoundation('A'),environmentId}},processes)).toEqual([])
+    expect(setupChanges('A',base,{...changed,core:{...core,observation:undefined,environmentId:crypto.randomUUID()}},processes)).toEqual([])
+  })
+  it('distinguishes removed evidence, explicit absence and conflicting ledger imports',()=>{
+    const base=proposal as Design
+    const removed=setupChanges('A',base,{...base,core:{...core,observation:undefined}},[])
+    expect(removed.find(d=>d.row.key==='currency')).toMatchObject({was:'CAD',now:undefined,row:{status:'Unknown'}})
+    const ledgerImport={host:'test.operations.dynamics.com',environmentId,importedAt:'2026-01-01T00:00:00Z',
+      values:{entity:'A',companyLedger:'A',currency:'USD',ledger:'Shared',calendar:'FY'}}
+    const edits={...core,ledgerImport,observation:{...core.observation!,values:{currency:null}}}
+    expect(setupChanges('A',base,{...base,core:edits},[]).find(d=>d.row.key==='currency')).toMatchObject({
+      imported:true,was:'CAD',now:null,planned:false,row:{status:'Conflicting sources',supplied:'USD'},
+    })
+  })
   it('keeps absent, different and manually matching values separate', () => {
     const rows = compareSetup('A', target, core)
     expect(rows.map((r) => r.status)).toEqual([
