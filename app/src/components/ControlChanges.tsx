@@ -1,4 +1,5 @@
 import type { Blueprint } from '../domain/contracts'
+import { draftApprovalChecks } from '../domain/approval-regression'
 import { controlChanges } from '../domain/control-changes'
 
 export function ControlChanges({ saved, draft, open }: {
@@ -7,13 +8,28 @@ export function ControlChanges({ saved, draft, open }: {
   open: (id: string) => void
 }) {
   const rows = controlChanges(saved, draft)
-  if (!rows.length) return null
+  const paths = draftApprovalChecks(saved,draft)
+  if (!rows.length && !paths) return null
+  const attention = rows.some(r=>r.warning) || paths?.blocked || paths?.findings.some(c=>c.issues.length)
   return (
     <details className="studio-control-changes">
       <summary>
-        Review changes to {rows.length} {rows.length === 1 ? 'control' : 'controls'}
-        {rows.some(r => r.warning) && ' · Needs attention'}
+        {rows.length ? <>Review changes to {rows.length} {rows.length === 1 ? 'control' : 'controls'}</> : 'Review approval paths'}
+        {attention ? ' · Needs attention' : paths?.findings.length ? ' · Check paths' : ''}
       </summary>
+      {paths && <section>
+        <strong>Approval paths · v{saved.version} to draft</strong>
+        {paths.blocked ? <p>{paths.blocked}</p> : <>
+          <small> Routes changed. Checked {paths.count} saved {paths.count===1?'approval':'approvals'} offline.
+            {paths.findings.length===0 && ' No approval gaps found in these checks.'}</small>
+          {paths.findings.map(check=><article key={check.id}>
+            <b>{check.label}</b>
+            <ul>{[...check.issues,...check.review].map((message,i)=><li key={i}>{message}</li>)}</ul>
+            {!rows.some(r=>r.id===check.id) && draft.nodes.some(n=>n.id===check.id) &&
+              <button type="button" onClick={()=>open(check.id)}>Inspect {check.label}</button>}
+          </article>)}
+        </>}
+      </section>}
       {rows.map(row => (
         <section key={row.id}>
           <strong>{row.label}</strong>

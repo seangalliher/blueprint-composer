@@ -61,7 +61,7 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
     if (match?.kind!=='approval') issues.push('No approval at this step.')
     else {
       if (!b.all.has(id)) issues.push('Approval is unreachable.')
-      if (!match.lane.trim()) issues.push('No role assigned.')
+      if (!match.lane.trim() || /^unassigned$/i.test(match.lane.trim())) issues.push('No role assigned.')
       else if (match.lane!==step.lane) review.push('Role changed to '+match.lane+'.')
       if (match.label!==label || match.description!==step.description) review.push('Decision wording changed.')
       if (a.routes(id)!==b.routes(id)) review.push('Decision exits changed.')
@@ -103,6 +103,26 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
       review.push('Design contains unreachable steps.')
     return { id,label,role:step.lane,issues,review }
   })
+}
+
+// Select the complete local route suite on a graph edit, even when the
+// approval itself has no changed fields. Leave unrelated typing alone.
+export function draftApprovalChecks(saved:Blueprint, draft:Blueprint) {
+  const count = saved.nodes.filter(n=>n.kind==='approval').length
+  if (!count) return
+  function shape(b:Blueprint) {
+    return JSON.stringify([
+      b.nodes.map(n=>[n.id,n.kind]),
+      b.edges.map(e=>[e.from,e.to,e.label ?? '']),
+    ])
+  }
+  if (shape(saved)===shape(draft)) return
+  // Keep comparison bounded on every edit. Never silently truncate a graph.
+  if ([saved,draft].some(b=>b.nodes.length>200 || b.edges.length>600))
+    return {count, blocked:'Design exceeds the local path check limit. Review approvals manually.', findings:[]}
+  const checks=checkApprovals(saved,draft)
+  if (!checks) return {count,blocked:'Check the start, end and route connections before comparing approvals.',findings:[]}
+  return {count,blocked:'',findings:checks.filter(c=>c.issues.length || c.review.length)}
 }
 
 // Keep the adopted baseline intact. An alternate comparison against the

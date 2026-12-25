@@ -425,6 +425,15 @@ sign-in. The first catalog download and Studio connector require a connection.
 6. In **Agents**, compare the invoice recipe with the scope of your process. Use
    synthetic inputs for rehearsal. Stop here for a local evaluation.
 
+## Check approval paths before saving
+
+When you insert a step or edit a route, expand the control review in the
+inspector. Composer compares the draft with all approvals in the saved version.
+For example, a revision path may now reach a save action without going back to
+the reviewer. Undo the edit to clear the comparison. The local check follows
+possible paths without evaluating live conditions or invoking any agent.
+Review graphs over 200 steps or 600 connections manually.
+
 ## Trace changes between saved revisions
 
 Open a local process with at least two saved blueprint revisions. Select a

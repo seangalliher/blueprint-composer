@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { initialLinks, inspectLinks } from './step-map'
-import { checkApprovals, sharedRevisionReview } from './approval-regression'
+import { checkApprovals, draftApprovalChecks, sharedRevisionReview } from './approval-regression'
 import { getSeedBlueprints } from './seeds'
 import type { Blueprint, NodeKind } from './contracts'
 
@@ -101,6 +101,20 @@ it('flags an action lost from a decision and ambiguous outcome names',()=>{
   expect(checkApprovals(before,after)?.[0].review).toContain('Approve no longer reaches action · save')
   after.edges[2].label='Reject'
   expect(checkApprovals(before,after)?.[0].review).toContain('Multiple exits named Reject. Review each path.')
+})
+
+it('selects offline approval checks on structure changes, clears on undo and discloses missing coverage',()=>{
+  const draft=structuredClone(shared)
+  draft.nodes[2].label='Changed wording'
+  expect(draftApprovalChecks(shared,draft)).toBeUndefined()
+  draft.edges.push(edge('start','save'))
+  expect(draftApprovalChecks(shared,draft)?.findings[0].issues).toContain('Can bypass approval to reach save.')
+  draft.edges.pop()
+  expect(draftApprovalChecks(shared,draft)).toBeUndefined()
+  draft.edges.push(edge('start','missing'))
+  expect(draftApprovalChecks(shared,draft)?.blocked).toContain('connections')
+  draft.edges=Array(601).fill(edge('start','save'))
+  expect(draftApprovalChecks(shared,draft)?.blocked).toContain('limit')
 })
 
 it('retains a reviewed retry cycle and refuses ambiguous graphs',()=>{
