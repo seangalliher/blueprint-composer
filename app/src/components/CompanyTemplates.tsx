@@ -7,7 +7,8 @@ import { requestJson } from '../ui/workbench'
 
 const endpoint = '/api/companies/templates'
 
-export function CompanyTemplates({ origins, directory, shared, designs, initial, busy, lock, finish }: {
+export function CompanyTemplates({ refresh, origins, directory, shared, designs, initial, busy, lock, finish }: {
+  refresh: () => void
   origins?: import('../domain/contracts').BootstrapData['origins']
   directory: Directory
   shared: ManagedProcess[]
@@ -58,6 +59,18 @@ export function CompanyTemplates({ origins, directory, shared, designs, initial,
     assign('')
     say('')
   }
+  async function addExample() {
+    lock(true)
+    try {
+      const saved = await requestJson<CompanyTemplate>(endpoint + '/manufacturing', { method:'POST', body:'{}' })
+      list(old => [saved, ...(old ?? [])])
+      pick(saved.id)
+      refresh()
+      say('Two shared designs saved. Review the steps and choose a company for local drafts.')
+    } catch {
+      say('Could not add the example. Reopen Company templates to check for an existing copy.')
+    } finally { lock(false) }
+  }
   async function save() {
     lock(true)
     try {
@@ -88,6 +101,16 @@ export function CompanyTemplates({ origins, directory, shared, designs, initial,
       </select>
     </label>
     {!template ? <>
+      {!templates.some(t => t.name.toLowerCase() === 'manufacturing · materials to invoice') && <details className="template-layers">
+        <summary>Try a manufacturing example</summary>
+        <section>
+          <strong>Materials to invoice</strong>
+          <p>A planner needs materials. A buyer checks the quote and an agent summarizes the evidence for a purchasing manager. Later, accounts payable investigates a mismatch between the order, receipt and supplier invoice.</p>
+          <p>Add two shared designs and one template locally. No orders, ERP records or Studio workflows are created.</p>
+          <button disabled={busy || !!name || !!items.length} onClick={() => void addExample()}>Add manufacturing example</button>
+          {(!!name || !!items.length) && <p>Save or clear your current template first.</p>}
+        </section>
+      </details>}
       <label>Template name<input maxLength={160} value={name} disabled={busy} onChange={e => rename(e.target.value)} /></label>
       <p>Choose up to 50 shared designs. Required processes travel together.</p>
       {!shared.length && <p>Save a shared process first.</p>}

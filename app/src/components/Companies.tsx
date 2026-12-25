@@ -110,7 +110,7 @@ export function Companies({origins, directory, companyId, select, records, desig
     </section>}
     {panel==='design'&&company&&<CompanyDesign refresh={refresh} key={company.id} id={company.id} close={()=>change('')} open={id=>{const p=records.find(r=>r.id===id);if(p){change('');open(p,company.id)}}}/>}
     {panel && panel!=='design' && <Modal title={panel==='templates'?'Company templates':panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
-      {panel==='templates' ? <CompanyTemplates origins={origins} directory={directory} shared={shared} designs={designs} initial={companyId}
+      {panel==='templates' ? <CompanyTemplates refresh={refresh} origins={origins} directory={directory} shared={shared} designs={designs} initial={companyId}
         busy={busy} lock={lock} finish={id => { refresh(); select(id); change('') }}/>
       : panel==='manage' ? <div className="pf-form"><p>Companies organize this local workspace. Each company can tailor a shared process independently.</p>
         {companies.map(c=><div className="pf-between" key={c.id}><button onClick={()=>{select(c.id);change('')}}>{companyLabel(c)} · {adoptions.filter(a=>a.companyId===c.id).length} {adoptions.filter(a=>a.companyId===c.id).length===1?'process':'processes'}</button>

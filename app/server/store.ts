@@ -34,6 +34,10 @@ import { canonicalDecisionJson, decisionContextSchema, evaluationConfigurationSc
 import { outcomePlanHistorySchema, outcomePlanRevisionSchema, outcomePlanSaveSchema, type OutcomePlanRevision, type OutcomePlanSave } from '../src/domain/outcomes.js'
 import { isolatedStateSchema, type IsolatedState } from '../src/domain/governance.js'
 import { initialProcessCatalog, managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
+import { purchaseApproval } from './manufacturing.js'
+import { invoiceStarter } from '../src/domain/library-pack.js'
+import { getSeedBlueprints } from '../src/domain/seeds.js'
+import { encodeProcessPack } from '../src/domain/process-packs.js'
 import { templateLayers } from '../src/domain/template-layers.js'
 import { originFor, type Origin } from '../src/domain/lineage.js'
 import { importProcessPack, PortableLimitError, validateProcessPack, type ProcessPack } from '../src/domain/process-packs.js'
@@ -907,6 +911,35 @@ export class BlueprintStore {
   }
 
   async importPack(content: string, options: { namespace: string; localOwner: string; idempotencyKey: string; requestHash: string }): Promise<{ result: StoredPackImport; replayed: boolean }> {
+    return this.importWithDesigns(content, options)
+  }
+
+  async addManufacturingTemplate() {
+    const invoice = getSeedBlueprints().find(b => b.id === 'invoice-exception-triage')!
+    const content = encodeProcessPack(await invoiceStarter(invoice))
+    const namespace = 'mfg-' + randomUUID()
+    const purchase = purchaseApproval(namespace + '-purchase')
+    let saved: CompanyTemplate | undefined
+    await this.importWithDesigns(content, {
+      namespace, localOwner: 'Accounts payable', idempotencyKey: namespace,
+      requestHash: createHash('sha256').update(content).digest('hex'),
+    }, imported => {
+      const buying = this.saveStartingDesign(purchase)
+      const billing = imported.pack.processes[0].process
+      saved = this.saveCompanyTemplate({
+        name: 'Manufacturing · Materials to invoice',
+        items: [buying, billing].map(p => ({
+          processId: p.id, processVersion: p.version, blueprintId: p.blueprintId, blueprintVersion: 1, required: true,
+        })),
+      })
+    })
+    if (!saved) throw new ProcessCatalogError('conflict')
+    return saved
+  }
+
+  private async importWithDesigns(content: string,
+    options: { namespace: string; localOwner: string; idempotencyKey: string; requestHash: string },
+    afterImport?: (imported: StoredPackImport) => void) {
     identifierSchema.parse(options.idempotencyKey)
     z.string().regex(/^[a-f0-9]{64}$/).parse(options.requestHash)
     this.initializePackImports()
@@ -944,6 +977,7 @@ export class BlueprintStore {
         this.database.prepare('INSERT INTO process_catalog (id, record) VALUES (?, ?)').run(entry.process.id, JSON.stringify(entry.process))
         this.appendRevision('process_revisions', entry.process, 'create', null, `Imported draft-only pack ${imported.pack.id}`)
       }
+      afterImport?.(imported)
       return { result: imported, replayed: false }
     })
   }

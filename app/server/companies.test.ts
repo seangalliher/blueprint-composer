@@ -10,6 +10,48 @@ import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { libraryPack, invoiceStarter } from '../src/domain/library-pack.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 
+it('installs both manufacturing designs atomically and keeps company drafts independent', async () => {
+  const path=mkdtempSync(join(tmpdir(),'manufacturing-'))
+  let db=new BlueprintStore(path,[])
+  try {
+    const template=await db.addManufacturingTemplate()
+    const selected=template.items.map(i=>i.processId)
+    expect(selected).toHaveLength(2)
+    const before=db.listBlueprints()
+    await expect(db.addManufacturingTemplate()).rejects.toThrow()
+    expect(db.listBlueprints()).toEqual(before)
+    expect(db.listProcesses()).toHaveLength(2)
+    expect(Object.keys(db.blueprintOrigins())).toHaveLength(1)
+    db.close()
+    db=new BlueprintStore(path,[])
+    expect(db.companyTemplates()).toEqual([template])
+    const drafts=['North','South'].map((name,i)=>{
+      const company=db.saveCompany({name,version:1,entity:i?'':'MFG1'})
+      const input={id:template.id,companyId:company.id,companyVersion:1,selected,reviewer:name+' controller'}
+      expect(()=>db.applyCompanyTemplate({...input,selected:selected.slice(0,1)})).toThrow()
+      expect(()=>db.applyCompanyTemplate({...input,reviewer:'Buyer'})).toThrow()
+      const [order,invoice]=db.applyCompanyTemplate(input)
+      for (const process of [order, invoice]) {
+        const plan=db.studioPlan(process,db.getBlueprint(process.blueprintId)!,{includeDecisions:true})
+        const payload=compileStudioWorkflowDefinition(plan,EMBEDDED_AGENT_NODE_BINDING)
+        expect(verifyWorkflowDefinitionReadback(plan,EMBEDDED_AGENT_NODE_BINDING,payload).matches).toBe(true)
+        expect(plan.processId).toBe(process.id)
+        if(process===order) expect(plan.unconfiguredNodeIds).toContain('step-3')
+      }
+      expect(order.workflows).toEqual([])
+      expect(invoice.workflows).toEqual([])
+      const b=db.getBlueprint(order.blueprintId)!
+      expect(b.nodes.find(n=>n.id==='step-3')).toMatchObject({kind:'approval',lane:'Purchasing manager'})
+      expect(b.edges.filter(e=>e.from==='step-3').map(e=>e.label)).toEqual(['Approved','Rejected or timed out'])
+      expect(b.nodes.filter(n=>n.kind==='agent')).toHaveLength(1)
+      expect(db.blueprintOrigins()[invoice.blueprintId].collection?.assets.app.name).toBe('Invoice Exception Workbench')
+      return [order.blueprintId,invoice.blueprintId]
+    })
+    expect(new Set(drafts.flat()).size).toBe(4)
+    expect(db.directory().adoptions.every(a=>a.template?.id===template.id)).toBe(true)
+  } finally {db.close();rmSync(path,{recursive:true,force:true})}
+})
+
 it('adopts required and optional references atomically across independent companies', () => {
   const path = mkdtempSync(join(tmpdir(), 'linked-company-'))
   const seeds = getSeedBlueprints()

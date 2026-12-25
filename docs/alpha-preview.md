@@ -763,6 +763,22 @@ A changed source or an already adopted process blocks the selected set.
 If a required revision changed, review the shared design and save a new
 template. Existing company drafts stay intact.
 
+For a synthetic example, choose **Create a template → Try a manufacturing example →
+Add manufacturing example**. This adds two shared designs and a reusable template to
+your local workspace. Expand **Review what’s included**, select a target company and
+enter a reviewer such as Factory controller. Add both local drafts together.
+
+1. In **Production purchase approval**, follow a materials request from a planner
+   to a buyer. An advisory agent summarizes evidence. Trace the purchasing manager’s
+   approval and revision paths. The buyer retains the approved request reference.
+2. In **Invoice exception triage**, compare a supplier invoice with an order and
+   receipt. Review the linked workbench, agent and matching skills.
+
+These are separate local designs. Passing an order reference between them, enforcing
+approvals, creating ERP records and deploying Studio workflows require further setup.
+The example creates no live connections. Choose the saved template for another company
+to obtain independent copies.
+
 Open a local process to see the template name and base revisions. Use
 **Customize for company** to adjust the reviewer and local outcome. Each
 adoption starts without live workflow links. Company configuration, local
