@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@azure/msal-node": "7.2.5",
-    "@dagrejs/dagre": "^3.1.1",
+    "@dagrejs/dagre": "^3.1.5",
     "@microsoft/agent-host-protocol": "^1.1.0",
     "@modelcontextprotocol/client": "^2.4.0",
     "@xyflow/react": "^13.1.0",
