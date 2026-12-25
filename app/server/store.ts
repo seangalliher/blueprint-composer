@@ -8,6 +8,7 @@ import {definitions, financeValues} from '../src/domain/finance-template.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
+import { trialCase, trialInput, trialResult, type Trial } from '../src/domain/invoice-trial.js'
 import { checkApprovals, type ImpactReport } from '../src/domain/approval-regression.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
 import {skillImpact} from '../src/domain/skill-impact.js'
@@ -215,6 +216,10 @@ export class BlueprintStore {
           source INTEGER NOT NULL, target INTEGER NOT NULL, revision INTEGER NOT NULL, record TEXT NOT NULL,
           PRIMARY KEY(process,company,blueprint,source,target,revision)
         );
+        CREATE TABLE IF NOT EXISTS invoice_trials (
+          id TEXT PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL, record TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS trial_history ON invoice_trials(company,process);
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS operating_reports (id INTEGER PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_changes (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
@@ -1063,6 +1068,46 @@ export class BlueprintStore {
           { ...blueprint, version: 1 }, localBlueprint(base, blueprint.id, blueprint.createdAt),
         )) throw new Error('Restore the adopted invoice steps before validating this policy.')
     return companyInvoicePlan(source, base, process, blueprint, options)
+  }
+
+  invoiceTrials(company:string,process:string):Trial[] {
+    return this.database.prepare('SELECT record FROM invoice_trials WHERE company=? AND process=? ORDER BY rowid DESC')
+      .all(company,process).map(row=>JSON.parse(String(row.record)) as Trial)
+  }
+
+  saveInvoiceTrial(value:unknown) {
+    const input = trialInput.parse(value)
+    return this.transaction(()=>{
+      const view = this.companyDesign(input.company)
+      const latest = view.history[0]
+      const p = view.current.processes.find(p=>p.id===input.process)
+      const record = this.getProcess(input.process)
+      const adoption = this.directory().adoptions.find(a=>a.processId===input.process && a.companyId===input.company)
+      const history = this.invoiceTrials(input.company,input.process)
+      const original = history.find(item=>item.id===input.retry)
+      if (!p?.priceRule || !record || !adoption || p.drift || latest?.version!==input.version ||
+          latest.fingerprint!==view.fingerprint || input.fingerprint!==view.fingerprint ||
+          (history[0]?.id ?? null)!==input.previous ||
+          (input.retry && (!original || original.expected!==input.expected || original.scenario!==trialCase)))
+        throw new ApiError('VERSION_CONFLICT')
+      const price = checkPriceRule(p,latest.draft)
+      const links = latest.draft.requirements?.filter(r=>r.process===p.id && r.setting==='tolerance')
+      if (!price?.linked || !price.points || ![100,200].includes(price.points) || links?.length!==1 ||
+          links[0].step!=='step-4' || !currentStep([p],links[0])) throw new ApiError('VERSION_CONFLICT')
+      const plan = this.studioPlan(record,this.getBlueprint(p.blueprint)!,{includeDecisions:true})
+      if (plan.decisions?.length!==1 || plan.decisions[0].sourceNodeId!==links[0].step ||
+          plan.decisions[0].rule!==(p.priceRule===1?'invoice-line-strict-v1':'invoice-line-v1'))
+        throw new ApiError('VERSION_CONFLICT')
+      const result = trialResult(p.priceRule).route
+      if (input.action==='Accept local result' && result!==input.expected) throw new ApiError('VERSION_CONFLICT')
+      const trial:Trial = {...input,id:randomUUID(),time:new Date().toISOString(),scenario:trialCase,
+        blueprint:p.blueprint,revision:p.revision,processVersion:p.version,step:links[0].step,
+        source:adoption.sourceId,sourceVersion:adoption.sourceVersion,
+        percent:p.priceRule,companyPercent:price.points/100,result}
+      this.database.prepare('INSERT INTO invoice_trials (id,company,process,record) VALUES (?,?,?,?)')
+        .run(trial.id,trial.company,trial.process,JSON.stringify(trial))
+      return this.invoiceTrials(input.company,input.process)
+    })
   }
 
   alignInvoice(source:string, input:{company:string;version:number;fingerprint:string;process:string;percent:1|2}) {

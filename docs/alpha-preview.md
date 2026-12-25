@@ -736,6 +736,30 @@ Select the correct shared variant before adoption. Changing a setting alone
 does not alter an adopted workflow. Existing workflows remain available for
 inspection.
 
+### Collect feedback on an invoice change
+
+From **Business Core**, expand a saved company invoice design. You can also open
+the local process in **Overview**. Choose **Rehearse a $1.50 price difference**.
+Use the supplied invoice workflow with a current 1% or 2% company tolerance
+linked to the price decision. The simulation uses the adopted rule. A new
+company setting alone leaves the workflow unchanged.
+
+1. With a 2% workflow, expect the buyer to check $101.50 against $100.
+   Routine AP review is the simulated result. Enter a role, explain the
+   mismatch and choose **Request a revision**. Save before leaving.
+2. Have the owner review the proposed change. Save a 1% company requirement
+   and use the local switch below if the draft is eligible.
+3. Reopen the rehearsal, expand trial 1 and choose **Retest this case**.
+   The same expectation now matches. Record the decision. The original
+   feedback stays with the original revision.
+
+**Export expectation only** shares the fixed scenario identifier and the
+requested route. Importing it requires review. It never carries notes,
+company identifiers or an acceptance. Local trials do not run Studio, verify
+sandbox behavior or change an ERP setting.
+
+### Align a saved workflow
+
 For a saved, linked mismatch, expand **Review switch to 1%** or **Review
 switch to 2%**. Check the steps and reasons, then save the local company
 revision. Composer creates the shared example if missing. The local process

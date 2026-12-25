@@ -115,6 +115,7 @@
 .pf input[type=file]{max-width:100%;height:auto}
 .pf .pf-form input[type=checkbox]{width:18px;height:18px}
 .company-summary{border-bottom:1px solid var(--pbc-border);padding-bottom:18px;margin-bottom:20px}
+.company-summary .pf-between h2{font-size:inherit;margin:0;font-weight:600}
 .company-summary details{margin-top:14px}
 .company-summary summary{cursor:pointer;font-weight:600;color:var(--pbc-link)}
 .company-context,.company-fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}

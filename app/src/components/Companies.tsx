@@ -1,3 +1,4 @@
+import { InvoiceTrials } from './InvoiceTrials'
 import { invoicePolicy } from '../domain/invoice-price'
 import { companyLabel } from '../domain/companies'
 import { CompanyTemplates } from './CompanyTemplates'
@@ -81,7 +82,7 @@ export function Companies({origins, directory, companyId, select, records, desig
       {company && <button disabled={disabled} onClick={()=>change('design')}>Company design</button>}
       {company && <button disabled={disabled || !available.length} onClick={customize}><Plus/>Use shared process</button>}
     </div> : <section className="company-summary">
-      <div className="pf-between"><strong><Building2/> {link ? display(link.companyId) : siblings.length ? 'Shared process' : 'Unassigned'}</strong>
+      <div className="pf-between"><h2><Building2/> {link ? display(link.companyId) : siblings.length ? 'Shared process' : 'Unassigned'}</h2>
         <div className="pf-tools">
           {link && base && <button onClick={()=>open(base)}>View shared process</button>}
           {link || options.length ? <button disabled={disabled} onClick={customize}>{link?'Customize for company':'Use in a company'}</button>
@@ -94,6 +95,7 @@ export function Companies({origins, directory, companyId, select, records, desig
           Confirm the rule in Studio validation before creating a draft. Edited steps require restoring
           the adopted design. Company notes and goals stay local.
         </p>}
+        {invoicePolicy(link.sourceId)!==undefined && <InvoiceTrials key={link.processId} company={link.companyId} process={link.processId}/>}
         {changed && <p role="status">Shared design updated. Your local steps are unchanged. Review the shared process before editing.</p>}
         {!!differences.length && <details><summary>Compare step text with shared design ({differences.length})</summary>
           {differences.map(d=><div key={d.id} className="company-context"><div><small>Shared</small>{d.shared}</div><div><small>Company draft</small>{d.local}</div></div>)}

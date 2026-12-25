@@ -517,6 +517,13 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.post('/api/company-changes/:id/manual', (req,res)=>res.json(store.confirmManualWork(req.params.id,req.body)))
   app.get('/api/company-changes/:id',(req,res)=>res.json(store.companyChanges(req.params.id)))
   app.post('/api/company-changes/:id',(req,res)=>res.json(store.changeCompanyPlan(req.params.id,req.body)))
+  app.get('/api/invoice-trials/:company/:process',(req,res)=>{
+    res.set('Cache-Control','no-store').json(store.invoiceTrials(req.params.company,req.params.process))
+  })
+  app.post('/api/invoice-trials',(req,res)=>{
+    try { res.status(201).json(store.saveInvoiceTrial(req.body)) }
+    catch { res.status(409).json({message:'Review the current invoice design and trial history.'}) }
+  })
   app.get('/api/company-design/:id',(req,res)=>res.json(store.companyDesign(req.params.id)))
   app.post('/api/company-design',(req,res)=>res.json(store.saveCompanyDesign(req.body)))
   app.get('/api/execution-choices/:id',(req,res)=>res.json(store.executionChoices(req.params.id,req.query.blueprint,req.query.cadence)))

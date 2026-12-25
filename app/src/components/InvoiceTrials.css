@@ -1,0 +1,7 @@
+.invoice-trial { margin-block: 12px; padding: 12px; background: var(--pbc-surface-soft); border-radius: 10px; }
+.invoice-trial summary { cursor: pointer; padding-block: 8px; font-weight: 600; }
+.invoice-trial fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.invoice-trial label { display: grid; gap: 6px; margin-block: 10px; }
+.invoice-trial :is(input,select,textarea) { background: var(--pbc-surface); color: var(--pbc-text); padding: 8px; min-width: 0; max-width: 100%; border: 1px solid var(--pbc-border-strong); border-radius: 6px; }
+.invoice-trial button { margin: 4px; }
+.invoice-trial details { border-top: 1px solid var(--pbc-border); }

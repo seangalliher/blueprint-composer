@@ -1,3 +1,4 @@
+import { InvoiceTrials } from './InvoiceTrials'
 import { useState } from 'react'
 import { setup } from '../domain/core-foundation'
 import { InvoiceSimulation } from './InvoiceSimulation'
@@ -94,6 +95,7 @@ export function ImplementationReview({
         )}
         {price.blocked && !desired && <p>Only the 1% and 2% invoice examples have a reviewed workflow. Other rules need a separate design.</p>}
         {price.blocked && p.workflows.length>0 && <p>Review existing workflows separately. This blueprint is already linked.</p>}
+        {price.linked && snapshot && align && <InvoiceTrials key={JSON.stringify([snapshot.company,p.id,snapshot.version,snapshot.fingerprint])} {...snapshot} process={p.id}/>}
         {notice && <p role="status">{notice}</p>}
       </div>}
       {p.drift && <strong>The shared design changed. Review the differences before rollout.</strong>}

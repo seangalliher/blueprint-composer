@@ -1,3 +1,4 @@
+import { portableTrial, readTrial } from '../src/domain/invoice-trial.js'
 import { it,expect } from 'vitest'
 import { invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { compileStudioWorkflowDefinition, EMBEDDED_AGENT_NODE_BINDING, verifyWorkflowDefinitionReadback } from './studio-mcp/workflow-compiler.js'
@@ -144,7 +145,18 @@ it('switches only an undeployed company invoice variant, retaining step links an
       const saved=db.saveCompanyDesign({company:company.id,previous:view.history[0]?.version??0,reviewed:false,fingerprint:view.fingerprint,draft})
       return {company:company.id,version:saved.history[0].version,fingerprint:saved.fingerprint,process:local.id}
     }
-    const one={...design('1%'),percent:1 as const}
+    const initial=design('1%')
+    const one={...initial,percent:1 as const}
+    const trial={...initial,previous:null,retry:null,owner:'Controller',feedback:'Ask buyer to check',expected:'Buyer - verify price',action:'Request a revision'}
+    expect(()=>db.saveInvoiceTrial({...trial,action:'Accept local result'})).toThrow()
+    expect(()=>db.saveInvoiceTrial({...trial,process:sister.id})).toThrow()
+    const [baseline]=db.saveInvoiceTrial(trial)
+    expect(baseline).toMatchObject({percent:2,companyPercent:1,result:'AP - routine review',revision:1})
+    expect(()=>db.saveInvoiceTrial(trial)).toThrow()
+    const portable=portableTrial(baseline)
+    expect(Object.keys(readTrial(portable)).sort()).toEqual(['expected','scenario'])
+    expect(()=>readTrial(JSON.stringify({...readTrial(portable),target:'other'}))).toThrow()
+    expect(()=>readTrial(JSON.stringify({...readTrial(portable),scenario:'unknown'}))).toThrow()
     expect(()=>db.alignInvoice(source,{...one,percent:2})).toThrow()
     expect(()=>db.alignInvoice(source,{...one,process:sister.id})).toThrow()
     expect(db.getProcess(other.process.id)).toBeFalsy()
@@ -166,6 +178,15 @@ it('switches only an undeployed company invoice variant, retaining step links an
     const compile=(p:typeof local)=>db.studioPlan(db.getProcess(p.id)!,db.getBlueprint(p.blueprintId)!,{includeDecisions:true})
     expect(compile(local).decisions![0].rule).toBe('invoice-line-strict-v1')
     expect(compile(sister).decisions![0].rule).toBe('invoice-line-v1')
+    expect(db.invoiceTrials(company.id,local.id)).toEqual([baseline])
+    const retry={...trial,previous:baseline.id,retry:baseline.id,feedback:'Correct handoff',action:'Accept local result'}
+    expect(()=>db.saveInvoiceTrial(retry)).toThrow()
+    const current={...retry,fingerprint:updated.fingerprint,version:2}
+    expect(()=>db.saveInvoiceTrial({...current,expected:'AP - routine review',action:'Investigate'})).toThrow()
+    const [replay,prior]=db.saveInvoiceTrial(current)
+    expect(prior).toEqual(baseline)
+    expect(replay).toMatchObject({result:'Buyer - verify price',percent:1,revision:2,retry:baseline.id})
+    expect(db.invoiceTrials(db.directory().companies.find(c=>c.entity==='EAST')!.id,sister.id)).toEqual([])
     expect(db.getProcess(local.id)).toMatchObject({version:2,ownerRole:'AP',outcome:local.outcome,workflows:[]})
     expect(db.getProcessRevision(local.id,1)!.snapshot).toEqual(local)
     const two={...design('2%'),percent:2 as const}
