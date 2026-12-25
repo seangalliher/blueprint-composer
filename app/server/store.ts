@@ -23,7 +23,7 @@ import { goalEvidence } from '../src/domain/goal-evidence.js'
 import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
 import { businessModel } from '../src/domain/business-model.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
-import { companyLabel, companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
+import { applyTemplate, companyTemplate, templateDraft, type CompanyTemplate, companyLabel, companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
 import { z } from 'zod'
 import {replaySet,documentIndex} from '../src/domain/document-set.js'
 import { parseRequirementDocument, validateBlueprint } from '../src/domain/blueprint.js'
@@ -211,6 +211,7 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS company_models (company TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY(company, version));
         CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_profiles (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS company_templates (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_adoptions (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), source TEXT NOT NULL, record TEXT NOT NULL, UNIQUE(company,source));
         CREATE TABLE IF NOT EXISTS process_catalog (
           id TEXT PRIMARY KEY,
@@ -635,7 +636,59 @@ export class BlueprintStore {
     })
   }
 
+  companyTemplates(): CompanyTemplate[] {
+    return this.database.prepare('SELECT record FROM company_templates ORDER BY rowid DESC').all()
+      .map(row => companyTemplate.parse(JSON.parse(row.record as string)))
+  }
+
+  private sharedSource(item: CompanyTemplate['items'][number]) {
+    const process = this.getProcess(item.processId)
+    const blueprint = process && this.getBlueprint(process.blueprintId)
+    if (!process || !blueprint || process.version !== item.processVersion ||
+      blueprint.id !== item.blueprintId || blueprint.version !== item.blueprintVersion ||
+      this.directory().adoptions.some(a => a.processId === process.id || a.blueprintId === blueprint.id))
+      throw new ProcessCatalogError('conflict')
+    return process
+  }
+
+  saveCompanyTemplate(value: unknown) {
+    const draft = templateDraft.parse(value)
+    return this.transaction(() => {
+      for (const item of draft.items) this.sharedSource(item)
+      const template = { ...draft, id: randomUUID() }
+      this.database.prepare('INSERT INTO company_templates VALUES (?,?,?)')
+        .run(template.id, template.name.toLowerCase(), JSON.stringify(template))
+      return template
+    })
+  }
+
+  applyCompanyTemplate(value: unknown) {
+    const input = applyTemplate.parse(value)
+    return this.transaction(() => {
+      const template = this.companyTemplates().find(t => t.id === input.id)
+      if (!template || template.items.some(item => item.required && !input.selected.includes(item.processId)))
+        throw new ProcessCatalogError('conflict')
+      return input.selected.map(id => {
+        const item = template.items.find(i => i.processId === id)
+        if (!item) throw new ProcessCatalogError('conflict')
+        const process = this.sharedSource(item)
+        if (process.ownerRole.trim().toLowerCase() === input.reviewer.toLowerCase())
+          throw new ProcessCatalogError('conflict')
+        return this.adoptFromSource({
+          processId: id, processVersion: item.processVersion, blueprintVersion: item.blueprintVersion,
+          companyId: input.companyId, companyVersion: input.companyVersion,
+          owner: process.ownerRole, reviewer: input.reviewer, today: '', changes: '',
+          metric: process.outcome.metric, direction: process.outcome.direction, goal: process.outcome.description,
+        }, { id: template.id, name: template.name })
+      })
+    })
+  }
+
   adoptProcess(value:unknown) {
+    return this.adoptFromSource(value)
+  }
+
+  private adoptFromSource(value: unknown, template?: Adoption['template']) {
     const input = adoptionChange.parse(value)
     return this.transaction(()=>{
       const {adoptions,companies} = this.directory()
@@ -652,6 +705,7 @@ export class BlueprintStore {
         processId,blueprintId,companyId:company.id,sourceId:current?.sourceId ?? p.id,sourceVersion:current?.sourceVersion ?? p.version,
         baseId:current?.baseId ?? b.id,baseVersion:current?.baseVersion ?? b.version,
         reviewer:input.reviewer,today:input.today,changes:input.changes,
+        ...(template || current?.template ? { template: template ?? current?.template } : {}),
       }
       if (!current) {
         const copy = localBlueprint(b, blueprintId, new Date().toISOString())

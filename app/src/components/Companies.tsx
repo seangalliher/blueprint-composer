@@ -1,5 +1,6 @@
 import { invoicePolicy } from '../domain/invoice-price'
 import { companyLabel } from '../domain/companies'
+import { CompanyTemplates } from './CompanyTemplates'
 import {CompanyDesign} from './CompanyDesign'
 import { useState, type FormEvent } from 'react'
 import { Building2, Plus } from 'lucide-react'
@@ -85,6 +86,7 @@ export function Companies({directory, companyId, select, records, designs, focus
           {link || options.length ? <button disabled={disabled} onClick={customize}>{link?'Customize for company':'Use in a company'}</button>
           : <button disabled={disabled} onClick={()=>manage()}><Plus/>Add company</button>}
         </div></div>
+      {link?.template && <small>Company template · {link.template.name}</small>}
       {link && <><small>Based on {base?.name} · process v{link.sourceVersion} · blueprint v{link.baseVersion}{link.reviewer && ' · Reviewer '+link.reviewer}</small>
         {invoicePolicy(link.sourceId) !== undefined && <p>
           Adopted price rule · {invoicePolicy(link.sourceId) ? '1%' : '2%'} or $100 per line.
@@ -106,11 +108,14 @@ export function Companies({directory, companyId, select, records, designs, focus
         })}</details>}
     </section>}
     {panel==='design'&&company&&<CompanyDesign key={company.id} id={company.id} close={()=>change('')} open={id=>{const p=records.find(r=>r.id===id);if(p){change('');open(p,company.id)}}}/>}
-    {panel && panel!=='design' && <Modal title={panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
-      {panel==='manage' ? <div className="pf-form"><p>Companies organize this local workspace. Each company can tailor a shared process independently.</p>
+    {panel && panel!=='design' && <Modal title={panel==='templates'?'Company templates':panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
+      {panel==='templates' ? <CompanyTemplates directory={directory} shared={shared} designs={designs} initial={companyId}
+        busy={busy} lock={lock} finish={id => { refresh(); select(id); change('') }}/>
+      : panel==='manage' ? <div className="pf-form"><p>Companies organize this local workspace. Each company can tailor a shared process independently.</p>
         {companies.map(c=><div className="pf-between" key={c.id}><button onClick={()=>{select(c.id);change('')}}>{companyLabel(c)} · {adoptions.filter(a=>a.companyId===c.id).length} {adoptions.filter(a=>a.companyId===c.id).length===1?'process':'processes'}</button>
           <button onClick={()=>manage(c)} aria-label={'Edit '+companyLabel(c)}>Edit</button></div>)}
-        <button className="pf-primary" onClick={()=>manage()}>Add company</button></div>
+        <div className="pf-tools"><button className="pf-primary" onClick={()=>manage()}>Add company</button>
+        <button onClick={()=>change('templates')}>Company templates</button></div></div>
       : <form className="pf-form" onSubmit={save}>
         {panel==='profile' ? <>
           <label>Company name<input autoFocus name="name" required maxLength={160} defaultValue={editing?.name}/></label>

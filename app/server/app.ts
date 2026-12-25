@@ -577,6 +577,15 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     try { res.json(store.saveCompany(req.body)) }
     catch { res.status(409).json({message:'Check the company name and refresh before trying again.'}) }
   })
+  app.get('/api/companies/templates', (_,res) => res.json(store.companyTemplates()))
+  app.post('/api/companies/templates', (req,res) => {
+    try { res.status(201).json(store.saveCompanyTemplate(req.body)) }
+    catch { res.status(409).json({message:'Check the template name and shared revisions.'}) }
+  })
+  app.post('/api/companies/templates/apply', (req,res) => {
+    try { res.status(201).json(store.applyCompanyTemplate(req.body)) }
+    catch { res.status(409).json({message:'Refresh the company and review all template references.'}) }
+  })
   app.post('/api/companies/adopt', (req,res)=>{
     try { res.json(store.adoptProcess(req.body)) }
     catch { res.status(409).json({message:'Check the process and company revisions before trying again.'}) }

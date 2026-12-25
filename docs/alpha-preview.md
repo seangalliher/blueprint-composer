@@ -711,6 +711,27 @@ or hierarchy, search, date and scroll position when you return to Company
 structure for that company in this session. Closing the directory directly
 clears the saved position.
 
+### Reuse processes across companies
+
+In **Manage companies**, add a target company. You can leave its legal
+entity blank. Open **Manage companies → Company templates** and choose
+**Create a template**. Name the template, then mark each shared process
+**Required**, **Optional** or **Skip**. Save up to 50 references together.
+The template pins the shared process and workflow blueprint versions in
+this workspace.
+
+Choose the target company, select any optional processes and name an
+independent reviewer. Check the shared owners before adding local drafts.
+A changed source or an already adopted process blocks the selected set.
+If a required revision changed, review the shared design and save a new
+template. Existing company drafts stay intact.
+
+Open a local process to see the template name and base revisions. Use
+**Customize for company** to adjust the reviewer and local outcome. Each
+adoption starts without live workflow links. Company configuration, local
+evidence, access and Studio deployment require separate review. Saving a
+template neither provisions a company in Dynamics 365 nor runs a workflow.
+
 ### Trace the Business Core
 
 In Company model, choose one local company and select **Business Core**.

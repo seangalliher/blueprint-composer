@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react'
+import { companyLabel, type CompanyTemplate, type Directory } from '../domain/companies'
+import type { ManagedProcess } from '../domain/process-catalog'
+import type { Blueprint } from '../domain/contracts'
+import { requestJson } from '../ui/workbench'
+
+const endpoint = '/api/companies/templates'
+
+export function CompanyTemplates({ directory, shared, designs, initial, busy, lock, finish }: {
+  directory: Directory
+  shared: ManagedProcess[]
+  designs: Blueprint[]
+  initial: string
+  busy: boolean
+  lock: (busy: boolean) => void
+  finish: (company: string) => void
+}) {
+  const [templates, list] = useState<CompanyTemplate[]>()
+  const [choice, choose] = useState('')
+  const [target, select] = useState(initial)
+  const [name, rename] = useState('')
+  const [reviewer, assign] = useState('')
+  const [message, say] = useState('')
+  const [items, set] = useState<CompanyTemplate['items']>([])
+  const [extras, include] = useState<string[]>([])
+  useEffect(() => {
+    const controller = new AbortController()
+    void requestJson<CompanyTemplate[]>(endpoint, { signal: controller.signal }).then(data => {
+      list(data)
+      choose(data[0]?.id ?? '')
+    }).catch(() => { if (!controller.signal.aborted) say('Could not load templates. Reopen to try again.') })
+    return () => controller.abort()
+  }, [])
+  if (!templates) return <p role="status">{message || 'Loading templates…'}</p>
+  const template = templates.find(t => t.id === choice)
+  const company = directory.companies.find(c => c.id === target)
+  const rows = template?.items.map(item => {
+    const p = shared.find(p => p.id === item.processId)
+    const b = designs.find(b => b.id === item.blueprintId)
+    const problem = !p || !b ? 'Source unavailable'
+      : p.version !== item.processVersion || p.blueprintId !== item.blueprintId || b.version !== item.blueprintVersion
+        ? 'Source changed. Review a new template.'
+        : directory.adoptions.some(a => a.companyId === target && a.sourceId === p.id)
+          ? 'Already adopted. Existing work is protected.'
+          : reviewer.trim().toLowerCase() === p.ownerRole.trim().toLowerCase()
+            ? 'Choose a reviewer other than the process owner.' : ''
+    return { item, p, problem, selected: item.required || extras.includes(item.processId) }
+  }) ?? []
+  const selected = rows.filter(r => r.selected)
+  function pick(id: string) {
+    choose(id)
+    include([])
+    assign('')
+    say('')
+  }
+  async function save() {
+    lock(true)
+    try {
+      if (template && company) {
+        await requestJson(endpoint + '/apply', { method: 'POST', body: JSON.stringify({
+          id: template.id, companyId: company.id, companyVersion: company.version,
+          selected: selected.map(r => r.item.processId), reviewer,
+        }) })
+        finish(company.id)
+      } else if (!template) {
+        const saved = await requestJson<CompanyTemplate>(endpoint, { method:'POST', body: JSON.stringify({ name, items }) })
+        list(previous => [saved, ...(previous ?? [])])
+        pick(saved.id)
+        rename('')
+        set([])
+        say('Template saved in this workspace. Review before adding drafts.')
+      }
+    } catch {
+      say('Check the company and shared revisions before retrying. Template names must be unique. Refresh to check the saved state.')
+    } finally { lock(false) }
+  }
+  return <div className="pf-form" style={{overflowWrap:'anywhere'}}>
+    <p>Reuse shared processes and their workflow designs. Each company gets editable local drafts. Studio links and ERP settings stay separate.</p>
+    <label>Process template
+      <select disabled={busy} value={choice} onChange={e => pick(e.target.value)}>
+        <option value="">Create a template</option>
+        {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+    </label>
+    {!template ? <>
+      <label>Template name<input maxLength={160} value={name} disabled={busy} onChange={e => rename(e.target.value)} /></label>
+      <p>Choose up to 50 shared designs. Required processes travel together.</p>
+      {!shared.length && <p>Save a shared process first.</p>}
+      {shared.map(p => {
+        const b = designs.find(b => b.id === p.blueprintId)
+        const value = items.find(i => i.processId === p.id)
+        return <label key={p.id}>
+          {p.name} · {p.businessArea} · Process v{p.version} · {b ? 'Blueprint v' + b.version : 'Missing blueprint'}
+          <select disabled={busy || !b} value={value ? value.required ? 'Required' : 'Optional' : 'Skip'}
+            onChange={e => {
+              if (!b) return
+              const rest = items.filter(i => i.processId !== p.id)
+              set(e.target.value === 'Skip' ? rest : [...rest, { processId:p.id, processVersion:p.version,
+                blueprintId:b.id, blueprintVersion:b.version, required:e.target.value === 'Required' }])
+            }}>
+            <option>Skip</option><option>Required</option><option>Optional</option>
+          </select>
+        </label>
+      })}
+      <button className="pf-primary" disabled={busy || !name.trim() || !items.length || items.length > 50}
+        onClick={() => void save()}>Save template</button>
+    </> : <>
+      <label>Target company
+        <select disabled={busy} value={company?.id ?? ''} onChange={e => { select(e.target.value); pick(choice) }}>
+          <option value="">Choose a company</option>
+          {directory.companies.map(c => <option key={c.id} value={c.id}>{companyLabel(c)}</option>)}
+        </select>
+      </label>
+      {!directory.companies.length && <p>Add a company in Manage companies first.</p>}
+      {rows.map(({item,p,problem,selected}) => <div key={item.processId}>
+        <label>
+          <input type="checkbox" checked={selected} disabled={busy || item.required}
+            onChange={e => include(e.target.checked ? [...extras,item.processId] : extras.filter(id => id !== item.processId))}/>
+          {p?.name ?? item.processId} · {item.required ? 'Required' : 'Optional'}
+        </label>
+        <small>Process v{item.processVersion} · Blueprint v{item.blueprintVersion} · {p?.ownerRole}</small>
+        {problem && <p>{problem}</p>}
+      </div>)}
+      <label>Independent reviewer<input maxLength={160} disabled={busy} value={reviewer} onChange={e => assign(e.target.value)}/></label>
+      <button className="pf-primary" disabled={busy || !company || !selected.length || !reviewer.trim() || selected.some(r => r.problem)}
+        onClick={() => void save()}>Add {selected.length} local {selected.length === 1 ? 'draft' : 'drafts'}{company && ' to ' + companyLabel(company)}</button>
+    </>}
+    <p role="status">{message}</p>
+  </div>
+}

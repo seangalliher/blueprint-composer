@@ -19,7 +19,22 @@ export type Company = z.infer<typeof company>
 export function companyLabel(c: Pick<Company,'name'|'qualifier'>) {
   return c.qualifier ? c.name+' · '+c.qualifier : c.name
 }
+export const templateDraft = z.strictObject({
+  name,
+  items: z.array(z.strictObject({
+    processId: name, processVersion: version, blueprintId: name, blueprintVersion: version,
+    required: z.boolean(),
+  })).min(1).max(50).refine(items => new Set(items.map(i => i.processId)).size === items.length),
+})
+export const companyTemplate = templateDraft.extend({ id: z.uuid() })
+export type CompanyTemplate = z.infer<typeof companyTemplate>
+export const applyTemplate = z.strictObject({
+  id: z.uuid(), companyId: z.uuid(), companyVersion: version,
+  selected: z.array(name).min(1).max(50).refine(ids => new Set(ids).size === ids.length),
+  reviewer: name,
+})
 export type Adoption = {
+  template?: Pick<CompanyTemplate, 'id' | 'name'>
   processId:string; companyId:string; blueprintId:string; sourceId:string; sourceVersion:number
   baseId:string; baseVersion:number; reviewer:string; today:string; changes:string
 }

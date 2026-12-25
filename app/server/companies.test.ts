@@ -10,6 +10,58 @@ import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { libraryPack, invoiceStarter } from '../src/domain/library-pack.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 
+it('adopts required and optional references atomically across independent companies', () => {
+  const path = mkdtempSync(join(tmpdir(), 'linked-company-'))
+  const seeds = getSeedBlueprints()
+  let db = new BlueprintStore(path, seeds)
+  try {
+    const source = readFileSync(join(REPO_ROOT, 'samples/process-documents/source-to-pay/invoice-exception-triage.md'), 'utf8')
+    const items = [false, true].map(strict => {
+      const { process, blueprint } = invoicePilot(source, undefined, undefined, strict)
+      db.saveEditedBlueprint(blueprint)
+      const p = db.saveProcess(process)
+      return { processId: p.id, processVersion: p.version, blueprintId: blueprint.id,
+        blueprintVersion: blueprint.version, required: !strict }
+    })
+    const first = db.saveCompany({ name: 'First', version: 1, entity: 'A' })
+    const second = db.saveCompany({ name: 'Second', version: 1, entity: '' })
+    const third = db.saveCompany({ name: 'Third', version: 1, entity: 'B' })
+    const template = db.saveCompanyTemplate({ name:'Manufacturing', items })
+    expect(() => db.saveCompanyTemplate({ name:'manufacturing', items })).toThrow()
+    expect(() => db.saveCompanyTemplate({ name:'Duplicate', items:[items[0],items[0]] })).toThrow()
+    expect(() => db.saveCompanyTemplate({ name:'Private', items, environmentId: crypto.randomUUID() })).toThrow()
+    db.close()
+    db = new BlueprintStore(path, seeds)
+    expect(db.companyTemplates()).toEqual([template])
+    const selected = items.map(i => i.processId)
+    const input = { id:template.id, companyId:first.id, companyVersion:1, selected, reviewer:'Regional controller' }
+    for (const patch of [{ selected: [selected[1]] }, { selected:[...selected,'other'] }, { companyVersion:2 },
+      { reviewer:db.getProcess(selected[0])!.ownerRole }, { selected:[selected[0],selected[0]] }]) {
+      expect(() => db.applyCompanyTemplate({ ...input, ...patch })).toThrow()
+    }
+    expect(db.directory().adoptions).toEqual([])
+    const [a,b] = db.applyCompanyTemplate(input)
+    const [c] = db.applyCompanyTemplate({ ...input, companyId: second.id, selected: [selected[0]] })
+    expect(new Set([a,b,c].map(p => p.blueprintId)).size).toBe(3)
+    expect([a,b,c].every(p => !p.workflows.length)).toBe(true)
+    expect(db.studioPlan(b, db.getBlueprint(b.blueprintId)!, { includeDecisions:true }).decisions?.[0].rule).toBe('invoice-line-strict-v1')
+    expect(() => db.saveCompanyTemplate({ name:'Nested', items:[{...items[0],processId:a.id,blueprintId:a.blueprintId}] })).toThrow()
+    db.adoptProcess({companyId:first.id, companyVersion:1,processId:a.id,processVersion:a.version,blueprintVersion:1,
+      owner:'Local AP',reviewer:'Local manager',metric:'Days',goal:'Reduce delay',direction:'reduce',today:'',changes:''})
+    expect(db.directory().adoptions.find(link => link.processId === a.id)?.template?.id).toBe(template.id)
+    expect(db.getProcess(c.id)?.ownerRole).not.toBe('Local AP')
+    expect(() => db.applyCompanyTemplate(input)).toThrow()
+    const before = db.listProcesses()
+    db.saveEditedBlueprint(db.getBlueprint(items[1].blueprintId)!)
+    expect(() => db.applyCompanyTemplate({ ...input, companyId:third.id })).toThrow()
+    expect(db.listProcesses()).toEqual(before)
+    expect(db.directory().adoptions).toHaveLength(3)
+  } finally {
+    db.close()
+    rmSync(path, { recursive:true, force:true })
+  }
+})
+
 it('preserves reviewed invoice controls in isolated company drafts and refuses changed mappings', () => {
   const path = mkdtempSync(join(tmpdir(), 'company-invoices-'))
   const seeds = getSeedBlueprints()
