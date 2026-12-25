@@ -44,8 +44,7 @@ export function rehearseInvoice(line: typeof exampleLine) {
   }
   const difference = Math.abs(invoiceCents - poCents)
   const total = difference * billed
-  function outcome(strict: boolean) {
-    const policy = invoicePricePolicy(strict)
+  function outcome(policy: ReturnType<typeof invoicePricePolicy>) {
     if (posted > 0)
       return {
         route: 'AP - check prior posting',
@@ -71,5 +70,5 @@ export function rehearseInvoice(line: typeof exampleLine) {
           : 'the unit price difference exceeds ' + policy.percent + '%'
     return { route: 'Buyer - verify price', reason: 'The buyer checks the price because ' + why + '.' }
   }
-  return { invalid, input, difference, total, standard: outcome(false), strict: outcome(true) }
+  return { invalid, input, difference, total, standard: outcome(invoicePricePolicy(false)), strict: outcome(invoicePricePolicy(true)), outcome }
 }

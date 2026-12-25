@@ -1,3 +1,4 @@
+import { InvoiceSimulation } from './InvoiceSimulation'
 import { useState } from 'react'
 import { OperatingHistory } from './OperatingHistory'
 import { CopyPlus } from 'lucide-react'
@@ -170,6 +171,7 @@ function Compare({plan,data,back,mark,send}:{plan:CompanyChange;data:ChangeView;
                   {r.local?'Reset':'Customize'}</button>}
               </div>
             </div>
+            {r.key==='tolerance' && r.local && <InvoiceSimulation source={r.before} draft={r.proposed} stale={stale}/>}
           </div>
         })}
       </div>

@@ -673,6 +673,15 @@ not establish that an asset has been deployed or run.
 5. Record the owner review of the resulting design. Further edits clear it.
    **Discard plan** deletes the saved comparison after confirmation.
 
+**Inspect invoice cases** shows the effect of an edit before you save.
+For a 2% to 1% change, five of the thirteen synthetic cases switch routes.
+Open a case to see the figures and the reason. The examples use a $100
+order price and a separate $100 line limit. Try a decimal like 1.50%.
+A changed source pauses the comparison until review. The simulation runs
+locally without sign-in or credits. It cannot verify ERP permissions or
+configure a workflow. Only the supplied-data invoice guide offers both
+1% and 2% executable variants.
+
 This is a planning copy of selected fields. The original process map,
 connectors, source evidence and operations stay in their existing workspace.
 Ownership and tolerance here are descriptions. They cannot change the

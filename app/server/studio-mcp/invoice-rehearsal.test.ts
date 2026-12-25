@@ -1,3 +1,4 @@
+import { simulateTolerance } from '../../src/domain/invoice-simulation.js'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -101,6 +102,12 @@ it.each([false, true])(
       return route
     })
     expect(projected.count).toBe(routes.filter(route => route === buyer).length)
+    for (const item of simulateTolerance('2%','1%')!.rows) {
+      const input = rehearseInvoice(item.line).input!
+      const investigate = interpret(condition, input) === expected
+      const branch = Object.values(investigate ? step.actions : step.else.actions)[0]!.inputs
+      expect(investigate ? interpret(branch, input) : branch).toBe((strict ? item.next : item.previous).route)
+    }
     for (const [patch, standard, tighter] of cases) {
       const result = rehearseInvoice({ ...exampleLine, ...patch })
       if (!result.input) throw Error('Invalid case')

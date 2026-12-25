@@ -1,0 +1,14 @@
+.policy-preview {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-block: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--pbc-surface-soft);
+  color: var(--pbc-text);
+}
+.policy-preview strong, .policy-preview span {display:block}
+.policy-preview summary {cursor:pointer; color:var(--pbc-link); padding-block:6px}
+.policy-preview .policy-case {border-top:1px solid var(--pbc-border); margin:0; padding:3px 0}
+.policy-preview .policy-case p {margin:6px 0}

@@ -353,6 +353,7 @@ export function CompanyDesign({
                 </section>
               )}
               <CoreSetup
+                baseline={latest?.draft.core}
                 name={view.current.company.name}
                 draft={draft}
                 entity={view.current.company.entity}

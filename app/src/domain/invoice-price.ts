@@ -5,7 +5,13 @@ export function invoicePolicy(id: string) {
 
 /** One USD invoice line. Prices are integer cents, quantity is a whole number. */
 export function invoicePricePolicy(strict: boolean) {
-  const percent = strict ? 1 : 2
+  return simulatedPricePolicy(strict ? 100 : 200)
+}
+
+export function simulatedPricePolicy(basisPoints: number) {
+  if (!Number.isInteger(basisPoints) || basisPoints < 0 || basisPoints > 10000)
+    throw Error('Expected a price tolerance between 0% and 100%.')
+  const percent = basisPoints / 100
   const lineCents = 10_000
   return {
     percent,
@@ -16,7 +22,7 @@ export function invoicePricePolicy(strict: boolean) {
       }
       const difference = BigInt(Math.abs(order - invoice))
       return (
-        difference * 100n > BigInt(order) * BigInt(percent) || difference * BigInt(billed) > BigInt(lineCents)
+        difference * 10000n > BigInt(order) * BigInt(basisPoints) || difference * BigInt(billed) > BigInt(lineCents)
       )
     },
   }

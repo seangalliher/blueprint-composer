@@ -1,3 +1,4 @@
+import { InvoiceSimulation } from './InvoiceSimulation'
 import { FinanceDiscovery } from './FinanceDiscovery'
 import { NewEntity } from './NewEntity'
 import { LedgerComparison } from './LedgerComparison'
@@ -16,11 +17,13 @@ import {
 import './CoreSetup.css'
 
 export function CoreSetup({
+  baseline,
   draft,
   entity,
   name,
   change,
 }: {
+  baseline?: CoreFoundation
   draft: Design
   entity: string
   name: string
@@ -306,6 +309,9 @@ export function CoreSetup({
                 </small>
               </div>
             ))}
+          {group==='Accounts payable' && baseline?.tolerance && c.tolerance!==baseline.tolerance &&
+            <InvoiceSimulation source={baseline.tolerance} draft={c.tolerance}
+              stale={baseline.entity!==c.entity || baseline.environmentId!==c.environmentId}/>}
         </section>
       ))}
       <p>
