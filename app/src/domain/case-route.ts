@@ -78,3 +78,31 @@ export function estimateRoute(steps:ProcessNode[],times:ReadonlyMap<string,Timin
   return {missing,rows,work,wait,assisted,longest,savedWait,
     quicker:work+otherWait,combined:assisted+otherWait}
 }
+
+export function routeMix(b:Blueprint,first:ReadonlyMap<string,string>,second:ReadonlyMap<string,string>,
+  times:ReadonlyMap<string,Timing>,target:string,a:Assumptions,reduction:number,share:number) {
+  if(!Number.isFinite(share)||share<0||share>100)return
+  const left=caseRoute(b,first)
+  const right=caseRoute(b,second)
+  if(left.stop||right.stop)return
+  const split=left.steps.find(n=>first.get(n.id)!==second.get(n.id)&&b.edges.filter(e=>e.from===n.id).length>1)
+  if(!split)return
+  const current=estimateRoute(right.steps,times,target,a,reduction)
+  const pinned=estimateRoute(left.steps,times,target,a)
+  if(!current.rows||!pinned.rows)return
+  // A routing change at one queue must never shorten a different queue on another path.
+  const queue=current.longest.n
+  const saved=pinned.rows.some(r=>r.n.id===queue.id)?current.savedWait:0
+  const blend=(x:number,y:number)=>(x*share+y*(100-share))/100
+  const work=blend(pinned.work,current.work)
+  const wait=blend(pinned.wait,current.wait)
+  const revisedWork=blend(pinned.assisted,current.assisted)
+  const revisedWait=blend(pinned.wait-saved,current.wait-current.savedWait)
+  function branch(choices:ReadonlyMap<string,string>){
+    const edge=b.edges.find(e=>e.from===split!.id&&e.id===choices.get(split!.id))
+    return edge?.label||b.nodes.find(n=>n.id===edge?.to)?.label||'Continue'
+  }
+  return {split,first:branch(first),second:branch(second),queue,work,wait,revisedWork,revisedWait,
+    before:work+wait,after:revisedWork+revisedWait,
+    pinned:pinned.work+pinned.wait,current:current.work+current.wait}
+}

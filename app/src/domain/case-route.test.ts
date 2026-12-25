@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
 import { getSeedBlueprints } from './seeds'
-import { caseRoute,estimateRoute,routeInsight } from './case-route'
+import { caseRoute,estimateRoute,routeInsight,routeMix } from './case-route'
 import { illustrative } from './process-comparison'
 const b=getSeedBlueprints().find(x=>x.id==='invoice-exception-triage')!
 const [start,task,approval,yes,no]=(['trigger','action','approval','end','end'] as const)
@@ -54,4 +54,25 @@ it('keeps waits and approvals even when AI replaces all investigation work',()=>
   expect(estimateRoute(steps,times,task.id,{...illustrative,success:0}).assisted).toBe(39)
   times.delete(approval.id)
   expect(estimateRoute(steps,times,task.id,illustrative)).toEqual({missing:[approval]})
+})
+
+it('weights two branches and applies changes only at the selected steps',()=>{
+  const review={...task,id:'review'}
+  const graph={...example,nodes:[...example.nodes,review],edges:[
+    ...example.edges.slice(0,3),{id:'d',from:approval.id,to:review.id,label:'Return'},
+    {id:'e',from:review.id,to:no.id}]}
+  const first=new Map([[approval.id,'c']])
+  const second=new Map([[approval.id,'d']])
+  const times=new Map([[task.id,{work:10,wait:0}],[approval.id,{work:5,wait:40}],[review.id,{work:30,wait:100}]])
+  const mix=(share:number)=>routeMix(graph,first,second,times,review.id,{...illustrative,success:100},50,share)
+  expect(mix(100)).toMatchObject({before:55,after:55})
+  expect(mix(0)).toMatchObject({before:185,after:109})
+  expect(mix(80)).toMatchObject({before:81,after:65.8,work:21,revisedWork:15.8,wait:60,revisedWait:50,second:'Return'})
+  for(const n of [-1,101,NaN])expect(mix(n)).toBeUndefined()
+  expect(routeMix(graph,first,first,times,'',illustrative,0,50)).toBeUndefined()
+  expect(routeMix(graph,first,new Map(),times,'',illustrative,0,50)).toBeUndefined()
+  times.set(review.id,{work:30,wait:0})
+  expect(mix(100)).toMatchObject({before:55,after:35})
+  times.delete(review.id)
+  expect(mix(50)).toBeUndefined()
 })

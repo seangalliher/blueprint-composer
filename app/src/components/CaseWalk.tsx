@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Blueprint } from '../domain/contracts'
 import type { Assumptions } from '../domain/process-comparison'
-import { canAssist, caseRoute, estimateRoute, routeInsight, type Timing } from '../domain/case-route'
+import { canAssist, caseRoute, estimateRoute, routeInsight, routeMix, type Timing } from '../domain/case-route'
 import { LaneBoard } from './LaneBoard'
 import { LayerContext } from './MapLayers'
 
@@ -17,6 +17,9 @@ export function CaseWalk({b,a}:{b:Blueprint;a:Assumptions}) {
   const selected=b.nodes.find(n=>n.id===focus)??branch??steps[0]
   const work=steps.filter(n=>n.kind!=='trigger'&&n.kind!=='end')
   const run=estimateRoute(steps,times,target,a,reduction)
+  const [pinned,pin]=useState<Map<string,string>>()
+  const [share,weight]=useState(50)
+  const mix=pinned?routeMix(b,pinned,choices,times,target,a,reduction,share):undefined
   const tags=new Map(b.nodes.map(n=>[n.id,'Other route']))
   steps.forEach((n,i)=>tags.set(n.id,(i+1)+' · '+(n.kind==='approval'?'Human review':target===n.id?'AI brief':'On route')))
   const compare=work.some(n=>n.id===target&&canAssist(n))
@@ -90,6 +93,34 @@ export function CaseWalk({b,a}:{b:Blueprint;a:Assumptions}) {
           </div>
         </div>}
     </div>}
-    <small>This walkthrough follows a single route. It does not model concurrent work or update the monthly estimates.</small>
+    {pinned?<div className="wi-mix">
+      <div className="wi-view">
+        <strong>Compare two routes</strong>
+        <button onClick={()=>pin(undefined)}>Clear comparison</button>
+      </div>
+      {mix?<div>
+        <p>{mix.split.label}</p>
+        <label>Share of cases on the first route
+          <input type="range" min="0" max="100" value={share} aria-valuetext={share+' percent first route'}
+            onChange={e=>weight(e.target.valueAsNumber)}/>
+        </label>
+        <div role="status">
+          <p>First · {mix.first} · {share}% · {minutes(mix.pinned)}</p>
+          <p>Current · {mix.second} · {100-share}% · {minutes(mix.current)}</p>
+          <strong>Average per case · {minutes(mix.before)}</strong>
+          {compare||reduction>0?<div>
+            <p>With changes · {minutes(mix.after)} per case</p>
+            <p>Work · {minutes(mix.work)} → {minutes(mix.revisedWork)}<br/>
+              Waiting · {minutes(mix.wait)} → {minutes(mix.revisedWait)}</p>
+            {compare&&<small>AI brief only at {work.find(n=>n.id===target)?.label}</small>}
+            {reduction>0&&<small>Wait reduced by {reduction}% only at {mix.queue.label}</small>}
+          </div>:<p>Try a change above to see its effect across both routes.</p>}
+        </div>
+        <small>Shared steps use the same times. The split starts at an example 50%. Only these two routes count.</small>
+      </div>:<p role="status">First route pinned. Choose a different branch above and complete its times. Then try a change on that route.</p>}
+    </div>:!stop&&run.rows&&choices.size>0?<div className="wi-view">
+      <button onClick={()=>{pin(new Map(choices));weight(50)}}>Pin route to compare</button>
+    </div>:null}
+    <small>Routes follow sequential steps. Closing this window clears case times and comparisons. Monthly estimates stay separate.</small>
   </div>
 }

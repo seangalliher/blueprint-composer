@@ -47,7 +47,24 @@ This is a sequential estimate for one case. It does not model parallel tasks
 or infer the frequency of a route. Editing these times does not change monthly
 estimates. Switching views keeps your inputs until the comparison closes.
 
-## Reading the result
+## Compare two routes
+
+Finish one route and choose **Pin route to compare**. Choose a different
+branch and enter any missing times. The pin keeps the first path. Shared
+steps use the same current inputs on both paths. Choosing a branch clears
+the AI and queue selections, so pick the change on the second route.
+
+Set the share of the first route. The initial 50% is illustrative. The
+second route gets the remaining share. The average covers only those
+two paths, even if other paths exist. For example, if 80% take 55 minutes
+and 20% take 185 minutes, the average is 81 minutes. Halving a 100 minute
+wait unique to the second route saves 10 minutes per case on average.
+An AI brief or wait reduction applies only to paths through the exact
+selected step. Every case reaching the selected AI task is assumed eligible.
+
+Closing the comparison window discards the pin, share and case timings.
+
+## Reading the monthly result
 
 Each case can enter one investigation. The model deducts prevented investigations
 before calculating AI eligibility. Each brief requires verification. Rejected
