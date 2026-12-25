@@ -11,7 +11,7 @@ export const cases = [
 ] as const
 export type Scenario = (typeof cases)[number]
 export const defaults = { staff: 2, ahead: 4, hourly: 60, agentCost: 0.5, preventMinutes: 2 }
-export function replay(base: Blueprint, mode: Mode, scenario: Scenario, options = defaults, c?: Collection) {
+export function replay(base: Blueprint, mode: Mode, scenario: Scenario, options = defaults, c?: Collection, quantities = { ordered:10, received:8 }) {
   const r = roles(base, c)
   if (!r) throw Error('Requires invoice steps')
   const { staff, ahead, hourly, agentCost, preventMinutes } = options
@@ -48,7 +48,7 @@ export function replay(base: Blueprint, mode: Mode, scenario: Scenario, options 
     if (scenario === 'Short receipt' || scenario === 'Missing evidence') {
       stage(
         'early-gate',
-        scenario === 'Short receipt' ? '8 received against 10 ordered' : 'Receipt unavailable',
+        scenario === 'Short receipt' ? quantities.received + ' received against ' + quantities.ordered + ' ordered' : 'Receipt unavailable',
         0,
         0,
         0,
@@ -71,7 +71,7 @@ export function replay(base: Blueprint, mode: Mode, scenario: Scenario, options 
   }
   stage(
     r.agent.id,
-    scenario === 'Short receipt' ? 'Investigate the two-unit shortage' : 'Prepare the variance explanation',
+    scenario === 'Short receipt' ? 'Investigate the shortage of ' + (quantities.ordered - quantities.received) + ' units' : 'Prepare the variance explanation',
     mode === 'Manual' ? 6 : 1,
     0,
     mode === 'Manual' ? 0 : agentCost,

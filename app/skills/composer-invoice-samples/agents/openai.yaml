@@ -1,0 +1,4 @@
+interface:
+  display_name: "Composer Invoice Samples"
+  short_description: "Generate synthetic invoice cases for Blueprint Composer"
+  default_prompt: "Use $composer-invoice-samples to prepare a repeatable offline invoice demo for a manufacturer."

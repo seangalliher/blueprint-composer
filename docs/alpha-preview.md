@@ -165,6 +165,32 @@ outcome separately. Processes in another company stay separate. The panel
 compares current local copies by portable name and ERP Markdown content.
 It cannot detect changes in an external client until someone reports them.
 
+## Rehearse a supplier discrepancy offline
+
+Open an invoice collection blueprint, choose **Compare**, then expand **Sample records**.
+With **Short receipt** selected, the supplier bills ten brake assemblies at USD 25
+each. Receiving has recorded eight. Ask who should investigate the USD 50 difference.
+Play **Assisted** to follow the review, then **Prevention** to see how an earlier
+receipt check changes the handoff. Switch **Case** to try a missing receipt,
+a previous note, a rejection, a timeout or a match.
+
+Under **Make or open a sample pack**, choose an industry, specialty, region, order
+size and seed. Generate six cases and download the current pack for another demo.
+Open the unchanged JSON file in another lab to reproduce those cases. The app
+checks every field against the built-in version 1 generator. Unsupported files and
+extra fields are rejected. The example prices are synthetic. Region selects the
+currency label and does not change replay costs, tax rules or company settings.
+
+**Download generator skill** exports a separate ZIP with the instructions,
+Node.js 24 scripts, metadata, license and notice. Inspect it before use.
+Extract it and run the [sample command](../app/skills/composer-invoice-samples/SKILL.md)
+from that folder. Use a new JSON path. Open only the resulting data file in
+Composer. The app uses the same generator and never runs imported scripts.
+
+Packs live only in the open comparison. They contain no company bindings,
+workflow history or user-supplied records. Closing the lab discards them.
+Opening a pack does not import ERP data, confirm access or run a workflow.
+
 ## Compare invoice skill trials
 
 In a process using the invoice collection, open **Agents → Business skill**.

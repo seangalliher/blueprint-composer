@@ -13,6 +13,8 @@ import './InvoiceLab.css'
 import { ImprovementJournal } from './ImprovementJournal'
 import type { Feedback } from '../domain/improvements'
 import { RedesignTrace } from './RedesignTrace'
+import { generateExamples, route, standard } from '../domain/invoice-examples'
+import { InvoiceExamples } from './InvoiceExamples'
 import { InvoiceEconomics } from './InvoiceEconomics'
 
 type Props = {
@@ -52,6 +54,8 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
   const [costing, costView] = useState(false)
   const [mode, choose] = useState<Mode>('Prevention')
   const [scenario, scenarioTo] = useState<Scenario>('Short receipt')
+  const [examples, loadExamples] = useState(() => generateExamples(standard))
+  const row = examples.rows.find(r => route(r) === scenario)!
   const [options, set] = useState(defaults)
   const [cursor, seek] = useState(0)
   const [playing, play] = useState(false)
@@ -86,7 +90,9 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
     ? modes.map((name) => ({
         name,
         design: fork(base, name, c),
-        frames: replay(base, name, scenario, options, c),
+        frames: replay(base, name, route(row), options, c, {
+          ordered: row.order.quantity, received: row.receipt?.quantity ?? 0,
+        }),
       }))
     : []
   const selected = all.find((x) => x.name === mode)
@@ -211,6 +217,12 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
             />
           ) : (
             <>
+              <InvoiceExamples examples={examples} row={row} load={next => {
+                reset()
+                loadExamples(next)
+                sign('')
+                review(false)
+              }}/>
               <div className="lab-variants">
                 {all.map((x) => {
                   const end = x.frames.at(-1)!

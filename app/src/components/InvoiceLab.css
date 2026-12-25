@@ -34,6 +34,14 @@
   gap: 10px;
   justify-content: space-between;
 }
+.lab-examples { min-width:0; overflow-wrap:anywhere; }
+.lab-examples summary { cursor:pointer; font-weight:600; padding-block:6px; }
+.lab-examples label,.example-documents div { display:grid; min-width:0; gap:5px; }
+.lab-examples fieldset,.example-documents { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:10px; min-width:0; }
+.lab-examples fieldset,.example-documents div { border:1px solid var(--pbc-border); border-radius:10px; padding:12px; }
+.lab-examples select,.lab-examples input { padding:8px; min-width:0; max-width:100%; }
+.lab-examples fieldset button { align-self:end; }
+.example-documents span { color:var(--pbc-text-muted); font-size:13px; }
 .lab-variants {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

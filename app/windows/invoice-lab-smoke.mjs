@@ -1,9 +1,10 @@
 // Run after npm run build. Uses a disposable workspace.
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import JSZip from 'jszip'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
@@ -89,6 +90,53 @@ try {
   const card = dialog.locator('.lane-card').first()
   await expect(card).toBeInViewport()
   await expect(card).toHaveCSS('position', 'absolute')
+  const examples = dialog.locator('.lab-examples')
+  await examples.getByText(/Sample records/).click()
+  await expect(examples).toContainText('Billed above received value by USD 50.00')
+  await examples.getByText('Make or open a sample pack').click()
+  await examples.getByLabel('Industry').selectOption('Construction')
+  await examples.getByLabel('Specialty').selectOption('Residential')
+  await examples.getByLabel('Region').selectOption('UK')
+  await examples.getByLabel('Order size').selectOption('Medium')
+  await examples.getByLabel(/Seed/).fill('0')
+  await expect(button('Generate cases')).toBeDisabled()
+  await examples.getByLabel(/Seed/).fill('2')
+  await button('Generate cases').click()
+  await expect(examples).toContainText('Window frames · 80 received · 100 billed')
+  await expect(examples).toContainText('GBP 527.40')
+  const downloading=page.waitForEvent('download')
+  await button('Download current pack').click()
+  const packPath=await (await downloading).path()
+  const skillDownload=page.waitForEvent('download')
+  await button('Download generator skill').click()
+  const zip=await JSZip.loadAsync(readFileSync(await (await skillDownload).path()))
+  const skillRoot='composer-invoice-samples/'
+  expect(Object.keys(zip.files).sort()).toEqual(['LICENSE','NOTICE','SKILL.md','agents/openai.yaml','scripts/examples.ts','scripts/generate.mjs'].map(f=>skillRoot+f))
+  for (const file of ['scripts/examples.ts','scripts/generate.mjs','SKILL.md','agents/openai.yaml']) {
+    expect(await zip.file(skillRoot+file).async('string')).toBe(readFileSync('skills/'+skillRoot+file,'utf8').replaceAll('\r\n','\n'))
+  }
+  const fromSkill=join(dir,'skill-sample.json')
+  const args=['skills/'+skillRoot+'scripts/generate.mjs','Construction','Residential','UK','Medium','2',fromSkill]
+  execFileSync(process.execPath,args)
+  expect(JSON.parse(readFileSync(fromSkill,'utf8'))).toEqual(JSON.parse(readFileSync(packPath,'utf8')))
+  expect(()=>execFileSync(process.execPath,args,{stdio:'pipe'})).toThrow()
+  await button('Restore example').click()
+  await expect(examples).toContainText('USD 50.00')
+  await examples.getByLabel('Open sample pack').setInputFiles(fromSkill)
+  await expect(examples).toContainText('GBP 527.40')
+  await examples.getByLabel('Open sample pack').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{}')})
+  await expect(examples).toContainText('Could not verify')
+  await expect(examples).toContainText('GBP 527.40')
+  await page.setViewportSize({width:320,height:700})
+  await checkAccess(page,'Sample records')
+  expect(await examples.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true)
+  await page.setViewportSize({width:1280,height:800})
+  await examples.getByText(/Sample records/).click()
+  const sampleSlider=dialog.getByRole('slider')
+  await sampleSlider.press('Home')
+  for(let i=0;i<3;i++) await sampleSlider.press('ArrowRight')
+  await expect(dialog.locator('.lab-controls')).toContainText('80 received against 100 ordered')
+  await button('Reset replay').click()
   await button('Monthly economics').click()
   await button('Pin estimate').click()
   await dialog.getByText('Volume, quality and rates').click()
