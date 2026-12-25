@@ -408,6 +408,9 @@ export async function fetchStudioEnvironments(query?: string, fetcher: typeof fe
   const qs = query?.trim() ? `?query=${encodeURIComponent(query.trim())}` : ''
   const response = await fetcher(`/api/studio/connection/environments${qs}`, { signal })
   const parsed = await parseResponse(response, z.object({ environments: z.array(studioEnvironmentSchema) }))
+  const ids = parsed.environments.map(row => row.id.trim().toLowerCase())
+  if (ids.includes('') || new Set(ids).size !== ids.length)
+    throw new Error('The environment list has missing or repeated IDs. Refresh before choosing a target.')
   return parsed.environments
 }
 

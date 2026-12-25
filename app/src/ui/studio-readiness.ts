@@ -20,6 +20,23 @@ function allowedList(types: readonly string[]): string {
   return types.includes('any') ? 'any type' : orList(types)
 }
 
+// Resolve duplicate names against the full directory, even during a search.
+export function environmentDirectory(list: readonly StudioEnvironment[], query: string) {
+  const names = new Map<string, number>()
+  for (const row of list) {
+    const key = lower(row.name) ?? ''
+    names.set(key, (names.get(key) ?? 0) + 1)
+  }
+  const words = query.toLowerCase().trim().split(/\s+/)
+  const matches = list.filter(row => {
+    const text = [row.name, row.id, row.type, row.location].join(' ').toLowerCase()
+    return words.every(word => text.includes(word))
+  })
+  const label = (row: StudioEnvironment) =>
+    (names.get(lower(row.name) ?? '') ?? 0) > 1 ? row.name + ' · ' + row.id : row.name
+  return { matches, label }
+}
+
 export interface EnvironmentAdvice {
   /** The environment to start with, when one of the listed ones is allowed and is not a production or default environment. */
   readonly recommended?: StudioEnvironment

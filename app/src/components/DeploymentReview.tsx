@@ -89,7 +89,10 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
     <div className="deploy-summary">
       <strong>{choices.length} selected</strong>
       <span>{status?.signedIn && env ? 'Studio · '+env.name+' · '+(env.type ?? 'Unknown type') : 'Local planning'}</span>
-      {status?.signedIn && env && <span>{recorded} of {items.length} linked here</span>}
+      {status?.signedIn && env && <>
+        <span>{recorded} of {items.length} linked here</span>
+        <small>Connected ID · {env.id}</small>
+      </>}
     </div>
     {!enabled && <p role="status">{env && status?.signedIn && selected && env.id !== selected
       ? 'The selection has changed. Choose Use environment above to switch. Links still refer to '+env.name+'.'

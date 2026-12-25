@@ -357,6 +357,8 @@
 }
 
 .environment-comparison{margin-block:10px;overflow-wrap:anywhere}
+.studio-env-id{display:block;overflow-wrap:anywhere;font-size:0.9em;margin-block:4px}
+.environment-comparison button{display:flex;margin-top:8px}
 .environment-comparison summary{cursor:pointer;font-weight:600}
 .environment-comparison section{border-top:1px solid var(--pbc-border);padding-block:10px}
 .environment-comparison p{margin:5px 0;color:var(--pbc-text-muted)}

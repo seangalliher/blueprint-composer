@@ -3,11 +3,22 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { StudioReadiness } from '../components/StudioReadiness'
 import type { StudioConnectionStatus, StudioCreditCapacity, StudioEnvironment } from './studio-mcp-client'
-import { adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from './studio-readiness'
+import { environmentDirectory, adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from './studio-readiness'
 
 const environment = (id: string, name: string, type?: string, location = 'unitedstates'): StudioEnvironment => ({ id, name, ...(type ? { type } : {}), location })
 
 const developer = environment('dev-1', 'Maker Dev', 'Developer')
+it('distinguishes matching names by full ID even when only one matches the search', () => {
+  const rows = [environment('a1','Finance','Sandbox'), environment('a2',' FINANCE ','Sandbox'), environment('a3','East','Trial')]
+  const { matches, label } = environmentDirectory(rows, '  UnitedSTATES  sandbox a2')
+  expect(matches).toEqual([rows[1]])
+  expect(label(rows[1])).toContain('a2')
+  expect(label(rows[0])).toContain('a1')
+  expect(label(rows[2])).toBe('East')
+  expect(environmentDirectory(rows, 'a4').matches).toEqual([])
+  expect(environmentDirectory(rows, '').matches).toEqual(rows)
+})
+
 const sandbox = environment('sbx-1', 'Finance Demo', 'Sandbox')
 const trial = environment('tri-1', 'Trial run', 'Trial')
 const production = environment('prd-1', 'Contoso Prod', 'Production')

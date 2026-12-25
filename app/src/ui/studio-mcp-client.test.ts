@@ -113,6 +113,14 @@ describe('Copilot Studio MCP UI client (#77)', () => {
     expect((caught as StudioMcpClientError).isBridgeMissing).toBe(true)
   })
 
+  it('refuses ambiguous directory identities before selecting a target', async () => {
+    for (const id of [' ', 'Same', 'SAME']) {
+      await expect(fetchStudioEnvironments(undefined, async () => jsonResponse({
+        environments: [{id:'Same', name:'North'}, {id, name:'East'}],
+      }))).rejects.toThrow('missing or repeated IDs')
+    }
+  })
+
   it('lists environments, selects an environment, and surfaces refused production environments', async () => {
     const envs = await fetchStudioEnvironments('sandbox', async (url) => {
       expect(String(url)).toContain('query=sandbox')

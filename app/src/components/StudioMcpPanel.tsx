@@ -52,7 +52,7 @@ import {
   type StudioMcpValidation,
   type StudioWorkflowImportResult,
 } from '../ui/studio-mcp-client'
-import { adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from '../ui/studio-readiness'
+import { environmentDirectory, adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from '../ui/studio-readiness'
 import { EnvironmentProvisioningPanel } from './EnvironmentProvisioningPanel'
 import { ProcessInspection } from './ProcessInspection'
 import { StudioReadiness } from './StudioReadiness'
@@ -630,6 +630,7 @@ export function StudioMcpPanel({
   const [reviewBusy, setReviewBusy] = useState(false)
   const [status, setStatusState] = useState<StudioConnectionStatus | null>(null)
   const [environments, setEnvironments] = useState<StudioEnvironment[]>([])
+  const [environmentQuery, searchEnvironments] = useState('')
   const [selectedEnvId, setSelectedEnvId] = useState('')
   const [bridgeMissing, setBridgeMissing] = useState('')
   const [busyAction, setBusyAction] = useState<string | null>(null)
@@ -675,6 +676,7 @@ export function StudioMcpPanel({
         previous?.signedIn !== value?.signedIn) {
       envAbortRef.current?.abort()
       setEnvironments([])
+      searchEnvironments('')
       setSelectedEnvId('')
     }
     statusRef.current = value
@@ -1006,6 +1008,7 @@ export function StudioMcpPanel({
   const blocks=new Map<string,string>()
   if(failed && status?.environment)blocks.set(status.environment.id,failed.next??failed.detail)
   const advice = adviseEnvironments(environments, status?.allowedEnvironmentTypes, selectedEnvId,blocks)
+  const directory = environmentDirectory(environments, environmentQuery)
   const listedTarget = environments.find(e => e.id === selectedEnvId)
   const pendingTarget = !!active && !!listedTarget && active.id !== listedTarget.id
   const denied = !activeListed || !!restricted || active?.canAuthor === false || !!active?.isDefault || active?.type?.toLowerCase() === 'default'
@@ -1091,11 +1094,13 @@ export function StudioMcpPanel({
                     {environments.length === 0 && <option value="">No environments loaded</option>}
                     {environments.map(env => (
                       <option key={env.id} value={env.id}>
-                        {env.name}{env.type ? ` (${env.type})` : ''}{env.location ? ` — ${env.location}` : ''}{advice.recommended?.id === env.id ? ' — suggested' : ''}
+                        {directory.label(env)}{env.type ? ` (${env.type})` : ''}{env.location ? ` — ${env.location}` : ''}{advice.recommended?.id === env.id ? ' — suggested' : ''}
                       </option>
                     ))}
                   </select>
-                  <span id="studio-mcp-environment-note" className="studio-env-note">{advice.notes.get(selectedEnvId) ?? ''}</span>
+                  <span id="studio-mcp-environment-note" className="studio-env-note">{advice.notes.get(selectedEnvId) ?? ''}
+                    {listedTarget && <span className="studio-env-id">Target ID · {listedTarget.id}</span>}
+                  </span>
                 </label>
                 <button type="button" className="button button-secondary" disabled={anythingBusy || !selectedEnvId || environments.length === 0} onClick={() => void handleSelectEnvironment()}>
                   {busyAction === 'environment' ? <LoaderCircle size={15} className="spin" /> : <CheckCircle2 size={15} />}
@@ -1110,23 +1115,36 @@ export function StudioMcpPanel({
               )}
               {pendingTarget && (
                 <p role="status" className="boundary-note">
-                  Still connected to {active.name}. Select Use environment to switch to {listedTarget.name}.
-                  Checks below apply to {active.name}.
+                  Still connected to {active.name} ({active.id}). Select Use environment to switch to {listedTarget.name} ({listedTarget.id}).
+                  Checks below apply to the connected environment.
                 </p>
               )}
               {environments.length>0&&<details className="environment-comparison">
                 <summary>Compare environments · {environments.length}</summary>
-                <p>Suggestions favor reported maker access in sandbox and developer environments. Trials come last. Select an environment to check it. Reading workflows does not prove maker access.</p>
-                {environments.map(e=>{
+                <p>Suggestions favor reported maker access in sandbox and developer environments. Trials come last. Choose a target here, then select Use environment above to connect. Reading workflows does not prove maker access.</p>
+                <label className="field">Find an environment
+                  <input type="search" placeholder="Name, ID, region or type" value={environmentQuery}
+                    onChange={event=>searchEnvironments(event.target.value)} />
+                </label>
+                <p role="status">{directory.matches.length ? directory.matches.length+' of '+environments.length+' shown' : 'No matches. Clear the search to see all environments.'}</p>
+                {directory.matches.map(e=>{
                   const active=status?.signedIn&&status.environment?.id===e.id
                   const access=active && e.canAuthor !== false ? status?.environment?.canAuthor ?? e.canAuthor : e.canAuthor
                   const isDefault=e.type?.toLowerCase()==='default'||e.isDefault===true||(active && status?.environment?.isDefault)
                   const finding=(id:'capacity'|'workflows')=>active?readiness.checks.find(c=>c.id===id)?.detail:'Not checked'
                   return <section key={e.id}>
-                    <b>{e.name} · {e.type??'Type unknown'}</b>
+                    <b>{e.name} · {e.type??'Type unknown'}{active?' · Connected':''}</b>
+                    <span className="studio-env-id">ID · {e.id}</span>
                     <p>{e.location||'Region unknown'} · {isDefault?'Default':e.isDefault===false?'Non-default':'Default status unknown'} · {access===undefined?'Maker access unverified':access?'Maker access reported':'No maker access'}</p>
                     <p>{advice.notes.get(e.id)}</p>
                     <small>Credits · {finding('capacity')}<br/>Workflows · {finding('workflows')}</small>
+                    {selectedEnvId===e.id ? <p>Selected target</p> :
+                      <button type="button" className="button button-secondary" disabled={anythingBusy}
+                        aria-label={'Choose target · '+directory.label(e)}
+                        onClick={()=>{
+                          setSelectedEnvId(e.id)
+                          document.getElementById('studio-mcp-environment')?.focus()
+                        }}>Choose target</button>}
                   </section>
                 })}
               </details>}

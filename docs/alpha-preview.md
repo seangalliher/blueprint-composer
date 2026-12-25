@@ -291,7 +291,10 @@ workflow name looks familiar. This snapshot leaves your links unchanged.
 A missing result can also mean missing access. Check Studio before creating
 another draft. Changing the environment clears the comparison.
 
-1. Expand the environment settings to sign in and choose **Use environment**.
+1. Expand environment settings and sign in. For a long list, open
+   **Compare environments**. Search by name, type, region or environment ID.
+   **Choose target** returns focus to the picker. Check the ID, especially
+   when names repeat. Only **Use environment** switches the connection.
    The company is the owner of the process. The environment is the Studio
    destination. Changing the destination clears the active review.
    Suggestions prioritize reported maker access in developer environments
