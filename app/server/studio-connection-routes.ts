@@ -321,6 +321,31 @@ export function registerStudioConnectionRoutes(
     ))
   })
 
+  app.post('/api/studio/mcp/compare-candidate', async (request, response) => {
+    const parsed = z.strictObject({
+      jobId: z.string().min(1).max(160), workflowId: z.guid(), environmentId: z.guid(),
+      signInKey: z.string().regex(/^[a-f0-9]{32}$/),
+    }).safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const { jobId, workflowId, environmentId, signInKey } = parsed.data
+    const { plan, binding, target } = store.interruptedCreation(jobId)
+    if (target.environmentId?.toLowerCase() !== environmentId.toLowerCase())
+      throw new ApiError('VERSION_CONFLICT')
+    const { modelSeriesMap, ...connectionBinding } = binding
+    request.socket.setTimeout(105_000)
+    response.set('Cache-Control', 'no-store')
+    const report = await withDisconnectSignal(response, signal =>
+      observer.checkWorkflowDrift(workflowId.toLowerCase(), plan, connectionBinding, {
+        expectedEnvironmentId: environmentId.toLowerCase(), candidateName: plan.name,
+        fresh: true, requireIdentity: true, reviewAccount: signInKey, modelSeriesMap, signal,
+      }))
+    store.interruptedCreation(jobId)
+    response.json({
+      jobId, workflowId, environmentId, status: report.status,
+      lifecycle: report.lifecycle ?? 'unknown', checkedAt: report.checkedAt,
+    })
+  })
+
   app.post('/api/studio/mcp/drift', async (request, response) => {
     request.socket.setTimeout(60_000)
     const parsed = mcpDriftSchema.safeParse(request.body)

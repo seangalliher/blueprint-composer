@@ -117,6 +117,7 @@ function makeMcpHarness(options: {
   validationValid?: boolean
   tamperReadback?: boolean
   failReadbackOnce?: boolean
+  loseCreateResponse?: boolean
   createFails?: boolean
   createDelayMs?: number
   omitAgentNodeConnection?: boolean
@@ -252,6 +253,7 @@ function makeMcpHarness(options: {
             envId: activeEnvId,
             state: 'Draft',
           })
+          if (options.loseCreateResponse) return { isError: true, text: 'Service busy.' }
           return {
             json: {
               workflowId: CREATED_FLOW_ID,
@@ -666,6 +668,55 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(await planner({})).toMatchObject({status:200,json:{revision:'rev-1',status:'aligned',lifecycle:'draft'}})
       expect(h.calls.slice(mark).map(c=>c.action)).toEqual(['get_definition','get_summary'])
       expect((await api.getJson('/api/company-design/'+company.id)).json.fingerprint).toBe(view.fingerprint)
+    } finally { await api.close() }
+  })
+
+  it('compares an interrupted attempt without adopting, resolving or retrying it', async () => {
+    const dir = makeTempDir()
+    const { blueprint, process, plan } = samplePlan()
+    const db = new BlueprintStore(dir, [blueprint])
+    await db.close()
+    let duringRead: (() => Promise<void>) | undefined
+    const h = makeMcpHarness({ grouping: true, loseCreateResponse: true,
+      publishing: { grants: approvedPublishGrants, tool: publishableManageWorkflowsTool, onSummaryRead: () => duringRead?.() } })
+    await h.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const api = await startPublishRoutes(h, dir)
+    try {
+      const create = () => api.postJson('/api/studio/mcp/create', {
+        processId: process.id, processVersion: process.version, blueprintVersion: blueprint.version,
+        confirmEnvironmentId: SANDBOX_ENV_ID, confirmDisplayName: plan.name,
+      })
+      expect((await create()).status).not.toBe(201)
+      const history = async () => (await api.getJson('/api/processes/' + process.id + '/history')).json.jobs[0]
+      const job = await history()
+      expect(job.status).toBe('failed')
+      expect(job.workflowUrl).toBeUndefined()
+      const signInKey = (await h.connection.status()).signInKey
+      const read = (patch = {}) => api.postJson('/api/studio/mcp/compare-candidate', {
+        jobId: job.id, workflowId: CREATED_FLOW_ID, environmentId: SANDBOX_ENV_ID, signInKey, ...patch,
+      })
+      const mark = h.calls.length
+      expect((await read({ environmentId: CREATED_FLOW_ID })).status).toBe(409)
+      expect((await read({ signInKey: '0'.repeat(32) })).status).not.toBe(200)
+      expect(h.calls).toHaveLength(mark)
+      expect(await read()).toMatchObject({ status: 200, json: { status: 'aligned', lifecycle: 'draft' } })
+      expect(h.calls.slice(mark).map(call => call.action)).toEqual(['get_definition','get_summary'])
+      h.tamper()
+      expect((await read()).json.status).toBe('drifted')
+      h.persisted.get(CREATED_FLOW_ID)!.displayName = 'Another draft'
+      expect((await read()).status).not.toBe(200)
+      expect(await history()).toEqual(job)
+      expect((await create()).status).not.toBe(201)
+      expect(h.calls.filter(c => c.action === 'create')).toHaveLength(1)
+      h.tamper(false)
+      h.persisted.get(CREATED_FLOW_ID)!.displayName = plan.name
+      duringRead = async () => {
+        await api.postJson('/api/studio-drafts/' + job.id + '/reconcile', {
+          outcome: 'no-draft-found', note: 'Another reviewer resolved this test attempt',
+        })
+      }
+      expect((await read()).status).not.toBe(200)
+      expect((await history()).reconciliation.outcome).toBe('no-draft-found')
     } finally { await api.close() }
   })
 

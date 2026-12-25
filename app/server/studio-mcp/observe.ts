@@ -815,7 +815,7 @@ export class StudioMcpObserver {
     workflowId: string,
     plan: StudioDraftPlan,
     expectedBinding: AgentNodeConnectionBinding,
-    options: { expectedEnvironmentId?: string; modelSeriesMap?: Readonly<Record<string, string>>; signal?: AbortSignal; fresh?: boolean; requireIdentity?: boolean; reviewAccount?: string } = {},
+    options: { expectedEnvironmentId?: string; modelSeriesMap?: Readonly<Record<string, string>>; signal?: AbortSignal; fresh?: boolean; requireIdentity?: boolean; reviewAccount?: string; candidateName?: string } = {},
   ): Promise<WorkflowDriftReport> {
     return this.connection.runExclusive(async () => {
       const environment = await this.requireSignedInEnvironment()
@@ -894,6 +894,12 @@ export class StudioMcpObserver {
           if ((source.workflowId !== undefined && String(source.workflowId).toLowerCase() !== workflowId.toLowerCase()) ||
               (source.environmentId !== undefined && String(source.environmentId).toLowerCase() !== environment.id.toLowerCase()))
             throw new DetailedApiError('STUDIO_CALL_REFUSED', 'The Studio summary identity changed.')
+        }
+        if (options.candidateName !== undefined) {
+          const expected = options.candidateName.trim().toLowerCase()
+          const names = [root.displayName, data?.displayName, item?.displayName].filter(s => s !== undefined)
+          if (!names.length || names.some(s => typeof s !== 'string' || s.trim().toLowerCase() !== expected))
+            throw new DetailedApiError('STUDIO_CALL_REFUSED', 'The candidate name could not be confirmed.')
         }
         lifecycle = !result.isError && !summary.failed && item ? normalizeLifecycle(pickString(item, ['state'])) : 'unknown'
       }

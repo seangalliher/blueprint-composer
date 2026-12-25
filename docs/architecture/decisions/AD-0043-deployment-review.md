@@ -58,3 +58,15 @@ and version, company assignment and profile version. Check the saved link
 before and after the read. Match the retained plan to the requested workflow.
 Changing the target or design invalidates the displayed result. Keep this
 read separate from validation, creation, retry and operation.
+
+## Read an interrupted creation candidate
+
+For a failed attempt without a recorded URL or resolution, the owner can select an
+exact-name inventory result and compare the Studio definition against the immutable
+plan and retained connection binding. Recheck the sign-in, selected sandbox,
+candidate name, workflow ID, environment ID and attempt. Return only a dated
+comparison and lifecycle. Never claim attribution from matching content, adopt a link,
+clear a write latch or retry. Require independent manual reconciliation.
+
+Exercise a simulated lost response after persistence, missing and changed identities,
+model or definition differences, a stale session, and a concurrent resolution.

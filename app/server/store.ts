@@ -1064,6 +1064,21 @@ export class BlueprintStore {
     return row ? JSON.parse(row.record as string) as StudioDraftJob : undefined
   }
 
+  interruptedCreation(id: string) {
+    const job = this.getStudioDraft(id)
+    if (!job || job.status !== 'failed' || job.workflowUrl || job.reconciliation) {
+      throw new ApiError('STUDIO_RECONCILIATION_NOT_ALLOWED')
+    }
+    const artifact = this.artifactRepository().get(id)
+    const plan = artifact?.snapshot.plan
+    const target = artifact?.manifest.targetScope
+    const binding = this.getStudioDraftBinding(id)
+    if (!plan || !binding || !target || plan.processId !== job.processId ||
+        plan.processVersion !== job.processVersion || plan.blueprintId !== job.blueprintId ||
+        plan.blueprintVersion !== job.blueprintVersion) throw new ApiError('INVALID_STUDIO_DRAFT')
+    return { plan, binding, target }
+  }
+
   getStudioDraftPlan(id: string): StudioDraftPlan | undefined {
     const row = this.database.prepare('SELECT plan FROM studio_drafts WHERE id = ?').get(id)
     return row ? JSON.parse(row.plan as string) as StudioDraftPlan : undefined

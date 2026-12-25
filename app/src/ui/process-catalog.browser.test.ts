@@ -1805,6 +1805,25 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('records that no draft was fo
     await uiExpect(dialog).not.toContainText('unrelated')
     await uiExpect(dialog.getByRole('checkbox')).not.toBeChecked()
     expect(inventoryCalls).toEqual(Array(2).fill('GET ?environmentId='+envId))
+    let changed = false
+    await page.route('**/api/studio/mcp/compare-candidate', route => {
+      const body = route.request().postDataJSON()
+      expect(body).toEqual({ jobId: failed.id, workflowId: 'first-match', environmentId: envId, signInKey: 'initial' })
+      return route.fulfill({ json: {
+        ...body, workflowId: changed ? 'stale' : body.workflowId,
+        status: 'aligned', lifecycle: 'draft', checkedAt: new Date().toISOString(),
+      } })
+    })
+    const compare = dialog.getByRole('button', { name: 'Compare with saved attempt' })
+    await uiExpect(compare).toHaveCount(1)
+    await dialog.getByRole('checkbox').check()
+    await compare.click()
+    await uiExpect(dialog).toContainText('The definition matches')
+    await uiExpect(dialog.getByRole('checkbox')).not.toBeChecked()
+    changed = true
+    await compare.click()
+    await uiExpect(dialog).toContainText('Could not verify this candidate')
+    await uiExpect(dialog).not.toContainText('The definition matches')
     await page.keyboard.press('Escape')
     await uiExpect(dialog).toHaveCount(0)
     await uiExpect(open).toBeFocused()
