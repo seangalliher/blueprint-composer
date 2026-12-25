@@ -815,9 +815,15 @@ Expand **Local checks at save** immediately after the switch. Composer compares
 the two local rules using thirteen synthetic invoice lines. It also checks the
 saved records for other companies using either shared invoice variant before
 and after the change. Any unexpected difference rolls back the switch. A copy
-that cannot compile is labeled unverified. The report lasts for this save and
-covers local invoice examples only. It cannot verify tenant settings, connected
-workflows, customized rules or operating results.
+that cannot compile is labeled unverified. The named peer comparison lasts for this save.
+
+Use **Show saved rule checks** in the same process after reopening Composer.
+Choose a switch and expand a line to compare the two expectations, recorded
+routes and reasons. The saved report retains the input amounts, quantities,
+suite version, revisions and aggregate peer counts. It excludes other company
+names. Only successful local switches made since this feature was installed
+have reports. These checks cannot verify tenant settings, connected workflows,
+customized rules or operating results.
 
 This is a planning copy of selected fields. The original process map,
 connectors, source evidence and operations stay in their existing workspace.

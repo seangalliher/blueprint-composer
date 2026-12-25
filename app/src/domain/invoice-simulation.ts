@@ -3,6 +3,19 @@ import { exampleLine, rehearseInvoice } from './invoice-rehearsal'
 
 const review = 'AP - routine review'
 const buyer = 'Buyer - verify price'
+export type SwitchReport = {
+  suite:'invoice-tolerance/1'
+  time:string
+  owner:string
+  blueprint:string
+  before:{design:number,process:number,revision:number,percent:number}
+  after:{design:number,process:number,revision:number,percent:number}
+  peers:number
+  unverified:number
+  rows:NonNullable<ReturnType<typeof simulateTolerance>>['rows']
+  changed:number
+}
+
 type Sample = {
   title:string
   fields:Partial<typeof exampleLine>
@@ -39,7 +52,7 @@ export function simulateTolerance(source:string, draft:string) {
     const next = test.outcome(proposed)
     const difference = Math.abs(test.input.invoiceCents-10000)
     const expectedAt = (limit:number)=>expected ?? (difference>limit ? buyer : review)
-    return {title,line,previous,next,expected:expectedAt(after),changed:previous.route!==next.route,
+    return {title,line,previous,next,expectedBefore:expectedAt(before),expected:expectedAt(after),changed:previous.route!==next.route,
       broken:previous.route!==expectedAt(before) || next.route!==expectedAt(after)}
   })
   rows.sort((a,b)=>Number(b.broken)-Number(a.broken) || Number(b.changed)-Number(a.changed))

@@ -12,7 +12,7 @@ import { compareSamples, type SampleReceipt, type SampleReview } from '../src/do
 import { readExamples } from '../src/domain/invoice-examples.js'
 import { trialCase, trialInput, trialResult, type Trial } from '../src/domain/invoice-trial.js'
 import { checkApprovals, type ImpactReport } from '../src/domain/approval-regression.js'
-import { simulateTolerance } from '../src/domain/invoice-simulation.js'
+import { simulateTolerance, type SwitchReport } from '../src/domain/invoice-simulation.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
 import {skillImpact} from '../src/domain/skill-impact.js'
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
@@ -222,6 +222,10 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS company_invoice_samples (
           company TEXT NOT NULL, seed INTEGER NOT NULL, receipt TEXT NOT NULL, pack TEXT NOT NULL,
           PRIMARY KEY(company,seed)
+        );
+        CREATE TABLE IF NOT EXISTS invoice_switch_reports (
+          company TEXT NOT NULL, process TEXT NOT NULL, revision INTEGER NOT NULL, report TEXT NOT NULL,
+          PRIMARY KEY(company,process,revision)
         );
         CREATE TABLE IF NOT EXISTS invoice_trials (
           id TEXT PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL, record TEXT NOT NULL
@@ -1197,6 +1201,12 @@ export class BlueprintStore {
       })
   }
 
+  invoiceSwitchReports(company:string,process:string):SwitchReport[] {
+    if(!this.directory().adoptions.some(a=>a.companyId===company && a.processId===process)) return []
+    return this.database.prepare('SELECT report FROM invoice_switch_reports WHERE company=? AND process=? ORDER BY revision DESC')
+      .all(company,process).map(row=>JSON.parse(String(row.report)) as SwitchReport)
+  }
+
   alignInvoice(source:string, input:{company:string;version:number;fingerprint:string;process:string;percent:1|2}) {
     return this.transaction(()=>{
       const view = this.companyDesign(input.company)
@@ -1250,6 +1260,15 @@ export class BlueprintStore {
         fingerprint:this.companyDesign(input.company).fingerprint,draft:{...latest.draft,requirements}})
       this.checkCompanyPriceRule(process.id)
       if (!isDeepStrictEqual(protectedPeers,this.invoicePeers(input.company))) throw new ApiError('VERSION_CONFLICT')
+      const report:SwitchReport={
+        suite:'invoice-tolerance/1',time:new Date().toISOString(),owner:record.ownerRole,blueprint:previous.id,
+        before:{design:latest.version,process:record.version,revision:previous.version,percent:sample.source},
+        after:{design:saved.history[0].version,process:process.version,revision:revised.version,percent:sample.draft},
+        peers:protectedPeers.length,unverified:protectedPeers.filter(p=>!('route' in p.row)).length,
+        rows:sample.rows,changed:sample.changed,
+      }
+      this.database.prepare('INSERT INTO invoice_switch_reports (company,process,revision,report) VALUES (?,?,?,?)')
+        .run(input.company,process.id,revised.version,JSON.stringify(report))
       return {...saved,isolation:{process:process.id,cases:sample.rows.length,changed:sample.changed,peers:protectedPeers.map(p=>p.row)}}
     })
   }

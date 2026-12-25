@@ -1,3 +1,4 @@
+import { InvoiceSwitchHistory } from './InvoiceSwitchHistory'
 import { InvoiceTrials } from './InvoiceTrials'
 import { useState } from 'react'
 import { setup } from '../domain/core-foundation'
@@ -82,6 +83,7 @@ export function ImplementationReview({
       </details>}
       {price && <div>
         <strong>Invoice routing · {p.priceRule}% or $100 per line</strong>
+        {snapshot && <InvoiceSwitchHistory key={JSON.stringify([snapshot.company,p.id,p.revision])} company={snapshot.company} process={p.id}/>}
         <p>{price.message} {price.blocked ? 'Resolve the linked requirement and save the design before creating a Studio draft.' :
           price.linked ? 'Linked to company setup.' : 'No tolerance requirement linked.'}</p>
         {price.points!==undefined && p.priceRule!==undefined && price.points!==p.priceRule*100 &&

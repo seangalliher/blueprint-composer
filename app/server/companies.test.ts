@@ -222,7 +222,18 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(editedPeer).toBe(true)
     expect(db.getBlueprint(sister.blueprintId)?.version).toBe(1)
     expect(db.getBlueprint(local.blueprintId)?.version).toBe(1)
+    expect(db.invoiceSwitchReports(company.id,local.id)).toEqual([])
     const updated=db.alignInvoice(source,one)
+    const [report]=db.invoiceSwitchReports(company.id,local.id)
+    expect(report).toMatchObject({suite:'invoice-tolerance/1',peers:1,unverified:0,changed:5,
+      before:{design:1,process:1,revision:1,percent:2},after:{design:2,process:2,revision:2,percent:1}})
+    expect(report.rows).toHaveLength(13)
+    expect(report.rows.every(r=>r.expectedBefore===r.previous.route && r.expected===r.next.route)).toBe(true)
+    expect(report.rows.find(r=>r.title==='$101.50 invoice')).toMatchObject({
+      line:{order:'100.00',invoice:'101.50'},expectedBefore:'AP - routine review',expected:'Buyer - verify price',
+    })
+    expect(JSON.stringify(report)).not.toContain('East')
+    expect(db.invoiceSwitchReports(company.id,sister.id)).toEqual([])
     expect(updated.isolation).toEqual({process:local.id,cases:13,changed:5,peers:[
       {label:'East',version:1,percent:2,route:'AP - routine review'},
     ]})
@@ -262,6 +273,13 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(()=>db.alignInvoice(source,next)).toThrow()
     expect(db.getProcess(local.id)!.version).toBe(3)
     expect(db.companyDesign(company.id).history[0].version).toBe(next.version)
+    db.close()
+    db=new BlueprintStore(path,seeds)
+    const history=db.invoiceSwitchReports(company.id,local.id)
+    expect(history).toHaveLength(2)
+    expect(history[1]).toEqual(report)
+    expect(history[0]).toMatchObject({before:{percent:1},after:{percent:2},peers:1,unverified:1})
+    expect(db.invoiceSwitchReports(db.directory().companies.find(c=>c.entity==='EAST')!.id,local.id)).toEqual([])
   } finally {db.close();rmSync(path,{recursive:true,force:true})}
 })
 
