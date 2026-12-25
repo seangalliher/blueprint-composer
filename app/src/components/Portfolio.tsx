@@ -31,7 +31,8 @@ import { InvoiceAlternative } from './InvoiceAlternative'
 import {InvoiceLab} from './InvoiceLab'
 import {CompanyModel} from './CompanyModel'
 import {StrategyLink} from './Strategy'
-import {exampleStrategy,type Strategy} from '../domain/strategy'
+import {ProcessPurpose} from './ProcessPurpose'
+import {current as currentStrategy,exampleStrategy,type Strategy} from '../domain/strategy'
 import type {Focus,Trail} from './MapLayers'
 import {participation} from '../ui/swimlanes'
 import './Portfolio.css'
@@ -263,13 +264,39 @@ export function Portfolio() {
     const saved = records.find(p => p.id === id)
     return saved && blueprints.some(b => b.id === saved.blueprintId) ? () => open(saved, 'Blueprint') : undefined
   }}/>
+  function purpose(p:ManagedProcess, earlier=false) {
+    const b=blueprints.find(item=>item.id===p.blueprintId)
+    return earlier ? <small>Earlier revision · Current targets do not apply.</small> :
+      <ProcessPurpose p={p} b={b} plan={plans.find(s=>s.processId===p.id)}/>
+  }
+  function byProcess(p:ManagedProcess) {
+    const flows=page==='Workflows'
+    const steps=flows?[]:agents(p)
+    if(!(flows?p.workflows.length:steps.length))return null
+    const version=blueprints.find(b=>b.id===p.blueprintId)?.version
+    return <div className="pf-purpose" key={p.id}>
+      <small>{sample?'Northwind · Sample':label(p)} · {p.businessArea}</small>
+      <h3>{p.name}</h3>
+      {purpose(p,flows&&!p.workflows.some(w=>w.blueprintVersion===version))}
+      <button className="pf-link" onClick={()=>open(p,'Outcomes')}>Review outcomes <ArrowRight/></button>
+      <button className="pf-link" onClick={()=>{setModelSelection({term:'',processId:p.id});go({page:'Company model',company:sample?'':companyOf(p)})}}>Company model <ArrowRight/></button>
+      {flows?p.workflows.map(w=>workflowRow(p,w)):steps.map(n=>roleRow({p,n}))}
+    </div>
+  }
   const workflowRow = (p: ManagedProcess, w: WorkflowLink) => <button key={p.id + w.url} data-focus={active && stage === 4 && w === process?.workflows[0]} className="pf-row" onClick={() => open(p, 'Workflows', w)}>
-    <Workflow/><span><strong>{w.name}</strong><small>{!sample && label(p)+' · '}{p.name} · Blueprint v{w.blueprintVersion}</small></span><em>{w.lifecycle}</em><ChevronRight/></button>
+    <Workflow/><span><strong>{w.name}</strong><small>{!sample && label(p)+' · '}{p.name} · Blueprint v{w.blueprintVersion}{w.blueprintVersion!==blueprints.find(b=>b.id===p.blueprintId)?.version && ' · Current targets unconfirmed'}</small></span><em>{w.lifecycle}</em><ChevronRight/></button>
   const processRow = (p: ManagedProcess) => <button className="pf-row" data-focus={active && stage === 1 && p.id === invoiceId} key={p.id} onClick={() => open(p)}>
     <FileText/><span><strong>{p.name}</strong><small>{!sample && label(p)+' · '}{p.businessArea} · {p.ownerRole}</small></span>
     <em>{p.workflows.length ? qty(p.workflows.length, 'workflow') : 'No workflow'}</em><ChevronRight/></button>
-  const roleRow = ({ p, n }: typeof roles[number]) => <details className="pf-role" key={p.id + n.id}><summary><Bot size={19}/> {n.label} · {n.lane}</summary>
+  const roleRow = ({ p, n }: typeof roles[number]) => {
+    const b=blueprints.find(item=>item.id===p.blueprintId)
+    const assignment=b&&plans.find(s=>currentStrategy(s,p,b))?.assignments.find(a=>a.stepId===n.id)
+    return <details className="pf-role" key={p.id + n.id}><summary><Bot size={19}/> {n.label} · {n.lane}
+      {assignment?.contribution && <small>{assignment.contribution}</small>}</summary>
+    {assignment?.quality && <p>Quality target · {assignment.quality}</p>}
+    {assignment?.owner && <small>Accountable · {assignment.owner}</small>}
     <p>{n.description}</p><button onClick={() => {trail(p).update({step:n.id});open(p, 'Blueprint')}}>{!sample && label(p)+' · '}{p.name} <ArrowRight/></button></details>
+  }
   const noRows = <p className="pf-muted">{processes.length ? 'No matches. Try another search or clear the filters.' : 'Add your first process or explore the sample organization.'}</p>
   const filters = <div className="pf-tools"><label><Search/><input aria-label="Search portfolio" placeholder="Search processes, owners or steps" value={search} onChange={e => {focus(old=>Object.fromEntries(Object.entries(old).map(([key,value])=>[key,{...value,step:undefined}])));setView({ ...view, search: e.target.value })}}/></label>
     <select aria-label="Business area" value={area} onChange={e => setView({ ...view, area: e.target.value })}><option value="">All business areas</option>{summarizeAreas(processes).map(a => <option key={a.name}>{a.name}</option>)}</select>
@@ -441,7 +468,7 @@ export function Portfolio() {
               {data.origins?.[blueprint.id] && <Attribution origin={data.origins[blueprint.id]}/>}
               {data.origins?.[blueprint.id]?.collection && <CollectionPanel checkStudio={!sample} owner={process.ownerRole} blueprint={blueprint} key={blueprint.id} reviewer={directory.adoptions.find(a=>a.processId===process.id)?.reviewer} metric={process.outcome.metric} collection={data.origins[blueprint.id].collection!}/>}
               <ExecutionPlan process={sample?undefined:process} blueprint={blueprint} owner={process.ownerRole} cadence={cadence} change={change}/></>}
-            {tab === 'Agents' && <>{!sample&&<SkillEditor key={'skill-'+sessionKey} p={process} b={blueprint} origin={data.origins?.[blueprint.id]}/>} <InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/><h2>Agent responsibilities</h2>{agents(process).map(n => roleRow({ p:process,n }))}{!agents(process).length && <p>No agent steps in this blueprint.</p>}</>}
+            {tab === 'Agents' && <>{purpose(process)}{!sample&&<SkillEditor key={'skill-'+sessionKey} p={process} b={blueprint} origin={data.origins?.[blueprint.id]}/>} <InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/><h2>Agent responsibilities</h2>{agents(process).map(n => roleRow({ p:process,n }))}{!agents(process).length && <p>No agent steps in this blueprint.</p>}</>}
             {tab==='Workflows' && selectedStep && <div className="map-step">
               <div><small>Selected step · {selectedStep.lane}</small><strong>{selectedStep.label}</strong>
               <p>Suggested method · {method??'Unknown'}. Workflow links cover the process. Step execution is unverified.</p></div>
@@ -451,7 +478,7 @@ export function Portfolio() {
               {!sample && <ProcessGrouping key={JSON.stringify([process.id,process.version,companyOf(process),blueprint.version])} process={process} companyId={companyOf(process)} companyName={label(process)} blueprint={blueprint}/>}
               {!sample && <a href={workbench({ ...scope, view:'workflows' })}>Link an existing workflow or inspect run history <ArrowRight/></a>}</>}
             {tab === 'Workflows' && flow && <><button className="pf-link" onClick={() => open(process,'Workflows')}>← All linked workflows</button>
-              <h2>{flow.name}</h2><p>{flow.lifecycle} · Blueprint v{flow.blueprintVersion} {flow.blueprintVersion !== blueprint.version && ' · Earlier version'}</p>
+              <h2>{flow.name}</h2>{purpose(process,flow.blueprintVersion!==blueprint.version)}<p>{flow.lifecycle} · Blueprint v{flow.blueprintVersion} {flow.blueprintVersion !== blueprint.version && ' · Earlier version'}</p>
               {!sample && <a href={workbench({ ...scope, blueprint: { id: blueprint.id, version: flow.blueprintVersion }, view:'workflow', workflow: studioWorkflowIdentity(flow.url) })}>View workflow and run history <ArrowRight/></a>}
               {[example,'procure-to-pay-invoice-review'].includes(blueprint.id) || process.id === 'procure-to-pay-invoice-review' ? <>
                 <h3>Try a local invoice scenario</h3><p>Illustrative rules only. No system calls or approvals.</p>
@@ -514,9 +541,9 @@ export function Portfolio() {
               </>}
               {page==='Workflows' && <article><h2>Workflow inventory</h2>
                 {!sample && <button className="pf-primary" onClick={() => planDeployment(true)}>Plan deployment <ArrowRight/></button>}
-                <p>Recorded status by process and revision. Select a workflow to inspect its history.</p>{workflows.map(({p,w}) => workflowRow(p,w))}{!workflows.length && noRows}
+                <p>Targets belong to the process. Select a workflow to inspect its history.</p>{rows.map(byProcess)}{!workflows.length && noRows}
                 <button onClick={() => go({page:'Processes',mode:'List'})}>Choose a process to create a workflow</button></article>}
-              {page==='Agents' && <article><h2>Agent responsibilities by process</h2><p>Expand an agent step to see its role and the process it supports.</p>{roles.map(roleRow)}{!roles.length && noRows}</article>}
+              {page==='Agents' && <article><h2>Agent responsibilities by process</h2><p>Expand a step to see who is accountable and how quality is assessed.</p>{rows.map(byProcess)}{!roles.length && noRows}</article>}
               {page==='Insights' && <article><h2>Process outcomes</h2><p>Choose a process to examine outcomes and costs.</p>{rows.map(p => <button key={p.id} className="pf-row" onClick={() => open(p,'Outcomes')}><Target/><span>{p.name}<small>{!sample && label(p)+' · '}{p.outcome.metric}</small></span><em>{sample?'Sample':'Goal'}</em><ChevronRight/></button>)}{!rows.length && noRows}</article>}
             </>}
           </>}

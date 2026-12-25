@@ -64,6 +64,11 @@
 .pf-row span{flex:1;min-width:min(160px,100%)}
 .pf-row svg:first-child{color:var(--pbc-link)}
 .pf em{background:var(--pbc-accent-soft);color:var(--pbc-accent);font-size:13px;padding:4px 10px;border-radius:7px;font-style:normal}
+.pf .pf-purpose{border-top:1px solid var(--pbc-border);padding:18px 0;overflow-wrap:anywhere}
+.pf .pf-purpose h3{margin:4px 0}
+.pf .process-purpose{margin:8px 0;overflow-wrap:anywhere}
+.pf .process-purpose small,.pf .pf-role summary small{margin-top:5px}
+.pf .pf-purpose .pf-link{margin-right:12px}
 .pf :is(.pf-role,.pf-step){padding:14px 4px;border-bottom:1px solid var(--pbc-border)}
 .pf summary{cursor:pointer;font-weight:600}
 .pf-result{padding:18px;border-radius:10px}

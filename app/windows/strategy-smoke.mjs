@@ -93,7 +93,20 @@ try {
     await button('Save strategy').click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   }
-  await page.reload()
+  await page.goto('http://127.0.0.1:48974/?view=portfolio&section=Agents')
+  for(const [org,target] of [['Parent',8],['Joint venture',12]]){
+    const group=page.locator('.pf-purpose').filter({hasText:org})
+    await expect(group.locator('.process-purpose')).toContainText('Target '+target+' · Q1')
+    const responsibility=group.locator('summary').filter({hasText:'Explain variances'})
+    await responsibility.press('Enter')
+    await expect(group.getByText('Accountable · '+org+' controller')).toBeVisible()
+    await expect(group.getByText(/98% evidence coverage/)).toBeVisible()
+  }
+  await checkAccess(page,'Process goals in agent list')
+  await page.locator('.pf-purpose').filter({hasText:'Parent'}).getByRole('button',{name:'Review outcomes'}).click()
+  await expect(page.getByText('Success measure',{exact:true})).toBeVisible()
+  await expect(field('Company').locator('option:checked')).toHaveText('Parent')
+  await page.goto('http://127.0.0.1:48974/?view=portfolio')
   await expect(button('Open blueprint')).toBeVisible()
   await field('Company').selectOption({ label: 'Parent' })
   await button('Company model').click()
@@ -430,6 +443,7 @@ try {
   await collapsed.press('Enter')
   await objects.getByRole('button',{name:/Invoice investigator/}).first().press('Enter')
   await expect(objects).toContainText('Used by 1 process')
+  await expect(objects.locator('.process-purpose')).toContainText('Target 8 · Q1')
   await expect(objects.getByRole('button',{name:'Back to model'})).toBeFocused()
   await checkAccess(page,'Browse model')
   await objects.getByRole('button',{name:'Back to model'}).click()
@@ -461,6 +475,11 @@ try {
   await field('Search company model').fill('Invoice Exception Workbench')
   await page.getByRole('button',{name:/App Invoice Exception Workbench/}).click()
   await expect(page.locator('.lane-card[aria-pressed=true]')).toHaveAttribute('data-kind','approval')
+  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Workflows'}).click()
+  const invoiceFlow=page.locator('.pf-purpose').filter({hasText:'Review invoice discrepancies'})
+  await expect(invoiceFlow.locator('.process-purpose')).toContainText('Target 8 · Q1')
+  await invoiceFlow.getByRole('button',{name:/Review invoice discrepancies/}).click()
+  await expect(page.locator('.process-purpose')).toContainText('Pay suppliers on time')
   console.log(
     'Verified strategy persistence, two companies, conflicting targets, navigation and sample isolation',
   )

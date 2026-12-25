@@ -17,6 +17,7 @@ import {
 import { indexObjects, type TreeEntry } from '../domain/object-tree'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { GoalTrace as Trace } from '../domain/goal-trace'
+import { ProcessPurpose } from './ProcessPurpose'
 import { GoalTrace } from './GoalTrace'
 import './ObjectTree.css'
 
@@ -181,7 +182,7 @@ export function ObjectTree({
               ) : (
                 <>
                   <GoalTrace trace={traces.get(entry.p.id)} />
-                  {entry.valid && entry.s && <p>Objective · {entry.s.objective}</p>}
+                  <ProcessPurpose p={entry.p} b={entry.b} plan={entry.s} />
                 </>
               )}
               <button onClick={() => select(entry.p)}>
