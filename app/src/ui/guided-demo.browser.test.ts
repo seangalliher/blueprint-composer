@@ -559,7 +559,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('tours the actual portfolio a
     await click('Finish tour')
     await uiExpect(page.getByRole('navigation', { name: 'Workspace' }).getByRole('button')).toHaveText([
       'Portfolio', 'Company model', 'Processes', 'Process catalog', 'Blueprint library', 'Workflows',
-      'Agents', 'Insights', 'Connections', 'Settings', 'Help & tours',
+      'Agents', 'Insights', 'Settings', 'Help & tours',
     ])
     await click('Process catalog')
     await uiExpect(page.locator('h1')).toHaveText('Business Process Catalog')

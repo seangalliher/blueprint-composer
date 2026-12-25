@@ -68,6 +68,7 @@ try {
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})
     })
     await setupPage.goto('http://127.0.0.1:48979/?view=portfolio&section=Settings')
+    await setupPage.getByRole('button',{name:'Diagnostics',exact:true}).click()
     const panel=setupPage.locator('.setup-check-panel')
     await expect(panel).toContainText('Composer is using the built-in settings.',{timeout:30000})
     await expect(panel).not.toContainText('npm run')

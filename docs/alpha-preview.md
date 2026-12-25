@@ -693,7 +693,13 @@ can have the same version. To identify a recent build, run this in PowerShell.
 Get-Content "$env:LOCALAPPDATA/ProcessBlueprintComposer/current/composer.build.json"
 ```
 
-In the Windows app, **Settings → Copy build details** gives you a short
+Open **Settings → Appearance** to choose System, Light or Dark. Pick Graphite
+for a neutral canvas, Forest for a green canvas or Blueprint for the original
+blue. Settings are local to the browser profile and independent of the company.
+Use **Settings → Connections** for Copilot Studio. Existing connection links
+still open this section directly.
+
+In the Windows app, **Settings → Diagnostics → Copy build details** gives you a short
 reference you can share when reporting a problem. The same version can have
 several builds. Compare the commit, run ID and attempt before combining
 test results. The reference cannot verify installer integrity. If the build

@@ -12,6 +12,7 @@ import { BPC_END_TO_END_AREAS } from '../domain/bpc-taxonomy'
 import { invoiceRehearsal, organizationRecords, sampleLink, sampleOrganization, summarizeAreas } from '../ui/portfolio'
 import { requestJson } from '../ui/workbench'
 import { navigationSearch, type NavigationContext } from '../ui/navigation'
+import { Appearance } from './Appearance'
 import { portfolioMenu, menuLabel, type PortfolioPage as Page } from '../ui/portfolio-navigation'
 import { Modal } from '../ui/Controls'
 import { ExecutionPlan } from './ExecutionPlan'
@@ -62,7 +63,7 @@ type View = typeof start
 function initial(): View {
   const url = new URLSearchParams(location.search)
   const page = url.get('section') as Page
-  return { ...start, page: portfolioMenu.some(item => item.page === page) ? page : 'Portfolio' }
+  return { ...start, page: page==='Connections' || page==='Diagnostics' || portfolioMenu.some(item => item.page === page) ? page : 'Portfolio' }
 }
 function rehearsalResult() { return invoiceRehearsal(true, 10, 10) }
 
@@ -372,7 +373,7 @@ export function Portfolio() {
         <path d="M18 4v16M3 12v12M33 12v12" strokeDasharray="2 3"/>
         <circle cx="18" cy="4" r="2.5" fill="currentColor"/>
       </svg> Composer</div>
-      <nav aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={name} disabled={busy} aria-current={name === page ? 'page' : undefined} onClick={event => {
+      <nav aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={name} disabled={busy} aria-current={name === page || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
         go({ page: name, mode: name === 'Processes' ? 'List' : 'Map' })
         if(!event.detail && name==='Blueprint library') requestAnimationFrame(()=>document.getElementById('library-heading')?.focus())
       }}><Icon/>{menuLabel(name)}</button>)}</nav>
@@ -469,7 +470,7 @@ export function Portfolio() {
                 <a href={workbench({ ...scope, view:'decision-lab' })}>Estimate costs and value <ArrowRight/></a></>}</>}
           </article>
         </> : id ? <p>Process unavailable. Return to the portfolio and refresh.</p> : <>
-          {!mapHome && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page}</h1>
+          {!mapHome && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>
             {['Portfolio','Processes'].includes(page) && actions}</div>}
           {['Portfolio','Processes','Workflows','Agents','Insights'].includes(page) && <>
             {!mapHome && !welcome && totals}
@@ -532,8 +533,15 @@ export function Portfolio() {
               preview(p.id)
               go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'})
             }}/>}
-          {page === 'Connections' && <article><h2>Copilot Studio</h2>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode}/></Suspense>}</article>}
-          {page === 'Settings' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
+          {['Settings','Connections','Diagnostics'].includes(page) && <div role="group" aria-label="Settings sections" className="settings-sections">
+            {(['Settings','Connections','Diagnostics'] as const).map(section=>
+              <button key={section} type="button" aria-pressed={page===section} onClick={()=>{if(page!==section)go({page:section})}}>
+                {section==='Settings'?'Appearance':section}
+              </button>)}
+          </div>}
+          {page === 'Settings' && <Appearance/>}
+          {page === 'Connections' && <article><h2>Connections</h2><p>Copilot Studio</p>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode}/></Suspense>}</article>}
+          {page === 'Diagnostics' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
           {page === 'Help & tours' && <article><h2>Explore Northwind</h2><p>Follow an invoice exception through a sample company. No sign-in required.</p><button className="pf-primary" onClick={visitSample}>Start tour</button>
             {!sample && <><h3>Test your Studio connection</h3><p>Use the reviewed invoice procedure to rehearse a duplicate check in your sandbox.</p>{guide}</>}</article>}
         </>}

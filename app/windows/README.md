@@ -33,7 +33,7 @@ or starts the app. Setting `NPM_CONFIG_OFFLINE=true` prevents the optional
 download. Setup uses a fresh cache and leaves the previous installation in
 place if the download fails.
 
-To identify a Windows build, open **Settings → Copy build details**. The copy
+To identify a Windows build, open **Settings → Diagnostics → Copy build details**. The copy
 includes the version and, for official GitHub builds, the commit, run and attempt.
 It excludes the workspace and account. Compare the installer checksum separately.
 
