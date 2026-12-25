@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -208,6 +209,27 @@ try {
   const analysis=page.getByRole('dialog',{name:'What if?'})
   await analysis.locator('.wi-source summary').click()
   await expect(analysis.locator('.wi-source')).toContainText('Keep human review · A manager must approve the return.')
+  await button('Trace a case').click()
+  const route=analysis.getByLabel('Route after A manager must approve the return.')
+  await expect(route).toBeVisible()
+  await route.selectOption({index:2})
+  const tasks=analysis.locator('.wi-task')
+  for(let i=0;i<await tasks.count();i++){
+    await tasks.nth(i).locator('input').first().fill(i===0?'30':'5')
+    await tasks.nth(i).locator('input').last().fill(i===1?'480':'0')
+  }
+  if(process.argv.includes('--screens'))await page.screenshot({path:'build/route109.png'})
+  await checkAccess(page,'SOP route costs')
+  await expect(analysis.getByText(/Longest wait · A manager/)).toBeVisible()
+  const ai=analysis.getByLabel('Test an AI brief for one investigation')
+  await expect(ai.locator('option').filter({hasText:'A manager must approve'})).toHaveCount(0)
+  await expect(ai.locator('option')).toHaveCount(1)
+  await expect(analysis.getByText(/Current · 515 min/)).toBeVisible()
+  await button('Monthly comparison').click()
+  await button('Trace a case').click()
+  await expect(analysis.getByText(/Current · 515 min/)).toBeVisible()
+  await route.selectOption({index:1})
+  await expect(analysis.getByText(/With AI ·/)).toHaveCount(0)
   await analysis.getByRole('button',{name:'Close dialog'}).click()
   await next()
   await expect(button('Save revision with agent')).toBeDisabled()
@@ -238,6 +260,23 @@ try {
     .getByRole('button', { name: /Returns/ })
     .first()
     .click()
+  await button('What if?').click()
+  await button('Trace a case').click()
+  await route.selectOption({index:2})
+  for(let i=0;i<await tasks.count();i++){
+    await tasks.nth(i).locator('input').first().fill('30')
+    await tasks.nth(i).locator('input').last().fill('0')
+  }
+  await analysis.getByLabel('Wait at A manager must approve the return.').fill('480')
+  await ai.selectOption({index:1})
+  await expect(analysis.getByText(/Longest wait · A manager.*480 min/)).toBeVisible()
+  await expect(analysis.getByText(/With AI · 548.5 min expected total · 21.5 min saved/)).toBeVisible()
+  await button('Monthly comparison').click()
+  await analysis.getByText('AI assistance',{exact:true}).click()
+  await analysis.getByLabel('AI briefs accepted after review (%)').fill('0')
+  await button('Trace a case').click()
+  await expect(analysis.getByText(/With AI · .*4 min added/)).toBeVisible()
+  await analysis.getByRole('button',{name:'Close dialog'}).click()
   await next()
   await expect(page.getByText(/1 advisory agent step/)).toBeVisible()
   await expect(page.getByRole('dialog')).toContainText(

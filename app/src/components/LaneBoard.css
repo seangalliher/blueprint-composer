@@ -41,7 +41,7 @@
   padding: 8px 10px;
   background: var(--pbc-rail);
 }
-.pf .lane-board button:is(.invoice-lab *, :not(.modal *)) {
+:is(.pf,.wi-case) .lane-board button:is(.wi-case *, .invoice-lab *, :not(.modal *)) {
   background: transparent;
   border: 1px solid transparent;
   color: var(--pbc-rail-ink);
@@ -50,16 +50,16 @@
   gap: 5px;
   font-size: 12px;
 }
-.pf .lane-board button:is(.invoice-lab *, :not(.modal *)):is(:hover, [aria-pressed='true']) {
+:is(.pf,.wi-case) .lane-board button:is(.wi-case *, .invoice-lab *, :not(.modal *)):is(:hover, [aria-pressed='true']) {
   background: var(--pbc-rail-active);
   border-color: var(--pbc-wire);
   color: var(--pbc-rail-ink);
 }
-.pf .lane-board button:focus-visible {
+:is(.pf,.wi-case) .lane-board button:focus-visible {
   outline: 2px solid var(--pbc-mint);
   outline-offset: 1px;
 }
-.pf .lane-board svg:not(.lane-lines) {
+:is(.pf,.wi-case) .lane-board svg:not(.lane-lines) {
   width: 15px;
   height: 15px;
 }
@@ -142,7 +142,7 @@
   -webkit-line-clamp: 4;
   overflow: hidden;
 }
-.pf .lane-band small,
+:is(.pf,.wi-case) .lane-band small,
 .lane-index span,
 .lane-kind {
   font:
@@ -152,7 +152,7 @@
   color: var(--pbc-wire);
   text-transform: uppercase;
 }
-.pf .lane-board .lane-lines {
+:is(.pf,.wi-case) .lane-board .lane-lines {
   position: absolute;
   inset: 0;
   width: auto;
@@ -173,7 +173,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pf .lane-board button.lane-card:is(.invoice-lab *, :not(.modal *)) {
+:is(.pf,.wi-case) .lane-board button.lane-card:is(.wi-case *, .invoice-lab *, :not(.modal *)) {
   display: flex;
   align-items: stretch;
   flex-direction: column;
@@ -208,17 +208,17 @@
 .lane-kind span {
   margin-left: auto;
 }
-.pf .lane-board button.lane-card[data-kind='end'] {
+:is(.pf,.wi-case) .lane-board button.lane-card[data-kind='end'] {
   border: 3px double var(--pbc-wire);
 }
-.pf .lane-board button.lane-card[data-kind='approval'] {
+:is(.pf,.wi-case) .lane-board button.lane-card[data-kind='approval'] {
   border-color: var(--pbc-mark);
 }
-.pf .lane-board button.lane-card[data-kind='agent'] {
+:is(.pf,.wi-case) .lane-board button.lane-card[data-kind='agent'] {
   border-color: var(--pbc-mint);
 }
-.pf .lane-board button.lane-card[aria-pressed='true'],
-.pf .lane-board button.lane-card:hover {
+:is(.pf,.wi-case) .lane-board button.lane-card[aria-pressed='true'],
+:is(.pf,.wi-case) .lane-board button.lane-card:hover {
   box-shadow:
     0 0 0 3px var(--pbc-drawing),
     0 0 0 5px var(--pbc-mint);
@@ -233,32 +233,32 @@
 .lane-index span {
   font-size: 10px;
 }
-.pf .lane-board button.lane-card[data-kind='decision'] .lane-kind > svg:first-child {
+:is(.pf,.wi-case) .lane-board button.lane-card[data-kind='decision'] .lane-kind > svg:first-child {
   color: var(--pbc-mark);
   stroke-width: 3;
 }
-.pf .lane-board button.lane-card[data-kind='decision'] {
+:is(.pf,.wi-case) .lane-board button.lane-card[data-kind='decision'] {
   border-color: var(--pbc-mark);
   border-radius: 18px 5px;
 }
 .lane-board .lane-kind > svg {
   flex-shrink: 0;
 }
-.pf .lane-board button.lane-card[data-kind='trigger'],
-.pf .lane-board button.lane-card[data-kind='end'] {
+:is(.pf,.wi-case) .lane-board button.lane-card[data-kind='trigger'],
+:is(.pf,.wi-case) .lane-board button.lane-card[data-kind='end'] {
   padding-inline: 13px;
   border-radius: 20px;
 }
-.pf .lane-board .lane-kind svg[aria-label='Apps'] {
+:is(.pf,.wi-case) .lane-board .lane-kind svg[aria-label='Apps'] {
   color: var(--pbc-lilac);
 }
-.pf .lane-board .lane-kind svg[aria-label='People'] {
+:is(.pf,.wi-case) .lane-board .lane-kind svg[aria-label='People'] {
   color: var(--pbc-mark);
 }
-.pf .lane-board .lane-kind svg[aria-label='Agents'] {
+:is(.pf,.wi-case) .lane-board .lane-kind svg[aria-label='Agents'] {
   color: var(--pbc-mint);
 }
-.pf .lane-board .lane-kind svg[aria-label='Workflows'] {
+:is(.pf,.wi-case) .lane-board .lane-kind svg[aria-label='Workflows'] {
   color: var(--pbc-wire);
 }
 .pf-main > header .company-switch {
@@ -270,7 +270,7 @@
 .pf .process-diagram dialog:not(.embedded-studio) .lane-scroll {
   max-height: max(320px, calc(94dvh - 230px));
 }
-.pf .lane-board button.lane-card strong {
+:is(.pf,.wi-case) .lane-board button.lane-card strong {
   font-weight: 600;
 }
 .lane-board .lane-layers button {
@@ -297,7 +297,7 @@
   -webkit-line-clamp: 3;
   font-weight: 600;
 }
-.pf .lane-board button.lane-card:is(.invoice-lab *, :not(.modal *)) {
+:is(.pf,.wi-case) .lane-board button.lane-card:is(.wi-case *, .invoice-lab *, :not(.modal *)) {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
@@ -306,7 +306,7 @@
   line-height: 16px;
   font-size: 15px;
 }
-.pf .lane-board button.lane-card strong {
+:is(.pf,.wi-case) .lane-board button.lane-card strong {
   font-weight: 550;
   letter-spacing: -0.015em;
   -webkit-line-clamp: 3;
@@ -321,17 +321,17 @@
   gap: 1px;
   flex-direction: column;
 }
-.pf .lane-card .lane-kind > svg {
+:is(.pf,.wi-case) .lane-card .lane-kind > svg {
   display: none;
 }
-.pf .lane-card:is([data-kind='decision'], [data-kind='end'], [data-kind='trigger']) .lane-kind > svg {
+:is(.pf,.wi-case) .lane-card:is([data-kind='decision'], [data-kind='end'], [data-kind='trigger']) .lane-kind > svg {
   display: block;
 }
 .lane-scroll {
   max-height: max(536px, 65vh);
 }
 .lane-caption,
-.pf .lane-tools button:is(.invoice-lab *, :not(.modal *)) {
+:is(.pf,.wi-case) .lane-tools button:is(.wi-case *, .invoice-lab *, :not(.modal *)) {
   font-size: 13px;
 }
 .pf .process-diagram dialog:not(.embedded-studio) .lane-scroll {
@@ -345,7 +345,7 @@
   font-size: 13px;
 }
 @container (min-width:950px) {
-  .pf .lane-board button.lane-card:is(.invoice-lab *, :not(.modal *)) {
+  :is(.pf,.wi-case) .lane-board button.lane-card:is(.wi-case *, .invoice-lab *, :not(.modal *)) {
     font-size: 16px;
     line-height: 17px;
     padding-inline: 9px;

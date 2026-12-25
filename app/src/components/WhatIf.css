@@ -16,6 +16,19 @@
 .wi-slider input{display:block;width:100%;margin:6px 0;accent-color:var(--pbc-accent);cursor:pointer}
 .wi-slider strong{color:var(--pbc-link)}
 .wi-reset{border:1px solid var(--pbc-border);background:var(--pbc-surface);color:var(--pbc-link);padding:9px 15px;border-radius:8px;cursor:pointer;margin:8px 0}
+.wi-view{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.wi-view button,.wi-task button{background:var(--pbc-surface);border:1px solid var(--pbc-border);padding:9px 12px;border-radius:8px;color:var(--pbc-link);cursor:pointer}
+.wi-view button[aria-pressed=true],.wi-task button[aria-pressed=true]{background:var(--pbc-accent-soft);border-color:var(--pbc-link)}
+.wi-case .lane-scroll{max-height:32vh}
+.wi-case .step-price{display:block;color:var(--pbc-mint);font-size:12px}
+.wi-task{display:grid;grid-template-columns:minmax(0,1fr) 95px 95px;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--pbc-border)}
+.wi-task label:has(select){grid-column:1/-1}
+.wi-case :is(input,select){width:100%;display:block;padding:8px;background:var(--pbc-surface);color:var(--pbc-text);border:1px solid var(--pbc-border);border-radius:6px}
+.wi-case label{display:block;margin:8px 0}
+.wi-case .lane-board button{color:var(--pbc-rail-ink);background:transparent;border:1px solid transparent;cursor:pointer}
+.wi-case .lane-board .lane-card{background:var(--pbc-drawing);border-color:var(--pbc-wire)}
+.wi-case .lane-board button[aria-pressed=true]{outline:2px solid var(--pbc-mint)}
+@media(max-width:600px){.wi-task{grid-template-columns:1fr 1fr}.wi-task>div{grid-column:1/-1}}
 .wi-note strong{display:block;font-size:18px;margin-bottom:6px}
 .wi-bar{background:var(--pbc-border);height:8px;margin:8px 0;border-radius:6px}
 .wi-bar i{display:block;height:100%;background:var(--pbc-accent);border-radius:6px}

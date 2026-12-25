@@ -17,6 +17,23 @@ creating a Studio draft or recording a business outcome. Closing discards your i
    For example, use zero if the team would use every hour to clear a backlog
    at the same payroll cost.
 
+## Trace a case
+
+Follow a single case on the swimlanes. Choose a branch whenever the route
+splits, including approval and rejection. The walkthrough cannot authorize an
+action. It stops on a missing destination, repeated step or incomplete path.
+
+Enter active work and waiting minutes at each step. Look at the longest wait
+before testing a change. For an eligible investigation, compare a brief with
+the full task using the monthly review time and acceptance assumptions.
+Rules, decisions and approvals cannot be replaced. The expected time includes
+manual fallback on rejected briefs and preserves all waiting time. Compare
+a different route to see which work actually remains.
+
+This is a sequential estimate for one case. It does not model parallel tasks
+or infer the frequency of a route. Editing these times does not change monthly
+estimates. Both views keep your inputs until the comparison closes.
+
 ## Reading the result
 
 Each case can enter one investigation. The model deducts prevented investigations

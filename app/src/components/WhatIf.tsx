@@ -5,6 +5,7 @@ import { Modal } from '../ui/Controls'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
 import { cashRange, compareProcess, opportunities, inputs, illustrative, levers, type Assumptions } from '../domain/process-comparison'
+import { CaseWalk } from './CaseWalk'
 import './WhatIf.css'
 
 type Scope = {p:ManagedProcess;b:Blueprint;company:string}
@@ -21,6 +22,8 @@ export function WhatIf(scope:Scope) {
 
 function Comparison({p,b,company,close}:Scope & {close:()=>void}) {
   const id=useId()
+  const [trace,view]=useState(false)
+  const [visited,visit]=useState(false)
   const [a,set]=useState<Assumptions>(illustrative)
   const [edited,edit]=useState(new Set<keyof Assumptions>())
   const findings=opportunities(b)
@@ -43,6 +46,12 @@ function Comparison({p,b,company,close}:Scope & {close:()=>void}) {
   return <Modal title="What if?" titleId={id} className="what-if" onClose={close} onKeyDown={e=>e.stopPropagation()}>
     <small>{company} · {p.name} · Blueprint v{b.version}</small>
     <h3>{p.outcome.description}</h3>
+    <div className="wi-view">
+      <button aria-pressed={!trace} onClick={()=>view(false)}>Monthly comparison</button>
+      <button aria-pressed={trace} disabled={!result} onClick={()=>{visit(true);view(true)}}>Trace a case</button>
+    </div>
+    {visited&&<div hidden={!trace}><CaseWalk b={b} a={result?a:illustrative}/></div>}
+    <div hidden={trace}>
     <p>Compare ways to handle exceptions. All figures start as examples. Changes stay here until you close this window.</p>
     <details className="wi-source">
       <summary>Explore this blueprint · {findings.length} step prompts</summary>
@@ -84,6 +93,7 @@ function Comparison({p,b,company,close}:Scope & {close:()=>void}) {
           <p>These scenarios assume consistent volume and unchanged final quality. Validate quality, wait time and controls separately. No measured results are used.</p>
         </details>
       </div>}
+    </div>
     </div>
   </Modal>
 }

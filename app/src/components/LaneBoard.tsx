@@ -270,7 +270,7 @@ export function LaneBoard({
                 type="button"
                 key={n.id}
                 title={n.label + ' · ' + n.lane + (prices?' · '+(prices.get(n.id)??'No modeled charge'):'')}
-                aria-label={prices?n.label+' · '+(prices.get(n.id)??'No modeled charge'):n.label}
+                aria-label={prices?(prices.get(n.id)??'—')+' '+n.label:n.label}
                 aria-pressed={selected === n.id}
                 className="lane-card"
                 onFocus={(event) => {
@@ -347,7 +347,7 @@ export function LaneBoard({
                       : undefined
                   }
                 >
-                  {prices && <span className="step-price">{prices.get(n.id)??'—'}</span>}{n.label}
+                  {prices && <span className="step-price">{prices.get(n.id)??'—'} </span>}{n.label}
                 </strong>
               </button>
             )
