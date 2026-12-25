@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { setup } from '../domain/core-foundation'
 import { InvoiceSimulation } from './InvoiceSimulation'
 import { checkPriceRule, currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
@@ -26,6 +27,8 @@ function Prerequisites({ row }: {
 }
 
 export function ImplementationReview({
+  switchBlock,
+  align,
   process,
   snapshot,
   plan,
@@ -33,6 +36,8 @@ export function ImplementationReview({
   open,
   change,
 }: {
+  switchBlock?:string
+  align?:(process:string,percent:number)=>Promise<void>
   process: CompanyView['current']['processes'][number]
   snapshot?: CompanySnapshot
   plan: ReturnType<typeof setupPlan>
@@ -40,8 +45,10 @@ export function ImplementationReview({
   open: () => void
   change?: (links: Requirement[]) => void
 }) {
+  const [notice,report] = useState('')
   const p = process
   const price = checkPriceRule(p,draft)
+  const desired = price?.points===100 ? 1 : price?.points===200 ? 2 : undefined
   const all = draft.requirements ?? []
   const links = all.filter(link => currentStep([p], link))
   const available = (step: string, key: string, except?: Requirement) =>
@@ -66,7 +73,28 @@ export function ImplementationReview({
           price.linked ? 'Linked to company setup.' : 'No tolerance requirement linked.'}</p>
         {price.points!==undefined && p.priceRule!==undefined && price.points!==p.priceRule*100 &&
           <InvoiceSimulation source={p.priceRule+'%'} draft={draft.core?.tolerance}/>}
-        <p>To use another rule, open the shared invoice process, choose Compare price rules and adopt the matching version. Editing setup alone leaves the workflow unchanged.</p>
+        {price.blocked && desired && desired!==p.priceRule && !p.drift && !p.workflows.length && (
+          switchBlock ? <p>{switchBlock}</p> : align ? <details>
+            <summary>Review switch to {desired}%</summary>
+            <p>The price rule changes from {p.priceRule}% to {desired}%. The $100 line limit stays the same.
+              Composer keeps the owner, reviewer and requirements on the new revision.</p>
+            <strong>Requirements carried forward</strong>
+            <ul>{links.map(link=><li key={link.step+':'+link.setting}>{setup.find(([key])=>key===link.setting)?.[1]} · {link.reason}</li>)}</ul>
+            <p>Saving creates a local draft for review and adds the shared {desired}% example if missing. Studio and Finance stay unchanged.</p>
+            <button type="button" onClick={async()=>{
+              report('')
+              try {
+                await align(p.id,desired)
+                report('Saved the '+desired+'% rule locally. Review the updated steps.')
+              } catch {
+                report('Could not confirm the switch. Reopen the design and check for edited steps, a template, a previous draft job or an existing adoption of the target rule.')
+              }
+            }}>Save {desired}% company revision</button>
+          </details> : <p>Save the company design and review any changed dependencies before switching the workflow.</p>
+        )}
+        {price.blocked && !desired && <p>Only the 1% and 2% invoice examples have a reviewed workflow. Other rules need a separate design.</p>}
+        {price.blocked && p.workflows.length>0 && <p>Review existing workflows separately. This blueprint is already linked.</p>}
+        {notice && <p role="status">{notice}</p>}
       </div>}
       {p.drift && <strong>The shared design changed. Review the differences before rollout.</strong>}
       {p.credits.map((credit, i) => (

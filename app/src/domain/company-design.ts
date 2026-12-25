@@ -276,4 +276,5 @@ export type CompanyView = {
   fingerprint: string
   history: Proposal[]
   observations: Record<string, number>
+  priceSwitchBlocks?: Record<string,string>
 }

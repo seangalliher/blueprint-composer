@@ -62,6 +62,68 @@ it('adopts required and optional references atomically across independent compan
   }
 })
 
+it('switches only an undeployed company invoice variant, retaining step links and history',()=>{
+  const path=mkdtempSync(join(tmpdir(),'policy-switch-'))
+  const seeds=getSeedBlueprints()
+  let db=new BlueprintStore(path,seeds)
+  try {
+    const source=readFileSync(join(REPO_ROOT,'samples/process-documents/source-to-pay/invoice-exception-triage.md'),'utf8')
+    const {process,blueprint}=invoicePilot(source)
+    const other=invoicePilot(source,undefined,undefined,true)
+    db.saveEditedBlueprint(blueprint)
+    db.saveProcess(process)
+    const company=db.saveCompany({name:'West',entity:'WEST',version:1})
+    const adopt=(id:string,companyId=company.id)=>db.adoptProcess({companyId,companyVersion:1,processId:id,processVersion:1,
+      blueprintVersion:1,owner:'AP',reviewer:'Controller',metric:'Minutes',direction:'reduce',goal:'Review promptly',today:'Manual',changes:'Check price'})
+    const local=adopt(process.id)
+    const sister=adopt(process.id,db.saveCompany({name:'East',entity:'EAST',version:1}).id)
+    const design=(tolerance:string)=>{
+      const view=db.companyDesign(company.id)
+      const p=view.current.processes[0]
+      const step=p.steps.find(s=>s.id==='step-4')!
+      const draft={pack:'Acquisition',environment:'Dynamics 365',owner:'AP',calendar:'Fiscal',ledger:'Shared',
+        country:'US',currency:'USD',policy:'Separate duties',foundation:'Map suppliers',application:'Payables',technology:'Isolate data',
+        core:{entity:'WEST',environmentId:crypto.randomUUID(),mode:'Existing company',structures:'',dimensions:'',matching:'',tolerance},
+        requirements:[{process:p.id,blueprint:p.blueprint,revision:p.revision,step:step.id,label:step.label,setting:'tolerance',reason:'Check price'}]}
+      const saved=db.saveCompanyDesign({company:company.id,previous:view.history[0]?.version??0,reviewed:false,fingerprint:view.fingerprint,draft})
+      return {company:company.id,version:saved.history[0].version,fingerprint:saved.fingerprint,process:local.id}
+    }
+    const one={...design('1%'),percent:1 as const}
+    expect(()=>db.alignInvoice(source,{...one,percent:2})).toThrow()
+    expect(()=>db.alignInvoice(source,{...one,process:sister.id})).toThrow()
+    expect(db.getProcess(other.process.id)).toBeFalsy()
+    const original=db.saveCompanyDesign.bind(db)
+    try {
+      db.saveCompanyDesign=()=>{throw Error('Interrupted before design save')}
+      expect(()=>db.alignInvoice(source,one)).toThrow('Interrupted before design save')
+    } finally {db.saveCompanyDesign=original}
+    expect(db.getProcess(other.process.id)).toBeFalsy()
+    expect(db.getProcess(local.id)).toEqual(local)
+    expect(db.getBlueprint(local.blueprintId)!.version).toBe(1)
+    expect(db.companyDesign(company.id).fingerprint).toBe(one.fingerprint)
+    const updated=db.alignInvoice(source,one)
+    expect(updated.history[0]).toMatchObject({version:2,reviewed:false,draft:{requirements:[{revision:2,reason:'Check price',label:expect.stringContaining('1%')}]}})
+    expect(updated.history[1].draft.requirements![0].revision).toBe(1)
+    expect(()=>db.alignInvoice(source,one)).toThrow()
+    db.close()
+    db=new BlueprintStore(path,seeds)
+    const compile=(p:typeof local)=>db.studioPlan(db.getProcess(p.id)!,db.getBlueprint(p.blueprintId)!,{includeDecisions:true})
+    expect(compile(local).decisions![0].rule).toBe('invoice-line-strict-v1')
+    expect(compile(sister).decisions![0].rule).toBe('invoice-line-v1')
+    expect(db.getProcess(local.id)).toMatchObject({version:2,ownerRole:'AP',outcome:local.outcome,workflows:[]})
+    expect(db.getProcessRevision(local.id,1)!.snapshot).toEqual(local)
+    const two={...design('2%'),percent:2 as const}
+    db.alignInvoice(source,two)
+    expect(compile(local).decisions![0].rule).toBe('invoice-line-v1')
+    const next={...design('1%'),percent:1 as const}
+    db.createStudioDraft(compile(local))
+    expect(db.companyDesign(company.id).priceSwitchBlocks?.[local.id]).toContain('draft history')
+    expect(()=>db.alignInvoice(source,next)).toThrow()
+    expect(db.getProcess(local.id)!.version).toBe(3)
+    expect(db.companyDesign(company.id).history[0].version).toBe(next.version)
+  } finally {db.close();rmSync(path,{recursive:true,force:true})}
+})
+
 it('preserves reviewed invoice controls in isolated company drafts and refuses changed mappings', () => {
   const path = mkdtempSync(join(tmpdir(), 'company-invoices-'))
   const seeds = getSeedBlueprints()

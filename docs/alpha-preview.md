@@ -691,6 +691,15 @@ Select the correct shared variant before adoption. Changing a setting alone
 does not alter an adopted workflow. Existing workflows remain available for
 inspection.
 
+For a saved, linked mismatch, expand **Review switch to 1%** or **Review
+switch to 2%**. Check the steps and reasons, then save the local company
+revision. Composer creates the shared example if missing. The local process
+keeps its owner, reviewer, outcomes and step requirements. The new design
+needs review. Reopen the process and validate again before deployment.
+This switch is limited to the original, unmodified invoice examples without
+a template, workflow links, Studio draft history or an existing adoption
+of the other rule. No environment or external service changes.
+
 This is a planning copy of selected fields. The original process map,
 connectors, source evidence and operations stay in their existing workspace.
 Ownership and tolerance here are descriptions. They cannot change the

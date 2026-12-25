@@ -519,7 +519,7 @@ export function Portfolio() {
           {!sample && ['Business Process Catalog','Blueprint library'].includes(page) && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
           {page === 'Blueprint library' && <>{guide}<BlueprintLibrary origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/></>}
-          {page === 'Company model' && ready && <CompanyModel place={place} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={sample}
+          {page === 'Company model' && ready && <CompanyModel refresh={()=>reload(x=>x+1)} place={place} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={sample}
             records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
             selection={modelSelection} change={setModelSelection} follow={(p,tab)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab)}}
             switchCompany={(company,processId)=>{setModelSelection({term:'',processId});go({page:'Company model',company})}}

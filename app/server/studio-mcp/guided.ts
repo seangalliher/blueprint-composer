@@ -151,6 +151,13 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     return res.json({ pending: false })
   })
   app.get('/api/guide', (_, response) => response.json({ source: sop(), enabled: Boolean(c), bridge: bridgeStatus().state }))
+  app.post('/api/guide/company-invoice-rule',(req,response)=>{
+    const input=z.strictObject({company:z.uuid(),version:z.int().positive(),fingerprint:z.string().regex(/^[a-f0-9]{64}$/),
+      process:z.string().min(1).max(160),percent:z.union([z.literal(1),z.literal(2)])}).safeParse(req.body)
+    if(!input.success) return response.status(400).json({message:'Check the saved company and invoice rule.'})
+    try { response.json(store.alignInvoice(sop(),input.data)) }
+    catch { response.status(409).json({message:'Check the saved design and both invoice variants before switching.'}) }
+  })
   app.post('/api/guide/invoice-alternative', (req,response)=>{
     const input=z.strictObject({strict:z.boolean(),version:z.int().positive(),blueprintVersion:z.int().positive(),targetVersion:z.int().nonnegative()}).safeParse(req.body)
     if(!input.success)return response.status(400).json({message:'Review the saved invoice process.'})

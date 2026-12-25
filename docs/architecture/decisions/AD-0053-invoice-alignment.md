@@ -25,6 +25,23 @@ different workflow implicitly. Keep existing readback available to
 investigate differences. A matching percentage cannot establish ERP
 configuration, publication or conformance with the $100 line limit.
 
+## Changing an undeployed company draft
+
+Offer a deliberate local switch for an explicitly linked, saved percentage.
+Require the exact company snapshot, the adopted process and the desired
+percentage. Rebuild the source and target through the existing verified
+invoice mappings. Reject local step changes, template adoptions, existing
+draft jobs, workflow links, another adoption of the target, ambiguous
+policies and stale requirements. Prohibit replacing a company blueprint
+that other processes reference.
+
+Create revisions in one local transaction. Keep company, process and
+blueprint identifiers, original snapshots and the human assignments.
+Record the old and new shared source references in the process revision.
+Rebind requirements by stable step ID and kind. Preserve the original
+reason and attribution. Save a fresh unreviewed company design and require
+new verification. No connected write is part of this action.
+
 ## Validation
 
 Use synthetic companies and a simulated Studio connection. Include a policy

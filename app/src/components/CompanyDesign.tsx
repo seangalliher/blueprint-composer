@@ -35,6 +35,7 @@ function start(pack: Design['pack']): Design {
   }
 }
 export function CompanyDesign({
+  refresh,
   compare,
   progress = false,
   foundation = false,
@@ -42,6 +43,7 @@ export function CompanyDesign({
   close,
   open,
 }: {
+  refresh:()=>void
   compare?: ()=>void
   progress?: boolean
   foundation?: boolean
@@ -120,6 +122,22 @@ export function CompanyDesign({
         )}
       </label>
     )
+  }
+  async function align(process:string,percent:number) {
+    if(!view || busy || dirty || !latest) throw Error('Save or refresh the current design.')
+    lock(true)
+    try {
+      const saved = await requestJson<CompanyView>('/api/guide/company-invoice-rule',{
+        method:'POST',body:JSON.stringify({company:id,version:latest.version,fingerprint:view.fingerprint,process,percent}),
+      })
+      set(saved)
+      edit(saved.history[0].draft)
+      check(false)
+      say('Saved a new company design and invoice blueprint. Review both before deployment.')
+      refresh()
+    } finally {
+      lock(false)
+    }
   }
   async function save() {
     if (!view) return
@@ -328,6 +346,7 @@ export function CompanyDesign({
           )}
           {tab === 'Business Core' && (
             <CorePlan
+              align={!dirty && latest?.fingerprint===view.fingerprint ? align : undefined}
               change={requirements => update({ requirements })}
               dirty={dirty}
               draft={draft}

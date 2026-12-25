@@ -4,6 +4,7 @@ import { setupPlan } from '../domain/setup-plan'
 import { currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
 
 export function CorePlan({
+  align,
   view,
   draft,
   dirty,
@@ -11,6 +12,7 @@ export function CorePlan({
   inspect,
   change,
 }: {
+  align?:(process:string,percent:number)=>Promise<void>
   view: CompanyView
   draft: Design
   dirty: boolean
@@ -138,6 +140,8 @@ export function CorePlan({
       {!view.current.processes.length && <p>No processes assigned yet.</p>}
       {view.current.processes.map((p) => (
         <ImplementationReview
+          align={align}
+          switchBlock={view.priceSwitchBlocks?.[p.id]}
           key={p.id}
           snapshot={{
             company: view.current.company.id,

@@ -35,6 +35,7 @@ import './CompanyModel.css'
 
 type Selection = { term: string; processId: string }
 type Props = {
+  refresh:()=>void
   place?: DirectoryPlace
   rememberPlace: (place: DirectoryPlace | undefined) => void
   directory: Directory
@@ -53,6 +54,7 @@ type Props = {
 }
 
 export function CompanyModel({
+  refresh,
   place,
   rememberPlace,
   directory,
@@ -213,6 +215,7 @@ export function CompanyModel({
           inspect={id=>{startProgress(true); showCore(id)}}/>}
         {!sample && foundation && directory.companies.some(c=>c.id===foundation) && (
           <CompanyDesign
+            refresh={refresh}
             foundation
             progress={progress}
             key={foundation}

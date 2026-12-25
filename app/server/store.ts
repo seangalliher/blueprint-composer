@@ -1007,6 +1007,56 @@ export class BlueprintStore {
     return companyInvoicePlan(source, base, process, blueprint, options)
   }
 
+  alignInvoice(source:string, input:{company:string;version:number;fingerprint:string;process:string;percent:1|2}) {
+    return this.transaction(()=>{
+      const view = this.companyDesign(input.company)
+      const latest = view.history[0]
+      const local = view.current.processes.find(p=>p.id===input.process)
+      const directory = this.directory()
+      const link = directory.adoptions.find(a=>a.processId===input.process && a.companyId===input.company)
+      const record = this.getProcess(input.process)
+      const previous = record && this.getBlueprint(record.blueprintId)
+      if (view.priceSwitchBlocks?.[input.process] || !latest || latest.version!==input.version || latest.fingerprint!==view.fingerprint ||
+          view.fingerprint!==input.fingerprint || !local?.priceRule || local.drift || !link || link.template ||
+          !record || !previous || record.workflows.length || this.listStudioDraftJobs(record.id,1).total ||
+          this.listProcesses().some(p=>p.id!==record.id && p.blueprintId===record.blueprintId) ||
+          latest.draft.requirements?.some(r=>!currentStep(view.current.processes,r)))
+        throw new ApiError('VERSION_CONFLICT')
+      const rule = checkPriceRule(local,latest.draft)
+      if (!rule?.linked || !rule.blocked || rule.points!==input.percent*100 || input.percent===local.priceRule)
+        throw new ApiError('VERSION_CONFLICT')
+
+      // Both sides must compile from the reviewed SOP. Never overwrite customized nodes.
+      this.studioPlan(record,previous,{includeDecisions:true})
+      const targetId = invoicePilot(source,undefined,undefined,input.percent===1).process.id
+      if(directory.adoptions.some(a=>a.companyId===input.company && a.sourceId===targetId))
+        throw new ApiError('VERSION_CONFLICT')
+      const target = this.invoiceAlternative(source,local.priceRule===1,link.sourceVersion,link.baseVersion,
+        this.getProcess(targetId)?.version ?? 0)
+      if(target.process.id!==targetId) throw new ApiError('VERSION_CONFLICT')
+      const revised = this.saveEditedBlueprint({
+        ...localBlueprint(target.blueprint,previous.id,previous.createdAt),version:previous.version,
+      })
+      const next = {...link,sourceId:targetId,sourceVersion:target.process.version,
+        baseId:target.blueprint.id,baseVersion:target.blueprint.version}
+      this.database.prepare('UPDATE company_adoptions SET source=?, record=? WHERE id=? AND company=? AND source=?')
+        .run(targetId,JSON.stringify(next),record.id,input.company,link.sourceId)
+      const process = this.persistProcess({...record,name:target.process.name},null,
+        'Invoice policy '+link.sourceId+' v'+link.sourceVersion+' to '+targetId+' v'+next.sourceVersion)
+      this.studioPlan(process,revised,{includeDecisions:true})
+      const requirements = latest.draft.requirements!.map(r=>{
+        if(r.process!==process.id) return r
+        const step = revised.nodes.find(n=>n.id===r.step)
+        if(!step || step.kind!==previous.nodes.find(n=>n.id===r.step)?.kind) throw new ApiError('VERSION_CONFLICT')
+        return {...r,label:step.label,revision:revised.version}
+      })
+      const saved = this.saveCompanyDesign({company:input.company,previous:latest.version,reviewed:false,
+        fingerprint:this.companyDesign(input.company).fingerprint,draft:{...latest.draft,requirements}})
+      this.checkCompanyPriceRule(process.id)
+      return saved
+    })
+  }
+
   invoiceAlternative(source:string, strict:boolean, version:number, blueprintVersion:number, targetVersion:number) {
     return this.transaction(()=>{
       const current=invoicePilot(source,undefined,undefined,strict)
@@ -1860,7 +1910,17 @@ export class BlueprintStore {
     }
     const match=company.entity?peers.length+1:0
     const current=assess(id,{pack:'Acquisition',environment:'Independent'},d,this.listProcesses(),this.listBlueprints(),this.blueprintOrigins())
-    return {current,duplicate:match>1,peers,sharedFinance,history,observations,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
+    const priceSwitchBlocks:Record<string,string> = {}
+    const invoices = current.processes.filter(p=>p.priceRule)
+    for (const p of invoices) {
+      const link = d.adoptions.find(a=>a.processId===p.id)!
+      const reason = link.template ? 'This process belongs to a company template. Review the template before changing its policy.'
+        : invoices.some(other=>other.priceRule!==p.priceRule) ? 'Both rules are already adopted. Review the other process in Business Core.'
+        : this.listStudioDraftJobs(p.id,1).total ? 'This process has Studio draft history. Review it in Workflows before planning a replacement.'
+        : undefined
+      if (reason) priceSwitchBlocks[p.id]=reason
+    }
+    return {current,duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   recordFinanceCheck(value:unknown) {
     const receipt = financeReceipt.parse(value)

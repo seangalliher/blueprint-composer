@@ -107,7 +107,7 @@ export function Companies({directory, companyId, select, records, designs, focus
             {a.changes && <small>{a.changes}</small>}</span><em>{p.workflows.length} linked · {a.baseVersion===latest?.version && a.sourceVersion===base?.version && a.baseId===latest?.id ? 'Current base':'Review update'}</em></button>
         })}</details>}
     </section>}
-    {panel==='design'&&company&&<CompanyDesign key={company.id} id={company.id} close={()=>change('')} open={id=>{const p=records.find(r=>r.id===id);if(p){change('');open(p,company.id)}}}/>}
+    {panel==='design'&&company&&<CompanyDesign refresh={refresh} key={company.id} id={company.id} close={()=>change('')} open={id=>{const p=records.find(r=>r.id===id);if(p){change('');open(p,company.id)}}}/>}
     {panel && panel!=='design' && <Modal title={panel==='templates'?'Company templates':panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
       {panel==='templates' ? <CompanyTemplates directory={directory} shared={shared} designs={designs} initial={companyId}
         busy={busy} lock={lock} finish={id => { refresh(); select(id); change('') }}/>
