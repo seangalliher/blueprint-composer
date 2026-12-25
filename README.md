@@ -28,8 +28,18 @@ with Rust stable, MSVC, Windows SDK and the .NET Framework compiler, run `npm ci
 `./app/windows/build.ps1`. The executable and SHA-256 checksum are in
 `app/build`. Use the local tour without a Microsoft account. A connected
 rehearsal requires a separate Microsoft connector, sandbox and permissions.
-The guided deployment supports the invoice example. Other imported
-procedures start as local drafts for review.
+### Try your first blueprint
+
+- **From an SOP** — Download [Returns.txt](samples/walkthroughs/Returns.txt)
+  using GitHub’s **Download raw file** button. Follow the
+  [procedure walkthrough](docs/alpha-preview.md#from-a-procedure) to add
+  an advisory agent while keeping the manager’s decision.
+- **From Dynamics 365** — Load the [Microsoft catalog](docs/alpha-preview.md#from-the-catalog)
+  and search for `75.50.020.000` to customize supplier invoice processing.
+  The first load downloads the workbook from Microsoft.
+
+Both paths let you reopen the design and inspect the workflow before
+connecting to Studio. Deployment requires a separate sign-in and review.
 
 ## Overview
 

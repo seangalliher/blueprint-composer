@@ -568,7 +568,9 @@ To exercise the two Alpha entry points on Windows, set
 `PBC_CATALOG_WORKBOOK` to the full path of the November 2026 Microsoft
 catalog workbook. After building, run `node windows/source-workflow-smoke.mjs`
 from `app` with port 48979 free. Add `--installed` to test the installed
-runtime. This copies the workbook to a disposable workspace, customizes a
+runtime. Instead of setting the variable, use `--download-catalog` for a
+first load from Microsoft or `--sop-only` to skip the catalog. The default
+mode copies the workbook to a disposable workspace, customizes a
 catalog process and imports a synthetic SOP file. It checks both designs on
 reopen and stops at Connect and validate. No Studio run is covered here.
 
@@ -779,12 +781,17 @@ generation again to reconstruct a missing trace without authorization.
 
 ### Installed business walkthroughs
 
-After clean Windows setup, CI runs three Edge checks against the installed
+After clean Windows setup, CI runs Edge checks against the installed
 runtime and UI before uploading the preview. Each creates a disposable local
 workspace. Strategy covers company targets and responsibilities. Journal
 checks invoice follow-up, evidence review and reusable design export. Deployment
 simulates Studio responses, including a changed definition, a target switch
-and an interrupted creation. These checks require no tenant credentials.
+and an interrupted creation. Every run imports the public Returns sample
+and checks the approved and rejected branches after adding an agent. Pushes
+to main and Windows check tags also exercise a cold catalog load through
+the installed app, including the normal workbook digest check. A download
+failure blocks the preview upload. Pull requests run the SOP portion alone.
+The workbook stays in the disposable workspace. No tenant credentials are needed.
 
 On Windows with Edge and the matching build installed, run from `app` after
 `npm ci` in a fresh PowerShell session.

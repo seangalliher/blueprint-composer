@@ -37,7 +37,7 @@ validate** to finish without sending a definition to Studio.
 
 #### From a procedure
 
-1. Save this text as `Returns.txt` in a plain text editor.
+1. Download [Returns.txt](../samples/walkthroughs/Returns.txt) or save this text as `Returns.txt` in a plain text editor.
 
    > The clerk checks evidence. A manager must approve the return.
 

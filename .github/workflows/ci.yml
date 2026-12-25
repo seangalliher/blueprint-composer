@@ -82,6 +82,12 @@ jobs:
             node "windows/$scenario-smoke.mjs" --installed
             if ($LASTEXITCODE) { throw "Installed $scenario walkthrough failed" }
           }
+      - name: Check installed SOP and catalog paths to Studio handoff in Edge
+        shell: pwsh
+        run: |
+          $mode = if ($env:GITHUB_EVENT_NAME -eq 'push') { '--download-catalog' } else { '--sop-only' }
+          node windows/source-workflow-smoke.mjs --installed $mode
+          if ($LASTEXITCODE) { throw "Installed source walkthrough failed ($mode)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: composer-windows-preview

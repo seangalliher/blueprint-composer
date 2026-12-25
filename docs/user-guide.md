@@ -841,8 +841,16 @@ one in the original environment. From Retained generation history, open
 **Find matching workflows** checks the selected Studio inventory for that name
 without changing anything. It lists matching IDs, including published workflows.
 Names may repeat or change, and inventory may be incomplete. Verify the workflow
-and its ownership in Studio before deciding what to do. If a draft remains,
-close the dialog and review it with the owner. Only when nothing from the
+and its ownership in Studio before deciding what to do.
+
+If a draft remains, choose **Compare with saved attempt**. Check the
+environment, workflow and blueprint revision. For a matching draft, enter
+the workflow ID or Studio URL and choose **Verify and restore link** within
+five minutes of comparison. Composer rechecks Studio and restores the local
+link without changing the remote workflow. If anything differs, stop and
+review the draft with its owner.
+
+Only when nothing from the
 attempt remains, write what you checked in one line and confirm
 the statement. The record is permanent and keeps its time and your note. The attempt
 stays failed in the history, and creating another draft still needs a fresh preflight

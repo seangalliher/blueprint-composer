@@ -3,8 +3,14 @@ import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+const sopOnly = process.argv.includes('--sop-only')
+const download = process.argv.includes('--download-catalog')
+if (sopOnly && download) throw Error('Choose one catalog mode')
+if (!sopOnly && !download && !process.env.PBC_CATALOG_WORKBOOK)
+  throw Error('Set PBC_CATALOG_WORKBOOK or use --download-catalog or --sop-only')
 const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
 // Pass --installed to exercise the shipped runtime, API and UI without touching user data.
 const installed = process.argv.includes('--installed')
@@ -39,10 +45,12 @@ async function start(workspace) {
 let browser
 try {
   mkdirSync(join(dir, 'source'))
-  copyFileSync(
-    process.env.PBC_CATALOG_WORKBOOK,
-    join(dir, 'source', 'microsoft-bpc-2026-11.xlsx'),
-  )
+  if (!sopOnly && !download) {
+    copyFileSync(
+      process.env.PBC_CATALOG_WORKBOOK,
+      join(dir, 'source', 'microsoft-bpc-2026-11.xlsx'),
+    )
+  }
   await start('source')
   browser = await chromium.launch({ channel: 'msedge' })
   const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
@@ -52,9 +60,6 @@ try {
     if (r.status() >= 400) console.error(r.status(), r.url())
   })
   const button = (name) => page.getByRole('button', { name, exact: true })
-  await page.goto(
-    'http://127.0.0.1:48979/?view=portfolio&section=Business%20Process%20Catalog',
-  )
   const field = (name) => page.getByLabel(name, { exact: true })
 
   const next = async () => {
@@ -63,57 +68,59 @@ try {
     await button('Create workflow').click()
     await button('Continue').click()
   }
-  await page.getByPlaceholder('Process, scenario or ID').fill('75.50.020.000')
-  if (await button('Load Microsoft catalog').isVisible())
-    await button('Load Microsoft catalog').click()
-  await page
-    .locator('button.pf-row')
-    .filter({ hasText: '75.50.020.000' })
-    .click({ timeout: 30000 })
-  await field('Owner role').fill('Regional controller')
-  const steps = page.locator('textarea[name=steps]')
-  await steps.fill(
-    (await steps.inputValue()) + '\nCheck regional invoice reference',
-  )
-  await button('Create workflow blueprint').click()
-  await expect(page.locator('.lane-card').first()).toBeVisible()
-  await expect(
-    page
-      .locator('.lane-card')
-      .filter({ hasText: 'Check regional invoice reference' }),
-  ).toBeVisible()
-  await page.reload()
-  await button('Portfolio').click()
-  await page
-    .getByRole('button', { name: /Process supplier invoices/ })
-    .first()
-    .click()
-  await expect(
-    page
-      .locator('.lane-card')
-      .filter({ hasText: 'Check regional invoice reference' }),
-  ).toBeVisible()
-  await button('Open process').click()
-  if (await button('Process details').isVisible())
-    await button('Process details').click()
-  await expect(
-    page.getByRole('button', { name: /Catalog 2026-11.*75.50.020.000/ }),
-  ).toBeVisible()
-  await next()
-  await expect(page.getByRole('dialog')).toContainText('Regional controller')
-  await expect(page.getByText(/advisory agent step/)).toBeVisible()
-  await button('Continue').click()
-  await expect(page.getByText('Connect and validate')).toBeVisible()
-  console.log('Catalog source, generated agent and Studio handoff passed')
+  if (!sopOnly) {
+    await page.goto(
+      'http://127.0.0.1:48979/?view=portfolio&section=Business%20Process%20Catalog',
+    )
+    await page.getByPlaceholder('Process, scenario or ID').fill('75.50.020.000')
+    if (await button('Load Microsoft catalog').isVisible())
+      await button('Load Microsoft catalog').click()
+    await page
+      .locator('button.pf-row')
+      .filter({ hasText: '75.50.020.000' })
+      .click({ timeout: 75000 })
+    await field('Owner role').fill('Regional controller')
+    const steps = page.locator('textarea[name=steps]')
+    await steps.fill(
+      (await steps.inputValue()) + '\nCheck regional invoice reference',
+    )
+    await button('Create workflow blueprint').click()
+    await expect(page.locator('.lane-card').first()).toBeVisible()
+    await expect(
+      page
+        .locator('.lane-card')
+        .filter({ hasText: 'Check regional invoice reference' }),
+    ).toBeVisible()
+    await page.reload()
+    await button('Portfolio').click()
+    await page
+      .getByRole('button', { name: /Process supplier invoices/ })
+      .first()
+      .click()
+    await expect(
+      page
+        .locator('.lane-card')
+        .filter({ hasText: 'Check regional invoice reference' }),
+    ).toBeVisible()
+    await button('Open process').click()
+    if (await button('Process details').isVisible())
+      await button('Process details').click()
+    await expect(
+      page.getByRole('button', { name: /Catalog 2026-11.*75.50.020.000/ }),
+    ).toBeVisible()
+    await next()
+    await expect(page.getByRole('dialog')).toContainText('Regional controller')
+    await expect(page.getByText(/advisory agent step/)).toBeVisible()
+    await button('Continue').click()
+    await expect(page.getByText('Connect and validate')).toBeVisible()
+    console.log('Catalog source, generated agent and Studio handoff passed')
+  }
   await page.goto('http://127.0.0.1:48979/?view=portfolio')
   await button('Blueprint library').click()
   await button('Start with a procedure').click()
-  const text = 'The clerk checks evidence. A manager must approve the return.'
-  await field('Choose procedure').setInputFiles({
-    name: 'Returns.txt',
-    mimeType: 'text/plain',
-    buffer: Buffer.from(text),
-  })
+  await field('Choose procedure').setInputFiles(
+    fileURLToPath(new URL('../../samples/walkthroughs/Returns.txt', import.meta.url)),
+  )
   const original = page.getByRole('textbox', { name: 'Original procedure' })
   await expect(original).toBeVisible()
   await expect(button('Save process')).toBeDisabled()
