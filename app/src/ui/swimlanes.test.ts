@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { getSeedBlueprints } from '../domain/seeds'
 import { invoiceCollection, validateCollection } from '../domain/collections'
-import { validateBlueprint } from '../domain/blueprint'
+import { modelApprovals } from '../domain/procedure-approvals'
+import { parseRequirementDocument,validateBlueprint } from '../domain/blueprint'
 import { insertStep, laneLayout, participation, updateStep, cardWidth, cardHeight } from './swimlanes'
 
 const b = getSeedBlueprints().find((n) => n.id === 'invoice-exception-triage')!
@@ -29,6 +30,31 @@ it('fits the invoice on a laptop without shrinking its labels or merging the out
     const routes = graph.routes.filter((e) => e.from === 'invoice-approval')
     expect(routes.find((r) => r.label === 'Approved')!.labelX).toBeGreaterThan(check.x)
     expect(routes.find((r) => r.label !== 'Approved')!.labelX).toBeLessThan(check.x)
+  }
+})
+it('keeps the two process owner exits distinct on a procedure preview', () => {
+  const draft = parseRequirementDocument('Returns', '| Step | Action | Role |\n|---|---|---|\n| 1 | Check receipt | Clerk |\n| 2 | Decide | Manager |')
+  for (const size of [320, 850, 1280]) {
+    const graph = laneLayout(draft,size)
+    const owner = graph.positions.get('document-approval')!
+    const exits = graph.routes.filter(e=>e.from==='document-approval')
+    expect(exits).toHaveLength(2)
+    expect(exits[0].labelY).not.toBe(exits[1].labelY)
+    const horizontal = exits.find(e=>e.labelY===owner.y)!
+    expect(horizontal.labelX).toBeGreaterThan(owner.x + graph.taskWidth/2 + 77)
+    expect(horizontal.path).toContain(' '+owner.y+' H ')
+  }
+})
+it('keeps the owner approval label on its own return path after a manager check',()=>{
+  const parsed=parseRequirementDocument('Returns','| Step | Classification | Action | Role | Source excerpt |\n|---|---|---|---|---|\n| 1 | Task | Check | Clerk | Check |\n| 2 | Approval | Decide | Manager | Decide |')
+  const draft=modelApprovals(parsed,[{step:2,role:'Manager',action:'Decide'}])!
+  for(const width of [320,850,1280]){
+    const graph=laneLayout(draft,width)
+    const owner=graph.positions.get('document-approval')!
+    const retained=graph.positions.get('document-end')!
+    const approved=graph.routes.find(r=>r.id==='review-approved')!
+    expect(approved.labelX).toBeGreaterThan(owner.x)
+    expect(approved.labelX).toBeLessThan((owner.x+retained.x)/2)
   }
 })
 it('only identifies an app at its mapped approval and separates advice from automation', () => {

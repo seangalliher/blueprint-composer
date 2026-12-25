@@ -82,13 +82,36 @@ export function laneLayout(b: Blueprint, available = 850, extraHeight = 0) {
       path = ['M', a.x + w, a.y, 'H', t.x - w - 2].join(' ')
     } else if (straight) {
       path = ['M', a.x, a.y + d * h, 'V', t.y - d * (h + 2)].join(' ')
-      labelX = a.x + (a.x + 2 * half + 9 < width ? half + 8 : -half - 8)
+      // Leave the right-hand gutter clear if the next decision routes
+      // back through this gap. Otherwise the two labels can overlap.
+      const returnsRight = outgoing.get(e.to)?.some(id => {
+        const target = positions.get(id)!
+        return target.x > t.x && (t.row - target.row) * d > 1
+      })
+      const leftFits = a.x - 2 * half - 9 > laneLabel
+      labelX = a.x + ((returnsRight && leftFits) || a.x + 2 * half + 9 >= width ? -half - 8 : half + 8)
     } else if (e.label && !adjacent && a.row !== t.row && a.x !== t.x) {
       // Keep a long alternate branch away from the primary vertical path.
       const rail = t.x - (dx * pitch) / 2
       const start = a.x + dx * 44
-      path = ['M', start, a.y + d * h, 'V', labelY, 'H', rail, 'V', t.y, 'H', t.x - dx * (w + 2)].join(' ')
-      labelX = start + dx * (half + 8)
+      // A second exit in the same direction would share the first line.
+      // Use a clear horizontal span beside the task for the farther exit.
+      const distance = (t.x - a.x) * dx
+      const split = distance >= 2 * pitch && outgoing.get(e.from)?.some(id => {
+        const other = positions.get(id)!
+        const offset = (other.x - a.x) * dx
+        return offset > 0 && offset < distance && (other.row - a.row) * d > 0
+      })
+      const clear = split && ![...positions.values()].some(p =>
+        p.row === a.row && (p.x - a.x) * dx > 0 && (p.x - rail) * dx < 0)
+      if (clear) {
+        path = ['M', a.x + dx * w, a.y, 'H', rail, 'V', t.y, 'H', t.x - dx * (w + 2)].join(' ')
+        labelY = a.y
+        labelX = (a.x + dx * w + rail) / 2
+      } else {
+        path = ['M', start, a.y + d * h, 'V', labelY, 'H', rail, 'V', t.y, 'H', t.x - dx * (w + 2)].join(' ')
+        labelX = start + dx * (half + 8)
+      }
     } else if (a.row === t.row) {
       const y = a.y + laneHeight / 2 - 4
       path = ['M', a.x - 28, a.y + h, 'V', y, 'H', t.x + 28, 'V', t.y + h + 2].join(' ')

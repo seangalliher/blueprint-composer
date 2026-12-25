@@ -31,7 +31,7 @@
 .buyer-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 .guide-body summary { cursor: pointer; color: var(--pbc-accent); padding: 10px 0; font-weight: 600; }
 .guide-body pre { white-space: pre-wrap; }
-.guide footer { border-top: 1px solid var(--pbc-border); }
+.guide footer { flex-wrap: wrap; border-top: 1px solid var(--pbc-border); }
 .guide footer .button { white-space: normal; height: auto; min-height: 44px; }
 @media(max-width: 640px) {
   .guide-rail, .guide footer { padding: 10px 14px; gap: 4px; }

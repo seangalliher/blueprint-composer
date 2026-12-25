@@ -188,11 +188,11 @@ export function ProcedureReview({
           <ActionBoundary row={r} selectAction={action => update(i, { action })} />
           <label>
             Action
-            <input maxLength={150} value={r.action} onChange={(e) => update(i, { action: e.target.value })} />
+            <input data-procedure-action="" maxLength={150} value={r.action} onChange={(e) => update(i, { action: e.target.value })} />
           </label>
           <label>
             Responsible role
-            <input ref={el=>{fields.current[i]=el}} maxLength={120} value={r.role} onChange={(e) => update(i, { role: e.target.value })} />
+            <input data-procedure-role="" ref={el=>{fields.current[i]=el}} maxLength={120} value={r.role} onChange={(e) => update(i, { role: e.target.value })} />
           </label>
           <label>
             Classification

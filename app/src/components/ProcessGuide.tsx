@@ -5,7 +5,9 @@ import { InvoiceRehearsal } from './InvoiceRehearsal'
 import { commentNotice, parseRequirementDocument, wrappedActions } from '../domain/blueprint'
 import { procedureDefaults, type ProcedureContext } from '../domain/process-catalog'
 import {ProcedureReview} from './ProcedureReview'
-import { approvalRoutes } from '../domain/procedure-approvals'
+import { ProcedurePreview } from './ProcedurePreview'
+import type { Blueprint } from '../domain/contracts'
+import { approvalRoutes, modelApprovals } from '../domain/procedure-approvals'
 import {approvalCues,initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
 import './ProcessGuide.css'
@@ -82,6 +84,8 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
   const [rows,assign]=useState<Passage[]>([])
   const [editing,correct]=useState(false)
   const [confirmed,confirmReview]=useState(false)
+  const [diagram, displayDiagram]=useState<Blueprint>()
+  const editor=useRef<HTMLDivElement>(null)
   const [doc, setDoc] = useState({ title: '', source: '', commentOpen: false, structure: undefined as import('../domain/source-structure').SourceStructure | undefined, pilot: false, enabled: false, steps: [] as string[], approvalCount:0, joined: [] as number[] })
   const [strictPrice, setStrictPrice] = useState(false)
   const [signInKey, identify] = useState('')
@@ -125,6 +129,37 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
       setDoc({ source, structure, commentOpen: parsed.summary.endsWith(commentNotice), pilot, title, steps, joined, approvalCount:pilot?0:approvalCues(source,extracted).length, enabled: config.enabled })
       go(1)
     })
+  }
+  function procedureInput() {
+    const approvals=editing?approvalRoutes(rows):[]
+    return {
+      title:doc.title,
+      source:editing?reconcileProcedure(doc.title,doc.source,rows):doc.source,
+      structure:editing?undefined:doc.structure,
+      approvals:approvals.length?approvals:undefined,
+    }
+  }
+  function inspectDiagram(){
+    warn('')
+    const incomplete=editing?rows.findIndex(row=>!row.action.trim() || !row.role.trim() || row.role.trim().toLowerCase()==='unassigned'):-1
+    if(incomplete>=0){
+      const field=rows[incomplete].action.trim()?'[data-procedure-role]':'[data-procedure-action]'
+      editor.current?.querySelectorAll<HTMLInputElement>(field)[incomplete]?.focus()
+      warn('Complete the action and role for step '+(incomplete+1)+' to preview the blueprint.')
+      return
+    }
+    try{
+      const input=procedureInput()
+      const parsed=parseRequirementDocument(input.title,input.source,input.structure)
+      const model=input.approvals?modelApprovals(parsed,input.approvals):parsed
+      if(!model)throw Error('Check the approval steps and roles against the procedure table.')
+      displayDiagram(model)
+    }catch(e){warn(e instanceof Error?e.message:'Check the procedure steps and roles.')}
+  }
+  function editStep(index:number){
+    displayDiagram(undefined)
+    confirmReview(false)
+    requestAnimationFrame(()=>editor.current?.querySelectorAll<HTMLInputElement>('[data-procedure-action]')[index]?.focus())
   }
   function clearTarget() {
     setAccount('')
@@ -232,7 +267,7 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
         {!editing && !doc.pilot && suggestedRoles(rows).length>0 &&
           <p>Some steps name a responsible role. Choose <strong>Correct steps and roles</strong> to review suggestions.</p>}
         {!doc.pilot&&!!doc.steps.length&&<button type="button" className="button button-secondary" onClick={()=>{correct(!editing);confirmReview(false);warn('')}}>{editing?'Use original extraction':'Correct steps and roles'}</button>}
-        {editing?<><ProcedureReview source={doc.source} rows={rows} change={r=>{assign(r);confirmReview(false);warn('')}}/>
+        {editing?<><div ref={editor}><ProcedureReview source={doc.source} rows={rows} change={r=>{assign(r);confirmReview(false);warn('')}}/></div>
         {approvalRoutes(rows).length > 0 && <section aria-label="Approval routes">
           <strong>Human approvals</strong>
           <ul>{approvalRoutes(rows).map(({step,role}) => <li key={step}>Step {step} · {role || 'Choose a role'} → {step === rows.length ? 'Process owner review' : 'Step ' + (step + 1)} if approved</li>)}</ul>
@@ -293,8 +328,11 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
       {error && <p role="alert">{error}</p>}
     </section>
     {step === 2 && busy.startsWith('Waiting for Microsoft') && <button onClick={()=>void request(connection+'/sign-in/cancel',{}).catch(()=>warn('Sign-in could not be cancelled.'))}>Cancel sign-in</button>}
+    {diagram && <ProcedurePreview blueprint={diagram} close={()=>displayDiagram(undefined)} correct={editing?editStep:undefined}/>}
     {step > 0 && <footer>
       {step <= 3 && !locked ? <button className="button button-secondary" disabled={!!busy} onClick={() => { warn(''); go(step - 1) }}>Back</button> : <span/>}
+      {step === 1 && !doc.pilot && <button type="button" className="button button-secondary"
+        disabled={!!busy || (editing && !rows.length)} onClick={inspectDiagram}>Preview blueprint</button>}
       {step === 1 && <button type="button" className="button button-primary" disabled={!!busy || (editing && (!confirmed || !rows.length))}
         onClick={() => void work('Saving locally…', async () => {
         if (!doc.pilot && [context.businessArea,context.ownerRole,context.outcome.description,context.outcome.metric].some(value=>!value.trim())) {
@@ -305,7 +343,7 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
           })
           throw Error('Complete the business area, owner role, goal and measure in Portfolio details.')
         }
-        const saved = await request<{ pilot: boolean; name: string; processId: string }>(guide + '/save', { context:doc.pilot?undefined:context, title: doc.title, strictPrice, approvals: editing && approvalRoutes(rows).length ? approvalRoutes(rows) : undefined, structure: editing ? undefined : doc.structure, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
+        const saved = await request<{ pilot: boolean; name: string; processId: string }>(guide + '/save', { ...procedureInput(),context:doc.pilot?undefined:context,strictPrice })
         if (strictPrice) setDoc(previous => ({ ...previous, title: saved.name, pilot: false }))
         setSavedId(saved.processId)
         go(saved.pilot ? 2 : 5)
