@@ -1,3 +1,4 @@
+import { CompanyDifferences } from './CompanyDifferences'
 import { InvoiceTrials } from './InvoiceTrials'
 import { invoicePolicy } from '../domain/invoice-price'
 import { companyLabel } from '../domain/companies'
@@ -66,12 +67,6 @@ export function Companies({origins, directory, companyId, select, records, desig
   const siblings = adoptions.filter(a=>a.sourceId===base?.id)
   const latest = designs.find(b=>b.id===base?.blueprintId)
   const changed = link && (link.baseId!==latest?.id || link.baseVersion!==latest?.version || link.sourceVersion!==base?.version)
-  const differences = link && latest && blueprint ? Array.from(new Set([...latest.nodes,...blueprint.nodes].map(n=>n.id))).flatMap(id=>{
-    const sharedStep = latest.nodes.find(n=>n.id===id)
-    const localStep = blueprint.nodes.find(n=>n.id===id)
-    const describe = (n:typeof sharedStep)=>n ? [n.kind,n.label,n.lane,n.description,n.instructions].filter(Boolean).join(' · ') : 'Step absent'
-    return describe(sharedStep)===describe(localStep) ? [] : [{id,shared:describe(sharedStep),local:describe(localStep)}]
-  }) : []
   return <>
     {!focus ? <div className="pf-tools company-switch">
       <Building2/><select aria-label="Company" disabled={disabled} value={companyId} onChange={e=>select(e.target.value)}>
@@ -97,12 +92,14 @@ export function Companies({origins, directory, companyId, select, records, desig
         </p>}
         {invoicePolicy(link.sourceId)!==undefined && <InvoiceTrials key={link.processId} company={link.companyId} process={link.processId}/>}
         {changed && <p role="status">Shared design updated. Your local steps are unchanged. Review the shared process before editing.</p>}
-        {!!differences.length && <details><summary>Compare step text with shared design ({differences.length})</summary>
-          {differences.map(d=><div key={d.id} className="company-context"><div><small>Shared</small>{d.shared}</div><div><small>Company draft</small>{d.local}</div></div>)}
-          <p>Use the Blueprint tab to edit local steps. Check routing and connections separately.</p></details>}
         <div className="company-context">{[['Today',link.today],['Target',focus.outcome.description],['What changes',link.changes]].map(([title,value])=>
           <div key={title}><small>{title}</small>{value || 'To define'}</div>)}</div></>}
       {!!siblings.length && <details open={!link}><summary>Compare companies ({siblings.length})</summary>
+        {base&&<CompanyDifferences key={JSON.stringify([focus.id,siblings.map(a=>a.processId)])} focus={focus.id}
+          variants={[{name:'Shared design',p:base,b:latest},...siblings.flatMap(adoption=>{
+            const p=records.find(r=>r.id===adoption.processId)
+            return p?[{name:display(adoption.companyId),p,adoption,b:designs.find(d=>d.id===p.blueprintId)}]:[]
+          })]}/>}
         {siblings.map(a=>{
           const p=records.find(r=>r.id===a.processId)
           return p && <button className="pf-row" key={p.id} onClick={()=>open(p)}><span>{display(a.companyId)}

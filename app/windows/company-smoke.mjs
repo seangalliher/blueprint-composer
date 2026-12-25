@@ -1,4 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -51,6 +52,18 @@ try {
   await expect(page.getByText(/Partner AP · 0 workflows/)).toBeVisible()
   await button('View shared process').click()
   await expect(page.getByText('Compare companies (2)')).toBeVisible()
+  await page.getByText('Compare designs side by side').click()
+  const diff=page.locator('.company-differences')
+  await expect(diff.getByRole('combobox',{name:'First design'}).locator('option:checked')).toHaveText('Shared design')
+  await diff.getByRole('combobox',{name:'First design'}).selectOption({label:'Parent'})
+  await diff.getByRole('combobox',{name:'Second design'}).selectOption({label:'Joint venture'})
+  await expect(diff.getByText('Partner AP',{exact:true})).toBeVisible()
+  await expect(diff.getByText('Parent finance',{exact:true})).toBeVisible()
+  await expect(diff.getByText('Joint venture policy',{exact:true})).toBeVisible()
+  await expect(diff.getByText(/matching steps/)).toBeVisible()
+  await checkAccess(page,'Compare company variations')
+  await diff.getByRole('combobox',{name:'First design'}).selectOption({label:'Joint venture'})
+  await expect(diff.getByRole('combobox',{name:'Second design'}).locator('option:checked')).toHaveText('Parent')
   await page.reload()
   await button('Open blueprint').click()
   await field('Switch process').selectOption({index:1})

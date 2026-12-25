@@ -1060,6 +1060,15 @@ adoption starts without live workflow links. Company configuration, local
 evidence, access and Studio deployment require separate review. Saving a
 template neither provisions a company in Dynamics 365 nor runs a workflow.
 
+From **Process details → Overview**, open **Compare companies** and
+choose **Compare designs side by side**. Compare the shared blueprint
+with a local design or select two companies that adopted it. Check each
+company’s starting revision first. Differences can reflect an older base,
+a deliberate local choice, or both. The view compares owners, reviewers,
+goals, measures, notes, step definitions and outgoing routes, including
+a change to where an approval leads. It does not compare deployed systems
+or prove that a control works. This view is read-only.
+
 ### Trace the Business Core
 
 In Company model, choose one local company and select **Business Core**.
