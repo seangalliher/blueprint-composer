@@ -1,3 +1,4 @@
+import { FinanceHistory } from './FinanceHistory'
 import { useEffect, useMemo, useState } from 'react'
 import { companyNextStep, comparisons, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
 import type { CompanyView } from '../domain/company-design'
@@ -100,6 +101,7 @@ export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:bo
     <p>{preflight ? 'Check for a conflicting code and look up the three shared ledger settings. The workflow sends no address or legal name. Check similar names and addresses separately before creation.' :
       'One manual Studio workflow reads the legal entity and ledger for '+selection.entity+' only.'}
       {' '}No ERP changes, agents or messages. Completed checks are saved locally.</p>
+    {(!target || result) && <FinanceHistory key={JSON.stringify(selection)} selection={selection}/>}
     {unavailable && <p>Could not load the last saved check.</p>}
     {previous && !review && <section>
       <h4>Last completed check · {new Date(previous.checkedAt).toLocaleString()}</h4>

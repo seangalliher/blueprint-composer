@@ -205,6 +205,12 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       busy = false
     }
   })
+  app.post('/api/finance/check-history', (req,res) => {
+    res.set('Cache-Control','no-store')
+    const input = ledgerScope.safeParse(req.body)
+    if (!input.success) return res.status(400).json({message:'Select a saved company design.'})
+    return res.json(store.financeHistory(input.data))
+  })
   app.post('/api/finance/last-check', (req,res) => {
     res.set('Cache-Control','no-store')
     const input = ledgerScope.safeParse(req.body)

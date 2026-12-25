@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { checkPriceRule, packs, type CompanyView, type Design } from './company-design'
 import { emptyFoundation } from './core-foundation'
-import { ledgerSelection, type FinanceReceipt } from './ledger-check'
+import { financeChanges, ledgerSelection, type FinanceReceipt } from './ledger-check'
 import { implementation, companyProgress } from './implementation-progress'
 
 const environmentId = crypto.randomUUID()
@@ -34,6 +34,27 @@ it('separates shared reference checks, partial setup and legal entity creation',
   const missing = implementation(view,draft,false,{...receipt,comparison:{...receipt.comparison,calendar:false}})
   expect(missing.next.text).toContain('Fiscal calendar')
 })
+it('distinguishes changed plans from observed differences without inferring creation',()=>{
+  const prior={...receipt,selection:{...receipt.selection,currency:'EUR'},comparison:{...receipt.comparison,currency:false,companyVisible:true}}
+  const result=financeChanges(receipt,prior)
+  expect(result.changes).toBe(2)
+  expect(result.rows.find(r=>r.label==='Currency')).toMatchObject({previous:'EUR',planned:'USD',change:'Design changed'})
+  expect(result.rows.find(r=>r.label==='Legal entity')).toMatchObject({
+    oldResult:'Visible · stop',result:'No record visible',change:'Result changed',
+  })
+  expect(financeChanges(receipt,receipt).changes).toBe(0)
+  for(const other of [
+    {...prior,host:'other.operations.dynamics.com'},
+    ...[{id:crypto.randomUUID()},{entity:'EAST'},{environment:crypto.randomUUID()},{preflight:undefined}]
+      .map(change=>({...prior,selection:{...prior.selection,...change}})),
+  ]){
+    const comparison=financeChanges(receipt,other)
+    expect(comparison.boundary).toBeTruthy()
+    expect(comparison.changes).toBe(0)
+    expect(comparison.rows.every(r=>r.previous===undefined && r.oldResult===undefined)).toBe(true)
+  }
+})
+
 it('drops unrelated, dirty and outdated evidence',()=>{
   for (const change of [{version:2},{environment:crypto.randomUUID()},{id:crypto.randomUUID()},{preflight:undefined}])
     expect(implementation(view,draft,false,{...receipt,selection:{...receipt.selection,...change}}).receipt).toBeUndefined()

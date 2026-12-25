@@ -990,6 +990,18 @@ Choose **Compare companies** from Progress or open Implementation without select
 
 A completed preflight counts shared references separately from company creation. A matching ledger check covers four values only. The workflow summary counts processes with a published, service-verified link for the current blueprint and applicable target. The saved status is historical. Recheck live status before rollout. Opening Progress reads only the local workspace.
 
+### Compare completed Finance checks
+
+In **Company model → Review**, expand the Finance check and choose **Compare
+saved Finance checks**. This reads the local workspace without contacting
+Studio. Results stay within the selected company, environment and legal entity
+code. Expand a check to inspect the source host, run and design revision.
+A planned currency change appears as **Design changed**. If the planned value
+stays the same but the comparison changes, look for **Result changed**.
+Review the underlying records before attributing a change to Finance.
+A different host or a change from preflight to ledger starts a new comparison.
+Earlier checks never satisfy the current revision.
+
 ### Check a proposed company before creation
 
 Choose **New company**, save the draft and open **Review → Check a proposed company in Finance**. Review the sandbox and independently verify its Finance host. Validate, create a manual draft, then choose whether to activate it for one check. Running may use credits. Studio retains the workflow and run history.

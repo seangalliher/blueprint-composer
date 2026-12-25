@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
-import { financeReceipt, ledgerSelection, type LedgerScope } from '../src/domain/ledger-check.js'
+import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } from '../src/domain/ledger-check.js'
 import {definitions, financeValues} from '../src/domain/finance-template.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
@@ -2187,6 +2187,13 @@ export class BlueprintStore {
       this.database.prepare('INSERT INTO finance_checks VALUES (?,?,?,?,?)').run(
         scope.id,scope.version,receipt.workflow,receipt.runId,JSON.stringify(receipt))
     })
+  }
+
+  financeHistory(scope:LedgerScope) {
+    if (!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id)))) throw new ApiError('VERSION_CONFLICT')
+    return this.database.prepare('SELECT data FROM finance_checks WHERE company=? AND revision<=? ORDER BY rowid DESC')
+      .all(scope.id,scope.version).map(row=>financeReceipt.parse(JSON.parse(String(row.data))))
+      .filter(receipt=>sameFinanceTarget(scope,receipt.selection))
   }
 
   latestFinanceCheck(scope:LedgerScope) {

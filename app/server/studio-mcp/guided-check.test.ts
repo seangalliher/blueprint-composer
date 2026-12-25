@@ -247,8 +247,19 @@ it.each([
       })
       expect(test.mock.calls[0][0].triggerInputs).toEqual({caseDetails:'LEDGER/DEMO'})
       expect(store.latestFinanceCheck(selection!)).toMatchObject({disabled:true,runId:'run',comparison:{calendar:false}})
-      store.saveCompanyDesign({...input,previous:1})
+      const current=ledgerSelection(store.saveCompanyDesign({...input,previous:1}))!
       expect(store.latestFinanceCheck(selection!)).toBeUndefined()
+      expect(store.latestFinanceCheck(current)).toBeUndefined()
+      expect(()=>store.financeHistory(selection!)).toThrow()
+      const history=await fetch('http://127.0.0.1:'+address.port+'/api/finance/check-history',{
+        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(current),
+      })
+      expect(history.headers.get('cache-control')).toBe('no-store')
+      expect(await history.json()).toMatchObject([{selection:{version:1},comparison:{calendar:false}}])
+      const changed=ledgerSelection(store.saveCompanyDesign({...input,previous:2,draft:{
+        ...input.draft,core:{...input.draft.core,environmentId:'99999999-9999-4999-8999-999999999999'},
+      }}))!
+      expect(store.financeHistory(changed)).toEqual([])
       expect(disabled).toBe(1)
       expect((await post('ledger-test',{id:created.data.id})).status).toBe(409)
       expect(test).toHaveBeenCalledTimes(1)

@@ -355,6 +355,31 @@ try {
       country:true,currency:false,calendar:true,ledger:true},checkedAt:'2026-01-01T12:00:00Z'}}})
   })
   await dialog.getByText('Compare an existing company with Finance').click()
+  let wrongCompany=true
+  await page.route('**/api/finance/check-history',route=>{
+    const selection=route.request().postDataJSON()
+    const check={selection,host:'demo.operations.dynamics.com',runId:'sample-run',revision:'r2',disabled:true,
+      workflow:'https://copilotstudio.microsoft.com/environments/'+envId+'/flows/33333333-3333-4333-8333-333333333333',
+      checkedAt:'2026-01-02T00:00:00Z',comparison:{country:true,currency:true,calendar:true,ledger:true}}
+    if(wrongCompany) return route.fulfill({json:[{...check,selection:{...selection,entity:'EAST'}}]})
+    return route.fulfill({json:[check,{...check,runId:'earlier-run',checkedAt:'2026-01-01T00:00:00Z',
+      selection:{...selection,currency:'EUR'},comparison:{...check.comparison,calendar:false}}]})
+  })
+  await button('Compare saved Finance checks').click()
+  await expect(dialog).toContainText('Could not verify the saved checks')
+  await expect(dialog).not.toContainText('sample-run')
+  wrongCompany=false
+  await button('Compare saved Finance checks').click()
+  const savedChecks=dialog.getByRole('region',{name:'Finance check history'})
+  await savedChecks.getByText(/2 differences/).click()
+  await expect(savedChecks.getByText(/Design changed/)).toBeVisible()
+  await expect(savedChecks.getByText(/Result changed/)).toBeVisible()
+  await page.setViewportSize({width:320,height:740})
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
+  await checkAccess(page,'Saved Finance history')
+  await page.setViewportSize({width:1280,height:840})
+  await button('Hide Finance history').click()
+  expect(steps).toEqual([])
   await button('Review ledger target').click()
   await button('Validate comparison').click()
   await button('Create comparison draft').click()

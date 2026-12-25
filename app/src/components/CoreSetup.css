@@ -2,6 +2,18 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.ledger-check a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+}
+.ledger-check details {
+  margin-block: 10px;
+}
+.ledger-check summary {
+  padding-block: 8px;
+}
 .entity-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));

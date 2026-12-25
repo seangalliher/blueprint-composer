@@ -53,6 +53,36 @@ export const financeReceipt = z.strictObject({
 })
 export type FinanceReceipt = z.infer<typeof financeReceipt>
 
+export function sameFinanceTarget(a:LedgerScope,b:LedgerScope) {
+  return a.id===b.id && a.environment.toLowerCase()===b.environment.toLowerCase() && a.entity===b.entity
+}
+
+export function financeChanges(check:FinanceReceipt,prior?:FinanceReceipt) {
+  const scope=check.selection
+  const boundary=!prior ? 'First saved check for this target' :
+    !sameFinanceTarget(scope,prior.selection) ? 'Different company or environment' :
+    prior.host!==check.host ? 'Finance host changed' :
+    prior.selection.preflight!==scope.preflight ? 'Check type changed' : undefined
+  const fields=scope.preflight
+    ? prerequisites.map(([,key,label,,,setting])=>({key,label,setting}))
+    : comparisons.map(([,key,label])=>({key,label,setting:key}))
+  const rows=fields.map(({key,label,setting})=>{
+    const planned=scope[setting]
+    function describe(value:boolean) {
+      if(!scope.preflight) return value?'Matches':'Differs'
+      if(setting==='entity') return value?'Visible · stop':'No record visible'
+      return value?'Found':'Not confirmed'
+    }
+    const result=describe(check.comparison[key])
+    const previous=!boundary && prior ? prior.selection[setting] : undefined
+    const oldResult=!boundary && prior ? describe(prior.comparison[key]) : undefined
+    const change=previous===undefined ? undefined :
+      previous!==planned ? 'Design changed' : result!==oldResult ? 'Result changed' : undefined
+    return {label,planned,result,previous,oldResult,change}
+  })
+  return {boundary,rows,changes:rows.filter(r=>r.change).length}
+}
+
 export function companyNextStep(flags:Record<string,boolean>, hasProfile:boolean) {
   if (flags.companyVisible === true || flags.ledgerVisible === true) {
     return flags.companyVisible && flags.ledgerVisible
