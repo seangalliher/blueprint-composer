@@ -72,6 +72,37 @@ it('checks both removal and introduction of a required approval',()=>{
   expect(sharedRevisionReview(shared,{...latest,edges:[]},shared,shared)?.shared).toBeUndefined()
 })
 
+it('detects a rejected branch reaching the protected action without a fresh review',()=>{
+  const original = structuredClone(shared)
+  original.nodes.push(node('revise','rule'))
+  original.edges[1].label='Approved'
+  original.edges[2]={...edge('review','revise'),label:'Rejected'}
+  original.edges.push(edge('revise','stop'),edge('revise','review'))
+  const draft=structuredClone(original)
+  draft.version++
+  draft.edges.reverse()
+  expect(checkApprovals(original,draft)?.[0]).toMatchObject({issues:[],review:[]})
+  draft.edges.push(edge('revise','save'))
+  const finding='Rejected can now reach save without another approval here.'
+  expect(checkApprovals(original,draft)?.[0].issues).toContain(finding)
+  expect(sharedRevisionReview(original,draft,original,original)?.shared?.[0].issues).toContain(finding)
+  draft.edges.pop()
+  draft.nodes.find(n=>n.id==='revise')!.kind='action'
+  expect(checkApprovals(original,draft)?.[0].review).toContain('New action on Rejected · revise')
+})
+
+it('flags an action lost from a decision and ambiguous outcome names',()=>{
+  const before = structuredClone(shared)
+  before.edges[1].label='Approve'
+  before.edges[2].label='Reject'
+  const after = structuredClone(before)
+  after.edges[1].label='Reject'
+  after.edges[2].label='Approve'
+  expect(checkApprovals(before,after)?.[0].review).toContain('Approve no longer reaches action · save')
+  after.edges[2].label='Reject'
+  expect(checkApprovals(before,after)?.[0].review).toContain('Multiple exits named Reject. Review each path.')
+})
+
 it('retains a reviewed retry cycle and refuses ambiguous graphs',()=>{
   expect(checkApprovals(shared,structuredClone(shared))).toMatchObject([{issues:[],review:[]}])
   expect(checkApprovals(shared,{...shared,nodes:[...shared.nodes,node('second','trigger')]})).toBeUndefined()

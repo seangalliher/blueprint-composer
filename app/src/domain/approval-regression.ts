@@ -13,10 +13,10 @@ export function controlGraph(b: Blueprint) {
     list.push(edge)
     edges.set(edge.from,list)
   }
-  function pathsAvoiding(blocked: Set<string>) {
+  function pathsAvoiding(blocked: Set<string>, start = starts[0].id) {
     const paths = new Map<string, Blueprint['edges'][number] | undefined>()
-    if (blocked.has(starts[0].id)) return paths
-    paths.set(starts[0].id, undefined)
+    if (blocked.has(start)) return paths
+    paths.set(start, undefined)
     for (const id of paths.keys()) {
       for (const edge of edges.get(id) ?? []) {
         if (!blocked.has(edge.to) && !paths.has(edge.to)) paths.set(edge.to, edge)
@@ -30,7 +30,21 @@ export function controlGraph(b: Blueprint) {
   const all = reachable()
   if (!b.nodes.some(n=>n.kind==='end' && all.has(n.id))) return
   const routes = (id:string) => JSON.stringify((edges.get(id) ?? []).map(e=>JSON.stringify([e.to,e.label ?? ''])).sort())
-  return { nodes, reachable, all, routes, pathsAvoiding }
+  // A return to this approval starts a new decision. Do not count actions
+  // reached after that decision against the original outcome.
+  function branches(id:string) {
+    const result = new Map<string, {name:string, steps:Set<string>, ambiguous:boolean}>()
+    for (const exit of edges.get(id) ?? []) {
+      const label=exit.label?.trim()
+      const key=label ? 'label:'+label : 'step:'+exit.to
+      const branch=result.get(key) ?? {name:label || nodes.get(exit.to)!.label,steps:new Set<string>(),ambiguous:false}
+      if (result.has(key)) branch.ambiguous=true
+      for (const next of pathsAvoiding(new Set([id]),exit.to).keys()) branch.steps.add(next)
+      result.set(key,branch)
+    }
+    return result
+  }
+  return { nodes, reachable, all, routes, pathsAvoiding, branches }
 }
 
 export function checkApprovals(source: Blueprint, local: Blueprint) {
@@ -51,6 +65,28 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
       else if (match.lane!==step.lane) review.push('Role changed to '+match.lane+'.')
       if (match.label!==label || match.description!==step.description) review.push('Decision wording changed.')
       if (a.routes(id)!==b.routes(id)) review.push('Decision exits changed.')
+      if (a.all.has(id) && b.all.has(id)) {
+        const original=a.branches(id)
+        for (const [key,branch] of b.branches(id)) {
+          const prior=original.get(key)
+          if (!prior) continue
+          if (branch.ambiguous || prior.ambiguous)
+            review.push('Multiple exits named '+branch.name+'. Review each path.')
+          for (const target of prior.steps) {
+            const previous=a.nodes.get(target)!
+            if (previous.kind==='action' && (!branch.steps.has(target) || b.nodes.get(target)?.kind!=='action'))
+              review.push(branch.name+' no longer reaches action · '+previous.label)
+          }
+          for (const target of branch.steps) {
+            const current=b.nodes.get(target)!
+            if (current.kind!=='action') continue
+            if (a.nodes.get(target)?.kind!=='action' || !a.all.has(target))
+              review.push('New action on '+branch.name+' · '+current.label)
+            else if (!prior.steps.has(target))
+              issues.push(branch.name+' can now reach '+current.label+' without another approval here.')
+          }
+        }
+      }
     }
     const before = a.reachable(id)
     const after = b.reachable(id)
@@ -60,7 +96,7 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
       else if (!b.all.has(n.id)) review.push('Downstream step missing or unreachable · '+n.label)
     }
     for (const node of local.nodes) {
-      if (after.has(node.id) && !a.nodes.has(node.id) && (node.kind==='action' || node.kind==='end'))
+      if (after.has(node.id) && a.nodes.get(node.id)?.kind!==node.kind && (node.kind==='action' || node.kind==='end'))
         review.push('New path without this approval · '+node.label)
     }
     if (a.all.size!==source.nodes.length || b.all.size!==local.nodes.length)

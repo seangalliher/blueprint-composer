@@ -26,7 +26,7 @@ export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:
     {error && <p role="alert">Could not compare designs. Reopen Group coverage and select a shared process.</p>}
     {report && <>
       <p role="status">{report.name} · {report.rows.length} local designs · {report.excluded} companies without this process</p>
-      <p>Latest shared blueprint · {report.latest ? 'v'+report.latest : 'Unavailable'}. Rerun after edits. These checks follow saved paths and step IDs. They cannot verify runtime conditions, access, agent behavior or external dependencies.</p>
+      <p>Latest shared blueprint · {report.latest ? 'v'+report.latest : 'Unavailable'}. Rerun after edits. These checks follow saved paths and step IDs. Each decision branch is checked up to its next visit to the same approval. They cannot verify runtime conditions, access, agent behavior or external dependencies.</p>
       {report.rows.some(row=>row.update) && <p><strong>Newer shared blueprint · {report.rows.filter(row=>row.update).length} local designs to review</strong>. Check changes before adopting. Local copies are unchanged.</p>}
       {report.rows.map(row=>{
         const failures = row.checks?.filter(s=>s.issues.length).length
