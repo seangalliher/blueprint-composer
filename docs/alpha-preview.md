@@ -50,7 +50,12 @@ validate** to finish without sending a definition to Studio.
 
    > The clerk checks evidence. A manager must approve the return.
 
-2. Review the two suggested steps. Assign **Clerk** to
+2. Optionally open **Portfolio details**. Choose an existing business area
+   or enter a new one, set the owner role, and define the intended outcome.
+   For example, use **Order to cash**, **Returns lead** and a goal to
+   increase the percentage of returns resolved on first review. This sets
+   a goal, without recording a measured result or assigning approval rights.
+   Review the two suggested steps. Assign **Clerk** to
    the first and **Manager** to the second. Classify the second as **Approval**.
    If **Check approval wording** appears, inspect passages mentioning
    approval, authorization or sign-off. Select a missing excerpt or jump to

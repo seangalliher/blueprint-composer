@@ -10,7 +10,7 @@ import { isDeepStrictEqual as equal } from 'node:util'
 import type { Express } from 'express'
 import { z } from 'zod'
 import { createExactScopeApproval } from '../../src/domain/service-evaluation.js'
-import { studioWorkflowIdentity } from '../../src/domain/process-catalog.js'
+import { procedureContextSchema, procedureDefaults, studioWorkflowIdentity } from '../../src/domain/process-catalog.js'
 import { matchesStructure, structureSchema } from '../../src/domain/source-structure.js'
 import { modelApprovals } from '../../src/domain/procedure-approvals.js'
 import { parseRequirementDocument } from '../../src/domain/blueprint.js'
@@ -165,9 +165,10 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     response.json(store.invoiceAlternative(sop(),strict,version,blueprintVersion,targetVersion))
   })
   app.post('/api/guide/save', (req, response) => {
-    const { source, title, strictPrice, structure, approvals } = z.object({ approvals: z.array(z.strictObject({step:z.number().int().min(1).max(200),role:str.max(160),action:str.max(240)})).min(1).max(200).optional(), structure: structureSchema.optional(), source: str.max(200000), title: str.max(300), strictPrice: z.boolean().optional() }).parse(req.body)
+    const { source, title, strictPrice, structure, approvals, context } = z.object({ context: procedureContextSchema.optional(), approvals: z.array(z.strictObject({step:z.number().int().min(1).max(200),role:str.max(160),action:str.max(240)})).min(1).max(200).optional(), structure: structureSchema.optional(), source: str.max(200000), title: str.max(300), strictPrice: z.boolean().optional() }).parse(req.body)
     if (!matchesStructure({ text: source, structure })) return response.status(400).json({ message: 'Source structure does not match its text. Reimport the original document.' })
     const isSample = source.replaceAll('\r\n', '\n').trim() === sop().replaceAll('\r\n', '\n').trim()
+    if (context && isSample) return response.status(400).json({message:'The invoice pilot uses its own process details.'})
     if (approvals && (isSample || structure)) return response.status(400).json({message:'Approval routes require a reviewed procedure table.'})
     if (strictPrice && !isSample) return response.status(400).json({ message: 'This policy requires the reviewed invoice example.' })
     if (isSample) {
@@ -184,8 +185,8 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       const draft = approvals ? modelApprovals(parsed, approvals) : parsed
       if (!draft) return response.status(400).json({message:'Check the approval steps and roles against the procedure table.'})
       const id = 'guided-' + randomUUID()
-      store.saveStartingDesign({ blueprint: { ...draft, id }, process: { id, version: 1, name: draft.name, businessArea: 'Unclassified', ownerRole: 'Process owner',
-        blueprintId: id, workflows: [], outcome: { description: 'Review the imported procedure', metric: 'Cycle time', direction: 'reduce' } } })
+      store.saveStartingDesign({ blueprint: { ...draft, id }, process: { id, version: 1, name: draft.name, ...(context ?? procedureDefaults),
+        blueprintId: id, workflows: [] } })
       response.json({ pilot: false, name: draft.name, processId: id })
     }
   })

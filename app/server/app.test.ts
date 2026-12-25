@@ -164,6 +164,23 @@ describe('local Express API', () => {
     expect((await compare({targetVersion:3})).status).toBe(409)
   })
 
+  it('saves only the selected business context alongside a local procedure',async()=>{
+    const { send } = await startTestBackend()
+    const { source } = (await send('/api/guide')).data as { source:string }
+    const context={businessArea:' Order to cash ',ownerRole:'Returns lead',
+      outcome:{description:'Resolve returns earlier',metric:'First review resolution rate',direction:'increase'}}
+    const body={title:'Returns',source:'1. Check evidence.',context}
+    for(const invalid of [{...context,ownerRole:' '},{...context,workflows:[]},{...context,outcome:{...context.outcome,direction:'unknown'}}]){
+      expect((await send('/api/guide/save','POST',{...body,context:invalid})).status).toBe(422)
+    }
+    expect((await send('/api/guide/save','POST',{...body,source})).status).toBe(400)
+    const result=await send('/api/guide/save','POST',body)
+    expect(result.status).toBe(200)
+    const { processId }=result.data as {processId:string}
+    const catalog=(await send('/api/process-catalog')).data as ManagedProcess[]
+    expect(catalog.find(p=>p.id===processId)).toMatchObject({...context,businessArea:'Order to cash',workflows:[]})
+  })
+
   it('keeps custom procedures local and installs the reviewed invoice process idempotently', async () => {
     const { send } = await startTestBackend()
     const { source, enabled } = (await send('/api/guide')).data as { source: string; enabled: boolean }

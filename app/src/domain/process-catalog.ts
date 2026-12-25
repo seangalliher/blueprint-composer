@@ -28,18 +28,30 @@ export const workflowLinkSchema = z.strictObject({
   ownedFieldsHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 })
 
-export const managedProcessSchema = z.strictObject({
-  id: identifier,
-  version: z.number().int().positive(),
-  name: text,
+export const procedureContextSchema = z.strictObject({
   businessArea: text,
   ownerRole: text,
-  blueprintId: identifier,
   outcome: z.strictObject({
     description: text,
     metric: text,
     direction: z.enum(['reduce', 'increase', 'maintain']),
   }),
+})
+export type ProcedureContext = z.infer<typeof procedureContextSchema>
+export const procedureDefaults: ProcedureContext = {
+  businessArea: 'Unclassified',
+  ownerRole: 'Process owner',
+  outcome: { description: 'Review the imported procedure', metric: 'Cycle time', direction: 'reduce' },
+}
+
+export const managedProcessSchema = z.strictObject({
+  id: identifier,
+  version: z.number().int().positive(),
+  name: text,
+  businessArea: procedureContextSchema.shape.businessArea,
+  ownerRole: procedureContextSchema.shape.ownerRole,
+  blueprintId: identifier,
+  outcome: procedureContextSchema.shape.outcome,
   bpc: bpcMetadataSchema.optional(),
   workflows: z.array(workflowLinkSchema).max(30),
 }).superRefine((record, context) => {

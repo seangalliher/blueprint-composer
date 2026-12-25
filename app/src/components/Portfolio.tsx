@@ -264,7 +264,7 @@ export function Portfolio() {
     focus={focus} disabled={busy} refresh={()=>reload(x=>x+1)} select={company=>go({company})}
     open={(p,c)=>go({company:c ?? companyOf(p),page:'Processes',id:p.id,area:p.businessArea})}/>
   const newButton = <button className={page==='Portfolio' && !records.length ? undefined : "pf-primary"} onClick={() => setCreate('new')} disabled={!ready || busy}><Plus size={17}/>New process</button>
-  const guide = !sample && <ProcessGuide onRefresh={() => reload(x => x + 1)} demo={visitSample} blueprint={id => {
+  const guide = !sample && <ProcessGuide areas={[...new Set(records.map(p=>p.businessArea))].sort()} onRefresh={() => reload(x => x + 1)} demo={visitSample} blueprint={id => {
     const saved = records.find(p => p.id === id)
     return saved && blueprints.some(b => b.id === saved.blueprintId) ? () => open(saved, 'Blueprint') : undefined
   }}/>

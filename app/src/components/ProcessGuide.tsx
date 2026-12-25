@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, FileText, Upload, ShieldCheck, Workflow, UserRound, Sparkles, LoaderCircle } from 'lucide-react'
 import returnsText from '../../../samples/walkthroughs/Returns.txt?raw'
 import { InvoiceRehearsal } from './InvoiceRehearsal'
 import { commentNotice, parseRequirementDocument, wrappedActions } from '../domain/blueprint'
+import { procedureDefaults, type ProcedureContext } from '../domain/process-catalog'
 import {ProcedureReview} from './ProcedureReview'
 import { approvalRoutes } from '../domain/procedure-approvals'
 import {approvalCues,initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
@@ -33,9 +34,9 @@ function firstVisit() {
     return Boolean(localStorage.getItem(recovery))
   } catch { return false }
 }
-type Navigation = { blueprint?: (processId: string) => (() => void) | undefined }
+type Navigation = { areas?:string[]; blueprint?: (processId: string) => (() => void) | undefined }
 
-export function ProcessGuide({ onRefresh, demo, blueprint }: Navigation & { onRefresh: () => void; demo?: () => void }) {
+export function ProcessGuide({ onRefresh, demo, blueprint, areas }: Navigation & { onRefresh: () => void; demo?: () => void }) {
   const [open, show] = useState(firstVisit)
   function close() {
     try { localStorage.setItem(welcome, 'seen') } catch { /* Storage may be disabled. */ }
@@ -43,11 +44,13 @@ export function ProcessGuide({ onRefresh, demo, blueprint }: Navigation & { onRe
   }
   return <>
     <button type="button" className="button button-primary" onClick={() => show(true)}><Workflow size={17}/>Start with a procedure</button>
-    {open && <Walkthrough close={close} refresh={onRefresh} demo={demo} blueprint={blueprint}/>}
+    {open && <Walkthrough areas={areas} close={close} refresh={onRefresh} demo={demo} blueprint={blueprint}/>}
   </>
 }
 
-function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: () => void; refresh: () => void; demo?: () => void }) {
+function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { close: () => void; refresh: () => void; demo?: () => void }) {
+  const details=useRef<HTMLDetailsElement>(null)
+  const [context, describe] = useState<ProcedureContext>(procedureDefaults)
   const [savedId, setSavedId] = useState('')
   const visit = savedId && blueprint?.(savedId)
   const [missing, setMissing] = useState(false)
@@ -113,6 +116,7 @@ function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: 
       const parsed = parseRequirementDocument(title,source,structure)
       const extracted=initialPassages(parsed)
       const steps=extracted.map(s=>s.action)
+      describe(procedureDefaults)
       assign(extracted)
       correct(!pilot&&!steps.length)
       confirmReview(false)
@@ -196,6 +200,26 @@ function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: 
           <InvoiceRehearsal strict={strictPrice} select={setStrictPrice} busy={!!busy}/>
           {strictPrice && <p>Save a separate 1% process for supplied invoice data. The standard process and Finance sandbox check stay unchanged.</p>}</>
           : <p>Check the steps and roles. After saving, open your blueprint to review decisions and prepare a workflow. The guided Finance check is available only for the sample invoice.</p>}
+        {!doc.pilot && <details ref={details}>
+          <summary>Portfolio details · {context.businessArea || 'Choose a business area'} · {context.outcome.metric || 'Set a measure'}</summary>
+          <p>Choose where to find this process and how to judge its results. The owner is accountable for the process. Assign step reviewers separately.</p>
+          <fieldset className="guide-fields guide-context" disabled={!!busy}>
+            <legend>Process and outcome</legend>
+            <label>Business area<input list="guide-areas" maxLength={500} value={context.businessArea}
+              onChange={e=>describe({...context,businessArea:e.target.value})}/></label>
+            <datalist id="guide-areas">{areas?.map(area=><option key={area} value={area}/>)}</datalist>
+            <label>Owner role<input maxLength={500} value={context.ownerRole}
+              onChange={e=>describe({...context,ownerRole:e.target.value})}/></label>
+            <label>Business goal<input maxLength={500} value={context.outcome.description}
+              onChange={e=>describe({...context,outcome:{...context.outcome,description:e.target.value}})}/></label>
+            <label>Measure<input maxLength={500} value={context.outcome.metric}
+              onChange={e=>describe({...context,outcome:{...context.outcome,metric:e.target.value}})}/></label>
+            <label>Desired change<select value={context.outcome.direction}
+              onChange={e=>describe({...context,outcome:{...context.outcome,direction:e.target.value as ProcedureContext['outcome']['direction']}})}>
+              <option value="reduce">Reduce</option><option value="increase">Increase</option><option value="maintain">Maintain</option>
+            </select></label>
+          </fieldset>
+        </details>}
         {doc.commentOpen && <p role="alert" className="guide-callout">{commentNotice}</p>}
         {!doc.pilot && !editing && doc.joined.length > 0 && <p className="guide-callout">
           <strong>Check joined lines in {doc.joined.length === 1 ? 'step' : 'steps'} {doc.joined.join(', ')}</strong>
@@ -254,6 +278,11 @@ function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: 
             {draft && <p>Activation and one test may use Copilot credits. Composer will then disable the workflow. Keep this window open.</p>}</>}
         {draft && <a href={draft.url} target="_blank" rel="noreferrer">Open workflow in Studio ↗</a>}
       </>}
+      {step === 5 && !result && !strictPrice && !doc.pilot && <div className="guide-callout">
+        <strong>{context.businessArea} · {context.ownerRole}</strong>
+        <span>{context.outcome.description}</span>
+        <span>Goal · {context.outcome.direction} {context.outcome.metric}</span>
+      </div>}
       {step === 5 && !result && (blueprint
         ? <p>Review <strong>{doc.title}</strong> and check who owns each step. Choose Process details, then Create workflow when you’re ready.</p>
         : <p>Find {doc.title} in Processes to review the blueprint and map responsibilities.</p>)}
@@ -266,13 +295,22 @@ function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: 
     {step === 2 && busy.startsWith('Waiting for Microsoft') && <button onClick={()=>void request(connection+'/sign-in/cancel',{}).catch(()=>warn('Sign-in could not be cancelled.'))}>Cancel sign-in</button>}
     {step > 0 && <footer>
       {step <= 3 && !locked ? <button className="button button-secondary" disabled={!!busy} onClick={() => { warn(''); go(step - 1) }}>Back</button> : <span/>}
-      {step === 1 && next(strictPrice ? 'Save 1% process' : doc.pilot ? 'Save and continue' : 'Save process', () => void work('Saving locally…', async () => {
-        const saved = await request<{ pilot: boolean; name: string; processId: string }>(guide + '/save', { title: doc.title, strictPrice, approvals: editing && approvalRoutes(rows).length ? approvalRoutes(rows) : undefined, structure: editing ? undefined : doc.structure, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
+      {step === 1 && <button type="button" className="button button-primary" disabled={!!busy || (editing && (!confirmed || !rows.length))}
+        onClick={() => void work('Saving locally…', async () => {
+        if (!doc.pilot && [context.businessArea,context.ownerRole,context.outcome.description,context.outcome.metric].some(value=>!value.trim())) {
+          requestAnimationFrame(()=>{
+            if(!details.current)return
+            details.current.open=true
+            Array.from(details.current.querySelectorAll('input')).find(field=>!field.value.trim())?.focus()
+          })
+          throw Error('Complete the business area, owner role, goal and measure in Portfolio details.')
+        }
+        const saved = await request<{ pilot: boolean; name: string; processId: string }>(guide + '/save', { context:doc.pilot?undefined:context, title: doc.title, strictPrice, approvals: editing && approvalRoutes(rows).length ? approvalRoutes(rows) : undefined, structure: editing ? undefined : doc.structure, source: editing?reconcileProcedure(doc.title,doc.source,rows):doc.source })
         if (strictPrice) setDoc(previous => ({ ...previous, title: saved.name, pilot: false }))
         setSavedId(saved.processId)
         go(saved.pilot ? 2 : 5)
         refresh()
-      }),editing&&(!confirmed||!rows.length))}
+      })}>{strictPrice ? 'Save 1% process' : doc.pilot ? 'Save and continue' : 'Save process'}<ArrowRight size={16}/></button>}
       {step === 2 && !missing && doc.enabled && !busy && <button className="button button-secondary" onClick={close}>Finish locally</button>}
       {step === 2 && (missing || !doc.enabled ? next('Done', close) : !account ? next('Connect to Studio', connect)
         : next('Validate workflow', () => void work('Checking your sandbox and workflow…', async () => {
