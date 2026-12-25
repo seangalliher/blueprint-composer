@@ -100,6 +100,19 @@ public key is installed. The test reopens the database to check that the
 journal is unchanged. This exercise supplies no evidence about real
 invoices or an organization's independent review system.
 
+## Find a decision from the company target
+
+In Company model, open the process, expand **Company targets** and choose
+**Review evidence for these targets**. The first section lists the latest
+decision for each sample against each current key result. Select a decision
+to open its full review. Earlier decisions remain under the sample. A change
+to company goals starts a fresh list, even when a metric keeps its name.
+
+Read baseline and follow-up separately. Two samples can cover the same cases
+or have different populations. Their readings are never added together.
+Check the source and revision before drawing conclusions. An operator report
+by itself does not independently verify that the company met its target.
+
 ## Compare quality with a company target
 
 Save a review using **Correct cases (%)** for an observed sample. Confirm

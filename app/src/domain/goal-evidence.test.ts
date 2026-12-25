@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
 import { sourceDesign, type CompanyChange } from './company-change'
 import { componentView, groupCoverage, coverageFor, phases } from './group-coverage'
-import { goalEvidence } from './goal-evidence'
+import { decisionsForTarget, goalEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
 import { traceExample } from './invoice-trace'
@@ -161,6 +161,32 @@ it('calculates case readings and preserves reporting boundaries even with confir
   )
   expect(assess({ ...report, simulation: true }, data).reasons).toContain('Simulated cases')
   expect(assess(row, data).reasons).toContain('Partial coverage')
+})
+
+it('keeps the last decision per cohort for the exact key result and goal revision', () => {
+  const journal = fixture(true)
+  const item = journal.history[0]
+  const result = crypto.randomUUID()
+  const review = {
+    ...reviewInput.parse({
+      reference: crypto.randomUUID(), stage: 'baseline', revision: 2, result, previous: 0,
+      unit: units[2], start: '2026-01-01', end: '2026-01-31', aligned: true,
+      population: 'Invoices', feedback: '', decision: 'Explore a change', reason: 'Verify',
+    }),
+    reading: 95, reasons: ['Simulated cases'], recorded: '2026-03-01', owner: 'AP',
+    target: { metric: 'Quality', period: 'January', target: 99, baseline: 90 },
+  }
+  item.later = structuredClone(item.baseline)
+  item.reviews = [review, { ...review, previous: 1, reading: null },
+    { ...review, stage: 'later', previous: 2 }, { ...review, previous: 3, revision: 1 },
+    { ...review, previous: 4, result: crypto.randomUUID() }]
+  const rows = goalEvidence(entry, journal, now)
+  const list = decisionsForTarget(rows, result, 2)
+  expect(list.map(x => x.review.previous)).toEqual([2, 1])
+  expect(list[1]).toMatchObject({ source: 'Simulation', context: 'Context only', review: { reading: null } })
+  expect(decisionsForTarget(rows, result, 3)).toEqual([])
+  expect(decisionsForTarget(rows.map(row => ({ ...row, revisionCurrent: false })), result, 2)[0].context)
+    .toBe('Earlier design or deployment')
 })
 
 it('requires a dated, reasoned decision and rejects invented readings', () => {

@@ -73,6 +73,20 @@ function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number) {
   ]
 }
 
+// One decision per sample and key result. Rows are already scoped to this
+// company and process and ordered by event date. Keep cohorts separate.
+export function decisionsForTarget(rows: ReturnType<typeof goalEvidence>, result: string, revision: number) {
+  return rows.flatMap((row, index) => {
+    const review = row.reviews.findLast(r => r.result === result && r.revision === revision)
+    if (!review) return []
+    const source = row.simulation ? 'Simulation' : 'Operator report'
+    const context = !row.revisionCurrent ? 'Earlier design or deployment'
+      : row.gaps.length || review.reasons.length || review.reading === null ? 'Context only'
+      : 'Scope confirmed at review'
+    return [{ index, review, source, context }]
+  })
+}
+
 export function goalEvidence(entry: TreeEntry, journal: Journal, now: number) {
   return journal.history
     .flatMap((row) => {

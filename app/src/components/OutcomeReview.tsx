@@ -8,10 +8,12 @@ import { units, assess } from '../domain/outcome-review'
 import { requestJson } from '../ui/workbench'
 
 export function OutcomeReview({
+  prefix,
   row,
   trace,
   saved,
 }: {
+  prefix: string
   row: ReturnType<typeof goalEvidence>[number]
   trace: GoalTrace
   saved: (journal: Journal) => void
@@ -33,7 +35,7 @@ export function OutcomeReview({
         .slice()
         .reverse()
         .map((r, i) => (
-          <article key={r.previous}>
+          <article key={r.previous} tabIndex={-1} id={prefix + '-' + r.previous} aria-label={r.decision + ' · ' + r.target.metric}>
             <strong>
               {r.decision} · {r.target.metric} · {r.target.period}
             </strong>

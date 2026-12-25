@@ -1,12 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { OutcomeReview } from './OutcomeReview'
 import type { GoalTrace } from '../domain/goal-trace'
-import { goalEvidence } from '../domain/goal-evidence'
+import { decisionsForTarget, goalEvidence } from '../domain/goal-evidence'
 import type { Journal } from '../domain/improvements'
 import type { TreeEntry } from '../domain/object-tree'
 import { requestJson } from '../ui/workbench'
 
 function Cases({ entry, trace }: { entry: TreeEntry; trace: GoalTrace }) {
+  const prefix = useId()
+  function showReview(id: string) {
+    const article = document.getElementById(id)
+    if (!article) return
+    for (let node = article.parentElement; node; node = node.parentElement)
+      if (node instanceof HTMLDetailsElement) node.open = true
+    article.focus({ preventScroll: true })
+    article.scrollIntoView({ block: 'center' })
+  }
   const [openedAt] = useState(Date.now)
   const [journal, set] = useState<Journal | null>()
   useEffect(() => {
@@ -35,6 +44,26 @@ function Cases({ entry, trace }: { entry: TreeEntry; trace: GoalTrace }) {
     return <p>No invoice case samples saved for this process. See View outcomes for other measures.</p>
   return (
     <>
+      <section className="target-decisions" aria-label="Decisions by company target">
+        <strong>Decisions by target</strong>
+        <p>Latest decision for each sample against company goals v{trace.revision}. Open a decision for its evidence.</p>
+        {trace.paths.map(({ objective, result }) => {
+          const decisions = decisionsForTarget(rows, result.id, trace.revision)
+          return <div key={result.id}>
+            <strong>{objective.name} · {result.metric} · {result.period}</strong>
+            {!decisions.length && <p>No review for this target revision.</p>}
+            {decisions.map(({ index, review, source, context }) => {
+              const row = rows[index]
+              const id = prefix + '-' + index + '-' + review.previous
+              return <button key={id} type="button" onClick={() => showReview(id)}>
+                <strong>{review.decision} · {row.stage === 'later' ? 'Follow-up' : 'Baseline'} · Blueprint v{row.sample.trace.version}</strong>
+                <span>{source} · {context} · {review.start} to {review.end}</span>
+                <span>{review.unit} · {review.reading?.toFixed(2) ?? 'unknown'} · {row.sample.summary.count} {row.sample.summary.count === 1 ? 'case' : 'cases'}</span>
+              </button>
+            })}
+          </div>
+        })}
+      </section>
       {rows.map(
         ({ simulation, identity, gaps, first, last, days, cost, rates, sample, suggestion }, i) => {
           const { trace: t, summary: s } = sample
@@ -72,7 +101,7 @@ function Cases({ entry, trace }: { entry: TreeEntry; trace: GoalTrace }) {
               </p>
               {!!gaps.length && <p>{gaps.join(' · ')}</p>}
               <strong>{suggestion}</strong>
-              <OutcomeReview row={rows[i]} trace={trace} saved={set} />
+              <OutcomeReview prefix={prefix + '-' + i} row={rows[i]} trace={trace} saved={set} />
             </details>
           )
         },

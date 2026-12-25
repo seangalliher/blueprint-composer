@@ -207,6 +207,10 @@
 .goal-evidence .outcome-review :is(label, select, input, textarea) { min-width: 0; max-width: 100%; }
 .goal-evidence .outcome-review :is(select, textarea, input:not([type="checkbox"])) { width: 100%; }
 .goal-evidence { overflow-wrap: anywhere; }
+.target-decisions { padding-block: 12px; border-block: 1px solid var(--pbc-border); }
+.target-decisions > div { margin-block-start: 12px; }
+.target-decisions button > * { min-width: 0; overflow-wrap: anywhere; }
+.goal-evidence article:focus { outline: 2px solid var(--pbc-link); outline-offset: 2px; }
 .goal-trace summary { cursor: pointer; color: var(--pbc-link); font-weight: 600; padding-block: 10px; }
 .pf .company-model .goal-trace button {
   display: grid;
