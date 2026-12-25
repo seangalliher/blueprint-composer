@@ -305,6 +305,11 @@ another draft. Changing the environment clears the comparison.
    If the active environment is missing from the list, refresh before creating
    or publishing. A read alone cannot establish permission to author.
 2. Compare blueprint revisions, agent steps, controls and dependencies.
+   For a company process, open **Review company prerequisites**. Composer
+   reads the saved local design. When the environment and revisions match,
+   **Setup order** shows direct links, suggestions and their prerequisites.
+   Open **Company model → Business Core** to correct a mismatch. Refresh
+   the comparison after editing. A local match cannot verify Finance setup.
    Company setup, separate apps and skills remain manual. Check recorded
    links in the selected environment before creating anything.
 3. Choose **Review in Studio** for one process. Composer checks saved

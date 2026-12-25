@@ -11,6 +11,7 @@ import { WorkflowReadback } from './WorkflowReadback'
 import { requestJson } from '../ui/workbench'
 import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
 import { CollectionDependencies, DeploymentSupport } from './CollectionSupport'
+import { DeploymentSetup } from './DeploymentSetup'
 import { DeploymentSelection } from './DeploymentSelection'
 import type { Choice } from '../ui/deployment-selection'
 import './DeploymentReview.css'
@@ -132,6 +133,11 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
             {d.companyVersion && <small>Company v{d.companyVersion} · {d.entity ? 'Legal entity '+d.entity : 'No ERP mapping'}</small>}<h4>{p.name}</h4></div>
           <small>Process v{p.version} · {b ? 'Blueprint v'+b.version : 'Missing design'}</small>
         </div>
+        {b && d.companyId!=='shared' && d.companyVersion && revisionKey(d)===c.pin &&
+          <DeploymentSetup key={JSON.stringify([c.pin,selected,status?.signInKey,status?.signedIn,env?.id])}
+            selection={{company:d.companyId,version:d.companyVersion,entity:d.entity ?? '',
+              process:p.id,processVersion:p.version,blueprint:b.id,revision:b.version,
+              environment:status?.signedIn && env?.id===selected ? selected : undefined}}/>}
         {b && !receipts.length && companyDraftReference(p.id) && <p>Proposed Studio name · {reviewDraftName(p, b.version)}</p>}
         <details>
           <summary>{agents.length} agent {agents.length===1?'step':'steps'} · {controls.length} {controls.length===1?'control':'controls'} to review{collection && ' · '+collection.name+' v'+collection.revision}</summary>

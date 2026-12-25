@@ -95,7 +95,17 @@ try {
   const writes=[], validations=[], reads=[], support=[]
   await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{jobs:[],artifacts:[],entries:[]}}))
   await page.route('**/api/process-catalog',route=>route.fulfill({json:records}))
-  await page.route('**/api/companies',route=>route.fulfill({json:{companies:[{id:'north',name:'North Ltd',version:1,entity:''}],
+  const company={id:'north',name:'North Ltd',version:1,entity:'NTH'}
+  let designReads=0
+  await page.route('**/api/company-design/north',route=>{
+    designReads++
+    const process={id:'local-two',version:records[1].version,blueprint:source.blueprintId,revision:1,
+      steps:[{id:'match',label:'Match'}],foundation:[{stepId:'match',requires:['matching'],purpose:'Verify quantity'}]}
+    return route.fulfill({json:{current:{company,processes:[process]},duplicate:false,fingerprint:'local',
+      history:[{company:'north',version:2,fingerprint:'local',date:now,draft:{environment:company.entity?'Dynamics 365':'Independent',
+        core:{mode:'Existing company',entity:'NTH',environmentId:envs[0].id,structures:'',dimensions:'',matching:'',tolerance:''}}}]}})
+  })
+  await page.route('**/api/companies',route=>route.fulfill({json:{companies:[company],
     adoptions:[{companyId:'north',processId:'local-two',blueprintId:source.blueprintId}]}}))
   await page.route('**/api/studio/**',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname
@@ -180,6 +190,17 @@ try {
   await expect(attempts).not.toContainText('0 of 2 need attention')
   expect([...validations,...writes,...reads,...support]).toHaveLength(0)
   await expect(plan).toContainText('North Ltd')
+  const prerequisites=plan.getByText('Review company prerequisites',{exact:true})
+  expect(designReads).toBe(0)
+  await prerequisites.click()
+  await expect(plan).toContainText('Company design v2')
+  await plan.getByText(/Setup order ·/).click()
+  await expect(plan.getByText(/Suggested · Match · Verify quantity/)).toBeVisible()
+  await expect(plan).toContainText('Payables controls')
+  await checkAccess(page,'Company setup inside deployment')
+  await button('Refresh company prerequisites').click()
+  await expect(plan).toContainText('Company design v2')
+  expect(designReads).toBe(2)
   await expect(plan).toContainText('Dependencies to arrange separately')
   const dependencies=plan.locator('.deploy-item details').filter({hasText:'Dependencies to arrange separately'})
   await dependencies.first().locator('summary').first().click()
@@ -234,6 +255,11 @@ try {
   await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
   await button('Use environment').click()
   await expect(plan).toContainText('Studio · East')
+  await expect(plan).not.toContainText('Company design v2')
+  await prerequisites.click()
+  await expect(plan).toContainText('targets a different environment')
+  await expect(plan.getByText(/Setup order ·/)).toHaveCount(0)
+  await prerequisites.click()
   await expect(plan.locator('.deploy-summary')).toContainText('Connected ID · '+envs[1].id)
   await expect(plan.locator('.deploy-summary')).not.toContainText(twin.id)
   await validate()
@@ -307,7 +333,7 @@ try {
   // Restore the incomplete fixture for the separate restart test below.
   records[1]=original
   expect(writes[1].deployment.company).toEqual({id:'north',version:1})
-  await expect(plan).toContainText('Company v1 · No ERP mapping')
+  await expect(plan).toContainText('Company v1 · Legal entity NTH')
   expect(writes).toHaveLength(2)
   await picker.selectOption(envs[0].id)
   await button('Use environment').click()
@@ -384,6 +410,16 @@ try {
   await expect(page.getByRole('dialog')).toContainText(job.id)
   await expect(button('Record result')).toBeDisabled()
   await page.keyboard.press('Escape')
+  expect(writes).toHaveLength(2)
+  company.entity=''
+  company.version++
+  await page.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
+  await button('Plan deployment').click()
+  await plan.locator('.deploy-options label').filter({hasText:'North Ltd'}).getByRole('checkbox').check()
+  await expect(plan).toContainText('Company v2 · No ERP mapping')
+  await prerequisites.click()
+  await expect(plan).toContainText('Independent company design')
+  await expect(plan.getByText(/Setup order ·/)).toHaveCount(0)
   expect(writes).toHaveLength(2)
   console.log('Invoice collection, company context, target switch, partial deployment and fresh review passed')
 } finally {

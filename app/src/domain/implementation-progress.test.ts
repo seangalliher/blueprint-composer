@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { checkPriceRule, packs, type CompanyView, type Design } from './company-design'
+import { deploymentSetup } from './deployment-setup'
 import { emptyFoundation } from './core-foundation'
 import { financeChanges, ledgerSelection, type FinanceReceipt } from './ledger-check'
 import { implementation, companyProgress } from './implementation-progress'
@@ -23,6 +24,31 @@ const receipt:FinanceReceipt = {
   disabled:true,checkedAt:'2026-01-02T00:00:00Z',
   comparison:{companyVisible:false,ledgerVisible:false,currency:true,calendar:true,ledger:true},
 }
+it('projects only the selected company, target and process prerequisites into deployment review',()=>{
+  const process:CompanyView['current']['processes'][number]={
+    name:'Review',workflows:[],drift:false,id:'local',steps:[{id:'check',label:'Match',kind:'decision'}],
+    foundation:[],sourceVersion:1,baseVersion:1,changes:'',credits:[],area:'Finance',version:2,
+    blueprint:'review',revision:3,owner:'AP',reviewer:'Manager',goal:'Reduce delays',metric:'Time',priceRule:2,
+  }
+  const link={process:'local',blueprint:'review',revision:3,step:'check',label:'Match',setting:'tolerance' as const,reason:'Check price'}
+  const design={...draft,requirements:[link],core:{...draft.core!,tolerance:'1%'}}
+  const sample={...view,current:{...view.current,processes:[process]},history:[{...view.history[0],draft:design}]}
+  const pin={company:id,version:1,entity:'DEMO',process:'local',processVersion:2,blueprint:'review',revision:3,environment:environmentId.toUpperCase()}
+  const result=deploymentSetup(sample,pin)
+  expect(result.subset?.steps.map(s=>s.key)).toContain('payables')
+  expect(result.subset?.first.map(s=>s.key)).toContain('country')
+  expect(result.subset?.reasons.get('tolerance')).toEqual(['Linked · Match · Check price'])
+  expect(result.price?.blocked).toBe(true)
+  for(const patch of [{company:'other'},{version:2},{entity:'X'},{process:'other'},{processVersion:1},
+    {blueprint:'other'},{revision:4},{environment:undefined},{environment:crypto.randomUUID()}])
+    expect(deploymentSetup(sample,{...pin,...patch}).subset).toBeUndefined()
+  for(const patch of [{fingerprint:'invalid'},{duplicate:true},{history:[]},
+    {current:{...sample.current,processes:[{...process,drift:true}]}}])
+    expect(deploymentSetup({...sample,...patch},pin).subset).toBeUndefined()
+  const independent={...draft,environment:'Independent' as const,core:undefined}
+  expect(deploymentSetup({...sample,history:[{...sample.history[0],draft:independent}]},pin).message).toContain('Independent')
+})
+
 it('separates shared reference checks, partial setup and legal entity creation',()=>{
   const result = implementation(view,draft,false,receipt)
   expect(result.references).toBe(3)
