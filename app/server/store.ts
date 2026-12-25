@@ -2145,7 +2145,20 @@ export class BlueprintStore {
         : undefined
       if (reason) priceSwitchBlocks[p.id]=reason
     }
-    return {current,duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
+    // Local rehearsal history belongs outside the design fingerprint. Saving a
+    // sample must never invalidate a plan or turn it into deployment evidence.
+    const packs=this.database.prepare('SELECT receipt FROM company_invoice_samples WHERE company=? ORDER BY rowid DESC')
+      .all(id).map(row=>{
+        const {config,process,revision,time}=JSON.parse(String(row.receipt)) as SampleReceipt
+        return {config,process,revision,time}
+      })
+    const trials=this.database.prepare(
+      'SELECT record FROM invoice_trials WHERE rowid IN (SELECT max(rowid) FROM invoice_trials WHERE company=? GROUP BY process) ORDER BY rowid DESC',
+    ).all(id).map(row=>{
+      const {process,version,revision,fingerprint,percent,result,expected,action,time}=JSON.parse(String(row.record)) as Trial
+      return {process,version,revision,fingerprint,percent,result,expected,action,time}
+    })
+    return {current,duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   recordFinanceCheck(value:unknown) {
     const receipt = financeReceipt.parse(value)

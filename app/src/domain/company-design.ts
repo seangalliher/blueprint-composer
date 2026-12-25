@@ -285,5 +285,9 @@ export type CompanyView = {
   fingerprint: string
   history: Proposal[]
   observations: Record<string, number>
+  rehearsals?: {
+    packs:Pick<import('./company-examples').SampleReceipt,'config'|'process'|'revision'|'time'>[]
+    trials:Pick<import('./invoice-trial').Trial,'process'|'version'|'revision'|'fingerprint'|'percent'|'result'|'expected'|'action'|'time'>[]
+  }
   priceSwitchBlocks?: Record<string,string>
 }

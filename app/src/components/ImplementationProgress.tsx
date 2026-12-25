@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowRight, Building2, Database, GitBranch, ClipboardCheck, History } from 'lucide-react'
+import { FlaskConical, ArrowRight, Building2, Database, GitBranch, ClipboardCheck, History } from 'lucide-react'
 import type { CompanyView, Design } from '../domain/company-design'
 import { comparisons, financeReceipt, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
 import { implementation } from '../domain/implementation-progress'
@@ -90,6 +90,36 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
       </div>)}
       <button type="button" onClick={()=>go('Business Core')}>Inspect process dependencies</button>
     </Stage>
+    {view.rehearsals && (view.rehearsals.packs.length>0 || view.rehearsals.trials.length>0) &&
+      <Stage icon={<FlaskConical/>} title="Local rehearsals" owner={owner}
+        status={'Saved packs · '+view.rehearsals.packs.length+' / Processes tested · '+view.rehearsals.trials.length}>
+        <p>These examples stay in Composer. They do not confirm sandbox data, workflow runs or deployment.</p>
+        {view.rehearsals.packs.length>0 && <>
+          <strong>Saved sample packs</strong>
+          <p>Open the invoice process and choose Compare → Sample records → Review company samples to replay six cases.</p>
+          <ul>{view.rehearsals.packs.map(({config,process,revision,time})=>{
+            const source=p.processes.find(row=>row.id===process)
+            return <li key={config.seed}>
+              {config.specialty} · {config.region} · {config.scale} · Seed {config.seed}
+              <br/>Saved {new Date(time).toLocaleDateString()} for {source?.name ?? 'previous process'} v{revision}
+              {source && source.revision!==revision && ' · Now v'+source.revision}
+            </li>
+          })}</ul>
+        </>}
+        {view.rehearsals.trials.length>0 && <>
+          <strong>Latest price checks by process</strong>
+          <p>Separate test using a $101.50 invoice against a $100 order.</p>
+          {view.rehearsals.trials.map(t=>{
+            const source=p.processes.find(row=>row.id===t.process)
+            const stale=dirty || t.fingerprint!==view.fingerprint || t.version!==p.latest?.version || source?.revision!==t.revision
+            return <div className="ip-process" key={t.process}>
+              <strong>{source?.name ?? 'Previous process'} · v{t.revision} · {t.percent}%</strong>
+              <p>Expected {t.expected}. Observed {t.result}.</p>
+              <p>{new Date(t.time).toLocaleDateString()} · {t.action}{stale && ' · Design changed. Repeat the check.'}</p>
+            </div>
+          })}
+        </>}
+      </Stage>}
     {p.events.length>0 && <details className="ip-stage">
       <summary><History/><strong>Recent activity</strong><span>Local history</span></summary>
       <ol>{p.events.map((e,i)=><li key={i}><time dateTime={e.date}>{new Date(e.date).toLocaleString()}</time> · {e.text}</li>)}</ol>

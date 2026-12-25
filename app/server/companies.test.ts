@@ -34,6 +34,7 @@ it('previews company samples, reconciles retries and refuses same-seed changes a
       {pack:north.pack.replace('DEMO-PO','WRONG')},{extra:true}])
       expect(()=>db.companyExamples({...confirm,...invalid})).toThrow()
     expect(db.companyExamples(north).saved).toEqual([])
+    const before=db.companyDesign(north.company).fingerprint
     const receipt=db.companyExamples(confirm).existing
     expect(receipt).toMatchObject({process:north.process,revision:1,config:standard})
     db.close()
@@ -41,6 +42,8 @@ it('previews company samples, reconciles retries and refuses same-seed changes a
     expect(db.companyExamples(confirm)).toMatchObject({unchanged:19,added:0,saved:[receipt]})
     expect(db.companyExamples(alternate).conflicts).toHaveLength(17)
     expect(()=>db.companyExamples({...alternate,confirmCompanyVersion:1})).toThrow()
+    expect(db.companyDesign(north.company)).toMatchObject({fingerprint:before,rehearsals:{packs:[{config:standard}],trials:[]}})
+    expect(db.companyDesign(south.company).rehearsals).toEqual({packs:[],trials:[]})
     expect(db.companyExamples(south).saved).toEqual([])
     expect(db.companyExamples({...south,pack:alternate.pack,confirmCompanyVersion:1}).existing?.company).toBe(south.company)
     expect(db.companyExamples(north).saved).toEqual([receipt])
@@ -238,6 +241,10 @@ it('switches only an undeployed company invoice variant, retaining step links an
     const current={...retry,fingerprint:updated.fingerprint,version:2}
     expect(()=>db.saveInvoiceTrial({...current,expected:'AP - routine review',action:'Investigate'})).toThrow()
     const [replay,prior]=db.saveInvoiceTrial(current)
+    const summary=db.companyDesign(company.id).rehearsals!
+    expect(summary.trials).toHaveLength(1)
+    expect(summary.trials[0]).toMatchObject({revision:2,result:replay.result})
+    expect(summary.trials[0]).not.toHaveProperty('feedback')
     expect(prior).toEqual(baseline)
     expect(replay).toMatchObject({result:'Buyer - verify price',percent:1,revision:2,retry:baseline.id})
     expect(db.invoiceTrials(db.directory().companies.find(c=>c.entity==='EAST')!.id,sister.id)).toEqual([])

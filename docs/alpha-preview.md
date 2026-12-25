@@ -190,7 +190,11 @@ new seed. Another company can use that same seed independently.
 
 After promoting Prevention, return to **Review company samples** → **Open saved
 samples** to replay the same inputs against the new design. The receipt retains
-the original revision. These packs stay in the local workspace. Saving them
+the original revision. Open **Company model** → **Implementation** → **Local
+rehearsals** to see saved packs and the latest price check per process. A price
+check uses a separate fixed example. Repeat it after changing the design.
+
+These packs stay in the local workspace. Saving them
 does not populate Dynamics 365 or verify a workflow.
 
 Under **Make or open a sample pack**, choose an industry, specialty, region, order
