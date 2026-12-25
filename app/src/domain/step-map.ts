@@ -1,3 +1,4 @@
+import { controlGraph } from './approval-regression.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts.js'
 
@@ -42,7 +43,48 @@ export function validLinks(before: Blueprint, after: Blueprint, links: Links) {
   )
 }
 
-export function inspectLinks(before: Blueprint, after: Blueprint, links: Links) {
+// Compare mandatory checkpoints by the designer's links, even after step IDs change.
+// One shortest example per checkpoint keeps a large set of downstream effects readable.
+function routeReview(before: Blueprint, after: Blueprint, links: Links) {
+  const earlier = controlGraph(before)
+  const later = controlGraph(after)
+  return (id: string, checks: Blueprint['nodes'], concerns: string[]) => {
+    if (!earlier || !later) {
+      concerns.push('Cannot compare routes · check triggers, references and outcomes')
+      return
+    }
+    if (!earlier.all.has(id)) {
+      concerns.push('Earlier control unreachable')
+      return
+    }
+    if (checks.some(n => !later.all.has(n.id))) concerns.push('Later control unreachable')
+    const optional = earlier.reachable(id)
+    const protectedTargets = new Set<string>()
+    for (const link of links) {
+      if (link.from === id || optional.has(link.from) || !earlier.all.has(link.from)) continue
+      const source = earlier.nodes.get(link.from)
+      const target = later.nodes.get(link.to)
+      if (target && source?.kind === target.kind && ['approval','action','end'].includes(target.kind))
+        protectedTargets.add(target.id)
+    }
+    const paths = later.pathsAvoiding(new Set(checks.map(n => n.id)))
+    const exposed = [...paths.keys()].filter(key => protectedTargets.has(key))
+    if (!exposed.length) return
+    concerns.push('Route skips this control')
+    const steps = []
+    let key = exposed[0]
+    for (;;) {
+      const edge = paths.get(key)
+      steps.push({ id: key, label: later.nodes.get(key)!.label, branch: edge?.label })
+      if (!edge) break
+      key = edge.from
+    }
+    return { steps: steps.reverse(), count: exposed.length }
+  }
+}
+
+export function inspectLinks(before: Blueprint, after: Blueprint, links: Links, historyOnly = false) {
+  const review = historyOnly ? undefined : routeReview(before, after, links)
   const forward = before.nodes.map((step) => {
     const ids = new Set(links.filter((l) => l.from === step.id).map((l) => l.to))
     const targets = after.nodes.filter((n) => ids.has(n.id))
@@ -51,6 +93,7 @@ export function inspectLinks(before: Blueprint, after: Blueprint, links: Links) 
     if (!targets.length) concerns.push(control ? 'Unmapped control' : 'No successor')
     if (targets.some((n) => !n.lane.trim() || /^(unassigned|unknown|tbd)$/i.test(n.lane.trim())))
       concerns.push('Missing owner')
+    const bypass = control && review ? review(step.id, targets.filter(n => n.kind === step.kind), concerns) : undefined
     if (control) {
       if (targets.length > 1 || targets.some((n) => links.filter((l) => l.to === n.id).length > 1))
         concerns.push('Split or combined control')
@@ -96,7 +139,7 @@ export function inspectLinks(before: Blueprint, after: Blueprint, links: Links) 
       })
     )
       concerns.push('Evidence missing or changed')
-    return { step, targets, concerns }
+    return { step, targets, concerns, bypass }
   })
   const added = after.nodes.filter((n) => !links.some((l) => l.to === n.id))
   return { forward, added }

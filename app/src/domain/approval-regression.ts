@@ -1,7 +1,7 @@
 import type { Blueprint } from './contracts.js'
 
 // Follow every possible route, including retries. Conditions aren't evaluated here.
-function graph(b: Blueprint) {
+export function controlGraph(b: Blueprint) {
   const nodes = new Map(b.nodes.map(n=>[n.id,n]))
   const edges = new Map<string, Blueprint['edges']>()
   const starts = b.nodes.filter(n=>n.kind==='trigger')
@@ -12,25 +12,29 @@ function graph(b: Blueprint) {
     list.push(edge)
     edges.set(edge.from,list)
   }
-  function reachable(skip?:string) {
-    const seen = new Set<string>()
-    const queue = [starts[0].id]
-    for (const id of queue) {
-      if (id===skip || seen.has(id)) continue
-      seen.add(id)
-      for (const e of edges.get(id) ?? []) queue.push(e.to)
+  function pathsAvoiding(blocked: Set<string>) {
+    const paths = new Map<string, Blueprint['edges'][number] | undefined>()
+    if (blocked.has(starts[0].id)) return paths
+    paths.set(starts[0].id, undefined)
+    for (const id of paths.keys()) {
+      for (const edge of edges.get(id) ?? []) {
+        if (!blocked.has(edge.to) && !paths.has(edge.to)) paths.set(edge.to, edge)
+      }
     }
-    return seen
+    return paths
+  }
+  function reachable(skip?:string) {
+    return new Set(pathsAvoiding(new Set(skip === undefined ? [] : [skip])).keys())
   }
   const all = reachable()
   if (!b.nodes.some(n=>n.kind==='end' && all.has(n.id))) return
   const routes = (id:string) => JSON.stringify((edges.get(id) ?? []).map(e=>JSON.stringify([e.to,e.label ?? ''])).sort())
-  return { nodes, reachable, all, routes }
+  return { nodes, reachable, all, routes, pathsAvoiding }
 }
 
 export function checkApprovals(source: Blueprint, local: Blueprint) {
-  const a = graph(source)
-  const b = graph(local)
+  const a = controlGraph(source)
+  const b = controlGraph(local)
   if (!a || !b) return
   return source.nodes.filter(n=>n.kind==='approval').map(step=>{
     const id = step.id

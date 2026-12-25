@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { initialLinks, inspectLinks } from './step-map'
 import { checkApprovals } from './approval-regression'
 import { getSeedBlueprints } from './seeds'
 import type { Blueprint, NodeKind } from './contracts'
@@ -14,6 +15,33 @@ const shared:Blueprint = {
   nodes:[node('start','trigger'),node('review','approval'),node('save','action'),node('finish','end'),node('stop','end')],
   edges:[edge('start','review'),edge('review','save'),edge('review','stop'),edge('save','finish'),edge('save','review')],
 }
+
+it('traces a new shortcut around a specific approval even when a different reviewer remains', () => {
+  const next = structuredClone(shared)
+  next.nodes.push(node('audit','approval'))
+  next.edges.push(edge('start','audit'), {...edge('audit','save'),label:'Override'}, edge('audit','review'))
+  next.nodes.find(n=>n.id==='save')!.id='record'
+  next.edges.forEach(e=>{
+    if(e.from==='save') e.from='record'
+    if(e.to==='save') e.to='record'
+  })
+  const links = [...initialLinks(shared,next), {from:'save',to:'record'}]
+  const review = () => inspectLinks(shared,next,links).forward.find(row=>row.step.id==='review')!
+  expect(review().concerns).toEqual(['Route skips this control'])
+  expect(review().bypass).toMatchObject({count:2,steps:[{id:'start'},{id:'audit'},{id:'record',branch:'Override'}]})
+  links.push({from:'review',to:'audit'})
+  expect(review().bypass).toBeUndefined()
+  expect(review().concerns).toContain('Split or combined control')
+  next.nodes.push(node('second','trigger'))
+  expect(review().concerns.join(' ')).toContain('Cannot compare routes')
+})
+
+it('ignores an outcome that already had a route around the original check', () => {
+  const before = {...shared, edges:[...shared.edges,edge('start','stop')]}
+  const after = {...before, edges:[...before.edges,edge('stop','stop')]}
+  const result = inspectLinks(before,after,initialLinks(before,after))
+  expect(result.forward.every(row=>!row.bypass)).toBe(true)
+})
 
 it('retains a reviewed retry cycle and refuses ambiguous graphs',()=>{
   expect(checkApprovals(shared,structuredClone(shared))).toMatchObject([{issues:[],review:[]}])

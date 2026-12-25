@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Blueprint, ProcessNode } from '../domain/contracts'
 import { initialLinks, inspectLinks, type Links, type MapView } from '../domain/step-map'
@@ -98,7 +98,13 @@ export function StepMap({
   const left = reverse ? view?.after : view?.before
   const right = reverse ? view?.before : view?.after
   const step = left?.nodes.find((n) => n.id === id) ?? left?.nodes[0]
-  const checks = view && inspectLinks(view.before, view.after, links)
+  const picker = useRef<HTMLSelectElement>(null)
+  function inspectStep(id: string, later = false) {
+    flip(later)
+    pick(id)
+    requestAnimationFrame(() => picker.current?.focus())
+  }
+  const checks = useMemo(() => view && inspectLinks(view.before, view.after, links), [view, links])
   const gaps = checks?.forward.filter((x) => x.concerns.length) ?? []
   const historical = view && view.after.version !== blueprint.version
   function change(values: Links) {
@@ -172,6 +178,26 @@ export function StepMap({
                           ? 'Saved mapping v' + view.history.length
                           : 'Suggested links match step IDs. Review them before saving.'}
                     </p>
+                    {checks.forward.some(row => row.bypass) && (
+                      <section aria-label="Routes to review">
+                        <strong>Routes without a mapped control</strong>
+                        <p>Check the links first. An unlinked review may still be present on the path. This comparison follows diagram arrows without evaluating branch conditions or live runs.</p>
+                        {checks.forward.map(({step: control, bypass}) => bypass && (
+                          <details key={control.id}>
+                            <summary>Without {control.label} · {bypass.count} affected {bypass.count === 1 ? 'step' : 'steps'}</summary>
+                            <p>Shortest example in v{view.after.version}</p>
+                            <ol>
+                              {bypass.steps.map(n => (
+                                <li key={n.id}>{n.branch && <strong>{n.branch} → </strong>}{n.label}</li>
+                              ))}
+                            </ol>
+                            <button className="button button-secondary" onClick={() => inspectStep(control.id)}>
+                              Review links for {control.label}
+                            </button>
+                          </details>
+                        ))}
+                      </section>
+                    )}
                     <details>
                       <summary>
                         Earlier steps to check · {gaps.length} · Later steps without a source ·{' '}
@@ -181,10 +207,7 @@ export function StepMap({
                         <button
                           className="button button-secondary"
                           key={n.id}
-                          onClick={() => {
-                            flip(false)
-                            pick(n.id)
-                          }}
+                          onClick={() => inspectStep(n.id)}
                         >
                           {n.label} · {concerns.join(' · ')}
                         </button>
@@ -193,10 +216,7 @@ export function StepMap({
                         <button
                           key={n.id}
                           className="button button-secondary"
-                          onClick={() => {
-                            flip(true)
-                            pick(n.id)
-                          }}
+                          onClick={() => inspectStep(n.id, true)}
                         >
                           New or unlinked · {n.label}
                         </button>
@@ -242,7 +262,7 @@ export function StepMap({
                     </div>
                     <label>
                       Step in v{left.version}
-                      <select value={step.id} onChange={(e) => pick(e.target.value)}>
+                      <select ref={picker} value={step.id} onChange={(e) => pick(e.target.value)}>
                         {left.nodes.map((n, i) => (
                           <option key={n.id} value={n.id}>
                             {i + 1}. {n.label}
@@ -333,7 +353,7 @@ export function StepMap({
                             <p>
                               Process v{h.processVersion} · {new Date(h.recorded).toLocaleString()}
                             </p>
-                            {inspectLinks(view.before, view.after, h.links).forward.map((x) => (
+                            {inspectLinks(view.before, view.after, h.links, true).forward.map((x) => (
                               <p key={x.step.id}>
                                 {x.step.label} → {x.targets.map((n) => n.label).join(', ') || 'Unmapped'}
                               </p>
