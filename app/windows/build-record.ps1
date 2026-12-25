@@ -25,3 +25,14 @@ function New-ComposerBuildRecord {
   }
   return $record
 }
+
+# The installed README sits beside the launcher, outside the source tree.
+function Get-ComposerWindowsGuide {
+  param([Parameter(Mandatory)]$Record)
+  $root = 'https://github.com/seangalliher/blueprint-composer/blob/main'
+  if ($Record.source -ceq 'actions') {
+    $root = "https://github.com/$($Record.repository)/blob/$($Record.commit)"
+  }
+  $guide = Get-Content -Raw -Encoding UTF8 -LiteralPath "$PSScriptRoot/README.md"
+  return $guide.Replace('](../../docs/', "]($root/docs/")
+}

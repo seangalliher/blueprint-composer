@@ -33,8 +33,10 @@ a separate Microsoft connector download, sandbox and permissions.
 
 ### Try your first blueprint
 
-- **From an SOP** — Download [Returns.txt](samples/walkthroughs/Returns.txt)
-  using GitHub’s **Download raw file** button. Follow the
+- **From an SOP** — Open **Blueprint library → Start with a procedure →
+  Try a short returns procedure**. The example is bundled for offline use.
+  To practice importing a file, use [Returns.txt](samples/walkthroughs/Returns.txt)
+  with **Use my own procedure**. Follow the
   [procedure walkthrough](docs/alpha-preview.md#from-a-procedure) to add
   an advisory agent while keeping the manager’s decision.
 - **From Dynamics 365** — Load the [Microsoft catalog](docs/alpha-preview.md#from-the-catalog)

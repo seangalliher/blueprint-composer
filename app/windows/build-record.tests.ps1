@@ -23,3 +23,14 @@ foreach ($invalid in @(
   if (!$refused) {throw 'Invalid identity accepted'}
 }
 Write-Output 'Verified local, branch and tagged build identities and six refusals'
+foreach ($record in @($localRecord, $branchRecord, $tagRecord)) {
+  $guide = Get-ComposerWindowsGuide $record
+  $root = if ($record.source -ceq 'local') { 'seangalliher/blueprint-composer/blob/main' } else { "example/composer/blob/$($sample.commit)" }
+  foreach ($link in @('alpha-preview.md#finance-sandbox-registration','alpha-preview.md#two-starting-points','invoice-pilot.md#connected-pilot--read-only-finance-check')) {
+    if (!$guide.Contains("](https://github.com/$root/docs/$link)")) { throw "Missing guide link $link" }
+  }
+  if ($guide -match '\]\((?!https://)' -or !$guide.Contains('https://www.npmjs.com/package/@microsoft/copilot-studio-mcp')) {
+    throw 'Installed guide links must work outside the repository'
+  }
+}
+Write-Output 'Checked installed guide links for local, branch and tagged builds'

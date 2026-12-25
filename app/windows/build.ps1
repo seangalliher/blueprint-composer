@@ -27,7 +27,7 @@ Copy-Item -LiteralPath dist,dist-server -Destination "$pkg/app" -Recurse
 Copy-Item -LiteralPath package.json,package-lock.json -Destination "$pkg/app"
 Copy-Item -LiteralPath ../tools/studio-bridge/package.json,../tools/studio-bridge/package-lock.json -Destination "$pkg/tools/studio-bridge"
 Copy-Item -LiteralPath ../samples/process-documents/source-to-pay/invoice-exception-triage.md -Destination "$pkg/samples/process-documents/source-to-pay"
-Copy-Item -LiteralPath ../LICENSE,../NOTICE,windows/README.md -Destination $pkg
+Copy-Item -LiteralPath ../LICENSE,../NOTICE -Destination $pkg
 $notices = Join-Path $pkg 'THIRD-PARTY-NOTICES.txt'
 # Never ship the developer's node_modules. Build from the pinned public
 # artifacts in the fresh release directory, without running package scripts.
@@ -80,7 +80,9 @@ if ($env:GITHUB_ACTIONS -ceq 'true') {
     id = $env:GITHUB_RUN_ID; attempt = $env:GITHUB_RUN_ATTEMPT; ref = $env:GITHUB_REF
   }
 }
-New-ComposerBuildRecord -Release $release -Run $runInfo | ConvertTo-Json |
+$record = New-ComposerBuildRecord -Release $release -Run $runInfo
+Get-ComposerWindowsGuide $record | Set-Content -Encoding UTF8 -NoNewline -LiteralPath "$pkg/README.md"
+$record | ConvertTo-Json |
   Set-Content -Encoding Ascii -LiteralPath "$pkg/composer.build.json"
 Copy-Item -LiteralPath "$pkg/composer.build.json" -Destination "$out/composer.build.json"
 $stamp=Join-Path $stage 'Release.cs'

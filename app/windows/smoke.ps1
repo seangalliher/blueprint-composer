@@ -48,6 +48,15 @@ if ($identity.source -cne 'actions' -or $identity.version -cne $release -or
 }
 if ($env:GITHUB_REF_TYPE -ceq 'tag' -and $identity.tag -cne $env:GITHUB_REF_NAME) {throw 'Installed tag mismatch'}
 Write-Output "Verified installed build $($identity.commit) from run $($identity.runId) attempt $($identity.attempt)"
+# Rehearsals can also install older candidates that predate revision-specific links.
+if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) {
+  $guide = Get-Content -LiteralPath "$root/current/README.md" -Raw -Encoding UTF8
+  $links = "https://github.com/$($identity.repository)/blob/$ExpectedCommit/docs/"
+  if (!$guide.Contains($links+'alpha-preview.md#two-starting-points') -or
+      !$guide.Contains($links+'invoice-pilot.md#connected-pilot--read-only-finance-check') -or
+      $guide -match '\]\((?!https://)') {throw 'Installed guide has missing or relative links'}
+  Write-Output 'Verified installed walkthrough links against the build commit'
+}
 $registration='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer'
 if ((Get-ItemPropertyValue -LiteralPath $registration -Name DisplayVersion) -cne $release) {throw 'Installed version mismatch'}
 if ((Get-Content -Raw -LiteralPath "$root/current/composer.install") -cne $release) {throw 'Install marker mismatch'}

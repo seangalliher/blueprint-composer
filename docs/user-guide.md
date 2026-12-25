@@ -460,8 +460,12 @@ into the right order. Verify rules and approvals explicitly. Changes clear confi
 
 The corrected draft uses your table and selected excerpts as its source. Whitespace is
 normalized. Keep the original file separately. Labels describe the intended process and
-do not create executable rules or send approval requests. Only the built-in invoice
-example offers the separate sandbox path.
+do not create executable rules or send approval requests. To test a human decision,
+start with the [Returns example](alpha-preview.md#from-a-procedure). A supported
+design with one advisory agent immediately before the final human approval can
+use a [separate Teams rehearsal](alpha-preview.md#try-one-teams-rehearsal-in-the-desktop-app).
+The rehearsal sends a fixed example to your own account only after confirmation.
+Your procedure text does not become an executable approval rule.
 
 ### Review step assignments
 

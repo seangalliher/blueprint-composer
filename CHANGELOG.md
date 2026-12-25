@@ -10,6 +10,26 @@ settings and stored data can change between minor versions.
 
 ## [Unreleased]
 
+### Windows Alpha 34 preview
+
+The [Alpha walkthrough](docs/alpha-preview.md) describes the current desktop
+build. The installer is unsigned. Public installer promotion is pending.
+
+* Start offline with the bundled Returns procedure or import your own
+  document. The Dynamics 365 catalog path downloads a workbook on first use.
+  Both paths lead to an editable blueprint in the company portfolio.
+* Rehearse the manager decision or supplier invoice review in a sandbox using
+  a Teams card to yourself. The separate Finance check reads a demo invoice.
+  Review each definition before activating it.
+* Compare sandbox IDs and readiness before switching. Review multiple
+  blueprint revisions, check dependencies and recover interrupted draft links.
+* Use [industry samples](samples/invoice-packs/README.md) to compare receipt,
+  inspection and reservation decisions. Share a checklist without exporting
+  local feedback. Find saved reviews under each company target.
+* Windows Setup preserves the workspace during upgrades and asks before
+  removing an installed Studio connector. See the
+  [Windows guide](app/windows/README.md) for setup and recovery.
+
 ### Added
 
 * Copilot Studio MCP review-draft authoring (`POST /api/studio/mcp/validate`, `/create`, `/verify/:jobId`), deterministic Logic Apps + Inline Agent Node compiler with strict readback verification, and in-app MCP connection, environment picker, and deployment UI (#31, #54).

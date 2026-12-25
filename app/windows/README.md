@@ -83,15 +83,26 @@ Use **Exit sample** to return to your local portfolio.
 
 Use **New process** to start from an existing blueprint. Choose **Blueprint
 library → Start with a procedure** to upload a numbered procedure.
-Uploaded procedures become local drafts. Only the reviewed invoice example
-has a guided connected rehearsal. The rehearsal reads Finance, checks for an
-existing test note and stops. Newly generated checks use one Finance
-connection and have no Teams or write action. Older drafts may still
-include a supervised write path. Inspect them separately. Use a sandbox only.
-Connected tests need existing permissions, connections and may use credits.
+Saving a procedure creates a local draft. You can stop there. To test in
+Studio, use synthetic data and a sandbox where you have permission. Choose
+the rehearsal that matches what you want to learn.
 
+- **Test a human decision in Teams.** Follow the
+  [Returns procedure or supplier invoice walkthrough](../../docs/alpha-preview.md#two-starting-points).
+  After validation, **Check Teams approval** checks a separate definition
+  without sending a card. Creating the draft and running a test require
+  further confirmation. The test sends one private card to your own account.
+  It uses sample text and does not access Finance.
+- **Check an existing invoice note in Finance.** The
+  [guided Finance check](../../docs/invoice-pilot.md#connected-pilot--read-only-finance-check)
+  reads Finance and stops after checking for the test note. Newly generated
+  checks use one Finance connection and have no Teams or write action.
+  Older drafts can include a supervised write path. Inspect them separately.
+
+Connected tests need existing permissions and connections and may use credits.
 Keep Composer running until the result confirms deactivation. If interrupted,
 check the named workflow in Studio before repeating any cloud action.
+
 ## Edit a diagram
 
 Select People, Agents, Apps or Workflows to highlight proposed participants.
