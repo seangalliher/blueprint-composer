@@ -310,6 +310,13 @@ another draft. Changing the environment clears the comparison.
    **Setup order** shows direct links, suggestions and their prerequisites.
    Open **Company model → Business Core** to correct a mismatch. Refresh
    the comparison after editing. A local match cannot verify Finance setup.
+   If a completed Finance check exists for the same saved revision, compare
+   its timestamp, host and workflow with the intended target. **Setup order**
+   distinguishes the saved results from manual observations. A new company
+   preflight checks visibility and shared references. An existing company
+   check covers country, currency, calendar and chart. Neither verifies
+   invoice matching, tolerance or access today. Refresh reads local history
+   without starting a workflow.
    Company setup, separate apps and skills remain manual. Check recorded
    links in the selected environment before creating anything.
 3. Choose **Review in Studio** for one process. Composer checks saved

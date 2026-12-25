@@ -95,18 +95,30 @@ try {
   const writes=[], validations=[], reads=[], support=[]
   await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{jobs:[],artifacts:[],entries:[]}}))
   await page.route('**/api/process-catalog',route=>route.fulfill({json:records}))
-  const company={id:'north',name:'North Ltd',version:1,entity:'NTH'}
+  const company={id:'55555555-5555-4555-8555-555555555555',name:'North Ltd',version:1,entity:'NTH'}
   let designReads=0
-  await page.route('**/api/company-design/north',route=>{
+  let financeReads=0
+  await page.route('**/api/finance/last-check',route=>{
+    const selection=route.request().postDataJSON()
+    financeReads++
+    if (financeReads===2) selection.version++
+    return route.fulfill({json:{receipt:financeReads===3?null:{
+      selection,host:'demo.operations.dynamics.com',runId:'run-one',checkedAt:now,revision:'test-3',disabled:true,
+      workflow:'https://copilotstudio.microsoft.com/environments/'+envs[0].id+'/flows/22222222-2222-4222-8222-222222222222',
+      comparison:{country:true,currency:false,calendar:true,ledger:true},
+    }}})
+  })
+  await page.route('**/api/company-design/'+company.id,route=>{
     designReads++
     const process={id:'local-two',version:records[1].version,blueprint:source.blueprintId,revision:1,
       steps:[{id:'match',label:'Match'}],foundation:[{stepId:'match',requires:['matching'],purpose:'Verify quantity'}]}
-    return route.fulfill({json:{current:{company,processes:[process]},duplicate:false,fingerprint:'local',
-      history:[{company:'north',version:2,fingerprint:'local',date:now,draft:{environment:company.entity?'Dynamics 365':'Independent',
+    return route.fulfill({json:{current:{company,processes:[process]},duplicate:false,fingerprint:'f'.repeat(64),
+      history:[{company:company.id,version:2,fingerprint:'f'.repeat(64),date:now,draft:{
+        country:'US',currency:'USD',calendar:'Fiscal',ledger:'Shared',environment:company.entity?'Dynamics 365':'Independent',
         core:{mode:'Existing company',entity:'NTH',environmentId:envs[0].id,structures:'',dimensions:'',matching:'',tolerance:''}}}]}})
   })
   await page.route('**/api/companies',route=>route.fulfill({json:{companies:[company],
-    adoptions:[{companyId:'north',processId:'local-two',blueprintId:source.blueprintId}]}}))
+    adoptions:[{companyId:company.id,processId:'local-two',blueprintId:source.blueprintId}]}}))
   await page.route('**/api/studio/**',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname
     const reply=json=>route.fulfill({json})
@@ -197,10 +209,18 @@ try {
   await plan.getByText(/Setup order ·/).click()
   await expect(plan.getByText(/Suggested · Match · Verify quantity/)).toBeVisible()
   await expect(plan).toContainText('Payables controls')
+  await expect(plan).toContainText('Ledger differences · Accounting currency')
+  await expect(plan).toContainText('Saved Finance result · Outside this check')
+  await expect(plan).toContainText('Saved Finance result · Differed')
   await checkAccess(page,'Company setup inside deployment')
   await button('Refresh company prerequisites').click()
   await expect(plan).toContainText('Company design v2')
   expect(designReads).toBe(2)
+  await expect(plan).toContainText('Saved Finance check unavailable or mismatched')
+  await expect(plan).not.toContainText('demo.operations.dynamics.com')
+  await button('Refresh company prerequisites').click()
+  await expect(plan).toContainText('No completed Finance check saved')
+  expect(financeReads).toBe(3)
   await expect(plan).toContainText('Dependencies to arrange separately')
   const dependencies=plan.locator('.deploy-item details').filter({hasText:'Dependencies to arrange separately'})
   await dependencies.first().locator('summary').first().click()
@@ -327,12 +347,12 @@ try {
   await expect(group).toContainText('Matches saved link and current blueprint · 1 of 2')
   await expect(group).toContainText('Definition changed')
   await expect(group).toContainText('Matches saved link')
-  expect(reads.slice(2).map(r=>r.deployment.company)).toEqual([null,{id:'north',version:1}])
+  expect(reads.slice(2).map(r=>r.deployment.company)).toEqual([null,{id:company.id,version:1}])
   expect(reads[3].processId).toBe('local-two')
   await checkAccess(page,'Compare linked workflows')
   // Restore the incomplete fixture for the separate restart test below.
   records[1]=original
-  expect(writes[1].deployment.company).toEqual({id:'north',version:1})
+  expect(writes[1].deployment.company).toEqual({id:company.id,version:1})
   await expect(plan).toContainText('Company v1 · Legal entity NTH')
   expect(writes).toHaveLength(2)
   await picker.selectOption(envs[0].id)
@@ -419,6 +439,7 @@ try {
   await expect(plan).toContainText('Company v2 · No ERP mapping')
   await prerequisites.click()
   await expect(plan).toContainText('Independent company design')
+  expect(financeReads).toBe(3)
   await expect(plan.getByText(/Setup order ·/)).toHaveCount(0)
   expect(writes).toHaveLength(2)
   console.log('Invoice collection, company context, target switch, partial deployment and fresh review passed')

@@ -1,4 +1,6 @@
 import { checkPriceRule, type CompanyView } from './company-design'
+import { comparisons, prerequisites, ledgerSelection, type FinanceReceipt } from './ledger-check'
+import type { Setting } from './core-foundation'
 import { processSetup, setupPlan } from './setup-plan'
 
 export type SetupSelection = {
@@ -14,6 +16,30 @@ export type SetupSelection = {
 
 // Read-only snapshot for the deployment planner. Never use this projection
 // as a permission check or a receipt for a deployed company.
+export function financeCoverage(check:FinanceReceipt, settings:Setting[]) {
+  const flags=check.comparison
+  const results=new Map<Setting,string>()
+  if (check.selection.preflight) {
+    for (const [,key,,,,setting] of prerequisites) {
+      if (setting==='entity') continue
+      results.set(setting,flags[key]?'Reference found':'Reference not confirmed')
+    }
+    results.set('entity',flags.companyVisible?'Code visible · stop':'No company visible')
+    results.set('companyLedger',flags.ledgerVisible?'Ledger visible · stop':'No ledger visible')
+  } else {
+    for (const [,key] of comparisons) results.set(key,flags[key]?'Matched':'Differed')
+  }
+  const conflict=check.selection.preflight && (flags.companyVisible || flags.ledgerVisible)
+  const differences=check.selection.preflight
+    ? prerequisites.filter(([,key,,,,setting])=>setting!=='entity' && !flags[key]).map(([, ,label])=>label)
+    : comparisons.filter(([,key])=>!flags[key]).map(([, ,label])=>label)
+  const message=conflict ? 'Stop and reconcile the visible company or ledger before creating a company.'
+    : differences.length ? (check.selection.preflight?'Unconfirmed references':'Ledger differences')+' · '+differences.join(', ')
+    : check.selection.preflight ? 'References found. Visibility cannot establish that a code is free.'
+    : 'All four ledger values matched at the time of the check.'
+  return {message,results,uncovered:settings.filter(key=>!results.has(key)).length}
+}
+
 export function deploymentSetup(view:CompanyView, selection:SetupSelection) {
   const company=view.current.company
   const process=view.current.processes.find(p=>p.id===selection.process)
@@ -37,6 +63,6 @@ export function deploymentSetup(view:CompanyView, selection:SetupSelection) {
   const price=checkPriceRule(process,draft)
   return {
     message:'Company design v'+latest.version+' · '+draft.core.mode+' · '+(latest.reviewed?'Owner reviewed':'Draft'),
-    subset, price, date:latest.date,
+    subset, price, date:latest.date, scope:ledgerSelection(view),
   }
 }

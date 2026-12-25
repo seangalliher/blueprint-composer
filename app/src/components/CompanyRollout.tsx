@@ -3,7 +3,8 @@ import { ArrowRight } from 'lucide-react'
 import { companyLabel, type Company } from '../domain/companies'
 import type { CompanyView } from '../domain/company-design'
 import { companyProgress } from '../domain/implementation-progress'
-import { financeReceipt, ledgerSelection } from '../domain/ledger-check'
+import { readSavedFinance } from '../ui/finance-results'
+import { ledgerSelection } from '../domain/ledger-check'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
 import './CompanyRollout.css'
@@ -15,10 +16,7 @@ async function read(id:string,signal:AbortSignal) {
   const view = await requestJson<CompanyView>('/api/company-design/'+id,{signal})
   if(view.current.company.id!==id) throw new Error('Company changed')
   const scope = ledgerSelection(view)
-  const data = scope && await requestJson<{receipt:unknown}>('/api/finance/last-check',{
-    signal,method:'POST',body:JSON.stringify(scope),
-  })
-  return companyProgress(view,data?.receipt ? financeReceipt.parse(data.receipt) : undefined)
+  return companyProgress(view,scope && await readSavedFinance(scope,signal))
 }
 
 export function CompanyRollout({companies,filter,change,close,inspect}:{

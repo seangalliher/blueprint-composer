@@ -1,3 +1,4 @@
+import { readSavedFinance } from '../ui/finance-results'
 import { FinanceHistory } from './FinanceHistory'
 import { useEffect, useMemo, useState } from 'react'
 import { companyNextStep, comparisons, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
@@ -19,12 +20,12 @@ export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:bo
   const [previous, remember] = useState<FinanceReceipt>()
   const [unavailable, failed] = useState(false)
   useEffect(()=>{
-    let active = true
-    if (selection) requestJson<{receipt:FinanceReceipt|null}>('/api/finance/last-check',{
-      method:'POST',body:JSON.stringify(selection),
-    }).then(data=>{if(active) remember(data.receipt ?? undefined)})
-      .catch(()=>{if(active) failed(true)})
-    return ()=>{active=false}
+    const controller=new AbortController()
+    const {signal}=controller
+    if (selection) readSavedFinance(selection,signal)
+      .then(data=>{if(!signal.aborted) remember(data)})
+      .catch(()=>{if(!signal.aborted) failed(true)})
+    return ()=>controller.abort()
   },[selection])
   const [target, choose] = useState<{environment:string; account:string; signInKey:string; host:string}>()
   const [review, confirm] = useState<{id:string;name:string}>()

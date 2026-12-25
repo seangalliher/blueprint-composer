@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { checkPriceRule, packs, type CompanyView, type Design } from './company-design'
-import { deploymentSetup } from './deployment-setup'
+import { deploymentSetup, financeCoverage } from './deployment-setup'
 import { emptyFoundation } from './core-foundation'
-import { financeChanges, ledgerSelection, type FinanceReceipt } from './ledger-check'
+import { checkedReceipt, financeChanges, ledgerSelection, type FinanceReceipt } from './ledger-check'
 import { implementation, companyProgress } from './implementation-progress'
 
 const environmentId = crypto.randomUUID()
@@ -24,6 +24,29 @@ const receipt:FinanceReceipt = {
   disabled:true,checkedAt:'2026-01-02T00:00:00Z',
   comparison:{companyVisible:false,ledgerVisible:false,currency:true,calendar:true,ledger:true},
 }
+it('separates a saved preflight from a ledger check and rejects other design evidence',()=>{
+  const scope=receipt.selection
+  expect(checkedReceipt(scope,null)).toBeUndefined()
+  expect(checkedReceipt(scope,receipt)).toEqual(receipt)
+  for (const patch of [{version:2},{fingerprint:'f'.repeat(64)},{entity:'X'},{country:'GB'},{currency:'GBP'},
+    {ledger:'Alternate'},{calendar:'Fiscal2'},{environment:crypto.randomUUID()},{id:crypto.randomUUID()}])
+    expect(()=>checkedReceipt({...scope,...patch},receipt)).toThrow()
+  expect(()=>checkedReceipt({...scope,preflight:undefined},receipt)).toThrow()
+  expect(()=>checkedReceipt(scope,receipt,Date.parse(receipt.checkedAt)-1)).toThrow()
+  expect(()=>checkedReceipt(scope,{...receipt,disabled:false})).toThrow()
+  const preflight=financeCoverage(receipt,['entity','currency','payables','matching','companyLedger'])
+  expect(preflight.uncovered).toBe(2)
+  expect(preflight.results.get('entity')).toBe('No company visible')
+  expect(preflight.results.has('country')).toBe(false)
+  expect(financeCoverage({...receipt,comparison:{...receipt.comparison,ledgerVisible:true}},[]).message).toMatch(/^Stop/)
+  const ledger={...receipt,selection:{...scope,preflight:undefined},comparison:{country:true,currency:false,calendar:true,ledger:true}}
+  const report=financeCoverage(checkedReceipt(ledger.selection,ledger)!,['country','matching','currency'])
+  expect(report.message).toContain('Accounting currency')
+  expect(report.uncovered).toBe(1)
+  expect(report.results.get('currency')).toBe('Differed')
+  expect(report.results.has('companyLedger')).toBe(false)
+})
+
 it('projects only the selected company, target and process prerequisites into deployment review',()=>{
   const process:CompanyView['current']['processes'][number]={
     name:'Review',workflows:[],drift:false,id:'local',steps:[{id:'check',label:'Match',kind:'decision'}],

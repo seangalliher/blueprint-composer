@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { FlaskConical, ArrowRight, Building2, Database, GitBranch, ClipboardCheck, History } from 'lucide-react'
 import type { CompanyView, Design } from '../domain/company-design'
-import { comparisons, financeReceipt, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
+import { comparisons, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
 import { implementation } from '../domain/implementation-progress'
-import { requestJson } from '../ui/workbench'
+import { readSavedFinance } from '../ui/finance-results'
 import './ImplementationProgress.css'
 
 function Stage({icon,title,status,owner,children}:{icon:ReactNode;title:string;status:string;owner:string;children:ReactNode}) {
@@ -16,20 +16,21 @@ function Stage({icon,title,status,owner,children}:{icon:ReactNode;title:string;s
 export function ImplementationProgress({view,draft,dirty,go,inspect}:{
   view:CompanyView; draft:Design; dirty:boolean; go:(tab:string)=>void; inspect:(id:string)=>void
 }) {
-  const [receipt, save] = useState<FinanceReceipt>()
-  const [loading, wait] = useState(!dirty && !!ledgerSelection(view))
-  const [failed, warn] = useState(false)
+  const selection=useMemo(()=>dirty ? undefined : ledgerSelection(view),[dirty,view])
+  const [read, save]=useState<{selection:NonNullable<typeof selection>;receipt?:FinanceReceipt;failed?:boolean}>()
+  const current=read?.selection===selection ? read : undefined
+  const loading=!!selection && !current
+  const failed=current?.failed
   useEffect(()=>{
-    const selection = !dirty && ledgerSelection(view)
     if (!selection) return
-    let active = true
-    requestJson<{receipt:unknown}>('/api/finance/last-check',{method:'POST',body:JSON.stringify(selection)})
-      .then(data=>{ if(active && data.receipt) save(financeReceipt.parse(data.receipt)) })
-      .catch(()=>{ if(active) warn(true) })
-      .finally(()=>{ if(active) wait(false) })
-    return ()=>{active=false}
-  },[dirty,view])
-  const p = implementation(view,draft,dirty,receipt)
+    const controller=new AbortController()
+    const {signal}=controller
+    readSavedFinance(selection,signal)
+      .then(receipt=>{ if(!signal.aborted) save({selection,receipt}) })
+      .catch(()=>{ if(!signal.aborted) save({selection,failed:true}) })
+    return ()=>controller.abort()
+  },[selection])
+  const p = implementation(view,draft,dirty,current?.receipt)
   const owner = draft.owner
   const pending = view.rehearsals?.trials.reduce((sum,t)=>sum+t.followUps.length,0) ?? 0
   const published = p.processes.filter(x=>x.published).length

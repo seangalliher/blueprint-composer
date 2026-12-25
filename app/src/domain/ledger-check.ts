@@ -53,6 +53,18 @@ export const financeReceipt = z.strictObject({
 })
 export type FinanceReceipt = z.infer<typeof financeReceipt>
 
+// A historical result belongs to one saved design and check type. Comparing
+// just the company and environment would also accept a different revision.
+export function checkedReceipt(scope:LedgerScope, value:unknown, now=Date.now()) {
+  if (value===null) return undefined
+  const receipt=financeReceipt.parse(value)
+  if (Date.parse(receipt.checkedAt)>now ||
+      receipt.selection.preflight!==scope.preflight ||
+      Object.entries(scope).some(([key,v])=>receipt.selection[key as keyof LedgerScope]!==v))
+    throw Error('Saved Finance result does not match this selection')
+  return receipt
+}
+
 export function sameFinanceTarget(a:LedgerScope,b:LedgerScope) {
   return a.id===b.id && a.environment.toLowerCase()===b.environment.toLowerCase() && a.entity===b.entity
 }
