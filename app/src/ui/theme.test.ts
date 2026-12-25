@@ -86,7 +86,7 @@ describe('design tokens', () => {
 })
 
 function variant(name: string, mode: string, base: Map<string,string>) {
-  const overrides = declarations(new RegExp('html\\[data-palette="'+name+'"\\]\\[data-theme="'+mode+'"\\]\\s*\\{([^}]*)\\}'))
+  const overrides = declarations(new RegExp('html\\[data-interface="'+name+'"\\]\\[data-theme="'+mode+'"\\]\\s*\\{([^}]*)\\}'))
   expect(overrides.size).toBeGreaterThan(0)
   return new Map([...base,...overrides])
 }

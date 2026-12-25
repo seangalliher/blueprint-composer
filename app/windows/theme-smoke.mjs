@@ -1,4 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -59,7 +60,9 @@ try {
       if (!i) await page.reload()
     }
   }
-  const button=name=>page.getByRole('button',{name,exact:true})
+  const button=name=>['Graphite','Forest','Blueprint'].includes(name)
+    ? page.getByRole('group',{name:'Diagram canvas'}).getByRole('button',{name})
+    : page.getByRole('button',{name,exact:true})
   await button('Settings').click()
   await button('Light').click()
   await button('Forest').click()
@@ -69,6 +72,24 @@ try {
   await page.reload()
   await expect(button('Forest')).toHaveAttribute('aria-pressed','true')
   await expect(button('Light')).toHaveAttribute('aria-pressed','true')
+  const colors=page.getByRole('combobox',{name:'App colors',exact:true})
+  const rootStyle=name=>page.locator('html').evaluate((el,key)=>getComputedStyle(el).getPropertyValue(key),name)
+  await expect(colors).toHaveValue('match')
+  const forest=await rootStyle('--pbc-drawing')
+  const accent=await rootStyle('--pbc-accent')
+  await colors.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(colors).toHaveValue('graphite')
+  const graphite=await rootStyle('--pbc-accent')
+  expect(graphite).not.toBe(accent)
+  expect(await rootStyle('--pbc-drawing')).toBe(forest)
+  await button('Blueprint').click()
+  await page.reload()
+  await expect(colors).toHaveValue('graphite')
+  await expect(button('Blueprint')).toHaveAttribute('aria-pressed','true')
+  expect(await rootStyle('--pbc-accent')).toBe(graphite)
+  expect(await rootStyle('--pbc-drawing')).not.toBe(forest)
+  await checkAccess(page,'Independent canvas and app colors')
   await button('System').click()
   await page.emulateMedia({colorScheme:'dark'})
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
@@ -88,6 +109,11 @@ try {
     await expect(page.locator('html')).toHaveAttribute('data-palette',name.toLowerCase())
     expect(await page.locator('.pf-main').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1)
   }
+  await expect(page.locator('html')).toHaveAttribute('data-interface','graphite')
+  await colors.selectOption('match')
+  await button('Forest').click()
+  await expect(page.locator('html')).toHaveAttribute('data-interface','forest')
+  await checkAccess(page,'Matched dark canvas and app colors')
   await page.setViewportSize({width:1280,height:840})
   await button('Portfolio').click()
   await page.emulateMedia({ forcedColors: 'active' })

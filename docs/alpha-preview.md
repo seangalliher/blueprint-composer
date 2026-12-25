@@ -758,7 +758,11 @@ Get-Content "$env:LOCALAPPDATA/ProcessBlueprintComposer/current/composer.build.j
 
 Open **Settings → Appearance** to choose System, Light or Dark. Pick Graphite
 for a neutral canvas, Forest for a green canvas or Blueprint for the original
-blue. Settings are local to the browser profile and independent of the company.
+blue. **App colors** follows the canvas by default. Choose a fixed app palette
+to change your diagram colors independently. For example, choose Graphite
+under App colors and Blueprint under Diagram canvas to keep the classic
+drawing on a neutral workspace. Settings are local to the browser profile
+and independent of the company.
 Use **Settings → Connections** for Copilot Studio. Existing connection links
 still open this section directly.
 

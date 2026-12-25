@@ -78,12 +78,12 @@ jobs:
           ./windows/build.ps1
           $env:PBC_CHECK_LIBRARY_LINKS = '1'
           ./windows/smoke.ps1 -CheckJourneys
-      - name: Check installed strategy, invoice reviews and deployment planning in Edge
+      - name: Check installed strategy, invoice reviews, deployment planning and appearance in Edge
         shell: pwsh
         env:
           PBC_A11Y: '1'
         run: |
-          foreach ($scenario in 'strategy', 'journal', 'deployment', 'company') {
+          foreach ($scenario in 'strategy', 'journal', 'deployment', 'company', 'theme') {
             node "windows/$scenario-smoke.mjs" --installed
             if ($LASTEXITCODE) { throw "Installed $scenario walkthrough failed" }
           }
