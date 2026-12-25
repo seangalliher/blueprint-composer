@@ -97,6 +97,32 @@ describe('Dynamics company foundation', () => {
       ).toBe(false)
     }
   })
+  it('traces only the first unresolved settings through converging invoice dependencies', () => {
+    const draft: Design = {
+      ...proposal, owner: 'Controller', policy: 'AP', foundation: 'Company',
+      technology: 'ERP', application: 'Finance',
+    }
+    const review = (design: Design, entity = 'A') =>
+      setupPlan(entity, design)!.steps.find(s => s.key === 'tolerance')!
+    const invoice = review(draft)
+    expect(invoice.firstChecks.map(check => check.chain[0])).toEqual([
+      'Legal entity code', 'Accounting currency', 'Fiscal calendar', 'Chart of accounts',
+    ])
+    expect(invoice.firstChecks[1]).toMatchObject({
+      action: 'Resolve difference', target: 'USD', actual: 'CAD',
+      chain: ['Accounting currency', 'Company ledger', 'Payables controls',
+        'Invoice matching policy', 'Invoice tolerance policy'],
+    })
+    expect(invoice.ancestors.get('ledger')).toEqual([
+      'Chart of accounts', 'Company ledger', 'Payables controls',
+      'Invoice matching policy', 'Invoice tolerance policy',
+    ])
+    const corrected = review({ ...draft, currency: 'CAD' })
+    expect(corrected.firstChecks.map(r => r.chain[0])).not.toContain('Accounting currency')
+    expect(corrected.ancestors.has('currency')).toBe(true)
+    expect(review(draft, 'B').firstChecks).toEqual([])
+    expect(review({ ...draft, core: { ...core, environmentId: crypto.randomUUID() } }).firstChecks).toEqual([])
+  })
   it('orders setup, distinguishes missing entries and never promotes manual evidence to deployment', () => {
     const draft: Design = {
       ...proposal,

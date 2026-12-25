@@ -38,8 +38,20 @@ export function setupPlan(
   const rows = compareSetup(entity, draft, core)
   const byKey = new Map(rows.map((row) => [row.key, row]))
   const satisfied = new Set<Setting>()
+  // The checklist is in prerequisite order. Keep one shortest explanation
+  // per ancestor, including shared dependencies reached down two branches.
+  const paths = new Map<Setting, Map<Setting, string[]>>()
   const steps = checklist.map(({ key, requires, shared }) => {
     const row = byKey.get(key)!
+    const ancestors = new Map<Setting, string[]>()
+    for (const parent of requires) {
+      ancestors.set(parent, [byKey.get(parent)!.label, row.label])
+      for (const [ancestor, chain] of paths.get(parent)!) {
+        if ((ancestors.get(ancestor)?.length ?? Infinity) > chain.length + 1)
+          ancestors.set(ancestor, [...chain, row.label])
+      }
+    }
+    paths.set(key, ancestors)
     const waiting = requires
       .filter((k) => !satisfied.has(k))
       .map((k) => byKey.get(k)!.label)
@@ -67,6 +79,9 @@ export function setupPlan(
                   : 'Collect evidence'
     return {
       id: 'foundation.' + key,
+      key,
+      ancestors,
+      reusable,
       definitionVersion: ['organization', 'structures', 'payables'].includes(key) ? 2 : 1,
       label: row.label,
       shared: !!shared,
@@ -75,5 +90,14 @@ export function setupPlan(
       status: blocked ? 'Unverified' : row.status,
     }
   })
-  return { blocked, conflicts, steps, canDeploy: false as const }
+  const traced = steps.map(step => ({
+    ...step,
+    firstChecks: blocked ? [] : steps.flatMap(source => {
+      const chain = step.ancestors.get(source.key)
+      if (!chain || source.reusable || source.waiting.length) return []
+      const { target, actual } = byKey.get(source.key)!
+      return [{ chain, action: source.action, status: source.status, target, actual }]
+    }),
+  }))
+  return { blocked, conflicts, steps: traced, canDeploy: false as const }
 }

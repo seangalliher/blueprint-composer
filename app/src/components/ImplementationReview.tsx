@@ -5,6 +5,25 @@ import { RequirementTemplate } from './RequirementTemplate'
 import { WorkflowReadback, type CompanySnapshot } from './WorkflowReadback'
 import type { setupPlan } from '../domain/setup-plan'
 
+function Prerequisites({ row }: {
+  row: NonNullable<ReturnType<typeof setupPlan>>['steps'][number]
+}) {
+  if (!row.firstChecks.length) return null
+  return (
+    <details>
+      <summary>What to check first · {row.firstChecks.length}</summary>
+      {row.firstChecks.map(({ chain, action, status, target, actual }) => (
+        <p key={chain[0]}>
+          <strong>{chain[0]}</strong> · {action} · {status}
+          {target && <> · Planned {target}</>}
+          {actual && status !== 'Conflicting sources' && <> · Reported {actual}</>}
+          <small style={{ display: 'block' }}>{chain.join(' → ')}</small>
+        </p>
+      ))}
+    </details>
+  )
+}
+
 export function ImplementationReview({
   process,
   snapshot,
@@ -60,9 +79,10 @@ export function ImplementationReview({
                   plan.steps
                     .filter((s) => requires.some((k) => s.id === 'foundation.' + k))
                     .map((s) => (
-                      <p key={s.id}>
-                        {s.label} · {s.action}
-                      </p>
+                      <div key={s.id}>
+                        <p>{s.label} · {s.action}</p>
+                        <Prerequisites row={s} />
+                      </div>
                     ))}
               </li>
             ))}
@@ -108,6 +128,7 @@ export function ImplementationReview({
                   <textarea rows={2} maxLength={600} value={link.reason}
                     onChange={e => replace(link, { reason: e.target.value })} />
                 </label>
+                {row && <Prerequisites row={row} />}
                 {row && <p>{row.action} · {row.status}{row.waiting.length ? ' · Depends on ' + row.waiting.join(', ') : ''}</p>}
                 <button type="button" onClick={() => change(all.filter(r => r !== link))}>
                   Remove requirement

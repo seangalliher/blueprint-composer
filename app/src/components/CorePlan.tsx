@@ -23,11 +23,19 @@ export function CorePlan({
   const links = draft.requirements ?? []
   const outdated = links.filter(link => !currentStep(view.current.processes, link))
   const usage = new Map<string, string[]>()
+  const downstream = new Map<string, string[]>()
   for (const link of links) {
     const process = view.current.processes.find(p => currentStep([p], link))
     if (!process) continue
     const id = 'foundation.' + link.setting
-    usage.set(id, [...(usage.get(id) ?? []), process.name + ' · ' + link.label + ' · ' + link.reason])
+    const description = process.name + ' · ' + link.label + ' · ' + link.reason
+    usage.set(id, [...(usage.get(id) ?? []), description])
+    const required = plan?.steps.find(row => row.id === id)
+    if (required) for (const [key, path] of required.ancestors) {
+      const affected = downstream.get(key) ?? []
+      affected.push(description + ' · ' + path.join(' → '))
+      downstream.set(key, affected)
+    }
   }
   return (
     <>
@@ -83,6 +91,12 @@ export function CorePlan({
                   {row.shared ? 'Potentially shared' : 'Company'} · {row.status}
                   {row.waiting.length ? ' · Depends on ' + row.waiting.join(', ') : ''}
                 </small>
+                {downstream.has(row.key) && (
+                  <details>
+                    <summary>Indirect requirements · {downstream.get(row.key)?.length}</summary>
+                    {downstream.get(row.key)?.map((description, i) => <p key={i}>{description}</p>)}
+                  </details>
+                )}
                 {usage.has(row.id) && (
                   <details>
                     <summary>Linked steps · {usage.get(row.id)?.length}</summary>

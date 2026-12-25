@@ -710,8 +710,21 @@ the setting is missing. A missing target still needs a design decision.
 The ordered checklist surfaces differences and prerequisites. A matching
 entry suggests possible reuse. It cannot establish an environment binding,
 prove a policy is enforced, or authorize deployment. The processes below
-the checklist are the company's review candidates. Owners still need
-to identify their exact dependencies.
+the checklist are the company's review candidates.
+
+Open a process and choose **Link a core setting**. Pick a step, choose
+the required setting and explain why it matters. **What to check first**
+shows the earliest unresolved prerequisites and one short path from each
+to the selected setting. For example, if a company plans USD and reports
+CAD, follow Accounting currency → Company ledger → Payables controls →
+Invoice matching policy → Invoice tolerance policy. Once you resolve a
+prerequisite, review the next one that appears.
+
+From the checklist, expand **Linked steps** for direct links or **Indirect
+requirements** to see which steps depend on a setting through other
+requirements. These lists use your current step links, including unsaved
+edits. Suggested dependencies stay separate until you map them. Save the
+company design in **Review**.
 
 ### Browse the Company Model
 
