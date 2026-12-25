@@ -604,6 +604,9 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     return res.json(store.companyModel(req.params.id, revision))
   })
   app.post('/api/company-model', (req,res) => res.json(store.saveCompanyModel(req.body)))
+  app.get('/api/comparisons/:company/:process',(req,res)=>
+    res.json(store.comparisons(req.params.company,req.params.process)))
+  app.post('/api/comparisons',(req,res)=>res.json(store.saveComparison(req.body)))
   app.get('/api/strategy', (_,res)=>res.json(store.listStrategies()))
   app.post('/api/strategy', (req,res)=>res.json(store.saveStrategy(req.body)))
   app.get('/api/companies', (_,res)=>res.json(store.directory()))

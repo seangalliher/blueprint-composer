@@ -5,10 +5,11 @@ import { Modal } from '../ui/Controls'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
 import { cashRange, compareProcess, opportunities, inputs, illustrative, levers, type Assumptions } from '../domain/process-comparison'
+import { ComparisonHistory } from './ComparisonHistory'
 import { CaseWalk } from './CaseWalk'
 import './WhatIf.css'
 
-type Scope = {p:ManagedProcess;b:Blueprint;company:string}
+type Scope = {p:ManagedProcess;b:Blueprint;company:string;companyId?:string}
 const money=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD'})
 const number=(n:number)=>n.toLocaleString('en-US',{maximumFractionDigits:1})
 
@@ -20,7 +21,7 @@ export function WhatIf(scope:Scope) {
   </>
 }
 
-function Comparison({p,b,company,close}:Scope & {close:()=>void}) {
+function Comparison({p,b,company,companyId,close}:Scope & {close:()=>void}) {
   const id=useId()
   const [trace,view]=useState(false)
   const [visited,visit]=useState(false)
@@ -52,7 +53,10 @@ function Comparison({p,b,company,close}:Scope & {close:()=>void}) {
     </div>
     {visited&&<div hidden={!trace}><CaseWalk b={b} a={result?a:illustrative}/></div>}
     <div hidden={trace}>
-    <p>Compare ways to handle exceptions. All figures start as examples. Changes stay here until you close this window.</p>
+    <p>Compare ways to handle exceptions. All figures start as examples. {companyId?'Save a scenario to keep your estimates.':'Sample changes last until you close this window.'}</p>
+    {companyId&&<ComparisonHistory draft={{model:1,companyId,processId:p.id,processVersion:p.version,
+      blueprintId:b.id,blueprintVersion:b.version,estimates:a,edited:[...edited]}}
+      valid={!!result} restore={row=>{set(row.estimates);edit(new Set(row.edited))}}/>}
     <details className="wi-source">
       <summary>Explore this blueprint · {findings.length} step prompts</summary>
       <p>Based on step types and wording. Confirm these ideas with the process owner before estimating their effects.</p>

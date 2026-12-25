@@ -2,7 +2,14 @@
 
 On the portfolio map or an open saved blueprint, choose **What if?**.
 The comparison is local. You can close it at any time without changing a process,
-creating a Studio draft or recording a business outcome. Closing discards your inputs.
+creating a Studio draft or recording a business outcome. Closing discards unsaved inputs.
+
+Open **Save or compare scenarios** to give a monthly comparison a name.
+The scenario stays in the local workspace with the process and blueprint
+versions and company assignment. Each save creates a new copy. Review
+assumptions to distinguish edited values from examples. Load a current
+copy to try a change. Older revisions remain available for inspection only.
+Case timings and guided sample inputs are never saved.
 
 1. Open **Explore this blueprint**. The suggestions look for investigation work,
    validation and human approvals using step types and English wording. Confirm
@@ -38,7 +45,7 @@ a different route to see which work actually remains.
 
 This is a sequential estimate for one case. It does not model parallel tasks
 or infer the frequency of a route. Editing these times does not change monthly
-estimates. Both views keep your inputs until the comparison closes.
+estimates. Switching views keeps your inputs until the comparison closes.
 
 ## Reading the result
 

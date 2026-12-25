@@ -28,6 +28,7 @@ import { traceGoals } from '../src/domain/goal-trace.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
 import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
 import { businessModel } from '../src/domain/business-model.js'
+import { comparisonInput, savedComparison, validEstimates } from '../src/domain/saved-comparison.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { applyTemplate, companyTemplate, templateDraft, type CompanyTemplate, companyLabel, companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
 import { z } from 'zod'
@@ -239,6 +240,10 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS company_changes (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_models (company TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY(company, version));
+        CREATE TABLE IF NOT EXISTS process_comparisons (
+          company TEXT NOT NULL, process TEXT NOT NULL, record TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS comparisons_scope ON process_comparisons(company,process);
         CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_profiles (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_templates (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, record TEXT NOT NULL);
@@ -621,6 +626,35 @@ export class BlueprintStore {
       }
       const saved = { ...model, version: model.version + 1 }
       this.database.prepare('INSERT INTO company_models VALUES (?,?,?)').run(saved.companyId, saved.version, JSON.stringify(saved))
+      return saved
+    })
+  }
+
+  private comparisonCompany(processId:string) {
+    return this.directory().adoptions.find(a=>a.processId===processId)?.companyId??'shared'
+  }
+
+  comparisons(company:string, process:string) {
+    if (!this.getProcess(process)||this.comparisonCompany(process)!==company)
+      throw new ProcessCatalogError('conflict')
+    return this.database.prepare(
+      'SELECT record FROM process_comparisons WHERE company=? AND process=? ORDER BY rowid DESC'
+    ).all(company,process).map(row=>savedComparison.parse(JSON.parse(row.record as string)))
+  }
+
+  saveComparison(value:unknown) {
+    const parsed=comparisonInput.safeParse(value)
+    if(!parsed.success||!validEstimates(parsed.data))throw new ProcessCatalogError('invalid')
+    const input=parsed.data
+    return this.transaction(()=>{
+      const process=this.getProcess(input.processId)
+      if(!process||process.version!==input.processVersion||
+        this.comparisonCompany(process.id)!==input.companyId||process.blueprintId!==input.blueprintId||
+        this.getBlueprint(process.blueprintId)?.version!==input.blueprintVersion)
+        throw new ProcessCatalogError('conflict')
+      const saved={...input,id:randomUUID(),savedAt:new Date().toISOString()}
+      this.database.prepare('INSERT INTO process_comparisons (company,process,record) VALUES (?,?,?)')
+        .run(input.companyId,input.processId,JSON.stringify(saved))
       return saved
     })
   }

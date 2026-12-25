@@ -74,6 +74,14 @@ try {
     ['Joint venture', '12'],
   ]) {
     await field('Company').selectOption({ label: company })
+    await button('What if?').click()
+    const comparison=page.getByRole('dialog',{name:'What if?'})
+    await comparison.getByText('Save or compare scenarios · 0',{exact:true}).click()
+    await expect(comparison.locator('.wi-scenario')).toHaveCount(0)
+    await comparison.getByLabel('Scenario name').fill(company+' forecast')
+    await button('Save scenario').click()
+    await expect(comparison.locator('.wi-scenario')).toContainText(company+' forecast')
+    await button('Close dialog').click()
     await page.locator('.lane-card[data-kind=agent]').first().click()
     await page.getByRole('button',{name:/^Strategy( ·|$)/}).click()
     await expect(field('KPI target')).toHaveValue('')

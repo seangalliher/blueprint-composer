@@ -16,6 +16,9 @@
 .wi-slider input{display:block;width:100%;margin:6px 0;accent-color:var(--pbc-accent);cursor:pointer}
 .wi-slider strong{color:var(--pbc-link)}
 .wi-reset{border:1px solid var(--pbc-border);background:var(--pbc-surface);color:var(--pbc-link);padding:9px 15px;border-radius:8px;cursor:pointer;margin:8px 0}
+.wi-history input{max-width:100%;min-height:40px;background:var(--pbc-surface);color:var(--pbc-text);border:1px solid var(--pbc-border);border-radius:6px;padding:6px}
+.wi-history button:disabled{opacity:.65;cursor:default}
+.wi-scenario{padding:12px 0;border-top:1px solid var(--pbc-border)}
 .wi-view{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .wi-view button,.wi-task button{background:var(--pbc-surface);border:1px solid var(--pbc-border);padding:9px 12px;border-radius:8px;color:var(--pbc-link);cursor:pointer}
 .wi-view button[aria-pressed=true],.wi-task button[aria-pressed=true]{background:var(--pbc-accent-soft);border-color:var(--pbc-link)}

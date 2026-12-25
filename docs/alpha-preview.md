@@ -91,7 +91,8 @@ investigation for an AI brief. With the example acceptance and review times,
 the brief reduces expected time by 21.5 minutes. Cutting the manager's wait
 in half saves 240 minutes without removing the approval.
 
-These are local estimates. Closing discards them. See
+Use **Save or compare scenarios** to keep named monthly estimates locally.
+Closing discards unsaved changes and individual case times. See
 [how the comparison works](implementation/process-comparison.md).
 
 ### Review the draft in Studio

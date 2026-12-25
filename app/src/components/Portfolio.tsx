@@ -108,7 +108,7 @@ export function Portfolio() {
     return c?companyLabel(c):directory.adoptions.some(a=>a.sourceId===p.id)?'Shared':'Unassigned'
   }
   function compare(p:ManagedProcess,b:Blueprint){
-    return <><WhatIf key={JSON.stringify([companyOf(p),p.id,p.version,b.id,b.version])} p={p} b={b} company={sample?'Northwind':label(p)}/>{invoiceComparison(p,b)}</>
+    return <><WhatIf key={JSON.stringify([companyOf(p),p.id,p.version,b.id,b.version])} p={p} b={b} company={sample?'Northwind':label(p)} companyId={sample?undefined:companyOf(p)}/>{invoiceComparison(p,b)}</>
   }
   function invoiceComparison(p:ManagedProcess,b:Blueprint){
     if(!sample && companyOf(p)==='shared' && ['procure-to-pay-invoice-review','procure-to-pay-invoice-review-strict'].includes(p.id))

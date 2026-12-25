@@ -9,6 +9,7 @@ import type { CatalogParseResult } from '../src/domain/catalog.js'
 import type { Blueprint, BootstrapData, GenerationJob } from '../src/domain/contracts.js'
 import { blueprintJsonSchema, validateBlueprint } from '../src/domain/blueprint.js'
 import { initialProcessCatalog, workflowAlignment, type ManagedProcess } from '../src/domain/process-catalog.js'
+import { illustrative } from '../src/domain/process-comparison.js'
 import { seedScenario } from '../src/domain/recovery.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { extractLocalBlueprint, updateBlueprintPersistence, updateProcessNode } from '../src/ui/workbench.js'
@@ -354,6 +355,33 @@ describe('local Express API', () => {
       expect((await save(request)).status).toBe(409)
       const snapshot=await send('/api/blueprints/'+p.blueprintId+'/revisions/1')
       expect((await save({...request,version:2,choice:'Restore'})).data).toEqual({...((snapshot.data as {snapshot:Blueprint}).snapshot),version:3,reviewStatus:'draft'})
+    })
+
+    it('keeps named assumptions local and immutable across revisions and restart',async()=>{
+      const {send,server,runtime}=await startTestBackend()
+      const p=process()
+      await send('/api/process-catalog','POST',p)
+      const input={name:'Base',model:1,companyId:'shared',processId:p.id,processVersion:1,
+        blueprintId:p.blueprintId,blueprintVersion:1,edited:[],estimates:illustrative}
+      const save=(body:unknown)=>send('/api/comparisons','POST',body)
+      const path='/api/comparisons/shared/'+p.id
+      expect((await save({...input,companyId:'other'})).status).toBe(409)
+      expect((await send('/api/comparisons/other/'+p.id)).status).toBe(409)
+      expect((await save({...input,blueprintVersion:2})).status).toBe(409)
+      expect((await save({...input,estimates:{...illustrative,cash:90}})).status).toBe(422)
+      expect((await save({...input,edited:['cash'],estimates:{...illustrative,cash:101}})).status).toBe(422)
+      expect((await save({...input,estimates:{}})).status).toBe(422)
+      expect((await save({...input,observed:true})).status).toBe(422)
+      const first=await save(input)
+      expect(first.status).toBe(200)
+      const second=await save({...input,name:'Alternative',edited:['cash'],estimates:{...illustrative,cash:90}})
+      expect(second.status).toBe(200)
+      await send('/api/process-catalog','POST',{...p,ownerRole:'Other owner'})
+      expect((await save(input)).status).toBe(409)
+      await new Promise<void>(resolveClose=>server.close(()=>resolveClose()))
+      await runtime.close()
+      const restarted=await startTestBackend()
+      expect((await restarted.send(path)).data).toEqual([second.data,first.data])
     })
 
     it('keeps strategy local, rejects stale plans and unknown steps and persists across restart', async () => {
