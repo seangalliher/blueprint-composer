@@ -204,6 +204,11 @@ try {
 
   await button('Open saved blueprint').click()
   await expect(button('Process details')).toBeVisible()
+  await button('What if?').click()
+  const analysis=page.getByRole('dialog',{name:'What if?'})
+  await analysis.locator('.wi-source summary').click()
+  await expect(analysis.locator('.wi-source')).toContainText('Keep human review · A manager must approve the return.')
+  await analysis.getByRole('button',{name:'Close dialog'}).click()
   await next()
   await expect(button('Save revision with agent')).toBeDisabled()
   await expect(field('Review after').locator('option')).toHaveCount(2)

@@ -28,6 +28,7 @@ import { ProcessGrouping } from './ProcessGrouping'
 import { ProcessGuide } from './ProcessGuide'
 import type { OutcomeSession } from '../ui/outcome-scorecard-helpers'
 import { InvoiceAlternative } from './InvoiceAlternative'
+import {WhatIf} from './WhatIf'
 import {InvoiceLab} from './InvoiceLab'
 import {CompanyModel} from './CompanyModel'
 import {StrategyLink} from './Strategy'
@@ -107,6 +108,9 @@ export function Portfolio() {
     return c?companyLabel(c):directory.adoptions.some(a=>a.sourceId===p.id)?'Shared':'Unassigned'
   }
   function compare(p:ManagedProcess,b:Blueprint){
+    return <><WhatIf key={JSON.stringify([companyOf(p),p.id,p.version,b.id,b.version])} p={p} b={b} company={sample?'Northwind':label(p)}/>{invoiceComparison(p,b)}</>
+  }
+  function invoiceComparison(p:ManagedProcess,b:Blueprint){
     if(!sample && companyOf(p)==='shared' && ['procure-to-pay-invoice-review','procure-to-pay-invoice-review-strict'].includes(p.id))
       return <InvoiceAlternative key={p.id+'-'+p.version+'-'+b.version} process={p} blueprint={b} records={records} visit={({process,blueprint})=>{
         setData(old=>({...old,processes:[...old.processes.filter(r=>r.id!==process.id),process],blueprints:[...old.blueprints.filter(r=>r.id!==blueprint.id),blueprint]}))

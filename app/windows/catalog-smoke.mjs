@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -64,8 +65,27 @@ try {
   await field('Coverage').selectOption('draft', { timeout: 30000 })
   await expect(page.locator('button.pf-row').filter({ hasText: '1 draft' })).toHaveCount(2)
   await page.locator('button.pf-row').filter({ hasText: '75.50.020.000' }).click()
+  async function compare(){
+    await button('What if?').click()
+    const sheet=page.getByRole('dialog',{name:'What if?'})
+    const volume=sheet.getByLabel('Monthly cases',{exact:true})
+    await expect(volume).toHaveValue('1000')
+    if(process.argv.includes('--screens')) await page.screenshot({path:'build/what-if.png'})
+    await checkAccess(page,'What if comparison')
+    await expect(sheet.getByRole('status')).toContainText('without AI costs less')
+    await volume.fill('')
+    await expect(sheet.getByRole('alert')).toBeVisible()
+    await volume.fill('10000')
+    await sheet.getByRole('slider').press('End')
+    await expect(sheet.getByRole('status')).toContainText('AI leads')
+    await sheet.locator('summary').filter({hasText:'Explore this blueprint'}).click()
+    await expect(sheet.locator('.wi-source')).toContainText('Check earlier')
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+  }
   await button('Create workflow blueprint').click()
   await expect(page.locator('.lane-card').first()).toBeVisible()
+  await compare()
   for (const mode of ['Start from scratch', 'Paste a procedure']) {
     await open()
     await button(mode).click()
@@ -80,6 +100,7 @@ try {
           : '1. Read inquiry\n2. Check reference',
       )
     await button('Draw process').click()
+    await compare()
     await expect(page.locator('.lane-card').filter({ hasText: 'Read inquiry' })).toBeVisible()
   }
   console.log(

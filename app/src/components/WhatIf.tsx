@@ -1,0 +1,89 @@
+import { useId, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { SlidersHorizontal } from 'lucide-react'
+import { Modal } from '../ui/Controls'
+import type { Blueprint } from '../domain/contracts'
+import type { ManagedProcess } from '../domain/process-catalog'
+import { cashRange, compareProcess, opportunities, inputs, illustrative, levers, type Assumptions } from '../domain/process-comparison'
+import './WhatIf.css'
+
+type Scope = {p:ManagedProcess;b:Blueprint;company:string}
+const money=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD'})
+const number=(n:number)=>n.toLocaleString('en-US',{maximumFractionDigits:1})
+
+export function WhatIf(scope:Scope) {
+  const [open,show]=useState(false)
+  return <>
+    <button onClick={()=>show(true)}><SlidersHorizontal size={16}/>What if?</button>
+    {open && createPortal(<Comparison {...scope} close={()=>show(false)}/>,document.body)}
+  </>
+}
+
+function Comparison({p,b,company,close}:Scope & {close:()=>void}) {
+  const id=useId()
+  const [a,set]=useState<Assumptions>(illustrative)
+  const [edited,edit]=useState(new Set<keyof Assumptions>())
+  const findings=opportunities(b)
+  const invalid=(k:keyof Assumptions)=>!Number.isFinite(a[k])||a[k]<0||a[k]>inputs[k][2]||
+    (k==='cases'&&(!Number.isInteger(a[k])||a[k]<1))
+  const result=levers.some(invalid)?null:compareProcess(a)
+  const max=Math.max(1,...(result?.options.map(o=>o.hours)??[]))
+  function group(title:string,keys:(keyof Assumptions)[],initial=false){
+    return <details open={initial}>
+      <summary>{title}</summary>
+      {keys.map(k=><label key={k}>
+        <span>{inputs[k][0]}<small>{edited.has(k)?'Your estimate':'Example'}</small></span>
+        <input type="number" aria-label={inputs[k][0]} aria-invalid={invalid(k)} min={k==='cases'?1:0} max={inputs[k][2]}
+          step={k==='cases'?1:'any'} value={Number.isFinite(a[k])?a[k]:''}
+          onChange={e=>{set({...a,[k]:e.target.valueAsNumber});edit(new Set(edited).add(k))}}/>
+        {invalid(k)&&<small>Enter {k==='cases'?'a whole number from 1':'a value from 0'} to {inputs[k][2]}.</small>}
+      </label>)}
+    </details>
+  }
+  return <Modal title="What if?" titleId={id} className="what-if" onClose={close} onKeyDown={e=>e.stopPropagation()}>
+    <small>{company} · {p.name} · Blueprint v{b.version}</small>
+    <h3>{p.outcome.description}</h3>
+    <p>Compare ways to handle exceptions. All figures start as examples. Changes stay here until you close this window.</p>
+    <details className="wi-source">
+      <summary>Explore this blueprint · {findings.length} step prompts</summary>
+      <p>Based on step types and wording. Confirm these ideas with the process owner before estimating their effects.</p>
+      {!findings.length&&<p>No matching steps. Locate the source of investigations before using this comparison.</p>}
+      {findings.map(({n,kind,reason})=><div key={n.id}><strong>{kind} · {n.label}</strong><small>{n.lane}</small><p>{reason}</p></div>)}
+    </details>
+    <div className="wi-grid">
+      <div className="wi-controls">
+        {group('Current work',['cases','routine','share','work'],true)}
+        {group('Earlier checks',['prevent','check','rules'])}
+        {group('AI assistance',['eligible','success','review','price','fixed','setup'])}
+        {group('Staff cost',['rate'])}
+        <button className="wi-reset" onClick={()=>{set(illustrative);edit(new Set())}}>Reset examples</button>
+      </div>
+      {!result?<p role="alert">Correct the highlighted assumptions to see the comparison.</p>:<div>
+        <div className="wi-note" role="status">
+          <strong>{money(result.incremental)} · first-year cash difference</strong>
+          <div>{result.bestAI.name} versus {result.bestPlain.name}. {result.incremental>0?'AI leads on estimated cash.':result.incremental<0?'The option without AI costs less.':'The two options break even.'}</div>
+          <small>{result.payback===null?'No monthly cash advantage for AI.':'AI setup recovered in '+number(result.payback)+' months.'} {a.cash===0?'Released time counts as capacity only.':''}</small>
+        </div>
+        <div className="wi-slider">
+          <label htmlFor={id+'-cash'}>How much released time reduces spending? <strong>{a.cash}%</strong></label>
+          <input id={id+'-cash'} type="range" min="0" max="100" value={a.cash} onChange={e=>{set({...a,cash:Number(e.target.value)});edit(new Set(edited).add('cash'))}}/>
+          <small>{edited.has('cash')?'Your estimate':'Example'} · {cashRange(a)}</small>
+        </div>
+        <h4>Monthly staff hours</h4>
+        {result.options.map(o=><div className="wi-row" key={o.name}>
+          <div><strong>{o.name}</strong><span>{number(o.hours)} h</span></div>
+          <div className="wi-bar"><i style={{width:o.hours/max*100+'%'}}/></div>
+          <small>{number(Math.abs(o.released))} h {o.released<0?'added':'released'} · {money(o.cost)} per case · {money(Math.abs(o.year))} {o.year<0?'extra cost':'saved'} in year one</small>
+          <details><summary>Case breakdown</summary>
+            <p>{number(o.prevented)} prevented investigations · {number(o.attempts)} briefs reviewed · {number(o.manual)} manual investigations. Added recurring spend of {money(o.spend)} per month.</p>
+          </details>
+        </div>)}
+        <details><summary>How the estimates work</summary>
+          <p>Required work includes controls and approvals. Earlier checks take time on every case. Only remaining investigations qualify for AI. People verify every brief and investigate rejected briefs in full.</p>
+          <p>Cost per case includes staff time and recurring spend. First-year savings count only the convertible share of released time, charge all extra time, deduct 12 months of recurring costs and subtract AI setup once. Include any check setup in its monthly allowance. Payback compares monthly cash against the better option without AI.</p>
+          <p>These scenarios assume consistent volume and unchanged final quality. Validate quality, wait time and controls separately. No measured results are used.</p>
+        </details>
+      </div>}
+    </div>
+  </Modal>
+}

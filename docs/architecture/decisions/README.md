@@ -106,6 +106,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0050](AD-0050-company-preflight.md) | Inspect company prerequisites and retain evidence | P1 | Proposed |
 | [AD-0061](AD-0061-trial-checklists.md) | Share structured invoice review questions | P2 | Proposed |
 | [AD-0063](AD-0063-studio-comparisons.md) | Keep scoped Studio comparisons | P1 | Proposed |
+| [AD-0064](AD-0064-process-comparison.md) | Compare process economics | P1 | Proposed |
 | [AD-0062](AD-0062-studio-restrictions.md) | Retain Studio environment restrictions | P1 | Proposed |
 | [AD-0060](AD-0060-finance-history.md) | Compare saved Finance checks by target | P2 | Proposed |
 | [AD-0059](AD-0059-switch-history.md) | Retain synthetic invoice switch comparisons | P2 | Proposed |
@@ -230,6 +231,7 @@ future live phases.
 | AD-0050 | Proposed | Review new-company prerequisites and retain private receipts. |
 | AD-0061 | Proposed | Share review topics without transferring decisions. |
 | AD-0063 | Proposed | Bring the last Studio comparison into company progress. |
+| AD-0064 | Proposed | Compare process economics before choosing automation. |
 | AD-0062 | Proposed | Keep Studio access restrictions through partial status reads. |
 | AD-0060 | Proposed | Separate changed settings from changed check results. |
 | AD-0059 | Proposed | Bind local invoice checks to the saved revisions. |
