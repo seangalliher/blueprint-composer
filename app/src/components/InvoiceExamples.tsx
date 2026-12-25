@@ -1,3 +1,4 @@
+import { CompanyExamples } from './CompanyExamples'
 import { ProductionRehearsal } from './ProductionRehearsal'
 import { WarehouseRehearsal } from './WarehouseRehearsal'
 import { starters, starterKeys, type Starter } from '../domain/industry-starters'
@@ -15,7 +16,8 @@ import logic from '../../skills/composer-invoice-samples/scripts/examples.ts?raw
 import license from '../../../LICENSE?raw'
 import notice from '../../../NOTICE?raw'
 
-export function InvoiceExamples({examples, row, load, initial}: {
+export function InvoiceExamples({examples, row, load, initial, target}: {
+  target?: {company:string,process:string,processVersion:number,blueprint:string,revision:number}
   initial: Settings
   examples: Examples; row: Example; load: (next:Examples) => void
 }) {
@@ -91,6 +93,7 @@ export function InvoiceExamples({examples, row, load, initial}: {
     {industry==='Wholesale distribution' && route(row)==='Short receipt' &&
       <WarehouseRehearsal key={JSON.stringify(examples.config)} row={row} money={money}/>}
     <p>Choose a case above. Play Assisted to see when the reviewer gets involved, then try Prevention to see what Receiving can catch earlier.</p>
+    {target && <CompanyExamples key={JSON.stringify([target,examples.config])} target={target} examples={examples} load={load}/>}
     <details>
       <summary>Make or open a sample pack</summary>
       <p>Choose a scenario for your audience. The same settings and seed produce the same records. Changing packs replaces all six examples until you close the lab.</p>

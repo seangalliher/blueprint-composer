@@ -534,6 +534,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.get('/api/invoice-trials/:company/:process',(req,res)=>{
     res.set('Cache-Control','no-store').json(store.invoiceTrials(req.params.company,req.params.process))
   })
+  app.post('/api/company-invoice-samples',(req,res)=>{
+    try { res.set('Cache-Control','no-store').json(store.companyExamples(req.body)) }
+    catch { res.status(409).json({message:'Reopen Compare to review the company, process and sample pack.'}) }
+  })
   app.post('/api/invoice-trials',(req,res)=>{
     try { res.status(201).json(store.saveInvoiceTrial(req.body)) }
     catch { res.status(409).json({message:'Review the current invoice design and trial history.'}) }

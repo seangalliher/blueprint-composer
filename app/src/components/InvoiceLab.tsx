@@ -225,7 +225,9 @@ function Lab({ company, b, c, p, sample, shared, reference, onSaved, close }: Pr
             />
           ) : (
             <>
-              <InvoiceExamples initial={initial} examples={examples} row={row} load={next => {
+              <InvoiceExamples target={!sample && !shared && !reference && company!=='shared' ?
+                {company,process:p.id,processVersion:p.version,blueprint:b.id,revision:b.version} : undefined}
+                initial={initial} examples={examples} row={row} load={next => {
                 reset()
                 loadExamples(next)
                 sign('')

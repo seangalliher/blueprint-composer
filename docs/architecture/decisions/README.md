@@ -104,6 +104,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0048](AD-0048-finance-discovery.md) | Check Finance connector metadata | P1 | Proposed |
 | [AD-0049](AD-0049-ledger-check.md) | Compare a saved design with a Finance ledger | P1 | Proposed |
 | [AD-0050](AD-0050-company-preflight.md) | Inspect company prerequisites and retain evidence | P1 | Proposed |
+| [AD-0058](AD-0058-invoice-staging.md) | Stage synthetic invoices per company | P2 | Proposed |
 | [AD-0057](AD-0057-offline-setup.md) | Install the local designer without npm access | P1 | Proposed |
 | [AD-0056](AD-0056-deployment-recovery.md) | Review retained attempts across a selection | P1 | Proposed |
 | [AD-0055](AD-0055-erp-mcp.md) | Check proposed company visibility | P1 | Proposed |
@@ -222,6 +223,7 @@ future live phases.
 | AD-0048 | Proposed | Inspect Finance tables without inferring readiness. |
 | AD-0049 | Proposed | Check one ledger against the company design. |
 | AD-0050 | Proposed | Review new-company prerequisites and retain private receipts. |
+| AD-0058 | Proposed | Preserve local invoice examples across rehearsals. |
 | AD-0057 | Proposed | Include the local runtime and keep Studio optional. |
 | AD-0056 | Proposed | Separate local recovery from permission to create. |
 | AD-0055 | Proposed | Keep ERP identity separate from Studio. |

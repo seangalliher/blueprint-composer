@@ -8,6 +8,8 @@ import {definitions, financeValues} from '../src/domain/finance-template.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
+import { compareSamples, type SampleReceipt, type SampleReview } from '../src/domain/company-examples.js'
+import { readExamples } from '../src/domain/invoice-examples.js'
 import { trialCase, trialInput, trialResult, type Trial } from '../src/domain/invoice-trial.js'
 import { checkApprovals, type ImpactReport } from '../src/domain/approval-regression.js'
 import { simulateTolerance } from '../src/domain/invoice-simulation.js'
@@ -216,6 +218,10 @@ export class BlueprintStore {
           process TEXT NOT NULL, company TEXT NOT NULL, blueprint TEXT NOT NULL,
           source INTEGER NOT NULL, target INTEGER NOT NULL, revision INTEGER NOT NULL, record TEXT NOT NULL,
           PRIMARY KEY(process,company,blueprint,source,target,revision)
+        );
+        CREATE TABLE IF NOT EXISTS company_invoice_samples (
+          company TEXT NOT NULL, seed INTEGER NOT NULL, receipt TEXT NOT NULL, pack TEXT NOT NULL,
+          PRIMARY KEY(company,seed)
         );
         CREATE TABLE IF NOT EXISTS invoice_trials (
           id TEXT PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL, record TEXT NOT NULL
@@ -1074,6 +1080,50 @@ export class BlueprintStore {
           { ...blueprint, version: 1 }, localBlueprint(base, blueprint.id, blueprint.createdAt),
         )) throw new Error('Restore the adopted invoice steps before validating this policy.')
     return companyInvoicePlan(source, base, process, blueprint, options)
+  }
+
+  companyExamples(value:unknown):SampleReview {
+    const positive=z.number().int().positive()
+    const input=z.object({
+      company:z.string(),process:z.string(),processVersion:positive,blueprint:z.string(),revision:positive,
+      pack:z.string().max(64000),confirmCompanyVersion:positive.optional(),
+    }).strict().parse(value)
+    const pack=readExamples(input.pack)
+    const seed=pack.config.seed
+    return this.transaction(()=>{
+      const {companies,adoptions}=this.directory()
+      const company=companies.find(c=>c.id===input.company)
+      const p=this.getProcess(input.process)
+      const b=this.getBlueprint(input.blueprint)
+      if(!company || !p || !b || p.version!==input.processVersion || p.blueprintId!==b.id ||
+        b.version!==input.revision || !adoptions.some(a=>a.companyId===company.id && a.processId===p.id && a.blueprintId===b.id) ||
+        (input.confirmCompanyVersion!==undefined && company.version!==input.confirmCompanyVersion))
+        throw new ApiError('VERSION_CONFLICT')
+      const collection=this.blueprintOrigins()[b.id]?.collection
+      if(!invoiceRoles(b,collection)){
+        const last=this.getBlueprintRevision(b.id,b.version)
+        const parent=last?.parentVersion && this.getBlueprintRevision(b.id,last.parentVersion)
+        if(!last?.changeReason.startsWith('Owner review recorded · Prevention · ') ||
+          !parent || !invoiceRoles(parent.snapshot,collection)) throw new ApiError('VERSION_CONFLICT')
+      }
+      const row=this.database.prepare('SELECT pack, receipt FROM company_invoice_samples WHERE company=? AND seed=?')
+        .get(company.id,seed)
+      const previous=row && readExamples(String(row.pack))
+      const diff=compareSamples(pack,previous)
+      let existing=row && JSON.parse(String(row.receipt)) as SampleReceipt
+      if(input.confirmCompanyVersion!==undefined){
+        if(previous && JSON.stringify(previous)!==JSON.stringify(pack)) throw new ApiError('VERSION_CONFLICT')
+        if(!existing){
+          existing={company:company.id,companyVersion:company.version,process:p.id,processVersion:p.version,
+            blueprint:b.id,revision:b.version,format:pack.format,config:pack.config,time:new Date().toISOString()}
+          this.database.prepare('INSERT INTO company_invoice_samples (company,seed,receipt,pack) VALUES (?,?,?,?)')
+            .run(company.id,seed,JSON.stringify(existing),JSON.stringify(pack))
+        }
+      }
+      const saved=this.database.prepare('SELECT receipt FROM company_invoice_samples WHERE company=? ORDER BY rowid DESC')
+        .all(company.id).map(r=>JSON.parse(String(r.receipt)) as SampleReceipt)
+      return {label:companyLabel(company),companyVersion:company.version,...diff,saved,existing}
+    })
   }
 
   invoiceTrials(company:string,process:string):Trial[] {

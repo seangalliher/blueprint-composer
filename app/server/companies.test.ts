@@ -1,3 +1,4 @@
+import { generateExamples,standard } from '../src/domain/invoice-examples.js'
 import { portableTrial, readTrial } from '../src/domain/invoice-trial.js'
 import { it,expect } from 'vitest'
 import { invoicePilot } from './studio-mcp/invoice-pilot.js'
@@ -12,6 +13,42 @@ import { libraryPack, invoiceStarter } from '../src/domain/library-pack.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 
 import { starterKeys, starters } from '../src/domain/industry-starters.js'
+
+it('previews company samples, reconciles retries and refuses same-seed changes after restart',async()=>{
+  const path=mkdtempSync(join(tmpdir(),'company-samples-'))
+  let db=new BlueprintStore(path,[])
+  try {
+    const template=await db.addManufacturingTemplate('Manufacturing')
+    const [north,south]=['North','South'].map(name=>{
+      const company=db.saveCompany({name,version:1,entity:''})
+      const [,invoice]=db.applyCompanyTemplate({id:template.id,companyId:company.id,companyVersion:1,
+        selected:template.items.map(i=>i.processId),reviewer:name+' controller'})
+      return {company:company.id,process:invoice.id,processVersion:invoice.version,blueprint:invoice.blueprintId,
+        revision:1,pack:JSON.stringify(generateExamples(standard))}
+    })
+    const confirm={...north,confirmCompanyVersion:1}
+    const alternate={...north,pack:JSON.stringify(generateExamples({...standard,scale:'Large'}))}
+    expect(db.companyExamples(north)).toMatchObject({added:19,saved:[],conflicts:[]})
+    expect(db.companyExamples(alternate).saved).toEqual([])
+    for(const invalid of [{company:south.company},{revision:2},{processVersion:2},{confirmCompanyVersion:2},
+      {pack:north.pack.replace('DEMO-PO','WRONG')},{extra:true}])
+      expect(()=>db.companyExamples({...confirm,...invalid})).toThrow()
+    expect(db.companyExamples(north).saved).toEqual([])
+    const receipt=db.companyExamples(confirm).existing
+    expect(receipt).toMatchObject({process:north.process,revision:1,config:standard})
+    db.close()
+    db=new BlueprintStore(path,[])
+    expect(db.companyExamples(confirm)).toMatchObject({unchanged:19,added:0,saved:[receipt]})
+    expect(db.companyExamples(alternate).conflicts).toHaveLength(17)
+    expect(()=>db.companyExamples({...alternate,confirmCompanyVersion:1})).toThrow()
+    expect(db.companyExamples(south).saved).toEqual([])
+    expect(db.companyExamples({...south,pack:alternate.pack,confirmCompanyVersion:1}).existing?.company).toBe(south.company)
+    expect(db.companyExamples(north).saved).toEqual([receipt])
+  } finally {
+    db.close()
+    rmSync(path,{recursive:true,force:true})
+  }
+})
 
 it.each(starterKeys)('installs the %s pair atomically and keeps company drafts independent', async industry => {
   const path=mkdtempSync(join(tmpdir(),'manufacturing-'))

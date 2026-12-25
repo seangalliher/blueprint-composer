@@ -181,6 +181,18 @@ The starter defaults match its purchasing scenario. You can still use Constructi
 and Retail items or reopen an earlier pack. Changing sample items changes the
 records for rehearsal. It leaves the purchasing design intact.
 
+To reuse a scenario in a company’s adopted invoice design, open **Compare** →
+**Sample records** → **Review company samples**. Check the company and record
+counts before saving. Each pack contains one vendor, six orders, five receipts,
+six invoices and one note. The missing receipt is deliberate. If you change
+items or quantities and keep the seed, expand the conflict list and choose a
+new seed. Another company can use that same seed independently.
+
+After promoting Prevention, return to **Review company samples** → **Open saved
+samples** to replay the same inputs against the new design. The receipt retains
+the original revision. These packs stay in the local workspace. Saving them
+does not populate Dynamics 365 or verify a workflow.
+
 Under **Make or open a sample pack**, choose an industry, specialty, region, order
 size and seed. Generate six cases and download the current pack for another demo.
 Open the unchanged JSON file in another lab to reproduce those cases. The app
