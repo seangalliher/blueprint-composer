@@ -441,6 +441,14 @@ step in Swimlanes or Flow and choose **Trace changes**. Pick earlier and later
 designs. Check the catalog references above the comparison. Composer initially
 matches unchanged step IDs. These suggestions need review.
 
+Check the earlier steps flagged for agent changes. Expand **Agent instructions
+and model** on either side to compare the saved settings. A change to a source
+location or a split approval missing evidence on one branch also needs review.
+For an approval mapped to one later approval, Trace changes compares matching
+outcome labels and follows the mapped actions up to the next visit to that
+approval. Check split approvals or renamed outcomes manually. These checks
+compare local records without calling an agent.
+
 For example, if one clerk lookup becomes separate order and receipt checks,
 start from the earlier lookup and select both checks. To show two tasks
 combined into a review, trace from the later review and select both original

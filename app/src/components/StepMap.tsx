@@ -14,6 +14,12 @@ function describe(b: Blueprint, n: ProcessNode) {
         <KindIcon kind={n.kind} size={14}/> {nodeKinds[n.kind].label} · {n.lane}
       </p>
       <p>{n.description}</p>
+      {n.kind==='agent' && <details key={JSON.stringify([b.version,n.id])}>
+        <summary>Agent instructions and model</summary>
+        <p>Model · {!n.agentModel ? 'Not specified' :
+          (n.agentModel.mode==='selected' ? n.agentModel.modelId : 'Recommended')+' · Complexity '+n.agentModel.complexity}</p>
+        <p style={{whiteSpace:'pre-wrap'}}>{n.instructions || 'No instructions recorded'}</p>
+      </details>}
       <small>
         Evidence ·{' '}
         {n.evidenceIds.map((id) => b.sources.find((s) => s.id === id)?.title ?? 'Missing').join(', ') ||
@@ -222,7 +228,7 @@ export function StepMap({
                         </button>
                       ))}
                       <p>
-                        Check purpose, ownership and permissions separately. Saving links does not
+                        Check each linked agent’s instructions, model and permissions. Review evidence for every successor control. Saving links does not
                         resolve control gaps or authorize deployment.
                       </p>
                     </details>

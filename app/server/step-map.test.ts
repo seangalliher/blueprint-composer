@@ -41,6 +41,39 @@ it('keeps control gaps visible after splits, merges and lost or altered sources'
   expect(removed.forward.find((r) => r.step.id === approval.id)?.concerns).toContain('Unmapped control')
   expect(removed.added).toContain(approval)
 })
+it('traces instruction, model and responsibility changes without relying on step names',()=>{
+  const target=structuredClone(source)
+  const agent=target.nodes.find(n=>n.kind==='agent')!
+  const links=initialLinks(source,target)
+  const check=()=>inspectLinks(source,target,links).forward.find(r=>r.step.id===agent.id)!.concerns
+  expect(check()).toEqual([])
+  agent.instructions+=' Ask the owner to verify the receipt.'
+  expect(check()).toEqual(['Agent instructions changed'])
+  agent.agentModel={mode:'selected',complexity:'high',modelId:'synthetic-model'}
+  expect(check()).toContain('Agent model settings changed')
+  agent.lane='Regional controller'
+  expect(check()).toContain('Agent owner changed')
+  agent.kind='action'
+  expect(check()).toContain('Agent replaced or removed')
+})
+
+it('checks evidence on every successor approval and the original source location',()=>{
+  const target=structuredClone(source)
+  const step=target.nodes.find(n=>n.kind==='approval')!
+  const links=initialLinks(source,target)
+  const check=()=>inspectLinks(source,target,links).forward.find(r=>r.step.id===step.id)!.concerns
+  const original=target.sources.find(s=>step.evidenceIds.includes(s.id))!
+  original.structure={format:'pdf',records:[{position:'Page 2',text:original.text}]}
+  expect(check()).toContain('Evidence missing or changed')
+  delete original.structure
+  const second={...step,id:'second',evidenceIds:[] as string[]}
+  target.nodes.push(second)
+  links.push({from:step.id,to:second.id})
+  expect(check()).toContain('Evidence missing or changed')
+  second.evidenceIds=step.evidenceIds.slice()
+  expect(check()).not.toContain('Evidence missing or changed')
+})
+
 it('retains local mappings and refuses stale or cross-company submissions', () => {
   const path = mkdtempSync(join(tmpdir(), 'step-map-'))
   let db = new BlueprintStore(path, seeds)

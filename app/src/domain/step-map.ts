@@ -1,3 +1,4 @@
+import { sameEvidence } from './control-changes.js'
 import { controlGraph } from './approval-regression.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts.js'
@@ -58,6 +59,18 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
       return
     }
     if (checks.some(n => !later.all.has(n.id))) concerns.push('Later control unreachable')
+    if (earlier.nodes.get(id)?.kind === 'approval' && checks.length === 1 && later.all.has(checks[0].id)) {
+      const prior = earlier.branches(id)
+      const actions = links.filter(l => earlier.nodes.get(l.from)?.kind === 'action' &&
+        later.nodes.get(l.to)?.kind === 'action' && earlier.all.has(l.from))
+      for (const [key, outcome] of later.branches(checks[0].id)) {
+        const original = prior.get(key)
+        if (!original || original.ambiguous || outcome.ambiguous) continue
+        const exposed = new Set(actions.filter(l => outcome.steps.has(l.to) && !original.steps.has(l.from)).map(l => l.to))
+        for (const action of exposed)
+          concerns.push(outcome.name+' can now reach '+later.nodes.get(action)!.label+' without another approval here')
+      }
+    }
     const optional = earlier.reachable(id)
     const protectedTargets = new Set<string>()
     for (const link of links) {
@@ -85,15 +98,43 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
 
 export function inspectLinks(before: Blueprint, after: Blueprint, links: Links, historyOnly = false) {
   const review = historyOnly ? undefined : routeReview(before, after, links)
+  // Structured source records can be shared across the entire diagram.
+  const retained = new Map<string,boolean>()
+  function preservedSource(id:string) {
+    if (!retained.has(id)) {
+      const original = before.sources.find(s => s.id === id)
+      const next = after.sources.find(s => s.id === id)
+      retained.set(id, !!original && !!next && sameEvidence(original,next))
+    }
+    return retained.get(id)
+  }
   const forward = before.nodes.map((step) => {
     const ids = new Set(links.filter((l) => l.from === step.id).map((l) => l.to))
     const targets = after.nodes.filter((n) => ids.has(n.id))
     const concerns: string[] = []
     const control = ['approval', 'decision', 'rule', 'action'].includes(step.kind)
+    if (historyOnly) return { step, targets, concerns, bypass:undefined }
     if (!targets.length) concerns.push(control ? 'Unmapped control' : 'No successor')
     if (targets.some((n) => !n.lane.trim() || /^(unassigned|unknown|tbd)$/i.test(n.lane.trim())))
       concerns.push('Missing owner')
     const bypass = control && review ? review(step.id, targets.filter(n => n.kind === step.kind), concerns) : undefined
+    if (step.kind === 'agent') {
+      const agents = targets.filter(n => n.kind === 'agent')
+      if (!agents.length) concerns.push('Agent replaced or removed')
+      else {
+        if (targets.length !== 1 || agents.some(n => links.filter(l => l.to === n.id).length !== 1))
+          concerns.push('Split or combined agent task')
+        if (agents.some(n => n.lane !== step.lane)) concerns.push('Agent owner changed')
+        if (agents.some(n => n.description !== step.description || n.label !== step.label))
+          concerns.push('Agent task changed')
+        if (agents.some(n => n.instructions !== step.instructions)) concerns.push('Agent instructions changed')
+        const prior = step.agentModel
+        if (agents.some(({agentModel: model}) => model?.mode !== prior?.mode ||
+          model?.complexity !== prior?.complexity ||
+          (model?.mode === 'selected' && prior?.mode === 'selected' && model.modelId !== prior.modelId)))
+          concerns.push('Agent model settings changed')
+      }
+    } else if (targets.some(n => n.kind === 'agent')) concerns.push('Work assigned to an agent')
     if (control) {
       if (targets.length > 1 || targets.some((n) => links.filter((l) => l.to === n.id).length > 1))
         concerns.push('Split or combined control')
@@ -122,19 +163,15 @@ export function inspectLinks(before: Blueprint, after: Blueprint, links: Links, 
         if (!preserved) concerns.push('Decision routes changed')
       }
     }
+    const successors = control || step.kind === 'agent' ? targets.filter(n => n.kind === step.kind) : targets
     if (
       step.evidenceIds.some((id) => {
-        const original = before.sources.find((s) => s.id === id),
-          next = after.sources.find((s) => s.id === id)
         return (
-          !original ||
-          !next ||
-          original.text !== next.text ||
-          original.title !== next.title ||
-          original.provenance !== next.provenance ||
-          original.kind !== next.kind ||
-          original.url !== next.url ||
-          !targets.some((n) => (!control || n.kind === step.kind) && n.evidenceIds.includes(id))
+          !preservedSource(id) ||
+          !successors.length ||
+          (control || step.kind === 'agent'
+            ? successors.some(n => !n.evidenceIds.includes(id))
+            : !successors.some(n => n.evidenceIds.includes(id)))
         )
       })
     )

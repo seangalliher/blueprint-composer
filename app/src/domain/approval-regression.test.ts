@@ -86,6 +86,17 @@ it('detects a rejected branch reaching the protected action without a fresh revi
   const finding='Rejected can now reach save without another approval here.'
   expect(checkApprovals(original,draft)?.[0].issues).toContain(finding)
   expect(sharedRevisionReview(original,draft,original,original)?.shared?.[0].issues).toContain(finding)
+  const renamed=structuredClone(draft)
+  for (const n of renamed.nodes) n.id='new-'+n.id
+  for (const e of renamed.edges) {
+    e.from='new-'+e.from
+    e.to='new-'+e.to
+  }
+  const mapping=original.nodes.map(n=>({from:n.id,to:'new-'+n.id}))
+  const trace=()=>inspectLinks(original,renamed,mapping).forward.find(row=>row.step.id==='review')!
+  expect(trace().concerns).toEqual([finding.slice(0,-1)])
+  renamed.edges.pop()
+  expect(trace().concerns).toEqual([])
   draft.edges.pop()
   draft.nodes.find(n=>n.id==='revise')!.kind='action'
   expect(checkApprovals(original,draft)?.[0].review).toContain('New action on Rejected · revise')
