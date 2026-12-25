@@ -375,6 +375,17 @@ try {
   )
   await button('Continue').click()
   await expect(page.getByText('Connect and validate')).toBeVisible()
+  await button('Back').click()
+  const approvals = page.getByRole('region', { name: 'Approval handoff' })
+  await expect(approvals).toContainText('2 approvals stay manual')
+  const manager = approvals.locator('summary').filter({hasText:'Manager'})
+  await manager.focus()
+  await manager.press('Enter')
+  await expect(approvals.getByText('Approved → Human process review')).toBeVisible()
+  await expect(approvals.getByText('Rejected or timed out → Revision required').first()).toBeVisible()
+  await checkAccess(page,'Approval handoff')
+  await button('Continue').click()
+  await expect(page.getByText('Connect and validate')).toBeVisible()
   console.log(
     'SOP file, source review, new agent, retained approval, reopen and Studio handoff passed',
   )

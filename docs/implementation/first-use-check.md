@@ -106,6 +106,10 @@ point without a hint, reopened the expected design and could explain one
 manual step. Stop before signing in or deploying. Record which labels
 caused confusion and whether the participant thought saving a design had
 already changed a business system. These are observations about usability.
+At Confirm responsibilities, ask who must approve the return and where a
+rejection goes. Can the participant find both paths and explain whether the
+standard draft waits for the manager before they connect?
+
 Only a verified service run can establish what a workflow executed.
 
 ## Optional process redesign study
