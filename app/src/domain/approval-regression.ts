@@ -74,14 +74,15 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
             review.push('Multiple exits named '+branch.name+'. Review each path.')
           for (const target of prior.steps) {
             const previous=a.nodes.get(target)!
-            if (previous.kind==='action' && (!branch.steps.has(target) || b.nodes.get(target)?.kind!=='action'))
-              review.push(branch.name+' no longer reaches action · '+previous.label)
+            if ((previous.kind==='action' || previous.kind==='end') &&
+                (!branch.steps.has(target) || b.nodes.get(target)?.kind!==previous.kind))
+              review.push(branch.name+' no longer reaches '+(previous.kind==='end'?'outcome':'action')+' · '+previous.label)
           }
           for (const target of branch.steps) {
             const current=b.nodes.get(target)!
-            if (current.kind!=='action') continue
-            if (a.nodes.get(target)?.kind!=='action' || !a.all.has(target))
-              review.push('New action on '+branch.name+' · '+current.label)
+            if (current.kind!=='action' && current.kind!=='end') continue
+            if (a.nodes.get(target)?.kind!==current.kind || !a.all.has(target))
+              review.push('New '+(current.kind==='end'?'outcome':'action')+' on '+branch.name+' · '+current.label)
             else if (!prior.steps.has(target))
               issues.push(branch.name+' can now reach '+current.label+' without another approval here.')
           }

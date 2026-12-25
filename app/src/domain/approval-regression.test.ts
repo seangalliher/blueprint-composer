@@ -94,12 +94,34 @@ it('detects a rejected branch reaching the protected action without a fresh revi
   }
   const mapping=original.nodes.map(n=>({from:n.id,to:'new-'+n.id}))
   const trace=()=>inspectLinks(original,renamed,mapping).forward.find(row=>row.step.id==='review')!
-  expect(trace().concerns).toEqual([finding.slice(0,-1)])
+  expect(trace().concerns).toEqual(expect.arrayContaining([finding.slice(0,-1),'Rejected can now reach finish without another approval here']))
   renamed.edges.pop()
   expect(trace().concerns).toEqual([])
   draft.edges.pop()
   draft.nodes.find(n=>n.id==='revise')!.kind='action'
   expect(checkApprovals(original,draft)?.[0].review).toContain('New action on Rejected · revise')
+})
+
+it('finds a wrong final outcome even when approval exits and all reachable actions stay unchanged',()=>{
+  const original=structuredClone(shared)
+  original.nodes.push(node('investigate','rule'),node('archive','rule'))
+  original.edges=[edge('start','review'),{...edge('review','investigate'),label:'Rejected'},
+    {...edge('review','archive'),label:'Approved'},edge('investigate','stop'),edge('investigate','review'),
+    edge('archive','save'),edge('save','finish')]
+  const next=structuredClone(original)
+  next.version++
+  next.edges[3]=edge('investigate','finish')
+  next.edges.push(edge('archive','stop'))
+  const result=draftApprovalChecks(original,next)!.findings[0]
+  expect(result.issues).toContain('Rejected can now reach finish without another approval here.')
+  expect(result.review).toContain('Rejected no longer reaches outcome · stop')
+  expect(sharedRevisionReview(original,next,original,original)?.shared?.[0].issues).toEqual(result.issues)
+  const trace=inspectLinks(original,next,original.nodes.map(n=>({from:n.id,to:n.id})))
+  expect(trace.forward.find(r=>r.step.id==='review')?.concerns).toEqual(expect.arrayContaining([
+    'Rejected can now reach finish without another approval here','Rejected no longer reaches outcome · stop']))
+  next.nodes.push(node('manual','end'))
+  next.edges.push(edge('investigate','manual'))
+  expect(checkApprovals(original,next)?.[0].review).toContain('New outcome on Rejected · manual')
 })
 
 it('flags an action lost from a decision and ambiguous outcome names',()=>{

@@ -61,14 +61,19 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
     if (checks.some(n => !later.all.has(n.id))) concerns.push('Later control unreachable')
     if (earlier.nodes.get(id)?.kind === 'approval' && checks.length === 1 && later.all.has(checks[0].id)) {
       const prior = earlier.branches(id)
-      const actions = links.filter(l => earlier.nodes.get(l.from)?.kind === 'action' &&
-        later.nodes.get(l.to)?.kind === 'action' && earlier.all.has(l.from))
+      const targets = links.filter(l => {
+        const kind = earlier.nodes.get(l.from)?.kind
+        return (kind==='action' || kind==='end') && later.nodes.get(l.to)?.kind===kind && earlier.all.has(l.from)
+      })
       for (const [key, outcome] of later.branches(checks[0].id)) {
         const original = prior.get(key)
         if (!original || original.ambiguous || outcome.ambiguous) continue
-        const exposed = new Set(actions.filter(l => outcome.steps.has(l.to) && !original.steps.has(l.from)).map(l => l.to))
-        for (const action of exposed)
-          concerns.push(outcome.name+' can now reach '+later.nodes.get(action)!.label+' without another approval here')
+        const exposed = new Set(targets.filter(l => outcome.steps.has(l.to) && !original.steps.has(l.from)).map(l => l.to))
+        for (const target of exposed)
+          concerns.push(outcome.name+' can now reach '+later.nodes.get(target)!.label+' without another approval here')
+        for (const target of new Set(targets.filter(l=>original.steps.has(l.from) && !outcome.steps.has(l.to) &&
+          later.nodes.get(l.to)?.kind==='end').map(l=>l.to)))
+          concerns.push(outcome.name+' no longer reaches outcome · '+later.nodes.get(target)!.label)
       }
     }
     const optional = earlier.reachable(id)
