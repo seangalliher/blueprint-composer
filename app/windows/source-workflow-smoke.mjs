@@ -287,6 +287,7 @@ try {
   await ai.selectOption({index:1})
   await expect(analysis.getByText(/Longest wait · A manager.*480 min/)).toBeVisible()
   await expect(analysis.getByText(/With AI · 548.5 min expected total · 21.5 min saved/)).toBeVisible()
+  await expect(analysis.getByText(/Keep the approval in place.*5% would save/)).toBeVisible()
   const queue=analysis.getByRole('slider',{name:'Reduce longest wait'})
   await queue.press('End')
   for(let i=0;i<10;i++)await queue.press('ArrowLeft')

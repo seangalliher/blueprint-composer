@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
 import { getSeedBlueprints } from './seeds'
-import { caseRoute,estimateRoute } from './case-route'
+import { caseRoute,estimateRoute,routeInsight } from './case-route'
 import { illustrative } from './process-comparison'
 const b=getSeedBlueprints().find(x=>x.id==='invoice-exception-triage')!
 const [start,task,approval,yes,no]=(['trigger','action','approval','end','end'] as const)
@@ -17,6 +17,22 @@ it('requires explicit route choices and recomputes only the path selected',()=>{
   }
   expect(caseRoute({...example,edges:[{id:'a',from:start.id,to:start.id}]},choices).stop).toMatch(/repeat/)
   expect(caseRoute({...example,edges:[]},choices).stop).toMatch(/missing/)
+})
+it('tests a handoff against a brief without removing a control or inventing a role',()=>{
+  const rows=[
+    {n:{...task,lane:'Clerk'},wait:0,work:30,assisted:8.5},
+    {n:{...approval,lane:'Manager'},wait:480,work:5,assisted:5}]
+  expect(routeInsight(rows,task.id)).toMatch(/from Clerk to Manager.*Keep the approval.*5%/)
+  expect(routeInsight(rows,approval.id)).not.toContain('brief')
+  rows[0].n.lane='Unassigned'
+  expect(routeInsight(rows,task.id)).not.toContain('handoff')
+  rows[1].wait=10
+  expect(routeInsight(rows,task.id)).toContain('less time')
+  rows[0].assisted=34
+  expect(routeInsight(rows,task.id)).toContain('no time')
+  rows[1].wait=0
+  expect(routeInsight(rows,task.id)).toBe('')
+  expect(routeInsight([],task.id)).toBe('')
 })
 it('shortens only the longest queue and preserves the time to decide',()=>{
   const times=new Map([[task.id,{work:30,wait:10}],[approval.id,{work:5,wait:480}]])

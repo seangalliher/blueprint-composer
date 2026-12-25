@@ -108,6 +108,36 @@ caused confusion and whether the participant thought saving a design had
 already changed a business system. These are observations about usability.
 Only a verified service run can establish what a workflow executed.
 
+## Optional process redesign study
+
+Run this after the timed tasks and source exercises. Keep these observations
+separate from the first-use score. Use the synthetic Returns design with
+a manager approval. Give everyone the same starting revision and ask them
+to think aloud.
+
+> The manager spends 30 minutes reviewing a return. A case waits eight
+> hours for that review. The other two tasks take 30 minutes each with no
+> waiting. Your team wants to finish cases sooner without losing approval.
+> Compare two ideas. Route the case to the manager in half the time or
+> have AI prepare one of the other tasks. Every brief takes four minutes
+> to check and 85% are usable. Which idea would you try first and why?
+> What evidence would you want before paying for it?
+
+Record whether they find the route, distinguish elapsed time from work,
+keep approval and identify a way to check their prediction in practice.
+Do not read the answer key aloud. With those assumptions, routing saves
+240 minutes and the brief saves 21.5 minutes on average. Neither number
+establishes cash savings. Ask what would happen if no brief were usable.
+
+> Now save a monthly estimate for the finance team. Close Composer and
+> show me what you can recover. Where would you look to tell whether
+> these results actually happened?
+
+Note if they expected case timings to persist with the monthly estimate,
+mistook assumptions for operational evidence or believed the simulation
+changed the deployed process. Record the first confusing label, propose a
+specific change and repeat that task with a fresh participant after the fix.
+
 ## Automated Returns check
 
 Run the Windows screen reader workflow for NVDA, or build the app and run

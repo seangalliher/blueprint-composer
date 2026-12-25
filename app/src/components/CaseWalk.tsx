@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Blueprint } from '../domain/contracts'
 import type { Assumptions } from '../domain/process-comparison'
-import { canAssist, caseRoute, estimateRoute, type Timing } from '../domain/case-route'
+import { canAssist, caseRoute, estimateRoute, routeInsight, type Timing } from '../domain/case-route'
 import { LaneBoard } from './LaneBoard'
 import { LayerContext } from './MapLayers'
 
@@ -71,11 +71,12 @@ export function CaseWalk({b,a}:{b:Blueprint;a:Assumptions}) {
       {!run.rows?<p>{work.length?'Enter work and wait times between 0 and 100,000 minutes for each step. Use 0 only for known zero time.':'No timed steps on this route.'}</p>:
         <div>
           {run.longest.wait>0&&<div className="wi-slider">
+            <p>{routeInsight(run.rows,target)}</p>
             <label>Reduce the longest wait by {reduction}%
               <input type="range" aria-label="Reduce longest wait" min="0" max="100" step="5" value={reduction}
                 aria-valuetext={reduction+' percent'} onChange={e=>reduce(e.target.valueAsNumber)}/>
             </label>
-            <small>Try routing the case sooner. The same person still reviews it. Waiting time does not count as staff savings.</small>
+            <small>Only the wait changes. Staff time and responsibilities stay the same.</small>
           </div>}
           <div role="status">
           <p>Current · {minutes(run.work+run.wait)} total · {minutes(run.work)} work · {minutes(run.wait)} waiting</p>

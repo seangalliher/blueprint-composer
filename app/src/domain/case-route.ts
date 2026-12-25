@@ -27,6 +27,29 @@ export function caseRoute(b: Blueprint, choices: ReadonlyMap<string,string>) {
   return {steps,stop:'A destination is missing from the blueprint.'}
 }
 
+// Compare the queue to the expected gain from assistance on this route only.
+export function routeInsight(rows: {n:ProcessNode;wait:number;work:number;assisted:number}[],target:string) {
+  if(!rows.length)return ''
+  const queue=rows.reduce((a,b)=>a.wait>=b.wait?a:b)
+  if(!queue.wait)return ''
+  const index=rows.indexOf(queue)
+  const prior=rows[index-1]?.n
+  const lane=(n:ProcessNode)=>n.lane.trim().toLowerCase()
+  const assigned=(n:ProcessNode)=>!!lane(n)&&lane(n)!=='unassigned'
+  const handoff=prior&&assigned(prior)&&assigned(queue.n)&&lane(prior)!==lane(queue.n)
+  const prompt=handoff
+    ? 'Check the handoff from '+prior.lane+' to '+queue.n.lane+'. Could the first team send a complete case sooner?'
+    : 'Could the case reach “'+queue.n.label+'” sooner?'
+  const review=queue.n.kind==='approval'?' Keep the approval in place.':''
+  const brief=rows.find(r=>r.n.id===target&&canAssist(r.n))
+  if(!brief)return prompt+review
+  const gain=brief.work-brief.assisted
+  if(gain<=0)return prompt+review+' The brief saves no time after verification and fallback.'
+  const needed=Math.ceil(100*gain/queue.wait)
+  if(needed>100)return prompt+review+' Even removing this wait would save less time than the brief alone.'
+  return prompt+review+' Cutting this wait by '+needed+'% would save at least as much elapsed time as the brief alone.'
+}
+
 export type Timing={work:number;wait:number}
 export const canAssist=(n:ProcessNode)=>['action','read','agent'].includes(n.kind)
 export function estimateRoute(steps:ProcessNode[],times:ReadonlyMap<string,Timing>,target:string,a:Assumptions,waitReduction=0) {
