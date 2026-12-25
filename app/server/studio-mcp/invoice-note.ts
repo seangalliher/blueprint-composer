@@ -1,6 +1,6 @@
 import type { CompiledWorkflowPayload } from './workflow-compiler.js'
 
-interface Binding {
+export interface Binding {
   connectorId: string
   connectionId: string
   connectionReferenceLogicalName: string
@@ -46,6 +46,25 @@ export function compileInvoiceNote(base: CompiledWorkflowPayload, bindings: Bind
 
 export function compileInvoiceCheck(bindings: Binding[], target: Omit<InvoiceTarget, 'reviewer'>) {
   return compileInvoice(undefined, bindings, { ...target, reviewer: '' }, false)
+}
+
+export function manualCheck(displayName: string, connections: Record<string,unknown>, actions: Record<string,unknown>) {
+  return {
+    displayName,
+    connections,
+    definition: {
+      $schema: 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#',
+      contentVersion: '1.0.0.0',
+      parameters: {
+        $authentication: { defaultValue: {}, type: 'SecureObject' },
+        $connections: { defaultValue: {}, type: 'Object' },
+      },
+      triggers: { manual: { type: 'Request', kind: 'Button', inputs: { schema: {
+        type: 'object', properties: { caseDetails: { type: 'string', title: 'Check request' } }, required: ['caseDetails'],
+      } } } },
+      actions, outputs: {},
+    },
+  }
 }
 
 function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Binding[], target: InvoiceTarget, guided: boolean) {
@@ -162,22 +181,7 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
     ])
   }
   evidence('')
-  if (!base) return {
-    displayName: 'PBC Finance marker check',
-    connections,
-    definition: {
-      $schema: 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#',
-      contentVersion: '1.0.0.0',
-      parameters: {
-        $authentication: { defaultValue: {}, type: 'SecureObject' },
-        $connections: { defaultValue: {}, type: 'Object' },
-      },
-      triggers: { manual: { type: 'Request', kind: 'Button', inputs: { schema: {
-        type: 'object', properties: { caseDetails: { type: 'string', title: 'Check request' } }, required: ['caseDetails'],
-      } } } },
-      actions, outputs: {},
-    },
-  }
+  if (!base) return manualCheck('PBC Finance marker check', connections, actions)
   const agent = base.definition.actions.step_1_review_agent
   if (agent?.type !== 'OpenApiConnection' || agent.inputs.host.apiId !== '/providers/Microsoft.PowerApps/apis/shared_agentnode'
     || agent.metadata.pbcProcessId !== 'procure-to-pay-invoice-review') throw new Error('Expected the AP review agent.')

@@ -13,6 +13,7 @@ import {
 import { requestJson } from '../ui/workbench'
 import { CorePlan } from './CorePlan'
 import { FinanceDefinitions } from './FinanceTemplate'
+import { LedgerCheck } from './LedgerCheck'
 import { DiscoveryHandoff } from './NewEntity'
 import { CoreSetup } from './CoreSetup'
 import { Modal } from '../ui/Controls'
@@ -382,6 +383,9 @@ export function CompanyDesign({
               {gaps.map((gap, i) => (
                 <p key={i}>{gap}</p>
               ))}
+              {draft.core?.mode === 'Existing company' && !dirty && valid && latest && (
+                <LedgerCheck key={latest.version} view={view} lock={lock} />
+              )}
               {draft.core?.profile && <DiscoveryHandoff view={view} dirty={dirty || !valid} />}
               <b>Rollback considerations</b>
               <p>{pack.rollback}</p>

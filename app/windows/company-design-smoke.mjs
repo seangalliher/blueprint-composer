@@ -326,6 +326,48 @@ try {
   await expect(dialog).toContainText('Accounting currency differs')
   await button('Save local draft').click()
   await expect(dialog).toContainText('Saved locally')
+  await page.route('**/api/studio/connection', route=>route.fulfill({json:{
+    transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,ready:true,
+    signInKey:'private-session',account:'review@example.org',environmentAllowed:true,
+    environment:{id:envId,name:'Training',type:'Sandbox'},onlineToolCount:1,checkedAt:'2026-01-01',
+  }}))
+  const steps = []
+  await page.route('**/api/guide/ledger-*', route=>{
+    const step=route.request().url().split('ledger-').pop()
+    const body=route.request().postDataJSON()
+    steps.push(step)
+    if(step==='validate'){
+      expect(body.selection.entity).toBe('NW01')
+      expect(JSON.stringify(body)).not.toContain('Private local ledger')
+      return route.fulfill({json:{id:'validate-token',name:'Ledger test'}})
+    }
+    if(step==='create'){
+      expect(body).toEqual({id:'validate-token'})
+      return route.fulfill({json:{id:'test-token',url:'https://copilotstudio.microsoft.com/'}})
+    }
+    expect(body).toEqual({id:'test-token'})
+    return route.abort()
+  })
+  await page.route('**/api/guide/result',route=>{
+    expect(route.request().postDataJSON()).toEqual({id:'test-token'})
+    return route.fulfill({json:{pending:false,url:'https://copilotstudio.microsoft.com/',result:{
+      disabled:true,outcome:'Read only.',comparison:{
+      country:true,currency:false,calendar:true,ledger:true},checkedAt:'2026-01-01T12:00:00Z'}}})
+  })
+  await dialog.getByText('Compare an existing company with Finance').click()
+  await button('Review ledger target').click()
+  await button('Validate comparison').click()
+  await button('Create comparison draft').click()
+  await button('Activate, check once and disable').click()
+  await expect(dialog).toContainText('Workflow disabled')
+  await expect(dialog.locator('.ledger-check')).toContainText('Differs')
+  await checkAccess(page,'Ledger comparison')
+  const receiptFile=page.waitForEvent('download')
+  await button('Download private comparison').click()
+  const receiptText=readFileSync(await (await receiptFile).path(),'utf8')
+  expect(JSON.parse(receiptText).result.comparison.currency).toBe(false)
+  expect(receiptText).not.toMatch(/private-session|review@example|test-token|Private local ledger/)
+  expect(steps).toEqual(['validate','create','test'])
   await button('Close dialog').click()
   await button('Company model').click()
   await button('Change plans').click()

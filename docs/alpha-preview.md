@@ -766,6 +766,12 @@ In the desktop app, connect to the intended Studio sandbox. In **Core setup**, e
 
 The panel lists six setup tables from connector metadata. It sends no proposal or company fields, reads no ERP rows and changes no settings. A listed table does not establish access to a particular record. Missing or incomplete metadata leaves availability unknown. The panel retains the timestamped result only while open in Core setup. Recheck after changing sessions.
 
+### Compare a saved design against a sandbox ledger
+
+Save an **Existing company** design with an environment ID. Open **Review → Compare an existing company with Finance**. The sandbox name must match the Finance hostname prefix. Independently confirm the URL before sending the company code, country, currency, calendar and chart to Studio. Use simple business keys only. Validation checks the connector fields and workflow definition without creating anything.
+
+**Create comparison draft** adds a manual Studio workflow. **Activate, check once and disable** requests one run and subsequent deactivation. This can consume credits. Studio retains the workflow and run history. The two filtered Finance reads compare the selected legal entity and ledger. They do not modify ERP records. Download the private comparison before leaving Review. Missing, ambiguous or incomplete evidence cannot establish that a company is absent. Verify any uncertain operation and deactivation in Studio before starting another check.
+
 ### Prepare a legal entity for discovery
 
 In **Company model → Business Core → Configuration**, enter company and ledger details. In **Core setup**, choose **New company**, specify the intended environment ID and select **Prepare legal entity**. Use the registered business address. Saved revisions retain these details locally. Shared finance templates exclude them.

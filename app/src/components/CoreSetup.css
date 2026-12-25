@@ -1,3 +1,7 @@
+.ledger-check {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 .entity-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));

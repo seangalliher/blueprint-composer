@@ -1,3 +1,5 @@
+import { checkColumns, compileLedgerCheck, ledgerEvidence } from './ledger-check.js'
+import { ledgerScope, ledgerSelection, type LedgerScope } from '../../src/domain/ledger-check.js'
 import { inspectFinance } from './finance-discovery.js'
 import { financeTarget } from '../../src/domain/finance-discovery.js'
 import { randomUUID, createHash } from 'node:crypto'
@@ -25,11 +27,12 @@ import { StudioMcpPublisher } from './publish.js'
 
 export const pilotGrants: readonly Grant[] = [
   ...approvedPublishGrants, ...approvedTestExecutionGrants,
-  { tool: 'discover_resources', actions: ['get_operation_schema', 'resolve_parameter_values'], sideEffect: 'read' },
+  { tool: 'discover_resources', actions: ['get_operation_schema', 'resolve_parameter_values', 'resolve_dynamic_schema'], sideEffect: 'read' },
   { tool: 'manage_workflows', actions: ['set_enabled'], sideEffect: 'publish' },
 ]
 const str = z.string().min(1)
 const targetSchema = z.object({ environment: str, signInKey: str, account: str, company: str, order: str, invoice: str }).strict()
+const ledgerRequest = financeTarget.extend({ selection: ledgerScope })
 const token = z.object({ id: str }).strict()
 const definition = z.object({ actions: z.unknown() }).passthrough()
 const revision = z.object({ workflowId: str, revision: str })
@@ -200,6 +203,8 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     const result = await c.callOnlineTool(tool, { action, parameters, responseMode: 'inline' }, { timeoutMs: 90000 })
     const data = unwrapMcpEnvelope(result.json)
     ensure(!result.isError && !data.failed)
+    if (action === 'list_connections' && (data.payload as {connectionsComplete?:boolean})?.connectionsComplete === false)
+      throw Error('Incomplete connection list')
     if (['list_connections', 'list_runs', 'list_run_actions'].includes(action)) {
       requireCompletePage(result.json)
       requireCompletePage(data.payload)
@@ -207,10 +212,10 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     return data.payload
   }
   const discover = (key: string, args?: object) => call(key, args, 'discover_resources')
-  const guard = async (target: z.infer<typeof targetSchema>) => {
+  const guard = async (target: Pick<z.infer<typeof targetSchema>, 'environment'|'account'|'signInKey'>) => {
     const s = await c.status()
     const env = s.environment
-    ensure(s.ready && s.signInKey === target.signInKey && s.account === target.account && env?.id === target.environment && env.type?.toLowerCase() === 'sandbox')
+    ensure(s.ready && !s.signingIn && s.environmentAllowed !== false && s.signInKey === target.signInKey && s.account === target.account && env?.id === target.environment && env.type?.toLowerCase() === 'sandbox')
     const b = await baseline()
     ensure(b)
     assertUsedToolsUnchanged(b.onlineTools, await c.onlineToolDescriptors(), ['manage_workflows', 'discover_resources'])
@@ -242,12 +247,40 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       return { target, flow, plan, dataset, selected, snapshot: { process, blueprint } }
     })
   }
-  type Review = Awaited<ReturnType<typeof validate>>
+  function currentLedger(selection: LedgerScope) {
+    return equal(ledgerSelection(store.companyDesign(selection.id)), selection)
+  }
+  async function validateLedger(input:unknown) {
+    const target = ledgerRequest.parse(input)
+    const scope = target.selection
+    return c!.runExclusive(async () => {
+      const env = await guard(target)
+      stage = 'Reopen the saved company and confirm the matching sandbox and Finance hostname.'
+      ensure(scope.environment.toLowerCase() === target.environment.toLowerCase() && currentLedger(scope))
+      const {bindings, dataset, selected} = await invoiceConnections(env.name, discover)
+      ensure(dataset === target.host && target.environment === env.id)
+      stage = 'Confirm Finance exposes the required company and ledger fields.'
+      await checkColumns(dataset, selected[0]!.connectionId, discover, target.environment)
+      const flow = compileLedgerCheck(scope, dataset, bindings)
+      stage = 'Studio did not validate this exact Finance comparison.'
+      const check = z.object({valid:z.literal(true), findings:z.array(z.unknown()).max(0), definition, connections:z.unknown()})
+        .parse(await call('validate',flow))
+      ensure(equal(check.connections,flow.connections) && equal(strip(check.definition),strip(flow.definition)))
+      ensure(currentLedger(scope))
+      return {target, flow, dataset, selected, scope, plan:{blueprintId:'ledger-'+scope.id,blueprintVersion:scope.version}}
+    })
+  }
+  type Review = Awaited<ReturnType<typeof validate>> | Awaited<ReturnType<typeof validateLedger>>
+  const unchanged = (r:Review) => 'scope' in r ? currentLedger(r.scope) : equal(record(),r.snapshot)
   const recheck = async (r: Review) => {
     const env = await guard(r.target)
     stage = 'Check that the reviewed Finance connection is still available. Validate again.'
     const current = await invoiceConnections(env.name, discover, r.selected)
     ensure(current.dataset === r.dataset)
+    if ('scope' in r) {
+      ensure(currentLedger(r.scope))
+      await checkColumns(r.dataset, current.selected[0]!.connectionId, discover, r.target.environment)
+    }
   }
   let review: Review | undefined
   let draft: z.infer<typeof details> | undefined
@@ -271,16 +304,19 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       operation, workflowId, environmentId, serviceRevision: scope.expectedRevision,
       blueprintId: scope.blueprintId, blueprintVersion: scope.blueprintVersion, id: randomUUID(),
       approvedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 180000).toISOString(),
-      note: 'Operator confirmed one sandbox duplicate check followed by deactivation.',
+      note: 'scope' in r ? 'Operator confirmed one sandbox company and ledger check followed by deactivation.'
+        : 'Operator confirmed one sandbox duplicate check followed by deactivation.',
     }, x => createHash('sha256').update(x).digest('hex'))
     await c!.runExclusive(async () => {
       await recheck(r)
       await verify(r, d)
-      ensure(equal(record(), r.snapshot))
+      ensure(unchanged(r))
       stage = 'Could not confirm an empty run history. Check the draft in Studio before continuing.'
       ensure(!store.getStudioUncertainTestStart(environmentId.toLowerCase() + '/' + workflowId.toLowerCase()))
       ensure(!runEvidence(environmentId, workflowId).history.parse(await call('list_runs', { workflowId })).items.length)
     })
+    let evidenceRun: string | undefined
+    let comparison: ReturnType<typeof ledgerEvidence>
     let duplicate = false
     let disabled = false
     let outcome = 'Check the run history in Studio before trying again.'
@@ -293,9 +329,10 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       await c!.runExclusive(async () => {
         await recheck(r)
         await verify(r, { workflowId, revision: scope.expectedRevision })
+        if ('scope' in r) ensure(currentLedger(r.scope))
       })
       const evaluator = new StudioMcpEvaluator(c!, baseline, undefined, store)
-      const start = await evaluator.executeApprovedTestRun({ ...scope, triggerInputs: { caseDetails: 'CHECK/' + r.target.invoice } },
+      const start = await evaluator.executeApprovedTestRun({ ...scope, triggerInputs: { caseDetails: 'scope' in r ? 'LEDGER/' + r.scope.entity : 'CHECK/' + r.target.invoice } },
         approve('run-workflow-test')).catch(() => undefined)
       ensure(start?.status === 'matched' && start.runId && start.workflowId.toLowerCase() === workflowId.toLowerCase()
         && start.environmentId.toLowerCase() === environmentId.toLowerCase()
@@ -317,6 +354,13 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
             await guard(r.target)
             await verify(r, { workflowId, revision: scope.expectedRevision })
           })
+          if ('scope' in r) {
+            evidenceRun = start.runId
+            comparison = run.item.status === 'Succeeded' && currentLedger(r.scope) ? ledgerEvidence(run.actions) : undefined
+            outcome = comparison ? 'Compared one company and ledger. Finance was read only.'
+              : 'No confirmed comparison. Review the run in Studio. Missing records and permissions can look alike.'
+            break
+          }
           const finding = run.item.status === 'Succeeded' ? markerEvidence(run.actions) : undefined
           duplicate = finding === 'present'
           const failed = run.actions.find(x => x.status === 'Failed')
@@ -349,7 +393,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       if (disabled) stage = 'Workflow disabled. Inspect the run in Studio before another check.'
     }
     ensure(disabled)
-    return { duplicate, disabled, outcome }
+    return { duplicate, disabled, outcome, ...(comparison ? { comparison, runId: evidenceRun, revision: scope.expectedRevision, checkedAt: new Date().toISOString() } : {}) }
   }
   // Keep a lost response recoverable without sending a second cloud request.
   let last: { id: string; url: string; result?: Awaited<ReturnType<typeof test>>; message?: string } | undefined
@@ -359,12 +403,22 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     return res.json({ url: last.url, result: last.result, message: last.message, pending: !last.result && !last.message })
   })
   app.post('/api/guide/:step', async (req, res) => {
+    res.set('Cache-Control', 'no-store')
     req.socket.setTimeout(480000)
     if (existsSync(marker)) return res.status(409).json({ message: 'Check the previous operation in Studio before continuing.' })
     if (busy) return res.status(409).json({ message: 'Another check is in progress.' })
     busy = true
     stage = 'Check the selected sandbox and reopen the guide.'
     try {
+      if (req.params.step === 'ledger-validate') {
+        next = ''
+        draft = undefined
+        const checked = await validateLedger(req.body)
+        review = checked
+        next = randomUUID()
+        expires = Date.now() + 900000
+        return res.json({id:next,name:checked.flow.displayName,dataset:checked.dataset,selection:checked.scope})
+      }
       if (req.params.step === 'validate') {
         next = ''
         draft = undefined
@@ -377,34 +431,41 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       ensure(review && next && token.parse(req.body).id === next && Date.now() < expires)
       next = ''
       const r = review
-      if (req.params.step === 'create' && !draft) {
+      const ledger = 'scope' in r
+      if (req.params.step === (ledger ? 'ledger-create' : 'create') && !draft) {
         draft = await c.runExclusive(async () => {
           await recheck(r)
-          ensure(equal(record(), r.snapshot))
+          ensure(unchanged(r))
           stage = 'Check Studio for the named draft before creating another.'
           writeFileSync(marker, JSON.stringify({ operation: 'create', id: randomUUID(), name: r.flow.displayName }), { flag: 'wx', flush: true })
           const created = revision.parse(await call('create', r.flow))
           return verify(r, created)
         })
-        const current = record()
-        ensure(equal(current, r.snapshot))
-        const process = store.saveProcess({ ...current.process, workflows: [...current.process.workflows,
-          { name: draft.displayName, url: draft.editUrl, blueprintVersion: r.plan.blueprintVersion,
-            lifecycle: 'draft', verification: 'user-linked', linkedAt: new Date().toISOString() }] })
-        r.snapshot = { ...current, process }
+        if (!('scope' in r)) {
+          const current = record()
+          ensure(equal(current, r.snapshot))
+          const process = store.saveProcess({ ...current.process, workflows: [...current.process.workflows,
+            { name: draft.displayName, url: draft.editUrl, blueprintVersion: r.plan.blueprintVersion,
+              lifecycle: 'draft', verification: 'user-linked', linkedAt: new Date().toISOString() }] })
+          r.snapshot = { ...current, process }
+        }
         next = randomUUID()
         unlinkSync(marker)
         return res.json({ id: next, url: draft.editUrl })
       }
-      ensure(req.params.step === 'test' && draft)
+      ensure(req.params.step === (ledger ? 'ledger-test' : 'test') && draft)
       writeFileSync(marker, JSON.stringify({ operation: 'test', id: randomUUID(), name: draft.displayName, url: draft.editUrl }), { flag: 'wx', flush: true })
       last = { id: req.body.id, url: draft.editUrl }
+      // Keep long sandbox reads independent of the original HTTP connection.
+      if (ledger) res.status(202).json({pending:true})
       try {
         last.result = await test(r, draft)
         if (last.result.disabled) unlinkSync(marker)
+        if (ledger) return
         return res.json(last.result)
       } catch (err) {
         last.message = stage
+        if (ledger) return
         throw err
       }
     } catch (err) {

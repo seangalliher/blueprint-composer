@@ -102,6 +102,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0046](AD-0046-company-templates.md) | Link company templates to shared process revisions | P1 | Proposed |
 | [AD-0047](AD-0047-entity-intent.md) | Prepare a private legal entity proposal | P1 | Proposed |
 | [AD-0048](AD-0048-finance-discovery.md) | Check Finance connector metadata | P1 | Proposed |
+| [AD-0049](AD-0049-ledger-check.md) | Compare a saved design with a Finance ledger | P1 | Proposed |
 | [AD-0044](AD-0044-step-requirements.md) | Link company setup requirements to adopted process steps | P1 | Proposed |
 | [AD-0043](AD-0043-deployment-review.md) | Review a deployment by process revision | P1 | Proposed |
 | [AD-0042](AD-0042-operating-model.md) | Operating model lifecycle across scopes | P1 | Proposed |
@@ -211,6 +212,7 @@ future live phases.
 | AD-0046 | Proposed | Reuse pinned process designs as independent company drafts. |
 | AD-0047 | Proposed | Separate private Finance proposals from reusable settings. |
 | AD-0048 | Proposed | Inspect Finance tables without inferring readiness. |
+| AD-0049 | Proposed | Check one ledger against the company design. |
 | AD-0044 | Proposed | Scope owner-defined core dependencies to a company and exact adopted step revision. |
 | AD-0043 | Proposed | Select process revisions locally and require separate Studio checks and confirmations. |
 | AD-0042 | Proposed | Concurrent operating and proposed revisions across the business. |

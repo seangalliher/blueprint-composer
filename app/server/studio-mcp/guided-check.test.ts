@@ -7,6 +7,8 @@ import { expect, it, vi } from 'vitest'
 import { BlueprintStore } from '../store.js'
 import { REPO_ROOT } from '../paths.js'
 import { contractFingerprint, snapshotTool, type ContractSnapshot } from './contract.js'
+import { ledgerSelection } from '../../src/domain/ledger-check.js'
+import { emptyFoundation } from '../../src/domain/core-foundation.js'
 import { registerGuide } from './guided.js'
 import type { StudioConnection } from './connection.js'
 import { StudioMcpPublisher } from './publish.js'
@@ -14,6 +16,8 @@ import { StudioMcpEvaluator } from './evaluate.js'
 
 it.each([
   'present',
+  'ledger',
+  'ledger drift',
   'absent',
   'lost response',
   'wrong run',
@@ -92,6 +96,9 @@ it.each([
         }
       case 'resolve_parameter_values':
         return { result: { value: [{ value: 'demo.operations.dynamics.com' }] } }
+      case 'resolve_dynamic_schema':
+        return {environmentId,connectorId:'shared_dynamicsax',operationId:'GetItems',connectionId:'own',
+          result:{properties:{LegalEntityId:{},AddressCountryRegionISOCode:{},AccountingCurrency:{},FiscalCalendar:{},ChartOfAccounts:{}}}}
       case 'validate':
         return { ...params, valid: true, findings: [] }
       case 'create':
@@ -121,7 +128,10 @@ it.each([
           workflowId: mode === 'wrong action workflow' ? 'another' : workflowId,
           runId: mode === 'wrong action run' ? 'another' : 'run',
           continuationToken: mode === 'partial actions' ? 'more' : '',
-          actions: [
+          actions: mode === 'ledger' ? [
+            'Request_check_passed','Company','Ledger','Identity_check_passed','Country_matches',
+            'Currency_matches','Calendar_differs','Chart_matches',
+          ].map(actionName=>({actionName,status:'Succeeded'})) : [
             'Invoice',
             'Status',
             'Order',
@@ -207,6 +217,39 @@ it.each([
         body: JSON.stringify(input),
       })
       return { status: res.status, data: (await res.json()) as Record<string, unknown> }
+    }
+    if (mode.startsWith('ledger')) {
+      const company = store.saveCompany({name:'Test company',entity:'DEMO',version:1})
+      const input = {
+        company:company.id,previous:0,fingerprint:store.companyDesign(company.id).fingerprint,reviewed:false,
+        draft:{environment:'Dynamics 365',pack:'Acquisition',policy:'Policy',owner:'Owner',application:'App',
+          technology:'System',foundation:'Foundation',country:'US',currency:'USD',calendar:'Fiscal',ledger:'Chart',
+          core:{...emptyFoundation('DEMO'),mode:'Existing company',environmentId}},
+      }
+      const selection = ledgerSelection(store.saveCompanyDesign(input))
+      const validated = await post('ledger-validate',{environment:environmentId,account,signInKey:'test',
+        host:'demo.operations.dynamics.com',selection})
+      expect(validated.status).toBe(200)
+      if(mode==='ledger drift') store.saveCompanyDesign({...input,previous:1})
+      const created = await post('ledger-create',{id:validated.data.id})
+      if(mode==='ledger drift'){
+        expect(created.status).toBe(409)
+        expect(calls).not.toContain('create')
+        return
+      }
+      expect(created.status).toBe(200)
+      const checked = await post('ledger-test',{id:created.data.id})
+      expect(checked.status).toBe(202)
+      expect(checked.data).toEqual({pending:true})
+      await vi.waitFor(async()=>{
+        const read = await post('result',{id:created.data.id})
+        expect(read.data).toMatchObject({pending:false,result:{disabled:true,runId:'run',comparison:{country:true,currency:true,calendar:false,ledger:true}}})
+      })
+      expect(test.mock.calls[0][0].triggerInputs).toEqual({caseDetails:'LEDGER/DEMO'})
+      expect(disabled).toBe(1)
+      expect((await post('ledger-test',{id:created.data.id})).status).toBe(409)
+      expect(test).toHaveBeenCalledTimes(1)
+      return
     }
     const source = readFileSync(
       join(REPO_ROOT, 'samples/process-documents/source-to-pay/invoice-exception-triage.md'),
