@@ -3,6 +3,7 @@ param(
   [string]$ExpectedCommit=$env:GITHUB_SHA,
   [string]$ExpectedRun=$env:GITHUB_RUN_ID,
   [string]$ExpectedAttempt=$env:GITHUB_RUN_ATTEMPT,
+  [switch]$BundledDesigner,
   [switch]$CheckJourneys
 )
 $ErrorActionPreference='Stop'
@@ -15,7 +16,16 @@ $name="ProcessBlueprintComposer-$release-win-x64.exe"
 if ([IO.Path]::GetFileName($installer) -cne $name) {throw 'Installer filename mismatch'}
 $checksum=(Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
 if ((Get-Content -Raw -LiteralPath 'build/SHA256SUMS.txt').TrimEnd() -cne "$checksum  $name") {throw 'Installer checksum mismatch'}
-$run=Start-Process -FilePath $installer -ArgumentList '/quiet-local' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/setup-out.log" -RedirectStandardError "$env:RUNNER_TEMP/setup-err.log"
+$checkBundle = $BundledDesigner -or $ExpectedRun -ceq $env:GITHUB_RUN_ID
+# Setup uses an empty staging cache. Limit npm to that cache only during
+# local setup. Restore its initial state before adding the optional connector.
+$priorOffline = $env:NPM_CONFIG_OFFLINE
+try {
+  if ($checkBundle) { $env:NPM_CONFIG_OFFLINE = 'true' }
+  $run=Start-Process -FilePath $installer -ArgumentList '/quiet-local' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/setup-out.log" -RedirectStandardError "$env:RUNNER_TEMP/setup-err.log"
+} finally {
+  $env:NPM_CONFIG_OFFLINE = $priorOffline
+}
 Get-Content "$env:RUNNER_TEMP/setup-out.log","$env:RUNNER_TEMP/setup-err.log"
 if ($run.ExitCode) {throw "Setup failed with exit $($run.ExitCode)"}
 $link=Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk'
@@ -53,7 +63,7 @@ foreach ($package in $locks.GetEnumerator()) {
     throw "Missing notice for $($package.Key)"
   }
 }
-if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) {
+if ($checkBundle) {
   if ((Get-FileHash "$root/current/app/package-lock.json").Hash -ne (Get-FileHash package-lock.json).Hash) {throw 'Unexpected app lockfile'}
   Push-Location -LiteralPath "$root/current/app"
   try {
@@ -61,7 +71,8 @@ if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) {
     if ($LASTEXITCODE) {throw 'Installed runtime differs from the application lock'}
   } finally { Pop-Location }
 }
-Write-Output 'Verified installed application dependency inventory'
+if ($checkBundle) { Write-Output 'Verified installed dependency inventory and local setup with npm offline' }
+else { Write-Output 'Legacy setup verified dependency notices only' }
 if (Test-Path "$root/current/tools/studio-bridge/node_modules") {throw 'Unexpected connector in local setup'}
 foreach($attempt in 1..2) {
   if ($attempt -eq 2) {
@@ -92,9 +103,14 @@ foreach($attempt in 1..2) {
       $env:PBC_A11Y = '1'
       node windows/collection-smoke.mjs --installed
       if ($LASTEXITCODE) {throw 'Installed invoice collection walkthrough failed'}
+      if ($checkBundle) {
+        node windows/source-workflow-smoke.mjs --installed --sop-only
+        if ($LASTEXITCODE) {throw 'Installed procedure file import failed'}
+        Write-Output 'Verified separate procedure file import'
+      }
       $mode = if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { '--sop-only' } else { '--download-catalog' }
       # A release rehearsal can target an earlier build without the diagnostics panel.
-      $diagnostics = if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) { @('--check-setup','--without-connector','--bundled-procedure') } else { @() }
+      $diagnostics = if ($checkBundle) { @('--check-setup','--without-connector','--bundled-procedure') } else { @() }
       node windows/source-workflow-smoke.mjs --installed $mode @diagnostics
       if ($LASTEXITCODE) {throw "Installed source walkthrough failed ($mode)"}
     } finally {

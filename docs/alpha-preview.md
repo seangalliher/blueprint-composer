@@ -650,6 +650,10 @@ the study build on a clean Windows runner and checks portfolio startup, notices,
 the optional connector and workspace preservation. It publishes nothing.
 
 Both modes run the same Edge checks before adding the optional connector.
+Candidates starting at b025f2e run local setup with npm in offline mode. The
+check compares installed packages with the candidate lockfile and exercises
+setup details and the bundled Returns procedure. Older installers still use
+the file import path. This test does not disconnect the runner from the network.
 They save a regional invoice review, restart and check the reviewer and
 measure, then test the Returns procedure and the Microsoft catalog through
 the Studio handoff. They use isolated workspaces and check that the desktop

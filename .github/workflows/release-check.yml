@@ -37,6 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Validate inputs and exercise release checks
         shell: pwsh
         run: |
@@ -96,5 +97,6 @@ jobs:
           $run = Get-Content run.json -Raw | ConvertFrom-Json
           Set-Location app
           Confirm-ComposerCandidate $run $env:CANDIDATE $env:DIGEST $env:VERSION build
-          ./windows/smoke.ps1 -CheckJourneys -ExpectedCommit $run.head_sha -ExpectedRun $env:CANDIDATE -ExpectedAttempt $run.run_attempt
+          $bundled = Test-ComposerBundledDesigner $run.head_sha
+          ./windows/smoke.ps1 -BundledDesigner:$bundled -CheckJourneys -ExpectedCommit $run.head_sha -ExpectedRun $env:CANDIDATE -ExpectedAttempt $run.run_attempt
           Write-Output "Passed $env:MODE check for $env:VERSION at $($run.head_sha) SHA-256 $env:DIGEST"

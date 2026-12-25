@@ -7,6 +7,12 @@ function Assert-Refused([scriptblock]$Check, [string]$Expected) {
   }
   throw "Expected failure $Expected"
 }
+Assert-Refused { Test-ComposerBundledDesigner 'HEAD' } 'Invalid candidate commit'
+Assert-Refused { Test-ComposerBundledDesigner ('0' * 40) 2>$null } 'Candidate outside*'
+if (Test-ComposerBundledDesigner 'd11a188afe463eb018e70d98a04fa6c5b840b36a') { throw 'Legacy installer misclassified' }
+foreach ($commit in 'b025f2e8a12e8df02c3fc2dacd8a9a9c81d2a133',(git rev-parse HEAD)) {
+  if (!(Test-ComposerBundledDesigner $commit)) { throw 'Missing bundled installer checks' }
+}
 $folder = [IO.Directory]::CreateTempSubdirectory('composer-check-').FullName
 try {
   $version = '0.1.0-alpha.34'

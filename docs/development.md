@@ -783,7 +783,11 @@ generation again to reconstruct a missing trace without authorization.
 
 On clean Windows setup, CI and release verification use `smoke.ps1 -CheckJourneys`
 to run the invoice collection and source walkthroughs before adding the
-optional connector. The first checks that a customized reviewer and measure
+optional connector. For bundled installers from b025f2e onwards, local setup
+runs with npm offline. Inspect the installed lock and inventory, run the file
+import separately, then exercise the built-in example and setup diagnostics.
+Release checks require full Git history to distinguish older builds of the
+same version. The first walkthrough checks that a customized reviewer and measure
 survive restart. Both use disposable workspaces. A changed desktop database
 fails verification. After the connector install, CI runs further Edge checks against the installed
 runtime and UI before uploading the preview. Each creates a disposable local

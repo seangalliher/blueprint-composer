@@ -45,6 +45,22 @@ function Confirm-ComposerRelease {
   }
 }
 
+# Installer versions alone cannot distinguish the offline and earlier Alpha 34 builds.
+# Require a full main checkout so missing history cannot silently reduce coverage.
+function Test-ComposerBundledDesigner([string]$Commit) {
+  $first = 'b025f2e8a12e8df02c3fc2dacd8a9a9c81d2a133'
+  if ($Commit -cnotmatch '^[a-f0-9]{40}\z') { throw 'Invalid candidate commit' }
+  $shallow = git rev-parse --is-shallow-repository
+  if ($LASTEXITCODE -or $shallow -cne 'false') { throw 'Incomplete release history' }
+  git merge-base --is-ancestor $Commit HEAD
+  if ($LASTEXITCODE) { throw 'Candidate outside checked main history' }
+  git merge-base --is-ancestor $first $Commit
+  if ($LASTEXITCODE -eq 0) { return $true }
+  git merge-base --is-ancestor $Commit $first
+  if ($LASTEXITCODE) { throw 'Cannot classify candidate setup' }
+  return $false
+}
+
 # Called only from the full-history checkout used by the upgrade rehearsal.
 function Confirm-ComposerUpgrade($Prior, $Next) {
   foreach ($build in $Prior, $Next) {
