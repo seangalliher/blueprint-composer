@@ -25,13 +25,44 @@ function Dependencies({impact}:{impact:NonNullable<ImpactReport['rows'][number][
   </details>
 }
 
+type Adoption = ImpactReport['rows'][number]
+
+function policyStatus({ price }: Adoption) {
+  if (!price) return ''
+  if (price.linked === undefined) return price.blocked ? 'Policy unverified' : 'No policy link'
+  return price.blocked ? 'Different limits' : 'Matching limits'
+}
+
+function approvalStatus(row: Adoption) {
+  if (!row.checks) return 'Unable to check'
+  if (row.checks.some(s => s.issues.length)) return 'Approval gap'
+  if (row.update || row.review.length || row.checks.some(c => c.review.length)) return 'Review changes'
+  return row.checks.length ? 'Approval paths retained' : 'No shared approvals'
+}
+
+function checkGroups(rows: Adoption[]) {
+  const groups = new Map<string, Adoption[]>([['All designs', rows]])
+  for (const row of rows) {
+    for (const status of [policyStatus(row), approvalStatus(row)]) {
+      if (!status) continue
+      if (!groups.has(status)) groups.set(status, [])
+      groups.get(status)!.push(row)
+    }
+  }
+  return groups
+}
+
 export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:string)=>void}) {
   const [report,show] = useState<ImpactReport>()
+  const [filter,select] = useState('All designs')
+  const groups = checkGroups(report?.rows ?? [])
+  const visible = groups.get(filter) ?? []
   const [busy,wait] = useState(false)
   const [error,warn] = useState(false)
   async function run() {
     wait(true)
     show(undefined)
+    select('All designs')
     warn(false)
     try {
       const result = await requestJson<ImpactReport>('/api/adoption-checks?source='+encodeURIComponent(source))
@@ -50,13 +81,15 @@ export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:
       <p role="status">{report.name} · {report.rows.length} local designs · {report.excluded} companies without this process</p>
       <p>Latest shared blueprint · {report.latest ? 'v'+report.latest : 'Unavailable'}. Rerun after edits. These checks follow saved paths and step IDs. Each decision branch is checked up to its next visit to the same approval. They cannot verify runtime conditions, access, agent behavior or external dependencies.</p>
       {report.rows.some(row=>row.update) && <p><strong>Newer shared blueprint · {report.rows.filter(row=>row.update).length} local designs to review</strong>. Check changes before adopting. Local copies are unchanged.</p>}
-      {report.rows.map(row=>{
-        const failures = row.checks?.filter(s=>s.issues.length).length
-        const state = failures ? 'Approval gap' : !row.checks ? 'Unable to check'
-          : row.update ? 'Review changes' : !row.checks.length ? 'No shared approvals' : row.review.length || row.checks.some(c=>c.review.length)
-          ? 'Review changes' : 'Approval paths retained'
+      {report.rows.length>1 && <label>Filter check results
+        <select value={filter} onChange={event=>select(event.target.value)}>
+          {Array.from(groups, ([status,rows])=><option key={status} value={status}>{status} ({rows.length})</option>)}
+        </select>
+      </label>}
+      {visible.map(row=>{
+        const policy=policyStatus(row)
         return <details key={row.process}>
-          <summary>{row.label} · {state}{row.price?.blocked?' · Check invoice policy':''}</summary>
+          <summary>{row.label} · {approvalStatus(row)}{policy?' · '+policy:''}</summary>
           <p>Adopted v{row.adopted} → Local {row.local ? 'v'+row.local : 'unavailable'}</p>
           {row.price && <section aria-label={'Invoice policy for '+row.label}>
             <h3>Invoice policy{row.price.design?' · Company design v'+row.price.design:''}</h3>
