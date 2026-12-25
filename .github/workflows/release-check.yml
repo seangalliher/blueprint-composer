@@ -44,6 +44,12 @@ jobs:
               $env:VERSION -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+\z' -or
               $env:DIGEST -cnotmatch '^[0-9a-f]{64}\z') {throw 'Invalid candidate'}
           ./app/windows/release-check.tests.ps1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - name: Install current Edge test harness before loading candidate lockfiles
+        working-directory: app
+        run: npm ci --ignore-scripts
       - name: Look up the reviewed build and retrieve its dependency list
         shell: pwsh
         env:
@@ -90,5 +96,5 @@ jobs:
           $run = Get-Content run.json -Raw | ConvertFrom-Json
           Set-Location app
           Confirm-ComposerCandidate $run $env:CANDIDATE $env:DIGEST $env:VERSION build
-          ./windows/smoke.ps1 -ExpectedCommit $run.head_sha -ExpectedRun $env:CANDIDATE -ExpectedAttempt $run.run_attempt
+          ./windows/smoke.ps1 -CheckJourneys -ExpectedCommit $run.head_sha -ExpectedRun $env:CANDIDATE -ExpectedAttempt $run.run_attempt
           Write-Output "Passed $env:MODE check for $env:VERSION at $($run.head_sha) SHA-256 $env:DIGEST"

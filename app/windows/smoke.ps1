@@ -2,7 +2,8 @@
 param(
   [string]$ExpectedCommit=$env:GITHUB_SHA,
   [string]$ExpectedRun=$env:GITHUB_RUN_ID,
-  [string]$ExpectedAttempt=$env:GITHUB_RUN_ATTEMPT
+  [string]$ExpectedAttempt=$env:GITHUB_RUN_ATTEMPT,
+  [switch]$CheckJourneys
 )
 $ErrorActionPreference='Stop'
 $root=Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer'
@@ -74,6 +75,25 @@ foreach($attempt in 1..2) {
   if (!$process.WaitForExit(90000) -or $process.ExitCode) {throw 'Installed desktop did not reach the portfolio'}
   if (!(Test-Path "$root/workspace/blueprints.sqlite")) {throw 'Missing workspace'}
   if (Get-NetTCPConnection -LocalPort 48173 -State Listen -ErrorAction SilentlyContinue) {throw 'API still running'}
+  if ($attempt -eq 1 -and $CheckJourneys) {
+    # Exercise the exact installed package before adding the optional connector.
+    $database = "$root/workspace/blueprints.sqlite"
+    $beforeJourneys = (Get-FileHash -LiteralPath $database).Hash
+    $previous = $env:PBC_A11Y
+    try {
+      $env:PBC_A11Y = '1'
+      node windows/collection-smoke.mjs --installed
+      if ($LASTEXITCODE) {throw 'Installed invoice collection walkthrough failed'}
+      $mode = if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { '--sop-only' } else { '--download-catalog' }
+      node windows/source-workflow-smoke.mjs --installed $mode
+      if ($LASTEXITCODE) {throw "Installed source walkthrough failed ($mode)"}
+    } finally {
+      $env:PBC_A11Y = $previous
+    }
+    if ((Get-FileHash -LiteralPath $database).Hash -cne $beforeJourneys) {throw 'Walkthrough changed desktop workspace'}
+    if (Test-Path "$root/current/tools/studio-bridge/node_modules") {throw 'Walkthrough installed connector'}
+    Write-Output "Verified local-only walkthroughs ($mode) with isolated workspaces"
+  }
 }
 Write-Output 'Verified portfolio launch without and with the Studio connector'
 if (!(Select-String -Path "$root/current/samples/process-documents/source-to-pay/invoice-exception-triage.md" -SimpleMatch 'AP-SOP-014')) {throw 'Missing invoice procedure'}

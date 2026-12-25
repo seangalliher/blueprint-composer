@@ -562,6 +562,13 @@ download. Use **rehearsal** before the Actions artifact expires. It installs
 the study build on a clean Windows runner and checks portfolio startup, notices,
 the optional connector and workspace preservation. It publishes nothing.
 
+Both modes run the same Edge checks before adding the optional connector.
+They save a regional invoice review, restart and check the reviewer and
+measure, then test the Returns procedure and the Microsoft catalog through
+the Studio handoff. They use isolated workspaces and check that the desktop
+database stays unchanged. The catalog needs access to the pinned Microsoft
+download. These automated results do not count as independent user sessions.
+
 After release approval, use a tag named `v` followed by the version at that
 same commit. Disclose that the installer is unsigned and attach the exact
 installer, `SHA256SUMS.txt` and `composer.build.json` from the study artifact.
