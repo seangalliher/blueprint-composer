@@ -53,6 +53,14 @@ foreach ($package in $locks.GetEnumerator()) {
     throw "Missing notice for $($package.Key)"
   }
 }
+if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) {
+  if ((Get-FileHash "$root/current/app/package-lock.json").Hash -ne (Get-FileHash package-lock.json).Hash) {throw 'Unexpected app lockfile'}
+  Push-Location -LiteralPath "$root/current/app"
+  try {
+    & "$root/current/runtime/node.exe" "$PSScriptRoot/verify-runtime.mjs"
+    if ($LASTEXITCODE) {throw 'Installed runtime differs from the application lock'}
+  } finally { Pop-Location }
+}
 Write-Output 'Verified installed application dependency inventory'
 if (Test-Path "$root/current/tools/studio-bridge/node_modules") {throw 'Unexpected connector in local setup'}
 foreach($attempt in 1..2) {
@@ -86,7 +94,7 @@ foreach($attempt in 1..2) {
       if ($LASTEXITCODE) {throw 'Installed invoice collection walkthrough failed'}
       $mode = if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { '--sop-only' } else { '--download-catalog' }
       # A release rehearsal can target an earlier build without the diagnostics panel.
-      $diagnostics = if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) { @('--check-setup','--without-connector') } else { @() }
+      $diagnostics = if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) { @('--check-setup','--without-connector','--bundled-procedure') } else { @() }
       node windows/source-workflow-smoke.mjs --installed $mode @diagnostics
       if ($LASTEXITCODE) {throw "Installed source walkthrough failed ($mode)"}
     } finally {

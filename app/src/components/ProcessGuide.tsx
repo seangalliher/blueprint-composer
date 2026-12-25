@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, FileText, Upload, ShieldCheck, Workflow, UserRound, Sparkles, LoaderCircle } from 'lucide-react'
+import returnsText from '../../../samples/walkthroughs/Returns.txt?raw'
 import { InvoiceRehearsal } from './InvoiceRehearsal'
 import { commentNotice, parseRequirementDocument, wrappedActions } from '../domain/blueprint'
 import {ProcedureReview} from './ProcedureReview'
@@ -178,6 +179,8 @@ function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: 
             if (file) load(file)
             e.target.value = ''
           }}/></label>
+        <p>No document handy? <button type="button" className="text-button" disabled={!!busy}
+          onClick={()=>load(new File([returnsText], 'Returns.txt', {type:'text/plain'}))}>Try a short returns procedure</button></p>
         <button className="button button-secondary" style={{ marginTop: 16 }} onClick={close}>Go to my workspace</button>
       </>}
       {step > 0 && <><small>{doc.pilot ? 'Source to pay  /  Accounts payable' : 'Local process'}</small>

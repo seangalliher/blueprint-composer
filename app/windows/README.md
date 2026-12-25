@@ -10,16 +10,20 @@ Setup does not register or authorize an ERP client.
 The preview installer is unsigned. Check the build's SHA-256 before use. Follow your
 organization's software policies.
 
-Run Setup as your normal Windows user. Setup includes Node.js and uses npm
-to download pinned runtime dependencies. Internet access is needed during
-setup. Leave the Studio connector selected for optional sandbox testing.
+Run Setup as your normal Windows user on Windows x64 with WebView2 installed.
+The current build includes Node.js and the packages for local design. Leave
+**Include Copilot Studio for sandbox testing** unchecked for offline setup.
+After launch, choose **Start with a procedure → Try a short returns procedure**.
+The first catalog download, Studio connector and cloud features need internet access.
+
+To test in a sandbox, select the optional connector during setup.
 Setup downloads [Microsoft's Studio connector](https://www.npmjs.com/package/@microsoft/copilot-studio-mcp)
 separately from npm. Composer's Apache license does not cover it. Check the
 [Studio access requirements](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/copilot-studio-mcp-configure)
 with your administrator before using a sandbox.
-For local design only, clear the connector checkbox. Setup still needs npm
-access for application dependencies. Close Composer and rerun the same
-installer with the checkbox selected to add the connector later. Back up
+Setup preselects Studio on upgrade if the connector is already installed.
+Clearing the checkbox replaces it with a local-only installation. To add it
+later, close Composer and rerun Setup with the box checked. Back up
 your workspace before reinstalling. For unattended tests, `/quiet-local`
 omits the connector and `/quiet` includes it. Neither starts the app.
 

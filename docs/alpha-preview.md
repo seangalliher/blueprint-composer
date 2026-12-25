@@ -44,12 +44,13 @@ validate** to finish without sending a definition to Studio.
 
 #### From a procedure
 
-1. Download [Returns.txt](../samples/walkthroughs/Returns.txt) or save this text as `Returns.txt` in a plain text editor.
+1. Open **Blueprint library → Start with a procedure → Try a short returns procedure**.
+   To practice file import instead, choose **Use my own procedure** and open
+   [Returns.txt](../samples/walkthroughs/Returns.txt). Both paths start with the same text.
 
    > The clerk checks evidence. A manager must approve the return.
 
-2. Open **Blueprint library → Start with a procedure → Choose procedure**.
-   Select the file and review the two suggested steps. Assign **Clerk** to
+2. Review the two suggested steps. Assign **Clerk** to
    the first and **Manager** to the second. Classify the second as **Approval**.
    Review **Human approvals**. Approval continues to process owner review.
    Rejection or timeout ends at **Revision required**. Confirm the order,
@@ -349,8 +350,12 @@ help, and which decisions should stay with a person?
 
 The public repository contains source under Apache 2.0. It has no promoted public
 installer yet. Follow [Windows build and setup](../README.md) to build locally.
-Setup downloads runtime dependencies. After setup, the sample tour and local
-modeling do not need a tenant or Microsoft sign-in.
+The current Windows build includes the runtime for local design. Leave the
+optional Studio connector unchecked to install offline with WebView2 present.
+Older Alpha 34 builds still require npm access. Confirm the exact build by
+checking the installer checksum and the commit in Settings. The sample tour,
+built-in Returns procedure and local modeling need no tenant or Microsoft
+sign-in. The first catalog download and Studio connector require a connection.
 
 ## A first walkthrough
 

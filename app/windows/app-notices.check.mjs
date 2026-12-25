@@ -3,7 +3,29 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { verifyRuntime } from './verify-runtime.mjs'
 import { appNotices } from './write-app-notices.mjs'
+
+test('keeps only lockfile-pinned runtime packages in the offline payload',t=>{
+  const root=mkdtempSync(join(tmpdir(),'composer-offline-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const write=(path,value)=>writeFileSync(join(root,path),JSON.stringify(value))
+  const pin={version:'1.0.1',integrity:'sha512-'+Buffer.alloc(64).toString('base64')}
+  const runtime={'node_modules/example':pin}
+  mkdirSync(join(root,'node_modules/example'),{recursive:true})
+  write('package-lock.json',{packages:{...runtime,'node_modules/editor':{...pin,dev:true}}})
+  write('node_modules/example/package.json',{name:'example',version:pin.version})
+  const manifest='node_modules/.package-lock.json'
+  write(manifest,{packages:runtime})
+  assert.equal(verifyRuntime(root),1)
+  write(manifest,{packages:{}})
+  assert.throws(()=>verifyRuntime(root))
+  write(manifest,{packages:{'node_modules/example':{...pin,integrity:'changed'}}})
+  assert.throws(()=>verifyRuntime(root))
+  write(manifest,{packages:runtime})
+  mkdirSync(join(root,'node_modules/editor'))
+  assert.throws(()=>verifyRuntime(root),/Unexpected module/)
+})
 
 test('ships notices from the locked application including bundled components', () => {
   const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8'))

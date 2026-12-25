@@ -147,9 +147,13 @@ try {
   await page.goto('http://127.0.0.1:48979/?view=portfolio')
   await button('Blueprint library').click()
   await button('Start with a procedure').click()
-  await field('Choose procedure').setInputFiles(
-    fileURLToPath(new URL('../../samples/walkthroughs/Returns.txt', import.meta.url)),
-  )
+  const returnsFile=fileURLToPath(new URL('../../samples/walkthroughs/Returns.txt', import.meta.url))
+  if (process.argv.includes('--bundled-procedure')) {
+    await button('Try a short returns procedure').click()
+    await expect(page.getByRole('textbox',{name:'Original procedure'})).toHaveValue(readFileSync(returnsFile,'utf8').replaceAll('\r\n','\n'))
+  } else {
+    await field('Choose procedure').setInputFiles(returnsFile)
+  }
   const original = page.getByRole('textbox', { name: 'Original procedure' })
   await expect(original).toBeVisible()
   await expect(button('Save process')).toBeDisabled()

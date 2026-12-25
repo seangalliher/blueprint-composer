@@ -26,8 +26,11 @@ The Windows installer is a release candidate. Until the first release is
 published, use Quick Start below. To build Setup on Windows x64 with PowerShell 7
 with Rust stable, MSVC, Windows SDK and the .NET Framework compiler, run `npm ci --prefix app` and then
 `./app/windows/build.ps1`. The executable and SHA-256 checksum are in
-`app/build`. Use the local tour without a Microsoft account. A connected
-rehearsal requires a separate Microsoft connector, sandbox and permissions.
+`app/build`. The build needs network access. With the current installer
+and WebView2 already on Windows, leave Studio unchecked for offline setup.
+Use the local tour without a Microsoft account. A connected rehearsal requires
+a separate Microsoft connector download, sandbox and permissions.
+
 ### Try your first blueprint
 
 - **From an SOP** — Download [Returns.txt](samples/walkthroughs/Returns.txt)

@@ -11,6 +11,28 @@ class SetupMoveTests {
         string current = Path.Combine(root,"current");
         Directory.CreateDirectory(stage);
         try {
+            string local=Path.Combine(root,"local");
+            int downloads=0;
+            Action<string,string> fetch=(folder,cwd)=>{
+                if(folder!=local || cwd!=Path.Combine(local,@"tools\studio-bridge")) throw new Exception("Unexpected registry request");
+                downloads++;
+                string module=Path.Combine(cwd,@"node_modules\@microsoft\copilot-studio-mcp");
+                Directory.CreateDirectory(module);
+                File.WriteAllText(Path.Combine(module,"package.json"),"{}");
+            };
+            Action<string> report=text=>{};
+            bool rejected=false;
+            try { Composer.PrepareRuntime(local,false,report,fetch); }
+            catch(Exception error) { rejected=error.Message.Contains("incomplete"); }
+            if (!rejected) throw new Exception("Incomplete local payload accepted");
+            string packages=Path.Combine(local,@"app\node_modules");
+            Directory.CreateDirectory(Path.Combine(packages,"express"));
+            File.WriteAllText(Path.Combine(packages,".package-lock.json"),"{}");
+            File.WriteAllText(Path.Combine(packages,@"express\package.json"),"{}");
+            Composer.PrepareRuntime(local,false,report,fetch);
+            if (downloads!=0 || Composer.StudioInstalled(local)) throw new Exception("Local installation used npm");
+            Composer.PrepareRuntime(local,true,report,fetch);
+            if (downloads!=1 || !Composer.StudioInstalled(local)) throw new Exception("Missing connector choice on upgrade");
             int calls = 0;
             Composer.MoveInstallation(stage,current,(from,to) => {
                 if (++calls==1) throw new UnauthorizedAccessException();

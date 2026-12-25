@@ -29,8 +29,19 @@ Copy-Item -LiteralPath ../tools/studio-bridge/package.json,../tools/studio-bridg
 Copy-Item -LiteralPath ../samples/process-documents/source-to-pay/invoice-exception-triage.md -Destination "$pkg/samples/process-documents/source-to-pay"
 Copy-Item -LiteralPath ../LICENSE,../NOTICE,windows/README.md -Destination $pkg
 $notices = Join-Path $pkg 'THIRD-PARTY-NOTICES.txt'
-node windows/write-app-notices.mjs $notices
-if ($LASTEXITCODE) {throw 'Review application dependency notices'}
+# Never ship the developer's node_modules. Build from the pinned public
+# artifacts in the fresh release directory, without running package scripts.
+$node = Join-Path $pkg 'runtime/node.exe'
+$npm = Join-Path $pkg 'runtime/node_modules/npm/bin/npm-cli.js'
+Push-Location -LiteralPath "$pkg/app"
+try {
+  & $node $npm ci --omit=dev --ignore-scripts --no-audit --no-fund --no-bin-links --registry=https://registry.npmjs.org/
+  if ($LASTEXITCODE) {throw 'Could not prepare the offline application runtime'}
+  & $node "$PSScriptRoot/verify-runtime.mjs"
+  if ($LASTEXITCODE) {throw 'Review the offline application runtime'}
+  & $node "$PSScriptRoot/write-app-notices.mjs" $notices
+  if ($LASTEXITCODE) {throw 'Review application dependency notices'}
+} finally { Pop-Location }
 # Include the locked Windows dependency set, including build-time crates.
 # Keep machine-specific Cargo paths out of the distributable.
 $metadata = cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc --manifest-path src-tauri/Cargo.toml

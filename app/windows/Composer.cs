@@ -122,6 +122,21 @@ partial class Composer {
         Registry.CurrentUser.DeleteSubKeyTree(Key, false);
     }
 #if SETUP
+    internal static bool StudioInstalled(string folder) {
+        return File.Exists(Path.Combine(folder,@"tools\studio-bridge\node_modules\@microsoft\copilot-studio-mcp\package.json"));
+    }
+    internal static void PrepareRuntime(string folder, bool bridge, Action<string> update, Action<string,string> download) {
+        if (!File.Exists(Path.Combine(folder,@"app\node_modules\.package-lock.json")) ||
+            !File.Exists(Path.Combine(folder,@"app\node_modules\express\package.json"))) {
+            throw new Exception("The local runtime is incomplete. Download a fresh copy of Setup.");
+        }
+        if (!bridge) return;
+        update("Installing the Microsoft Studio connector from npm…");
+        download(folder,Path.Combine(folder,@"tools\studio-bridge"));
+        if (!StudioInstalled(folder)) throw new Exception("The optional connector was not installed. Clear the checkbox to continue offline.");
+        string cache=Path.Combine(folder,"cache");
+        if (Directory.Exists(cache)) Directory.Delete(cache,true);
+    }
     static void Dependencies(string folder, string cwd) {
         var info = Node(folder, "\""+Path.Combine(folder, @"runtime\node_modules\npm\bin\npm-cli.js")+"\" ci --omit=dev --ignore-scripts --no-audit --no-fund --fetch-retries=1 --registry=https://registry.npmjs.org/", cwd);
         info.EnvironmentVariables["NPM_CONFIG_USERCONFIG"] = Path.Combine(folder, "empty.npmrc");
@@ -132,7 +147,7 @@ partial class Composer {
             npm.WaitForExit();
             if (npm.ExitCode != 0) {
                 var code = System.Text.RegularExpressions.Regex.Match(errors, @"npm (?:error|ERR!) code [A-Z0-9_]+").Value;
-                throw new Exception("Download failed. "+code+" Check access to registry.npmjs.org and run Setup again.");
+                throw new Exception("Download failed. "+code+" Check registry.npmjs.org access or clear the Studio checkbox to install offline.");
             }
         }
     }
@@ -164,13 +179,7 @@ partial class Composer {
             update("Unpacking Composer and its private Node runtime…");
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("payload"))
             using(var archive=new ZipArchive(stream,ZipArchiveMode.Read)) archive.ExtractToDirectory(stage);
-            update("Downloading verified dependencies from npm…");
-            Dependencies(stage,Path.Combine(stage,"app"));
-            if(bridge) {
-                update("Installing the Microsoft Studio connector from npm…");
-                Dependencies(stage,Path.Combine(stage,@"tools\studio-bridge"));
-            }
-            Directory.Delete(Path.Combine(stage,"cache"),true);
+            PrepareRuntime(stage,bridge,update,Dependencies);
             File.WriteAllText(Path.Combine(stage,"composer.install"),ReleaseVersion);
             update("Moving the verified installation into place…");
             bool replaced = false, installed = false;
@@ -215,9 +224,9 @@ partial class Composer {
         bool launch=false, open=false;
         var form=new Form {Text=Title+" Setup",ClientSize=new Size(540,330),Font=new Font("Segoe UI",10),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,AutoScaleMode=AutoScaleMode.Dpi};
         form.Controls.Add(new Label {Text="Process Blueprint Composer",Bounds=new Rectangle(26,22,490,46),Font=new Font("Segoe UI",21,FontStyle.Bold)});
-        var message=new Label {Text="Windows Alpha  /  Install for your account\r\n\r\nCreate Copilot Studio workflows for Dynamics 365 Finance and Supply Chain Management or import your own procedure. Setup downloads dependencies from npm. Your workspace stays on this PC.",Bounds=new Rectangle(30,78,476,112)};
-        var bridge=new CheckBox {Text="Include Copilot Studio for sandbox testing",Bounds=new Rectangle(30,190,475,30),Checked=true};
-        var note=new Label {Text="Downloads Microsoft’s connector separately from npm.",Bounds=new Rectangle(30,222,475,26)};
+        var message=new Label {Text="Windows Alpha  /  Install for your account\r\n\r\nStart offline with a sample or your own procedure. Design business processes and review workflows on this PC. You can add the Studio connector later by running Setup again.",Bounds=new Rectangle(30,78,476,112)};
+        var bridge=new CheckBox {Text="Include Copilot Studio for sandbox testing",Bounds=new Rectangle(30,190,475,30),Checked=StudioInstalled(Current)};
+        var note=new Label {Text="Optional download from npm. Leave unchecked to install offline.",Bounds=new Rectangle(30,222,475,26)};
         var bar=new ProgressBar {Bounds=new Rectangle(30,190,475,10),Style=ProgressBarStyle.Marquee,Visible=false};
         var button=new Button {Text="Install",Bounds=new Rectangle(320,263,185,42)};
         form.Controls.AddRange(new Control[]{message,bridge,note,bar,button});
@@ -229,7 +238,7 @@ partial class Composer {
             try {
                 await Task.Run(()=>Install(useStudio,t=>form.Invoke(new Action(()=>message.Text=t))));
                 launch=true;
-                message.Text="You're ready to start.\r\n\r\nOpen Composer from the Start menu. Explore the Dynamics 365 catalog or take the interactive Northwind tour.";
+                message.Text="You're ready to start.\r\n\r\nOpen Composer from the Start menu. Try the Northwind tour or import a procedure. Loading the Microsoft catalog requires internet access.";
                 button.Text="Open Composer";
             } catch(Exception ex) {message.Text=ex.Message;bridge.Visible=note.Visible=true;button.Text="Try again";}
             finally {bar.Visible=false;button.Enabled=true;}
