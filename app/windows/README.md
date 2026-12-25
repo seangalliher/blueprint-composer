@@ -22,10 +22,16 @@ separately from npm. Composer's Apache license does not cover it. Check the
 [Studio access requirements](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/copilot-studio-mcp-configure)
 with your administrator before using a sandbox.
 Setup preselects Studio on upgrade if the connector is already installed.
-Clearing the checkbox replaces it with a local-only installation. To add it
+If the connector download fails, close Setup to keep your existing installation.
+Retry with network access to the npm registry. Clearing the checkbox replaces
+Studio support with a local-only installation after you confirm removal.
+The interactive confirmation defaults to keeping the connector. To add it
 later, close Composer and rerun Setup with the box checked. Back up
 your workspace before reinstalling. For unattended tests, `/quiet-local`
-omits the connector and `/quiet` includes it. Neither starts the app.
+omits the connector, even on upgrade, and `/quiet` includes it. Neither prompts
+or starts the app. Setting `NPM_CONFIG_OFFLINE=true` prevents the optional
+download. Setup uses a fresh cache and leaves the previous installation in
+place if the download fails.
 
 To identify a Windows build, open **Settings → Copy build details**. The copy
 includes the version and, for official GitHub builds, the commit, run and attempt.

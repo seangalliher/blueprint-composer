@@ -6,6 +6,19 @@ class SetupMoveTests {
     static void Main() {
         if (Composer.SignInFlag(null,false)!="0" || Composer.SignInFlag("1",false)!="0" || Composer.SignInFlag(2,false)!="0" ||
             Composer.SignInFlag(1,true)!="0" || Composer.SignInFlag(1,false)!="1") throw new Exception("Invalid sign-in preference");
+        int prompts=0;
+        Func<bool> decline=delegate { prompts++; return false; };
+        if (!Composer.ConfirmRemoval(false,false,decline) || !Composer.ConfirmRemoval(false,true,decline) ||
+            !Composer.ConfirmRemoval(true,true,decline) || prompts!=0 ||
+            Composer.ConfirmRemoval(true,false,decline) || prompts!=1 ||
+            !Composer.ConfirmRemoval(true,false,delegate {return true;})) throw new Exception("Unexpected removal decision");
+        var info=new System.Diagnostics.ProcessStartInfo();
+        info.EnvironmentVariables.Remove("NPM_CONFIG_OFFLINE");
+        Composer.ApplyOfflineMode(info,"false");
+        Composer.ApplyOfflineMode(info,"other");
+        if (info.EnvironmentVariables.ContainsKey("NPM_CONFIG_OFFLINE")) throw new Exception("Unexpected npm override");
+        Composer.ApplyOfflineMode(info,"TRUE");
+        if (info.EnvironmentVariables["NPM_CONFIG_OFFLINE"]!="true") throw new Exception("Offline restriction lost");
         string root = Path.Combine(Path.GetTempPath(),"composer-move-"+Guid.NewGuid().ToString("N"));
         string stage = Path.Combine(root,"stage");
         string current = Path.Combine(root,"current");

@@ -71,7 +71,7 @@ if ($checkBundle) {
     if ($LASTEXITCODE) {throw 'Installed runtime differs from the application lock'}
   } finally { Pop-Location }
 }
-if ($checkBundle) { Write-Output 'Verified installed dependency inventory and local setup with npm offline' }
+if ($checkBundle) { Write-Output 'Verified installed dependency inventory and local setup' }
 else { Write-Output 'Legacy setup verified dependency notices only' }
 if (Test-Path "$root/current/tools/studio-bridge/node_modules") {throw 'Unexpected connector in local setup'}
 foreach($attempt in 1..2) {
@@ -122,4 +122,28 @@ foreach($attempt in 1..2) {
   }
 }
 Write-Output 'Verified portfolio launch without and with the Studio connector'
+
+# Older candidate installers filtered all npm flags, including offline. Only
+# require this failure probe for installers built by this CI checkout.
+if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) {
+  $bridgePath = "$root/current/tools/studio-bridge/node_modules/@microsoft/copilot-studio-mcp/package.json"
+  $watched = @($database,$exe,$bridgePath,"$root/current/composer.build.json","$root/current/composer-desktop.exe")
+  $priorHashes = (Get-FileHash -LiteralPath $watched).Hash -join '|'
+  $log = "$env:RUNNER_TEMP/offline-upgrade-error.log"
+  try {
+    $env:NPM_CONFIG_OFFLINE = 'true'
+    $failed = Start-Process -FilePath $installer -ArgumentList '/quiet' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/offline-upgrade.log" -RedirectStandardError $log
+  } finally {
+    $env:NPM_CONFIG_OFFLINE = $priorOffline
+  }
+  if ($failed.ExitCode -ne 1 -or !(Select-String -LiteralPath $log -SimpleMatch 'ENOTCACHED')) {
+    throw 'Expected connector reinstall to stop on the empty offline npm cache'
+  }
+  if (((Get-FileHash -LiteralPath $watched).Hash -join '|') -cne $priorHashes) {
+    throw 'Offline failure changed the database, launchers, connector manifest or installed identity'
+  }
+  $recovered = Start-Process -FilePath $exe -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
+  if (!$recovered.WaitForExit(90000) -or $recovered.ExitCode) {throw 'Could not reopen after offline failure'}
+  Write-Output 'Verified offline npm refusal, unchanged workspace and Studio installation, and desktop recovery'
+}
 if (!(Select-String -Path "$root/current/samples/process-documents/source-to-pay/invoice-exception-triage.md" -SimpleMatch 'AP-SOP-014')) {throw 'Missing invoice procedure'}

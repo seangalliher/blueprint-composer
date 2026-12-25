@@ -137,8 +137,17 @@ partial class Composer {
         string cache=Path.Combine(folder,"cache");
         if (Directory.Exists(cache)) Directory.Delete(cache,true);
     }
+    internal static bool ConfirmRemoval(bool installed, bool requested, Func<bool> confirm) {
+        return !installed || requested || confirm();
+    }
+    internal static void ApplyOfflineMode(ProcessStartInfo info, string offline) {
+        // Honor only an explicit offline restriction. Keep all other npm overrides filtered.
+        if (String.Equals(offline, "true", StringComparison.OrdinalIgnoreCase))
+            info.EnvironmentVariables["NPM_CONFIG_OFFLINE"] = "true";
+    }
     static void Dependencies(string folder, string cwd) {
         var info = Node(folder, "\""+Path.Combine(folder, @"runtime\node_modules\npm\bin\npm-cli.js")+"\" ci --omit=dev --ignore-scripts --no-audit --no-fund --fetch-retries=1 --registry=https://registry.npmjs.org/", cwd);
+        ApplyOfflineMode(info,Environment.GetEnvironmentVariable("NPM_CONFIG_OFFLINE"));
         info.EnvironmentVariables["NPM_CONFIG_USERCONFIG"] = Path.Combine(folder, "empty.npmrc");
         info.EnvironmentVariables["NPM_CONFIG_CACHE"] = Path.Combine(folder, "cache");
         info.RedirectStandardError = true;
@@ -147,6 +156,8 @@ partial class Composer {
             npm.WaitForExit();
             if (npm.ExitCode != 0) {
                 var code = System.Text.RegularExpressions.Regex.Match(errors, @"npm (?:error|ERR!) code [A-Z0-9_]+").Value;
+                if (StudioInstalled(Current))
+                    throw new Exception("Studio download failed. "+code+" Your installed copy is unchanged. Close Setup to keep it, or retry when npm is available. Clearing the box removes the connector.");
                 throw new Exception("Download failed. "+code+" Check registry.npmjs.org access or clear the Studio checkbox to install offline.");
             }
         }
@@ -227,13 +238,29 @@ partial class Composer {
         var message=new Label {Text="Windows Alpha  /  Install for your account\r\n\r\nStart offline with a sample or your own procedure. Design business processes and review workflows on this PC. You can add the Studio connector later by running Setup again.",Bounds=new Rectangle(30,78,476,112)};
         var bridge=new CheckBox {Text="Include Copilot Studio for sandbox testing",Bounds=new Rectangle(30,190,475,30),Checked=StudioInstalled(Current)};
         var note=new Label {Text="Optional download from npm. Leave unchecked to install offline.",Bounds=new Rectangle(30,222,475,26)};
+        if (StudioInstalled(Current)) {
+            Action describe=delegate {
+                note.Text=bridge.Checked ? "Setup will download the Studio connector again from npm." :
+                    "Updating offline removes your installed Studio connector.";
+            };
+            bridge.CheckedChanged+=delegate { describe(); };
+            describe();
+        }
         var bar=new ProgressBar {Bounds=new Rectangle(30,190,475,10),Style=ProgressBarStyle.Marquee,Visible=false};
-        var button=new Button {Text="Install",Bounds=new Rectangle(320,263,185,42)};
+        var button=new Button {Text=File.Exists(Exe) ? "Update" : "Install",Bounds=new Rectangle(320,263,185,42)};
         form.Controls.AddRange(new Control[]{message,bridge,note,bar,button});
         form.FormClosing+=delegate(object o, FormClosingEventArgs e){if (!button.Enabled) e.Cancel=true;};
         button.Click+=async delegate {
             if (launch) {open=true; form.Close(); return;}
             bool useStudio=bridge.Checked;
+            if (!ConfirmRemoval(StudioInstalled(Current),useStudio,delegate {
+                return MessageBox.Show(form,
+                    "Remove the Studio connector and continue offline? Your local designs stay on this PC. To reconnect, run Setup again with Studio selected.",
+                    "Update Composer",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+            })) {
+                bridge.Checked=true;
+                return;
+            }
             button.Enabled=false; bridge.Visible=note.Visible=false; bar.Visible=true;
             try {
                 await Task.Run(()=>Install(useStudio,t=>form.Invoke(new Action(()=>message.Text=t))));
