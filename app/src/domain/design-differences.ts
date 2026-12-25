@@ -22,7 +22,7 @@ function describe(b:Blueprint,paths:ReturnType<typeof exits>){
 // Company drafts preserve the source step identifiers. Edge identifiers and
 // incoming array order may change without changing where a case goes.
 export function designDifferences(left:Blueprint,right:Blueprint){
-  const changes:{title:string;left:string;right:string}[]=[]
+  const changes:{step:string;title:string;left:string;right:string}[]=[]
   let common=0
   const a=new Map(left.nodes.map(n=>[n.id,n]))
   const b=new Map(right.nodes.map(n=>[n.id,n]))
@@ -30,7 +30,7 @@ export function designDifferences(left:Blueprint,right:Blueprint){
     const x=a.get(id)
     const y=b.get(id)
     if(!x||!y){
-      changes.push({title:'Step',left:x?.label??'Step absent',right:y?.label??'Step absent'})
+      changes.push({step:id,title:'Step',left:x?.label??'Step absent',right:y?.label??'Step absent'})
       continue
     }
     const before=changes.length
@@ -39,12 +39,12 @@ export function designDifferences(left:Blueprint,right:Blueprint){
       ['Description',x.description,y.description],['Instructions',x.instructions??'',y.instructions??''],
       ['Agent model',model(x),model(y)],
     ]){
-      if(v!==w)changes.push({title:label+' · '+x.label,left:v||'Not set',right:w||'Not set'})
+      if(v!==w)changes.push({step:id,title:label+' · '+x.label,left:v||'Not set',right:w||'Not set'})
     }
     const from=exits(left,id)
     const to=exits(right,id)
     if(JSON.stringify(from)!==JSON.stringify(to))
-      changes.push({title:'Routing · '+x.label,left:describe(left,from),right:describe(right,to)})
+      changes.push({step:id,title:'Routing · '+x.label,left:describe(left,from),right:describe(right,to)})
     if(changes.length===before)common++
   }
   return {common,changes}

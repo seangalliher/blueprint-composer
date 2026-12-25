@@ -7,7 +7,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir=mkdtempSync(join(tmpdir(),'company-browser-'))
-const app=spawn(process.execPath,['dist-server/index.js'],{env:{
+const installed=process.argv.includes('--installed')
+const root=join(process.env.LOCALAPPDATA,'ProcessBlueprintComposer','current')
+const app=spawn(installed?join(root,'runtime','node.exe'):process.execPath,['dist-server/index.js'],{
+  cwd:installed?join(root,'app'):process.cwd(),env:{
   SYSTEMROOT:process.env.SYSTEMROOT,USERPROFILE:process.env.USERPROFILE,LOCALAPPDATA:process.env.LOCALAPPDATA,
   PORT:'48972',PBC_DESKTOP:'1',PBC_DATA_DIR:dir,PBC_DEV_ORIGINS:''
 }})
@@ -50,6 +53,17 @@ try {
   await field('Process owner').fill('Partner AP')
   await button('Save changes').click()
   await expect(page.getByText(/Partner AP · 0 workflows/)).toBeVisible()
+  await button('Open blueprint').click()
+  await button('Edit diagram').click()
+  await page.locator('.studio .lane-card[data-kind=approval]').first().dblclick()
+  const rename=field('Rename selected step')
+  const original=await rename.inputValue()
+  await rename.fill('Partner reviews invoice')
+  await rename.press('Enter')
+  await button('Save revision').click()
+  await expect(button('Edit diagram')).toBeVisible()
+  await button('Portfolio').click()
+  await button('Open process').click()
   await button('View shared process').click()
   await expect(page.getByText('Compare companies (2)')).toBeVisible()
   await page.getByText('Compare designs side by side').click()
@@ -62,6 +76,21 @@ try {
   await expect(diff.getByText('Joint venture policy',{exact:true})).toBeVisible()
   await expect(diff.getByText(/matching steps/)).toBeVisible()
   await checkAccess(page,'Compare company variations')
+  const inspect=button('Inspect on blueprint').first()
+  await inspect.click()
+  const plan=page.getByRole('dialog',{name:'Compare blueprints'})
+  const active=plan.locator('.lane-card[aria-pressed=true]')
+  await expect(active).toContainText(original)
+  await plan.getByRole('button',{name:/Joint venture · v/}).click()
+  await expect(active).toContainText('Partner reviews invoice')
+  await expect(active).toBeInViewport()
+  await checkAccess(page,'Inspect company approval')
+  await plan.locator('.lane-card').first().click()
+  const start=await active.innerText()
+  await plan.getByRole('button',{name:/Parent · v/}).click()
+  await expect(active).toHaveText(start)
+  await page.keyboard.press('Escape')
+  await expect(inspect).toBeFocused()
   await diff.getByRole('combobox',{name:'First design'}).selectOption({label:'Joint venture'})
   await expect(diff.getByRole('combobox',{name:'Second design'}).locator('option:checked')).toHaveText('Parent')
   await page.reload()

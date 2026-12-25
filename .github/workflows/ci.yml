@@ -83,7 +83,7 @@ jobs:
         env:
           PBC_A11Y: '1'
         run: |
-          foreach ($scenario in 'strategy', 'journal', 'deployment') {
+          foreach ($scenario in 'strategy', 'journal', 'deployment', 'company') {
             node "windows/$scenario-smoke.mjs" --installed
             if ($LASTEXITCODE) { throw "Installed $scenario walkthrough failed" }
           }

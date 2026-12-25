@@ -1066,7 +1066,10 @@ with a local design or select two companies that adopted it. Check each
 company’s starting revision first. Differences can reflect an older base,
 a deliberate local choice, or both. The view compares owners, reviewers,
 goals, measures, notes, step definitions and outgoing routes, including
-a change to where an approval leads. It does not compare deployed systems
+a change to where an approval leads. Choose **Inspect on blueprint** under
+a changed step. Switch between companies to follow the same step, even
+if its name changed. Close the diagram to return to the comparison.
+This view does not compare deployed systems
 or prove that a control works. This view is read-only.
 
 ### Trace the Business Core

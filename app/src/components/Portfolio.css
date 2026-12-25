@@ -125,6 +125,13 @@
 .company-summary summary{cursor:pointer;font-weight:600;color:var(--pbc-link)}
 .company-context,.company-fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
 .company-context{margin-top:16px}
+.modal.compare-plan{width:min(1400px,96vw);max-width:96vw;max-height:94dvh;overflow:auto;padding:0;background:var(--pbc-surface);color:var(--pbc-text);overflow-wrap:anywhere}
+.compare-plan .modal-inner{padding:clamp(8px,2vw,20px);display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.compare-plan .lane-scroll{max-height:55dvh}
+.compare-picker{display:flex;flex-wrap:wrap;gap:6px}
+.compare-picker button{background:var(--pbc-surface);color:var(--pbc-text);padding:10px;border:1px solid var(--pbc-border);border-radius:8px;cursor:pointer;overflow-wrap:anywhere}
+.compare-picker button[aria-pressed=true]{color:var(--pbc-link);background:var(--pbc-accent-soft);border-color:currentColor}
+.company-differences section>button{margin-top:8px}
 .company-differences .company-fields{margin-block:14px}
 .company-differences select{width:100%;min-width:0;min-height:40px}
 .company-differences section{margin-block:14px;overflow-wrap:anywhere}
