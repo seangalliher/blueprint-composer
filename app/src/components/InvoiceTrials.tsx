@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { checkPriceRule, currentStep, type CompanyView } from '../domain/company-design'
-import { portableTrial, readTrial, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
+import { openTrials, trialSummary, type TrialSummary, portableTrial, readTrial, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
 import { downloadText, requestJson } from '../ui/workbench'
 import './InvoiceTrials.css'
 
-type Scope = {company:string; process:string; fingerprint?:string; version?:number}
+type Scope = {onTrial?:(summary:TrialSummary)=>void; company:string; process:string; fingerprint?:string; version?:number}
 type State = { view:CompanyView; history:Trial[] }
 export function InvoiceTrials(scope:Scope) {
   const [state,set] = useState<State>()
@@ -41,6 +41,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
   const [message,say]=useState('')
   const [imported,preview]=useState('')
   const p=view.current.processes.find(item=>item.id===scope.process)
+  const pending=openTrials(history)
   const latest=view.history[0]
   const price=p && latest && checkPriceRule(p,latest.draft)
   const links=latest?.draft.requirements?.filter(r=>r.process===scope.process && r.setting==='tolerance')
@@ -63,6 +64,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
         company:scope.company,process:scope.process,version:latest.version,fingerprint:view.fingerprint,
         previous:history[0]?.id ?? null,retry:retry?.id ?? null,owner,feedback,action,expected,
       })})
+      scope.onTrial?.(trialSummary(items))
       saved(items)
       reset('')
       say('Feedback saved to this company. The design and services stayed unchanged.')
@@ -109,11 +111,13 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
       </>}
     </fieldset> : <p>Save a current Dynamics 365 company design with a 1% or 2% tolerance linked to the invoice price decision. Reopen the process to rehearse it.</p>}
     {message && <p role="status">{message}</p>}
-    {history.length>0 && <p><strong>Local rehearsal history</strong></p>}
+    {history.length>0 && <p><strong>Local rehearsal history</strong> · Open follow-ups · {pending.length}</p>}
+    {pending.length>0 && <p>Open trial {pending.map(x=>x.number).join(', ')} and choose Retest this case. A separate passing trial leaves earlier feedback open.</p>}
     {history.map((item,index)=>{
       const prior=history.find(h=>h.id===item.retry)
       return <details key={item.id}>
         <summary>Trial {history.length-index} · {item.percent}% · {item.action}</summary>
+        {pending.some(x=>x.trial.id===item.id) && <p><strong>Follow-up needed</strong> · {item.expected===item.result?'Review requested':'Different route'}</p>}
         <p>Design v{item.version} · Process v{item.processVersion} · Blueprint v{item.revision} · {item.step} · {new Date(item.time).toLocaleString()}</p>
         <p>Expected · {item.expected}<br/>Simulated · {item.result}</p>
         {prior && <p>Retest of trial {history.length-history.indexOf(prior)} · {prior.percent}% → {item.percent}% · {prior.result} → {item.result}</p>}

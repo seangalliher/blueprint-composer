@@ -10,7 +10,7 @@ import {change as stepChange,cadence as planCadence,planRows,type Plan} from '..
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { compareSamples, type SampleReceipt, type SampleReview } from '../src/domain/company-examples.js'
 import { readExamples } from '../src/domain/invoice-examples.js'
-import { trialCase, trialInput, trialResult, type Trial } from '../src/domain/invoice-trial.js'
+import { trialCase, trialInput, trialResult, trialSummary, type Trial } from '../src/domain/invoice-trial.js'
 import { checkApprovals, type ImpactReport } from '../src/domain/approval-regression.js'
 import { simulateTolerance, type SwitchReport } from '../src/domain/invoice-simulation.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
@@ -2171,12 +2171,14 @@ export class BlueprintStore {
         const {config,process,revision,time}=JSON.parse(String(row.receipt)) as SampleReceipt
         return {config,process,revision,time}
       })
-    const trials=this.database.prepare(
-      'SELECT record FROM invoice_trials WHERE rowid IN (SELECT max(rowid) FROM invoice_trials WHERE company=? GROUP BY process) ORDER BY rowid DESC',
-    ).all(id).map(row=>{
-      const {process,version,revision,fingerprint,percent,result,expected,action,time}=JSON.parse(String(row.record)) as Trial
-      return {process,version,revision,fingerprint,percent,result,expected,action,time}
-    })
+    const byProcess=new Map<string,Trial[]>()
+    for (const row of this.database.prepare('SELECT record FROM invoice_trials WHERE company=? ORDER BY rowid DESC').iterate(id)) {
+      const trial=JSON.parse(String(row.record)) as Trial
+      const series=byProcess.get(trial.process) ?? []
+      series.push(trial)
+      byProcess.set(trial.process,series)
+    }
+    const trials=Array.from(byProcess.values(),trialSummary)
     return {current,duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   recordFinanceCheck(value:unknown) {

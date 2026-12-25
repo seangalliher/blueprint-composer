@@ -29,6 +29,7 @@ function Prerequisites({ row }: {
 }
 
 export function ImplementationReview({
+  onTrial,
   switchBlock,
   isolation,
   align,
@@ -39,6 +40,7 @@ export function ImplementationReview({
   open,
   change,
 }: {
+  onTrial?:(summary:import('../domain/invoice-trial').TrialSummary)=>void
   switchBlock?:string
   isolation?:CompanyView['isolation']
   align?:(process:string,percent:number)=>Promise<void>
@@ -109,7 +111,7 @@ export function ImplementationReview({
         )}
         {price.blocked && !desired && <p>Only the 1% and 2% invoice examples have a reviewed workflow. Other rules need a separate design.</p>}
         {price.blocked && p.workflows.length>0 && <p>Review existing workflows separately. This blueprint is already linked.</p>}
-        {price.linked && snapshot && align && <InvoiceTrials key={JSON.stringify([snapshot.company,p.id,snapshot.version,snapshot.fingerprint])} {...snapshot} process={p.id}/>}
+        {price.linked && snapshot && align && <InvoiceTrials onTrial={onTrial} key={JSON.stringify([snapshot.company,p.id,snapshot.version,snapshot.fingerprint])} {...snapshot} process={p.id}/>}
         {notice && <p role="status">{notice}</p>}
       </div>}
       {p.drift && <strong>The shared design changed. Review the differences before rollout.</strong>}

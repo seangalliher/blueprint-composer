@@ -348,6 +348,11 @@ export function CompanyDesign({
           )}
           {tab === 'Business Core' && (
             <CorePlan
+              onTrial={summary=>set(current=>{
+                if(!current?.rehearsals || current.current.company.id!==id) return current
+                const rest=current.rehearsals.trials.filter(t=>t.process!==summary.process)
+                return {...current,rehearsals:{...current.rehearsals,trials:[summary,...rest]}}
+              })}
               align={!dirty && latest?.fingerprint===view.fingerprint ? align : undefined}
               change={requirements => update({ requirements })}
               dirty={dirty}

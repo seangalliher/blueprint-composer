@@ -19,6 +19,28 @@ export type Trial = z.infer<typeof trialInput> & {
   result:string; source:string; sourceVersion:number
 }
 
+// Histories are newest first. A new trial can only supersede the specific
+// trial it retested. A sibling investigation stays open even if another passes.
+export function openTrials(history: Trial[]) {
+  const superseded = new Set<string>()
+  return history.flatMap((trial,index) => {
+    if (trial.retry) superseded.add(trial.retry)
+    if (superseded.has(trial.id) ||
+        (trial.action === 'Accept local result' && trial.expected === trial.result)) return []
+    return [{number: history.length-index, trial}]
+  })
+}
+
+export function trialSummary(history:Trial[]) {
+  const {process,version,revision,fingerprint,percent,result,expected,action,time}=history[0]
+  const followUps = openTrials(history).map(({number,trial})=>({
+    number, revision:trial.revision, action:trial.action, expected:trial.expected, result:trial.result,
+  }))
+  return {process,version,revision,fingerprint,percent,result,expected,action,time,followUps}
+}
+
+export type TrialSummary = ReturnType<typeof trialSummary>
+
 export function trialResult(percent:number) {
   const line = rehearseInvoice(exampleLine)
   if (!line.input || (percent!==1 && percent!==2)) throw Error('Unsupported invoice example')

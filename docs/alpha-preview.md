@@ -816,6 +816,13 @@ company setting alone leaves the workflow unchanged.
    The same expectation now matches. Record the decision. The original
    feedback stays with the original revision.
 
+Check **Progress** → **Local rehearsals** for open follow-ups by process.
+An investigation or revision request stays visible even if a separate trial
+passes. Retest the listed trial with its original expectation. Choosing
+**Accept local result** on a matching retest resolves that branch only.
+If you request another revision, the follow-up moves to the new trial.
+The dashboard omits reviewer names and feedback text.
+
 **Export expectation only** shares the fixed scenario identifier and the
 requested route. Importing it requires review. It never carries notes,
 company identifiers or an acceptance. Local trials do not run Studio, verify

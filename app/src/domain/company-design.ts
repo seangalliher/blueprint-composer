@@ -287,7 +287,7 @@ export type CompanyView = {
   observations: Record<string, number>
   rehearsals?: {
     packs:Pick<import('./company-examples').SampleReceipt,'config'|'process'|'revision'|'time'>[]
-    trials:Pick<import('./invoice-trial').Trial,'process'|'version'|'revision'|'fingerprint'|'percent'|'result'|'expected'|'action'|'time'>[]
+    trials:import('./invoice-trial').TrialSummary[]
   }
   priceSwitchBlocks?: Record<string,string>
 }

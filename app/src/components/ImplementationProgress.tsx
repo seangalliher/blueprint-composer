@@ -31,6 +31,7 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
   },[dirty,view])
   const p = implementation(view,draft,dirty,receipt)
   const owner = draft.owner
+  const pending = view.rehearsals?.trials.reduce((sum,t)=>sum+t.followUps.length,0) ?? 0
   const published = p.processes.filter(x=>x.published).length
   const baseline = !p.latest ? 'Not saved' : dirty ? 'Unsaved edits' : p.changed ? 'Review changes' :
     p.latest.reviewed ? 'Owner reviewed' : 'Draft'
@@ -92,7 +93,7 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
     </Stage>
     {view.rehearsals && (view.rehearsals.packs.length>0 || view.rehearsals.trials.length>0) &&
       <Stage icon={<FlaskConical/>} title="Local rehearsals" owner={owner}
-        status={'Saved packs · '+view.rehearsals.packs.length+' / Processes tested · '+view.rehearsals.trials.length}>
+        status={'Saved packs · '+view.rehearsals.packs.length+' / Processes tested · '+view.rehearsals.trials.length+(pending?' / Open follow-ups · '+pending:'')}>
         <p>These examples stay in Composer. They do not confirm sandbox data, workflow runs or deployment.</p>
         {view.rehearsals.packs.length>0 && <>
           <strong>Saved sample packs</strong>
@@ -116,6 +117,15 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
               <strong>{source?.name ?? 'Previous process'} · v{t.revision} · {t.percent}%</strong>
               <p>Expected {t.expected}. Observed {t.result}.</p>
               <p>{new Date(t.time).toLocaleDateString()} · {t.action}{stale && ' · Design changed. Repeat the check.'}</p>
+                {t.followUps.length>0 && <details>
+                  <summary>Open follow-ups · {t.followUps.length}</summary>
+                  <ul>{t.followUps.map(f=><li key={f.number}>Trial {f.number} · Blueprint v{f.revision} · {f.action}
+                    <br/>Expected {f.expected}. Simulated {f.result}.</li>)}</ul>
+                  {source && <>
+                    <p>In the process overview, open the $1.50 rehearsal and retest the listed trial to keep its original expectation.</p>
+                    <button type="button" onClick={()=>inspect(t.process)}>Review feedback for {source.name}</button>
+                  </>}
+                </details>}
             </div>
           })}
         </>}

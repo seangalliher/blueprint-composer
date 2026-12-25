@@ -4,6 +4,7 @@ import { setupPlan } from '../domain/setup-plan'
 import { currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
 
 export function CorePlan({
+  onTrial,
   align,
   view,
   draft,
@@ -12,6 +13,7 @@ export function CorePlan({
   inspect,
   change,
 }: {
+  onTrial?:(summary:import('../domain/invoice-trial').TrialSummary)=>void
   align?:(process:string,percent:number)=>Promise<void>
   view: CompanyView
   draft: Design
@@ -140,6 +142,7 @@ export function CorePlan({
       {!view.current.processes.length && <p>No processes assigned yet.</p>}
       {view.current.processes.map((p) => (
         <ImplementationReview
+          onTrial={onTrial}
           align={align}
           switchBlock={view.priceSwitchBlocks?.[p.id]}
           isolation={align && view.isolation?.process===p.id?view.isolation:undefined}

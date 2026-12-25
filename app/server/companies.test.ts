@@ -192,6 +192,9 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(()=>db.saveInvoiceTrial({...trial,process:sister.id})).toThrow()
     const [baseline]=db.saveInvoiceTrial(trial)
     expect(baseline).toMatchObject({percent:2,companyPercent:1,result:'AP - routine review',revision:1})
+    const open=db.companyDesign(company.id).rehearsals!.trials[0]
+    expect(open.followUps).toEqual([{number:1,revision:1,action:baseline.action,expected:baseline.expected,result:baseline.result}])
+    expect(JSON.stringify(open)).not.toContain(trial.feedback)
     expect(()=>db.saveInvoiceTrial(trial)).toThrow()
     const portable=portableTrial(baseline)
     expect(Object.keys(readTrial(portable)).sort()).toEqual(['expected','scenario'])
@@ -254,7 +257,7 @@ it('switches only an undeployed company invoice variant, retaining step links an
     const [replay,prior]=db.saveInvoiceTrial(current)
     const summary=db.companyDesign(company.id).rehearsals!
     expect(summary.trials).toHaveLength(1)
-    expect(summary.trials[0]).toMatchObject({revision:2,result:replay.result})
+    expect(summary.trials[0]).toMatchObject({revision:2,result:replay.result,followUps:[]})
     expect(summary.trials[0]).not.toHaveProperty('feedback')
     expect(prior).toEqual(baseline)
     expect(replay).toMatchObject({result:'Buyer - verify price',percent:1,revision:2,retry:baseline.id})
