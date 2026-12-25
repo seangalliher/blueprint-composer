@@ -85,7 +85,16 @@ describe('design tokens', () => {
   })
 })
 
-describe.each([['light', light], ['dark', dark]] as const)('%s theme palette', (_theme, palette) => {
+function variant(name: string, mode: string, base: Map<string,string>) {
+  const overrides = declarations(new RegExp('html\\[data-palette="'+name+'"\\]\\[data-theme="'+mode+'"\\]\\s*\\{([^}]*)\\}'))
+  expect(overrides.size).toBeGreaterThan(0)
+  return new Map([...base,...overrides])
+}
+
+describe.each([['light', light], ['dark', dark],
+  ['graphite light', variant('graphite','light',light)], ['graphite dark', variant('graphite','dark',dark)],
+  ['forest light', variant('forest','light',light)], ['forest dark', variant('forest','dark',dark)],
+] as const)('%s theme palette', (_theme, palette) => {
   const token = (name: string) => parseColor(palette.get(`--pbc-${name}`) ?? '')
   const surfaces = ['bg', 'bg-elevated', 'surface', 'surface-soft'].map(name => token(name).rgb)
   const tints = surfaces.map(surface => over(token('accent-soft'), surface))
