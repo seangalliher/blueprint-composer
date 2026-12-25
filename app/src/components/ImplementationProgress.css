@@ -1,0 +1,86 @@
+.ip-panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pf .company-design .pf-form {
+  border: 0;
+  padding: 12px 18px;
+  margin: 0;
+  gap: 14px;
+  min-width: 0;
+}
+.pf .company-design .company-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,106px),1fr));
+  gap: 4px;
+  background: var(--pbc-surface-soft);
+  padding: 4px;
+  border-radius: 10px;
+}
+.pf .company-design .company-pages button {
+  padding: 6px 3px;
+  font-size: 13px;
+  min-width: 0;
+  min-height: 40px;
+  border-color: transparent;
+  color: var(--pbc-text);
+  background: transparent;
+}
+.pf .company-design .company-pages button[aria-pressed=true] {
+  background: var(--pbc-surface);
+  border-color: var(--pbc-border);
+  color: var(--pbc-link);
+  font-weight: 700;
+}
+.pf .company-design .company-pages button:hover {border-color: var(--pbc-link)}
+.pf .ip-panel .ip-overview {
+  background: var(--pbc-accent-soft);
+  padding: 16px;
+  border-radius: 12px;
+  border-inline-start: 4px solid var(--pbc-link);
+}
+.pf .ip-panel .ip-overview small, .ip-next strong {
+  color: var(--pbc-link);
+  font-weight: 700;
+}
+.pf .ip-panel .ip-overview h3 {
+  font-size: 22px;
+  line-height: 1.25;
+  margin: 6px 0 0;
+}
+.pf .ip-panel p {margin: 5px 0}
+.pf .ip-next button {display:inline-flex;align-items:center;gap:8px}
+.ip-panel svg {width: 18px; height: 18px; flex-shrink: 0}
+.ip-next, .ip-stage > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+.ip-next {flex-wrap: wrap}
+.ip-next > div {flex: 1 1 290px}
+.ip-panel .ip-stage {
+  background: var(--pbc-surface);
+  border-radius: 10px;
+  border: 1px solid var(--pbc-border);
+  min-width: 0;
+}
+.ip-stage > summary {cursor: pointer; list-style: none}
+.ip-stage > summary::-webkit-details-marker {display:none}
+.ip-stage > summary::after {content: '+';font-size: 20px}
+.ip-stage[open] > summary::after {content: '−'}
+.ip-stage > summary svg {color: var(--pbc-link)}
+.ip-stage > summary strong {flex: 1}
+.ip-stage > summary span, .ip-stage time {font-size: 13px;color: var(--pbc-text-muted)}
+.ip-stage > div, .ip-stage > ol {padding: 0 16px 14px}
+.ip-stage > ol {list-style: none}
+.ip-stage li {margin: 6px 0}
+.ip-stage button, .ip-stage a {margin: 6px 8px 0 0; max-width: 100%}
+.ip-process {border-top: 1px solid var(--pbc-border); padding: 12px 0}
+@media(max-width: 640px){
+  .ip-stage > summary {display:grid;grid-template-columns:18px minmax(0,1fr) 16px;gap:4px 8px}
+  .ip-stage > summary span {grid-column:2}
+  .ip-stage > summary::after {grid-column:3;grid-row:1}
+}

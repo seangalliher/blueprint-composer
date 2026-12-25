@@ -1,0 +1,31 @@
+---
+title: Company implementation progress
+status: Proposed
+---
+
+# AD-0051 · Show the evidence behind company progress
+
+- Human decision owner: Project maintainer
+- Delivery status: Company model and saved workflow links
+- Dependencies: [AD-0050](AD-0050-company-preflight.md)
+
+## First Implementation Slice
+
+Add a progress view to the selected company's existing model. Derive stages
+from local designs, shared process revisions, workflow links and the most
+recent completed Finance check for the same scope. Do not count preflight
+reads, declarations, saved drafts or checkmarks as implementation. Keep
+manual evidence separate from service results. Do not assign an ERP stage
+to an independent company.
+
+Provide stage-specific next actions and activity dates. Re-read local
+evidence when entering the view. Do not contact cloud services, carry a
+receipt across targets, or treat historical verification as present health.
+Suppress saved results when edits or dependency changes invalidate scope.
+The dashboard cannot authorize actions.
+
+## Validation
+
+Exercise new and existing entities, partial references, a proposed code
+already in use, a changed workflow revision, missing and stale evidence,
+independent organizations, return navigation and narrow desktop windows.

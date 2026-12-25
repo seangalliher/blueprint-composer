@@ -1,0 +1,82 @@
+import { currentStep, entityConflicts, type CompanyView, type Design } from './company-design'
+import { compareSetup } from './core-foundation'
+import { ledgerSelection, companyNextStep, comparisons, prerequisites, type FinanceReceipt } from './ledger-check'
+
+type Process = CompanyView['current']['processes'][number]
+export function linkState(process:Process, environment?:string) {
+  return process.workflows.map(w=>{
+    const status = !w.current ? 'Earlier blueprint'
+      : !w.environment ? 'Unknown target'
+      : environment && environment.toLowerCase() !== w.environment.toLowerCase() ? 'Other environment'
+      : w.verification !== 'service-verified' || !w.serviceRevision ? 'Unverified link'
+      : w.stage === 'published' ? 'Published at last check'
+      : w.stage === 'draft' ? 'Studio draft' : 'Unknown status'
+    return { ...w, status }
+  })
+}
+
+export function implementation(view:CompanyView, draft:Design, dirty:boolean, saved?:FinanceReceipt) {
+  const latest = view.history[0]
+  const changed = !!latest && latest.fingerprint !== view.fingerprint
+  const selection = !dirty && ledgerSelection(view)
+  const erp = draft.environment === 'Dynamics 365'
+  const target = erp ? draft.core?.environmentId : undefined
+  const conflicts = erp && view.duplicate ? entityConflicts(draft,view.peers) : []
+  const receipt = erp && saved && selection && Object.entries(selection).every(([key,value])=>
+    saved.selection[key as keyof typeof selection]===value) && selection.preflight===saved.selection.preflight
+    ? saved : undefined
+  const preflight = draft.core?.mode === 'New company'
+  const flags = receipt?.comparison
+  const references = (preflight ? prerequisites.filter(row=>row[5]!=='entity') : comparisons)
+    .filter(([,key])=>flags?.[key]===true).length
+  const collision = preflight && (flags?.companyVisible || flags?.ledgerVisible)
+  const rows = erp && draft.core ? compareSetup(view.current.company.entity,draft,draft.core) : []
+  const differences = rows.filter(r=>['Different','Conflicting sources','Reported absent'].includes(r.status))
+  const processes = view.current.processes.map(p=>{
+    const links = linkState(p,target)
+    const required = draft.requirements?.filter(r=>currentStep([p],r)) ?? []
+    const published = links.some(link=>link.status==='Published at last check') && !p.drift && !changed && !dirty && (!erp || !!target && draft.core?.entity===view.current.company.entity && !conflicts.length)
+    return {...p,links,required,published}
+  })
+  const outdated = draft.requirements?.some(link=>!currentStep(processes,link))
+  const focus = (text:string,page:string,action:string)=>({text,page,action})
+  function next() {
+    if (dirty || !latest) return !draft.owner.trim() || !draft.calendar.trim() || !draft.ledger.trim()
+      ? focus('Set the design owner and company settings.','Configuration','Finish configuration')
+      : focus('Save this version before checking its implementation.','Review','Review draft')
+    if (changed || outdated || processes.some(p=>p.drift))
+      return focus('Review changed process dependencies before relying on earlier evidence.','Business Core','Review dependencies')
+    if (erp) {
+      if (!view.current.company.entity) return focus('Add a legal entity code in Manage companies.','Configuration','Review company')
+      if (conflicts.length || !target || draft.core?.entity!==view.current.company.entity)
+        return focus(conflicts[0] ?? 'Confirm the intended entity and Finance environment.','Core setup','Check target')
+      if (differences.length) return focus('Resolve the recorded differences before continuing.','Core setup','Compare settings')
+      if (!selection) return focus('Check the saved entity code, calendar and chart keys.','Configuration','Review settings')
+      if (!flags) return focus(preflight ? 'Check whether this company code is visible and find its shared settings.' :
+        'Compare the saved design against its Finance ledger.','Review',preflight?'Review preflight':'Review ledger')
+      if (preflight) return focus(companyNextStep(flags,!!draft.core?.profile),
+        collision || references<3 ? 'Review' : 'Core setup',collision || references<3 ? 'Inspect findings' : 'Review legal entity')
+      if (references<4) return focus('Review the differences from the last Finance check.','Review','Inspect findings')
+    }
+    if (!processes.length) return focus('Use a shared process from the portfolio to start this company’s process map.','Business Core','Review process scope')
+    if (!latest.reviewed) return focus('Check the remaining dependencies and record the owner review.','Review','Review design')
+    return focus('Confirm each workflow version and its operating controls.','Business Core','Inspect workflows')
+  }
+  const previous = view.history[1]?.draft
+  const delta = previous && latest ? ([
+    ['Target system',previous.environment,latest.draft.environment],
+    ['Company code',previous.core?.entity,latest.draft.core?.entity],
+    ['Environment',previous.core?.environmentId,latest.draft.core?.environmentId],
+    ['Country',previous.country,latest.draft.country],
+    ['Currency',previous.currency,latest.draft.currency],
+    ['Calendar',previous.calendar,latest.draft.calendar],
+    ['Chart',previous.ledger,latest.draft.ledger],
+  ] as const).filter(([,a,b])=>a!==b) : []
+  const events = [
+    ...view.history.map(r=>({date:r.date,text:'Design v'+r.version+(r.reviewed?' · Owner review recorded':' · Draft saved')})),
+    ...processes.flatMap(p=>p.links.map(l=>({date:l.linkedAt,text:p.name+' · Linked '+l.name}))),
+    ...(receipt?[{date:receipt.checkedAt,text:preflight?'Company preflight completed':'Ledger comparison completed'}]:[]),
+  ].filter(e=>e.date && Number.isFinite(Date.parse(e.date))).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,6)
+  return {latest,changed,erp,target,conflicts,receipt,preflight,flags,references,collision,differences,processes,
+    next:next(),delta,events,rows,outdated}
+}

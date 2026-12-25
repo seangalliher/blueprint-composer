@@ -2,7 +2,7 @@ import { companyLabel } from '../domain/companies'
 import { GroupCoverage } from './GroupCoverage'
 import { ChangePlans } from './ChangePlans'
 import { ObjectTree } from './ObjectTree'
-import { ListTree } from 'lucide-react'
+import { ListTree, ListChecks } from 'lucide-react'
 import { CompanyDesign } from './CompanyDesign'
 import { useState, useMemo, type ReactNode } from 'react'
 import {
@@ -70,6 +70,7 @@ export function CompanyModel({
 }: Props) {
   const [tree, showTree] = useState(false)
   const [foundation, showCore] = useState('')
+  const [progress, startProgress] = useState(false)
   const entries = useMemo(() => {
     const adoption = new Map(directory.adoptions.map((a) => [a.processId, a]))
     const companies = new Map(directory.companies.map((c) => [c.id, c]))
@@ -195,15 +196,19 @@ export function CompanyModel({
           {!sample && directory.companies.length>0 && <GroupCoverage go={switchCompany}/>}
           {org && <ChangePlans key={org.id} company={org.id}/>}
           {org && (
-            <button onClick={() => showCore(org.id)}>
+            <button onClick={() => { startProgress(false); showCore(org.id) }}>
               <Database />
               Business Core
             </button>
           )}
+          {org && <button onClick={()=>{ startProgress(true); showCore(org.id) }}>
+            <ListChecks/>Implementation
+          </button>}
         </div>
         {org && foundation === org.id && (
           <CompanyDesign
             foundation
+            progress={progress}
             id={org.id}
             close={() => showCore('')}
             open={(id) => {

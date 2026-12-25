@@ -766,6 +766,12 @@ In the desktop app, connect to the intended Studio sandbox. In **Core setup**, e
 
 The panel lists six setup tables from connector metadata. It sends no proposal or company fields, reads no ERP rows and changes no settings. A listed table does not establish access to a particular record. Missing or incomplete metadata leaves availability unknown. The panel retains the timestamped result only while open in Core setup. Recheck after changing sessions.
 
+### Review implementation progress
+
+Select a company in **Company model → Implementation**. Expand a stage for its owner, required checks and next action. The Progress tab is also available inside the company design. Compare changes since the preceding saved version and review recent activity. Independent designs omit the Finance stages.
+
+A completed preflight counts shared references separately from company creation. A matching ledger check covers four values only. The workflow summary counts processes with a published, service-verified link for the current blueprint and applicable target. The saved status is historical. Recheck live status before rollout. Opening Progress reads only the local workspace.
+
 ### Check a proposed company before creation
 
 Choose **New company**, save the draft and open **Review → Check a proposed company in Finance**. Review the sandbox and independently verify its Finance host. Validate, create a manual draft, then choose whether to activate it for one check. Running may use credits. Studio retains the workflow and run history.

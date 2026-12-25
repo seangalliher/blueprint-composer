@@ -146,6 +146,7 @@ export function assess(
         workflows: p.workflows.map((w) => ({
           name: w.name,
           stage: w.lifecycle,
+          linkedAt: w.linkedAt,
           environment: studioWorkflowIdentity(w.url)?.environmentId,
           workflowId: studioWorkflowIdentity(w.url)?.workflowId,
           serviceRevision: w.serviceRevision,

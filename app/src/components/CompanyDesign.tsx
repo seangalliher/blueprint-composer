@@ -11,6 +11,7 @@ import {
   type CompanyView,
 } from '../domain/company-design'
 import { requestJson } from '../ui/workbench'
+import { ImplementationProgress } from './ImplementationProgress'
 import { CorePlan } from './CorePlan'
 import { FinanceDefinitions } from './FinanceTemplate'
 import { LedgerCheck } from './LedgerCheck'
@@ -34,11 +35,13 @@ function start(pack: Design['pack']): Design {
   }
 }
 export function CompanyDesign({
+  progress = false,
   foundation = false,
   id,
   close,
   open,
 }: {
+  progress?: boolean
   foundation?: boolean
   id: string
   close: () => void
@@ -50,7 +53,7 @@ export function CompanyDesign({
   const [busy, lock] = useState(true)
   const [dirty, mark] = useState(false)
   const [agree, check] = useState(false)
-  const [tab, show] = useState(foundation ? 'Business Core' : 'Capabilities')
+  const [tab, show] = useState(progress ? 'Progress' : foundation ? 'Business Core' : 'Capabilities')
   useEffect(() => {
     let live = true
     requestJson<CompanyView>('/api/company-design/' + id)
@@ -171,8 +174,9 @@ export function CompanyDesign({
             </small>
             <small>{gaps.length} open checks</small>
           </div>
-          <div className="pf-tools">
+          <div className="pf-tools company-pages">
             {[
+              'Progress',
               'Capabilities',
               'Configuration',
               'Business Core',
@@ -189,6 +193,8 @@ export function CompanyDesign({
               </button>
             ))}
           </div>
+          {tab === 'Progress' && <ImplementationProgress view={view} draft={draft} dirty={dirty} go={show}
+            inspect={process=>{ if(leave()) open(process) }} />}
           {tab === 'Capabilities' && (
             <>
               <label>

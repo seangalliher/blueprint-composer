@@ -17,7 +17,7 @@ export function WorkflowReadback({
   processId,
   disabled,
 }: {
-  workflow: Workflow
+  workflow: Omit<Workflow, 'linkedAt'>
   processId: string
   disabled?: boolean
 } & (

@@ -1,0 +1,59 @@
+import { expect, it } from 'vitest'
+import { packs, type CompanyView, type Design } from './company-design'
+import { emptyFoundation } from './core-foundation'
+import { ledgerSelection, type FinanceReceipt } from './ledger-check'
+import { implementation } from './implementation-progress'
+
+const environmentId = crypto.randomUUID()
+const id = crypto.randomUUID()
+const fingerprint = 'a'.repeat(64)
+const draft: Design = {
+  ...packs.Acquisition, pack:'Acquisition', owner:'Controller', environment:'Dynamics 365',
+  currency:'USD', calendar:'Fiscal',ledger:'Shared',country:'US',
+  core:{...emptyFoundation('DEMO'),environmentId},
+}
+const view:CompanyView = {
+  fingerprint,duplicate:false,observations:{},
+  current:{company:{id,name:'Sample',entity:'DEMO',version:1},processes:[],issues:[],gaps:[],pack:packs.Acquisition},
+  history:[{company:id,previous:0,version:1,fingerprint,draft,reviewed:false,date:'2026-01-01T00:00:00Z'}],
+}
+const receipt:FinanceReceipt = {
+  selection:ledgerSelection(view)!,runId:'test',revision:'v2',host:'demo.operations.dynamics.com',
+  workflow:'https://copilotstudio.microsoft.com/environments/'+environmentId+'/flows/'+crypto.randomUUID(),
+  disabled:true,checkedAt:'2026-01-02T00:00:00Z',
+  comparison:{companyVisible:false,ledgerVisible:false,currency:true,calendar:true,ledger:true},
+}
+it('separates shared reference checks, partial setup and legal entity creation',()=>{
+  const result = implementation(view,draft,false,receipt)
+  expect(result.references).toBe(3)
+  expect(result.next.action).toBe('Review legal entity')
+  expect(result.events[0].text).toContain('preflight')
+  const partial = implementation(view,draft,false,{...receipt,comparison:{...receipt.comparison,ledgerVisible:true}})
+  expect(partial.collision).toBe(true)
+  expect(partial.next.text).toContain('reconcile')
+  const missing = implementation(view,draft,false,{...receipt,comparison:{...receipt.comparison,calendar:false}})
+  expect(missing.next.text).toContain('Fiscal calendar')
+})
+it('drops unrelated, dirty and outdated evidence',()=>{
+  for (const change of [{version:2},{environment:crypto.randomUUID()},{id:crypto.randomUUID()},{preflight:undefined}])
+    expect(implementation(view,draft,false,{...receipt,selection:{...receipt.selection,...change}}).receipt).toBeUndefined()
+  expect(implementation(view,draft,true,receipt).receipt).toBeUndefined()
+  expect(implementation({...view,fingerprint:'b'.repeat(64)},draft,false,receipt).next.action).toBe('Review dependencies')
+  expect(implementation(view,draft,false).next.action).toBe('Review preflight')
+})
+it('keeps the ERP stages optional and checks linked workflow target and service revision',()=>{
+  const independent:Design={...draft,environment:'Independent',core:undefined}
+  const link={name:'Flow',stage:'published' as const,verification:'service-verified' as const,serviceRevision:'s1',
+    version:1,current:true,environment:environmentId,workflowId:crypto.randomUUID(),linkedAt:receipt.checkedAt}
+  const process:CompanyView['current']['processes'][number]={name:'Review',workflows:[link],drift:false,
+    id:'sample',steps:[],foundation:[],sourceVersion:1,baseVersion:1,changes:'',credits:[],area:'Finance',version:1,
+    blueprint:'review',revision:1,owner:'AP',reviewer:'Manager',goal:'Reduce delays',metric:'Time'}
+  const current={...view.current,processes:[process]}
+  const independentView={...view,current,history:[{...view.history[0],draft:independent}]}
+  expect(implementation(independentView,independent,false,receipt)).toMatchObject({erp:false,receipt:undefined})
+  expect(implementation({...view,current},draft,false).processes[0].published).toBe(true)
+  for(const patch of [{environment:'other'},{current:false},{serviceRevision:undefined},{verification:'user-linked' as const}]){
+    const updated={...current,processes:[{...process,workflows:[{...link,...patch}]}]}
+    expect(implementation({...view,current:updated},draft,false).processes[0].published).toBe(false)
+  }
+})

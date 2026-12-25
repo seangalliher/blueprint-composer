@@ -1,0 +1,97 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowRight, Building2, Database, GitBranch, ClipboardCheck, History } from 'lucide-react'
+import type { CompanyView, Design } from '../domain/company-design'
+import { comparisons, financeReceipt, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
+import { implementation } from '../domain/implementation-progress'
+import { requestJson } from '../ui/workbench'
+import './ImplementationProgress.css'
+
+function Stage({icon,title,status,owner,children}:{icon:ReactNode;title:string;status:string;owner:string;children:ReactNode}) {
+  return <details className="ip-stage">
+    <summary>{icon}<strong>{title}</strong><span>{status}</span></summary>
+    <div><small>Owner · {owner || 'Unassigned'}</small>{children}</div>
+  </details>
+}
+
+export function ImplementationProgress({view,draft,dirty,go,inspect}:{
+  view:CompanyView; draft:Design; dirty:boolean; go:(tab:string)=>void; inspect:(id:string)=>void
+}) {
+  const [receipt, save] = useState<FinanceReceipt>()
+  const [loading, wait] = useState(!dirty && !!ledgerSelection(view))
+  const [failed, warn] = useState(false)
+  useEffect(()=>{
+    const selection = !dirty && ledgerSelection(view)
+    if (!selection) return
+    let active = true
+    requestJson<{receipt:unknown}>('/api/finance/last-check',{method:'POST',body:JSON.stringify(selection)})
+      .then(data=>{ if(active && data.receipt) save(financeReceipt.parse(data.receipt)) })
+      .catch(()=>{ if(active) warn(true) })
+      .finally(()=>{ if(active) wait(false) })
+    return ()=>{active=false}
+  },[dirty,view])
+  const p = implementation(view,draft,dirty,receipt)
+  const owner = draft.owner
+  const published = p.processes.filter(x=>x.published).length
+  const baseline = !p.latest ? 'Not saved' : dirty ? 'Unsaved edits' : p.changed ? 'Review changes' :
+    p.latest.reviewed ? 'Owner reviewed' : 'Draft'
+  const referenceStatus = p.preflight ? p.references+' of 3 shared settings found' : p.references+' of 4 values matched'
+  const caption = dirty ? 'Unsaved design changes' : !p.latest ? 'Start your company design' : !p.erp ? 'Independent company' : p.conflicts.length ? 'Target conflict' : p.changed ? 'Dependencies changed' :
+    p.collision ? 'Company code conflict' : p.flags ? referenceStatus : failed ? 'Evidence unavailable' :
+    loading ? 'Loading checks…' : 'No check for this version'
+  return <div className="ip-panel">
+    <div className="ip-overview">
+      <small>Implementation · {draft.pack}{p.erp && ' · '+(view.current.company.entity || 'No code')}</small>
+      <h3>{caption}</h3>
+      {p.erp && !p.target && <p>No environment selected</p>}
+      {p.erp && p.preflight && p.flags && <p>{p.collision ? 'Reconcile existing records before creation.' :
+        'Company creation pending. No matching company or ledger was visible.'}</p>}
+    </div>
+    <div className="ip-next" role="status">
+      <div><strong>Next step</strong><p>{loading ? 'Looking for a saved Finance check…' : failed ?
+        'The saved check could not be read. Reopen this view before repeating any work.' : p.next.text}</p></div>
+      {!loading && !failed && <button type="button" className="pf-primary" onClick={()=>go(p.next.page)}>{p.next.action}<ArrowRight/></button>}
+    </div>
+    <Stage icon={<Building2/>} title="Company design" status={baseline} owner={owner}>
+      <p>Confirm the target, settings and dependencies before recording owner review.</p>
+      {p.delta.length>0 && <><strong>Changed since v{view.history[1].version}</strong>
+        <ul>{p.delta.map(([label,a,b])=><li key={label}>{label} · {a || 'Unset'} → {b || 'Unset'}</li>)}</ul></>}
+      <button type="button" onClick={()=>go('Configuration')}>Edit company settings</button>
+    </Stage>
+    {p.erp && <Stage icon={<Database/>} title={p.preflight?'Company preflight':'Finance comparison'}
+      status={p.flags ? 'Check recorded' : p.changed ? 'Stale' : 'Unverified'} owner={owner}>
+      <p>Environment · {p.target || 'Unassigned'}</p>
+      <p>A previous check cannot establish current access.</p>
+      {p.receipt && <><p>{p.receipt.host} · {new Date(p.receipt.checkedAt).toLocaleString()} · Workflow disabled after check</p>
+        <ul>{p.preflight ? prerequisites.map(([,key,label,,,source])=><li key={key}>{label} · {p.receipt!.selection[source]} · {
+          source==='entity' ? p.flags?.[key]?'Visible · stop':'No record visible' : p.flags?.[key]?'Found':'Not confirmed'
+        }</li>) : comparisons.map(([,key,label])=><li key={key}>{label} · {p.receipt!.selection[key]} · {p.flags?.[key]?'Matches':'Differs'}</li>)}</ul>
+        <a href={p.receipt.workflow} target="_blank" rel="noreferrer">Open checked workflow</a></>}
+      <button type="button" onClick={()=>go('Review')}>View Finance checks</button>
+    </Stage>}
+    {p.erp && <Stage icon={<ClipboardCheck/>} title="Core configuration" owner={owner}
+      status={p.conflicts.length || p.collision ? 'Blocked' : p.differences.length ? p.differences.length+' differences' :
+        p.preflight ? 'Creation unconfirmed' : 'Verification incomplete'}>
+      <p>Confirm the company and ledger, then check dimensions, posting controls and process prerequisites. Manual entries are recorded separately.</p>
+      {p.rows.length>0 && <ul>{p.rows.map(r=><li key={r.key}>{r.label} · {r.target || 'Unset'} · {r.status}
+        {r.actual && r.status!=='Conflicting sources' && r.actual!==r.target && ' · Recorded '+r.actual}</li>)}</ul>}
+      <button type="button" onClick={()=>go('Core setup')}>Inspect core settings</button>
+    </Stage>}
+    <Stage icon={<GitBranch/>} title="Process workflows" owner={owner}
+      status={p.processes.length ? published+' of '+p.processes.length+' processes with published links' : 'No processes linked'}>
+      <p>Check the blueprint version and workflow target with each process owner. A saved publishing status cannot confirm live operation.</p>
+      {p.processes.map(process=><div key={process.id} className="ip-process">
+        <strong>{process.name} · v{process.revision}</strong>
+        <p>{process.owner} · Reviewer {process.reviewer || 'unassigned'}</p>
+        {process.drift && <strong>Shared blueprint changed</strong>}
+        {process.required.length>0 && <p>{process.required.length} linked prerequisites</p>}
+        {process.links.length ? <ul>{process.links.map((w,i)=><li key={i}>{w.name} · {w.status}</li>)}</ul> : <p>Local design only</p>}
+        <button type="button" onClick={()=>inspect(process.id)}>Open {process.name}</button>
+      </div>)}
+      <button type="button" onClick={()=>go('Business Core')}>Inspect process dependencies</button>
+    </Stage>
+    {p.events.length>0 && <details className="ip-stage">
+      <summary><History/><strong>Recent activity</strong><span>Local history</span></summary>
+      <ol>{p.events.map((e,i)=><li key={i}><time dateTime={e.date}>{new Date(e.date).toLocaleString()}</time> · {e.text}</li>)}</ol>
+    </details>}
+  </div>
+}
