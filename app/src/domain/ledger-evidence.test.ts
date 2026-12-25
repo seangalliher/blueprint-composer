@@ -15,6 +15,9 @@ const data = {
   value: [row],
 }
 const read = (payload: unknown) => readLedger(JSON.stringify(payload), host, 'ABC', env)
+it('retains the selected company code when Finance returns lowercase', () => {
+  expect(read({...data,value:[{...row,LegalEntityId:'abc'}]})?.values.entity).toBe('ABC')
+})
 const imported = read(data)!
 const core = coreFoundation.parse({
   ...emptyFoundation('ABC'), environmentId: env, mode: 'Existing company', ledgerImport: imported,

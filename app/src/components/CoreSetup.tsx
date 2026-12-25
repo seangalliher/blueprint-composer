@@ -1,3 +1,4 @@
+import { NewEntity } from './NewEntity'
 import { LedgerComparison } from './LedgerComparison'
 import { useState } from 'react'
 import {
@@ -16,10 +17,12 @@ import './CoreSetup.css'
 export function CoreSetup({
   draft,
   entity,
+  name,
   change,
 }: {
   draft: Design
   entity: string
+  name: string
   change: (c: CoreFoundation) => void
 }) {
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
@@ -50,13 +53,13 @@ export function CoreSetup({
   const rows = compareSetup(entity, draft, c)
   function reset(patch: Partial<CoreFoundation>) {
     if (
-      (recorded || c.ledgerImport) &&
+      (recorded || c.ledgerImport || c.profile) &&
       !confirm(
-        'Remove recorded values from this draft before changing the target?',
+        'Clear the private legal entity proposal and recorded values from this draft before changing the target?',
       )
     )
       return
-    change({ ...c, ...patch, observation: undefined, ledgerImport: undefined })
+    change({ ...c, ...patch, observation: undefined, ledgerImport: undefined, profile: undefined })
   }
   if (!entity)
     return (
@@ -143,6 +146,9 @@ export function CoreSetup({
       </div>
       {c.environmentId && !validId(c.environmentId) && (
         <small role="alert">Enter a valid environment GUID.</small>
+      )}
+      {c.mode === 'New company' && (
+        <NewEntity core={c} name={name} country={draft.country} change={change} />
       )}
       {c.mode === 'Existing company' && validId(c.environmentId) && (
         <LedgerComparison key={c.environmentId + ':' + entity} core={c} change={change} />

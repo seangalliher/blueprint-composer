@@ -1,3 +1,4 @@
+import { entityProfile } from './entity-intent.js'
 import { ledgerEvidence } from './ledger-evidence.js'
 import { z } from 'zod'
 
@@ -62,6 +63,7 @@ export const coreFoundation = z
     matching: short,
     tolerance: short,
     ledgerImport: ledgerEvidence.optional(),
+    profile: entityProfile.optional(),
     observation: z
       .strictObject({
         environmentId: z.uuid(),
@@ -76,6 +78,7 @@ export const coreFoundation = z
   })
   .refine(
     (c) =>
+      (!c.profile || (c.mode === 'New company' && validId(c.environmentId) && !!c.entity)) &&
       (!c.ledgerImport || (c.ledgerImport.environmentId === c.environmentId &&
         c.ledgerImport.values.entity === c.entity && c.mode === 'Existing company')) &&
       (!c.observation ||

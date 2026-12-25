@@ -38,7 +38,7 @@ export function readLedger(raw: string, origin: string, entity: string, environm
     const body = response.parse(JSON.parse(raw))
     const row = body.value[0]
     if (body['@odata.context'] !== 'https://' + query.host + '/data/$metadata#Ledgers(' + fields + ')' ||
-        row.LegalEntityId !== entity) return
+        row.LegalEntityId.toLowerCase() !== entity.toLowerCase()) return
     return ledgerEvidence.parse({
       host: query.host, environmentId, importedAt: new Date().toISOString(),
       values: {

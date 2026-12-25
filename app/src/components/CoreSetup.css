@@ -1,3 +1,15 @@
+.entity-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px;
+}
+.entity-review pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.entity-review details {
+  margin: 12px 0;
+}
 .core-setup {
   display: grid;
   gap: 12px;

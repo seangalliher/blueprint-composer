@@ -13,6 +13,7 @@ import {
 import { requestJson } from '../ui/workbench'
 import { CorePlan } from './CorePlan'
 import { FinanceDefinitions } from './FinanceTemplate'
+import { DiscoveryHandoff } from './NewEntity'
 import { CoreSetup } from './CoreSetup'
 import { Modal } from '../ui/Controls'
 function start(pack: Design['pack']): Design {
@@ -75,6 +76,10 @@ export function CompanyDesign({
   const oversized = view && !fitsProposal(draft, { company: id, fingerprint: view.fingerprint, version: latest?.version ?? 0 })
   const valid = design.safeParse(draft).success && !stale && !oversized
   function update(d: Partial<Design>) {
+    if (d.country !== undefined && d.country !== draft.country && draft.core?.profile && !('core' in d)) {
+      if (!confirm('Clear the private proposal before changing country? Saved revisions remain unchanged.')) return
+      d = { ...d, core: { ...draft.core, profile: undefined } }
+    }
     edit({ ...draft, ...d })
     mark(true)
     check(false)
@@ -338,6 +343,7 @@ export function CompanyDesign({
                 </section>
               )}
               <CoreSetup
+                name={view.current.company.name}
                 draft={draft}
                 entity={view.current.company.entity}
                 change={(core) => update({ core })}
@@ -376,6 +382,7 @@ export function CompanyDesign({
               {gaps.map((gap, i) => (
                 <p key={i}>{gap}</p>
               ))}
+              {draft.core?.profile && <DiscoveryHandoff view={view} dirty={dirty || !valid} />}
               <b>Rollback considerations</b>
               <p>{pack.rollback}</p>
               <p>
@@ -415,7 +422,7 @@ export function CompanyDesign({
                               ...r.draft,
                               requirements: r.draft.requirements,
                               core: r.draft.core
-                                ? { ...r.draft.core, observation: undefined, ledgerImport: undefined }
+                                ? { ...r.draft.core, observation: undefined, ledgerImport: undefined, profile: undefined }
                                 : undefined,
                             })
                             show('Configuration')

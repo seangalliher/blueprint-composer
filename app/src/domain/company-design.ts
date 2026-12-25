@@ -1,4 +1,5 @@
 import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
+import { identityGaps } from './entity-intent.js'
 import { requirementSource } from './requirement-template.js'
 import { z } from 'zod'
 import type { Directory } from './companies'
@@ -200,6 +201,7 @@ export function issues(
   if (d.environment === 'Dynamics 365' && company.entity && duplicate)
     gaps.push(...entityConflicts(d, peers))
   if (d.environment === 'Dynamics 365' && d.core) {
+    if (d.core.profile) gaps.push(...identityGaps(company.entity, d.core.profile))
     if (d.core.entity !== company.entity)
       gaps.push('Recheck the legal entity in Core setup.')
     if (!d.core.environmentId)

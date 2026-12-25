@@ -760,6 +760,12 @@ requirements. These lists use your current step links, including unsaved
 edits. Suggested dependencies stay separate until you map them. Save the
 company design in **Review**.
 
+### Prepare a legal entity for discovery
+
+In **Company model → Business Core → Configuration**, enter company and ledger details. In **Core setup**, choose **New company**, specify the intended environment ID and select **Prepare legal entity**. Use the registered business address. Saved revisions retain these details locally. Shared finance templates exclude them.
+
+In **Review**, save the draft and preview the private proposal. Download it only for an authorized read-only ERP MCP client. Use the included prompt to check the target, duplicate codes, legal entity fields and ledger references. A prompt alone cannot enforce permissions. Stop if the client cannot independently confirm the environment or references. The proposal is neither proof of readiness nor an instruction to provision a company.
+
 ### Browse the Company Model
 
 Choose **Company model**, select a company, then toggle **Browse model**.
