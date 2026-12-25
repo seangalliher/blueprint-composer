@@ -796,6 +796,12 @@ investigator can explain the gap. A person decides what to do with the draft.
 This preview does not update the supplier invoice. Use **Try a sample case**
 to explore the discrepancy or **Go to save options** to jump to the owner field.
 
+Select **Walk through this case** under the sample decision. Follow the
+highlighted evidence, quantity rule, agent and reviewer on the blueprint.
+The final checkpoint shows the measure you chose. These are design
+checkpoints. A live process may stop early, branch or require other checks.
+Return to the sample with **Return to case** or Escape.
+
 The file checksum refers to the original download. Your local draft records
 the parent collection and contributor credit separately. A newer or edited
 file may be unrecognized. Review it before importing. To customize another

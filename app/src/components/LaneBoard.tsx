@@ -56,6 +56,7 @@ export function LaneBoard({
   const layer = overlay ? overlay.lens : localLayer
   const [zoom, scale] = useState<number>()
   const [available, resize] = useState(850)
+  const [viewportHeight, setViewportHeight] = useState(0)
   const [drop, highlight] = useState(-1)
   const drag = useRef<{ id: string; y: number } | null>(null)
   const [height, setHeight] = useState(0)
@@ -81,6 +82,7 @@ export function LaneBoard({
     const el = pane.current!
     const observer = new ResizeObserver(() => {
       resize(el.clientWidth)
+      setViewportHeight(el.clientHeight)
       setHeight(el.closest('.studio')?.clientHeight ?? 0)
     })
     observer.observe(el)
@@ -93,8 +95,11 @@ export function LaneBoard({
   const current = workflows.filter((w) => w.blueprintVersion === b.version)
   const position = graph.positions.get(selected)
   const previous = useRef('')
+  const viewport = useRef({ available, viewportHeight })
   useEffect(() => {
-    if (previous.current === selected) return
+    if (previous.current === selected && viewport.current.available === available &&
+      viewport.current.viewportHeight === viewportHeight) return
+    viewport.current = { available, viewportHeight }
     previous.current = selected
     const el = pane.current
     if (!el || !position) return
@@ -110,7 +115,7 @@ export function LaneBoard({
         top: y * ratio - el.clientHeight / 2,
       })
     }
-  }, [selected, ratio, position, graph.taskWidth, extra, pinnedWidth])
+  }, [selected, ratio, position, graph.taskWidth, extra, pinnedWidth, available, viewportHeight])
   const description =
     layer === 'Cost' || layer === 'Controls' || layer === 'Readiness'
       ? overlay?.caption

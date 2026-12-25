@@ -1,4 +1,5 @@
 import { useState, type Ref } from 'react'
+import { InvoiceCaseGuide } from './InvoiceCaseGuide'
 import { CollectionSupport } from './CollectionSupport'
 import type { Blueprint } from '../domain/contracts'
 import { matchInvoice, type Collection } from '../domain/collections'
@@ -225,6 +226,7 @@ export function CollectionPanel({
                 ? 'Simulation only · Returned to the investigator for more evidence.'
                 : 'No invoice or approval will be changed.'}
           </p>
+          <InvoiceCaseGuide blueprint={blueprint} collection={c} row={row} reviewer={role} measure={metric ?? process.metric}/>
         </article>
       </div>
     </section>
