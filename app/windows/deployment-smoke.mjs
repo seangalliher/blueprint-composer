@@ -273,7 +273,17 @@ try {
   await expect(plan).not.toContainText('Creation schema matches')
   await expect(button('Check Studio support')).toHaveCount(0)
   await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
+  envs[1].canAuthor=false
   await button('Use environment').click()
+  const readiness=page.locator('.studio-readiness')
+  await expect(readiness).toContainText('Maker access is unavailable')
+  await expect(readiness).toContainText('After access is restored, select Use environment again')
+  await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
+  await checkAccess(page,'Maker access refused during target switch')
+  expect(writes).toEqual([])
+  envs[1].canAuthor=true
+  await button('Use environment').click()
+  await expect(readiness).not.toContainText('Maker access is unavailable')
   await expect(plan).toContainText('Studio · East')
   await expect(plan).not.toContainText('Company design v2')
   await prerequisites.click()

@@ -146,7 +146,7 @@ export function evaluateReadiness(status: StudioConnectionStatus | null, capacit
   if (!signedIn || !environment) checks.push(unknown('allowed', 'Environment type allowed', 'Select an environment first.'))
   else if (environment.isDefault || lower(environment.type) === 'default')
     checks.push({id:'allowed',label:'Dedicated environment',state:'fail',detail:'This is the shared default environment.',next:'Select a dedicated sandbox or developer environment.'})
-  else if (environment.canAuthor===false) checks.push({id:'allowed',label:'Author access',state:'fail',detail:'Maker access is unavailable.',next:'Ask an administrator to check the maker role or select another environment.'})
+  else if (environment.canAuthor===false) checks.push({id:'allowed',label:'Author access',state:'fail',detail:'Maker access is unavailable.',next:'Ask an administrator to check the maker role. After access is restored, select Use environment again or choose another environment.'})
   else if (status?.environmentAllowed === true) checks.push({ id: 'allowed', label: 'Environment type allowed', state: 'pass', detail: `A ${environment.type ?? 'selected'} environment is allowed for authoring.` })
   else if (status?.environmentAllowed === false) checks.push({ id: 'allowed', label: 'Environment type allowed', state: 'fail', detail: `A ${environment.type ?? 'unknown'} environment is not allowed for authoring.`, next: `Choose ${allowedTypes.includes('any') ? 'another' : `a ${orList(allowedTypes)}`} environment.` })
   else checks.push(unknown('allowed', 'Environment type allowed', 'The API has not said whether this type is allowed.', 'Select Refresh.'))

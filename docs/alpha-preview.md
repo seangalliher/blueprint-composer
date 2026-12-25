@@ -304,6 +304,11 @@ another draft. Changing the environment clears the comparison.
    again. A new sign-in clears earlier confirmations even on the same sandbox.
    If the active environment is missing from the list, refresh before creating
    or publishing. A read alone cannot establish permission to author.
+   If Studio reports no maker access or a shared default environment, Composer
+   keeps that restriction even when a later status omits it. Select a dedicated
+   sandbox. After an administrator restores access, choose **Use environment**
+   again to refresh the selection. You can still inspect inventory and an
+   already authorized test can still attempt to disable its workflow.
 2. Compare blueprint revisions, agent steps, controls and dependencies.
    For a company process, open **Review company prerequisites**. Composer
    reads the saved local design. When the environment and revisions match,

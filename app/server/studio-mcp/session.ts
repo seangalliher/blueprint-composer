@@ -42,6 +42,8 @@ export interface PreSendReads {
 }
 
 export interface CallOptions {
+  /** Connection restrictions, checked in the queue before any durable reservation. */
+  checkTarget?: () => void
   timeoutMs?: number
   signal?: AbortSignal
   /**
@@ -225,7 +227,12 @@ export class StudioMcpSession {
       if (durableEffects.has(sideEffect) && this.uncertain) {
         throw new DetailedApiError('STUDIO_WRITE_UNCERTAIN', `${this.uncertain.tool} left an uncertain outcome.`)
       }
+      const cleanup = name==='manage_workflows' && args.action==='set_enabled' &&
+        (args.parameters as {enabled?:unknown} | undefined)?.enabled===false
+      const check = durableEffects.has(sideEffect) && !cleanup ? options.checkTarget : undefined
+      check?.()
       await options.prepare?.(this.preSendReads(options.signal))
+      check?.()
       options.beforeSend?.()
       return this.execute(name, args, sideEffect, options)
     })

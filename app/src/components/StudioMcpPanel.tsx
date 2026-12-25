@@ -629,6 +629,7 @@ export function StudioMcpPanel({
 }: StudioMcpPanelProps) {
   const [reviewBusy, setReviewBusy] = useState(false)
   const [status, setStatusState] = useState<StudioConnectionStatus | null>(null)
+  const [directoryRevision, refreshDirectory] = useState(0)
   const [environments, setEnvironments] = useState<StudioEnvironment[]>([])
   const [environmentQuery, searchEnvironments] = useState('')
   const [selectedEnvId, setSelectedEnvId] = useState('')
@@ -769,7 +770,7 @@ export function StudioMcpPanel({
         setError(failure instanceof Error ? failure.message : 'Could not list Copilot Studio environments.')
       })
     return () => controller.abort()
-  }, [mcpEnabled, status?.signedIn, status?.account, status?.signInKey, activeEnvironmentId, allowedTypesKey, refreshTick])
+  }, [mcpEnabled, status?.signedIn, status?.account, status?.signInKey, activeEnvironmentId, allowedTypesKey, refreshTick, directoryRevision])
 
   // The capacity that the readiness list shows is read only by a person's own action, so that no read of it runs in the background
   // holding the connection: as the last step of selecting an environment, and by Check capacity. It is cleared when the connection
@@ -925,6 +926,9 @@ export function StudioMcpPanel({
       const next = await selectStudioEnvironment(selectedEnvId)
       if (connectionEpochRef.current !== epoch) return
       setStatus(next)
+      // Reselecting the same target after an access change must replace the old
+      // directory restrictions too. Keep them in effect until the list returns.
+      if (next.environment?.id === activeEnvironmentId) refreshDirectory(n => n + 1)
       // The last step of the person's own action, with the buttons still disabled, so that nothing queues behind the read.
       if (next.ready) {
         const failure = await readCapacity(epoch)

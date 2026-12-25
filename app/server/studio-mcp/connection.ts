@@ -97,7 +97,8 @@ export function summarizeEnvironment(value: unknown): EnvironmentSummary | undef
   if (typeof value === 'string' && value.trim()) return { id: value.trim(), name: value.trim() }
   const entry = record(value)
   if (!entry) return undefined
-  const merged = { ...record(entry.properties), ...entry }
+  const properties = record(entry.properties)
+  const merged = { ...properties, ...entry }
   const displayName = pick(merged, ['displayName', 'friendlyName', 'name'])
   const id = environmentId(merged) ?? displayName
   if (!id) return undefined
@@ -106,8 +107,10 @@ export function summarizeEnvironment(value: unknown): EnvironmentSummary | undef
   return {
     id,
     name: displayName ?? id,
-    ...(typeof merged.isDefault==='boolean'?{isDefault:merged.isDefault}:{}),
-    ...(typeof merged.canAuthor==='boolean'?{canAuthor:merged.canAuthor}:{}),
+    ...(properties?.isDefault===true || type?.toLowerCase()==='default' ? {isDefault:true}
+      : typeof merged.isDefault==='boolean' ? {isDefault:merged.isDefault} : {}),
+    ...(properties?.canAuthor===false ? {canAuthor:false}
+      : typeof merged.canAuthor==='boolean' ? {canAuthor:merged.canAuthor} : {}),
     ...(type ? { type } : {}),
     ...(location ? { location } : {}),
   }
@@ -118,14 +121,14 @@ function sameEnvironment(left: EnvironmentSummary, right: EnvironmentSummary): b
   return left.id.toLowerCase() === right.id.toLowerCase()
 }
 
-/** Completes what the bridge reported with what the list said. A reported value always wins; a name equal to the id is a placeholder. */
+/** Completes what the bridge reported with what the list said. Restrictions win over conflicting or incomplete metadata; a name equal to the id is a placeholder. */
 function mergeEnvironment(reported: EnvironmentSummary, remembered: EnvironmentSummary): EnvironmentSummary {
   const type = reported.type ?? remembered.type
   const location = reported.location ?? remembered.location
   return {
     id: reported.id,
-    ...(reported.isDefault!==undefined?{isDefault:reported.isDefault}:{}),
-    ...(reported.canAuthor!==undefined?{canAuthor:reported.canAuthor}:{}),
+    ...(remembered.isDefault ? {isDefault:true} : reported.isDefault!==undefined ? {isDefault:reported.isDefault} : {}),
+    ...(remembered.canAuthor===false ? {canAuthor:false} : reported.canAuthor!==undefined ? {canAuthor:reported.canAuthor} : {}),
     name: reported.name !== reported.id ? reported.name : remembered.name,
     ...(type ? { type } : {}),
     ...(location ? { location } : {}),
@@ -219,7 +222,7 @@ export class StudioConnection {
   /** An unresolved uncertain write survives the loss of the session that made it. */
   private carriedUncertain: { tool: string; at: string } | undefined
   /** The environment as listed when this connection selected it. The bridge's own status may omit its type. */
-  private selected: EnvironmentSummary | undefined
+  private selected: { environment:EnvironmentSummary; key:string | undefined } | undefined
   private readonly allowed: readonly string[]
   private exclusiveTail: Promise<unknown> = Promise.resolve()
 
@@ -313,13 +316,17 @@ export class StudioConnection {
     const instructions = (parsed.data as { serverInstructions?: unknown }).serverInstructions
     this.lastServiceInstructions = parsed.data.signedIn && typeof instructions === 'string' ? instructions.slice(0, 200_000) : undefined
     const reported = summarizeEnvironment(parsed.data.environment)
-    const environment = reported && this.selected && sameEnvironment(reported, this.selected) ? mergeEnvironment(reported, this.selected) : reported
     const onlineToolCount = this.onlineTools(session).length
-    const environmentAllowed = environment ? this.environmentAllowed(environment) : undefined
     const account = accountLabel(parsed.data.account)
     const tenantId = accountTenant(parsed.data.account)
     const identity: SignedInIdentity = parsed.data.signedIn ? { ...(account ? { account } : {}), ...(tenantId ? { tenantId } : {}) } : {}
     const key = signInKey(identity)
+    if (this.selected && (this.selected.key !== key || (reported && !sameEnvironment(reported,this.selected.environment))))
+      this.selected = undefined
+    const environment = reported && this.selected ? mergeEnvironment(reported,this.selected.environment) : reported
+    if (environment && parsed.data.signedIn && (environment.canAuthor===false || environment.isDefault))
+      this.selected = {environment,key}
+    const environmentAllowed = environment ? this.environmentAllowed(environment) : undefined
     const status: ConnectionStatus = {
       transport: 'mcp',
       bridgeVersion: parsed.data.bridgeVersion,
@@ -389,7 +396,12 @@ export class StudioConnection {
     if (outcome.isError) throw new DetailedApiError('STUDIO_CALL_FAILED', `The environment list could not be read: ${excerpt(outcome.text)}`)
     const flags = record(outcome.json)
     const unreadable = typeof flags?.unreadableEntries === 'number' ? flags.unreadableEntries : 0
-    return { environments: environmentList(outcome.json, outcome.text.length), complete: flags?.tooManyEnvironments !== true && unreadable === 0, identity }
+    const environments = environmentList(outcome.json, outcome.text.length)
+    const active = status.environment
+    const listed = active && environments.find(e => sameEnvironment(e,active))
+    if (active && listed && (listed.isDefault || listed.canAuthor===false))
+      this.selected = {environment:mergeEnvironment(active,listed),key:signInKey(identity)}
+    return { environments, complete: flags?.tooManyEnvironments !== true && unreadable === 0, identity }
   }
 
   /**
@@ -436,7 +448,7 @@ export class StudioConnection {
       const session = await this.ensureSession()
       const outcome = await session.call(BRIDGE_TOOLS.selectEnvironment, { environment: environment.id }, { timeoutMs: BRIDGE_WAIT_MS.select })
       if (outcome.isError) throw new DetailedApiError('STUDIO_CALL_FAILED', `The environment could not be selected: ${excerpt(outcome.text)}`)
-      this.selected = environment
+      this.selected = { environment, key:signInKey(listing.identity) }
       // The service tool list replaces the bootstrap catalog after selection.
       await session.refreshTools()
       return this.status()
@@ -457,7 +469,14 @@ export class StudioConnection {
     options: CallOptions = {},
   ) {
     const session = await this.ensureSession()
-    return session.call(tool, args, options)
+    return session.call(tool, args, {
+      ...options,
+      checkTarget: () => {
+        const target = this.selected?.environment ?? this.lastStatus?.environment
+        if (target?.canAuthor===false || target?.isDefault || target?.type?.toLowerCase()==='default')
+          throw new DetailedApiError('STUDIO_ENVIRONMENT_REFUSED','Choose a dedicated environment with maker access. After access changes, select the environment again.')
+      },
+    })
   }
 
   /** Discards the bridge's cached read results, so that the next read of the service is a fresh one. It fails when the bridge cannot. */

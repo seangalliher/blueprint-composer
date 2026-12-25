@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DetailedApiError } from '../errors.js'
 import { StudioConnection, environmentList, signInKey, summarizeEnvironment } from './connection.js'
 import { FakeBridge, readOnlyTool, writeTool, type FakeBridgeOptions } from './fake-bridge.js'
-import { BRIDGE_TOOLS, connectionGrants, type Grant } from './policy.js'
+import { BRIDGE_TOOLS, connectionGrants, approvedPublishGrants, type Grant } from './policy.js'
 import { StudioMcpSession } from './session.js'
 
 // The shape bridge 1.0.2 returns: id, displayName, type ("Unknown" when the service gives none) and location.
@@ -21,7 +21,7 @@ afterEach(async () => {
   for (const close of cleanup.splice(0)) await close()
 })
 
-function connectionFor(options: FakeBridgeOptions = {}, allowedEnvironmentTypes?: string[], extra: { lockWaitMaxMs?: number; openDelayMs?: number } = {}) {
+function connectionFor(options: FakeBridgeOptions = {}, allowedEnvironmentTypes?: string[], extra: { lockWaitMaxMs?: number; openDelayMs?: number; grants?:readonly Grant[] } = {}) {
   const bridge = new FakeBridge({ environments, onlineTools: [readOnlyTool('get_consumption')], ...options })
   const connection = new StudioConnection({
     allowedEnvironmentTypes,
@@ -31,7 +31,7 @@ function connectionFor(options: FakeBridgeOptions = {}, allowedEnvironmentTypes?
       // A bridge that is not running yet is started by the first call that needs it, which takes time.
       if (extra.openDelayMs) await new Promise<void>(resolveWait => setTimeout(resolveWait, extra.openDelayMs))
       await bridge.start()
-      return StudioMcpSession.open({ transport: bridge.clientTransport, grants: connectionGrants, negotiation: 'legacy', expectServer: { name: 'copilot-studio-mcp-bridge', versions: ['1.0.2'] } })
+      return StudioMcpSession.open({ transport: bridge.clientTransport, grants: extra.grants ?? connectionGrants, negotiation: 'legacy', expectServer: { name: 'copilot-studio-mcp-bridge', versions: ['1.0.2'] } })
     },
   })
   cleanup.push(async () => { await connection.close(); await bridge.close() })
@@ -239,6 +239,69 @@ describe('studio connection', () => {
     expect(unreadable?.detail).not.toContain('do-not-leak')
     expect(thrown(() => environmentList(undefined, 120))).toMatchObject({ detail: expect.stringContaining('not JSON (120 characters)') })
     expect(thrown(() => environmentList({ message: 'nothing here' }, 40))?.detail).toContain('unrecognized shape')
+  })
+
+  it.each([{canAuthor:false},{isDefault:true}])('keeps a directory restriction %j for writes while allowing reads and cleanup',async restriction=>{
+    const listed={...environments[0], ...restriction}
+    const {bridge,connection}=connectionFor({
+      signedIn:true,environments:[listed],onlineTools:[writeTool('manage_workflows')],
+      statusEnvironment:()=>({id:developmentId,canAuthor:true,isDefault:false}),
+    },undefined,{grants:[...approvedPublishGrants,{tool:'manage_workflows',actions:['set_enabled'],sideEffect:'publish'}]})
+    const selected=await connection.selectEnvironment(developmentId)
+    expect(selected.environment).toMatchObject(restriction)
+    const reserve=vi.fn()
+    const call=(action:string)=>connection.callOnlineTool('manage_workflows',{action},{beforeSend:reserve})
+    for (const action of ['create','publish'])
+      expect((await failure(call(action))).code).toBe('STUDIO_ENVIRONMENT_REFUSED')
+    expect(reserve).not.toHaveBeenCalled()
+    expect(bridge.calls.some(c=>c.name==='manage_workflows')).toBe(false)
+    await connection.callOnlineTool('manage_workflows',{action:'list'})
+    await connection.callOnlineTool('manage_workflows',{action:'set_enabled',parameters:{enabled:false}})
+    expect(bridge.calls.filter(c=>c.name==='manage_workflows')).toHaveLength(2)
+    Object.assign(listed,{canAuthor:true,isDefault:false})
+    await connection.selectEnvironment(developmentId)
+    await call('create')
+    expect(reserve).toHaveBeenCalledOnce()
+  })
+
+  it('remembers a later denial through partial status and drops directory metadata across tenants',async()=>{
+    let denied=false
+    const {bridge,connection}=connectionFor({signedIn:true,statusEnvironment:()=>({id:developmentId,...(denied?{canAuthor:false}:{})})})
+    await connection.selectEnvironment(developmentId)
+    denied=true
+    expect((await connection.status()).environment?.canAuthor).toBe(false)
+    denied=false
+    expect((await connection.status()).environment?.canAuthor).toBe(false)
+    bridge.setAccount({username:'tester@example.test',tenantId:'11111111-1111-1111-1111-111111111111'})
+    const status=await connection.status()
+    expect(status.environment?.canAuthor).toBeUndefined()
+    expect(status.ready).toBe(false)
+  })
+
+  it('applies a refreshed listing to a selected target without relying on a later status field',async()=>{
+    const entry={...environments[0],canAuthor:true}
+    const {connection}=connectionFor({signedIn:true,environments:[entry],statusEnvironment:()=>({id:developmentId})})
+    expect((await connection.selectEnvironment(developmentId)).environment?.canAuthor).toBeUndefined()
+    entry.canAuthor=false
+    await connection.listEnvironments()
+    expect((await connection.status()).environment?.canAuthor).toBe(false)
+    expect(summarizeEnvironment({...entry,canAuthor:true,isDefault:false,properties:{canAuthor:false,isDefault:true}}))
+      .toMatchObject({canAuthor:false,isDefault:true})
+  })
+
+  it('stops a queued write when the account loses access during preparation',async()=>{
+    let denied=false
+    const {bridge,connection}=connectionFor({signedIn:true,onlineTools:[writeTool('manage_workflows')],
+      statusEnvironment:()=>({id:developmentId,canAuthor:!denied})},undefined,{grants:approvedPublishGrants})
+    await connection.selectEnvironment(developmentId)
+    const beforeSend=vi.fn()
+    const refused=await failure(connection.callOnlineTool('manage_workflows',{action:'create'},{
+      prepare:async()=>{denied=true; await connection.status()},beforeSend,
+    }))
+    expect(refused.code).toBe('STUDIO_ENVIRONMENT_REFUSED')
+    expect(beforeSend).not.toHaveBeenCalled()
+    expect(bridge.calls.some(c=>c.name==='manage_workflows')).toBe(false)
+    expect(connection.uncertainWrite).toBeUndefined()
   })
 
   it('keeps the environment type from the list when the bridge status omits it', async () => {
