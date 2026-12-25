@@ -12,7 +12,8 @@ const scope = ledgerScope.extend({preflight:z.literal(true)})
 const command = z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('prepare'),scope}),
   z.strictObject({action:z.literal('connect'),scope,key:z.string().length(64)}),
-  z.strictObject({action:z.enum(['status','cancel','check']),id:z.uuid()}),
+  z.strictObject({action:z.enum(['status','cancel']),id:z.uuid()}),
+  z.strictObject({action:z.literal('check'),id:z.uuid(),confirmation:z.uuid()}),
 ])
 
 export function readRegistration(directory:string) {
@@ -41,7 +42,7 @@ async function signIn(target:Registration, show:(code:string)=>void, signal:Abor
 
 type Job = {
   id:string; scope:LedgerScope; target:Registration; controller:AbortController
-  code?:string; auth?:Awaited<ReturnType<typeof signIn>>; busy?:boolean; expires:number
+  code?:string; confirmation?:string; auth?:Awaited<ReturnType<typeof signIn>>; busy?:boolean; expires:number
 }
 const stopped = (reason:string):ErpResult=>({state:'stopped',reason})
 const stale = 'The check expired or the design or registration changed. Review the connection again.'
@@ -52,6 +53,7 @@ export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>R
     if (job===current) current=undefined
     job.auth=undefined
     job.code=undefined
+    job.confirmation=undefined
     job.controller.abort()
   }
   shutdown?.addEventListener('abort',()=>{if (current) end(current)},{once:true})
@@ -102,8 +104,16 @@ export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>R
         return stopped(stale)
       }
       if (job.busy) return stopped('Check already running.')
-      if (cmd.action==='status') return job.auth ? {state:'confirm',id:job.id,username:job.auth.username} : {state:'waiting',id:job.id,code:job.code}
-      if (!job.auth) return stopped('Complete Microsoft sign-in first.')
+      if (cmd.action==='status') {
+        if (!job.auth) return {state:'waiting',id:job.id,code:job.code}
+        job.confirmation ??= randomUUID()
+        return {state:'confirm',id:job.id,username:job.auth.username,confirmation:job.confirmation}
+      }
+      if (!job.auth || cmd.action!=='check' || cmd.confirmation!==job.confirmation) {
+        end(job)
+        return stopped('Review the signed-in account before checking a company.')
+      }
+      job.confirmation=undefined
       job.busy=true
       const visible=await read(job.target,job.scope.entity,job.auth.token,job.controller.signal)
       const fresh=valid(job)

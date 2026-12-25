@@ -72,7 +72,7 @@ export function ErpCheck({view}:{view:CompanyView}) {
     {(!result || result.state==='stopped' || result.state==='checked') &&
       <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'prepare',scope})}}>Review Finance connection</button>}
     {result?.state==='review' && <button type="button" disabled={busy} onClick={()=>void run({action:'connect',scope,key:result.key})}>Sign in to Finance</button>}
-    {result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:'check',id:result.id})}>{busy?'Checking…':'Check '+scope.entity}</button>}
+    {result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:'check',id:result.id,confirmation:result.confirmation})}>{busy?'Checking…':'Check '+scope.entity}</button>}
     {result && ['waiting','confirm','review'].includes(result.state) && <button type="button" onClick={reset}>Cancel Finance check</button>}
   </details>
 }

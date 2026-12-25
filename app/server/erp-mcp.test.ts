@@ -30,12 +30,22 @@ describe('one-use Finance session',()=>{
   it('checks only on request and never returns the token',async()=>{
     const {start,run,lookup}=fixture()
     const id=await start()
-    expect(await run({action:'status',id})).toEqual({state:'confirm',id,username:account.username})
+    const result=await run({action:'status',id})
+    expect(result).toEqual({state:'confirm',id,username:account.username,confirmation:expect.any(String)})
+    if (result.state!=='confirm') throw Error()
+    const confirmation=result.confirmation
     expect(lookup).not.toHaveBeenCalled()
-    expect((await run({action:'check',id,sql:'override'})).state).toBe('stopped')
-    expect(await run({action:'check',id})).toMatchObject({state:'checked',visible:false})
-    expect((await run({action:'check',id})).state).toBe('stopped')
+    expect((await run({action:'check',id,confirmation,sql:'override'})).state).toBe('stopped')
+    expect(await run({action:'check',id,confirmation})).toMatchObject({state:'checked',visible:false})
+    expect((await run({action:'check',id,confirmation})).state).toBe('stopped')
     expect(lookup).toHaveBeenCalledTimes(1)
+  })
+  it('cannot check with a device session ID alone or a different confirmation',async()=>{
+    const {start,run,lookup}=fixture()
+    const id=await start()
+    expect((await run({action:'check',id})).state).toBe('stopped')
+    expect((await run({action:'check',id,confirmation:randomUUID()})).state).toBe('stopped')
+    expect(lookup).not.toHaveBeenCalled()
   })
   it('prevents a swapped host or an altered scope before login',async()=>{
     const {run,load,login}=fixture()
@@ -50,21 +60,26 @@ describe('one-use Finance session',()=>{
   it.each(['cancel','identity','design','registration','shutdown','expired'])('stops on %s',async reason=>{
     const {run,lookup,start,load,select,stop}=fixture(reason==='identity'?{...account,tenant:randomUUID()}:account)
     const id=await start()
+    const accountView=await run({action:'status',id})
+    const confirmation=accountView.state==='confirm'?accountView.confirmation:randomUUID()
     if (reason==='cancel') await run({action:'cancel',id})
     if (reason==='design') select.mockReturnValue({...scope,version:2})
     if (reason==='registration') load.mockReturnValue({...target,clientId:randomUUID()})
     if (reason==='shutdown') stop.abort()
     if (reason==='expired') vi.spyOn(Date,'now').mockReturnValue(Date.now()+301000)
     try {
-      expect((await run({action:'check',id})).state).toBe('stopped')
+      expect((await run({action:'check',id,confirmation})).state).toBe('stopped')
       expect(lookup).not.toHaveBeenCalled()
     } finally { vi.restoreAllMocks() }
   })
   it('discards late results after a registration change',async()=>{
     const {run,start,load,lookup}=fixture()
     const id=await start()
+    const review=await run({action:'status',id})
+    if (review.state!=='confirm') throw Error()
     lookup.mockImplementation(async()=>{load.mockReturnValue({...target,clientId:randomUUID()});return true})
-    expect((await run({action:'check',id})).state).toBe('stopped')
+    expect((await run({action:'check',id,confirmation:review.confirmation})).state).toBe('stopped')
+    expect(lookup).toHaveBeenCalledOnce()
   })
 })
 

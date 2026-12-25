@@ -12,6 +12,6 @@ export type Registration = z.infer<typeof registration>
 export type ErpResult =
   | { state: 'review'; target: Registration; key: string }
   | { state: 'waiting'; id: string; code?: string }
-  | { state: 'confirm'; id: string; username: string }
+  | { state: 'confirm'; id: string; username: string; confirmation: string }
   | { state: 'checked'; visible: boolean; checkedAt: string }
   | { state: 'stopped'; reason: string }

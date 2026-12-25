@@ -701,13 +701,14 @@ try {
   await expect(dialog).toContainText('erp-mcp.json')
   const financeActions=[]
   await page.route('**/api/erp-mcp',async route=>{
-    const {action}=route.request().postDataJSON()
+    const {action,confirmation}=route.request().postDataJSON()
+    if (action==='check') expect(confirmation).toBe('account-seen')
     financeActions.push(action)
     const target={environment:envId,host:'test.operations.dynamics.com',tenantId:crypto.randomUUID(),clientId:crypto.randomUUID(),companyId:'DAT'}
     const reply={
       prepare:{state:'review',key:'sample',target},
       connect:{state:'waiting',id:'demo',code:'TESTONLY'},
-      status:{state:'confirm',id:'demo',username:'reviewer@example.invalid'},
+      status:{state:'confirm',id:'demo',confirmation:'account-seen',username:'reviewer@example.invalid'},
       check:{state:'checked',visible:false,checkedAt:new Date().toISOString()},
     }[action]
     await route.fulfill({json:reply})
