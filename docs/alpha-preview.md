@@ -188,6 +188,14 @@ six invoices and one note. The missing receipt is deliberate. If you change
 items or quantities and keep the seed, expand the conflict list and choose a
 new seed. Another company can use that same seed independently.
 
+Once saved, open **Practice recovering an interrupted setup**. Imagine losing
+the connection while loading the second receipt. Choose a simulated lookup
+result. A match leaves 13 records to add. Confirming the receipt is missing
+leaves 14. A different quantity or no response stops the exercise until the
+conflict is resolved. After a simulated retry, review the cleanup order.
+The existing vendor stays. A matching receipt with unknown ownership and
+its order stay too. This exercise never alters the saved pack or removes data.
+
 After promoting Prevention, return to **Review company samples** → **Open saved
 samples** to replay the same inputs against the new design. The receipt retains
 the original revision. Open **Company model** → **Implementation** → **Local

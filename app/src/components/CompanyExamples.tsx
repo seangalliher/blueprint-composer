@@ -1,3 +1,4 @@
+import { SampleRecovery } from './SampleRecovery'
 import { useState } from 'react'
 import { generateExamples, type Examples } from '../domain/invoice-examples'
 import type { SampleReview } from '../domain/company-examples'
@@ -39,6 +40,7 @@ export function CompanyExamples({target,examples,load}:{
       </details> : review.existing ?
         <p>Already saved · {review.existing.process===target.process ? 'Originally saved for blueprint v'+review.existing.revision : 'Saved from another process in this company'}. No duplicates added.</p> :
         <button disabled={busy} className="button button-primary" onClick={()=>void check(review.companyVersion)}>Save six cases for {review.label}</button>}
+      {review.existing && <SampleRecovery pack={examples}/>}
       {review.saved.length>0 && <label>Open saved samples
         <select disabled={busy} value="" onChange={e=>{
           const item=review.saved.find(r=>String(r.config.seed)===e.target.value)
