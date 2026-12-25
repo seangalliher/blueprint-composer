@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
+import { receiptReference } from '../domain/receipt-pattern'
 import { GitCompare, Pause, Play, RotateCcw } from 'lucide-react'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -29,18 +30,19 @@ type Props = {
 export function InvoiceLab(props: Props) {
   const { b, c } = props
   const [open, show] = useState(false)
-  if (!roles(b, c) && !b.nodes.some((n) => n.id === 'early-gate')) return null
+  const reference = useMemo(() => receiptReference(b, c), [b, c])
+  if (!reference && !roles(b, c) && !b.nodes.some((n) => n.id === 'early-gate')) return null
   return (
     <>
       <button onClick={() => show(true)}>
         <GitCompare />
         Compare
       </button>
-      {open && <Lab {...props} close={() => show(false)} />}
+      {open && <Lab {...props} reference={reference?.seed} c={reference?.collection ?? c} close={() => show(false)} />}
     </>
   )
 }
-function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { close: () => void }) {
+function Lab({ company, b, c, p, sample, shared, reference, onSaved, close }: Props & { reference?: Blueprint; close: () => void }) {
   const [feedback, attach] = useState<Feedback>()
   function stage(f?: Feedback) {
     attach(f)
@@ -63,7 +65,7 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
   const [busy, lock] = useState(false)
   const [reviewed, review] = useState(false)
   const [owner, sign] = useState('')
-  const [base, pin] = useState<Blueprint | undefined>(() => (roles(b, c) ? b : undefined))
+  const [base, pin] = useState<Blueprint | undefined>(() => reference ?? (roles(b, c) ? b : undefined))
   useEffect(() => {
     if (base) return
     let active = true
@@ -114,6 +116,7 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
   const restore = base?.version !== b.version
   const losses = base && selected ? controlLoss(base, selected.design, c) : []
   const canReview =
+    !reference &&
     !sample &&
     !shared &&
     ((restore && mode === 'Assisted') || (!restore && mode === 'Prevention')) &&
@@ -156,14 +159,17 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
       {error && <p role="alert">{error}</p>}
       {base && frame && selected && (
         <>
+          {reference && <p><strong>Reusable receipt check · Local draft v{b.version}</strong><br/>
+            Prevention shows the imported routing. Manual and Assisted use the public invoice example.
+            These are simulations. The original company’s cases and history are private.</p>}
           <div className="lab-head">
             <div>
               <strong>
-                {p.name} · Source v{base.version}
+                {p.name}{!reference && ' · Source v' + base.version}
               </strong>
               <small>Offline simulation · Illustrative inputs · No ERP activity</small>
             </div>
-            <button
+            {!reference && <button
               className="button button-secondary"
               aria-pressed={costing}
               onClick={() => {
@@ -172,7 +178,7 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
               }}
             >
               {costing ? 'Case replay' : 'Monthly economics'}
-            </button>
+            </button>}
             {!costing && (
               <label>
                 Case{' '}
@@ -325,7 +331,7 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
                 </div>
                 <p>
                   Review takes four minutes per case. A timeout adds 60 minutes. Prechecks add work to every
-                  invoice. The shortage example assumes Receiving catches 8 units against 10 before billing.
+                  invoice. The shortage example assumes Receiving catches a 20% shortfall before billing.
                   Estimates exclude implementation, licenses and overhead.
                 </p>
               </details>
@@ -346,7 +352,7 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
             ))}
             <p>{losses.length ? losses.join(' · ') : 'Existing control roles, evidence references and outgoing routes retained. Confirm permissions separately.'}</p>
           </details>
-          {!sample && company !== 'shared' && (
+          {!reference && !sample && company !== 'shared' && (
             <ImprovementJournal p={p} b={b} base={base} company={company} c={c} stage={stage} />
           )}
           {feedback && (
@@ -388,7 +394,11 @@ function Lab({ company, b, c, p, sample, shared, onSaved, close }: Props & { clo
             </div>
           ) : (
             <p>
-              {sample
+              {reference
+                ? company === 'shared'
+                  ? 'To copy this design, close Compare, then choose Process details → Overview → Use in a company.'
+                  : 'Review the imported steps and controls in the blueprint before using this design.'
+                : sample
                 ? 'Sample only.'
                 : shared
                   ? 'Customize for one company before promotion.'

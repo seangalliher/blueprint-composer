@@ -116,3 +116,23 @@ unresolved disagreement or missing verdict prevents a comparison. The
 operator remains responsible for matching the sample to the goal. The
 reviewer confirms only the individual verdicts. Closing the evidence view
 clears the comparison. It never updates the goal or establishes savings.
+
+## Rehearse a receipt check in another company
+
+After reviewing a later sample and choosing **Keep current design**, preview
+the reusable design and inspect the exact file before downloading. Composer
+builds the general receipt check from the public starter. Company edits,
+review comments, goals, deployment links and observations stay local.
+
+In **Blueprint library**, import the downloaded file and review its source.
+Add it to your library, open **Compare** and play **Short receipt**. Prevention
+shows the imported routing. Assisted and Manual illustrate the public example.
+Close Compare, then choose **Process details → Overview → Use in a company**.
+Choose the destination and review local roles. If the workspace has no companies
+yet, choose **Add company** on the overview. Open the new company draft and
+repeat the comparison.
+
+This read-only comparison is available for the supported pattern with unchanged
+steps, routes and collection definitions. It cannot restore another company's
+baseline or establish an operating result. Check local policy, evidence and
+permissions before deciding how to use the design.

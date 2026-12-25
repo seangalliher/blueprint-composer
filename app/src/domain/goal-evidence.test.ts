@@ -1,5 +1,6 @@
-import { receiptPattern } from './receipt-pattern'
-import { decodeProcessPack, encodeProcessPack, portableHash } from './process-packs'
+import { receiptPattern, receiptReference } from './receipt-pattern'
+import { collectionKey } from './collections'
+import { importProcessPack, decodeProcessPack, encodeProcessPack, portableHash } from './process-packs'
 import { invoiceStarter } from './library-pack'
 import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
@@ -47,6 +48,21 @@ it('round trips the generalized receipt design with the public parent only', asy
   expect(pack.sources[1].rights.basis).toContain('CC-BY-4.0')
   const hash = await portableHash(encodeProcessPack(await invoiceStarter(b)))
   expect(pack.references[0].locator).toBe('parents/' + hash.slice(7))
+  const { pack: imported } = await importProcessPack(file, {
+    namespace: 'receiving', localOwner: 'Regional controller', importedAt: '2026-05-01T00:00:00Z',
+    existingIds: [], allowedClassifications: ['public'],
+  })
+  const design = imported.blueprints[0]
+  const collection = imported.extensions[collectionKey]!
+  expect(receiptReference(design, collection)?.seed.id).toBe('invoice-exception-triage')
+  expect(receiptReference(design)).toBeUndefined()
+  for (const edited of [
+    { ...design, edges: design.edges.slice(1) },
+    { ...design, edges: design.edges.map((e,i)=>i===1 ? {...e,to:e.from}:e) },
+    { ...design, nodes: design.nodes.map(n=>n.kind==='approval'?{...n,lane:'Different role'}:n) },
+  ]) expect(receiptReference(edited, collection)).toBeUndefined()
+  collection.assets.skill.prompt = 'Changed instructions'
+  expect(receiptReference(design, collection)).toBeUndefined()
 })
 
 function fixture(simulation = false) {
