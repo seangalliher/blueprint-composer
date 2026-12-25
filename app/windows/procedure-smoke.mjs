@@ -274,6 +274,26 @@ try {
   await button('Portfolio').click()
   await library()
   await button('Start with a procedure').click()
+  await field('Choose procedure').setInputFiles({
+    name:'Mixed.txt',mimeType:'text/plain',
+    buffer:Buffer.from('1. Log the return.\n\nA manager must approve the return.\n\n2. File the decision.'),
+  })
+  await expect(page.getByText('Check approval wording (1)')).toBeVisible()
+  await button('Correct steps and roles').click()
+  await page.getByText('Check approval wording (1)').click()
+  await checkAccess(page,'Mixed procedure with approval outside numbered steps')
+  await button('Select source passage').click()
+  await button('Add selected passage').click()
+  await expect(field('Action').last()).toHaveValue('A manager must approve the return.')
+  await button('Move up').last().click()
+  await button('Review classification for step 2').click()
+  await page.getByRole('combobox',{name:'Classification'}).nth(1).selectOption('Approval')
+  await expect(page.getByText('Check approval wording (1)')).toHaveCount(0)
+  await button('Use original extraction').click()
+  await expect(page.getByText('Check approval wording (1)')).toBeVisible()
+  await page.goto('http://127.0.0.1:48968/?view=portfolio')
+  await library()
+  await button('Start with a procedure').click()
   const text = 'The clerk checks evidence. A manager must approve the return.'
   await field('Choose procedure').setInputFiles({
     name: 'Returns.txt',

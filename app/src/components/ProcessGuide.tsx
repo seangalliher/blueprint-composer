@@ -5,7 +5,7 @@ import { InvoiceRehearsal } from './InvoiceRehearsal'
 import { commentNotice, parseRequirementDocument, wrappedActions } from '../domain/blueprint'
 import {ProcedureReview} from './ProcedureReview'
 import { approvalRoutes } from '../domain/procedure-approvals'
-import {initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
+import {approvalCues,initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
 import './ProcessGuide.css'
 
@@ -79,7 +79,7 @@ function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: 
   const [rows,assign]=useState<Passage[]>([])
   const [editing,correct]=useState(false)
   const [confirmed,confirmReview]=useState(false)
-  const [doc, setDoc] = useState({ title: '', source: '', commentOpen: false, structure: undefined as import('../domain/source-structure').SourceStructure | undefined, pilot: false, enabled: false, steps: [] as string[], joined: [] as number[] })
+  const [doc, setDoc] = useState({ title: '', source: '', commentOpen: false, structure: undefined as import('../domain/source-structure').SourceStructure | undefined, pilot: false, enabled: false, steps: [] as string[], approvalCount:0, joined: [] as number[] })
   const [strictPrice, setStrictPrice] = useState(false)
   const [signInKey, identify] = useState('')
   const [account, setAccount] = useState('')
@@ -118,7 +118,7 @@ function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: 
       confirmReview(false)
       setStrictPrice(false)
       const joined = extracted.flatMap((row, i) => wrappedActions(row.quote).length ? [i + 1] : [])
-      setDoc({ source, structure, commentOpen: parsed.summary.endsWith(commentNotice), pilot, title, steps, joined, enabled: config.enabled })
+      setDoc({ source, structure, commentOpen: parsed.summary.endsWith(commentNotice), pilot, title, steps, joined, approvalCount:pilot?0:approvalCues(source,extracted).length, enabled: config.enabled })
       go(1)
     })
   }
@@ -200,6 +200,10 @@ function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: 
         {!doc.pilot && !editing && doc.joined.length > 0 && <p className="guide-callout">
           <strong>Check joined lines in {doc.joined.length === 1 ? 'step' : 'steps'} {doc.joined.join(', ')}</strong>
           A heading can look like part of a sentence. Choose Correct steps and roles to check where each action ends.
+        </p>}
+        {!editing && !doc.pilot && doc.approvalCount>0 && <p className="guide-callout">
+          <strong>Check approval wording ({doc.approvalCount})</strong>
+          The original extraction does not create approval decisions. Choose Correct steps and roles to check the source and classify any required approvals.
         </p>}
         {!editing && !doc.pilot && suggestedRoles(rows).length>0 &&
           <p>Some steps name a responsible role. Choose <strong>Correct steps and roles</strong> to review suggestions.</p>}
