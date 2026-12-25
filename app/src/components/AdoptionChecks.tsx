@@ -56,8 +56,15 @@ export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:
           : row.update ? 'Review changes' : !row.checks.length ? 'No shared approvals' : row.review.length || row.checks.some(c=>c.review.length)
           ? 'Review changes' : 'Approval paths retained'
         return <details key={row.process}>
-          <summary>{row.label} · {state}</summary>
+          <summary>{row.label} · {state}{row.price?.blocked?' · Check invoice policy':''}</summary>
           <p>Adopted v{row.adopted} → Local {row.local ? 'v'+row.local : 'unavailable'}</p>
+          {row.price && <section aria-label={'Invoice policy for '+row.label}>
+            <h3>Invoice policy{row.price.design?' · Company design v'+row.price.design:''}</h3>
+            <p>{row.price.percent && <strong>Local workflow · {row.price.percent}% </strong>}{row.price.message}</p>
+            {row.price.percent && row.price.linked!==undefined && row.price.percent!==row.price.linked &&
+              <><p>What changes if the workflow follows the linked company limit?</p>
+              <InvoiceSimulation source={row.price.percent+'%'} draft={row.price.linked+'%'}/></>}
+          </section>}
           {row.impact?<Dependencies impact={row.impact}/>:<p>Dependency comparison unavailable.</p>}
           {row.review.map(item=><p key={item}>{item}</p>)}
           {row.checks?.map(check=><div key={check.id}>

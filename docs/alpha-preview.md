@@ -558,6 +558,11 @@ Choose **Check all adopters** to compare every local copy with the shared revisi
 it originally adopted, even outside the current organization filters. Expand a
 company to inspect missing approvals, paths around a decision and changed roles.
 The check follows step IDs and every possible route, including retry loops.
+For the two invoice pilots, compare each local workflow rule with its linked
+Business Core tolerance. A mismatch offers sample cases at both limits. Missing
+or stale links cannot establish alignment. This comparison runs locally and
+does not read the deployed company or change its rules.
+
 Open **What else should I check?** to trace edits since the first local copy.
 Review company settings and workflow links pinned to earlier versions. For a
 collection, follow both downstream steps and assets that use a changed skill.

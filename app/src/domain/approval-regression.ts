@@ -168,6 +168,13 @@ export type ImpactReport = {
     process:string
     adopted:number
     local?:number
+    price?:{
+      design?:number
+      percent?:number
+      linked?:number
+      message:string
+      blocked:boolean
+    }
     impact?:ReturnType<typeof adoptionImpact>
     checks?:ReturnType<typeof checkApprovals>
     update?:ReturnType<typeof sharedRevisionReview>

@@ -197,7 +197,8 @@ export function checkPriceRule(process:PolicyProcess, draft:Partial<Design>) {
     : points===undefined ? 'The company percentage is missing or needs manual interpretation.'
     : mismatch ? 'Company design '+points/100+'% and adopted workflow '+process.priceRule+'% differ.'
     : 'The company and workflow percentages match at '+process.priceRule+'%.'
-  return {linked,blocked:linked && (outdated || mismatch),message,points}
+  return {linked,blocked:linked && (outdated || mismatch),message,points,
+    currentInvoiceStep:!outdated && links.length===1 && links[0].step==='step-4'}
 }
 
 export function issues(

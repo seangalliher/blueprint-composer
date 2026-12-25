@@ -596,9 +596,16 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
           reviewed:false,fingerprint:view.fingerprint,draft})
         expect(save.status,JSON.stringify(save.json)).toBe(200)
       }
+      const groupPolicy=async()=> {
+        const report=await api.getJson('/api/adoption-checks?source='+process.id)
+        expect(report.status).toBe(200)
+        return report.json.rows[0].price
+      }
       await policy('2%',false)
+      expect(await groupPolicy()).toMatchObject({design:1,percent:1,blocked:false,message:expect.stringContaining('No linked')})
       expect((await api.postJson('/api/studio/mcp/validate',data)).status).toBe(200)
       await policy('1.00%')
+      expect(await groupPolicy()).toMatchObject({design:2,percent:1,linked:1,blocked:false})
       const valid = await api.postJson('/api/studio/mcp/validate',{...data,deployment})
       expect(valid.status).toBe(200)
       expect(valid.json.plan.coverage).toContainEqual(expect.objectContaining({
@@ -606,6 +613,9 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       }))
       for(const value of ['2%','1% or another amount','']) {
         await policy(value)
+        const comparison=await groupPolicy()
+        expect(comparison).toMatchObject({percent:1,blocked:true})
+        expect(comparison.linked).toBe(value==='2%'?2:undefined)
         expect((await api.postJson('/api/studio/mcp/validate',data)).status).toBe(422)
         const denied = await api.postJson('/api/studio/mcp/create',{...data,confirmEnvironmentId:SANDBOX_ENV_ID,
           confirmDisplayName:valid.json.displayName,deployment:{...deployment,ownedFieldsHash:valid.json.ownedFieldsHash}})

@@ -2026,13 +2026,32 @@ export class BlueprintStore {
         ? checkApprovals(adopted, local) : undefined
       const originalLocal = this.getBlueprintRevision(a.blueprintId,1)?.snapshot
       const saved=lastDesign.get(a.companyId)
-      const requirements=saved?(JSON.parse(String(saved.data)) as Proposal).draft.requirements:undefined
+      const proposal=saved?JSON.parse(String(saved.data)) as Proposal:undefined
+      const requirements=proposal?.draft.requirements
+      const pricePreview = ():ImpactReport['rows'][number]['price'] => {
+        if(strict===undefined)return
+        const design=proposal?.version
+        const unavailable={design,blocked:true,message:'Cannot reproduce this local invoice rule. Review the adopted steps before comparing routes.'}
+        if(!company || !local || !process || process.blueprintId!==a.blueprintId)return unavailable
+        try {
+          const rule=this.adoptedInvoicePlan(a,process,local,{includeDecisions:true}).decisions?.[0]?.rule
+          const percent=rule==='invoice-line-strict-v1'?1:rule==='invoice-line-v1'?2:undefined
+          if(percent!==(strict?1:2))return unavailable
+          const comparison=checkPriceRule({id:process.id,blueprint:local.id,revision:local.version,
+            steps:local.nodes,priceRule:percent},proposal?.draft??{})
+          if(!comparison?.linked)return {design,percent,blocked:false,message:'No linked company tolerance. Check the policy separately.'}
+          if(!comparison.currentInvoiceStep)return {design,percent,blocked:true,
+            message:'Check the link to the invoice decision. A single current tolerance link is required to compare routes.'}
+          return {design,percent,blocked:comparison.blocked,message:comparison.message,
+            linked:comparison.points===undefined?undefined:comparison.points/100}
+        } catch {return unavailable}
+      }
       const impact=company && process?.blueprintId===a.blueprintId && originalLocal && local
         ? adoptionImpact(originalLocal,local,process,requirements??[],origins[a.blueprintId]?.collection) : undefined
       const update = company && process?.blueprintId===a.blueprintId && adopted && local && shared && originalLocal
         ? sharedRevisionReview(adopted, shared, local, originalLocal) : undefined
       return {company:a.companyId, label:company ? companyLabel(company) : 'Unknown company',
-        process:a.processId, adopted:a.baseVersion, local:local?.version, checks, review, update, impact}
+        process:a.processId, adopted:a.baseVersion, local:local?.version, checks, review, update, impact,price:pricePreview()}
     })
     return {source,name:p?.name ?? 'Unavailable source',latest:shared?.version,
       percent:strict===undefined ? undefined : strict ? 1 : 2,

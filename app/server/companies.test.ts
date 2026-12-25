@@ -134,6 +134,7 @@ it('adopts required and optional references atomically across independent compan
     expect(impact).toMatchObject({percent:2,excluded:1})
     expect(impact.rows.map(r=>r.process).sort()).toEqual([a.id,c.id].sort())
     for(const row of impact.rows) {
+      expect(row.price).toMatchObject({percent:2,blocked:false})
       expect(row.checks?.length).toBeGreaterThan(0)
       expect(row.checks?.every(check=>!check.issues.length && !check.review.length)).toBe(true)
     }
@@ -165,6 +166,13 @@ it('adopts required and optional references atomically across independent compan
     }
     expect(db.listProcesses()).toEqual(before)
     expect(db.directory().adoptions).toHaveLength(3)
+    const edited=db.getBlueprint(a.blueprintId)!
+    edited.nodes.find(n=>n.kind==='approval')!.lane='Controller'
+    db.saveEditedBlueprint(edited)
+    const compared=db.checkAdopters(selected[0]).rows
+    expect(compared.find(row=>row.process===a.id)?.price).toMatchObject({blocked:true})
+    expect(compared.find(row=>row.process===a.id)?.price?.percent).toBeUndefined()
+    expect(compared.find(row=>row.process===c.id)?.price).toMatchObject({blocked:false,percent:2})
   } finally {
     db.close()
     rmSync(path, { recursive:true, force:true })
