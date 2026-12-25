@@ -49,8 +49,38 @@ it('keeps multiline selections and escaped cell boundaries, refusing unsupported
     expect(() => reconcileProcedure(title, text, [{ ...rows[0], ...patch }])).toThrow()
 })
 
-import { candidatePassages } from './procedure-review'
+import { candidatePassages, listSuggestion, suggestedRoles } from './procedure-review'
 import { EXTRACTION_SAMPLE_DOCUMENTS } from './extraction-eval-fixtures'
+
+it('suggests named owners in numbered procedures and checklists without changing the parsed routes',()=>{
+  for (const shape of ['numbered-sop','bulleted-checklist']) {
+    const sample=EXTRACTION_SAMPLE_DOCUMENTS.find(s=>s.shape===shape)!
+    const steps=initialPassages(parseRequirementDocument(sample.title,sample.text))
+    const original=structuredClone(steps)
+    const hints=suggestedRoles(steps)
+    expect(hints.length).toBeGreaterThanOrEqual(3)
+    for (const {index,role} of hints) expect(role).toBe(sample.expectedSteps[index].role)
+    expect(steps.map(listSuggestion).filter(s=>s?.kind==='Approval')).toHaveLength(1)
+    expect(steps.map(listSuggestion).filter(s=>s?.kind==='Rule')).toHaveLength(1)
+    expect(steps).toEqual(original)
+    expect(approvalRoutes(steps)).toEqual([])
+    steps[0].role='Local buyer'
+    expect(suggestedRoles(steps).some(s=>s.index===0)).toBe(false)
+  }
+})
+
+it('leaves ambiguous and edited list items to the reviewer',()=>{
+  function suggest(action:string,quote='1. '+action){
+    return listSuggestion({quote,action,role:'',kind:'Task'})
+  }
+  for(const s of ['The manager must not approve the invoice.','The manager approves unless blocked.',
+    'AP Clerk reviews. Manager approves.','Manager approves without evidence.','Manager approves\nthe invoice.',
+    'Only the manager approves invoices.','Manager approves | payment','Do the work.'])
+    expect(suggest(s)).toBeUndefined()
+  expect(suggest('Manager approves the invoice.','1. Manager checks the invoice.')).toBeUndefined()
+  expect(suggest('Manager rejects the invoice.')).toEqual({role:'Manager',kind:'Task'})
+  expect(suggest('Decision: Is the price correct?')).toEqual({role:'',kind:'Rule'})
+})
 
 it('keeps role descriptions and examples outside a narrative procedure out of suggestions', () => {
   const scope = 'Role | Responsibility\nThe buyer submits a proposal.\n## Procedure\n'

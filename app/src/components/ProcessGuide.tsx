@@ -5,7 +5,7 @@ import { InvoiceRehearsal } from './InvoiceRehearsal'
 import { commentNotice, parseRequirementDocument, wrappedActions } from '../domain/blueprint'
 import {ProcedureReview} from './ProcedureReview'
 import { approvalRoutes } from '../domain/procedure-approvals'
-import {initialPassages,reconcileProcedure,type Passage} from '../domain/procedure-review'
+import {initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
 import './ProcessGuide.css'
 
@@ -201,6 +201,8 @@ function Walkthrough({ close, refresh, demo, blueprint }: Navigation & { close: 
           <strong>Check joined lines in {doc.joined.length === 1 ? 'step' : 'steps'} {doc.joined.join(', ')}</strong>
           A heading can look like part of a sentence. Choose Correct steps and roles to check where each action ends.
         </p>}
+        {!editing && !doc.pilot && suggestedRoles(rows).length>0 &&
+          <p>Some steps name a responsible role. Choose <strong>Correct steps and roles</strong> to review suggestions.</p>}
         {!doc.pilot&&!!doc.steps.length&&<button type="button" className="button button-secondary" onClick={()=>{correct(!editing);confirmReview(false);warn('')}}>{editing?'Use original extraction':'Correct steps and roles'}</button>}
         {editing?<><ProcedureReview source={doc.source} rows={rows} change={r=>{assign(r);confirmReview(false);warn('')}}/>
         {approvalRoutes(rows).length > 0 && <section aria-label="Approval routes">

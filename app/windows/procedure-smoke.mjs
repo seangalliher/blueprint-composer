@@ -347,6 +347,40 @@ try {
   await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
   console.log('Line boundary correction, confirmation reset and complete evidence passed')
 
+  await button('Done').click()
+  await library()
+  await button('Start with a procedure').click()
+  const numbered='1. AP Clerk checks the invoice.\n2. Buyer reviews the receipt.\n3. Finance Manager approves the adjustment.'
+  await field('Choose procedure').setInputFiles({
+    name:'Invoice adjustment.txt',mimeType:'text/plain',buffer:Buffer.from(numbered),
+  })
+  await expect(page.getByText(/Some steps name a responsible role/)).toBeVisible()
+  await button('Correct steps and roles').click()
+  await field('Responsible role').first().fill('Regional clerk')
+  await page.getByText('Review suggested roles (2)').click()
+  await page.getByLabel(/I checked the order/).check()
+  await button('Fill suggested roles').click()
+  await expect(field('Responsible role').nth(1)).toBeFocused()
+  await expect(button('Save process')).toBeDisabled()
+  await expect(field('Responsible role').first()).toHaveValue('Regional clerk')
+  await expect(field('Responsible role').nth(1)).toHaveValue('Buyer')
+  await expect(field('Responsible role').last()).toHaveValue('Finance Manager')
+  await expect(page.getByRole('region',{name:'Approval routes'})).toHaveCount(0)
+  await page.getByLabel(/I checked the order/).check()
+  await button('Mark as human approval').click()
+  await expect(page.getByRole('combobox',{name:'Classification'}).last()).toBeFocused()
+  await expect(button('Save process')).toBeDisabled()
+  await expect(page.getByRole('region',{name:'Approval routes'})).toContainText('Step 3 · Finance Manager')
+  await checkAccess(page,'Suggested list roles and separate approval')
+  await page.getByLabel(/I checked the order/).check()
+  const submitted=page.waitForResponse(r=>r.url().endsWith('/api/guide/save'))
+  await button('Save process').click()
+  const accepted=await submitted
+  expect(accepted.ok()).toBe(true)
+  expect(accepted.request().postDataJSON().approvals).toEqual([{step:3,role:'Finance Manager',action:'Finance Manager approves the adjustment.'}])
+  await expect(page.getByText('Process saved',{exact:true})).toBeVisible()
+  console.log('Structured role suggestions and explicit approval passed')
+
   // Stub Studio at the browser boundary. No account, remote tool or tenant here.
   await button('Done').click()
   await page.unrouteAll({behavior:'wait'})

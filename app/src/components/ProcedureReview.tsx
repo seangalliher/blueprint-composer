@@ -1,7 +1,7 @@
 import { PdfLineEvidence } from './PdfLineEvidence'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { wrappedActions } from '../domain/blueprint'
-import { candidatePassages, categories, type Passage } from '../domain/procedure-review'
+import { candidatePassages, categories, listSuggestion, suggestedRoles, type Passage } from '../domain/procedure-review'
 function ActionBoundary({ row, selectAction }: { row: Passage; selectAction: (action: string) => void }) {
   const choices = wrappedActions(row.quote)
   if (!choices.length) return null
@@ -31,6 +31,8 @@ export function ProcedureReview({
   rows: Passage[]
   change: (r: Passage[]) => void
 }) {
+  const fields=useRef<Array<HTMLInputElement | null>>([])
+  const categoriesByStep=useRef<Array<HTMLSelectElement | null>>([])
   const [quote, select] = useState('')
   const update = (i: number, d: Partial<Passage>) =>
     change(rows.map((r, j) => (i === j ? { ...r, ...d } : r)))
@@ -47,6 +49,7 @@ export function ProcedureReview({
   const capture = (t: HTMLTextAreaElement) => {
     if (t.selectionEnd > t.selectionStart) select(t.value.slice(t.selectionStart, t.selectionEnd).trim())
   }
+  const roles = suggestedRoles(rows)
   const suggestions = rows.length ? [] : candidatePassages(source)
   const usable = quote.length > 0 && quote.length <= 1200
   return (
@@ -66,6 +69,22 @@ export function ProcedureReview({
           onKeyUp={(e) => capture(e.currentTarget)}
         />
       </label>
+      {roles.length>0 && <details>
+        <summary>Review suggested roles ({roles.length})</summary>
+        <p>These names come from the procedure. Applying them fills empty roles only. Check approvals separately.</p>
+        <ol>
+          {roles.map(({index,role})=><li key={index} value={index+1}>
+            <strong>{role}</strong> · {rows[index].action}
+          </li>)}
+        </ol>
+        <button type="button" onClick={()=>{
+          const next=rows.slice()
+          for (const {index,role} of roles) next[index]={...rows[index],role}
+          change(next)
+          const first=roles[0].index
+          requestAnimationFrame(()=>fields.current[first]?.focus())
+        }}>Fill suggested roles</button>
+      </details>}
       {suggestions.length > 0 && (
         <details>
           <summary>Preview {suggestions.length} suggested steps</summary>
@@ -131,7 +150,9 @@ export function ProcedureReview({
       <p>
         {rows.length} steps · {rows.filter((r) => !r.role.trim() || !r.action.trim()).length} incomplete
       </p>
-      {rows.map((r, i) => (
+      {rows.map((r, i) => {
+        const hint=listSuggestion(r)
+        return (
         <fieldset key={i}>
           <legend>Step {i + 1}</legend>
           <blockquote className="procedure-quote">{r.quote}</blockquote>
@@ -143,17 +164,30 @@ export function ProcedureReview({
           </label>
           <label>
             Responsible role
-            <input maxLength={120} value={r.role} onChange={(e) => update(i, { role: e.target.value })} />
+            <input ref={el=>{fields.current[i]=el}} maxLength={120} value={r.role} onChange={(e) => update(i, { role: e.target.value })} />
           </label>
           <label>
             Classification
-            <select value={r.kind} onChange={(e) => update(i, { kind: e.target.value as Passage['kind'] })}>
+            <select ref={el=>{categoriesByStep.current[i]=el}} value={r.kind} onChange={(e) => update(i, { kind: e.target.value as Passage['kind'] })}>
               {categories.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
           </label>
           <div className="pf-tools">
+            {hint?.role && !r.role.trim() && <button type="button" onClick={()=>{
+              update(i,{role:hint.role})
+              requestAnimationFrame(()=>fields.current[i]?.focus())
+            }}>
+              Use role · {hint.role}
+            </button>}
+            {hint && hint.kind!=='Task' && r.kind==='Task' &&
+              <button type="button" onClick={()=>{
+                update(i,{kind:hint.kind})
+                requestAnimationFrame(()=>categoriesByStep.current[i]?.focus())
+              }}>
+                {hint.kind==='Approval'?'Mark as human approval':'Mark as rule'}
+              </button>}
             <button
               type="button"
               disabled={!usable}
@@ -175,7 +209,8 @@ export function ProcedureReview({
             </button>
           </div>
         </fieldset>
-      ))}
+        )
+      })}
     </section>
   )
 }

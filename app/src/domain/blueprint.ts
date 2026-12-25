@@ -190,7 +190,7 @@ function documentId(value: string): string {
   return `requirement-${(hash >>> 0).toString(16).padStart(8, '0')}`
 }
 
-const STEP_LINE = /^\s*(?:\d+[.)]|[-*+\u2022]|step\s+\d+[:.)-])\s+(?:\[[ xX]\]\s+)?(\S.*)$/i
+export const STEP_LINE = /^\s*(?:\d+[.)]|[-*+\u2022]|step\s+\d+[:.)-])\s+(?:\[[ xX]\]\s+)?(\S.*)$/i
 // Offer explicit cut points for the reviewer. Keep the entire evidence quote
 // intact, including its list marker, even when only a prefix is used as an action.
 export function wrappedActions(quote: string): string[] {

@@ -436,6 +436,13 @@ In **Blueprint library → Start with a procedure**, choose your own file.
 For numbered lists and tables you can use the original extraction or select
 **Correct steps and roles**. Prose opens in review automatically.
 
+For a numbered step such as “AP Clerk checks the invoice”, expand **Review
+suggested roles** and choose **Fill suggested roles**, or apply a single
+role beside a step. This leaves existing roles and classifications alone.
+Check every assignment. Use **Mark as human approval** or **Mark as rule**
+only when it matches the procedure. Review the proposed routes before
+confirming. Composer makes these suggestions locally, without contacting Studio.
+
 When Composer joins lines in a short list item, a notice identifies the
 affected steps. A heading printed like body text can look like a continuation.
 Select **Correct steps and roles** and use **Where does the action end?**

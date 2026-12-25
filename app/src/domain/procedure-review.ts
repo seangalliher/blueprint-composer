@@ -1,5 +1,5 @@
 import { pdfReviewIndex, type PdfObservation } from './pdf-review'
-import { parseRequirementDocument } from './blueprint'
+import { parseRequirementDocument, STEP_LINE } from './blueprint'
 import type { Blueprint } from './contracts'
 export const categories = ['Task', 'Rule', 'Approval'] as const
 export type Passage = { observation?:PdfObservation & {nextLine:string}; action: string; role: string; kind: (typeof categories)[number]; quote: string }
@@ -57,6 +57,31 @@ export function candidatePassages(source: string): Passage[] {
     if (rows.length === 200) break
   }
   return rows
+}
+
+// Only suggest from a single, unchanged list item. Keep table roles, wrapped
+// lines, evidence pointers and any manual wording out of this shortcut.
+export function listSuggestion(row:Passage) {
+  if (row.quote.length>1200 || /[\r\n|]/.test(row.quote) || row.observation) return
+  const text = row.quote.match(STEP_LINE)?.[1].trim()
+  if (!text || text!==row.action || text.length>150 ||
+      /\b(?:never|unless|not|cannot|ignore|disregard|example|without|except|skip|no)\b|n['’]t\b|[;`<>]|[.!?]\s/i.test(text)) return
+  if (/^Decision:\s+\S/i.test(text)) return {role:'',kind:'Rule' as const}
+  const candidates=candidatePassages(text)
+  const candidate=candidates[0]
+  if (candidates.length!==1 || candidate.quote!==text || candidate.role.length>120 ||
+    /\b(?:if|before|after|when|once|then|and|or|each|every|any|only|either|both)\b/i.test(candidate.role)) return
+  // A rejection instruction is not by itself an approval request.
+  const kind = candidate.kind==='Approval' && /\brejects?\b/i.test(text) ? 'Task' : candidate.kind
+  return {role:candidate.role,kind}
+}
+
+export function suggestedRoles(rows:Passage[]) {
+  return rows.flatMap((row,index)=>{
+    if (row.role.trim()) return []
+    const role=listSuggestion(row)?.role
+    return role ? [{index,role}] : []
+  })
 }
 
 function cell(value: string) {
