@@ -1,3 +1,4 @@
+import { templateLayers } from '../domain/template-layers'
 import { useEffect, useState } from 'react'
 import { companyLabel, type CompanyTemplate, type Directory } from '../domain/companies'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -6,7 +7,8 @@ import { requestJson } from '../ui/workbench'
 
 const endpoint = '/api/companies/templates'
 
-export function CompanyTemplates({ directory, shared, designs, initial, busy, lock, finish }: {
+export function CompanyTemplates({ origins, directory, shared, designs, initial, busy, lock, finish }: {
+  origins?: import('../domain/contracts').BootstrapData['origins']
   directory: Directory
   shared: ManagedProcess[]
   designs: Blueprint[]
@@ -44,9 +46,12 @@ export function CompanyTemplates({ directory, shared, designs, initial, busy, lo
           ? 'Already adopted. Existing work is protected.'
           : reviewer.trim().toLowerCase() === p.ownerRole.trim().toLowerCase()
             ? 'Choose a reviewer other than the process owner.' : ''
-    return { item, p, problem, selected: item.required || extras.includes(item.processId) }
+    return { item, p, b, problem, selected: item.required || extras.includes(item.processId) }
   }) ?? []
   const selected = rows.filter(r => r.selected)
+  const layers = templateLayers(selected.flatMap(({ p, b, item }) =>
+    p && b && p.version === item.processVersion && p.blueprintId === b.id && b.version === item.blueprintVersion
+      ? [{ name: p.name, blueprint: b, collection: origins?.[b.id]?.collection }] : []))
   function pick(id: string) {
     choose(id)
     include([])
@@ -121,8 +126,32 @@ export function CompanyTemplates({ directory, shared, designs, initial, busy, lo
         <small>Process v{item.processVersion} · Blueprint v{item.blueprintVersion} · {p?.ownerRole}</small>
         {problem && <p>{problem}</p>}
       </div>)}
+      {!!layers.designs.length && <details className="template-layers">
+        <summary>Review what’s included · {layers.designs.length} {layers.designs.length === 1 ? 'process' : 'processes'}</summary>
+        <p>Local designs only. Connections, company settings and deployed workflows stay separate.</p>
+        {layers.designs.map((d, index) => <section key={index}>
+          <strong>{d.name}</strong>
+          <p>Roles and lanes · {d.roles.join(', ') || 'Unassigned'}</p>
+          {!!d.reviews.length && <p>Approval steps · {d.reviews.join(', ')}</p>}
+          {!!d.agents.length && <p>Agent steps · {d.agents.join(', ')}</p>}
+          {!d.linked && <p>No linked collection. Review external dependencies manually.</p>}
+        </section>)}
+        {!layers.problems.length && layers.groups.map(({ collection: c, processes }) => <section key={c.id}>
+          <strong>{c.name} · v{c.revision}</strong>
+          <p>Required by {processes.join(', ')}</p>
+          <ul>
+            <li>Company inputs · {c.assets.company.source === 'manual' ? 'Manual' : 'Dynamics 365'} · {c.assets.company.inputs.join(', ')}</li>
+            <li>Workflow · {c.assets.workflow.name}</li>
+            <li>App · {c.assets.app.name}</li>
+            <li>Agent · {c.assets.agent.name}</li>
+            <li>Skill · {c.assets.skill.name}</li>
+            <li>Business skill · {c.assets.businessSkill.name}</li>
+          </ul>
+        </section>)}
+      </details>}
+      {layers.problems.map((problem, index) => <p role="alert" key={index}>{problem}</p>)}
       <label>Independent reviewer<input maxLength={160} disabled={busy} value={reviewer} onChange={e => assign(e.target.value)}/></label>
-      <button className="pf-primary" disabled={busy || !company || !selected.length || !reviewer.trim() || selected.some(r => r.problem)}
+      <button className="pf-primary" disabled={busy || !company || !selected.length || !reviewer.trim() || !!layers.problems.length || selected.some(r => r.problem)}
         onClick={() => void save()}>Add {selected.length} local {selected.length === 1 ? 'draft' : 'drafts'}{company && ' to ' + companyLabel(company)}</button>
     </>}
     <p role="status">{message}</p>

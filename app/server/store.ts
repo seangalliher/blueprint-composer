@@ -34,6 +34,7 @@ import { canonicalDecisionJson, decisionContextSchema, evaluationConfigurationSc
 import { outcomePlanHistorySchema, outcomePlanRevisionSchema, outcomePlanSaveSchema, type OutcomePlanRevision, type OutcomePlanSave } from '../src/domain/outcomes.js'
 import { isolatedStateSchema, type IsolatedState } from '../src/domain/governance.js'
 import { initialProcessCatalog, managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
+import { templateLayers } from '../src/domain/template-layers.js'
 import { originFor, type Origin } from '../src/domain/lineage.js'
 import { importProcessPack, PortableLimitError, validateProcessPack, type ProcessPack } from '../src/domain/process-packs.js'
 import { buildStudioDraftPlan, studioDraftReconcileRequestSchema, type StudioDraftJob, type StudioDraftPlan } from '../src/domain/studio-draft.js'
@@ -671,14 +672,23 @@ export class BlueprintStore {
       const template = this.companyTemplates().find(t => t.id === input.id)
       if (!template || template.items.some(item => item.required && !input.selected.includes(item.processId)))
         throw new ProcessCatalogError('conflict')
-      return input.selected.map(id => {
+      const origins = this.blueprintOrigins()
+      const selected = input.selected.map(id => {
         const item = template.items.find(i => i.processId === id)
         if (!item) throw new ProcessCatalogError('conflict')
         const process = this.sharedSource(item)
         if (process.ownerRole.trim().toLowerCase() === input.reviewer.toLowerCase())
           throw new ProcessCatalogError('conflict')
+        return { item, process }
+      })
+      const layers = templateLayers(selected.map(({ process }) => ({
+        name: process.name, blueprint: this.getBlueprint(process.blueprintId)!,
+        collection: origins[process.blueprintId]?.collection,
+      })))
+      if (layers.problems.length) throw new ProcessCatalogError('conflict')
+      return selected.map(({ item, process }) => {
         return this.adoptFromSource({
-          processId: id, processVersion: item.processVersion, blueprintVersion: item.blueprintVersion,
+          processId: process.id, processVersion: item.processVersion, blueprintVersion: item.blueprintVersion,
           companyId: input.companyId, companyVersion: input.companyVersion,
           owner: process.ownerRole, reviewer: input.reviewer, today: '', changes: '',
           metric: process.outcome.metric, direction: process.outcome.direction, goal: process.outcome.description,

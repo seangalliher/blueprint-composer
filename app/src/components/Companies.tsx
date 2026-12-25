@@ -10,7 +10,8 @@ import type { Blueprint } from '../domain/contracts'
 import { requestJson } from '../ui/workbench'
 import { Modal } from '../ui/Controls'
 
-export function Companies({directory, companyId, select, records, designs, focus, open, refresh, disabled}:{
+export function Companies({origins, directory, companyId, select, records, designs, focus, open, refresh, disabled}:{
+  origins?: import('../domain/contracts').BootstrapData['origins']
   directory:Directory; companyId:string; select:(id:string)=>void; records:ManagedProcess[]
   designs:Blueprint[]; focus?:ManagedProcess; open:(p:ManagedProcess,company?:string)=>void; refresh:()=>void; disabled:boolean
 }) {
@@ -109,7 +110,7 @@ export function Companies({directory, companyId, select, records, designs, focus
     </section>}
     {panel==='design'&&company&&<CompanyDesign refresh={refresh} key={company.id} id={company.id} close={()=>change('')} open={id=>{const p=records.find(r=>r.id===id);if(p){change('');open(p,company.id)}}}/>}
     {panel && panel!=='design' && <Modal title={panel==='templates'?'Company templates':panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
-      {panel==='templates' ? <CompanyTemplates directory={directory} shared={shared} designs={designs} initial={companyId}
+      {panel==='templates' ? <CompanyTemplates origins={origins} directory={directory} shared={shared} designs={designs} initial={companyId}
         busy={busy} lock={lock} finish={id => { refresh(); select(id); change('') }}/>
       : panel==='manage' ? <div className="pf-form"><p>Companies organize this local workspace. Each company can tailor a shared process independently.</p>
         {companies.map(c=><div className="pf-between" key={c.id}><button onClick={()=>{select(c.id);change('')}}>{companyLabel(c)} · {adoptions.filter(a=>a.companyId===c.id).length} {adoptions.filter(a=>a.companyId===c.id).length===1?'process':'processes'}</button>

@@ -325,6 +325,21 @@ it('maps the imported collection to suggested controls using its step bindings',
     })
     const c=s.saveCompany({name:'Holding',entity:'',version:1})
     const p=local.processes[0].process
+    const template=s.saveCompanyTemplate({name:'Regional',items:[{
+      processId:p.id,processVersion:p.version,blueprintId:p.blueprintId,blueprintVersion:local.blueprints[0].version,required:true,
+    }]})
+    const other=s.saveCompany({name:'Other',entity:'',version:1})
+    const input={id:template.id,companyId:other.id,companyVersion:other.version,selected:[p.id],reviewer:'Independent reviewer'}
+    const read=s.blueprintOrigins.bind(s)
+    const broken=read()
+    broken[p.blueprintId].collection!.assets.agent.agentStep='absent'
+    s.blueprintOrigins=()=>broken
+    try {
+      expect(()=>s.applyCompanyTemplate(input)).toThrow()
+      expect(s.directory().adoptions).toEqual([])
+    } finally {s.blueprintOrigins=read}
+    const [draft]=s.applyCompanyTemplate(input)
+    expect(read()[draft.blueprintId].collection).toEqual(read()[p.blueprintId].collection)
     s.adoptProcess({companyId:c.id,companyVersion:c.version,processId:p.id,processVersion:p.version,
       blueprintVersion:local.blueprints[0].version,owner:'AP',reviewer:'Controller',metric:'Days',
       direction:'reduce',goal:'Shorten review',today:'Manual',changes:'Verify receipts'})

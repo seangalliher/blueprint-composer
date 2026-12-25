@@ -254,7 +254,7 @@ export function Portfolio() {
     teach(false)
     open(process, 'Workflows', w)
   }
-  const companies = (focus?:ManagedProcess) => <Companies directory={directory} companyId={view.company} records={records} designs={blueprints}
+  const companies = (focus?:ManagedProcess) => <Companies origins={data.origins} directory={directory} companyId={view.company} records={records} designs={blueprints}
     focus={focus} disabled={busy} refresh={()=>reload(x=>x+1)} select={company=>go({company})}
     open={(p,c)=>go({company:c ?? companyOf(p),page:'Processes',id:p.id,area:p.businessArea})}/>
   const newButton = <button className={page==='Portfolio' && !records.length ? undefined : "pf-primary"} onClick={() => setCreate('new')} disabled={!ready || busy}><Plus size={17}/>New process</button>

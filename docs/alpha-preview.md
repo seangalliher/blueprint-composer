@@ -753,7 +753,12 @@ The template pins the shared process and workflow blueprint versions in
 this workspace.
 
 Choose the target company, select any optional processes and name an
-independent reviewer. Check the shared owners before adding local drafts.
+independent reviewer. Expand **Review what’s included** to see roles, approval
+steps, agent steps and linked collections. Matching collection definitions
+appear once with every selected process that needs them. Each local process
+keeps its own draft. Conflicting definitions of the same collection, broken
+step links and circular dependencies block adoption. Review designs without
+collection metadata manually. Check the shared owners before adding local drafts.
 A changed source or an already adopted process blocks the selected set.
 If a required revision changed, review the shared design and save a new
 template. Existing company drafts stay intact.
