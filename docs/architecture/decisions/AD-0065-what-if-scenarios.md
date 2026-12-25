@@ -28,6 +28,18 @@ as if they were competing implementations in the same business case.
 Keep the guided sample and single-route walkthrough disposable. Do not upload,
 deploy or include estimates in outcome records or public blueprint exports.
 
+## Read-only check against a case sample
+
+A process owner may examine minutes of effort per case alongside a prior
+projection in the target review. Compare only a selected option for the
+same company, process and blueprint revisions, saved before the sample.
+Require explicit estimates for the effort inputs, confirmation of the
+cohort and method, complete operator data and a matching Studio check
+after the last event. A scenario does not identify a deployment, so the
+owner must confirm that the implementation matches. No automatic choice
+of the closest option. Neither side updates the other. This check cannot
+certify case evidence, assign causation, change a target or claim savings.
+
 ## Validation
 
 Check persistence after restart, stale revisions, cross-company isolation,

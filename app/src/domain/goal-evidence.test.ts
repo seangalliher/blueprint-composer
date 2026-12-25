@@ -1,3 +1,5 @@
+import { effortCheck, effortGap, priorEstimate } from './effort-check'
+import { illustrative, levers } from './process-comparison'
 import { receiptPattern, receiptReference } from './receipt-pattern'
 import { collectionKey } from './collections'
 import { importProcessPack, decodeProcessPack, encodeProcessPack, portableHash } from './process-packs'
@@ -133,6 +135,41 @@ it('keeps the original report while excluding a contradicted Studio link from ta
   }
   expect(goalEvidence(entry,{...fixture(true),studioChecks:[drift]},now)[0].studio).toBeUndefined()
   expect(journal.history).toEqual(saved)
+})
+
+it('checks prior effort estimates against complete scoped reports without claiming savings',()=>{
+  const journal=fixture()
+  const t=journal.history[0].baseline!.trace
+  t.population=t.records.length
+  t.records[0].events[0].minutes=1
+  journal.history[0].baseline=measure(t,'one',p,b,exampleRates())
+  const current=()=>goalEvidence(entry,journal,now)[0]
+  expect(effortGap(current(),now)).toMatch(/Studio/)
+  journal.studioChecks=[{...drift,status:'aligned'}]
+  const row=current()
+  const plan={model:1 as const,id:crypto.randomUUID(),savedAt:'2025-12-30T00:00:00Z',
+    name:'December',companyId:'one',processId:p.id,blueprintId:b.id,processVersion:p.version,
+    blueprintVersion:b.version,estimates:illustrative,edited:levers}
+  expect(effortGap(row,now)).toBeUndefined()
+  expect(effortGap(goalEvidence(entry,fixture(true),now)[0],now)).toMatch(/Simulations/)
+  expect(effortGap(goalEvidence(entry,fixture(),now)[0],now)).toMatch(/gaps/)
+  for(const patch of [{companyId:'two'},{processId:'other'},{blueprintId:'other'},
+    {processVersion:p.version+1},{blueprintVersion:b.version+1},{savedAt:new Date(row.first).toISOString()}])
+    expect(priorEstimate(row,{...plan,...patch})).toBe(false)
+  const check=(name:string,confirmed=true)=>effortCheck(row,plan,name,confirmed,now)
+  expect(check('Today',false)).not.toHaveProperty('difference')
+  expect(check('Other')).toBeUndefined()
+  const result=check('Today')
+  expect(result?.projected).toBeCloseTo(12)
+  expect(result?.difference).toBeCloseTo(row.sample.summary.minutes!/t.records.length-12)
+  expect(result).not.toHaveProperty('savings')
+  expect(effortCheck(row,{...plan,edited:[]},'Checks + AI',true,now)?.missing).toHaveLength(8)
+  for(const checkedAt of ['2025-12-01T00:00:00Z','2027-01-01T00:00:00Z']){
+    journal.studioChecks=[{...drift,status:'aligned',checkedAt}]
+    expect(effortGap(current(),now)).toMatch(/Studio/)
+  }
+  journal.studioChecks=[drift]
+  expect(effortCheck(current(),plan,'Today',true,now)).toBeUndefined()
 })
 
 it('flags changed process, deployment and clock separately from simulated evidence', () => {

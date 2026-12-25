@@ -73,6 +73,21 @@ with and without AI on both sides. Check for changes to volume or the
 baseline before attributing a difference to the proposed design.
 Loading a saved scenario replaces the monthly inputs in this view.
 
+## Check effort after deployment
+
+In Company model, open Company targets, review evidence and expand an
+invoice sample. Choose **Check effort against a saved estimate**. For a
+complete operator report, check the linked published revision in Studio
+after the last case. Reopen the review to load the latest check. Choose
+the prior scenario and the option that was implemented. Inspect the
+assumptions and confirm compatible case mix and staff time definitions.
+
+Only estimates saved before the first event for the same company, process
+and blueprint revisions qualify. Replace example effort inputs before
+the pilot. The comparison uses staff minutes per case, excluding queues.
+It is a read-only check of projection error. Independently corroborate
+quality and evaluate a baseline before drawing conclusions about ROI.
+
 ## Reading the monthly result
 
 Each case can enter one investigation. The model deducts prevented investigations

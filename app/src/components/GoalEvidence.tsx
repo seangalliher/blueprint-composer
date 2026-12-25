@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { EffortCheck } from './EffortCheck'
 import { OutcomeReview } from './OutcomeReview'
 import type { GoalTrace } from '../domain/goal-trace'
 import { decisionsForTarget, goalEvidence } from '../domain/goal-evidence'
@@ -104,6 +105,7 @@ function Cases({ entry, trace }: { entry: TreeEntry; trace: GoalTrace }) {
               </p>
               {!!gaps.length && <p>{gaps.join(' · ')}</p>}
               <strong>{suggestion}</strong>
+              <EffortCheck row={rows[i]} now={openedAt}/>
               <OutcomeReview prefix={prefix + '-' + i} row={rows[i]} trace={trace} saved={set} />
             </details>
           )
