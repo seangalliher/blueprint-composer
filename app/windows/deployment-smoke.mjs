@@ -153,15 +153,24 @@ try {
   const attempts=plan.getByRole('region',{name:'Saved draft attempts'})
   let releaseRead
   const held=new Promise(resolve=>{releaseRead=resolve})
-  const slow=async route=>{await held;await route.abort().catch(()=>undefined)}
+  let pendingRead
+  const slow=async route=>{
+    pendingRead=route.request().method()
+    await held
+    await route.abort().catch(()=>undefined)
+  }
   await page.route('**/api/processes/local-two/history*',slow)
-  const localRead=page.waitForRequest('**/api/processes/local-two/history*')
-  await button('Check saved attempts').click()
-  await localRead
-  await button('Stop local check').click()
-  await expect(attempts).toContainText('Find unfinished drafts')
-  releaseRead()
-  await page.unroute('**/api/processes/local-two/history*',slow)
+  try {
+    await button('Check saved attempts').click()
+    // The first history finishes before the second starts. Confirm the
+    // second read is actually held before exercising cancellation.
+    await expect.poll(()=>pendingRead,{timeout:15000}).toBe('GET')
+    await button('Stop local check').click()
+    await expect(attempts).toContainText('Find unfinished drafts')
+  } finally {
+    releaseRead()
+    await page.unroute('**/api/processes/local-two/history*',slow)
+  }
   await button('Check saved attempts').click()
   await expect(attempts).toContainText('0 of 2 need attention')
   await plan.getByRole('checkbox').last().uncheck()
