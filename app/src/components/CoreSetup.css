@@ -122,6 +122,16 @@
   width: auto;
 }
 
+.core-focus {
+  display: grid;
+  gap: 10px;
+  margin-block: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.core-focus label { display: grid; gap: 4px; min-width: 0; }
+.core-focus select { min-width: 0; width: 100%; max-width: 100%; }
+.core-focus button { justify-self: start; }
 .core-plan li {
   padding: 8px 0;
   border-bottom: 1px solid var(--pbc-border);

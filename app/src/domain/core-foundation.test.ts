@@ -1,6 +1,6 @@
 import { financeValues, reuseFinance } from './finance-template'
 import { financeTemplate } from './core-foundation'
-import { setupPlan, setupChanges } from './setup-plan'
+import { setupPlan, setupChanges, processSetup } from './setup-plan'
 import { describe, expect, it } from 'vitest'
 import {
   compareSetup,
@@ -42,6 +42,28 @@ const proposal = {
 } as const
 
 describe('Dynamics company foundation', () => {
+  it('scopes a company plan by step identity and keeps every prerequisite in order',()=>{
+    const plan=setupPlan('A',proposal as Design)!
+    const process={id:'invoice',blueprint:'b',revision:1,steps:[
+      {id:'one',label:'Review',kind:'approval' as const},
+      {id:'two',label:'Review',kind:'approval' as const},
+    ],foundation:[{stepId:'two',step:'Review',requires:['procurement'],purpose:'Review order'}]}
+    const link={process:'invoice',blueprint:'b',revision:1,step:'one',label:'Review',setting:'payables' as const,reason:'AP controls'}
+    const links=[link,{...link,process:'other',setting:'tolerance' as const},{...link,revision:2,setting:'matching' as const}]
+    const first=processSetup(plan,process,links,'one')
+    expect(first.steps.map(s=>s.key)).toEqual(['entity','country','currency','calendar','ledger','dimensions','structures','companyLedger','payables'])
+    expect(first.stale).toBe(1)
+    expect(first.unmapped).toEqual([])
+    expect(first.reasons.get('payables')).toEqual(['Linked · Review · AP controls'])
+    expect(first.first.map(s=>s.key)).toEqual(['entity','currency','calendar','ledger'])
+    const second=processSetup(plan,process,links,'two')
+    expect(second.reasons.get('procurement')).toEqual(['Suggested · Review · Review order'])
+    expect(second.unmapped).toEqual(['Review'])
+    expect(second.steps.some(s=>s.key==='payables')).toBe(false)
+    expect(processSetup(plan,process,links,'').steps).toHaveLength(11)
+    expect(processSetup({...plan,blocked:true},process,links,'one').first).toEqual([])
+    expect(processSetup(plan,process,[],'one').steps).toEqual([])
+  })
   it('compares plans and evidence independently and follows removed and indirect dependencies',()=>{
     const link={process:'p',blueprint:'b',revision:1,step:'s',label:'Check tolerance',setting:'tolerance' as const,reason:'AP'}
     const processes=[{id:'p',blueprint:'b',revision:1,steps:[{id:'s',label:'Check tolerance'}]}]

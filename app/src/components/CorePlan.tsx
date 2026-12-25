@@ -1,6 +1,7 @@
 import { setup } from '../domain/core-foundation'
 import { ImplementationReview } from './ImplementationReview'
-import { setupPlan } from '../domain/setup-plan'
+import { useState } from 'react'
+import { processSetup, setupPlan } from '../domain/setup-plan'
 import { currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
 
 export function CorePlan({
@@ -24,11 +25,17 @@ export function CorePlan({
 }) {
   const entity = view.current.company.entity
   const plan = setupPlan(entity, draft, view)
+  const [focus,select] = useState('')
+  const [step,choose] = useState('')
   const links = draft.requirements ?? []
+  const process = view.current.processes.find(item=>item.id===focus)
+  const stepId = process?.steps.some(item=>item.id===step) ? step : ''
+  const subset = process && plan && processSetup(plan,process,links,stepId)
   const outdated = links.filter(link => !currentStep(view.current.processes, link))
   const usage = new Map<string, string[]>()
   const downstream = new Map<string, string[]>()
   for (const link of links) {
+    if (subset && (link.process!==focus || (stepId && link.step!==stepId))) continue
     const process = view.current.processes.find(p => currentStep([p], link))
     if (!process) continue
     const id = 'foundation.' + link.setting
@@ -87,21 +94,51 @@ export function CorePlan({
               )}
             </details>
           )}
+          {!!view.current.processes.length && <section className="core-focus" aria-label="Setup scope">
+            <label>Setup for
+              <select value={process?.id ?? ''} onChange={e=>{select(e.target.value);choose('')}}>
+                <option value="">Whole company</option>
+                {view.current.processes.map(p=><option key={p.id} value={p.id}>{p.area} · {p.name} · v{p.revision}</option>)}
+              </select>
+            </label>
+            {process && subset && <>
+              <label>Process step
+                <select value={stepId} onChange={e=>choose(e.target.value)}>
+                  <option value="">All steps</option>
+                  {process.steps.map((s,i)=><option key={s.id} value={s.id}>{i+1}. {s.label}</option>)}
+                </select>
+              </label>
+              <p role="status"><strong>{subset.steps.length} of {plan.steps.length} settings</strong> · Includes prerequisites and suggested dependencies.
+                {subset.first.length>0 && <> Start with {subset.first.map(s=>s.label).join(', ')}.</>}
+              </p>
+              {!!subset.stale && <p>{subset.stale} outdated links excluded. Review changed step links below.</p>}
+              {!!subset.unmapped.length && <details>
+                <summary>Steps without explicit links · {subset.unmapped.length}</summary>
+                <p>Check which steps need ERP settings with {process.owner || 'the process owner'}. Suggestions are unconfirmed. Use Link a core setting in the process below.</p>
+                <ul>{subset.unmapped.map((label,i)=><li key={i}>{label}</li>)}</ul>
+              </details>}
+              {!subset.steps.length && <p>No setup mapped here. Check the whole company before ruling out dependencies.</p>}
+              <button type="button" onClick={()=>{select('');choose('')}}>Show whole company</button>
+            </>}
+          </section>}
           <ol className="core-plan">
-            {plan.steps.map((row) => (
+            {(subset?.steps ?? plan.steps).map((row) => (
               <li key={row.id}>
                 <strong>{row.label}</strong> · {row.action}
                 <small>
                   {row.shared ? 'Potentially shared' : 'Company'} · {row.status}
                   {row.waiting.length ? ' · Depends on ' + row.waiting.join(', ') : ''}
                 </small>
+                {subset && (subset.reasons.has(row.key)
+                  ? subset.reasons.get(row.key)?.map((reason,i)=><small key={i}>{reason}</small>)
+                  : <small>Prerequisite for {subset.steps.filter(s=>s.ancestors.has(row.key) && subset.reasons.has(s.key)).map(s=>s.label).join(', ')}</small>)}
                 {downstream.has(row.key) && (
                   <details>
                     <summary>Indirect requirements · {downstream.get(row.key)?.length}</summary>
                     {downstream.get(row.key)?.map((description, i) => <p key={i}>{description}</p>)}
                   </details>
                 )}
-                {usage.has(row.id) && (
+                {!subset && usage.has(row.id) && (
                   <details>
                     <summary>Linked steps · {usage.get(row.id)?.length}</summary>
                     {usage.get(row.id)?.map((description, i) => <p key={i}>{description}</p>)}
@@ -140,7 +177,7 @@ export function CorePlan({
         implementing changes.
       </p>
       {!view.current.processes.length && <p>No processes assigned yet.</p>}
-      {view.current.processes.map((p) => (
+      {((process && subset) ? [process] : view.current.processes).map((p) => (
         <ImplementationReview
           onTrial={onTrial}
           align={align}

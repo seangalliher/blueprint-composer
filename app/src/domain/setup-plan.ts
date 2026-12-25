@@ -22,6 +22,40 @@ const checklist: { key: Setting; requires: Setting[]; shared?: boolean }[] = [
   { key: 'matching', requires: ['payables', 'procurement'] },
   { key: 'tolerance', requires: ['matching'] },
 ]
+// The checklist is a projection of the current company. Never attach an
+// earlier revision's link to a similar-looking step by name.
+type FocusProcess = Pick<CompanyView['current']['processes'][number],
+  'id' | 'steps' | 'foundation' | 'blueprint' | 'revision'>
+
+export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, process:FocusProcess,
+  links:NonNullable<Design['requirements']>, stepId:string) {
+  const local = links.filter(link=>link.process===process.id)
+  const current = local.filter(link=>currentStep([process],link))
+  const reasons = new Map<Setting,string[]>()
+  const selected = process.steps.filter(step=>!stepId || step.id===stepId)
+  const unmapped:string[] = []
+  for (const step of selected) {
+    const assigned = current.filter(link=>link.step===step.id)
+    const suggestions = process.foundation.filter(item=>item.stepId===step.id)
+    if (!assigned.length) unmapped.push(step.label)
+    for (const {key} of plan.steps) {
+      const linked = assigned.find(link=>link.setting===key)
+      const suggestion = suggestions.find(item=>item.requires.includes(key))
+      if (!linked && !suggestion) continue
+      const rows = reasons.get(key) ?? []
+      rows.push((linked ? 'Linked' : 'Suggested')+' · '+step.label+' · '+(linked?.reason || suggestion?.purpose || 'Review this link'))
+      reasons.set(key,rows)
+    }
+  }
+  const included = new Set(reasons.keys())
+  for (const row of plan.steps) {
+    if (reasons.has(row.key)) for (const ancestor of row.ancestors.keys()) included.add(ancestor)
+  }
+  const steps = plan.steps.filter(row=>included.has(row.key))
+  const first = plan.blocked ? [] : steps.filter(row=>!row.reusable && !row.waiting.length)
+  return {steps, first, reasons, unmapped, stale:local.length-current.length}
+}
+
 export function setupPlan(
   entity: string,
   draft: Design,

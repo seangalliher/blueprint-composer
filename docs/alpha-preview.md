@@ -966,6 +966,14 @@ template neither provisions a company in Dynamics 365 nor runs a workflow.
 ### Trace the Business Core
 
 In Company model, choose one local company and select **Business Core**.
+Use **Setup for** to select a process and optionally a step. Start with the
+listed settings whose prerequisites are clear. The checklist includes indirect
+dependencies in order. Suggested settings come from the invoice example.
+Linked settings come from the design. Expand **Steps without explicit links**
+to see where the owner should check coverage. A blank list cannot establish
+that a step requires no ERP setup. Choose **Show whole company** to restore
+the full checklist. Changing this view leaves the company design unchanged.
+
 Independent companies can keep their own configuration. For Dynamics 365,
 use **Compare core settings** to specify the company and environment,
 then enter proposed values and optional manual observations. A blank recorded
