@@ -80,3 +80,30 @@ export function implementation(view:CompanyView, draft:Design, dirty:boolean, sa
   return {latest,changed,erp,target,conflicts,receipt,preflight,flags,references,collision,differences,processes,
     next:next(),delta,events,rows,outdated}
 }
+
+export function companyProgress(view:CompanyView, saved?:FinanceReceipt) {
+  const latest = view.history[0]
+  if (!latest) return {
+    state:'Not started', owner:'', target:'No design', evidence:'No saved version',
+    next:'Start a company design', processes:view.current.processes.length, published:0,
+  }
+  const p = implementation(view,latest.draft,false,saved)
+  const stale = p.changed || p.outdated || p.processes.some(process=>process.drift)
+  const mismatch = p.erp && (!p.target || !view.current.company.entity ||
+    latest.draft.core?.entity !== view.current.company.entity || p.conflicts.length>0)
+  const missing = p.erp && p.flags && p.references < (p.preflight ? 3 : 4)
+  const state = stale || mismatch || p.differences.length || p.collision || missing ? 'Needs review'
+    : p.erp && !p.flags ? 'Check needed' : p.erp && p.preflight ? 'Creation pending'
+    : latest.reviewed ? 'Owner reviewed' : 'Draft'
+  const evidence = stale ? 'Dependencies changed' : !p.erp ? 'Independent design'
+    : mismatch ? 'Review target' : p.collision ? 'Company or ledger visible'
+    : !p.flags ? 'No current check' : p.preflight ? p.references+'/3 shared settings found'
+    : p.references+'/4 ledger values matched'
+  return {
+    state, owner:latest.draft.owner, target:p.erp ? p.target || 'No environment' : 'Independent',
+    evidence, next:p.next.text, processes:p.processes.length,
+    published:stale || mismatch ? 0 : p.processes.filter(process=>process.published).length,
+    checked:!stale && !mismatch ? p.receipt?.checkedAt : undefined,
+    version:latest.version, pack:latest.draft.pack,
+  }
+}

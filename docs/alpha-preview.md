@@ -770,6 +770,8 @@ The panel lists six setup tables from connector metadata. It sends no proposal o
 
 Select a company in **Company model → Implementation**. Expand a stage for its owner, required checks and next action. The Progress tab is also available inside the company design. Compare changes since the preceding saved version and review recent activity. Independent designs omit the Finance stages.
 
+Choose **Compare companies** from Progress or open Implementation without selecting a company. Search by company, owner, design type or environment and filter by status. Open a row to review that company's design. Close it to return to your filtered comparison. Refresh reads saved evidence locally. Counts show linked processes with a published workflow at the last check and do not measure current service availability.
+
 A completed preflight counts shared references separately from company creation. A matching ledger check covers four values only. The workflow summary counts processes with a published, service-verified link for the current blueprint and applicable target. The saved status is historical. Recheck live status before rollout. Opening Progress reads only the local workspace.
 
 ### Check a proposed company before creation

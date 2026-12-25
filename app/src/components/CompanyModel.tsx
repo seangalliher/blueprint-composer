@@ -3,6 +3,7 @@ import { GroupCoverage } from './GroupCoverage'
 import { ChangePlans } from './ChangePlans'
 import { ObjectTree } from './ObjectTree'
 import { ListTree, ListChecks } from 'lucide-react'
+import { CompanyRollout } from './CompanyRollout'
 import { CompanyDesign } from './CompanyDesign'
 import { useState, useMemo, type ReactNode } from 'react'
 import {
@@ -70,6 +71,8 @@ export function CompanyModel({
 }: Props) {
   const [tree, showTree] = useState(false)
   const [foundation, showCore] = useState('')
+  const [group, compare] = useState(false)
+  const [filter, narrow] = useState({query:'',state:'All'})
   const [progress, startProgress] = useState(false)
   const entries = useMemo(() => {
     const adoption = new Map(directory.adoptions.map((a) => [a.processId, a]))
@@ -201,19 +204,26 @@ export function CompanyModel({
               Business Core
             </button>
           )}
-          {org && <button onClick={()=>{ startProgress(true); showCore(org.id) }}>
+          {!sample && directory.companies.length>0 && <button onClick={()=>{ startProgress(true); if(org) showCore(org.id); else compare(true) }}>
             <ListChecks/>Implementation
           </button>}
         </div>
-        {org && foundation === org.id && (
+        {!sample && group && !foundation && <CompanyRollout companies={directory.companies}
+          filter={filter} change={narrow} close={()=>compare(false)}
+          inspect={id=>{startProgress(true); showCore(id)}}/>}
+        {!sample && foundation && directory.companies.some(c=>c.id===foundation) && (
           <CompanyDesign
             foundation
             progress={progress}
-            id={org.id}
+            key={foundation}
+            id={foundation}
+            compare={directory.companies.length>1 ? ()=>{showCore(''); compare(true)} : undefined}
             close={() => showCore('')}
             open={(id) => {
               showCore('')
-              change({ processId: id, term: '' })
+              compare(false)
+              if (foundation!==company) switchCompany(foundation,id)
+              else change({ processId: id, term: '' })
             }}
           />
         )}

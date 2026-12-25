@@ -35,12 +35,14 @@ function start(pack: Design['pack']): Design {
   }
 }
 export function CompanyDesign({
+  compare,
   progress = false,
   foundation = false,
   id,
   close,
   open,
 }: {
+  compare?: ()=>void
   progress?: boolean
   foundation?: boolean
   id: string
@@ -172,6 +174,7 @@ export function CompanyDesign({
                 : 'Local preview'}
               {dirty ? ' · Unsaved' : ''}
             </small>
+            {compare && tab==='Progress' && <button type="button" onClick={()=>{ if(leave()) compare() }}>Compare companies</button>}
             <small>{gaps.length} open checks</small>
           </div>
           <div className="pf-tools company-pages">

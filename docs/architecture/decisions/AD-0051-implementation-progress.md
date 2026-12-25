@@ -24,6 +24,15 @@ receipt across targets, or treat historical verification as present health.
 Suppress saved results when edits or dependency changes invalidate scope.
 The dashboard cannot authorize actions.
 
+## Comparing companies
+
+Derive each row from the same version-specific design and Finance evidence
+as the detail panel. Load only when requested and bound concurrent local
+reads. Discard individual receipts after summarizing. Keep unreadable rows
+visible and separate from companies with no saved design. Compare process
+coverage by company without adding unlike ERP checks into one percentage.
+Drill down in the company's own design and refresh summaries on return.
+
 ## Validation
 
 Exercise new and existing entities, partial references, a proposed code

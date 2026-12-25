@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { packs, type CompanyView, type Design } from './company-design'
 import { emptyFoundation } from './core-foundation'
 import { ledgerSelection, type FinanceReceipt } from './ledger-check'
-import { implementation } from './implementation-progress'
+import { implementation, companyProgress } from './implementation-progress'
 
 const environmentId = crypto.randomUUID()
 const id = crypto.randomUUID()
@@ -56,4 +56,14 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
     const updated={...current,processes:[{...process,workflows:[{...link,...patch}]}]}
     expect(implementation({...view,current:updated},draft,false).processes[0].published).toBe(false)
   }
+})
+
+it('keeps progress comparable without treating preflight or a missing design as deployment',()=>{
+  expect(companyProgress(view,receipt)).toMatchObject({state:'Creation pending',evidence:'3/3 shared settings found',checked:receipt.checkedAt})
+  expect(companyProgress(view,{...receipt,comparison:{...receipt.comparison,companyVisible:true}}).state).toBe('Needs review')
+  expect(companyProgress(view).state).toBe('Check needed')
+  expect(companyProgress({...view,history:[]},receipt).state).toBe('Not started')
+  expect(companyProgress({...view,fingerprint:'c'.repeat(64)},receipt)).toMatchObject({state:'Needs review',checked:undefined,published:0})
+  expect(companyProgress({...view,history:[{...view.history[0],draft:{...draft,environment:'Independent',core:undefined}}]},receipt))
+    .toMatchObject({state:'Draft',target:'Independent',checked:undefined})
 })
