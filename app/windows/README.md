@@ -2,6 +2,10 @@
 
 Public Alpha candidate · Windows x64 · Apache 2.0
 
+For the optional read-only company lookup, see
+[Finance sandbox registration](../../docs/alpha-preview.md#finance-sandbox-registration).
+Setup does not register or authorize an ERP client.
+
 [Capabilities, limitations and a local walkthrough](../../docs/alpha-preview.md).
 The preview installer is unsigned. Check the build's SHA-256 before use. Follow your
 organization's software policies.

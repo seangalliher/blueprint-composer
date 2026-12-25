@@ -695,6 +695,35 @@ try {
   await button('Review ledger target').click()
   await expect(button('Validate preflight')).toBeVisible()
   await checkAccess(page,'New company preflight')
+  const direct=dialog.getByText(/Look up NW02 directly/)
+  await direct.click()
+  await button('Review Finance connection').click()
+  await expect(dialog).toContainText('erp-mcp.json')
+  const financeActions=[]
+  await page.route('**/api/erp-mcp',async route=>{
+    const {action}=route.request().postDataJSON()
+    financeActions.push(action)
+    const target={environment:envId,host:'test.operations.dynamics.com',tenantId:crypto.randomUUID(),clientId:crypto.randomUUID(),companyId:'DAT'}
+    const reply={
+      prepare:{state:'review',key:'sample',target},
+      connect:{state:'waiting',id:'demo',code:'TESTONLY'},
+      status:{state:'confirm',id:'demo',username:'reviewer@example.invalid'},
+      check:{state:'checked',visible:false,checkedAt:new Date().toISOString()},
+    }[action]
+    await route.fulfill({json:reply})
+  })
+  await button('Review Finance connection').click()
+  await expect(dialog).toContainText('test.operations.dynamics.com')
+  await button('Sign in to Finance').click()
+  await expect(dialog).toContainText('TESTONLY')
+  await expect(dialog).toContainText('reviewer@example.invalid')
+  expect(financeActions).toEqual(['prepare','connect','status'])
+  await checkAccess(page,'Confirm Finance identity')
+  await button('Check NW02').click()
+  await expect(dialog).toContainText('No visible match')
+  expect(financeActions.at(-1)).toBe('check')
+  await direct.click()
+  await page.unroute('**/api/erp-mcp')
   await dialog.getByText('Preview private proposal',{exact:true}).click()
   await dialog.getByText('Read-only prompt',{exact:true}).click()
   await checkAccess(page,'Private proposal')

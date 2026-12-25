@@ -14,6 +14,7 @@ import { requestJson } from '../ui/workbench'
 import { ImplementationProgress } from './ImplementationProgress'
 import { CorePlan } from './CorePlan'
 import { FinanceDefinitions } from './FinanceTemplate'
+import { ErpCheck } from './ErpCheck'
 import { LedgerCheck } from './LedgerCheck'
 import { DiscoveryHandoff } from './NewEntity'
 import { CoreSetup } from './CoreSetup'
@@ -414,6 +415,9 @@ export function CompanyDesign({
               ))}
               {draft.core && !dirty && valid && latest && (
                 <LedgerCheck key={id+':'+latest.version+':'+view.fingerprint} view={view} lock={lock} />
+              )}
+              {draft.core && !dirty && valid && latest && (
+                <ErpCheck key={'erp:'+id+':'+latest.version+':'+view.fingerprint} view={view} />
               )}
               {draft.core?.profile && <DiscoveryHandoff view={view} dirty={dirty || !valid} />}
               <b>Rollback considerations</b>

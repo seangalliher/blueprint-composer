@@ -1,0 +1,117 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync, lstatSync } from 'node:fs'
+import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { z } from 'zod'
+import type { DeviceCodeRequest } from '@azure/msal-node'
+import { registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
+import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
+import { readVisibility } from './erp-read.js'
+
+const scope = ledgerScope.extend({preflight:z.literal(true)})
+const command = z.discriminatedUnion('action',[
+  z.strictObject({action:z.literal('prepare'),scope}),
+  z.strictObject({action:z.literal('connect'),scope,key:z.string().length(64)}),
+  z.strictObject({action:z.enum(['status','cancel','check']),id:z.uuid()}),
+])
+
+export function readRegistration(directory:string) {
+  const path = join(directory,'erp-mcp.json')
+  const stat = lstatSync(path)
+  if (!stat.isFile() || stat.size > 4096) throw Error()
+  return registration.parse(JSON.parse(readFileSync(path,'utf8')))
+}
+
+async function signIn(target:Registration, show:(code:string)=>void, signal:AbortSignal) {
+  const {PublicClientApplication} = await import('@azure/msal-node')
+  signal.throwIfAborted()
+  const app = new PublicClientApplication({
+    auth:{clientId:target.clientId, authority:'https://login.microsoftonline.com/'+target.tenantId},
+    system:{loggerOptions:{loggerCallback:()=>undefined,piiLoggingEnabled:false}},
+  })
+  const request:DeviceCodeRequest = {
+    scopes:['https://'+target.host+'/mcp/mcp.tools'], timeout:300,
+    deviceCodeCallback:({userCode})=>show(userCode),
+  }
+  signal.addEventListener('abort',()=>{request.cancel=true},{once:true})
+  const result = await app.acquireTokenByDeviceCode(request)
+  if (!result?.account || result.account.tenantId.toLowerCase()!==target.tenantId.toLowerCase()) throw Error()
+  return {username:result.account.username,tenant:result.tenantId,token:result.accessToken}
+}
+
+type Job = {
+  id:string; scope:LedgerScope; target:Registration; controller:AbortController
+  code?:string; auth?:Awaited<ReturnType<typeof signIn>>; busy?:boolean; expires:number
+}
+const stopped = (reason:string):ErpResult=>({state:'stopped',reason})
+const stale = 'The check expired or the design or registration changed. Review the connection again.'
+
+export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>Registration, login=signIn, read=readVisibility, shutdown?:AbortSignal) {
+  let current:Job|undefined
+  function end(job:Job) {
+    if (job===current) current=undefined
+    job.auth=undefined
+    job.code=undefined
+    job.controller.abort()
+  }
+  shutdown?.addEventListener('abort',()=>{if (current) end(current)},{once:true})
+  function valid(job:Job) {
+    return current===job && Date.now()<job.expires && isDeepStrictEqual(select(job.scope.id),job.scope)
+      && isDeepStrictEqual(load(),job.target)
+  }
+  return async (input:unknown):Promise<ErpResult>=>{
+    if (shutdown?.aborted) return stopped(stale)
+    const parsed = command.safeParse(input)
+    if (!parsed.success) return stopped('Invalid check request.')
+    const cmd = parsed.data
+    if ('scope' in cmd) {
+      try {
+        const target = registration.parse(load())
+        if (!isDeepStrictEqual(select(cmd.scope.id),cmd.scope) || cmd.scope.environment.toLowerCase()!==target.environment.toLowerCase()) return stopped(stale)
+        const key = createHash('sha256').update(JSON.stringify([target,cmd.scope])).digest('hex')
+        if (cmd.action==='prepare') return {state:'review',target,key}
+        if (key!==cmd.key) return stopped(stale)
+        if (current && current.expires>Date.now()) return stopped('Another Finance check is open. Cancel it or wait up to five minutes.')
+        if (current) end(current)
+        const job:Job={id:randomUUID(),scope:cmd.scope,target,controller:new AbortController(),expires:Date.now()+300000}
+        current=job
+        const timer=setTimeout(()=>end(job),300000)
+        timer.unref()
+        job.controller.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true})
+        void login(target,code=>{
+          if (valid(job)) job.code=z.string().regex(/^[A-Z0-9-]{6,20}$/).parse(code)
+        },job.controller.signal).then(auth=>{
+          if (!valid(job) || auth.tenant.toLowerCase()!==target.tenantId.toLowerCase() || !auth.username.trim() || !auth.token) return end(job)
+          job.code=undefined
+          job.auth=auth
+        }).catch(()=>end(job))
+        return {state:'waiting',id:job.id}
+      } catch {
+        return stopped('Ask an administrator to check erp-mcp.json in the local workspace. A dedicated Finance sandbox registration is required.')
+      }
+    }
+    const job=current
+    if (!job || job.id!==cmd.id) return stopped('Session unavailable. Check sign-in and the saved sandbox settings.')
+    try {
+      if (cmd.action==='cancel') {
+        end(job)
+        return stopped('Finance session closed.')
+      }
+      if (!valid(job)) {
+        end(job)
+        return stopped(stale)
+      }
+      if (job.busy) return stopped('Check already running.')
+      if (cmd.action==='status') return job.auth ? {state:'confirm',id:job.id,username:job.auth.username} : {state:'waiting',id:job.id,code:job.code}
+      if (!job.auth) return stopped('Complete Microsoft sign-in first.')
+      job.busy=true
+      const visible=await read(job.target,job.scope.entity,job.auth.token,job.controller.signal)
+      const fresh=valid(job)
+      end(job)
+      return fresh ? {state:'checked',visible,checkedAt:new Date().toISOString()} : stopped(stale)
+    } catch {
+      end(job)
+      return stopped('Could not confirm visibility. Check the Finance registration, access and tool contract.')
+    }
+  }
+}

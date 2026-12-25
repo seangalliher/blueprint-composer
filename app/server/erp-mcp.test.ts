@@ -1,0 +1,116 @@
+import { randomUUID } from 'node:crypto'
+import { describe, expect, it, vi } from 'vitest'
+import { erpSession } from './erp-mcp.js'
+import { readVisibility } from './erp-read.js'
+
+const scope={id:randomUUID(),version:1,entity:'NW02',environment:randomUUID(),preflight:true as const,
+  fingerprint:'f'.repeat(64),country:'US',currency:'USD',calendar:'Fiscal',ledger:'Shared'}
+const target={tenantId:randomUUID(),clientId:randomUUID(),environment:scope.environment,
+  sandbox:true as const,companyId:'DAT',host:'demo.operations.dynamics.com'}
+const account={username:'example@example.invalid',tenant:target.tenantId,token:'test-secret'}
+const prepare={action:'prepare',scope}
+function fixture(auth=account) {
+  const lookup=vi.fn(async()=>false)
+  const select=vi.fn(()=>({...scope}))
+  const load=vi.fn(()=>({...target}))
+  const stop=new AbortController()
+  const login=vi.fn(async()=>auth)
+  const run=erpSession(select,load,login,lookup,stop.signal)
+  async function start() {
+    const result=await run(prepare)
+    if (result.state!=='review') throw Error()
+    const waiting=await run({action:'connect',scope,key:result.key})
+    if (waiting.state!=='waiting') throw Error()
+    return waiting.id
+  }
+  return {run,lookup,select,load,login,start,stop}
+}
+
+describe('one-use Finance session',()=>{
+  it('checks only on request and never returns the token',async()=>{
+    const {start,run,lookup}=fixture()
+    const id=await start()
+    expect(await run({action:'status',id})).toEqual({state:'confirm',id,username:account.username})
+    expect(lookup).not.toHaveBeenCalled()
+    expect((await run({action:'check',id,sql:'override'})).state).toBe('stopped')
+    expect(await run({action:'check',id})).toMatchObject({state:'checked',visible:false})
+    expect((await run({action:'check',id})).state).toBe('stopped')
+    expect(lookup).toHaveBeenCalledTimes(1)
+  })
+  it('prevents a swapped host or an altered scope before login',async()=>{
+    const {run,load,login}=fixture()
+    const result=await run(prepare)
+    if (result.state!=='review') throw Error()
+    load.mockReturnValue({...target,host:'other.operations.dynamics.com'})
+    expect((await run({action:'connect',scope,key:result.key})).state).toBe('stopped')
+    expect((await run({...prepare,scope:{...scope,entity:'AB'}})).state).toBe('stopped')
+    expect((await run({...prepare,scope:{...scope,preflight:false}})).state).toBe('stopped')
+    expect(login).not.toHaveBeenCalled()
+  })
+  it.each(['cancel','identity','design','registration','shutdown','expired'])('stops on %s',async reason=>{
+    const {run,lookup,start,load,select,stop}=fixture(reason==='identity'?{...account,tenant:randomUUID()}:account)
+    const id=await start()
+    if (reason==='cancel') await run({action:'cancel',id})
+    if (reason==='design') select.mockReturnValue({...scope,version:2})
+    if (reason==='registration') load.mockReturnValue({...target,clientId:randomUUID()})
+    if (reason==='shutdown') stop.abort()
+    if (reason==='expired') vi.spyOn(Date,'now').mockReturnValue(Date.now()+301000)
+    try {
+      expect((await run({action:'check',id})).state).toBe('stopped')
+      expect(lookup).not.toHaveBeenCalled()
+    } finally { vi.restoreAllMocks() }
+  })
+  it('discards late results after a registration change',async()=>{
+    const {run,start,load,lookup}=fixture()
+    const id=await start()
+    lookup.mockImplementation(async()=>{load.mockReturnValue({...target,clientId:randomUUID()});return true})
+    expect((await run({action:'check',id})).state).toBe('stopped')
+  })
+})
+
+function transport(rows:unknown, streaming=false, supported=true, extra={}) {
+  const requests:string[]=[]
+  const send:typeof fetch=async (url,options)=>{
+    expect(url).toBe('https://demo.operations.dynamics.com/mcp')
+    expect(options).toMatchObject({method:'POST',redirect:'error'})
+    const {method,id,params}=JSON.parse(String(options?.body))
+    requests.push(method)
+    if (!id) return new Response(null,{status:202})
+    if (id!==1) expect(new Headers(options?.headers).get('mcp-session-id')).toBe('session')
+    const string={type:'string'}
+    const result=id===1?{protocolVersion:'2025-06-18',capabilities:{tools:{}}}:id===2?{
+      tools:supported?[{name:'data_find_entities_sql',inputSchema:{type:'object',properties:{companyId:string,sqlExpression:string}}}]:[],
+    }:{content:[{type:'text',text:JSON.stringify({Result:{Value:rows},...extra})}]}
+    if (id===3) expect(params).toEqual({name:'data_find_entities_sql',arguments:{companyId:'DAT',
+      sqlExpression:"SELECT TOP 2 LegalEntityId FROM LegalEntities WHERE LegalEntityId = 'NW02'"}})
+    const body=JSON.stringify({id,jsonrpc:'2.0',result})
+    return new Response(streaming?'data: '+body+'\r\n\r\n':body,{headers:{
+      'Content-Type':streaming?'text/event-stream':'application/json','mcp-session-id':'session',
+    }})
+  }
+  return {requests,run:(entity='NW02')=>readVisibility(target,entity,'test',new AbortController().signal,send)}
+}
+describe('simulated ERP MCP',()=>{
+  it.each([true,false])('makes only the scoped lookup, stream %s',async stream=>{
+    const {requests,run}=transport([{LegalEntityId:'NW02'}],stream)
+    expect(await run()).toBe(true)
+    expect(requests).toEqual(['initialize','notifications/initialized','tools/list','tools/call'])
+    expect(await transport([],stream).run()).toBe(false)
+  })
+  it('rejects malformed codes before any request and unsupported tools before invocation',async()=>{
+    const {requests,run}=transport([],false,false)
+    await expect(run("X'")).rejects.toThrow()
+    expect(requests).toHaveLength(0)
+    await expect(run()).rejects.toThrow()
+    expect(requests).not.toContain('tools/call')
+  })
+  it('refuses unexpected and ambiguous results',async()=>{
+    for (const marker of [{Success:false},{Error:'blocked'},{truncated:true}]) {
+      await expect(transport([],false,true,marker).run()).rejects.toThrow()
+    }
+    const row={LegalEntityId:'NW02'}
+    for (const rows of [null,undefined,[row,row],[{...row,Name:'extra'}],[{LegalEntityId:'OTHER'}]]) {
+      await expect(transport(rows).run()).rejects.toThrow()
+    }
+  })
+})

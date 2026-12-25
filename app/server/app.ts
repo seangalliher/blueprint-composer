@@ -13,6 +13,8 @@ import { BrowserNativeGenerator, type BlueprintGenerator } from './generator.js'
 import { GenerationWorker, type DomainValidator } from './jobs.js'
 import { loadExcelJs } from './spreadsheet.js'
 import { connectorSetup } from './desktop-build.js'
+import { erpSession, readRegistration } from './erp-mcp.js'
+import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
 import { BlueprintStore, ProcessCatalogError } from './store.js'
 import { BrowserStudioAuthor, type StudioAuthor } from './studio-author.js'
@@ -493,6 +495,17 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     }
   })
 
+  const financeShutdown = new AbortController()
+  const financeCheck = erpSession(id=>ledgerSelection(store.companyDesign(id)),()=>readRegistration(configuration.dataDirectory),undefined,undefined,financeShutdown.signal)
+  app.post('/api/erp-mcp',async (req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    if (!req.headers.origin || !configuration.allowedOrigins.has(req.headers.origin) || !req.is('application/json')) {
+      res.sendStatus(403)
+      return
+    }
+    res.json(await financeCheck(req.body))
+  })
+
   app.get('/api/setup-check', async (_request, response, next) => {
     try {
       const report = options.TEST_ONLY?.setupCheck
@@ -725,6 +738,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     close: () => {
       appClosing = true
       activeAgentHostController?.abort()
+      financeShutdown.abort()
       closing ??= Promise.all([worker.close(), studioWorker.close(), Promise.all([drainGuide(),approvalDrafts?.drain()]).then(() => studioConnection?.close()), activeAgentHostOperation]).then(() => store.close())
       return closing
     },

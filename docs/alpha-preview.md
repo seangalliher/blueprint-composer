@@ -1,5 +1,7 @@
 # Blueprint Composer Windows Alpha
 
+[Optional Finance sandbox registration](#finance-sandbox-registration) for testing proposed company codes.
+
 The Alpha goal is to turn either a standard operating procedure (SOP) document
 or a Microsoft Business Process Catalog process into an editable blueprint
 and deploy that blueprint as a working Copilot Studio workflow.
@@ -957,3 +959,46 @@ what happened to the original request before considering another attempt.
 The examples use fixed synthetic data, including the policy and reviewer.
 They do not validate a customized design, check real permissions, or send a
 note to Finance. Close the example to return to the selected step.
+
+## Finance sandbox registration
+
+Experimental. Tested against a simulated service only. Skip this section for
+the SOP, catalog and Studio paths. The direct lookup creates no workflow.
+
+Ask a Finance administrator to verify the [ERP MCP requirements](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/copilot/mcp/mcp-security)
+and [delegated permission](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/copilot/mcp/mcp-foundry).
+Use a dedicated single-tenant public client allowed in the sandbox, with
+Dynamics ERP mcp.tools and device sign-in allowed by tenant policy.
+Use a least-privileged read-only user. Leave this feature disabled if any
+prerequisite is unavailable. Never put secrets or tokens in the file.
+
+In the private Windows workspace create
+`%LOCALAPPDATA%\ProcessBlueprintComposer\workspace\erp-mcp.json`.
+Replace every placeholder. Confirm the Finance host and Power Platform
+environment ID belong to the same sandbox. Composer relies on that mapping.
+Supply an existing accessible company ID for the query context.
+
+```json
+{
+  "tenantId": "<tenant GUID>",
+  "clientId": "<application GUID>",
+  "environment": "<environment GUID>",
+  "sandbox": true,
+  "host": "example.operations.dynamics.com",
+  "companyId": "DAT"
+}
+```
+
+1. Save a New company design with a unique proposed code in Business Core.
+2. On Review, expand the direct Finance lookup. Check the mapping and
+   choose Sign in to Finance. Use your trusted Microsoft device sign-in page
+   only for the code shown in the app for a request you initiated.
+3. Verify the returned account. Choose Check to query LegalEntities for
+   that one code. Finance can log the request. No results are saved by Composer.
+4. Treat a visible code as a conflict. An empty result proves neither availability
+   nor permission to provision. Unsupported tools or response formats stop the check.
+
+Cancel or close the panel to discard the local session. It expires after five
+minutes and is consumed by a single lookup. Closing cannot recall a request
+already sent. Remove the file to disable new connections. Protect workspace
+backups that contain the mapping.
