@@ -545,6 +545,11 @@ Choose **Check all adopters** to compare every local copy with the shared revisi
 it originally adopted, even outside the current organization filters. Expand a
 company to inspect missing approvals, paths around a decision and changed roles.
 The check follows step IDs and every possible route, including retry loops.
+Open **What else should I check?** to trace edits since the first local copy.
+Review company settings and workflow links pinned to earlier versions. For a
+collection, follow both downstream steps and assets that use a changed skill.
+The sample cases compare the built-in quantity rule with the collection’s
+expectations. They do not run your workflow or verify its implementation.
 If a newer version of the same shared blueprint exists, compare the control
 fields changed since adoption with the local copy. **Both designs changed**
 means the step changed on both sides and still differs. Check the listed

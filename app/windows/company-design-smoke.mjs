@@ -673,7 +673,13 @@ try {
   await expect(checks).toContainText('Northwind ·')
   await button('Run checks again').click()
   await expect(checks).toContainText('3 local designs')
+  await checks.getByText('Parent · Approval paths retained').click()
+  const dependencies=checks.getByText(/What else should I check/).filter({visible:true}).first()
+  await dependencies.click()
+  await expect(checks.getByText('Linked workflows',{exact:true}).filter({visible:true})).toBeVisible()
   await checkAccess(page,'Shared approval checks')
+  await dependencies.click()
+  await checks.getByText('Parent · Approval paths retained').click()
   const sourceId=await dialog.getByRole('combobox',{name:'Shared process',exact:true}).inputValue()
   const coverageApi='http://127.0.0.1:48966/api/'
   const linksBefore=await (await page.request.get(coverageApi+'companies')).json()

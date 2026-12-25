@@ -3,6 +3,28 @@ import type { ImpactReport } from '../domain/approval-regression'
 import { requestJson } from '../ui/workbench'
 import { InvoiceSimulation } from './InvoiceSimulation'
 
+function Dependencies({impact}:{impact:NonNullable<ImpactReport['rows'][number]['impact']>}){
+  const {settings,workflows,collection}=impact
+  const attention=collection && (!collection.valid || collection.cases.some(c=>c.actual!==c.expected))
+  return <details>
+    <summary>What else should I check? · {impact.changed} {impact.changed===1?'step':'steps'} changed since adoption{attention?' · Review collection':''}</summary>
+    <p>Local changes since v1. Follow possible paths through the original and current design. A link does not verify a running service.</p>
+    <h3>Business Core</h3>
+    {!settings.length && <p>No company settings linked to this process. Check prerequisites separately.</p>}
+    {settings.map((s,i)=><p key={i}>{s.name} · {s.label} · v{s.revision} · {s.reason}</p>)}
+    <h3>Linked workflows</h3>
+    {!workflows.length && <p>No linked workflows. Deployment status unknown.</p>}
+    {workflows.map((w,i)=><p key={i}>{w.name} · v{w.revision} · {w.reason}</p>)}
+    {!collection?<p>No collection attached. Apps, agents and skills need separate review.</p>:<>
+      <h3>Collection v{collection.revision}</h3>
+      {collection.components.map((c,i)=><p key={i}>{c.name} · {c.step??'Missing step'} · {c.reason}</p>)}
+      <h3>Sample quantity checks</h3>
+      <p>Only the built-in quantity rule runs here. These examples cannot confirm the edited design, price tolerance, agent behavior or ERP controls.</p>
+      {collection.cases.map((c,i)=><p key={i}>{c.name} · Expected {c.expected} · {c.expected===c.actual?'As expected':'Unexpected result · '+c.actual}</p>)}
+    </>}
+  </details>
+}
+
 export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:string)=>void}) {
   const [report,show] = useState<ImpactReport>()
   const [busy,wait] = useState(false)
@@ -36,6 +58,7 @@ export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:
         return <details key={row.process}>
           <summary>{row.label} · {state}</summary>
           <p>Adopted v{row.adopted} → Local {row.local ? 'v'+row.local : 'unavailable'}</p>
+          {row.impact?<Dependencies impact={row.impact}/>:<p>Dependency comparison unavailable.</p>}
           {row.review.map(item=><p key={item}>{item}</p>)}
           {row.checks?.map(check=><div key={check.id}>
             <strong>{check.label} · {check.role}</strong>

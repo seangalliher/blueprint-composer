@@ -11,6 +11,7 @@ import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studi
 import { compareSamples, type SampleReceipt, type SampleReview } from '../src/domain/company-examples.js'
 import { readExamples } from '../src/domain/invoice-examples.js'
 import { trialCase, trialInput, trialResult, trialSummary, type Trial } from '../src/domain/invoice-trial.js'
+import { adoptionImpact } from '../src/domain/adoption-impact.js'
 import { checkApprovals, sharedRevisionReview, type ImpactReport } from '../src/domain/approval-regression.js'
 import { simulateTolerance, type SwitchReport } from '../src/domain/invoice-simulation.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
@@ -2008,6 +2009,8 @@ export class BlueprintStore {
     const p = this.getProcess(source)
     const shared = p && this.getBlueprint(p.blueprintId)
     const strict = invoicePolicy(source)
+    const origins=this.blueprintOrigins()
+    const lastDesign=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1')
     const rows = selected.map(a=>{
       const company = companies.find(c=>c.id===a.companyId)
       const process = this.getProcess(a.processId)
@@ -2021,12 +2024,15 @@ export class BlueprintStore {
         review.push('Confirm an independent reviewer.')
       const checks = company && process?.blueprintId===a.blueprintId && adopted && local
         ? checkApprovals(adopted, local) : undefined
-      const originalLocal = shared && adopted && shared.id===adopted.id && shared.version>adopted.version
-        ? this.getBlueprintRevision(a.blueprintId,1)?.snapshot : undefined
+      const originalLocal = this.getBlueprintRevision(a.blueprintId,1)?.snapshot
+      const saved=lastDesign.get(a.companyId)
+      const requirements=saved?(JSON.parse(String(saved.data)) as Proposal).draft.requirements:undefined
+      const impact=company && process?.blueprintId===a.blueprintId && originalLocal && local
+        ? adoptionImpact(originalLocal,local,process,requirements??[],origins[a.blueprintId]?.collection) : undefined
       const update = company && process?.blueprintId===a.blueprintId && adopted && local && shared && originalLocal
         ? sharedRevisionReview(adopted, shared, local, originalLocal) : undefined
       return {company:a.companyId, label:company ? companyLabel(company) : 'Unknown company',
-        process:a.processId, adopted:a.baseVersion, local:local?.version, checks, review, update}
+        process:a.processId, adopted:a.baseVersion, local:local?.version, checks, review, update, impact}
     })
     return {source,name:p?.name ?? 'Unavailable source',latest:shared?.version,
       percent:strict===undefined ? undefined : strict ? 1 : 2,

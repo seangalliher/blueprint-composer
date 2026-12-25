@@ -1,3 +1,4 @@
+import type { adoptionImpact } from './adoption-impact'
 import { controlChanges } from './control-changes.js'
 import type { Blueprint } from './contracts.js'
 
@@ -167,6 +168,7 @@ export type ImpactReport = {
     process:string
     adopted:number
     local?:number
+    impact?:ReturnType<typeof adoptionImpact>
     checks?:ReturnType<typeof checkApprovals>
     update?:ReturnType<typeof sharedRevisionReview>
     review:string[]

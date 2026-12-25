@@ -517,6 +517,14 @@ it('maps the imported collection to suggested controls using its step bindings',
     s.adoptProcess({companyId:c.id,companyVersion:c.version,processId:p.id,processVersion:p.version,
       blueprintVersion:local.blueprints[0].version,owner:'AP',reviewer:'Controller',metric:'Days',
       direction:'reduce',goal:'Shorten review',today:'Manual',changes:'Verify receipts'})
+    const report=s.checkAdopters(p.id)
+    expect(report.rows).toHaveLength(2)
+    for(const row of report.rows){
+      expect(row.impact?.changed).toBe(0)
+      expect(row.impact?.collection?.valid).toBe(true)
+      expect(row.impact?.collection?.components).toHaveLength(5)
+      expect(row.impact?.collection?.cases.map(test=>test.actual)).toEqual(['investigate','match','investigate'])
+    }
     const [review]=s.companyDesign(c.id).current.processes
     expect(review.foundation[1].requires).toEqual(['matching','tolerance'])
     expect(review.foundation[3].requires).toEqual(['payables'])
