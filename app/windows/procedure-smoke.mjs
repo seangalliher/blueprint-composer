@@ -439,6 +439,45 @@ try {
   await expect(page.getByText('Workflow disabled · Draft')).toBeVisible()
   expect(steps).toEqual(['validate','create','test'])
   console.log('Simulated Finance check and explicit confirmation boundaries passed')
+
+  await page.unrouteAll({behavior:'wait'})
+  const apiRoot='http://127.0.0.1:48968/api/'
+  const readLocal=async path=>(await page.request.get(apiRoot+path,{failOnStatusCode:true})).json()
+  const saveLocal=async (path,data)=>(await page.request.post(apiRoot+path,{data,failOnStatusCode:true})).json()
+  const shared=(await readLocal('process-catalog')).find(item=>item.id==='procure-to-pay-invoice-review-strict')
+  const unit=await saveLocal('companies',{name:'West operations',entity:'WEST',version:1})
+  const adopted=await saveLocal('companies/adopt',{companyId:unit.id,companyVersion:1,processId:shared.id,
+    processVersion:shared.version,blueprintVersion:1,owner:'AP',reviewer:'Controller',metric:'Minutes',
+    direction:'reduce',goal:'Review promptly',today:'Manual',changes:'Price check'})
+  const companyPlan=await readLocal('company-design/'+unit.id)
+  const local=companyPlan.current.processes.find(p=>p.id===adopted.id)
+  const rule=local.steps.find(step=>step.id==='step-4')
+  const design={pack:'Acquisition',environment:'Dynamics 365',owner:'AP',calendar:'Fiscal',ledger:'Shared',
+    country:'US',currency:'USD',policy:'Separate duties',foundation:'Map suppliers',application:'Payables',technology:'Isolate data',
+    core:{entity:'WEST',environmentId:environment,mode:'Existing company',structures:'',dimensions:'',matching:'',tolerance:'2%'},
+    requirements:[{process:local.id,blueprint:local.blueprint,revision:local.revision,step:rule.id,label:rule.label,
+      setting:'tolerance',reason:'Match the company price rule'}]}
+  await saveLocal('company-design',{company:unit.id,previous:0,reviewed:false,fingerprint:companyPlan.fingerprint,draft:design})
+  await page.goto('http://127.0.0.1:48968/?view=portfolio')
+  await field('Company').selectOption({label:'West operations · WEST'})
+  await button('Company model').click()
+  await button('Implementation').click()
+  const details=page.getByRole('dialog')
+  await expect(details.locator('.ip-next')).toContainText('Company design 2% and adopted workflow 1% differ.')
+  await button('Review invoice rule').click()
+  await details.locator('summary').filter({hasText:local.name}).first().click()
+  await expect(details.getByText(/Resolve the linked requirement/)).toBeVisible()
+  await expect(details.locator('.policy-preview')).toContainText('5 of 13 cases change route')
+  await details.locator('.policy-preview').evaluate(d=>d.scrollIntoView({block:'center'}))
+  if(process.argv.includes('--screens')) await page.screenshot({path:'build/policy54.png'})
+  await checkAccess(page,'Adopted invoice policy comparison')
+  await button('Core setup').click()
+  await field('Invoice tolerance policy').fill('1%')
+  await details.getByRole('button',{name:'Business Core',exact:true}).click()
+  await details.locator('summary').filter({hasText:local.name}).first().click()
+  await expect(details.getByText(/company and workflow percentages match/)).toBeVisible()
+  await expect(details.locator('.policy-preview')).toHaveCount(0)
+  console.log('Company setup compared with the adopted Studio price rule')
 } finally {
   await browser?.close()
   if (app.exitCode === null) {

@@ -682,6 +682,15 @@ locally without sign-in or credits. It cannot verify ERP permissions or
 configure a workflow. Only the supplied-data invoice guide offers both
 1% and 2% executable variants.
 
+In **Company model → Business Core**, expand an adopted invoice process
+to see its price rule. If a Dynamics company explicitly links the invoice
+tolerance setting to that process, a conflicting, missing or ambiguous
+percentage or an outdated step link blocks new Studio MCP workflow drafts.
+Use a plain percentage such as 1%. Compare the fixed $100 line limit separately.
+Select the correct shared variant before adoption. Changing a setting alone
+does not alter an adopted workflow. Existing workflows remain available for
+inspection.
+
 This is a planning copy of selected fields. The original process map,
 connectors, source evidence and operations stay in their existing workspace.
 Ownership and tolerance here are descriptions. They cannot change the

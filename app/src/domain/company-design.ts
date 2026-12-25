@@ -1,3 +1,4 @@
+import { invoicePolicy, tolerancePoints } from './invoice-price.js'
 import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
 import { identityGaps } from './entity-intent.js'
 import { requirementSource } from './requirement-template.js'
@@ -120,6 +121,7 @@ export function assess(
         gaps.push(p.name + ' · Confirm an independent reviewer.')
       const origin = origins[b.id]
       const invoice = roles(b, origin?.collection)
+      const strict = invoicePolicy(a.sourceId)
       return {
         id: p.id,
         steps: b.nodes.map(({ id, label, kind }) => ({ id, label, kind })),
@@ -129,6 +131,7 @@ export function assess(
           { step: invoice.agent.label, requires: ['matching'], purpose: 'Explain the discrepancy without changing the invoice' },
           { step: invoice.approval.label, requires: ['payables'], purpose: 'Keep approval independent from preparation' },
         ] : [],
+        ...(strict===undefined ? {} : {priceRule:strict ? 1 : 2}),
         sourceVersion: a.sourceVersion,
         baseVersion: a.baseVersion,
         changes: a.changes,
@@ -181,6 +184,22 @@ export function entityConflicts(d: Partial<Design>, peers: PeerTarget[] = []) {
     gaps.push('This legal entity code is shared. Specify the environment for each company in Core setup.')
   return gaps
 }
+type PolicyProcess = { id:string; blueprint:string; revision:number; steps:{id:string;label:string}[]; priceRule?:number }
+
+export function checkPriceRule(process:PolicyProcess, draft:Partial<Design>) {
+  if (!process.priceRule || draft.environment!=='Dynamics 365') return
+  const links = draft.requirements?.filter(link=>link.process===process.id && link.setting==='tolerance') ?? []
+  const linked = links.length>0
+  const outdated = links.some(link=>!currentStep([process],link))
+  const points = tolerancePoints(draft.core?.tolerance ?? '')
+  const mismatch = points!==process.priceRule*100
+  const message = outdated ? 'Refresh the invoice tolerance link to the current blueprint step.'
+    : points===undefined ? 'The company percentage is missing or needs manual interpretation.'
+    : mismatch ? 'Company design '+points/100+'% and adopted workflow '+process.priceRule+'% differ.'
+    : 'The company and workflow percentages match at '+process.priceRule+'%.'
+  return {linked,blocked:linked && (outdated || mismatch),message,points}
+}
+
 export function issues(
   {
     company,
@@ -188,7 +207,7 @@ export function issues(
     issues: base,
   }: {
     company: Directory['companies'][number]
-    processes: { area: string }[]
+    processes: ({ area: string } & (PolicyProcess | {priceRule?:undefined}))[]
     issues: string[]
   },
   d: Pick<Design, 'pack' | 'environment'> & Partial<Design>,
@@ -197,6 +216,11 @@ export function issues(
 ): string[] {
   const gaps = [...base],
     pack = packs[d.pack]
+  for (const p of processes) {
+    if (!p.priceRule) continue
+    const rule = checkPriceRule(p,d)
+    if(rule?.blocked) gaps.push('Invoice tolerance · '+rule.message)
+  }
   if (d.environment === 'Dynamics 365' && !company.entity)
     gaps.push('Add the intended legal entity code before ERP setup.')
   if (d.environment === 'Dynamics 365' && company.entity && duplicate)

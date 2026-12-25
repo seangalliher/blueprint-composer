@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { packs, type CompanyView, type Design } from './company-design'
+import { checkPriceRule, packs, type CompanyView, type Design } from './company-design'
 import { emptyFoundation } from './core-foundation'
 import { ledgerSelection, type FinanceReceipt } from './ledger-check'
 import { implementation, companyProgress } from './implementation-progress'
@@ -56,6 +56,18 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
     const updated={...current,processes:[{...process,workflows:[{...link,...patch}]}]}
     expect(implementation({...view,current:updated},draft,false).processes[0].published).toBe(false)
   }
+})
+
+it('requires an exact step and percentage only for the explicitly linked company workflow',()=>{
+  const process={id:'local',blueprint:'local-b',revision:3,priceRule:1,steps:[{id:'check',label:'Match'}]}
+  const requirements=[{process:'local',blueprint:'local-b',revision:3,step:'check',label:'Match',setting:'tolerance' as const,reason:'Match the price'}]
+  const design = {...draft,requirements,core:{...draft.core!,tolerance:'1.00%'}}
+  expect(checkPriceRule(process,design)).toMatchObject({blocked:false,linked:true})
+  expect(checkPriceRule({...process,revision:4},design)?.blocked).toBe(true)
+  expect(checkPriceRule({...process,priceRule:2},design)?.blocked).toBe(true)
+  expect(checkPriceRule({...process,priceRule:2,id:'other'},design)).toMatchObject({blocked:false,linked:false})
+  expect(checkPriceRule(process,{...design,environment:'Independent'})).toBeUndefined()
+  expect(checkPriceRule({...process,priceRule:undefined},design)).toBeUndefined()
 })
 
 it('keeps progress comparable without treating preflight or a missing design as deployment',()=>{

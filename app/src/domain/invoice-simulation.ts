@@ -1,12 +1,5 @@
-import { simulatedPricePolicy } from './invoice-price'
+import { simulatedPricePolicy, tolerancePoints } from './invoice-price'
 import { exampleLine, rehearseInvoice } from './invoice-rehearsal'
-
-function limit(value: string) {
-  const match = /^(\d{1,3})(?:\.(\d{1,2}))?\s*%$/.exec(value.trim())
-  if (!match) return
-  const points = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2,'0'))
-  if (points <= 10000) return points
-}
 
 const review = 'AP - routine review'
 const buyer = 'Buyer - verify price'
@@ -17,8 +10,8 @@ type Sample = {
 }
 
 export function simulateTolerance(source:string, draft:string) {
-  const before = limit(source)
-  const after = limit(draft)
+  const before = tolerancePoints(source)
+  const after = tolerancePoints(draft)
   if (before===undefined || after===undefined) return
   const baseline = simulatedPricePolicy(before)
   const proposed = simulatedPricePolicy(after)

@@ -38,6 +38,12 @@
 .core-setting input {
   min-width: 0;
 }
+.pf .company-design .pf-step summary {
+  min-height: 36px;
+  padding-block: 7px;
+  cursor: pointer;
+}
+
 .pf .modal.company-design {
   width: min(820px, 96vw);
   overflow: auto;

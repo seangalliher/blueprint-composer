@@ -1,4 +1,4 @@
-import { currentStep, entityConflicts, type CompanyView, type Design } from './company-design'
+import { checkPriceRule, currentStep, entityConflicts, type CompanyView, type Design } from './company-design'
 import { compareSetup } from './core-foundation'
 import { ledgerSelection, companyNextStep, comparisons, prerequisites, type FinanceReceipt } from './ledger-check'
 
@@ -35,8 +35,9 @@ export function implementation(view:CompanyView, draft:Design, dirty:boolean, sa
   const processes = view.current.processes.map(p=>{
     const links = linkState(p,target)
     const required = draft.requirements?.filter(r=>currentStep([p],r)) ?? []
-    const published = links.some(link=>link.status==='Published at last check') && !p.drift && !changed && !dirty && (!erp || !!target && draft.core?.entity===view.current.company.entity && !conflicts.length)
-    return {...p,links,required,published}
+    const price = checkPriceRule(p,draft)
+    const published = !price?.blocked && links.some(link=>link.status==='Published at last check') && !p.drift && !changed && !dirty && (!erp || !!target && draft.core?.entity===view.current.company.entity && !conflicts.length)
+    return {...p,links,required,published,price}
   })
   const outdated = draft.requirements?.some(link=>!currentStep(processes,link))
   const focus = (text:string,page:string,action:string)=>({text,page,action})
@@ -46,6 +47,8 @@ export function implementation(view:CompanyView, draft:Design, dirty:boolean, sa
       : focus('Save this version before checking its implementation.','Review','Review draft')
     if (changed || outdated || processes.some(p=>p.drift))
       return focus('Review changed process dependencies before relying on earlier evidence.','Business Core','Review dependencies')
+    const conflict = processes.find(p=>p.price?.blocked)
+    if (conflict?.price) return focus(conflict.price.message,'Business Core','Review invoice rule')
     if (erp) {
       if (!view.current.company.entity) return focus('Add a legal entity code in Manage companies.','Configuration','Review company')
       if (conflicts.length || !target || draft.core?.entity!==view.current.company.entity)
@@ -92,7 +95,7 @@ export function companyProgress(view:CompanyView, saved?:FinanceReceipt) {
   const mismatch = p.erp && (!p.target || !view.current.company.entity ||
     latest.draft.core?.entity !== view.current.company.entity || p.conflicts.length>0)
   const missing = p.erp && p.flags && p.references < (p.preflight ? 3 : 4)
-  const state = stale || mismatch || p.differences.length || p.collision || missing ? 'Needs review'
+  const state = p.processes.some(process=>process.price?.blocked) || stale || mismatch || p.differences.length || p.collision || missing ? 'Needs review'
     : p.erp && !p.flags ? 'Check needed' : p.erp && p.preflight ? 'Creation pending'
     : latest.reviewed ? 'Owner reviewed' : 'Draft'
   const evidence = stale ? 'Dependencies changed' : !p.erp ? 'Independent design'

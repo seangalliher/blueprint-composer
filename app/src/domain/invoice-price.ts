@@ -27,3 +27,10 @@ export function simulatedPricePolicy(basisPoints: number) {
     },
   }
 }
+
+export function tolerancePoints(value: string) {
+  const match = /^(\d{1,3})(?:\.(\d{1,2}))?\s*%$/.exec(value.trim())
+  if (!match) return
+  const points = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2,'0'))
+  if (points <= 10000) return points
+}

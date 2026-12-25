@@ -82,6 +82,7 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
       {p.processes.map(process=><div key={process.id} className="ip-process">
         <strong>{process.name} · v{process.revision}</strong>
         <p>{process.owner} · Reviewer {process.reviewer || 'unassigned'}</p>
+        {process.price && <p>{process.price.message} {process.price.blocked && 'Studio draft blocked.'}</p>}
         {process.drift && <strong>Shared blueprint changed</strong>}
         {process.required.length>0 && <p>{process.required.length} linked prerequisites</p>}
         {process.links.length ? <ul>{process.links.map((w,i)=><li key={i}>{w.name} · {w.status}</li>)}</ul> : <p>Local design only</p>}

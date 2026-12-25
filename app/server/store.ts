@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
 import { financeReceipt, ledgerSelection, type LedgerScope } from '../src/domain/ledger-check.js'
 import {definitions, financeValues} from '../src/domain/finance-template.js'
-import {packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
+import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
@@ -43,7 +43,7 @@ import { CatalogReleaseService, SqliteCatalogReleaseRepository, type CatalogRele
 import { EvidenceError, EvidenceService, SqliteEvidenceRepository, type EvidenceServiceOptions } from './evidence.js'
 import { GovernanceService, type GovernanceOptions } from './governance.js'
 import { SqliteGovernanceRepository, SqliteIsolatedActionAdapter } from './governance-repository.js'
-import { ApiError, type ErrorCode } from './errors.js'
+import { ApiError, DetailedApiError, type ErrorCode } from './errors.js'
 import { provisioningOperationSchema, type ProvisioningOperation } from './provisioning/schemas.js'
 import { blueprintSchema, hasUnsafeNarrative, identifierSchema } from './validation.js'
 
@@ -981,6 +981,17 @@ export class BlueprintStore {
       }
       return this.persistProcess(input, target.version, request.changeReason)
     })
+  }
+
+  checkCompanyPriceRule(processId:string) {
+    const adoption = this.directory().adoptions.find(a=>a.processId===processId)
+    if(!adoption || invoicePolicy(adoption.sourceId)===undefined) return
+    const view = this.companyDesign(adoption.companyId)
+    const process = view.current.processes.find(p=>p.id===processId)
+    if(!process) throw new ApiError('VERSION_CONFLICT')
+    const rule = checkPriceRule(process,view.history[0]?.draft ?? {})
+    if(rule?.blocked) throw new DetailedApiError('INVALID_STUDIO_DRAFT',
+      rule.message+' Review the linked invoice requirement in Company model → Business Core before creating a Studio draft.')
   }
 
   studioPlan(...args: Parameters<typeof buildStudioDraftPlan>) {

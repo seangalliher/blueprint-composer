@@ -13,7 +13,7 @@ export function InvoiceSimulation({source,draft,stale=false}:{
   return <div className="policy-preview">
     <div role="status" aria-atomic="true">
       <strong>Local simulation · {run.source}% → {run.draft}%</strong>
-      <span>{run.changed} of {run.rows.length} cases change route · {run.broken ? run.broken+' failed checks' : 'All sample checks passed'}</span>
+      <span>{run.changed} of {run.rows.length} cases change route · {run.broken ? run.broken+' failed checks' : 'Sample routes match expectations'}</span>
     </div>
     <details>
       <summary>Inspect invoice cases</summary>

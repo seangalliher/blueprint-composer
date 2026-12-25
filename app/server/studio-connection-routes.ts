@@ -59,6 +59,7 @@ function matchesAssignment(store: BlueprintStore, process: ManagedProcess, targe
 }
 
 function checkDeploymentSelection(store: BlueprintStore, process: ManagedProcess, target?: z.infer<typeof deploymentTarget>) {
+  store.checkCompanyPriceRule(process.id)
   if (!target) return
   const linked = process.workflows.some(w =>
     studioWorkflowIdentity(w.url)?.environmentId === target.environmentId.toLowerCase())

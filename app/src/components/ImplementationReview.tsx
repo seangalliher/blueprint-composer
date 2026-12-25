@@ -1,5 +1,6 @@
 import { setup } from '../domain/core-foundation'
-import { currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
+import { InvoiceSimulation } from './InvoiceSimulation'
+import { checkPriceRule, currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
 import { fitsProposal } from '../domain/requirement-template'
 import { RequirementTemplate } from './RequirementTemplate'
 import { WorkflowReadback, type CompanySnapshot } from './WorkflowReadback'
@@ -40,6 +41,7 @@ export function ImplementationReview({
   change?: (links: Requirement[]) => void
 }) {
   const p = process
+  const price = checkPriceRule(p,draft)
   const all = draft.requirements ?? []
   const links = all.filter(link => currentStep([p], link))
   const available = (step: string, key: string, except?: Requirement) =>
@@ -58,6 +60,14 @@ export function ImplementationReview({
         Shared process v{p.sourceVersion} · Shared blueprint v{p.baseVersion} · Company blueprint v
         {p.revision}
       </p>
+      {price && <div>
+        <strong>Invoice routing · {p.priceRule}% or $100 per line</strong>
+        <p>{price.message} {price.blocked ? 'Resolve the linked requirement and save the design before creating a Studio draft.' :
+          price.linked ? 'Linked to company setup.' : 'No tolerance requirement linked.'}</p>
+        {price.points!==undefined && p.priceRule!==undefined && price.points!==p.priceRule*100 &&
+          <InvoiceSimulation source={p.priceRule+'%'} draft={draft.core?.tolerance}/>}
+        <p>To use another rule, open the shared invoice process, choose Compare price rules and adopt the matching version. Editing setup alone leaves the workflow unchanged.</p>
+      </div>}
       {p.drift && <strong>The shared design changed. Review the differences before rollout.</strong>}
       {p.credits.map((credit, i) => (
         <p key={i}>

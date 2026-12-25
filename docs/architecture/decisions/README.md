@@ -104,6 +104,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0048](AD-0048-finance-discovery.md) | Check Finance connector metadata | P1 | Proposed |
 | [AD-0049](AD-0049-ledger-check.md) | Compare a saved design with a Finance ledger | P1 | Proposed |
 | [AD-0050](AD-0050-company-preflight.md) | Inspect company prerequisites and retain evidence | P1 | Proposed |
+| [AD-0053](AD-0053-invoice-alignment.md) | Check linked invoice percentages | P1 | Proposed |
 | [AD-0052](AD-0052-invoice-simulation.md) | Simulate invoice edits | P1 | Proposed |
 | [AD-0051](AD-0051-implementation-progress.md) | Show implementation progress | P1 | Proposed |
 | [AD-0044](AD-0044-step-requirements.md) | Link company setup requirements to adopted process steps | P1 | Proposed |
@@ -217,6 +218,7 @@ future live phases.
 | AD-0048 | Proposed | Inspect Finance tables without inferring readiness. |
 | AD-0049 | Proposed | Check one ledger against the company design. |
 | AD-0050 | Proposed | Review new-company prerequisites and retain private receipts. |
+| AD-0053 | Proposed | Check linked price requirements before Studio draft creation. |
 | AD-0052 | Proposed | Compare synthetic routes before saving a policy. |
 | AD-0051 | Proposed | Separate company progress from prerequisite checks. |
 | AD-0044 | Proposed | Scope owner-defined core dependencies to a company and exact adopted step revision. |
