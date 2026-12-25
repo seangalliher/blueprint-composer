@@ -12,6 +12,7 @@ import { ApiError, safeError } from './errors.js'
 import { BrowserNativeGenerator, type BlueprintGenerator } from './generator.js'
 import { GenerationWorker, type DomainValidator } from './jobs.js'
 import { loadExcelJs } from './spreadsheet.js'
+import { connectorSetup } from './desktop-build.js'
 import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
 import { BlueprintStore, ProcessCatalogError } from './store.js'
 import { BrowserStudioAuthor, type StudioAuthor } from './studio-author.js'
@@ -707,7 +708,12 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
       else if (error.type === 'encoding.unsupported' || error.type === 'charset.unsupported') safe = new ApiError('CONTENT_TYPE_REQUIRED')
     }
     if (safe.code === 'QUEUE_FULL') response.setHeader('Retry-After', '5')
-    response.status(safe.status).json({ error: safe.message, code: safe.code })
+    const desktop = (options.env ?? process.env).PBC_DESKTOP==='1'
+    const message = desktop && safe.code==='STUDIO_BRIDGE_NOT_INSTALLED'
+      ? 'The optional Studio connector is missing. You can still design locally. '+connectorSetup
+      : desktop && safe.code==='STUDIO_MCP_UNAVAILABLE'
+      ? 'The Studio connector could not start. '+connectorSetup : safe.message
+    response.status(safe.status).json({ error: message, code: safe.code })
   }
   app.use(handleError)
 

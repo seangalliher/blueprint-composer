@@ -583,6 +583,12 @@ can have the same version. To identify a recent build, run this in PowerShell.
 Get-Content "$env:LOCALAPPDATA/ProcessBlueprintComposer/current/composer.build.json"
 ```
 
+In the Windows app, **Settings → Copy build details** gives you a short
+reference you can share when reporting a problem. The same version can have
+several builds. Compare the commit, run ID and attempt before combining
+test results. The reference cannot verify installer integrity. If the build
+record is missing or inconsistent, check the original download.
+
 For a GitHub Actions build, compare the repository, commit, run ID and attempt
 with the candidate linked from [the release checklist](https://github.com/seangalliher/blueprint-composer/issues/21).
 The same file ships beside the installer in the build artifact. Local builds

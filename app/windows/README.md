@@ -19,6 +19,10 @@ installer with the checkbox selected to add the connector later. Back up
 your workspace before reinstalling. For unattended tests, `/quiet-local`
 omits the connector and `/quiet` includes it. Neither starts the app.
 
+To identify a Windows build, open **Settings → Copy build details**. The copy
+includes the version and, for official GitHub builds, the commit, run and attempt.
+It excludes the workspace and account. Compare the installer checksum separately.
+
 Open **Process Blueprint Composer** from Start. On your first visit, choose
 **Browse blueprints** to adapt a template, **Start with a procedure** to use
 your own document or **Explore Northwind** for a sample tour. You can also

@@ -1,3 +1,4 @@
+import { connectorSetup, desktopBuild } from './desktop-build.js'
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { request as httpRequest, type IncomingMessage } from 'node:http'
@@ -32,6 +33,7 @@ export interface SetupCheckItem {
 }
 
 export interface SetupCheckReport {
+  readonly desktopBuild?: string | null
   readonly checkedAt: string
   readonly ok: boolean
   readonly checks: readonly SetupCheckItem[]
@@ -164,6 +166,10 @@ function loadEnvInspection(envFilePath: string, baseEnv: NodeJS.ProcessEnv): {
   }
 
   const hasLegacy = fileKeys.has(LEGACY_DEV_ORIGINS_VARIABLE) || baseEnv[LEGACY_DEV_ORIGINS_VARIABLE] !== undefined
+  if (!fileExists && baseEnv.PBC_DESKTOP==='1') {
+    return {item:{id:'env',label:'Desktop settings',required:false,status:'ok',
+      summary:'Composer is using the built-in settings.'},mergedEnv,configuration}
+  }
   if (!fileExists) {
     return {
       item: {
@@ -450,7 +456,7 @@ function checkStudioBridge(
       summary: required
         ? 'MCP transport is explicitly configured, but the Copilot Studio bridge is not installed.'
         : 'Copilot Studio MCP bridge is not installed yet (the offline workbench runs without it).',
-      fix: `Run: ${BRIDGE_INSTALL_COMMAND}`,
+      fix: env.PBC_DESKTOP==='1' ? connectorSetup : `Run: ${BRIDGE_INSTALL_COMMAND}`,
     }
   }
   return {
@@ -459,7 +465,7 @@ function checkStudioBridge(
     required,
     status: 'fail',
     summary: 'Copilot Studio MCP bridge is installed but unsupported or unusable.',
-    fix: `Reinstall the pinned bridge with: ${BRIDGE_INSTALL_COMMAND} -- --force`,
+    fix: env.PBC_DESKTOP==='1' ? connectorSetup : `Reinstall the pinned bridge with: ${BRIDGE_INSTALL_COMMAND} -- --force`,
   }
 }
 
@@ -610,6 +616,7 @@ export async function runSetupCheck(options: SetupCheckOptions = {}): Promise<Se
   const checks: SetupCheckItem[] = [nodeCheck, envResult.item, portCheck, browserCheck, bridgeCheck, hostCheck]
   const ok = checks.every(check => !check.required || check.status !== 'fail')
   return {
+    ...(mode==='api' && baseEnv.PBC_DESKTOP==='1' ? {desktopBuild:desktopBuild() ?? null} : {}),
     checkedAt: (options.now ?? (() => new Date()))().toISOString(),
     ok,
     checks,

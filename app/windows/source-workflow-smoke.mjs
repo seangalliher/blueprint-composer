@@ -2,7 +2,7 @@
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -62,6 +62,35 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true })
   const field = (name) => page.getByLabel(name, { exact: true })
 
+  if (process.argv.includes('--check-setup')) {
+    const setupPage = await browser.newPage({ viewport: { width: 640, height: 425 } })
+    await setupPage.addInitScript(() => {
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})
+    })
+    await setupPage.goto('http://127.0.0.1:48979/?view=portfolio&section=Settings')
+    const panel=setupPage.locator('.setup-check-panel')
+    await expect(panel).toContainText('Composer is using the built-in settings.',{timeout:30000})
+    await expect(panel).not.toContainText('npm run')
+    await expect(panel).not.toContainText('.env.example')
+    if (installed) {
+      const meta=JSON.parse(readFileSync(join(root,'composer.build.json'),'utf8'))
+      const copy=setupPage.getByRole('button',{name:'Copy build details'})
+      await copy.click()
+      await expect(panel).toContainText('Build details copied')
+      const label='Blueprint Composer '+meta.version+' · Windows x64 · Unsigned · '+
+        (meta.source==='local'?'Local build':(meta.tag?'Verification build · ':'')+
+        'GitHub run '+meta.runId+' · Attempt '+meta.attempt+' · Commit '+meta.commit)
+      expect(await setupPage.evaluate(()=>window.copied)).toBe(label)
+    } else await expect(panel).toContainText('Build details unavailable')
+    if (process.argv.includes('--without-connector')) {
+      await expect(panel).toContainText('Include Copilot Studio for sandbox testing')
+      await setupPage.getByRole('button',{name:'Connections',exact:true}).click()
+      await expect(setupPage.getByText(/Include Copilot Studio for sandbox testing/).first()).toBeVisible()
+      await expect(setupPage.locator('body')).not.toContainText('npm run')
+    }
+    await setupPage.close()
+    console.log('Desktop setup guidance and build details passed')
+  }
   const next = async () => {
     if (await button('Process details').isVisible())
       await button('Process details').click()

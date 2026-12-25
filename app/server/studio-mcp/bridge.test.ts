@@ -111,6 +111,9 @@ describe('finding the Copilot Studio bridge', () => {
   it('warns at startup only when the MCP transport is selected and the bridge is not ready', () => {
     const missing = temporaryDirectory()
     expect(bridgeStartupWarnings('browser', only(missing))).toEqual([])
+    const desktop = bridgeStartupWarnings('mcp',{...only(missing),env:{PBC_DESKTOP:'1'}}).join(' ')
+    expect(desktop).toContain('Include Copilot Studio for sandbox testing')
+    expect(desktop).not.toContain(BRIDGE_INSTALL_COMMAND)
     const warnings = bridgeStartupWarnings('mcp', only(missing))
     expect(warnings[0]).toMatch(/COPILOT_STUDIO_TRANSPORT=mcp.*not installed/)
     expect(warnings.join('\n')).toContain(BRIDGE_INSTALL_COMMAND)

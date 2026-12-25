@@ -85,7 +85,9 @@ foreach($attempt in 1..2) {
       node windows/collection-smoke.mjs --installed
       if ($LASTEXITCODE) {throw 'Installed invoice collection walkthrough failed'}
       $mode = if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { '--sop-only' } else { '--download-catalog' }
-      node windows/source-workflow-smoke.mjs --installed $mode
+      # A release rehearsal can target an earlier build without the diagnostics panel.
+      $diagnostics = if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) { @('--check-setup','--without-connector') } else { @() }
+      node windows/source-workflow-smoke.mjs --installed $mode @diagnostics
       if ($LASTEXITCODE) {throw "Installed source walkthrough failed ($mode)"}
     } finally {
       $env:PBC_A11Y = $previous

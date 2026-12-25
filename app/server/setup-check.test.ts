@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as domain from '../src/domain/index.js'
 import type { HostProbeReport } from './agent-host/probe.js'
 import { createApp } from './app.js'
+import { desktopBuild } from './desktop-build.js'
 import { fetchLoopbackBrowserTabs, formatSetupCheckReport, hostProbeEnvironment, parseLoopbackHttpOrigin, runSetupCheck, type SetupCheckOptions } from './setup-check.js'
 
 const tempDirs: string[] = []
@@ -258,6 +259,39 @@ describe('first-run setup check', () => {
     expect(parseLoopbackHttpOrigin(receivedEndpoint)).toEqual({ hostname: '127.0.0.1', port: 80 })
     expect(parseLoopbackHttpOrigin('http://[::1]:9223')).toEqual({ hostname: '::1', port: 9223 })
     expect(port80Report.checks.find(check => check.id === 'browser')?.status).toBe('ok')
+  })
+
+  it('guides Windows users to Setup without requiring development files or a connector for offline design',async()=>{
+    const dir=makeTempDir()
+    const report=await runSetupCheck(baseOptions(join(dir,'.env'),{
+      mode:'api',env:{PBC_DESKTOP:'1'},checkBridge:()=>({state:'missing'}),
+    }))
+    expect(report.ok).toBe(true)
+    expect(report.checks.find(c=>c.id==='env')).toMatchObject({status:'ok',label:'Desktop settings'})
+    expect(report.checks.find(c=>c.id==='studio-bridge')?.fix).toContain('Include Copilot Studio for sandbox testing')
+    expect(JSON.stringify(report)).not.toMatch(/npm run|\.env\.example/)
+  })
+
+  it('shares only recognized Windows build metadata and refuses inconsistent records',()=>{
+    const root=makeTempDir()
+    const version='0.1.0-alpha.34'
+    writeFileSync(join(root,'composer.install'),version)
+    const file=join(root,'composer.build.json')
+    expect(desktopBuild(root)).toBeUndefined()
+    const local={version,unsigned:true,source:'local'}
+    writeFileSync(file,JSON.stringify(local))
+    expect(desktopBuild(root)).toContain('Local build')
+    const build={...local,source:'actions',repository:'seangalliher/blueprint-composer',
+      commit:'a'.repeat(40),runId:'1000',attempt:'2'}
+    writeFileSync(file,JSON.stringify(build))
+    expect(desktopBuild(root)).toContain('GitHub run 1000 · Attempt 2 · Commit '+build.commit)
+    writeFileSync(file,JSON.stringify({...build,tag:'checks/windows/'+version+'/3'}))
+    expect(desktopBuild(root)).toContain('Verification build')
+    for(const patch of [{path:root},{unsigned:false},{tag:'private'},{repository:'another/project'},
+      {version:'0.1.0-alpha.32'},{commit:'unknown'},{runId:'1\n'}]) {
+      writeFileSync(file,JSON.stringify({...build,...patch}))
+      expect(desktopBuild(root)).toBeUndefined()
+    }
   })
 
   it('checks optional and required Copilot Studio MCP bridge states (ready, missing, unusable)', async () => {

@@ -127,6 +127,10 @@ export function bridgeStartupWarnings(transport: string, options: ResolveBridgeO
   if (transport !== 'mcp') return []
   const status = bridgeStatus(options)
   if (status.state === 'ready') return []
+  if ((options.env ?? process.env).PBC_DESKTOP==='1') return [
+    status.state==='missing' ? 'The optional Studio connector is not installed.' : 'The Studio connector is unavailable.',
+    'For sandbox testing, rerun Windows Setup with “Include Copilot Studio for sandbox testing” selected.',
+  ]
   return [`COPILOT_STUDIO_TRANSPORT=mcp is set. ${bridgeProblem(status)}`, ...bridgeSetupHelp()]
 }
 

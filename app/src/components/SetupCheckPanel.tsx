@@ -12,6 +12,7 @@ export interface SetupCheckItem {
 }
 
 export interface SetupCheckReport {
+  desktopBuild?: string | null
   checkedAt: string
   ok: boolean
   checks: SetupCheckItem[]
@@ -36,6 +37,21 @@ function StatusIcon({ status }: { status: SetupCheckItem['status'] }) {
   if (status === 'fail') return <CircleAlert size={16} aria-hidden="true" />
   if (status === 'warn') return <TriangleAlert size={16} aria-hidden="true" />
   return <Info size={16} aria-hidden="true" />
+}
+
+function BuildReference({label}:{label:string}) {
+  const [status,say] = useState('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(label)
+      say('Build details copied. No workspace or account information included.')
+    } catch { say('Select the build details above and copy them manually.') }
+  }
+  return <div className="boundary-note">
+    <p style={{overflowWrap:'anywhere'}}>{label}</p>
+    <button type="button" className="button button-secondary" onClick={copy}>Copy build details</button>
+    <span role="status">{status}</span>
+  </div>
 }
 
 export function SetupCheckPanel({ refreshToken = 0 }: { refreshToken?: number }) {
@@ -85,6 +101,8 @@ export function SetupCheckPanel({ refreshToken = 0 }: { refreshToken?: number })
           </button>
         </div>
       </header>
+      {report?.desktopBuild && <BuildReference key={report.desktopBuild} label={report.desktopBuild}/>}
+      {report?.desktopBuild===null && <p>Build details unavailable. Check the installer and checksum supplied with your download.</p>}
       {error && <div className="inline-alert" role="alert">{error}</div>}
       {report && (
         <ul className="setup-check-list">

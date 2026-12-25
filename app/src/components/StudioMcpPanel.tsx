@@ -631,7 +631,7 @@ export function StudioMcpPanel({
   const [status, setStatusState] = useState<StudioConnectionStatus | null>(null)
   const [environments, setEnvironments] = useState<StudioEnvironment[]>([])
   const [selectedEnvId, setSelectedEnvId] = useState('')
-  const [bridgeMissing, setBridgeMissing] = useState(false)
+  const [bridgeMissing, setBridgeMissing] = useState('')
   const [busyAction, setBusyAction] = useState<string | null>(null)
   // Whether the section that creates environments is running an action. It and the other actions of the panel wait for each other.
   const [provisioningBusy, setProvisioningBusy] = useState(false)
@@ -711,7 +711,7 @@ export function StudioMcpPanel({
     fetchStudioConnectionStatus(fetch, controller.signal)
       .then(next => {
         if (controller.signal.aborted || connectionEpochRef.current !== epoch || statusSeqRef.current !== seq) return
-        setBridgeMissing(false)
+        setBridgeMissing('')
         setError(null)
         setStatus(next)
         // A connection that is not ready has no capacity to show, and one that becomes ready again reads it afresh.
@@ -721,7 +721,7 @@ export function StudioMcpPanel({
       .catch(failure => {
         if (controller.signal.aborted || connectionEpochRef.current !== epoch || statusSeqRef.current !== seq) return
         if (failure instanceof StudioMcpClientError && failure.isBridgeMissing) {
-          setBridgeMissing(true)
+          setBridgeMissing(failure.message)
           setStatus(null)
           setError(null)
           return
@@ -1022,7 +1022,7 @@ export function StudioMcpPanel({
         </div>
         <div className="tool-group">
           {bridgeMissing ? (
-            <Badge tone="warning">Bridge not installed</Badge>
+            <Badge tone="warning">Connector not installed</Badge>
           ) : status?.ready ? (
             <Badge tone="success">Connected ({status.environment?.name})</Badge>
           ) : status?.signingIn ? (
@@ -1040,7 +1040,7 @@ export function StudioMcpPanel({
 
       {bridgeMissing && (
         <div className="boundary-note">
-          <p>The optional Copilot Studio MCP bridge is not installed yet. Run <code className="mono">npm run studio:install --prefix app</code> in your terminal, then click <strong>Refresh</strong> (no API restart needed).</p>
+          <p>{bridgeMissing}</p>
         </div>
       )}
 
