@@ -1850,6 +1850,39 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('records that no draft was fo
     expect(posts).toEqual([])
 
     await open.click()
+    const directId=fixtureUrl.split('/').at(-1)!
+    const directReads:unknown[]=[]
+    await page.route('**/api/studio/mcp/compare-candidate', route=>{
+      const body=route.request().postDataJSON()
+      directReads.push(body)
+      return route.fulfill({json:{...body,status:'aligned',lifecycle:'draft',ticket:'url-ticket',checkedAt:new Date().toISOString()}})
+    })
+    await dialog.getByText('Already have the Studio link?').click()
+    const urlInput=dialog.getByLabel('Original Studio workflow URL')
+    const directCheck=dialog.getByRole('button',{name:'Compare linked workflow'})
+    await dialog.getByRole('checkbox').check()
+    for (const url of [fixtureUrl.replace(envId,directId),fixtureUrl+'?token=test',fixtureUrl.replace('microsoft.com','example.org')]) {
+      await urlInput.fill(url)
+      await uiExpect(directCheck).toBeDisabled()
+      await uiExpect(dialog.getByRole('button',{name:'Record result'})).toBeDisabled()
+    }
+    expect(directReads).toHaveLength(0)
+    await urlInput.fill(fixtureUrl)
+    await directCheck.click()
+    await uiExpect(dialog).toContainText('The definition matches')
+    expect(directReads).toEqual([{jobId:failed.id,environmentId:envId,workflowId:directId,signInKey:'initial'}])
+    expect(inventoryCalls).toHaveLength(2)
+    await uiExpect(confirmId).toHaveValue('')
+    await uiExpect(restore).toBeDisabled()
+    await confirmId.fill(fixtureUrl)
+    await uiExpect(restore).toBeEnabled()
+    await urlInput.fill(fixtureUrl+'#changed')
+    await uiExpect(restore).toHaveCount(0)
+    await dialog.getByRole('button',{name:'Clear link'}).click()
+    await uiExpect(dialog.getByRole('checkbox')).not.toBeChecked()
+    expect(restores).toBe(1)
+    await page.keyboard.press('Escape')
+    await open.click()
     const submit = dialog.getByRole('button', { name: 'Record result', exact: true })
     const check = dialog.getByRole('checkbox', { name: /I searched Copilot Studio for a workflow/ })
     await uiExpect(submit).toBeDisabled()
@@ -1875,6 +1908,43 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('records that no draft was fo
     expect(pageErrors).toEqual([])
     expect(forbiddenRequests).toEqual([])
     await page.screenshot({ path: join(artifacts, 'reconciled-history.png') })
+
+    // New isolated attempt. Restore from just the URL, without inventory access.
+    job=failed
+    await page.setViewportSize({width:320,height:740})
+    await page.reload()
+    await processListButton(page,record.name).click()
+    await openWorkflowsButton(page).click()
+    await open.click()
+    await dialog.getByText('Already have the Studio link?').click()
+    await urlInput.fill(fixtureUrl)
+    const attempts:unknown[]=[]
+    await page.route('**/api/studio/mcp/restore-link',route=>{
+      attempts.push(route.request().postDataJSON())
+      const restoredAt=new Date().toISOString()
+      const candidate={...failed,status:'succeeded' as const,workflowUrl:fixtureUrl,updatedAt:restoredAt,
+        recovery:{previousStage:failed.stage,interruptedAt:failed.updatedAt,restoredAt}}
+      if(attempts.length===2) job=candidate
+      return route.fulfill({json:{job:candidate,process:{...record,version:record.version+1,
+        workflows:[{name:draftName,url:fixtureUrl,blueprintVersion:blueprint.version,linkedAt:restoredAt,
+          lifecycle:'draft',verification:attempts.length===2?'service-verified':'user-linked',serviceRevision:'v1'}]}}})
+    })
+    for(let i=0;i<2;i++){
+      await directCheck.click()
+      await uiExpect(confirmId).toHaveValue('')
+      expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
+      await confirmId.fill(directId)
+      await restore.click()
+      if(i===0) await uiExpect(dialog).toContainText('Could not confirm the restored link')
+    }
+    await uiExpect(dialog).toHaveCount(0)
+    await uiExpect(page.getByText('Draft link restored locally. Studio was unchanged.')).toBeVisible()
+    expect(attempts).toEqual(Array(2).fill({jobId:failed.id,environmentId:envId,workflowId:directId,
+      confirmedWorkflowId:directId,signInKey:'initial',ticket:'url-ticket'}))
+    expect(inventoryCalls).toHaveLength(2)
+    expect(posts).toHaveLength(2)
+    expect(pageErrors).toEqual([])
+    expect(forbiddenRequests).toEqual([])
     await context.close()
   } finally {
     await browser.close()

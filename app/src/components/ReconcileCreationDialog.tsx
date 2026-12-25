@@ -22,23 +22,32 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
   const [result, show] = useState<StudioInventoryReport | 'unavailable' | null>(null)
   const [session, remember] = useState('')
   const [candidate, compare] = useState('')
-  const [comparison, report] = useState<{ id: string; message: string; ticket?: string }>()
+  const [link, paste] = useState('')
+  const direct = studioWorkflowIdentity(link.trim())
+  const validLink = direct && direct.environmentId === target.environmentId?.toLowerCase()
+  const pendingLink = link.trim().length > 0
+  const [comparison, report] = useState<{ id: string; message: string; ticket?: string; key?: string }>()
   const [identity, identify] = useState('')
   const { environmentId, draftName } = target
   useEffect(() => {
-    if (!candidate || !environmentId || !session) return
+    if (!candidate || !environmentId) return
     const controller = new AbortController()
     const { signal } = controller
     async function inspect(id: string) {
+      const before = await fetchStudioConnectionStatus(fetch, signal)
+      if (!before.signedIn || !before.ready || !before.contractVerified || !before.account ||
+          !before.signInKey || before.environment?.id.toLowerCase() !== id.toLowerCase() ||
+          (session && before.signInKey !== session)) throw Error()
       const response = await requestJson<{
         workflowId: string; jobId: string; environmentId: string; status: string
         lifecycle: string; checkedAt: string; ticket?: string
       }>('/api/studio/mcp/compare-candidate', {
         method: 'POST', signal,
-        body: JSON.stringify({ jobId: target.job.id, workflowId: candidate, environmentId: id, signInKey: session }),
+        body: JSON.stringify({ jobId: target.job.id, workflowId: candidate, environmentId: id, signInKey: before.signInKey }),
       })
       const current = await fetchStudioConnectionStatus(fetch, signal)
-      if (!current.signedIn || !current.ready || !current.contractVerified || current.signInKey !== session ||
+      if (!current.signedIn || !current.ready || !current.contractVerified || current.signInKey !== before.signInKey ||
+          current.account !== before.account || current.contractCapturedAt !== before.contractCapturedAt ||
           current.environment?.id.toLowerCase() !== id.toLowerCase() ||
           response.jobId !== target.job.id || response.workflowId !== candidate || response.environmentId !== id)
         throw Error()
@@ -46,7 +55,7 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
         : response.status === 'drifted' ? 'The definition differs from the saved attempt.'
           : response.status === 'aligned' ? 'The definition matches. This does not prove which attempt created it.'
             : 'Could not compare the definition.'
-      if (!signal.aborted) report({ id: candidate, ticket: response.status === 'aligned' && response.lifecycle === 'draft' ? response.ticket : undefined, message: message + ' · ' + response.lifecycle + ' · ' + dateTime(response.checkedAt) })
+      if (!signal.aborted) report({ id: candidate, key: before.signInKey, ticket: response.status === 'aligned' && response.lifecycle === 'draft' ? response.ticket : undefined, message: message + ' · ' + response.lifecycle + ' · ' + dateTime(response.checkedAt) })
     }
     void inspect(environmentId).catch(() => {
       if (!signal.aborted) report({ id: candidate, message: 'Could not verify this candidate. Check Studio, then search again.' })
@@ -95,13 +104,23 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
     try {
       const result = await requestJson<{ process: unknown; job: unknown }>('/api/studio/mcp/restore-link', {
         method: 'POST', body: JSON.stringify({
-          jobId: target.job.id, workflowId: comparison.id, environmentId, signInKey: session,
+          jobId: target.job.id, workflowId: comparison.id, environmentId, signInKey: comparison.key,
           ticket: comparison.ticket, confirmedWorkflowId: confirmedId,
         }),
       })
       const job = studioDraftJobSchema.parse(result.job)
       const process = managedProcessSchema.parse(result.process)
-      if (!job.recovery || job.id !== target.job.id || job.processId !== process.id) throw Error()
+      const workflow = job.workflowUrl && studioWorkflowIdentity(job.workflowUrl)
+      const links = process.workflows.filter(w=>w.url===job.workflowUrl)
+      if (!job.recovery || job.status!=='succeeded' || job.id!==target.job.id ||
+          job.processId!==target.job.processId || process.id!==job.processId ||
+          job.processVersion!==target.job.processVersion || process.version!==job.processVersion+1 ||
+          job.blueprintId!==target.job.blueprintId || process.blueprintId!==job.blueprintId ||
+          job.blueprintVersion!==target.job.blueprintVersion ||
+          !workflow || workflow.environmentId!==environmentId?.toLowerCase() || workflow.workflowId!==confirmedId ||
+          links.length!==1 || links[0].blueprintVersion!==job.blueprintVersion ||
+          links[0].verification!=='service-verified' || links[0].lifecycle!=='draft' || !links[0].serviceRevision)
+        throw Error()
       onRestore(process)
     } catch {
       setError('Could not confirm the restored link. Close and refresh history before comparing again. Check the saved revision and Studio connection.')
@@ -113,7 +132,7 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (reviewing || !confirmed || saving || checking || candidate) return
+    if (pendingLink || reviewing || !confirmed || saving || checking || candidate) return
     const body = studioDraftReconcileRequestSchema.safeParse({ outcome: 'no-draft-found', note })
     if (!body.success) {
       setError('Describe what you checked in one line of up to 500 characters.')
@@ -130,6 +149,14 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
     }
   }
 
+  function resetChoice() {
+    identify('')
+    setError(null)
+    setConfirmed(false)
+    setNote('')
+    report(undefined)
+  }
+
   return <Modal title="Review interrupted creation" titleId="studio-reconcile-title" onClose={() => { if (!saving) onClose() }}>
     <form onSubmit={event => void submit(event)}>
       <div className="modal-body">
@@ -142,7 +169,7 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
         </dl>
         {environmentId && draftName && <>
           <button type="button" className="button button-secondary" disabled={saving || checking || !!candidate}
-            onClick={()=>{ setError(null); identify(''); setConfirmed(false); report(undefined); show(null); check(true) }}>Find matching workflows</button>
+            onClick={()=>{ resetChoice(); paste(''); remember(''); show(null); check(true) }}>Find matching workflows</button>
           <div role="status">
             {checking && <p>Checking the recorded environment…</p>}
             {result === 'unavailable' && <p>Could not check the recorded environment. Verify the Studio connection and selection or search manually.</p>}
@@ -154,18 +181,34 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
                   {item.registered && ' · Linked in Composer'}
                   {!item.registered && <button className="button button-secondary" type="button"
                     disabled={saving || !!candidate} onClick={() => {
-                      identify('')
-                      setError(null)
-                      report(undefined)
-                      setConfirmed(false)
+                      resetChoice()
+                      paste('')
                       compare(item.workflowId)
                     }}>{candidate === item.workflowId ? 'Comparing…' : 'Compare with saved attempt'}</button>}
-                  {comparison?.id === item.workflowId && <p>{comparison.message}</p>}
+                  {!pendingLink && comparison?.id === item.workflowId && <p>{comparison.message}</p>}
                 </li>)}</ul>}
               <p>Check IDs and details in Studio. Names can repeat or change. Only record a result after confirming no draft from this attempt remains.</p>
             </>}
           </div>
         </>}
+        {environmentId && <details>
+          <summary>Already have the Studio link?</summary>
+          <p>Use the original draft link if the list is incomplete. Composer checks the recorded environment, name and definition.</p>
+          <label className="field">Original Studio workflow URL
+            <input autoComplete="off" maxLength={500} value={link} disabled={saving || checking || !!candidate}
+              onChange={e=>{ resetChoice(); paste(e.target.value) }}
+              onKeyDown={e=>{ if(e.key==='Enter') e.preventDefault() }}/>
+          </label>
+          {pendingLink && !validLink && <p role="alert">Use a Copilot Studio workflow URL for the recorded environment without query parameters or a fragment.</p>}
+          <button type="button" className="button button-secondary"
+            disabled={!validLink || saving || checking || !!candidate}
+            onClick={()=>{ if(validLink){ resetChoice(); compare(direct.workflowId) }}}>
+            {candidate && pendingLink ? 'Comparing…' : 'Compare linked workflow'}
+          </button>
+          {pendingLink && <button type="button" className="button button-secondary" disabled={saving || !!candidate}
+            onClick={()=>{ resetChoice(); paste('') }}>Clear link</button>}
+        </details>}
+        {pendingLink && comparison && <p role="status">{comparison.id} · {comparison.message}</p>}
         {reviewing ? <>
           <h3>Restore the local link</h3>
           {onRestore ? <>
@@ -176,7 +219,7 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
             </label>
             {!!identity && !canRestore && <p role="alert">Check the workflow ID and environment against the selected draft.</p>}
           </> : <p>Save or discard edits and return to the original process and blueprint revision before restoring.</p>}
-        </> : <>
+        </> : pendingLink ? <p>Clear the link before recording that no draft remains.</p> : <>
         <p>If no draft remains, your note permanently records that finding and allows a fresh creation attempt.</p>
         <label className="field">What did you check?<input required autoFocus maxLength={500} autoComplete="off" value={note} placeholder="For example: searched the workflow list in this environment for the draft name" onChange={event => setNote(event.target.value)} /></label>
         <label className="review-acknowledgement"><input type="checkbox" checked={confirmed} disabled={saving || checking || !!candidate} onChange={event => setConfirmed(event.target.checked)} /><span>I searched Copilot Studio for a workflow this attempt may have created and found none.</span></label>
@@ -187,7 +230,7 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
         <button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>Cancel</button>
         {reviewing ? <button type="button" className="button button-primary" disabled={saving || !canRestore}
           onClick={() => void restore()}>{saving ? 'Verifying…' : 'Verify and restore link'}</button> :
-        <button type="submit" className="button button-primary" disabled={checking || !!candidate || !confirmed || !note.trim() || saving}>{saving ? <LoaderCircle size={15} className="spin" /> : <ClipboardCheck size={15} />}Record result</button>}
+        <button type="submit" className="button button-primary" disabled={pendingLink || checking || !!candidate || !confirmed || !note.trim() || saving}>{saving ? <LoaderCircle size={15} className="spin" /> : <ClipboardCheck size={15} />}Record result</button>}
       </footer>
     </form>
   </Modal>

@@ -267,6 +267,15 @@ Choose **Open process history** to go directly to the retained attempts for
 that process and blueprint revision. Use **Review interrupted creation**
 to look for possible matches in Studio before considering another attempt.
 
+If the workflow list is incomplete, expand **Already have the Studio link?**
+and paste the original Copilot Studio workflow URL for the same environment
+without query parameters or a fragment. Choose **Compare linked workflow**.
+Only the workflow ID goes into the comparison alongside the recorded attempt,
+environment and sign-in reference. Check the owner and identity in Studio.
+For a verified matching draft, enter its ID or link again to confirm, then
+choose **Verify and restore link**. This updates the local record only.
+A missing or changed draft needs investigation before starting over.
+
 For a service-verified workflow in the selected sandbox, choose **Check
 Studio version** beside the recorded link. Read the definition, revision
 and lifecycle separately. A changed definition deserves review even if the
