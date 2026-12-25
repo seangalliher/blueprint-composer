@@ -76,6 +76,34 @@ export function listSuggestion(row:Passage) {
   return {role:candidate.role,kind}
 }
 
+// The same excerpt can appear at several places. Without source offsets we
+// cannot prove which occurrence the reviewer meant. Keep those cues visible.
+export function approvalCues(source:string, rows:Passage[]){
+  const text=source.replace(/\r\n?/g,'\n')
+  const spans=rows.flatMap((row,index)=>{
+    const quote=row.quote.replace(/\r\n?/g,'\n').trim()
+    if(!quote)return []
+    const start=text.indexOf(quote)
+    if(start<0 || text.indexOf(quote,start+1)>=0)return []
+    return [{start,end:start+quote.length,index,kind:row.kind}]
+  })
+  const cues:{start:number;end:number;index?:number}[]=[]
+  for(const match of text.matchAll(/[^\n]+/g)){
+    const line=match[0]
+    const start=match.index
+    for(const sentence of line.matchAll(/.+?(?:[.!?](?=\s|$)|$)/g)){
+      const body=sentence[0].trim()
+      if(!/\b(?:approv(?:e[sd]?|al[s]?|ing)|authori[sz](?:e[sd]?|ation)|sign[ -]?off|countersign[s]?)\b/i.test(body))continue
+      const offset=start+sentence.index+sentence[0].indexOf(body)
+      const end=offset+body.length
+      const links=spans.filter(s=>s.start<=offset && end<=s.end)
+      if(links.some(s=>s.kind==='Approval'))continue
+      cues.push({start:offset,end,index:links[0]?.index})
+    }
+  }
+  return cues
+}
+
 export function suggestedRoles(rows:Passage[]) {
   return rows.flatMap((row,index)=>{
     if (row.role.trim()) return []

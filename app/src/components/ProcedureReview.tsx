@@ -1,7 +1,7 @@
 import { PdfLineEvidence } from './PdfLineEvidence'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { wrappedActions } from '../domain/blueprint'
-import { candidatePassages, categories, listSuggestion, suggestedRoles, type Passage } from '../domain/procedure-review'
+import { approvalCues, candidatePassages, categories, listSuggestion, suggestedRoles, type Passage } from '../domain/procedure-review'
 function ActionBoundary({ row, selectAction }: { row: Passage; selectAction: (action: string) => void }) {
   const choices = wrappedActions(row.quote)
   if (!choices.length) return null
@@ -31,6 +31,11 @@ export function ProcedureReview({
   rows: Passage[]
   change: (r: Passage[]) => void
 }) {
+  const original=useRef<HTMLTextAreaElement>(null)
+  const add=useRef<HTMLButtonElement>(null)
+  const normalized=useMemo(()=>source.replace(/\r\n?/g,'\n'),[source])
+  const cues=useMemo(()=>approvalCues(normalized,rows),[normalized,rows])
+  const [shown,reveal]=useState(5)
   const fields=useRef<Array<HTMLInputElement | null>>([])
   const categoriesByStep=useRef<Array<HTMLSelectElement | null>>([])
   const [quote, select] = useState('')
@@ -61,6 +66,7 @@ export function ProcedureReview({
       <label>
         Original procedure
         <textarea
+          ref={original}
           rows={6}
           readOnly
           value={source}
@@ -69,6 +75,27 @@ export function ProcedureReview({
           onKeyUp={(e) => capture(e.currentTarget)}
         />
       </label>
+      {rows.length>0 && cues.length>0 && <details>
+        <summary>Check approval wording ({cues.length})</summary>
+        <p>These English phrases may need a human decision. Check the surrounding text, especially exceptions and repeated wording. No steps change automatically.</p>
+        {cues.slice(0,shown).map(({start,end,index})=>{
+          const phrase=normalized.slice(start,end)
+          return <div key={start}>
+            <blockquote className="procedure-quote">{phrase.slice(0,300)}{phrase.length>300?'…':''}</blockquote>
+            {index!==undefined?<button type="button" onClick={()=>categoriesByStep.current[index]?.focus()}>
+              Review classification for step {index+1}
+            </button>:<button type="button" onClick={()=>{
+              select(phrase)
+              if(phrase.length<=1200 && rows.length<200)requestAnimationFrame(()=>add.current?.focus())
+              else {
+                original.current?.focus()
+                original.current?.setSelectionRange(start,end)
+              }
+            }}>Select source passage</button>}
+          </div>
+        })}
+        {cues.length>shown && <button type="button" onClick={()=>reveal(shown+5)}>Show more approval wording</button>}
+      </details>}
       {roles.length>0 && <details>
         <summary>Review suggested roles ({roles.length})</summary>
         <p>These names come from the procedure. Applying them fills empty roles only. Check approvals separately.</p>
@@ -139,6 +166,7 @@ export function ProcedureReview({
       <button
         type="button"
         className="button button-secondary"
+        ref={add}
         disabled={!usable || rows.length >= 200}
         onClick={() => {
           change([...rows, { action: quote.length <= 120 ? quote : '', role: '', quote, kind: 'Task' }])

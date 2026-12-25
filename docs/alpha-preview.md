@@ -52,6 +52,11 @@ validate** to finish without sending a definition to Studio.
 
 2. Review the two suggested steps. Assign **Clerk** to
    the first and **Manager** to the second. Classify the second as **Approval**.
+   If **Check approval wording** appears, inspect passages mentioning
+   approval, authorization or sign-off. Select a missing excerpt or jump to
+   the linked step’s classification. Repeated phrases can remain flagged.
+   This English keyword check can miss conditions or flag a prohibition.
+   Review the entire source before confirming.
    Review **Human approvals**. Approval continues to process owner review.
    Rejection or timeout ends at **Revision required**. Confirm the order,
    roles and controls, then save the process.
