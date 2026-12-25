@@ -3,5 +3,7 @@
 .invoice-trial fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .invoice-trial label { display: grid; gap: 6px; margin-block: 10px; }
 .invoice-trial :is(input,select,textarea) { background: var(--pbc-surface); color: var(--pbc-text); padding: 8px; min-width: 0; max-width: 100%; border: 1px solid var(--pbc-border-strong); border-radius: 6px; }
+.invoice-trial label.trial-question { grid-template-columns: auto minmax(0,1fr); align-items: start; cursor: pointer; }
+.invoice-trial label.trial-question input { width: 18px; height: 18px; margin: 2px; }
 .invoice-trial button { margin: 4px; }
 .invoice-trial details { border-top: 1px solid var(--pbc-border); }

@@ -829,6 +829,14 @@ passes. Retest the listed trial with its original expectation. Choosing
 If you request another revision, the follow-up moves to the new trial.
 The dashboard omits reviewer names and feedback text.
 
+For a handoff, select **Review questions** before saving feedback. In the
+saved trial, **Export review checklist** includes those standard questions,
+the synthetic scenario and expected route. Use **Import expectation** to
+preview either file in another company. **Use route and questions** fills
+the local form. Review the questions, enter your own feedback and choose
+a new action before saving. Imported questions cannot resolve a previous
+trial. Use **Retest this case** for that.
+
 **Export expectation only** shares the fixed scenario identifier and the
 requested route. Importing it requires review. It never carries notes,
 company identifiers or an acceptance. Local trials do not run Studio, verify

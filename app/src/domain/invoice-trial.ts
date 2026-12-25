@@ -7,16 +7,55 @@ export const trialCase = 'invoice-usd-100-10150/1'
 export const suggestion = z.strictObject({
   scenario:z.literal(trialCase), expected:z.enum(trialRoutes),
 })
+export const topics = ['tolerance','handoff','evidence','independence','escalation'] as const
+export type Topic = typeof topics[number]
+export const questions:Record<Topic,string> = {
+  tolerance:'Should this price difference exceed the company limit?',
+  handoff:'Should the buyer or Accounts payable investigate?',
+  evidence:'What order and receipt evidence should the reviewer see?',
+  independence:'Who can review independently of the preparer?',
+  escalation:'Who takes over if the reviewer is unavailable?',
+}
+const checklist=z.array(z.enum(topics)).min(1).max(topics.length)
+  .refine(items=>new Set(items).size===items.length)
+const shareable=suggestion.extend({format:z.literal('composer.invoice-review/1'),topics:checklist})
+export type TrialSuggestion=z.infer<typeof suggestion> | z.infer<typeof shareable>
+export function shareQuestions(trial:Trial) {
+  return JSON.stringify(shareable.parse({format:'composer.invoice-review/1',
+    scenario:trial.scenario,expected:trial.expected,topics:trial.topics}),null,2)
+}
+export function inspectSuggestion(text:string):TrialSuggestion {
+  if(text.length>1024) throw Error('Unexpected file size')
+  return z.union([suggestion,shareable]).parse(JSON.parse(text))
+}
+
 export const trialInput = z.strictObject({
   company:z.uuid(), process:z.string().min(1).max(160), version:z.number().int().positive(),
   fingerprint:z.string().length(64), previous:z.uuid().nullable(), retry:z.uuid().nullable(),
   expected:z.enum(trialRoutes), action:z.enum(trialActions),
+  topics:checklist.optional(),
   owner:z.string().trim().min(1).max(100), feedback:z.string().trim().min(1).max(600),
 })
 export type Trial = z.infer<typeof trialInput> & {
   id:string; time:string; scenario:typeof trialCase; blueprint:string; revision:number
   processVersion:number; step:string; percent:number; companyPercent:number
   result:string; source:string; sourceVersion:number
+}
+
+// Both lists come from the same local journal. A clock correction must
+// never turn a later review into the first one.
+export function firstReviewTimes(history:Trial[], designs:Pick<import('./company-design').Proposal,'company'|'version'|'fingerprint'|'date'>[]) {
+  const times=new Map<string,string>()
+  for(const design of designs) {
+    const first=history.findLast(t=>t.company===design.company && t.version===design.version &&
+      t.fingerprint===design.fingerprint && t.scenario===trialCase)
+    if(!first) continue
+    const elapsed=Date.parse(first.time)-Date.parse(design.date)
+    const minutes=Math.floor(elapsed/60000)
+    times.set(first.id, !Number.isFinite(elapsed) || elapsed<0 ? 'Time unavailable' :
+      minutes===0 ? 'Under a minute' : minutes<60 ? minutes+' min' : Math.floor(minutes/60)+' h '+minutes%60+' min')
+  }
+  return times
 }
 
 // Histories are newest first. A new trial can only supersede the specific

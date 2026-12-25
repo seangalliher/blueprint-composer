@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { openTrials, trialCase, trialSummary, type Trial } from './invoice-trial'
+import { firstReviewTimes, inspectSuggestion, portableTrial, readTrial, shareQuestions, trialInput, openTrials, trialCase, trialSummary, type Trial } from './invoice-trial'
 
 const initial:Trial={
   id:'first',company:'A',process:'p',version:1,processVersion:1,revision:1,blueprint:'design',
@@ -8,6 +8,37 @@ const initial:Trial={
   expected:'AP - routine review',result:'Buyer - verify price',action:'Request a revision',
 }
 const pass:Trial={...initial,id:'second',action:'Accept local result',previous:initial.id,result:initial.expected}
+it('counts only the first recorded review per saved design in this process journal',()=>{
+  const baseline={company:'A',version:1,fingerprint:'abc',date:'2026-01-01T00:00:00Z'}
+  const trial={...initial,time:'2026-01-01T01:12:30Z'}
+  const history=[{...pass,time:'2026-01-01T00:05:00Z'},trial]
+  expect([...firstReviewTimes(history,[baseline])]).toEqual([['first','1 h 12 min']])
+  for(const change of [{company:'B'},{version:2},{fingerprint:'different'}])
+    expect(firstReviewTimes(history,[{...baseline,...change}]).size).toBe(0)
+  for(const date of ['invalid','2026-01-02T00:00:00Z'])
+    expect(firstReviewTimes(history,[{...baseline,date}]).get('first')).toBe('Time unavailable')
+})
+
+it('shares only reviewed topics and the fixed route with old expectation compatibility',()=>{
+  const trial:Trial={...initial,topics:['evidence','handoff']}
+  const text=shareQuestions(trial)
+  const allowed={format:'composer.invoice-review/1',scenario:trialCase,expected:initial.expected,topics:trial.topics}
+  expect(JSON.parse(text)).toEqual(allowed)
+  expect(inspectSuggestion(text)).toEqual(allowed)
+  const original=portableTrial(trial)
+  expect(inspectSuggestion(original)).toEqual(readTrial(original))
+  expect(()=>readTrial(text)).toThrow()
+  expect(()=>shareQuestions(initial)).toThrow()
+  for(const patch of [{feedback:'Private'},{target:'secret'},{owner:'Controller'},{action:'Accept local result'},
+    {format:'other'},{topics:[]},{topics:['handoff','handoff']},{topics:['customer text']},{topics:['__proto__']},
+    {scenario:'other'},{result:trial.result}]) {
+    expect(()=>inspectSuggestion(JSON.stringify({...allowed,...patch}))).toThrow()
+  }
+  expect(()=>inspectSuggestion(text.padEnd(1025))).toThrow()
+  expect(()=>trialInput.shape.topics.parse(['notes'])).toThrow()
+  expect(trialInput.shape.topics.parse(undefined)).toBeUndefined()
+})
+
 it('keeps independent failures visible without sending comments or owner names',()=>{
   const summary=trialSummary([pass,initial])
   expect(summary.followUps).toEqual([{number:1,revision:1,expected:initial.expected,result:initial.result,action:initial.action}])

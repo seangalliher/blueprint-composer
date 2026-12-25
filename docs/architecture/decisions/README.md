@@ -104,6 +104,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0048](AD-0048-finance-discovery.md) | Check Finance connector metadata | P1 | Proposed |
 | [AD-0049](AD-0049-ledger-check.md) | Compare a saved design with a Finance ledger | P1 | Proposed |
 | [AD-0050](AD-0050-company-preflight.md) | Inspect company prerequisites and retain evidence | P1 | Proposed |
+| [AD-0061](AD-0061-trial-checklists.md) | Share structured invoice review questions | P2 | Proposed |
 | [AD-0060](AD-0060-finance-history.md) | Compare saved Finance checks by target | P2 | Proposed |
 | [AD-0059](AD-0059-switch-history.md) | Retain synthetic invoice switch comparisons | P2 | Proposed |
 | [AD-0058](AD-0058-invoice-staging.md) | Stage synthetic invoices per company | P2 | Proposed |
@@ -225,6 +226,7 @@ future live phases.
 | AD-0048 | Proposed | Inspect Finance tables without inferring readiness. |
 | AD-0049 | Proposed | Check one ledger against the company design. |
 | AD-0050 | Proposed | Review new-company prerequisites and retain private receipts. |
+| AD-0061 | Proposed | Share review topics without transferring decisions. |
 | AD-0060 | Proposed | Separate changed settings from changed check results. |
 | AD-0059 | Proposed | Bind local invoice checks to the saved revisions. |
 | AD-0058 | Proposed | Preserve local invoice examples across rehearsals. |
