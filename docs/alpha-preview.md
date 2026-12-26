@@ -87,6 +87,10 @@ validate** to finish without sending a definition to Studio.
    a goal, without recording a measured result or assigning approval rights.
    Review the two suggested steps. Assign **Clerk** to
    the first and **Manager** to the second. Classify the second as **Approval**.
+   If any steps are incomplete, use the shortcut above the first step to
+   reach the missing action or role. A role of **Unassigned** still needs
+   an owner. Moving a step keeps keyboard focus on its action. Check the
+   revised order again before saving.
    If **Check approval wording** appears, inspect passages mentioning
    approval, authorization or sign-off. Select a missing excerpt or jump to
    the linked step’s classification. Repeated phrases can remain flagged.

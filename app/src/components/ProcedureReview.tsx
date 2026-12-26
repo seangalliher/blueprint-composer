@@ -1,7 +1,7 @@
 import { PdfLineEvidence } from './PdfLineEvidence'
 import { useMemo, useRef, useState } from 'react'
 import { wrappedActions } from '../domain/blueprint'
-import { procedureCues, candidatePassages, categories, listSuggestion, suggestedRoles, type Passage } from '../domain/procedure-review'
+import { incompleteStep, procedureCues, candidatePassages, categories, listSuggestion, suggestedRoles, type Passage } from '../domain/procedure-review'
 function ActionBoundary({ row, selectAction }: { row: Passage; selectAction: (action: string) => void }) {
   const choices = wrappedActions(row.quote)
   if (!choices.length) return null
@@ -37,15 +37,23 @@ export function ProcedureReview({
   const {approvals,restrictions}=useMemo(()=>procedureCues(normalized,rows),[normalized,rows])
   const [ruleLimit,showRules]=useState(5)
   const [shown,reveal]=useState(5)
+  const actions=useRef<Array<HTMLInputElement | null>>([])
   const fields=useRef<Array<HTMLInputElement | null>>([])
   const categoriesByStep=useRef<Array<HTMLSelectElement | null>>([])
   const [quote, select] = useState('')
   const update = (i: number, d: Partial<Passage>) =>
     change(rows.map((r, j) => (i === j ? { ...r, ...d } : r)))
+  function focusStep(index:number,role=false){
+    requestAnimationFrame(()=>{
+      const target=index<0?original.current:role?fields.current[index]:actions.current[index]
+      target?.focus()
+    })
+  }
   function move(i: number, offset: number) {
     const next = rows.slice()
     next.splice(i + offset, 0, ...next.splice(i, 1))
     change(next)
+    focusStep(i+offset)
   }
   const [limit, more] = useState(10)
   const parts = source
@@ -57,6 +65,7 @@ export function ProcedureReview({
   }
   const roles = suggestedRoles(rows)
   const suggestions = rows.length ? [] : candidatePassages(source)
+  const incomplete=rows.findIndex(incompleteStep)
   const usable = quote.length > 0 && quote.length <= 1200
   return (
     <section className="procedure-review">
@@ -101,7 +110,7 @@ export function ProcedureReview({
         {group.cues.length>group.count && <button type="button" onClick={()=>group.more(group.count+5)}>Show more {group.type}</button>}
       </details>)}
       {parts.length > 0 && (
-        <details open={!rows.length}>
+        <details open={!rows.length && (!suggestions.length || parts.length<=4)}>
           <summary>Choose a sentence or line</summary>
           <p>Check the boundaries before adding a step.</p>
           {parts.slice(0, limit).map((part, i) => (
@@ -131,6 +140,7 @@ export function ProcedureReview({
         disabled={!usable || rows.length >= 200}
         onClick={() => {
           change([...rows, { action: quote.length <= 120 ? quote : '', role: '', quote, kind: 'Task' }])
+          focusStep(rows.length,quote.length<=120)
           select('')
         }}
       >
@@ -185,8 +195,11 @@ export function ProcedureReview({
       )}
       {!rows.length && <p>{suggestions.length?'Review the suggestions or add a passage from the original procedure.':'Add a passage from the procedure to begin.'}</p>}
       {!!rows.length && <p role="status">
-        {rows.length} {rows.length===1?'step':'steps'} · {rows.filter((r) => !r.role.trim() || !r.action.trim()).length} incomplete
+        {rows.length} {rows.length===1?'step':'steps'} · {rows.filter(incompleteStep).length} incomplete
       </p>}
+      {incomplete>=0 && <button type="button" onClick={()=>focusStep(incomplete,incompleteStep(rows[incomplete])==='role')}>
+        Complete {incompleteStep(rows[incomplete])} for step {incomplete+1}
+      </button>}
       {rows.map((r, i) => {
         const hint=listSuggestion(r)
         return (
@@ -197,7 +210,7 @@ export function ProcedureReview({
           <ActionBoundary row={r} selectAction={action => update(i, { action })} />
           <label>
             Action
-            <input data-procedure-action="" maxLength={150} value={r.action} onChange={(e) => update(i, { action: e.target.value })} />
+            <input data-procedure-action="" ref={el=>{actions.current[i]=el}} maxLength={150} value={r.action} onChange={(e) => update(i, { action: e.target.value })} />
           </label>
           <div className="procedure-pair">
           <label>
@@ -231,7 +244,8 @@ export function ProcedureReview({
               type="button"
               disabled={!usable}
               onClick={() => {
-                update(i, { quote })
+                update(i, { quote,observation:quote===r.quote?r.observation:undefined })
+                focusStep(i)
                 select('')
               }}
             >
@@ -243,7 +257,10 @@ export function ProcedureReview({
             <button type="button" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
               Move down
             </button>
-            <button type="button" onClick={() => change(rows.filter((_, j) => i !== j))}>
+            <button type="button" onClick={() => {
+              change(rows.filter((_, j) => i !== j))
+              focusStep(Math.min(i,rows.length-2))
+            }}>
               Remove
             </button>
           </div>

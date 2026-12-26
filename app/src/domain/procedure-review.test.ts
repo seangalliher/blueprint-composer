@@ -2,8 +2,18 @@ import { approvalCondition, modelApprovals, approvalRoutes } from './procedure-a
 import { validateBlueprint } from './blueprint'
 import { planRows } from './choices'
 import { expect, it } from 'vitest'
-import { initialPassages, reconcileProcedure, type Passage } from './procedure-review'
+import { incompleteStep, initialPassages, reconcileProcedure, type Passage } from './procedure-review'
 import { parseRequirementDocument, wrappedActions } from './blueprint'
+it('uses the same missing role and action rules in preview and save',()=>{
+  const task={action:'Check receipts',role:'Buyer',quote:'Check receipts',kind:'Task' as const}
+  expect(incompleteStep(task)).toBeUndefined()
+  for(const role of ['',' ',' unASSIGNED ']){
+    const row={...task,role}
+    expect(incompleteStep(row)).toBe('role')
+    expect(incompleteStep({...row,action:' '})).toBe('action')
+    expect(()=>reconcileProcedure('Receipts',row.quote,[row])).toThrow('Complete action and role for step 1')
+  }
+})
 it('offers only complete line boundaries within one short list item', () => {
   expect(wrappedActions('Step 2: [x] Review\r\nthe amount\r\nbefore approval.')).toEqual([
     'Review', 'Review the amount', 'Review the amount before approval.',

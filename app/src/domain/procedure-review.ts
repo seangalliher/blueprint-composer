@@ -121,6 +121,12 @@ export function suggestedRoles(rows:Passage[]) {
   })
 }
 
+export function incompleteStep(row:Pick<Passage,'action'|'role'>) {
+  if(!row.action.trim())return 'action'
+  if(!row.role.trim() || row.role.trim().toLowerCase()==='unassigned')return 'role'
+  return undefined
+}
+
 function cell(value: string) {
   return value.replaceAll('\\', '\\\\').replaceAll('|', '\\|').replace(/\s+/g, ' ').trim()
 }
@@ -134,12 +140,7 @@ export function reconcileProcedure(title: string, source: string, rows: Passage[
   ]
   const original = source.replace(/\r\n?/g, '\n')
   for (const [i, r] of rows.entries()) {
-    if (
-      !categories.includes(r.kind) ||
-      !r.action.trim() ||
-      !r.role.trim() ||
-      r.role.trim().toLowerCase() === 'unassigned'
-    )
+    if (!categories.includes(r.kind) || incompleteStep(r))
       throw Error('Complete action and role for step ' + (i + 1) + '.')
     if (!r.quote.trim() || !original.includes(r.quote.replace(/\r\n?/g, '\n')) || r.quote.length > 1200)
       throw Error('Select a source passage of up to 1,200 characters for step ' + (i + 1) + '.')

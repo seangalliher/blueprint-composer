@@ -10,7 +10,7 @@ import type { Blueprint } from '../domain/contracts'
 import type { StudioEnvironment } from '../ui/studio-mcp-client'
 import { environmentDirectory } from '../ui/studio-readiness'
 import { approvalCondition, approvalRoutes, modelApprovals } from '../domain/procedure-approvals'
-import {procedureCues,initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
+import {incompleteStep,procedureCues,initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
 import './ProcessGuide.css'
 
@@ -145,7 +145,7 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
   }
   function inspectDiagram(){
     warn('')
-    const incomplete=editing?rows.findIndex(row=>!row.action.trim() || !row.role.trim() || row.role.trim().toLowerCase()==='unassigned'):-1
+    const incomplete=editing?rows.findIndex(incompleteStep):-1
     if(incomplete>=0){
       const field=rows[incomplete].action.trim()?'[data-procedure-role]':'[data-procedure-action]'
       editor.current?.querySelectorAll<HTMLInputElement>(field)[incomplete]?.focus()
@@ -356,7 +356,7 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
       {step <= 3 && !locked ? <button className="button button-secondary" disabled={!!busy} onClick={() => { warn(''); go(step - 1) }}>Back</button> : <span/>}
       {step === 1 && !doc.pilot && <button type="button" className="button button-secondary"
         disabled={!!busy || (editing && !rows.length)} onClick={inspectDiagram}>Preview blueprint</button>}
-      {step === 1 && <button type="button" className="button button-primary" disabled={!!busy || (editing && (!confirmed || !rows.length))}
+      {step === 1 && <button type="button" className="button button-primary" disabled={!!busy || (editing && (!confirmed || !rows.length || rows.some(incompleteStep)))}
         onClick={() => void work('Saving locally…', async () => {
         if (!doc.pilot && [context.businessArea,context.ownerRole,context.outcome.description,context.outcome.metric].some(value=>!value.trim())) {
           requestAnimationFrame(()=>{
