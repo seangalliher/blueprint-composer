@@ -1,3 +1,4 @@
+import { knownRevision } from './studio-evidence'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from './process-catalog'
 import type { StudioInventoryReport } from '../ui/studio-mcp-client'
 
@@ -5,6 +6,14 @@ export type WorkflowTarget = {process: ManagedProcess; company: string; companyI
 type Usage = {target:WorkflowTarget; link:WorkflowLink}
 export const categories = ['All','Unlinked','Linked','Shared','Review'] as const
 export type Category = typeof categories[number]
+
+export function revisionIssue(link:WorkflowLink, revision?:string) {
+  if (!link.serviceRevision && link.verification!=='service-verified') return
+  const saved=knownRevision(link.serviceRevision)
+  const observed=knownRevision(revision)
+  if (!saved || !observed) return 'Service revision unconfirmed'
+  if (saved!==observed) return 'Service revision differs'
+}
 
 export function workflowCoverage(report:StudioInventoryReport,targets:WorkflowTarget[]) {
   const uses = new Map<string,Usage[]>()
@@ -35,7 +44,8 @@ export function workflowCoverage(report:StudioInventoryReport,targets:WorkflowTa
     for (const {target,link} of links) {
       if (link.name!==w.name) issues.add('Name differs')
       if (link.lifecycle!==w.lifecycle) issues.add('Status differs')
-      if (link.serviceRevision && w.revision && link.serviceRevision!==w.revision) issues.add('Service revision differs')
+      const revision=revisionIssue(link,w.revision)
+      if (revision) issues.add(revision)
       if (link.blueprintVersion!==target.revision) issues.add('Review blueprint revision')
     }
     const selectable = valid && !ambiguous && !(links.length && !w.registered)
@@ -45,8 +55,8 @@ export function workflowCoverage(report:StudioInventoryReport,targets:WorkflowTa
     if (shared) groups.push('Shared')
     if (issues.size) groups.push('Review')
     const search=[w.name,id,...links.flatMap(({target:t,link})=>[link.name,t.company,t.process.name,
-      t.process.businessArea,t.process.ownerRole,t.process.outcome.description,t.process.outcome.metric,
-      link.context?.cowork,link.context?.agent,link.context?.skill])].join(' ').toLowerCase()
+      t.process.businessArea,t.process.ownerRole,...(link.blueprintVersion===t.revision ? [
+        t.process.outcome.description,t.process.outcome.metric,link.context?.cowork,link.context?.agent,link.context?.skill] : [])])].join(' ').toLowerCase()
     return {w,url,links,linked,selectable,groups,search,issues:[...issues]}
   })
   const absent=[...uses].filter(([id])=>!frequency.has(id)).flatMap(([,links])=>links)

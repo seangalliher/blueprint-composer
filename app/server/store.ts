@@ -41,7 +41,7 @@ import type { Blueprint, GenerationJob, GenerationRequest } from '../src/domain/
 import { canonicalDecisionJson, decisionContextSchema, evaluationConfigurationSchema, scenarioInstanceSchema, type DecisionContext, type EvaluationConfiguration, type ScenarioInstance } from '../src/domain/decision-lab.js'
 import { outcomePlanHistorySchema, outcomePlanRevisionSchema, outcomePlanSaveSchema, type OutcomePlanRevision, type OutcomePlanSave } from '../src/domain/outcomes.js'
 import { isolatedStateSchema, type IsolatedState } from '../src/domain/governance.js'
-import { initialProcessCatalog, managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
+import { initialProcessCatalog, managedProcessSchema, workflowContextSchema, studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
 import { purchaseApproval } from './manufacturing.js'
 import { adaptInvoiceStarter, creditExport, libraryPack, invoiceStarter } from '../src/domain/library-pack.js'
 import { collectionKey } from '../src/domain/collections.js'
@@ -1482,6 +1482,36 @@ export class BlueprintStore {
       if(other&&design)return {process:other,blueprint:design}
       const saved=this.saveEditedBlueprint(target.blueprint)
       return {process:this.saveProcess(target.process),blueprint:saved}
+    })
+  }
+
+  reviewWorkflowLink(value:unknown):ManagedProcess {
+    const key=z.string().min(1).max(500)
+    const version=z.number().int().positive()
+    const parsed=z.strictObject({
+      company:key,process:key,processVersion:version,blueprint:key,previous:version,current:version,
+      url:key,step:key.nullable(),description:workflowContextSchema.omit({stepId:true}),
+    }).safeParse(value)
+    if (!parsed.success) throw new ProcessCatalogError('invalid')
+    const request=parsed.data
+    return this.transaction(()=>{
+      const process=this.getProcess(request.process)
+      const blueprint=this.getBlueprint(request.blueprint)
+      const company=this.directory().adoptions.find(a=>a.processId===request.process)?.companyId ?? 'shared'
+      if (!process || !blueprint || company!==request.company || process.version!==request.processVersion ||
+          process.blueprintId!==blueprint.id || blueprint.version!==request.current || request.previous>=request.current)
+        throw new ProcessCatalogError('conflict')
+      const link=process.workflows.find(w=>w.url===request.url)
+      if (!link || link.verification!=='user-linked' || link.blueprintVersion!==request.previous)
+        throw new ProcessCatalogError('conflict')
+      const context={...request.description,...(request.step ? {stepId:request.step} : {})}
+      const workflows=process.workflows.map(w=>w!==link ? w : {
+        name:w.name,url:w.url,linkedAt:w.linkedAt,verification:'user-linked' as const,
+        lifecycle:'unknown' as const,blueprintVersion:blueprint.version,
+        ...(Object.keys(context).length ? {context} : {}),
+      })
+      return this.persistProcess({...process,workflows},null,
+        'Reviewed local workflow link from blueprint v'+request.previous+' to v'+request.current)
     })
   }
 

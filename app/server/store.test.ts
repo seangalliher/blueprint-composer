@@ -744,6 +744,33 @@ describe('SQLite persistence', () => {
       expect(store.getProcess(other.id)?.workflows[0].context).toEqual({trigger:'agent'})
     })
 
+    it('reviews an old owner mapping once against the exact company, process and blueprint',()=>{
+      const store=open(getSeedBlueprints())
+      const [p]=store.listProcesses()
+      const b=store.getBlueprint(p.blueprintId)!
+      const previous=store.saveProcess({...p,workflows:[{name:'Discrepancy brief',url:TEST_WORKFLOW_URL,
+        linkedAt:new Date().toISOString(),lifecycle:'published',verification:'user-linked',blueprintVersion:b.version,
+        serviceRevision:'earlier',context:{stepId:b.nodes[0].id,cowork:'Earlier task'}}]})
+      store.saveEditedBlueprint({...b,summary:'Separate review'})
+      const review={company:'shared',process:p.id,processVersion:previous.version,blueprint:b.id,
+        previous:b.version,current:b.version+1,url:TEST_WORKFLOW_URL,step:b.nodes[1].id,
+        description:{cowork:'Updated task',trigger:'agent'}}
+      for(const patch of [{company:'other'},{processVersion:p.version},{current:b.version},{previous:0},
+        {step:'removed'},{step:undefined},{description:{stepId:'injected'}},{verification:'service-verified'},
+        {url:'other'},{blueprint:'other'}]) expect(()=>store.reviewWorkflowLink({...review,...patch})).toThrow()
+      expect(store.getProcess(p.id)).toEqual(previous)
+      const updated=store.reviewWorkflowLink(review)
+      expect(updated.workflows).toEqual([{name:'Discrepancy brief',url:TEST_WORKFLOW_URL,
+        linkedAt:previous.workflows[0].linkedAt,lifecycle:'unknown',verification:'user-linked',blueprintVersion:b.version+1,
+        context:{...review.description,stepId:review.step}}])
+      expect(store.getProcessRevision(p.id,previous.version)?.snapshot).toEqual(previous)
+      expect(()=>store.reviewWorkflowLink(review)).toThrow()
+      store.saveEditedBlueprint({...store.getBlueprint(b.id)!,summary:'Second review'})
+      const whole=store.reviewWorkflowLink({...review,previous:review.current,current:review.current+1,
+        processVersion:updated.version,step:null,description:{}})
+      expect(whole.workflows[0].context).toBeUndefined()
+    })
+
     it('restores removed links without recreating historical native verification', () => {
       const store = open(getSeedBlueprints())
       const original = store.listProcesses()[2]

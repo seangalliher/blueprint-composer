@@ -34,6 +34,18 @@ it('joins by environment and workflow identity, never name, and counts only visi
   expect(workflowCoverage(report,[outside]).rows[0].groups).toEqual(['All','Linked'])
 })
 
+it('distinguishes unavailable service versions from actual drift',()=>{
+  const t=target('North')
+  t.process.workflows[0].verification='service-verified'
+  for (const serviceRevision of [undefined,'unknown','unversioned','2']) {
+    t.process.workflows[0].serviceRevision=serviceRevision
+    const row=workflowCoverage({...report,workflows:[{...item,revision:'unknown'}]},[t]).rows[0]
+    expect(row.issues).toEqual(['Service revision unconfirmed'])
+    expect(row.groups).toContain('Review')
+  }
+  expect(workflowCoverage(report,[t]).rows[0].issues).toEqual([])
+})
+
 it('identifies changed local links and keeps partial results, invalid IDs and ambiguous rows separate',()=>{
   const target1=target('North')
   const link=target1.process.workflows[0]
@@ -41,6 +53,10 @@ it('identifies changed local links and keeps partial results, invalid IDs and am
   link.lifecycle='draft'
   link.name='Earlier name'
   target1.revision=2
+  const stale=workflowCoverage(report,[target1]).rows[0]
+  expect(stale.search).not.toContain('read receipts')
+  expect(stale.search).toContain('north')
+  expect(workflowCoverage(report,[target1,target('South')]).rows[0].search).toContain('read receipts')
   expect(workflowCoverage(report,[target1]).rows[0].issues).toEqual([
     'Name differs','Status differs','Service revision differs','Review blueprint revision',
   ])

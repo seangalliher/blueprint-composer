@@ -688,6 +688,44 @@ try {
   expect(writes).toHaveLength(2)
   console.log('Invoice collection, company context, target switch, partial deployment and fresh review passed')
   console.log('One existing Studio workflow linked locally to two company processes')
+
+  // Use the real local API and a separate page with no Studio or portfolio fixtures.
+  const reviewPage=await browser.newPage({viewport:{width:1280,height:840}})
+  reviewPage.setDefaultTimeout(6000)
+  const base='http://127.0.0.1:48965/api/'
+  const readLocal=async path=>(await reviewPage.request.get(base+path,{failOnStatusCode:true})).json()
+  const postLocal=async (path,data)=>(await reviewPage.request.post(base+path,{data,failOnStatusCode:true})).json()
+  const localSource=(await readLocal('process-catalog')).find(p=>p.id===source.id)
+  const design=await readLocal('blueprints/'+localSource.blueprintId)
+  const external={name:'Prior supplier automation',url:local[0].workflows[0].url,blueprintVersion:design.version,
+    lifecycle:'published',verification:'user-linked',linkedAt:now,context:{stepId:design.nodes[0].id,cowork:'Read invoices'}}
+  const linked=await postLocal('process-catalog',{...localSource,workflows:[external]})
+  await postLocal('blueprints',{...design,summary:'Review the updated invoice steps'})
+  await reviewPage.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
+  await reviewPage.getByRole('button',{name:/Prior supplier automation/}).click()
+  const reviewButton=reviewPage.getByRole('button',{name:'Review link for v'+(design.version+1)})
+  await reviewButton.click()
+  const confirmLink=reviewPage.getByRole('button',{name:'Confirm local mapping'})
+  await expect(confirmLink).toBeDisabled()
+  const dialogReview=reviewPage.getByRole('dialog',{name:'Review workflow link'})
+  await expect(dialogReview.getByLabel('Cowork task')).toHaveValue('Read invoices')
+  await dialogReview.getByLabel('Current process step').selectOption({index:3})
+  await dialogReview.getByLabel('Cowork task').fill('Prepare updated invoice summary')
+  await checkAccess(reviewPage,'Review a workflow on a new blueprint')
+  await reviewPage.keyboard.press('Escape')
+  expect((await readLocal('process-catalog')).find(p=>p.id===source.id)).toEqual(linked)
+  await reviewButton.click()
+  await expect(confirmLink).toBeDisabled()
+  await dialogReview.getByLabel('Current process step').selectOption({index:3})
+  await dialogReview.getByLabel('Cowork task').fill('Prepare updated invoice summary')
+  await confirmLink.click()
+  await expect(dialogReview).toHaveCount(0)
+  await expect(reviewPage.getByRole('region',{name:'Workflow role'})).toContainText(design.nodes[1].label)
+  const reviewed=(await readLocal('process-catalog')).find(p=>p.id===source.id)
+  expect(reviewed.version).toBe(linked.version+1)
+  expect(reviewed.workflows).toEqual([{...linked.workflows[0],blueprintVersion:design.version+1,lifecycle:'unknown',
+    context:{stepId:design.nodes[1].id,cowork:'Prepare updated invoice summary'}}])
+  console.log('Reviewed a prior workflow on the new blueprint and verified the local process revision')
 } finally {
   await browser?.close()
   if (app.exitCode === null) {

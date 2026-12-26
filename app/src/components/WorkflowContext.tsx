@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Blueprint } from '../domain/contracts'
-import { studioWorkflowIdentity, type ManagedProcess, type WorkflowContext, type WorkflowLink } from '../domain/process-catalog'
+import { managedProcessSchema, studioWorkflowIdentity, type ManagedProcess, type WorkflowContext, type WorkflowLink } from '../domain/process-catalog'
 import { starts } from '../domain/workflow-start'
 import { saveManagedProcess } from '../ui/process-links'
 import type { Directory } from '../domain/companies'
@@ -20,6 +20,7 @@ export function WorkflowPurpose({ process, link, blueprint, saved, company, comp
 }) {
   const [removing, confirm] = useState(false)
   const [draft, edit] = useState<WorkflowContext>()
+  const [placement, place] = useState<string | null>()
   const [saving, busy] = useState(false)
   const [error, fail] = useState(false)
   if (link.verification !== 'user-linked') return null
@@ -27,15 +28,24 @@ export function WorkflowPurpose({ process, link, blueprint, saved, company, comp
   const current = link.blueprintVersion === blueprint.version
   const step = current && notes?.stepId ? blueprint.nodes.find(n=>n.id===notes.stepId) : undefined
   const fields = Object.entries(components) as [keyof typeof components, string][]
+  const reviewing = link.blueprintVersion < blueprint.version
   async function save() {
-    if (!draft || !current || saving || error) return
+    if (!draft || (!current && (!reviewing || placement===undefined)) || saving || error) return
     const entries = Object.entries(draft).filter(([,v])=>v?.trim()).map(([k,v])=>[k,v.trim()])
     const context = entries.length ? Object.fromEntries(entries) : undefined
     busy(true)
     try {
-      const result = await saveManagedProcess({...process, workflows:process.workflows.map(w => w.url===link.url ? {...w,context} : w)}, false)
+      const result = reviewing ? managedProcessSchema.parse(await requestJson('/api/process-catalog/review-link',{
+        method:'POST',body:JSON.stringify({
+          company:companyId,process:process.id,processVersion:process.version,blueprint:blueprint.id,
+          previous:link.blueprintVersion,current:blueprint.version,url:link.url,step:placement,description:context ?? {},
+        }),
+      })) : await saveManagedProcess({...process, workflows:process.workflows.map(w => w.url===link.url ? {...w,context} : w)}, false)
       const recorded = result.workflows.find(w => w.url===link.url)
-      if (!recorded || Object.keys(recorded.context ?? {}).length !== entries.length ||
+      if (reviewing && placement) entries.push(['stepId',placement])
+      if (result.id!==process.id || result.version!==process.version+1 || result.blueprintId!==blueprint.id ||
+          recorded?.blueprintVersion!==blueprint.version || recorded.verification!=='user-linked' ||
+          (reviewing && recorded.lifecycle!=='unknown') || Object.keys(recorded.context ?? {}).length !== entries.length ||
         entries.some(([k,v]) => recorded.context?.[k as keyof WorkflowContext] !== v)) throw Error()
       edit(undefined)
       saved(result)
@@ -81,6 +91,10 @@ export function WorkflowPurpose({ process, link, blueprint, saved, company, comp
       {fields.map(([key,label])=>notes[key] && <p key={key}>{label} · {notes[key]}</p>)}
     </> : <p>No trigger or task details recorded.</p>}
     <div className="pf-tools">
+      {reviewing && <button className="pf-link" disabled={error} onClick={()=>{
+        place(undefined)
+        edit({...notes,stepId:undefined})
+      }}>Review link for v{blueprint.version}</button>}
       {current && <button className="pf-link" disabled={error} onClick={()=>edit(notes ?? {})}>Describe workflow</button>}
       <button className="pf-link" disabled={error} onClick={()=>confirm(true)}>Unlink from process</button>
     </div>
@@ -103,13 +117,24 @@ export function WorkflowPurpose({ process, link, blueprint, saved, company, comp
         <button className="button button-primary" disabled={saving || error} onClick={()=>void unlink()}>Remove local link</button>
       </footer>
     </Modal>}
-    {draft && <Modal title="Describe workflow" titleId="workflow-purpose" onClose={close}>
+    {draft && <Modal title={reviewing ? "Review workflow link" : "Describe workflow"} titleId="workflow-purpose" onClose={close}>
       <div className="modal-body pc-picker">
         <strong>{link.name}</strong>
-        <label className="field">Process step<select value={draft.stepId ?? ''} onChange={e=>edit({...draft,stepId:e.target.value})}>
+        {reviewing ? <>
+          <p>{company} · {process.name} · Blueprint v{link.blueprintVersion} → v{blueprint.version}</p>
+          <p>{process.outcome.description}</p>
+          <small>Environment · {identity?.environmentId} · Workflow · {identity?.workflowId}</small>
+          <p>Choose where this workflow belongs now. Review the earlier description below. The saved Studio status will reset to unknown.</p>
+          <label className="field">Current process step<select value={placement===undefined ? '' : placement===null ? 'whole' : 'step:'+placement}
+            onChange={e=>place(!e.target.value ? undefined : e.target.value==='whole' ? null : e.target.value.slice(5))}>
+            <option value="">Choose a step or the whole process</option>
+            <option value="whole">Whole process</option>
+            {blueprint.nodes.map((node,i)=><option key={node.id} value={'step:'+node.id}>{i+1} · {node.label}</option>)}
+          </select></label>
+        </> : <label className="field">Process step<select value={draft.stepId ?? ''} onChange={e=>edit({...draft,stepId:e.target.value})}>
           <option value="">Whole process</option>
           {blueprint.nodes.map((node,i)=><option key={node.id} value={node.id}>{i+1} · {node.label}</option>)}
-        </select></label>
+        </select></label>}
         <label className="field">What starts it?<select value={draft.trigger ?? ''} onChange={e=>edit({...draft,trigger:e.target.value as WorkflowContext['trigger'] || undefined})}>
           <option value="">Unspecified</option>
           {Object.entries(triggers).map(([key,label])=><option key={key} value={key}>{label}</option>)}
@@ -122,7 +147,7 @@ export function WorkflowPurpose({ process, link, blueprint, saved, company, comp
       </div>
       <footer className="modal-footer">
         <button className="button button-secondary" onClick={close} disabled={saving}>Cancel</button>
-        <button className="button button-primary" onClick={()=>void save()} disabled={saving || error}>Save description</button>
+        <button className="button button-primary" onClick={()=>void save()} disabled={saving || error || (reviewing && placement===undefined)}>{reviewing ? 'Confirm local mapping' : 'Save description'}</button>
       </footer>
     </Modal>}
   </section>

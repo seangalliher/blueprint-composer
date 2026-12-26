@@ -1056,7 +1056,9 @@ keeps both strictly separate from **modeled economics**:
   outside the current company view. **Shared** shows workflows used by
   multiple processes in view. **Review** flags identity, name, status and
   revision issues. These filters can overlap. Search by process, company,
-  outcome or an owner-described Cowork task. Select a result and choose
+  outcome or an owner-described Cowork task. Only current blueprint links
+  contribute outcomes and task names to search. Find earlier links by
+  workflow or company under **Review**. Select a result and choose
   **Open contribution** for the company and process you want to inspect.
   This leaves both systems unchanged. If a link falls outside the results,
   check permissions and refresh before drawing conclusions.
@@ -1075,6 +1077,13 @@ keeps both strictly separate from **modeled economics**:
   **Review process outcomes** for the broader scorecard. Search the company
   model by a Cowork task, agent or skill name in a current workflow description.
   Choose **Show workflow step on map** to inspect the associated step.
+- **Keep an existing workflow after a design change.** Open its earlier
+  owner link under **Workflows** and choose **Review link for v…**.
+  Confirm the company, intended outcome and workflow ID. Choose a step
+  again or explicitly choose **Whole process**. Review the trigger and
+  task names before **Confirm local mapping**. The original mapping stays
+  in process history. The new local link starts with unknown Studio status.
+  Check it in Studio before relying on it. No workflow is run or deployed.
 - **Unlink a workflow.** Open a user-linked workflow and choose **Unlink
   from process**. Check the company, process and Studio IDs before selecting
   **Remove local link**. The new process revision omits that link and its

@@ -28,6 +28,17 @@ specific process link and blueprint revision. Preserve them with the local
 process history. Exclude links from portable blueprints. Never execute notes
 or treat them as Studio observations. Require goal review after a revision.
 
+## Reviewing a link after blueprint changes
+
+An earlier owner link stays historical until a person chooses its new
+step or the whole current process, reviews the task names and confirms
+the local revision. Never guess the step from a reused identifier.
+Require the same company assignment, process version, blueprint ID,
+old and current blueprint revisions and exact saved URL within one store
+transaction. Preserve the original link date and history. Carry no
+Studio verification or lifecycle claim to the new mapping. Only
+owner-linked references qualify. A Studio refresh is a separate action.
+
 ## Company delivery review
 
 Group saved Studio references by environment inside each company process.

@@ -658,6 +658,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     response.json(store.listProcesses())
   })
 
+  app.post('/api/process-catalog/review-link', (request,response)=>{
+    response.json(store.reviewWorkflowLink(request.body))
+  })
+
   app.post('/api/process-catalog', (request, response) => {
     const saved = store.saveProcess(request.body)
     response.location('/api/process-catalog').status(saved.version === 1 ? 201 : 200).json(saved)

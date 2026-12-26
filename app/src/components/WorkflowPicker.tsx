@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { workflowCoverage, type WorkflowTarget as Target, type Category } from '../domain/workflow-coverage'
+import { revisionIssue, workflowCoverage, type WorkflowTarget as Target, type Category } from '../domain/workflow-coverage'
 import type { Blueprint } from '../domain/contracts'
 import { compareStart, observedStart, type ObservedStart } from '../domain/observed-start'
 import { starts } from '../domain/workflow-start'
@@ -176,7 +176,7 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
         const differences = [
           item.name !== link.name && 'Studio name differs · ' + item.name,
           item.lifecycle !== link.lifecycle && 'Studio status · ' + item.lifecycle,
-          link.serviceRevision && item.revision && item.revision !== link.serviceRevision && 'Service revision differs',
+          revisionIssue(link,item.revision),
         ].filter(Boolean)
         setFeedback(prefix + (differences.join(' · ') || 'Name and status match.') + ' Definition and results were not checked.')
       }
@@ -306,8 +306,10 @@ export function MapExistingWorkflow({ targets, saved, inspect }: { targets: Targ
               studioWorkflowIdentity(w.url)?.environmentId===identity?.environmentId)!
             return <div key={t.process.id}>
               <strong>Already linked · {t.company} / {t.process.name}</strong>
-              <small>{t.process.ownerRole} · {t.process.outcome.description}</small>
-              {link.context?.cowork && <small>Cowork · {link.context.cowork}</small>}
+              {link.blueprintVersion===t.revision ? <>
+                <small>{t.process.ownerRole} · {t.process.outcome.description}</small>
+                {link.context?.cowork && <small>Cowork · {link.context.cowork}</small>}
+              </> : <small>Linked to blueprint v{link.blueprintVersion}. Review before using current outcomes.</small>}
               <button className="button button-secondary" disabled={saving} onClick={()=>{close();inspect(t.process,link)}}>Open contribution for {t.company} / {t.process.name}</button>
             </div>
           })}
