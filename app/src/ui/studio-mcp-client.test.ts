@@ -83,6 +83,12 @@ describe('signedOutStatus (#103)', () => {
 describe('Copilot Studio MCP UI client (#77)', () => {
   it('reads the workflows of the environment that the page shows, and says which, so that the service can refuse another (#108)', async () => {
     const report = { environmentId: ENV_ID, environmentName: 'FSCM Sandbox', workflows: [], unregisteredCount: 0, skippedEntries: 0, truncated: false, checkedAt: '2026-12-12T00:00:00.000Z' }
+    const key = 'b'.repeat(32)
+    await fetchStudioMcpInventory(async (url, init) => {
+      expect(String(url)).not.toContain(key)
+      expect(new Headers(init?.headers).get('X-Composer-Sign-In')).toBe(key)
+      return jsonResponse(report)
+    }, undefined, ENV_ID, key)
     const asked: string[] = []
     const answer = async (url: string | URL | Request) => { asked.push(String(url)); return jsonResponse(report) }
     await fetchStudioMcpInventory(answer, undefined, ENV_ID)

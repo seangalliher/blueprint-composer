@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { validateBlueprint } from '../../src/domain/blueprint.js'
 import { initialProcessCatalog } from '../../src/domain/process-catalog.js'
 import { getSeedBlueprints } from '../../src/domain/seeds.js'
@@ -131,6 +131,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
     const compiled = compileStudioWorkflowDefinition(plan, BINDING)
     let tampered = false
     let summaryId = FLOW_A_ID
+    let inventoryCalls = 0
 
     const bridge = new FakeBridge({
       signedIn: true,
@@ -142,6 +143,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
           const action = String(args.action)
           const params = (args.parameters ?? {}) as Record<string, unknown>
           if (action === 'list') {
+            inventoryCalls++
             return {
               json: {
                 workflows: [
@@ -200,6 +202,25 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
 
       const reviewAccount = (await connection.status()).signInKey
       expect(reviewAccount).toBeTruthy()
+      const scoped = { expectedEnvironmentId: SANDBOX_ENV_ID, expectedSignIn: reviewAccount }
+      const initialCalls = inventoryCalls
+      await expect(observer.listInventory(new Set(), {...scoped,expectedSignIn:'other'}))
+        .rejects.toMatchObject({code:'STUDIO_ENVIRONMENT_MISMATCH'})
+      expect(inventoryCalls).toBe(initialCalls)
+      expect((await observer.listInventory(new Set(), scoped)).workflows).toHaveLength(2)
+      const lastGood = inventoryCalls
+      const status = connection.status.bind(connection)
+      const change = vi.spyOn(connection,'status').mockImplementation(async signal => {
+        const original = await status(signal)
+        return inventoryCalls > lastGood ? {...original, signInKey:'changed'} : original
+      })
+      try {
+        await expect(observer.listInventory(new Set(), scoped))
+          .rejects.toMatchObject({code:'STUDIO_ENVIRONMENT_MISMATCH'})
+        expect(inventoryCalls).toBe(lastGood + 1)
+      } finally {
+        change.mockRestore()
+      }
       const options = { reviewAccount, expectedEnvironmentId: SANDBOX_ENV_ID, fresh: true, requireIdentity: true }
       const read = (account = reviewAccount) => observer.checkWorkflowDrift(FLOW_A_ID, plan, BINDING, { ...options, reviewAccount: account })
       await expect(read('other')).rejects.toMatchObject({ code: 'STUDIO_CALL_REFUSED' })

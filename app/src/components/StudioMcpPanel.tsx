@@ -866,7 +866,7 @@ export function StudioMcpPanel({
       setInventoryError(CONNECTION_CHANGED_WHILE_READING)
       setRefreshTick(tick => tick + 1)
     }
-    void fetchStudioMcpInventory(fetch, controller.signal, environmentId)
+    void fetchStudioMcpInventory(fetch, controller.signal, environmentId, statusRef.current?.signInKey)
       .then(report => {
         if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
         // The service checks the environment that it has selected against the one that was asked for, and this page may have been shown another connection since.

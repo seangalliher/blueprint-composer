@@ -405,8 +405,10 @@ export class StudioMcpObserver {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  private async requireSignedInEnvironment(signal?: AbortSignal, expectedEnvironmentId?: string) {
+  private async requireSignedInEnvironment(signal?: AbortSignal, expectedEnvironmentId?: string, expectedSignIn?: string) {
     const status = await this.connection.status(signal)
+    if (expectedSignIn && (!status.signedIn || status.signInKey !== expectedSignIn))
+      throw new DetailedApiError('STUDIO_ENVIRONMENT_MISMATCH', 'The Studio sign-in changed. Check the connection again.')
     // A caller that asks about one environment is told that it is not the one that is selected before it is told anything else about the
     // connection: it was shown an environment that is not the one in use now, whether that one is ready, has no tools online, or nobody is
     // signed in, so what the connection would say next is not an answer about the environment that it asked about.
@@ -440,18 +442,29 @@ export class StudioMcpObserver {
 
   async listInventory(
     registeredWorkflowKeys: ReadonlySet<string>,
-    optionsOrSignal?: AbortSignal | { expectedEnvironmentId?: string; signal?: AbortSignal },
+    optionsOrSignal?: AbortSignal | { expectedEnvironmentId?: string; expectedSignIn?: string; signal?: AbortSignal },
   ): Promise<EnvironmentInventoryReport> {
     const signal = optionsOrSignal instanceof AbortSignal ? optionsOrSignal : optionsOrSignal?.signal
     const expectedEnvironmentId = optionsOrSignal instanceof AbortSignal ? undefined : optionsOrSignal?.expectedEnvironmentId
     return this.connection.runExclusive(async () => {
-      const environment = await this.requireSignedInEnvironment(undefined, expectedEnvironmentId)
+      const expectedSignIn = optionsOrSignal instanceof AbortSignal ? undefined : optionsOrSignal?.expectedSignIn
+      const environment = await this.requireSignedInEnvironment(signal, expectedEnvironmentId, expectedSignIn)
+      const checkScope = async () => {
+        if (!expectedSignIn) return
+        const current = await this.connection.status(signal)
+        if (!current.signedIn || !current.ready || current.signInKey !== expectedSignIn ||
+            current.environment?.id.toLowerCase() !== expectedEnvironmentId?.toLowerCase())
+          throw new DetailedApiError('STUDIO_ENVIRONMENT_MISMATCH', 'The Studio sign-in or environment changed. Check the connection again.')
+      }
       const liveTools = await this.assertToolsApproved(['manage_workflows'])
+      await checkScope()
+      if (expectedSignIn) await this.connection.clearReadCache(signal)
       const outcome = await this.connection.callOnlineTool(
         'manage_workflows',
         { action: 'list', parameters: {}, ...inlineResponseMode(liveTools, 'manage_workflows') },
         { timeoutMs: 45_000, signal },
       )
+      await checkScope()
       if (outcome.isError || outcome.json === undefined) {
         throw new DetailedApiError('STUDIO_CALL_FAILED', 'Copilot Studio could not list environment workflows.')
       }

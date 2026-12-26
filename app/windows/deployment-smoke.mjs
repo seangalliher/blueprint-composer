@@ -134,6 +134,7 @@ try {
       return reply(status())
     }
     if(path.endsWith('/inventory')){
+      expect(req.headers()['x-composer-sign-in']).toBe(signInKey)
       inventoryChecks.push([req.method(),new URL(req.url()).searchParams.get('environmentId')])
       if(inventoryChecks.length===1)return route.fulfill({status:403,json:{error:'Read denied'}})
       return reply({environmentId:env.id,environmentName:env.name,workflows:[],unregisteredCount:0,

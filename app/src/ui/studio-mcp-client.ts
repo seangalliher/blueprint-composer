@@ -576,9 +576,12 @@ export function publishableDrafts(links: readonly WorkflowLink[], environmentId:
 }
 
 /** Reads the workflows of the selected environment. With the environment that the page shows, the service refuses the read when another is selected. */
-export async function fetchStudioMcpInventory(fetcher: typeof fetch = fetch, signal?: AbortSignal, expectedEnvironmentId?: string): Promise<StudioInventoryReport> {
+export async function fetchStudioMcpInventory(fetcher: typeof fetch = fetch, signal?: AbortSignal, expectedEnvironmentId?: string, expectedSignIn?: string): Promise<StudioInventoryReport> {
   const query = expectedEnvironmentId ? `?environmentId=${encodeURIComponent(expectedEnvironmentId)}` : ''
-  const response = await fetcher(`/api/studio/mcp/inventory${query}`, { signal })
+  const response = await fetcher(`/api/studio/mcp/inventory${query}`, {
+    signal,
+    ...(expectedSignIn ? { headers: { 'X-Composer-Sign-In': expectedSignIn } } : {}),
+  })
   return parseResponse(response, studioInventoryReportSchema)
 }
 

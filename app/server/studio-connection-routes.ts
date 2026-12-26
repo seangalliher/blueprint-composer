@@ -293,6 +293,9 @@ export function registerStudioConnectionRoutes(
 
   app.get('/api/studio/mcp/inventory', async (request, response) => {
     request.socket.setTimeout(60_000)
+    const expectedSignIn = request.get('X-Composer-Sign-In')
+    if (expectedSignIn !== undefined && (!/^[a-f0-9]{32}$/.test(expectedSignIn) || !request.query.environmentId))
+      throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
     const rawEnvironmentId = request.query.environmentId
     const expectedEnvironmentId = rawEnvironmentId === undefined
       ? undefined
@@ -307,7 +310,7 @@ export function registerStudioConnectionRoutes(
         if (identity) registeredKeys.add(`${identity.environmentId}/${identity.workflowId}`)
       }
     }
-    response.json(await withDisconnectSignal(response, signal => observer.listInventory(registeredKeys, { expectedEnvironmentId: expectedEnvironmentId?.data, signal })))
+    response.json(await withDisconnectSignal(response, signal => observer.listInventory(registeredKeys, { expectedEnvironmentId: expectedEnvironmentId?.data, expectedSignIn, signal })))
   })
 
   app.get('/api/studio/mcp/search', async (request, response) => {

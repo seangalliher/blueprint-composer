@@ -202,6 +202,12 @@ describe('Copilot Studio connection routes', () => {
   it('reads the workflows only of the environment that the page asked about, and refuses a question that is not one environment (#108)', async () => {
     const { send, bridge } = await start({ signedIn: true })
     expect((await send('/api/studio/connection/environment', 'POST', { environment: 'Contoso Dev' })).status).toBe(200)
+    const path = '/api/studio/mcp/inventory?environmentId='+developmentId
+    const scope = (key:string) => send(path, 'GET', undefined, {'X-Composer-Sign-In':key})
+    expect((await scope('invalid')).status).toBe(400)
+    const stale = await scope('a'.repeat(32))
+    expect(stale).toMatchObject({status:409,data:{code:'STUDIO_ENVIRONMENT_MISMATCH'}})
+    expect(JSON.stringify(stale.data)).not.toContain('a'.repeat(32))
     // Another tab has selected another environment than the one that this page shows: nothing is read, and the answer says so.
     const other = await send('/api/studio/mcp/inventory?environmentId=33333333-3333-4333-8333-333333333333')
     expect(other).toMatchObject({ status: 409, data: { code: 'STUDIO_ENVIRONMENT_MISMATCH' } })

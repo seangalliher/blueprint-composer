@@ -76,7 +76,7 @@ export function ReconcileCreationDialog({ target, onClose, onReconciled, onResto
     }
     async function search(name:string, id:string) {
       const before = await scope()
-      const report = await fetchStudioMcpInventory(fetch, signal, id)
+      const report = await fetchStudioMcpInventory(fetch, signal, id, before.key)
       if (report.environmentId.toLowerCase() !== id.toLowerCase() || before.signature !== (await scope()).signature) {
         throw Error('Studio selection changed')
       }
