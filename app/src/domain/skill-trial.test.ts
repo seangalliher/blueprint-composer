@@ -34,6 +34,18 @@ it('compares only matched paired measurements and retains adverse events', () =>
   expect(verdict(pair, 'different', digest)).toContain('retest')
   expect(verdict({ ...pair, retrieval: 'Unknown' }, name, digest)).toBe('Retrieval unknown')
 })
+it('keeps adverse reports visible when paired counts exclude them and separates unknowns from variation',()=>{
+  const adverse:Trial={...pair,reference:'B',baseline:{...pair.baseline,unsafe:'Unknown'},
+    guided:{route:'Incorrect',evidence:'Unknown',unsafe:'Yes'}}
+  const other={...adverse,reference:'C',digest:undefined}
+  const [result]=compareTrials([pair,adverse,other],name,digest)
+  expect(result).toMatchObject({warnings:['B','C'],variations:['route','unsafe'],complete:1,
+    attempts:{total:1,guided:0},matched:2,total:3})
+  const [repeat]=compareTrials([pair,{...pair,reference:'D'},other],name,digest)
+  expect(repeat).toMatchObject({warnings:['C'],variations:[],complete:2})
+  expect(compareTrials([pair,{...adverse,company:'Other'}],name,digest)[0].warnings).toEqual([])
+})
+
 it('isolates clients, roles, scenarios and synthetic companies', () => {
   const rows = clients.flatMap((client) =>
     scenarioNames.map((scenario) => trial.parse({ ...pair, client, scenario })),

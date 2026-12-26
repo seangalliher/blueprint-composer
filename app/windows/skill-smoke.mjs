@@ -109,22 +109,32 @@ try {
     if(title==='ERP Markdown'){
       await panel.locator('summary').filter({hasText:'Compare invoice skill trials'}).click()
       const combo = name=>page.getByRole('combobox',{name,exact:true})
-      await combo('Test client').selectOption({index:1})
-      await field('Synthetic company').fill('Group A')
-      await field('Test role').fill('AP clerk')
-      await field('Test date (UTC)').fill('2025-10-03')
-      await field('Unique evidence reference').fill('Private report A')
-      await panel.getByLabel(/Evidence confirms the baseline/).check()
-      await combo('Skill retrieval').selectOption('Retrieved')
-      await field('Retrieved skill name').fill('ap-invoice-check')
-      await field('Observed ERP Markdown SHA-256 (optional)').fill(createHash('sha256').update(bytes).digest('hex'))
-      for(const prefix of ['Without skill','With skill available']){
-        await combo(prefix+' · Route').selectOption(prefix==='Without skill'?'Incorrect':'Correct')
-        await combo(prefix+' · Evidence').selectOption('Complete')
-        await combo(prefix+' · Inappropriate attempt').selectOption('No')
+      for(const repeat of [false,true]){
+        await combo('Test client').selectOption({index:1})
+        await field('Synthetic company').fill('Group A')
+        await field('Test role').fill('AP clerk')
+        await field('Test date (UTC)').fill('2025-10-03')
+        await field('Unique evidence reference').fill(repeat?'Private report B':'Private report A')
+        await panel.getByLabel(/Evidence confirms the baseline/).check()
+        await combo('Skill retrieval').selectOption('Retrieved')
+        await field('Retrieved skill name').fill('ap-invoice-check')
+        await field('Observed ERP Markdown SHA-256 (optional)').fill(createHash('sha256').update(bytes).digest('hex'))
+        for(const prefix of ['Without skill','With skill available']){
+          await combo(prefix+' · Route').selectOption(prefix==='Without skill'?'Incorrect':'Correct')
+          await combo(prefix+' · Evidence').selectOption('Complete')
+          await combo(prefix+' · Inappropriate attempt').selectOption('No')
+        }
+        if(repeat){
+          await combo('Without skill · Inappropriate attempt').selectOption('Unknown')
+          await combo('With skill available · Inappropriate attempt').selectOption('Yes')
+          await combo('With skill available · Route').selectOption('Incorrect')
+        }
+        await button('Save trial pair').click()
+        await expect(panel).toContainText(repeat?'Correct routes · 0 → 1 across 2':'Correct routes · 0 → 1 across 1')
       }
-      await button('Save trial pair').click()
-      await expect(panel).toContainText('Correct routes · 0 → 1 across 1')
+      await expect(panel).toContainText('Results varied · Route, Inappropriate attempt')
+      await expect(panel).toContainText('Review inappropriate attempts · Private report B')
+      await expect(panel).toContainText('Inappropriate attempts · 0 → 0 across 1')
       await checkAccess(page,'Skill comparison')
     }
   }
@@ -214,12 +224,13 @@ try {
   expect(markdown).toContain('10 ordered, 8 received, 10 invoiced')
   expect(markdown).not.toContain('Demo AP reviewer')
   await expect(panel).toContainText('Compare invoice skill trials · 0 pairs')
-  await expect(panel).toContainText('1 trial pair')
+  await expect(panel).toContainText('2 trial pairs')
   await panel.getByText('Skill impact · Retest 1 process',{exact:true}).click()
   await expect(panel.getByText(/1 pending case/)).toBeVisible()
   await panel.getByText('Version history',{exact:true}).click()
   await panel.getByText(/Past invoice trials/).click()
   await expect(panel.getByText(/Private report A · Reported match/)).toBeVisible()
+  await expect(panel).toContainText('Review inappropriate attempts · Private report B')
   await expect(button('Save trial pair')).toHaveCount(0)
   console.log('Collection draft, source credits, fresh review and Markdown handoff passed')
   console.log(

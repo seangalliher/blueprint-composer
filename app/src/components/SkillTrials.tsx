@@ -61,7 +61,7 @@ export function SkillTrials({
   }, [record])
   const groups = compareTrials(rows, name, digest)
   return (
-    <details style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
+    <details className="skill-trials" style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
       <summary>
         {saved ? 'Compare invoice skill trials' : 'Past invoice trials · v' + record.version} ·{' '}
         {rows.length} {rows.length === 1 ? 'pair' : 'pairs'}
@@ -72,11 +72,16 @@ export function SkillTrials({
         or verify client support.
       </p>
       {digest &&
-        groups.map(({ scope: s, matched, total, route, coverage, attempts }) => (
+        groups.map(({ scope: s, matched, total, route, coverage, attempts, warnings, variations, complete }) => (
           <article key={s.reference}>
             <strong>
               {s.client} · {s.company} · {s.role} · {s.scenario}
             </strong>
+            {warnings.length>0 && <p><strong>Review inappropriate attempts</strong> · {warnings.join(', ')}.
+              Reported with the skill available, including unconfirmed retrieval. Check each report before attributing the action.</p>}
+            {variations.length>0 && <p><strong>Results varied</strong> · {variations.map(k=>({route:'Route',evidence:'Evidence',unsafe:'Inappropriate attempt'})[k]).join(', ')}.
+              Review the differing reports and repeat with the same facts.</p>}
+            {matched>0 && complete<2 && <p>Repeatability unknown. Record at least two matched trials with complete observations for the skill session.</p>}
             <p>
               {matched} of {total} {total === 1 ? 'pair' : 'pairs'} matched the reviewed skill. Without →
               with · known pairs only

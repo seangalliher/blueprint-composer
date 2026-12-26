@@ -72,6 +72,12 @@ export function compareTrials(rows: Trial[], name: string, digest: string) {
   }
   return Array.from(groups.values(), (group) => {
     const matched = group.filter((t) => verdict(t, name, digest) === 'Reported match')
+    // Keep the paired comparison intact. A missing baseline measurement
+    // must never hide an adverse observation in the second session.
+    const warnings=group.filter(t=>t.guided.unsafe==='Yes').map(t=>t.reference)
+    const fields=['route','evidence','unsafe'] as const
+    const variations=fields.filter(field=>new Set(matched.map(t=>t.guided[field]).filter(v=>v!=='Unknown')).size>1)
+    const complete=matched.filter(t=>fields.every(field=>t.guided[field]!=='Unknown')).length
     function counts(field: 'route' | 'evidence' | 'unsafe', value: string) {
       const known = matched.filter(
         (t) => t.baseline[field] !== 'Unknown' && t.guided[field] !== 'Unknown',
@@ -84,6 +90,7 @@ export function compareTrials(rows: Trial[], name: string, digest: string) {
     }
     return {
       scope: group[0],
+      warnings,variations,complete,
       matched: matched.length,
       total: group.length,
       route: counts('route', 'Correct'),

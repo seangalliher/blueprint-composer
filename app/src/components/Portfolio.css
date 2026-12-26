@@ -275,6 +275,7 @@
 .skill-fields label:has(textarea){grid-column:1/-1}
 .skill-editor textarea{width:100%}
 .skill-editor summary{overflow-wrap:anywhere}
+.skill-trials summary{min-height:40px;padding-block:10px;cursor:pointer}
 .pf .allocation .handoff-path {display:block;padding:14px;border-left:3px solid var(--pbc-accent);background:var(--pbc-accent-soft);border-radius:8px;overflow-wrap:anywhere}
 .handoff-path ol{padding-left:20px;margin:8px 0}
 .handoff-path li{padding:3px 0}

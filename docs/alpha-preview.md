@@ -302,6 +302,12 @@ observations cannot support the corresponding comparison. Counts show
 without → with across matched pairs where both answers are known. A smaller
 number of inappropriate attempts is better.
 
+**Results varied** highlights disagreements in known observations across
+matched skill sessions for the same client, company, role and scenario.
+Review each flagged attempt even when a missing baseline keeps it out of
+the comparison. A report with the skill available does not establish
+that the client retrieved the skill or that the skill caused the action.
+
 These local reports stay with that revision and do not travel in the skill
 files. After a change, use **Version history → Past invoice trials** to read
 the previous results. A new version starts with no pairs. Review each client separately. A client listed in the form is a test
