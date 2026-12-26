@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { compareCollectionFiles } from './collection-comparison'
+import { compareCollectionFiles, quantityChecks } from './collection-comparison'
 import { invoiceStarter, libraryPack } from './library-pack'
 import { originFor } from './lineage'
 import { portableHash, encodeProcessPack } from './process-packs'
@@ -21,6 +21,20 @@ it('detects overlapping skill forks and independent app changes with identical w
     { part: 'App', state: 'Library update' },
     { part: 'Skill', state: 'Conflict' },
   ])
+  local.extensions[collectionKey]!.assets.app.ownerRole = 'Finance lead'
+  next.cases[0].expected = 'match'
+  expect(await compareCollectionFiles(base, local, update)).toMatchObject([
+    { part: 'App', state: 'Separate edits', fields: [
+      {field:'name',state:'Library update'},
+      {field:'ownerRole',state:'Local change',mine:'"Finance lead"'},
+    ] },
+    { part: 'Skill', state: 'Conflict', fields: [{field:'prompt',state:'Conflict'}] },
+    { part: 'Test cases', state: 'Library update' },
+  ])
+  expect(quantityChecks(update).filter(row => !row.agrees)).toMatchObject([
+    { ordered:10, received:8, invoiced:10, expected:'match', calculated:'investigate' },
+  ])
+  expect(quantityChecks(base).every(row => row.agrees)).toBe(true)
   expect(encodeProcessPack(base)).toEqual(encoded)
   await expect(compareCollectionFiles(base, local, base)).rejects.toThrow(/newer/)
   await expect(compareCollectionFiles(update, local, update)).rejects.toThrow(/parent/)

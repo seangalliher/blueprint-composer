@@ -391,10 +391,17 @@ try {
   const c=update.extensions['x-pbc-collection-v1']
   c.revision++
   c.assets.skill.prompt='Compare receipts with updated policy.'
+  c.cases[0].expected=c.cases[0].expected==='match'?'investigate':'match'
   await page.getByLabel('Original collection').setInputFiles(original)
   await page.getByLabel('New library revision').setInputFiles({name:'update.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(update))})
   await button('Compare designs').click()
   await expect(page.getByText('Skill · Conflict',{exact:true})).toBeVisible()
+  await page.getByText('Skill · Conflict',{exact:true}).click()
+  await expect(page.getByText('Compare receipts with updated policy.',{exact:true})).toBeVisible()
+  await expect(page.locator('.collection-values').getByText('Compare the regional warehouse receipts.',{exact:true})).toBeVisible()
+  await page.getByText('Check sample invoices · 1 unexpected').click()
+  await expect(page.getByText(/Review unexpected quantity results/)).toBeVisible()
+  await expect(page.getByText('(expected '+c.cases[0].expected+')',{exact:true})).toBeVisible()
   await page.getByRole('checkbox').check()
   const download = page.waitForEvent('download')
   await button('Download collection').click()
@@ -413,6 +420,9 @@ try {
   const pick=page.locator('input[type=file]')
   const {createHash}=await import('node:crypto')
   const raw=readFileSync(path)
+  const savedCollection=JSON.parse(raw).extensions['x-pbc-collection-v1']
+  expect(savedCollection.assets.skill.prompt).toBe('Compare the regional warehouse receipts.')
+  expect(savedCollection.cases[0].expected).not.toBe(c.cases[0].expected)
   const checksum=createHash('sha256').update(raw).digest('hex')
   const writes=[]
   page.on('request',r=>{if(r.method()==='POST')writes.push(new URL(r.url()).pathname)})

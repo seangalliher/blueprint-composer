@@ -1324,6 +1324,18 @@ the parent collection and contributor credit separately. A newer or edited
 file may be unrecognized. Review it before importing. To customize another
 collection after import, choose **My library → Customize & export**.
 
+Apply any preview edits, then open **Compare a library update**. Choose the
+original collection you imported and a newer revision. Expand a changed
+item to see its original value, your copy and the library proposal together.
+For example, changing the app owner locally while a contributor renames the
+app counts as separate edits. Two different replacements for the same skill
+prompt conflict. Review dependencies even when edits affect different fields.
+
+**Check sample invoices** tests each file’s examples using the same local
+quantity rule. Investigate unexpected results before adopting a revision.
+This comparison leaves the download and local draft unchanged. It cannot
+verify the publisher or run a proposed skill or workflow.
+
 Company and app designs are previews. After reviewing, enter an owner role
 and confirm to save an independent local draft. You can open the file,
 review it and model offline without a Copilot account or host.

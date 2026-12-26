@@ -1,4 +1,4 @@
-import { collectionKey, rebaseCollection } from './collections'
+import { collectionKey, matchInvoice, rebaseCollection } from './collections'
 import { originFor } from './lineage'
 import {
   canonicalJson,
@@ -45,6 +45,38 @@ function snapshot(input: ProcessPack) {
   return { c, parts, origin }
 }
 
+function state(original: string, mine: string, theirs: string) {
+  if (mine === theirs) return 'Same change'
+  if (original === mine) return 'Library update'
+  if (original === theirs) return 'Local change'
+  return 'Conflict'
+}
+
+function changes(part: string, values: unknown[]) {
+  // Compare named asset properties separately. Arrays and the graph stay
+  // together because position and references matter to their meaning.
+  const fields = part !== 'Graph' && values.every(value => value !== null && typeof value === 'object' && !Array.isArray(value))
+    ? [...new Set(values.flatMap(value => Object.keys(value as object)))]
+    : ['']
+  return fields.flatMap(field => {
+    const [original, mine, theirs] = values.map(value => {
+      if (!field) return canonicalJson(value).trimEnd()
+      const record = value as Record<string, unknown>
+      return Object.hasOwn(record, field) ? canonicalJson(record[field]).trimEnd() : ''
+    })
+    if (original === mine && mine === theirs) return []
+    return [{field, state: state(original, mine, theirs), original, mine, theirs}]
+  })
+}
+
+export function quantityChecks(pack: ProcessPack) {
+  const collection = pack.extensions[collectionKey]!
+  return collection.cases.map(row => {
+    const calculated = matchInvoice(row)
+    return {...row, calculated, agrees: calculated === row.expected}
+  })
+}
+
 export async function compareCollectionFiles(base: ProcessPack, local: ProcessPack, update: ProcessPack) {
   const a = snapshot(base),
     b = snapshot(local),
@@ -54,16 +86,11 @@ export async function compareCollectionFiles(base: ProcessPack, local: ProcessPa
   if (a.c.id !== b.c.id || a.c.id !== c.c.id || c.c.revision <= a.c.revision)
     throw Error('Choose a newer revision of the same collection.')
   return Object.keys(a.parts).flatMap((part) => {
-    const [original, mine, theirs] = [a, b, c].map((x) => canonicalJson(x.parts[part]))
-    if (original === mine && mine === theirs) return []
-    const state =
-      mine === theirs
-        ? 'Same change'
-        : original === mine
-          ? 'Library update'
-          : original === theirs
-            ? 'Local change'
-            : 'Conflict'
-    return [{ part, state, original, mine, theirs }]
+    const fields = changes(part, [a.parts[part], b.parts[part], c.parts[part]])
+    if (!fields.length) return []
+    const states = new Set(fields.map(field => field.state))
+    const status = states.has('Conflict') ? 'Conflict'
+      : states.size > 1 ? 'Separate edits' : fields[0].state
+    return [{ part, state: status, fields }]
   })
 }

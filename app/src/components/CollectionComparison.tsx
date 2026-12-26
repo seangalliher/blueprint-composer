@@ -1,9 +1,22 @@
 import { useState } from 'react'
-import { compareCollectionFiles } from '../domain/collection-comparison'
+import { compareCollectionFiles, quantityChecks } from '../domain/collection-comparison'
 import { PACK_LIMITS, decodeProcessPack, type ProcessPack } from '../domain/process-packs'
 
+const versions = ['Original', 'My copy', 'Library']
+
+function display(encoded: string) {
+  if (!encoded) return 'Not set'
+  const value = JSON.parse(encoded)
+  if (typeof value === 'string') return value
+  if (Array.isArray(value) && value.every(item => typeof item === 'string')) return value.join(', ') || 'None'
+  return <pre tabIndex={0}>{JSON.stringify(value, null, 2)}</pre>
+}
+
 export function CollectionComparison({ local }: { local: ProcessPack }) {
-  const [result, set] = useState<Awaited<ReturnType<typeof compareCollectionFiles>>>()
+  const [result, set] = useState<{
+    rows: Awaited<ReturnType<typeof compareCollectionFiles>>
+    checks: ReturnType<typeof quantityChecks>[]
+  }>()
   const [message, say] = useState('')
   const [busy, lock] = useState(false)
   async function review(data: FormData) {
@@ -16,13 +29,18 @@ export function CollectionComparison({ local }: { local: ProcessPack }) {
         if (!(file instanceof File) || file.size > PACK_LIMITS.bytes) throw Error()
         return decodeProcessPack(await file.text())
       }
-      const rows = await compareCollectionFiles(await read('original'), local, await read('update'))
-      set(rows)
-      say(
-        rows.length
-          ? rows.filter((r) => r.state === 'Conflict').length + ' conflicts to review.'
-          : 'No changes in the compared fields.',
-      )
+      const original = await read('original')
+      const update = await read('update')
+      const rows = await compareCollectionFiles(original, local, update)
+      const checks = [original, local, update].map(quantityChecks)
+      const mismatches = checks.flat().filter(row => !row.agrees).length
+      const conflicts = rows.flatMap(row => row.fields).filter(f => f.state === 'Conflict').length
+      set({rows, checks})
+      say((rows.length
+        ? (conflicts === 1 ? '1 conflicting field.' : conflicts + ' conflicting fields.')
+        : 'No changes in the compared fields.') + (mismatches
+          ? ' Review unexpected quantity results before using this update.'
+          : ' All sample quantities agree with the expected results.'))
     } catch {
       say(
         'Check both public files. Use the exact original and a later revision of that collection, each under 2 MB.',
@@ -60,21 +78,30 @@ export function CollectionComparison({ local }: { local: ProcessPack }) {
         <button disabled={busy}>Compare designs</button>
       </form>
       <p role="status">{message}</p>
-      {result?.map((r) => (
+      {result && <details>
+        <summary>Check sample invoices · {result.checks.flat().filter(row => !row.agrees).length} unexpected</summary>
+        <p>Each file’s own examples use the same local quantity rule. This check does not run prompts, approvals or workflows.</p>
+        {result.checks.map((rows,i) => <section key={versions[i]}>
+          <strong>{versions[i]}</strong>
+          <ul>{rows.map((row,index) => <li key={index}>
+            {row.name} · {row.ordered} ordered, {row.received} received, {row.invoiced} invoiced · {row.calculated}
+            {!row.agrees && <strong> (expected {row.expected})</strong>}
+          </li>)}</ul>
+        </section>)}
+      </details>}
+      {result?.rows.map((r) => (
         <details key={r.part}>
           <summary>
             {r.part} · {r.state}
           </summary>
-          {[
-            ['Original', r.original],
-            ['My copy', r.mine],
-            ['Library', r.theirs],
-          ].map(([name, value]) => (
-            <label key={name}>
-              {name}
-              <textarea readOnly rows={4} value={JSON.stringify(JSON.parse(value), null, 2)} />
-            </label>
-          ))}
+          {r.fields.map(f => <section key={f.field}>
+            <p><strong>{f.field ? f.field.replace(/([A-Z])/g, ' $1').toLowerCase() : r.part} · {f.state}</strong></p>
+            <div className="collection-values">
+              {[f.original, f.mine, f.theirs].map((value,i) => (
+                <div key={versions[i]}><strong>{versions[i]}</strong><div>{display(value)}</div></div>
+              ))}
+            </div>
+          </section>)}
         </details>
       ))}
     </details>

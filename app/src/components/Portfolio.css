@@ -86,6 +86,9 @@
 .pf summary{cursor:pointer;font-weight:600}
 .pf-result{padding:18px;border-radius:10px}
 .pf-bar{background:var(--pbc-accent-soft);border-left:4px solid var(--pbc-link);margin:12px 0;padding:15px}
+.collection-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin-bottom:16px}
+.collection-values>div{min-width:0;border-left:2px solid var(--pbc-link);padding-left:10px}
+.collection-values pre{white-space:pre-wrap;overflow:auto;max-height:16rem}
 .pf .library-preview>button:first-child{justify-self:start;padding:6px 10px}
 .pf .library-preview>h2,.pf .library-preview>p,.pf .library-context>p{margin:0}
 .pf .library-preview{overflow-wrap:anywhere;scroll-margin-top:8px}
