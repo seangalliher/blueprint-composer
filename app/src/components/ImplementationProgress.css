@@ -1,3 +1,17 @@
+.ip-platforms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px 12px;
+}
+.ip-platforms dt {font-weight: 600}
+.ip-platforms dd {margin: 0}
+.ip-delivery {border-top: 1px solid var(--pbc-border)}
+.ip-delivery summary {padding: 10px 0; cursor: pointer}
+.ip-delivery small {display: block}
+@media(max-width: 640px){
+  .ip-platforms {grid-template-columns: minmax(0, 1fr);gap: 4px}
+  .ip-platforms dd {margin-bottom: 6px}
+}
 .ip-panel {
   display: grid;
   gap: 10px;

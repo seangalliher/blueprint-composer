@@ -18,6 +18,28 @@ export function linkState(process:Process, environment?:string, checks:CompanyVi
   })
 }
 
+// Descriptions are local design evidence, never proof that Studio ran a task.
+export function platformDependencies(process: Process, target?:string) {
+  const steps = new Map(process.steps.map(s=>[s.id,s.label]))
+  const descriptions = process.workflows.flatMap(w=>{
+    const t=w.tasks
+    if (!t || !(t.cowork || t.agent || t.skill)) return []
+    const step=t.step ? steps.get(t.step) : 'Whole process'
+    const current=w.current && w.version===process.revision && !!step &&
+      (!target || w.environment?.toLowerCase()===target.toLowerCase())
+    return [{current,step,workflow:w.name,cowork:t.cowork,agent:t.agent,skill:t.skill}]
+  })
+  const assets=process.plan?.assets ?? []
+  const invalid=!!process.invalidPlan || assets.some(item=>!steps.has(item.step))
+  return {
+    invalid,collection:invalid ? undefined : process.plan,
+    assets:invalid ? [] : assets.map(item=>({...item,label:steps.get(item.step)})),
+    agents:process.steps.filter(s=>s.kind==='agent'),
+    tasks:descriptions.filter(d=>d.current),
+    excluded:descriptions.filter(d=>!d.current).length,
+  }
+}
+
 export function implementation(view:CompanyView, draft:Design, dirty:boolean, saved?:FinanceReceipt) {
   const latest = view.history[0]
   const changed = !!latest && latest.fingerprint !== view.fingerprint
@@ -40,7 +62,7 @@ export function implementation(view:CompanyView, draft:Design, dirty:boolean, sa
     const required = draft.requirements?.filter(r=>currentStep([p],r)) ?? []
     const price = checkPriceRule(p,draft)
     const published = !price?.blocked && links.some(link=>link.status==='Published at last check') && !p.drift && !changed && !dirty && (!erp || !!target && draft.core?.entity===view.current.company.entity && !conflicts.length)
-    return {...p,links,required,published,price}
+    return {...p,links,required,published,price,platforms:platformDependencies(p,target)}
   })
   const outdated = draft.requirements?.some(link=>!currentStep(processes,link))
   const focus = (text:string,page:string,action:string)=>({text,page,action})

@@ -24,6 +24,17 @@ receipt across targets, or treat historical verification as present health.
 Suppress saved results when edits or dependency changes invalidate scope.
 The dashboard cannot authorize actions.
 
+## Platform responsibilities
+
+Keep one company plan. Project each adopted process into a platform view
+using its own blueprint, attached collection and local workflow descriptions.
+Use the Finance comparison and published-link rules already used by
+Progress. Distinguish app, agent and skill designs from workflow publication.
+A Cowork task description is an owner statement. An agent step is not an
+Agent 365 registration. Never infer a package match from a name. Exclude
+earlier workflow descriptions and invalid step bindings from current usage.
+This view cannot change a company, call a provider or grant deployment.
+
 ## Comparing companies
 
 Derive each row from the same version-specific design and Finance evidence

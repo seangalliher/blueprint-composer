@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { FlaskConical, ArrowRight, Building2, Database, GitBranch, ClipboardCheck, History } from 'lucide-react'
+import { Layers, FlaskConical, ArrowRight, Building2, Database, GitBranch, ClipboardCheck, History } from 'lucide-react'
 import type { CompanyView, Design } from '../domain/company-design'
 import { comparisons, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
 import { implementation } from '../domain/implementation-progress'
@@ -78,6 +78,54 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
         {r.actual && r.status!=='Conflicting sources' && r.actual!==r.target && ' · Recorded '+r.actual}</li>)}</ul>}
       <button type="button" onClick={()=>go('Core setup')}>Inspect core settings</button>
     </Stage>}
+    <Stage icon={<Layers/>} title="Delivery by platform" owner={owner}
+      status={p.processes.length===1?'1 process':p.processes.length+' processes'}>
+      <p>Review the current process designs. {dirty || p.changed ? 'Review changes before relying on earlier checks.' : 'Each platform needs its own evidence.'}</p>
+      <dl className="ip-platforms">
+        <dt>Dynamics 365</dt>
+        <dd>{!p.erp?'Outside this independent design':p.flags?referenceStatus+' · '+p.target:caption}</dd>
+        <dt>Copilot Studio</dt>
+        <dd>{published} of {p.processes.length} processes with published links. See Process workflows for revisions and targets.</dd>
+        <dt>Copilot Cowork</dt>
+        <dd>Owner-described tasks · {p.processes.reduce((n,r)=>n+r.platforms.tasks.filter(t=>t.cowork).length,0)}. Execution unverified.</dd>
+        <dt>Agent 365</dt>
+        <dd>Registration unverified. Review the agent identities with the administrator.</dd>
+      </dl>
+      {p.processes.map(process=>{
+        const {assets,collection,agents,invalid,tasks,excluded}=process.platforms
+        return <details className="ip-delivery" key={process.id}>
+          <summary>{process.name} · Blueprint v{process.revision}</summary>
+          <p>{process.area} · {process.owner} · Process v{process.version}</p>
+          <p>{process.goal} · Measure · {process.metric}</p>
+          <details>
+            <summary>Source and local changes</summary>
+            <p>Shared process v{process.sourceVersion} · Shared blueprint v{process.baseVersion}</p>
+            <p>{process.changes || 'No local changes described.'}</p>
+            {process.credits.length>0 && <ul>{process.credits.map((c,i)=>
+              <li key={i}>{c.title} · {c.author} · {c.version}</li>)}</ul>}
+          </details>
+          {process.drift && <strong>Review changes to the shared design.</strong>}
+          {invalid && <p>Collection steps changed. Check the blueprint before using this plan.</p>}
+          {collection && <><strong>{collection.name} · Collection v{collection.revision}</strong>
+            <p>Planned components. Publication of a workflow does not confirm these dependencies.</p>
+            <ul>{assets.map(a=><li key={a.type}>{a.type} · {a.name} → {a.label}
+              {a.requires.length>0 && <small>Requires {a.requires.join(', ')}</small>}
+            </li>)}</ul>
+          </>}
+          <p>Agent steps · {agents.length}</p>
+          {!!agents.length && <ul>{agents.map(a=><li key={a.id}>{a.label}</li>)}</ul>}
+          {tasks.length>0 && <><strong>Owner descriptions</strong>
+            <ul>{tasks.map((t,i)=><li key={i}>{t.workflow} → {t.step}
+              {t.cowork && <small>Cowork · {t.cowork}</small>}
+              {t.agent && <small>Agent · {t.agent}</small>}
+              {t.skill && <small>Skill · {t.skill}</small>}
+            </li>)}</ul>
+          </>}
+          {excluded>0 && <p>Descriptions outside the current revision, step or target · {excluded}</p>}
+          <button type="button" onClick={()=>inspect(process.id)}>View process design</button>
+        </details>
+      })}
+    </Stage>
     <Stage icon={<GitBranch/>} title="Process workflows" owner={owner}
       status={p.processes.length ? published+' of '+p.processes.length+' processes with published links' : 'No processes linked'}>
       <p>Check the blueprint version and workflow target with each process owner. A saved publishing status cannot confirm live operation.</p>

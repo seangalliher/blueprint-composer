@@ -445,6 +445,16 @@ adopted processes. Expand a process to see its owner, outcome, workflow versions
 and available invoice follow-up comparisons. A linked workflow alone does not
 verify service availability or performance.
 
+Under **Progress → Delivery by platform**, check the selected company's
+Dynamics 365 scope and Studio publication evidence separately. Open a
+process to see which step uses each planned app, agent or skill and
+which components it requires. **Source and local changes** shows the
+shared versions and the changes described for this company. Owner
+descriptions identify expected Cowork tasks. They cannot confirm execution.
+An agent step also needs a separate identity check in Agent 365. For a
+company without Dynamics 365, select Independent to keep the same process
+review without requiring an ERP comparison.
+
 Under **Configuration** choose Independent or Dynamics 365, then propose the accounting
 setup, data, policies, application and technical controls. The two-letter country
 and three-letter currency checks verify the format only. An independent company

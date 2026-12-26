@@ -6,6 +6,8 @@ import { z } from 'zod'
 import type { Directory } from './companies'
 import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
 import type { Origin } from './lineage'
+import { assetLinks } from './object-tree.js'
+import { validateCollection, type Collection } from './collections.js'
 import { roles } from './invoice-redesign'
 import type { Blueprint } from './contracts'
 
@@ -88,6 +90,21 @@ export const design = z.strictObject({
   ledger: text,
 })
 export type Design = z.infer<typeof design>
+function collectionPlan(blueprint:Blueprint, collection?:Collection) {
+  if (!collection) return {}
+  try {
+    validateCollection(collection,blueprint)
+    return {plan:{
+      name:collection.name,revision:collection.revision,
+      assets:assetLinks(collection).map(({type,asset,step})=>({
+        type,name:asset.name,step,requires:asset.requires.map(key=>collection.assets[key].name),
+      })),
+    }}
+  } catch {
+    return {invalidPlan:true}
+  }
+}
+
 export function assess(
   companyId: string,
   d: Pick<Design, 'pack' | 'environment'> & Partial<Design>,
@@ -125,6 +142,7 @@ export function assess(
       return {
         id: p.id,
         steps: b.nodes.map(({ id, label, kind }) => ({ id, label, kind })),
+        ...collectionPlan(b,origin?.collection),
         foundation: invoice ? [
           { stepId: invoice.read.id, step: invoice.read.label, requires: ['organization', 'procurement'], purpose: 'Collect purchase order and receipt evidence' },
           { stepId: invoice.check.id, step: invoice.check.label, requires: ['matching', 'tolerance'], purpose: 'Check the variance against policy' },
@@ -149,6 +167,7 @@ export function assess(
         workflows: p.workflows.map((w) => ({
           name: w.name,
           stage: w.lifecycle,
+          ...(w.context ? {tasks:{step:w.context.stepId,cowork:w.context.cowork,agent:w.context.agent,skill:w.context.skill}} : {}),
           linkedAt: w.linkedAt,
           environment: studioWorkflowIdentity(w.url)?.environmentId,
           workflowId: studioWorkflowIdentity(w.url)?.workflowId,
