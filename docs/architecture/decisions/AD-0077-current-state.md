@@ -109,6 +109,14 @@ can show measured delays. This scenario is a roadmap target.
 
 ## First-party example for #134
 
+Northwind can demonstrate this mapping offline with synthetic identities.
+Use an explicit evidence link pinned to a Studio component revision,
+environment and tenant plus one Agent 365 snapshot and version pin. Only
+join complete, current visible records, with a one-to-one match in that
+scope. An ambiguous link stays unresolved. Keep review policy and actual
+execution separate. No synthetic identity or permission carries into the
+user workspace.
+
 Use [Procurement Agent supplier communications](https://learn.microsoft.com/en-us/dynamics365/supply-chain/procurement/procurement-agent-supplier-com-setup)
 as the first Microsoft-provided example. The proposed business view groups
 inbound and outbound Studio agents under a single supplier communications

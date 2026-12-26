@@ -1,3 +1,4 @@
+import { SupplierSample } from './SupplierSample'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   Bot,
@@ -97,6 +98,7 @@ function items(e: Entry, mode: Mode): Item[] {
   return rows
 }
 export function ModelIndex({
+  sample,
   matches,
   active,
   select,
@@ -105,6 +107,7 @@ export function ModelIndex({
   term,
   restore,
 }: {
+  sample?:boolean
   restore?: IndexPlace
   matches: Entry[]
   active?: Entry
@@ -158,6 +161,7 @@ export function ModelIndex({
           'No ' + mode.toLowerCase() + ' linked to these processes'
         )}
       </div>
+      {sample && mode==='AI agents' && !term.trim() && <SupplierSample/>}
       <div
         className="model-index"
         key={mode}

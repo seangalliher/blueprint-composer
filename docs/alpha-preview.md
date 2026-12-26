@@ -470,6 +470,14 @@ that need review in Studio. The preview excludes connector parameters, case
 values and expressions. Action names may contain internal business information.
 Review the screen before sharing it.
 
+### See how a supplier capability can span two inventories
+
+In Northwind, open **Company model → AI agents** and expand the supplier
+communications example. Hide outgoing requests in the simulated Studio
+view. The corresponding Agent 365 record stays available for review.
+A partner agent with a matching name stays separate throughout. This
+example uses synthetic data only, without querying a tenant or sending mail.
+
 ### Find workflows that need mapping
 
 Choose a company, open **Browse model** and select **Workflows** under

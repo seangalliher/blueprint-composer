@@ -264,7 +264,7 @@ export function CompanyModel({
             }}
           />
         ) : (
-          <ModelIndex
+          <ModelIndex sample={sample}
             restore={restore && 'mode' in restore ? restore : undefined}
             matches={matches}
             active={active}

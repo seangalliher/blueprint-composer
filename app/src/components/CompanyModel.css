@@ -1,3 +1,24 @@
+.supplier-example {
+  padding: 12px;
+  background: var(--pbc-bg-elevated);
+  border: 1px solid var(--pbc-border);
+  border-radius: 12px;
+  margin-block: 10px;
+}
+.supplier-example summary, .supplier-example label {
+  cursor: pointer;
+  padding-block: 8px;
+  font-weight: 600;
+}
+.supplier-example label, .supplier-example div {
+  display: block;
+  margin-block: 12px;
+}
+.supplier-example input {
+  vertical-align: middle;
+  width: 20px;
+  height: 20px;
+}
 .company-model {
   display: grid;
   grid-template-columns: minmax(280px, 34%) minmax(0, 1fr);
