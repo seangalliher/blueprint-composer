@@ -1,6 +1,7 @@
 import { currentStep, entityConflicts, type CompanyView, type Design } from './company-design'
 import {
   compareSetup,
+  setup,
   coreFoundation,
   emptyFoundation,
   type CoreFoundation,
@@ -22,12 +23,32 @@ const checklist: { key: Setting; requires: Setting[]; shared?: boolean }[] = [
   { key: 'matching', requires: ['payables', 'procurement'] },
   { key: 'tolerance', requires: ['matching'] },
 ]
+export function settingGraph() {
+  const byKey=new Map(setup.map(([key,label])=>[key,{label}]))
+  // The checklist is in prerequisite order. Keep one shortest explanation
+  // per ancestor, including shared dependencies reached down two branches.
+  const paths = new Map<Setting, Map<Setting, string[]>>()
+  return checklist.map(({ key, requires, shared }) => {
+    const row = byKey.get(key)!
+    const ancestors = new Map<Setting, string[]>()
+    for (const parent of requires) {
+      ancestors.set(parent, [byKey.get(parent)!.label, row.label])
+      for (const [ancestor, chain] of paths.get(parent)!) {
+        if ((ancestors.get(ancestor)?.length ?? Infinity) > chain.length + 1)
+          ancestors.set(ancestor, [...chain, row.label])
+      }
+    }
+    paths.set(key, ancestors)
+    return {key,requires,shared,ancestors,label:row.label}
+  })
+}
+
 // The checklist is a projection of the current company. Never attach an
 // earlier revision's link to a similar-looking step by name.
 type FocusProcess = Pick<CompanyView['current']['processes'][number],
   'id' | 'steps' | 'foundation' | 'blueprint' | 'revision'>
 
-export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, process:FocusProcess,
+function stepReasons(process:FocusProcess,
   links:NonNullable<Design['requirements']>, stepId:string,
   bundled?:NonNullable<CompanyView['linkedRequirements']>[number]) {
   const local = links.filter(link=>link.process===process.id)
@@ -58,7 +79,7 @@ export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, pro
     const assigned = current.filter(link=>link.step===step.id)
     const suggestions = process.foundation.filter(item=>item.stepId===step.id)
     if (!assigned.length) unmapped.push(step.label)
-    for (const {key} of plan.steps) {
+    for (const {key} of checklist) {
       const linked = assigned.find(link=>link.setting===key)
       const suggestion = suggestions.find(item=>item.requires.includes(key))
       const proposed=pending.find(item=>item.step===step.id && item.setting===key)
@@ -69,13 +90,49 @@ export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, pro
       reasons.set(key,rows)
     }
   }
+  return {reasons,unmapped,stale:local.length-current.length,pending:pending.length,unresolved}
+}
+
+export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, process:FocusProcess,
+  links:NonNullable<Design['requirements']>, stepId:string,
+  bundled?:NonNullable<CompanyView['linkedRequirements']>[number]) {
+  const result=stepReasons(process,links,stepId,bundled)
+  const {reasons}=result
   const included = new Set(reasons.keys())
   for (const row of plan.steps) {
     if (reasons.has(row.key)) for (const ancestor of row.ancestors.keys()) included.add(ancestor)
   }
   const steps = plan.steps.filter(row=>included.has(row.key))
   const first = plan.blocked ? [] : steps.filter(row=>!row.reusable && !row.waiting.length)
-  return {steps, first, reasons, unmapped, stale:local.length-current.length, pending:pending.length, unresolved}
+  return {steps,first,...result}
+}
+
+export function settingUsage(processes:(FocusProcess & {name:string; owner:string})[],
+  links:NonNullable<Design['requirements']>=[], bundled:CompanyView['linkedRequirements']=[]) {
+  const graph=settingGraph()
+  const distinct=new Map(processes.map(p=>[p.id,p]))
+  const plans=[...distinct.values()].map(p=>({
+    id:p.id,name:p.name,owner:p.owner,
+    ...stepReasons(p,links,'',bundled.find(item=>item.process===p.id)),
+  }))
+  const rows=graph.flatMap(row=>{
+    const uses=plans.flatMap(p=>{
+      const reasons=p.reasons.get(row.key) ?? []
+      const paths=graph.flatMap(child=>{
+        const path=child.ancestors.get(row.key)
+        const via=p.reasons.get(child.key)
+        return path && via ? [{path,via}] : []
+      })
+      return reasons.length || paths.length ? [{id:p.id,name:p.name,owner:p.owner,reasons,paths}] : []
+    })
+    return uses.length ? [{key:row.key,label:row.label,uses}] : []
+  })
+  return {
+    rows,shared:rows.filter(r=>r.uses.length>1).length,
+    absent:plans.filter(p=>!p.reasons.size).map(p=>p.name),
+    stale:plans.reduce((n,p)=>n+p.stale,links.filter(l=>!distinct.has(l.process)).length),
+    unresolved:plans.flatMap(p=>p.unresolved.map(label=>p.name+' · '+label)),
+  }
 }
 
 export function setupPlan(
@@ -95,20 +152,8 @@ export function setupPlan(
   const rows = compareSetup(entity, draft, core)
   const byKey = new Map(rows.map((row) => [row.key, row]))
   const satisfied = new Set<Setting>()
-  // The checklist is in prerequisite order. Keep one shortest explanation
-  // per ancestor, including shared dependencies reached down two branches.
-  const paths = new Map<Setting, Map<Setting, string[]>>()
-  const steps = checklist.map(({ key, requires, shared }) => {
+  const steps = settingGraph().map(({ key, requires, shared, ancestors }) => {
     const row = byKey.get(key)!
-    const ancestors = new Map<Setting, string[]>()
-    for (const parent of requires) {
-      ancestors.set(parent, [byKey.get(parent)!.label, row.label])
-      for (const [ancestor, chain] of paths.get(parent)!) {
-        if ((ancestors.get(ancestor)?.length ?? Infinity) > chain.length + 1)
-          ancestors.set(ancestor, [...chain, row.label])
-      }
-    }
-    paths.set(key, ancestors)
     const waiting = requires
       .filter((k) => !satisfied.has(k))
       .map((k) => byKey.get(k)!.label)

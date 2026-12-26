@@ -445,6 +445,15 @@ adopted processes. Expand a process to see its owner, outcome, workflow versions
 and available invoice follow-up comparisons. A linked workflow alone does not
 verify service availability or performance.
 
+In **Company templates → Review what’s included → Company settings**,
+select a setting to see which processes use it. In the manufacturing
+example, purchase approval and invoice review both depend on the purchase
+order policy. Invoice tolerance affects invoice review alone. Expand the
+prerequisites to see why an earlier setting such as the chart of accounts
+matters. The same view appears after adoption under **Progress → Delivery
+by platform** for Dynamics 365 designs. Counts refer to processes in this
+selection. A shared dependency does not establish a common policy value.
+
 Under **Progress → Delivery by platform**, check the selected company's
 Dynamics 365 scope and Studio publication evidence separately. Open a
 process to see which step uses each planned app, agent or skill and

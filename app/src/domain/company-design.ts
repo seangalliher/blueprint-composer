@@ -105,6 +105,16 @@ function collectionPlan(blueprint:Blueprint, collection?:Collection) {
   }
 }
 
+export function foundationFor(blueprint:Blueprint, collection?:Collection) {
+  const invoice = roles(blueprint,collection)
+  return invoice ? [
+    { stepId: invoice.read.id, step: invoice.read.label, requires: ['organization', 'procurement'], purpose: 'Collect purchase order and receipt evidence' },
+    { stepId: invoice.check.id, step: invoice.check.label, requires: ['matching', 'tolerance'], purpose: 'Check the variance against policy' },
+    { stepId: invoice.agent.id, step: invoice.agent.label, requires: ['matching'], purpose: 'Explain the discrepancy without changing the invoice' },
+    { stepId: invoice.approval.id, step: invoice.approval.label, requires: ['payables'], purpose: 'Keep approval independent from preparation' },
+  ] : []
+}
+
 export function assess(
   companyId: string,
   d: Pick<Design, 'pack' | 'environment'> & Partial<Design>,
@@ -137,18 +147,12 @@ export function assess(
       )
         gaps.push(p.name + ' · Confirm an independent reviewer.')
       const origin = origins[b.id]
-      const invoice = roles(b, origin?.collection)
       const strict = invoicePolicy(a.sourceId)
       return {
         id: p.id,
         steps: b.nodes.map(({ id, label, kind }) => ({ id, label, kind })),
         ...collectionPlan(b,origin?.collection),
-        foundation: invoice ? [
-          { stepId: invoice.read.id, step: invoice.read.label, requires: ['organization', 'procurement'], purpose: 'Collect purchase order and receipt evidence' },
-          { stepId: invoice.check.id, step: invoice.check.label, requires: ['matching', 'tolerance'], purpose: 'Check the variance against policy' },
-          { stepId: invoice.agent.id, step: invoice.agent.label, requires: ['matching'], purpose: 'Explain the discrepancy without changing the invoice' },
-          { stepId: invoice.approval.id, step: invoice.approval.label, requires: ['payables'], purpose: 'Keep approval independent from preparation' },
-        ] : [],
+        foundation: foundationFor(b,origin?.collection),
         ...(strict===undefined ? {} : {priceRule:strict ? 1 : 2}),
         sourceVersion: a.sourceVersion,
         baseVersion: a.baseVersion,

@@ -3,6 +3,9 @@ import { TemplateRequirements, SetupSummary } from './TemplateRequirements'
 import { FinanceSummary, TemplateFinance } from './TemplateFinance'
 import { TemplateExchange } from './TemplateExchange'
 import { starterKeys, starters, type Starter } from '../domain/industry-starters'
+import { foundationFor } from '../domain/company-design'
+import { settingUsage } from '../domain/setup-plan'
+import { SettingUsage } from './SettingUsage'
 import { templateLayers } from '../domain/template-layers'
 import { useEffect, useState } from 'react'
 import { companyLabel, type TemplateReview, type CompanyTemplate, type Directory } from '../domain/companies'
@@ -68,6 +71,12 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
   const layers = templateLayers(selected.flatMap(({ p, b, item }) =>
     p && b && p.version === item.processVersion && p.blueprintId === b.id && b.version === item.blueprintVersion
       ? [{ name: p.name, blueprint: b, collection: origins?.[b.id]?.collection }] : []))
+  const usage=settingUsage(selected.flatMap(({p,b,stale})=>!stale && p && b ? [{
+    id:p.id,name:p.name,owner:p.ownerRole,steps:b.nodes,blueprint:b.id,revision:b.version,
+    foundation:foundationFor(b,origins?.[b.id]?.collection),
+  }] : []),[],selected.flatMap(({item})=>item.requirements ? [{
+    process:item.processId,template:template!.name,file:item.requirements,
+  }] : []))
   function pick(id: string) {
     compare(undefined)
     title('')
@@ -236,6 +245,7 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
       {!!layers.designs.length && <details className="template-layers">
         <summary>Review what’s included · {layers.designs.length} {layers.designs.length === 1 ? 'process' : 'processes'}</summary>
         <p>Local designs only. Connections, company settings and deployed workflows stay separate.</p>
+        {!layers.problems.length && !selected.some(r=>r.stale) && <SettingUsage report={usage}/>}
         {layers.designs.map((d, index) => <section key={index}>
           <strong>{d.name}</strong>
           <p>Roles and lanes · {d.roles.join(', ') || 'Unassigned'}</p>

@@ -4,6 +4,8 @@ import type { CompanyView, Design } from '../domain/company-design'
 import { comparisons, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
 import { implementation } from '../domain/implementation-progress'
 import { readSavedFinance } from '../ui/finance-results'
+import { SettingUsage } from './SettingUsage'
+import { settingUsage } from '../domain/setup-plan'
 import './ImplementationProgress.css'
 
 function Stage({icon,title,status,owner,children}:{icon:ReactNode;title:string;status:string;owner:string;children:ReactNode}) {
@@ -91,6 +93,7 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
         <dt>Agent 365</dt>
         <dd>Registration unverified. Review the agent identities with the administrator.</dd>
       </dl>
+      {p.erp && <SettingUsage report={settingUsage(p.processes,draft.requirements,view.linkedRequirements)}/>}
       {p.processes.map(process=>{
         const {assets,collection,agents,invalid,tasks,excluded}=process.platforms
         return <details className="ip-delivery" key={process.id}>

@@ -27,6 +27,16 @@ A changed shared design needs a new review and a new template. Never apply
 a new revision silently. Templates contain no connection, company binding,
 receipt or run data. Creating a template and adopting it have no remote effects.
 
+## Shared company settings
+
+Before adoption, resolve the selected, current process pins against the same
+setting graph used after adoption. Group settings by their stable key and
+consumers by process ID. Show direct step reasons and indirect prerequisites
+separately. A process using one setting from several steps counts once.
+Keep owner-linked requirements separate from suggestions and disclose
+unresolved or stale mappings. These are design relationships only. They
+do not imply a target, common values across companies or applied ERP setup.
+
 ## Boundaries
 
 The first layer covers local process and workflow designs. The separate
