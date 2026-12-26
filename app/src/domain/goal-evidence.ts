@@ -2,6 +2,7 @@ import { compareLink, knownRevision } from './studio-evidence.js'
 import type { TreeEntry } from './object-tree'
 import type { Journal, Sample } from './improvements'
 import { studioWorkflowIdentity } from './process-catalog'
+import type { OutcomeReview } from './outcome-review'
 import type { Rates } from './invoice-cost'
 
 type EvidenceScope = Pick<TreeEntry,'companyId'|'p'|'b'>
@@ -117,6 +118,25 @@ export function workflowEvidence(entry: TreeEntry, journal: Journal, now: number
   return goalEvidence(entry, journal, now).filter(row =>
     !row.simulation && row.identity && row.identity.workflowId === identity.workflowId &&
     row.identity.environmentId === identity.environmentId)
+}
+
+// Journal positions include decisions for other targets and cohorts. Compare
+// only reviews of the same cases under the same revision of a single goal.
+export function reviewHistory(reviews: OutcomeReview[], review: OutcomeReview) {
+  const series = reviews.filter(r => r.reference === review.reference && r.stage === review.stage &&
+    r.result === review.result && r.revision === review.revision)
+  const prior = series.findLast(r => r.previous < review.previous)
+  const changed: string[] = []
+  if (prior) {
+    if (prior.decision !== review.decision) changed.push('decision')
+    if (prior.unit !== review.unit) changed.push('measure')
+    if (prior.population !== review.population) changed.push('cases covered')
+    if (prior.start !== review.start || prior.end !== review.end) changed.push('reporting period')
+    if (prior.aligned !== review.aligned) changed.push('scope confirmation')
+    if (prior.feedback !== review.feedback) changed.push('feedback')
+    if (prior.reason !== review.reason) changed.push('reason')
+  }
+  return { prior, changed, superseded: series.some(r => r.previous > review.previous) }
 }
 
 // One decision per sample and key result. Rows are already scoped to this

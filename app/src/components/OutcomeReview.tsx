@@ -2,7 +2,7 @@ import { InvoiceOutcomeCheck } from './InvoiceOutcomeCheck'
 import { ChangePlans } from './ChangePlans'
 import { ReceiptPattern } from './ReceiptPattern'
 import { useState } from 'react'
-import type { goalEvidence } from '../domain/goal-evidence'
+import { reviewHistory, type goalEvidence } from '../domain/goal-evidence'
 import type { GoalTrace } from '../domain/goal-trace'
 import type { Journal } from '../domain/improvements'
 import { units, assess } from '../domain/outcome-review'
@@ -37,11 +37,20 @@ export function OutcomeReview({
       {row.reviews
         .slice()
         .reverse()
-        .map((r) => (
-          <article key={r.previous} tabIndex={-1} id={prefix + '-' + r.previous} aria-label={r.decision + ' · ' + r.target.metric}>
+        .map((r) => {
+          const { prior, changed, superseded } = reviewHistory(row.reviews, r)
+          return <article key={r.previous} tabIndex={-1} id={prefix + '-' + r.previous} aria-label={r.decision + ' · ' + r.target.metric}>
             <strong>
-              {r.decision} · {r.target.metric} · {r.target.period}
+              {superseded && 'Superseded · '}{r.decision} · {r.target.metric} · {r.target.period}
             </strong>
+            {prior && <div>
+              <p>Same invoice sample. {changed.length ? 'Changed fields · ' + changed.join(', ') : 'No review fields changed.'}</p>
+              <button type="button" onClick={() => {
+                const previous = document.getElementById(prefix + '-' + prior.previous)
+                previous?.focus({preventScroll:true})
+                previous?.scrollIntoView({block:'center'})
+              }}>Previous review · {prior.decision}</button>
+            </div>}
             <p>
               {r.target.baseline} → {r.target.target} · {r.owner} · Company goals v{r.revision}
               {trace.revision !== r.revision && ' · Earlier goals'} ·{' '}
@@ -72,7 +81,7 @@ export function OutcomeReview({
             {row.stage === 'later' && current.has(r) &&
               r.decision === 'Keep current design' && <ReceiptPattern key={r.recorded} />}
           </article>
-        ))}
+        })}
       <form
         className="pf-form outcome-review"
         onSubmit={async (e) => {

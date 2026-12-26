@@ -8,7 +8,7 @@ import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
 import { sourceDesign, type CompanyChange } from './company-change'
 import { componentView, groupCoverage, coverageFor, phases } from './group-coverage'
-import { reportedCase, caseDetail, decisionsForTarget, goalEvidence, workflowEvidence } from './goal-evidence'
+import { reviewHistory, reportedCase, caseDetail, decisionsForTarget, goalEvidence, workflowEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
 import { traceExample } from './invoice-trace'
@@ -314,6 +314,14 @@ it('keeps the last decision per cohort for the exact key result and goal revisio
     { ...review, stage: 'later', previous: 2 }, { ...review, previous: 3, revision: 1 },
     { ...review, previous: 4, result: crypto.randomUUID() }]
   const rows = goalEvidence(entry, journal, now)
+  const changed = { ...review, previous: 5, population: 'Other scope', start: '2026-01-02',
+    decision: 'Keep current design' as const, reason: 'New assessment' }
+  const history = [...item.reviews, {...review, previous: 4, reference: crypto.randomUUID()}, changed]
+  expect(reviewHistory(history, changed)).toMatchObject({
+    prior: {previous: 1}, changed: ['decision', 'cases covered', 'reporting period', 'reason'], superseded: false,
+  })
+  expect(reviewHistory(history, review)).toEqual({prior: undefined, changed: [], superseded: true})
+  expect(reviewHistory(history, history[2])).toEqual({prior: undefined, changed: [], superseded: false})
   const list = decisionsForTarget(rows, result, 2)
   expect(list.map(x => x.review.previous)).toEqual([2, 1])
   expect(list[1]).toMatchObject({ source: 'Simulation', context: 'Context only', review: { reading: null } })

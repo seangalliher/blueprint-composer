@@ -108,6 +108,11 @@ decision for each sample against each current key result. Select a decision
 to open its full review. Earlier decisions remain under the sample. A change
 to company goals starts a fresh list, even when a metric keeps its name.
 
+Choose **Previous review** to see why a decision changed. Composer lists
+which review fields changed and marks earlier decisions **Superseded**.
+These reviews describe the same invoice sample and target revision.
+A revised decision alone provides no evidence of improved performance.
+
 Read baseline and follow-up separately. Two samples can cover the same cases
 or have different populations. Their readings are never added together.
 Expand a sample and choose **Trace individual cases**. Select a case by
