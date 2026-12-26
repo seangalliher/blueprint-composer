@@ -780,7 +780,16 @@ try {
   await field('Search company model').fill('Prepare a supplier brief')
   await button('Browse model').click()
   const objectView=page.getByRole('region',{name:'Company Model',exact:true})
+  await page.route('**/api/workflow-baselines/company/'+other.id,r=>r.fulfill({json:[
+    {target:captured.target,checkedAt:now,steps:2},
+  ]}))
   await objectView.getByLabel('Show in each process').selectOption('Workflows')
+  const coverageFilter=objectView.getByLabel('Local blueprint maps')
+  await coverageFilter.selectOption('Earlier map')
+  await expect(objectView).toContainText('Earlier map · 2 steps')
+  await coverageFilter.selectOption('Map saved')
+  await expect(objectView).toContainText('No matching processes.')
+  await coverageFilter.selectOption('All maps')
   const alignment=objectView.getByLabel('Business alignment')
   await alignment.press('End')
   await expect(alignment).toHaveValue('Current target')

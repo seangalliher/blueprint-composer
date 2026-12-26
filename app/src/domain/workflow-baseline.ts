@@ -13,6 +13,20 @@ export const baseline=z.strictObject({
 }).refine(({target,map})=>target.workflowId===map.workflowId && target.environmentId===map.environmentId)
 export type Baseline=z.infer<typeof baseline>
 
+export const mapSummary=z.strictObject({
+  target:baselineTarget,checkedAt:z.string().datetime(),steps:z.int().min(1).max(200),
+})
+export type MapSummary=z.infer<typeof mapSummary>
+export function mapKey(t:Pick<BaselineTarget,'process'|'environmentId'|'workflowId'|'linkedAt'|'blueprint'|'company'>) {
+  return JSON.stringify([t.company,t.process,t.blueprint,t.environmentId,t.workflowId,t.linkedAt])
+}
+export function mapStatus(summary:MapSummary|undefined,current:Pick<BaselineTarget,'companyVersion'|'processVersion'|'blueprintVersion'>) {
+  if(!summary)return 'No saved map'
+  const t=summary.target
+  return t.companyVersion===current.companyVersion && t.processVersion===current.processVersion &&
+    t.blueprintVersion===current.blueprintVersion ? 'Map saved' : 'Earlier map'
+}
+
 export function differences(before:CurrentState,after:CurrentState) {
   if (before.workflowId!==after.workflowId || before.environmentId!==after.environmentId) throw Error('Different workflow')
   const changes:string[]=[]

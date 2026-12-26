@@ -251,6 +251,7 @@ export function CompanyModel({
             restore={restore && 'object' in restore ? restore : undefined}
             entries={entries}
             traces={traces}
+            companyVersion={org?.version}
             goalsState={org ? goals.failed ? 'failed' : goals.model === undefined ? 'loading' : 'ready' : undefined}
             matches={matches}
             company={company}

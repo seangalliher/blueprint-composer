@@ -598,6 +598,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.json(store.ownership(date))
   })
   app.post('/api/company-ownership', (req,res) => res.json(store.saveOwnership(req.body)))
+  app.get('/api/workflow-baselines/company/:id',(req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    res.json(store.workflowMapIndex(req.params.id))
+  })
   app.post('/api/workflow-baselines/history',(req,res)=>{
     res.setHeader('Cache-Control','no-store')
     res.json(store.workflowBaselines(req.body))

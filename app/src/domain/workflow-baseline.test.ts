@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { currentState, type CurrentState } from './current-state'
-import { differences } from './workflow-baseline'
+import { differences, mapStatus, mapKey } from './workflow-baseline'
 
 const first:CurrentState={
   environmentId:crypto.randomUUID(),workflowId:crypto.randomUUID(),
@@ -9,6 +9,17 @@ const first:CurrentState={
     {id:2,label:'Check price',role:'Decision',after:[{id:1,states:['Failed','TimedOut']}]},
     {id:3,label:'Notify',role:'Connector',parent:2,branch:'No',after:[]}],
 }
+it('tracks saved paths separately across company, process, link and deployment identities',()=>{
+  const versions={companyVersion:1,processVersion:2,blueprintVersion:3}
+  const target={company:'north',process:'invoice',blueprint:'review',linkedAt:'today',
+    environmentId:first.environmentId,workflowId:first.workflowId,...versions}
+  const row={target,checkedAt:first.start.checkedAt,steps:3}
+  expect(mapStatus(undefined,versions)).toBe('No saved map')
+  expect(mapStatus(row,versions)).toBe('Map saved')
+  for(const field of Object.keys(versions))expect(mapStatus(row,{...versions,[field]:9})).toBe('Earlier map')
+  for(const field of ['company','process','blueprint','linkedAt','environmentId','workflowId'])
+    expect(mapKey({...target,[field]:'different'})).not.toBe(mapKey(target))
+})
 it('compares nested steps by their scope without treating display numbers or timestamps as changes',()=>{
   const next=structuredClone(first)
   next.start.checkedAt='2026-01-02T00:00:00Z'

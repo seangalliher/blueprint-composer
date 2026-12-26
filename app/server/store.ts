@@ -1,4 +1,4 @@
-import { baseline, baselineTarget, type BaselineTarget } from '../src/domain/workflow-baseline.js'
+import { baseline, baselineTarget, mapSummary, type BaselineTarget } from '../src/domain/workflow-baseline.js'
 import type { CurrentState } from '../src/domain/current-state.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync } from 'node:fs'
@@ -1486,6 +1486,21 @@ export class BlueprintStore {
       if(other&&design)return {process:other,blueprint:design}
       const saved=this.saveEditedBlueprint(target.blueprint)
       return {process:this.saveProcess(target.process),blueprint:saved}
+    })
+  }
+
+  workflowMapIndex(company:string) {
+    if(!z.uuid().safeParse(company).success || !this.directory().companies.some(c=>c.id===company))
+      throw new ProcessCatalogError('invalid')
+    const latest=this.database.prepare(`
+      SELECT process,workflow,record FROM workflow_baselines WHERE rowid IN
+      (SELECT max(rowid) FROM workflow_baselines WHERE company=? GROUP BY process,workflow)
+    `).iterate(company)
+    return Array.from(latest,row=>{
+      const {target,map}=baseline.parse(JSON.parse(String(row.record)))
+      if(target.company!==company || target.process!==row.process || target.environmentId+'/'+target.workflowId!==row.workflow)
+        throw new ProcessCatalogError('conflict')
+      return mapSummary.parse({target,checkedAt:map.start.checkedAt,steps:map.steps.length})
     })
   }
 

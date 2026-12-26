@@ -43,6 +43,7 @@ type Usage = {
   detail: string
   missing: boolean
   workflow?: boolean
+  source?:WorkflowLink
   priorRevision?: boolean
 }
 export type CompanyObject = {
@@ -170,6 +171,7 @@ export function indexObjects(entries: TreeEntry[], company: string) {
           w.name,
           {
             workflow: true,
+            source:w,
             step: b?.version === w.blueprintVersion && w.verification === 'user-linked' ? w.context?.stepId : undefined,
             priorRevision: !b || b.version !== w.blueprintVersion,
             detail:

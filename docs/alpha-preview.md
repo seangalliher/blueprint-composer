@@ -470,6 +470,15 @@ that need review in Studio. The preview excludes connector parameters, case
 values and expressions. Action names may contain internal business information.
 Review the screen before sharing it.
 
+### Find workflows that need mapping
+
+Choose a company, open **Browse model** and select **Workflows** under
+**Show in each process**. Combine the business alignment filter with
+**Local blueprint maps** to find a process with a target but no saved
+map, or review maps from before a change. Each use of a shared workflow
+has its own status. The date is the last saved Studio read. This view
+does not contact Studio or establish that the deployed definition is unchanged.
+
 ### Keep and compare a company baseline
 
 After linking a workflow to a company-specific process, open its contribution

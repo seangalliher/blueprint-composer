@@ -50,6 +50,12 @@ company, process, blueprint, environment, workflow and previous baseline.
 Confirm those bindings before storing. Persist the bounded projection and
 review timestamp, never the session, raw definition or ticket. Use the local
 workspace backup boundary. Prevent accidental sharing through portable exports.
+Company Model may summarize the latest local map per process and workflow.
+Only return the link and revision keys, read timestamp and step count. Keep
+step names within the selected workflow. A revision match says nothing
+about whether Studio changed since the last read. If the local index fails,
+show unknown coverage without preventing model navigation.
+
 Read history offline. A later comparison is a new projection, never a silent
 replacement. Mark older references as historical, and remove saved maps on
 unlink. Keep up to ten revisions per link with explicit deletion of the set.
