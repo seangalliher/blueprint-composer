@@ -96,6 +96,10 @@ in the selected environment. A listed server does not grant access.
 | [Work IQ](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/retrieve) | With approval, look for evidence of work missing from the configured flow. | Preview, permission-scoped and optional. No monitoring or private content in reusable templates. |
 | [Process Mining](https://learn.microsoft.com/en-us/mcp-servers/reference/p/processmining/) | Where already configured, investigate available case evidence. | Optional. Verify supported calls and [case correlation](https://learn.microsoft.com/power-automate/process-mining-processes-and-data) before drawing conclusions. |
 
+The [discovery provider review](../../implementation/discovery-providers.md)
+separates the directory connectors from the product MCP servers and
+defines the synthetic acceptance cases before any new tenant access.
+
 ## Acceptance example for a future company baseline
 
 In a blank workspace, choose two existing companies that share accounts payable.
