@@ -141,7 +141,11 @@ export function sharedRevisionReview(adopted:Blueprint, latest:Blueprint, local:
     const localChange = edits.get(row.id)
     const fields = [...new Set(row.changes.map(change=>change.field))]
     const remaining = [...new Set(unresolved?.changes.map(change=>change.field))]
-    const aligned = fields.every(field=>!remaining.includes(field))
+    // A changed reference and changed contents are different descriptions
+    // of the same dependency. A local substitute cannot prove alignment.
+    const dependency = (field:string) => field === 'Source revised' ? 'Evidence' : field
+    const pending = new Set(remaining.map(dependency))
+    const aligned = fields.every(field => !pending.has(dependency(field)))
     return {
       id:row.id, label:row.label, warning:row.warning,
       fields, remaining,

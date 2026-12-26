@@ -417,6 +417,11 @@ processes while the filter controls which roles and assets appear inside them.
 Choose an item to see where it is used. **Back to model** returns to that item.
 An agent's accountable owner appears under People. Skills includes business skills.
 
+When reviewing changed controls, check any missing or detached policy sources
+alongside the responsible role. A revised policy needs review even if its
+title stays the same. A local replacement does not establish that the shared
+policy change has been applied.
+
 ### Preview a company design
 
 Select a company in the portfolio and open **Company design**. Begin with Acquisition,

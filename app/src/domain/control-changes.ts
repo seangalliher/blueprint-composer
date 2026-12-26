@@ -57,15 +57,32 @@ export function controlChanges(saved: Blueprint, draft: Blueprint) {
       })
     }
     for (const key of new Set([...(before?.evidenceIds ?? []), ...(after?.evidenceIds ?? [])])) {
-      const a = before?.evidenceIds.includes(key) ? from.sources.get(key) : undefined
-      const b = after?.evidenceIds.includes(key) ? to.sources.get(key) : undefined
+      const wasLinked = before?.evidenceIds.includes(key)
+      const isLinked = after?.evidenceIds.includes(key)
+      const a = wasLinked ? from.sources.get(key) : undefined
+      const b = isLinked ? to.sources.get(key) : undefined
       if (a && b && !sameEvidence(a, b))
         changes.push({ field: 'Source revised', saved: a.title, proposed: b.title + ' (check evidence)' })
-      else compare('Evidence', a?.title, b?.title)
+      else if (wasLinked !== isLinked || !!a !== !!b)
+        changes.push({
+          field: 'Evidence',
+          saved: wasLinked ? a?.title || 'Missing source' : 'None',
+          proposed: isLinked ? b?.title || 'Missing source' : 'None',
+        })
     }
     if (!changes.length) return []
     const unassigned = after && isControl(after) && (!after.lane.trim() || /^unassigned$/i.test(after.lane.trim()))
+    const warnings: string[] = []
+    if (!after || !isControl(after)) warnings.push('Control removed')
+    else {
+      if (unassigned) warnings.push('Assign a control owner')
+      if (before && isControl(before) && before.evidenceIds.some(key => !after.evidenceIds.includes(key)))
+        warnings.push('Required evidence removed')
+      if (!after.evidenceIds.length || after.evidenceIds.some(key => !to.sources.has(key)))
+        warnings.push('Missing control evidence')
+      if (changes.some(change => change.field === 'Source revised')) warnings.push('Review revised evidence')
+    }
     return [{ id, label: after?.label || before?.label || 'Unnamed control', present: !!after,
-      warning: !after || !isControl(after) ? 'Control removed' : unassigned ? 'Assign a control owner' : '', changes }]
+      warning: warnings.join(' · '), changes }]
   })
 }
