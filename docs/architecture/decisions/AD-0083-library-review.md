@@ -1,0 +1,33 @@
+---
+title: Review public blueprint revisions using the Composer importer
+status: Proposed
+---
+
+# AD-0083 · Check community contributions before publication
+
+- Human decision owner: Project maintainer
+- Delivery status: Proposed for #142
+- Dependencies: AD-0029 and AD-0079
+
+## First Implementation Slice
+
+Run a pinned public Composer validator in the library pull request workflow
+without access to the website repository or deployment environment. Use a
+read-only token for checkout and discard credentials. Read the candidate and
+base as Git blobs. Do not execute submitted files, follow links or echo
+submitted content. Use the same pack decoder as the app. Check revision
+continuity, credit, public scope, collection consistency and examples.
+Preserve existing approval routes and block newly reachable actions that
+would bypass review. Keep merge, adoption and deployment separate.
+
+Automated checks cannot decide ownership, infer the meaning of a label,
+identify every private fact or prove an external workflow runs. Require
+human review of these points. A deliberate breaking change needs a new
+design or explicit maintainer intervention.
+
+## Validation
+
+Exercise a real public pack and synthetic mutations. Check duplicate
+fields, credit loss, private content, mismatched assets, stale revision,
+example errors and approval bypass. Verify a pull request without
+publishing or exposing secrets.

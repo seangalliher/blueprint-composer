@@ -122,6 +122,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0078](AD-0078-existing-assets.md) | Map existing assets to processes | P2 | Proposed |
 | [AD-0079](AD-0079-review-selection.md) | Carry collection review priorities | P2 | Proposed |
 | [AD-0080](AD-0080-proposal-comparison.md) | Compare the proposal with Finance exports | P2 | Proposed |
+| [AD-0083](AD-0083-library-review.md) | Check public revisions with the Composer importer | P2 | Proposed |
 | [AD-0082](AD-0082-company-snapshot.md) | Review private Finance snapshots before reusing settings | P2 | Proposed |
 | [AD-0081](AD-0081-proposal-studio-check.md) | Compare a new company after setup through Studio | P2 | Proposed |
 | [AD-0066](AD-0066-outcome-plans.md) | Plan from a reviewed outcome | P1 | Proposed |
@@ -265,6 +266,7 @@ future live phases.
 | AD-0078 | Proposed | Reuse a local owner reference across companies without claiming a service identity. |
 | AD-0079 | Proposed | Keep review selections separate from the imported collection. |
 | AD-0080 | Proposed | Compare the proposed company without changing its implementation path. |
+| AD-0083 | Proposed | Validate library contributions separately from publication. |
 | AD-0082 | Proposed | Separate imported observations from design intent and deployment evidence. |
 | AD-0081 | Proposed | Separate post-setup Studio comparisons from preflight for the same design. |
 | AD-0066 | Proposed | Trace a local change plan to a saved decision. |

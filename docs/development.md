@@ -557,6 +557,30 @@ This walkthrough does not perform a deployment.
 For a captioned recording of the installed rehearsal, see the
 [invoice filming guide](implementation/invoice-film.md).
 
+### Check community library changes
+
+From app, run `npm run library:check -- ../../process-blueprints` with a
+local Git checkout of the library. Append the full baseline commit ID to
+check a proposed update against that revision. Both trees must exist in
+the library checkout. Commit test edits on a local branch first. The
+command reads committed files, ignoring worktree edits. It does not
+publish, sign in, run a workflow or execute code in the library.
+
+The check covers the standalone public process and its optional linked
+invoice collection. It imports both through Composer, checks author and
+license fields, compares the linked files, tests expected quantities and
+checks routes to actions. A failed design number identifies its position
+in Git tree order. For an update preserve process identity, existing
+credits, review steps and branches, and increase the pack and collection
+revisions together. For a different control, propose a separate design.
+
+The scanner can miss sensitive information. Inspect every file before
+upload, including markdown, diagrams and source excerpts. Confirm reuse
+rights, synthetic evidence and unchanged review authority. Verify names,
+IDs, source history and the real meaning of any changed step manually.
+The checks cannot prove the author is authorized, establish the source
+of new content or verify execution against a live system.
+
 ## Build Verification
 
 Run the offline gates from the repository root:
