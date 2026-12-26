@@ -354,7 +354,12 @@ Use a scheduled review or supervised lookup if the right event is missing.
 For a Finance start, open **Rehearse sample invoice events**. Set the
 instance label, company scope, payload version and eligibility filter in
 **Operating decisions**. Walk through duplicate deliveries while a case
-is active and after completion. Try two comma-separated company codes
+is active and after completion. Change **What happens to the first run?**
+to compare a confirmed result with a pending or unknown one. Choose
+**Next event** to see the same invoice arrive again. A pending run makes
+the duplicate wait. An unknown result requires reconciliation, even if a
+newer revision arrives. Only a matching completion releases the case.
+Try two comma-separated company codes
 under **Named legal entities** to see the same invoice number count as a
 different case. Changing the design restarts the example. The example uses
 synthetic permission, eligibility and revision evidence. It does not run

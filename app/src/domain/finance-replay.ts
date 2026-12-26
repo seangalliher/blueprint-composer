@@ -14,8 +14,10 @@ type Delivery = {
   eligible: boolean | null
   origin: 'external' | 'self' | 'unknown'
 }
-type Sample = { label:string; delivery:Delivery; finish?:boolean }
-type Verdict = 'Start' | 'Ignore' | 'Review' | 'Wait'
+export const outcomes = ['Completion confirmed','Still running','Result unknown'] as const
+type Outcome = typeof outcomes[number]
+type Sample = { label:string; delivery:Delivery; result?:{start:number; outcome:Outcome} }
+type Verdict = 'Start' | 'Ignore' | 'Review' | 'Wait' | 'Complete'
 
 export function rehearsalScope(plan: Finance) {
   if (!workflowStart.safeParse(plan).success || !plan.instance || !plan.payloadVersion || !plan.scope || !plan.filter)
@@ -29,17 +31,18 @@ export function rehearsalScope(plan: Finance) {
 
 type Scope = Extract<ReturnType<typeof rehearsalScope>, {entities:string[]}>
 
-export function sampleDeliveries(scope: Scope): Sample[] {
+export function sampleDeliveries(scope: Scope, outcome:Outcome=outcomes[0]): Sample[] {
   const initial: Delivery = {
     instance:scope.instance, category:scope.category, event:scope.event, schema:scope.schema,
     entity:scope.entities[0], key:'INV-42', version:2, current:2, allowed:true, eligible:true, origin:'external',
   }
-  const sample = (label:string, patch:Partial<Delivery> = {}, finish = false) =>
-    ({label, delivery:{...initial,...patch}, finish})
+  const sample = (label:string, patch:Partial<Delivery> = {}) =>
+    ({label, delivery:{...initial,...patch}})
   return [
     sample('An invoice qualifies'),
-    sample('A second copy arrives while work is active', {}, true),
-    sample('The same change arrives after completion'),
+    sample('A second copy arrives while work is active'),
+    {...sample('Check the original run'),result:{start:0,outcome}},
+    sample('The same change arrives again'),
     sample('An older change arrives late', {version:1}),
     sample('The workflow updates its own record', {version:3,current:3,origin:'self'}),
     sample('Another company sends the same invoice number', {entity:scope.entities[1] ?? 'OUT OF SCOPE'}),
@@ -52,9 +55,9 @@ export function sampleDeliveries(scope: Scope): Sample[] {
 }
 
 export function replayDeliveries(scope: Scope, samples: Sample[]) {
-  const active = new Map<string, number>()
+  const active = new Map<string, {start:number; version:number; uncertain:boolean}>()
   const completed = new Map<string, number>()
-  function decide(d: Delivery, key:string): [Verdict,string] {
+  function decide(d: Delivery, key:string, start:number): [Verdict,string] {
     if (!scope.entities.includes(d.entity)) return ['Ignore','Outside the selected companies.']
     if (d.allowed !== true) return ['Review','Confirm the caller has access to this company.']
     if (d.instance !== scope.instance || d.category !== scope.category || d.event !== scope.event || d.schema !== scope.schema)
@@ -65,21 +68,32 @@ export function replayDeliveries(scope: Scope, samples: Sample[]) {
     if (d.origin === 'self') return ['Ignore','Prevent the workflow from starting itself.']
     if (!d.eligible) return ['Ignore','The record fails the eligibility check.']
     if (d.version !== d.current) return ['Review','Reconcile with the current Finance record before continuing.']
+    if (active.get(key)?.uncertain) return ['Review','Reconcile the original run before retrying this invoice.']
     if (active.has(key)) return ['Wait','One run owns this case. Recheck after it finishes.']
     const previous = completed.get(key)
     if (previous !== undefined && previous >= d.version)
       return previous === d.version ? ['Ignore','This revision has already been handled.'] : ['Review','A newer revision has already completed.']
-    active.set(key,d.version)
+    active.set(key,{start,version:d.version,uncertain:false})
     return ['Start','Reserve this company, invoice and revision for one run.']
   }
-  return samples.map(({label,delivery,finish}) => {
-    const key = JSON.stringify([delivery.entity,delivery.key.trim()])
-    const [verdict,reason] = decide(delivery,key)
-    const reserved = active.get(key)
-    if (finish && reserved !== undefined) {
-      completed.set(key,reserved)
-      active.delete(key)
+  function checkRun(key:string, delivery:Delivery, result:NonNullable<Sample['result']>): [Verdict,string] {
+    const run = active.get(key)
+    if (!run || run.start!==result.start || run.version!==delivery.version ||
+        delivery.instance!==scope.instance || delivery.category!==scope.category ||
+        delivery.event!==scope.event || delivery.schema!==scope.schema || delivery.allowed!==true)
+      return ['Review','The result does not match an accessible run for this invoice revision.']
+    if (result.outcome==='Still running') return ['Wait','The original run still owns the invoice.']
+    if (result.outcome!=='Completion confirmed') {
+      run.uncertain=true
+      return ['Review','No confirmed result. Keep this case on hold until reconciled.']
     }
+    completed.set(key,run.version)
+    active.delete(key)
+    return ['Complete','The original run finished. Remember this revision before accepting more work.']
+  }
+  return samples.map(({label,delivery,result},index) => {
+    const key = JSON.stringify([delivery.entity,delivery.key.trim()])
+    const [verdict,reason] = result ? checkRun(key,delivery,result) : decide(delivery,key,index)
     return {label,delivery,verdict,reason}
   })
 }
