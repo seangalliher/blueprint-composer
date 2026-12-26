@@ -1013,6 +1013,9 @@ keeps both strictly separate from **modeled economics**:
   breakdown), and include credits spent by **authoring, testing, and
   evaluating** as well as running. A missing figure is displayed as
   **Unavailable** and is never converted to zero.
+
+### Review workflow coverage
+
 - **Start from the inventory.** In **Workflows**, choose **Link an existing
   workflow**, then **Find workflows in Studio**. Pick a workflow and select
   the receiving company and process. Review the owner, revision and intended
@@ -1058,7 +1061,10 @@ keeps both strictly separate from **modeled economics**:
 - **Compare workflow starts.** On a linked workflow, open **Compare workflow
   starts** and choose **Inspect Studio definition**. This reads the definition
   once and compares its trigger with the owner description and process design.
-  A workflow for a single step can legitimately start differently. Counts
+  A workflow for a single step can legitimately start differently. When
+  a schedule has additional timing rules or conditions, review them in
+  Studio even if the interval matches. Only the categories of settings
+  appear here. Unsupported intervals require manual comparison. Counts
   include recognized operations in alternative branches, even if they never
   ran. The comparison does not confirm activation, eligibility rules or
   Cowork task identity. No definition is imported or saved.

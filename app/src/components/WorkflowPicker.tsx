@@ -198,6 +198,7 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
       <button type="button" className="pf-link" disabled={busy} onClick={()=>void check(true)}>Inspect Studio definition</button>
       {evidence && <section aria-label="Studio definition comparison" aria-live="polite">
         <p><strong>Studio · {labels[evidence.kind]}</strong>{evidence.interval && ' · '+evidence.interval} · {new Date(evidence.checkedAt).toLocaleString()}</p>
+        {evidence.scheduleLimits?.length ? <p>Review in Studio · {evidence.scheduleLimits.join(' · ')}</p> : null}
         <p>Owner · {owner ? labels[owner]+' · '+compareStart(evidence,owner) : 'No start recorded.'}</p>
         <p>Process design · {kind ? labels[kind]+' · '+compareStart(evidence,kind,plan) :
           'Review the linked blueprint revision and its start.'}</p>

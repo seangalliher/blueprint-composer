@@ -73,6 +73,14 @@ not affiliated with or endorsed by Microsoft.
 
 ## Capabilities
 
+- **Map workflows you already have.** In **Workflows**, choose **Link an
+  existing workflow** and **Find workflows in Studio**. Search the selected
+  sandbox for a workflow, link it to a company process and review the
+  intended outcome. For example, record where a supplier invoice workflow
+  calls a Cowork task and who owns the review. Filter by **Shared** to
+  compare its role across processes. The link stays local. Studio retains
+  the workflow. Task descriptions come from the owner, and a successful
+  run alone cannot establish savings. [Review workflow coverage](docs/user-guide.md#review-workflow-coverage).
 - **Evidence-linked blueprints.** Deterministic extraction creates draft models
   from requirements without a native connection. Nodes are editable, reviews are
   explicit, and every revision is retained in append-only SQLite history. A

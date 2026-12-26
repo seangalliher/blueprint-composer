@@ -12,7 +12,7 @@ function host(step:Record<string,unknown>) {
   return object(object(step.inputs)?.host)
 }
 
-function classify(triggers:unknown):Pick<ObservedStart,'kind'|'interval'> {
+function classify(triggers:unknown):Pick<ObservedStart,'kind'|'interval'|'scheduleLimits'> {
   const entries = Object.values(object(triggers) ?? {})
   const start = entries.length===1 && object(entries[0])
   if (!start) return {kind:'unknown'}
@@ -26,7 +26,15 @@ function classify(triggers:unknown):Pick<ObservedStart,'kind'|'interval'> {
       const target = recurrence(value)
       return cadence?.frequency===target.frequency && cadence.interval===target.interval
     })
-    return {kind:'schedule',interval}
+    // Report the presence of extra constraints without disclosing expressions or values.
+    const limits:NonNullable<ObservedStart['scheduleLimits']>=[]
+    if (cadence?.timeZone!==undefined && cadence.timeZone!=='UTC') limits.push('Time zone')
+    if (cadence?.schedule!==undefined) limits.push('Calendar')
+    if (cadence?.startTime!==undefined) limits.push('Start time')
+    if (start.conditions!==undefined) limits.push('Trigger conditions')
+    if (Object.keys(cadence ?? {}).some(key=>!['frequency','interval','timeZone','schedule','startTime'].includes(key)) ||
+      Object.keys(start).some(key=>!['type','recurrence','conditions','metadata'].includes(key))) limits.push('Other settings')
+    return {kind:'schedule',interval,...(limits.length ? {scheduleLimits:limits} : {})}
   }
   if (start.type==='OpenApiConnectionWebhook' || start.type==='OpenApiConnection') {
     const source = host(start)

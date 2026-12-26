@@ -26,6 +26,19 @@ it('separates the observed recurrence from task types without returning owner te
   expect(compareStart(result,'schedule',{...plan,frequency:'Every 4 hours'})).toMatch(/different interval/)
 })
 
+it('warns about additional recurrence settings without exposing conditions or assuming an equivalent schedule',()=>{
+  const plan = {kind:'schedule',frequency:'Every hour',zone:'UTC',daylight:'Keep UTC time',caseKey:'Invoice',checkpoint:'Last'} as const
+  const trigger={type:'Recurrence',conditions:['private'],recurrence:{frequency:'Hour',interval:1,timeZone:'private',
+    schedule:{hours:[4]},startTime:'private',additional:'private'}}
+  const result=inspect({a:trigger})
+  expect(result.scheduleLimits).toEqual(['Time zone','Calendar','Start time','Trigger conditions','Other settings'])
+  expect(JSON.stringify(result)).not.toContain('private')
+  expect(compareStart(result,'schedule',plan)).toContain('Review timing')
+  expect(compareStart(result,'schedule',{...plan,zone:'Local'})).toContain('Compare timing')
+  const dynamic=inspect({a:{type:'Recurrence',recurrence:{frequency:'Week',interval:1}}})
+  expect(compareStart(dynamic,'schedule',plan)).toContain('Compare timing')
+})
+
 it('recognizes the connector operation independently from the event name',()=>{
   const event = {...connector('SubscribeOnABusinessEvent'),type:'OpenApiConnectionWebhook'}
   expect(inspect({a:event}).kind).toBe('finance')

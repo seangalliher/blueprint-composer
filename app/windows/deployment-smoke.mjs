@@ -633,7 +633,7 @@ try {
     inspections++
     expect(r.request().postDataJSON()).toEqual({processId:local[1].id,processVersion:local[1].version,
       workflowId:linkedId,environmentId:env.id,signInKey})
-    return r.fulfill({json:{checkedAt:now,kind:'schedule',interval:'Every hour',agents:1,financeReads:2,erpMcp:0}})
+    return r.fulfill({json:{checkedAt:now,kind:'schedule',interval:'Every hour',scheduleLimits:['Calendar','Trigger conditions'],agents:1,financeReads:2,erpMcp:0}})
   })
   await page.getByText('Compare workflow starts',{exact:true}).click()
   expect(inspections).toBe(0)
@@ -642,6 +642,7 @@ try {
   await expect(observed).toContainText('Studio · Schedule · Every hour')
   await expect(observed).toContainText('Owner · F&O business event · Different trigger type')
   await expect(observed).toContainText('Finance GetItems 2')
+  await expect(observed).toContainText('Review in Studio · Calendar · Trigger conditions')
   await checkAccess(page,'Compare workflow starts')
   await page.route(startRoute,r=>r.fulfill({status:403,json:{error:'Denied'}}),{times:1})
   await button('Inspect Studio definition').click()
