@@ -44,6 +44,43 @@ independent review of disputed invoices?
    If late payment persists, investigate the next delay before adding more
    automation.
 
+## Keep the core lean as automation grows
+
+In this design, Dynamics 365 records the receipt, invoice, posting and
+financial controls. A Copilot Studio workflow can gather evidence, ask an
+agent to explain an exception and route it to a person. The business owns
+the rule. Record where each rule is enforced, who can change it and which
+version of the underlying setup a workflow depends on. Moving a decision
+into a workflow must never weaken an ERP control.
+
+## How one implementation helps the next
+
+Consider a supplier who delivers eight units on Monday and two on Tuesday.
+A workflow that checks only Monday's receipt will keep reporting a shortage
+even after the second delivery. Two companies can learn from that mistake
+without using the same chart of accounts or approval limits.
+
+1. **Optimize locally.** Compare all eligible receipts for the order line
+   in the same unit, accounting for reversals. Hold ambiguous matches for
+   investigation. Test eight plus two, a reversed second receipt and a
+   duplicate reference. Keep the controller's decision. Compare review
+   time and reopened cases against a baseline.
+2. **Share the lesson.** Propose the general matching rule, synthetic
+   examples, expected outcomes and limitations in a GitHub pull request.
+   Leave local approvals, business records, results and environment
+   bindings with the company.
+3. **Reuse independently.** A second owner reviews the change against
+   their version. They might keep a separate quantity tolerance and
+   require a local controller. Rehearse both the shared cases and their
+   local exceptions before approving a new deployment.
+4. **Feed back the next improvement.** If a unit conversion changes the
+   result, contribute a synthetic failing case and a proposed revision.
+   Each company decides when to adopt it.
+
+This is a design example. [The community feedback loop](https://github.com/seangalliher/blueprint-composer/issues/142)
+tracks the remaining work to guide these steps in Composer. The
+[Alpha walkthrough](alpha-preview.md) identifies the supported rehearsals.
+
 ## What the community can contribute
 
 Share reusable process designs through the [blueprint library](https://github.com/seangalliher/process-blueprints).
@@ -72,6 +109,8 @@ for current capabilities.
 
 Track [environment selection](https://github.com/seangalliher/blueprint-composer/issues/115),
 [shared implementation plans](https://github.com/seangalliher/blueprint-composer/issues/117)
-and [measured outcomes](https://github.com/seangalliher/blueprint-composer/issues/118).
+[measured outcomes](https://github.com/seangalliher/blueprint-composer/issues/118),
+[configuration capture](implementation/company-capture.md) and
+[enterprise history](implementation/model-history.md).
 A reviewed improvement can be proposed for the local design or sanitized
 and contributed back to the shared library.
