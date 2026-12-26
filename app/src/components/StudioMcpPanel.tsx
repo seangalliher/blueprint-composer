@@ -871,7 +871,7 @@ export function StudioMcpPanel({
         if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
         // The service checks the environment that it has selected against the one that was asked for, and this page may have been shown another connection since.
         if (scope !== connectionScope(statusRef.current) || report.environmentId.toLowerCase() !== environmentId.toLowerCase()) return connectionChanged()
-        setInventory(report)
+        setInventory(deployment ? null : report)
         setWorkflowsOutcome({ scope, read: { state: 'read', count: report.workflows.length, truncated: report.truncated, skipped: report.skippedEntries } })
       })
       .catch(failure => {
@@ -1183,6 +1183,23 @@ export function StudioMcpPanel({
             </>
           )}
           <StudioReadiness heading={Heading==='h3'?'h4':'h5'} readiness={readiness} />
+          {deployment && status.ready && (
+            <div className="tool-group">
+              <button type="button" className="button button-secondary"
+                disabled={pendingTarget || inventoryBusy || anythingBusy}
+                onClick={handleCheckInventory}>
+                {inventoryBusy ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
+                Check environment workflows (read-only)
+              </button>
+              <span role="status" className="studio-mcp-meta">
+                {pendingTarget ? 'Select Use environment before checking the new target.'
+                  : inventoryBusy ? 'Reading the connected environment…'
+                  : inventoryError && !workflowsRead ? inventoryError
+                  : workflowsRead ? readiness.checks.find(check => check.id === 'workflows')?.detail
+                  : 'Check the connected environment without importing or changing workflows.'}
+              </span>
+            </div>
+          )}
           {status.ready && status.signInKey && status.environment?.type?.toLowerCase() === 'sandbox' && (
             <ProcessInspection key={JSON.stringify([status.signInKey, status.environment.id])} environment={status.environment.id} signInKey={status.signInKey} disabled={anythingBusy} />
           )}

@@ -92,7 +92,7 @@ try {
   const now=new Date().toISOString()
   const status=()=>({transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,account:'owner@example.org',signInKey,
     environment:env,environmentAllowed:true,onlineToolCount:12,ready:true,contractVerified:true,checkedAt:now})
-  const writes=[], validations=[], reads=[], support=[]
+  const writes=[], validations=[], reads=[], support=[], inventoryChecks=[]
   await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{jobs:[],artifacts:[],entries:[]}}))
   await page.route('**/api/process-catalog',route=>route.fulfill({json:records}))
   const company={id:'55555555-5555-4555-8555-555555555555',name:'North Ltd',version:1,entity:'NTH'}
@@ -132,6 +132,12 @@ try {
     if(path.endsWith('/environment')){
       env=envs.find(e=>e.id===req.postDataJSON().environment)
       return reply(status())
+    }
+    if(path.endsWith('/inventory')){
+      inventoryChecks.push([req.method(),new URL(req.url()).searchParams.get('environmentId')])
+      if(inventoryChecks.length===1)return route.fulfill({status:403,json:{error:'Read denied'}})
+      return reply({environmentId:env.id,environmentName:env.name,workflows:[],unregisteredCount:0,
+        skippedEntries:1,truncated:true,checkedAt:now})
     }
     if(path.endsWith('/capacity'))return reply({status:'known',available:50,entitled:50,used:0,payAsYouGo:false,environmentId:env.id,unit:'credits',checkedAt:now})
     if(path.endsWith('/unresolved'))return reply({attempts:[]})
@@ -249,6 +255,20 @@ try {
     await page.getByLabel(/Confirm creating one unpublished/).check()
   }
   expect(writes).toEqual([])
+  await page.locator('.deploy-settings > summary').click()
+  const workflowCheck=button('Check environment workflows (read-only)')
+  const readiness=page.locator('.studio-readiness')
+  await expect(readiness).toContainText('Maker access reported')
+  expect(inventoryChecks).toEqual([])
+  await workflowCheck.click()
+  await expect(readiness).toContainText('The workflows could not be read')
+  await expect(button('Review in Studio')).toHaveCount(0)
+  await workflowCheck.click()
+  await expect(readiness).toContainText('No workflows were found in what could be read of West.')
+  await expect(readiness).toContainText('1 entry could not be read')
+  expect(inventoryChecks).toEqual([['GET',env.id],['GET',env.id]])
+  expect(writes).toEqual([])
+  await page.locator('.deploy-settings > summary').click()
   await validate()
   const picker=page.locator('#studio-mcp-environment')
   await page.locator('.deploy-settings > summary').click()
@@ -262,6 +282,7 @@ try {
   await expect(picker).toHaveValue(envs[0].id)
   await directory.getByRole('button',{name:'Choose target · East · '+envs[1].id}).click()
   await expect(picker).toBeFocused()
+  await expect(workflowCheck).toBeDisabled()
   await expect(picker).toHaveValue(envs[1].id)
   await expect(picker.locator('option:checked')).toContainText(envs[1].id)
   await expect(page.locator('#studio-mcp-environment-id')).toContainText(envs[1].id)
@@ -275,7 +296,7 @@ try {
   await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
   envs[1].canAuthor=false
   await button('Use environment').click()
-  const readiness=page.locator('.studio-readiness')
+  await expect(readiness).not.toContainText('what could be read of West')
   await expect(readiness).toContainText('Maker access is unavailable')
   await expect(readiness).toContainText('After access is restored, select Use environment again')
   await expect(button('Create draft in Copilot Studio')).toHaveCount(0)

@@ -122,7 +122,7 @@ describe('readiness', () => {
     expect(readiness.checks.map(check => check.detail)).toEqual([
       'Signed in as maker@example.test.',
       'Finance Demo (Sandbox).',
-      'A Sandbox environment is allowed for authoring.',
+      'Maker access unverified. Ask your administrator to confirm the maker role before creating a draft.',
       '12 Copilot Studio tools are online.',
       'Verified against the contract captured on 2026-12-16.',
       '539,624.28 credits available (entitlement 375.42; used 0).',
@@ -280,5 +280,7 @@ it('skips explicit defaults, missing author rights and blocked candidates withou
  expect(result.notes.get(denied.id)).toContain('No author access')
  expect(adviseEnvironments([denied,sandbox,fallback],undefined,undefined,new Map([[sandbox.id,'No credits']])).recommended).toBeUndefined()
  expect(evaluateReadiness({...ready,environment:denied}).ready).toBe(false)
+ expect(evaluateReadiness({...ready,environment:{...developer,canAuthor:true}}).checks[2].detail).toContain('Maker access reported')
+ expect(evaluateReadiness({...ready,environment:developer},capacity,workflowsRead).checks[2].detail).toContain('Maker access unverified')
  expect(connectionScope({...ready,signInKey:'new-session'})).not.toBe(connectionScope(ready))
 })

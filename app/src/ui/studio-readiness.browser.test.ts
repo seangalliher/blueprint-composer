@@ -220,7 +220,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       expect(await checks()).toEqual([
         `Ready: Signed in. Signed in as ${account}.`,
         'Ready: Environment selected. Finance Demo (Sandbox).',
-        'Ready: Environment type allowed. A Sandbox environment is allowed for authoring.',
+        'Ready: Environment type allowed. Maker access unverified. Ask your administrator to confirm the maker role before creating a draft.',
         'Ready: Copilot Studio tools online. 12 Copilot Studio tools are online.',
         'Ready: Service contract verified. Verified against the contract captured on 2026-12-16.',
         'Ready: Copilot Credit capacity. 539,624.28 credits available (entitlement 375.42; used 0).',

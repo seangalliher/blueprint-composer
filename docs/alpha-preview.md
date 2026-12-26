@@ -302,6 +302,13 @@ company view or switch to all companies before starting. You can plan
 offline. For a design with no process, assign an owner and save the
 process first. Reopen the planner to include it.
 
+Expand **Change environment or check readiness** to see the connected
+target. Choose **Check environment workflows (read-only)** to check access
+without importing anything. A partial inventory cannot establish that the
+environment is empty. A failed read blocks draft review until resolved.
+A successful read does not establish maker access. If Studio does not
+report the role, confirm it with your administrator.
+
 For a collection, expand its step count to see the reviewer, the owner of the app,
 and which dependencies require separate setup. In a connected sandbox, choose
 **Check Studio support** once for the selected set. Composer checks the service
