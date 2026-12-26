@@ -5,7 +5,7 @@ import type { Passage } from './procedure-review'
 // Review cues only. The local table parser does not compile predicates.
 export function approvalCondition(...passages: string[]) {
   return passages.some(value =>
-    /\b(?:if|unless|when|whenever|except|above|below|over|under|exceeds?|exceeding|greater than|less than|more than|at least|at most|up to|only for|subject to|provided that|depending on|in excess of|higher than|lower than)\b|[<>≤≥]/i.test(value),
+    /\b(?:if|unless|when|whenever|except|above|below|over|under|exceeds?|exceeding|greater than|less than|more than|at least|at most|up to|only (?:for|after|once)|without|until|subject to|provided that|depending on|in excess of|higher than|lower than|must not|never|cannot|prohibited|forbidden)\b|[<>≤≥]/i.test(value),
   )
 }
 

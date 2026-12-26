@@ -100,7 +100,7 @@ export function procedureCues(source:string, rows:Passage[]){
     for(const sentence of line.matchAll(/.+?(?:[.!?](?=\s|$)|$)/g)){
       const body=sentence[0].trim()
       const approval=/\b(?:approv(?:e[sd]?|al[s]?|ing)|authori[sz](?:e[sd]?|ation)|sign[ -]?off|countersign[s]?)\b/i.test(body)
-      const restriction=/\b(?:never|cannot|must not|may not|do not|shall not|prohibited|forbidden|unless|except|only if|only when|without|on hold|hold until|no payment|no posting|no refunds?)\b|n['’]t\b/i.test(body)
+      const restriction=/\b(?:never|cannot|(?:must|may|do|does|shall|should|can|will)\s+not|not\s+(?:allowed|permitted|authorized|authorised|approved)|prohibited|forbidden|unless|except|only\s+(?:if|when|after|once)|without|on\s+hold|hold\s+until|no\s+(?:payments?|postings?|refunds?|approvals?|credits?|invoices?))\b|n['’]t\b/i.test(body)
       if(!approval && !restriction)continue
       const offset=start+sentence.index+sentence[0].indexOf(body)
       const end=offset+body.length

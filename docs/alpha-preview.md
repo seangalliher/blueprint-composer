@@ -78,7 +78,8 @@ validate** to finish without sending a definition to Studio.
    the linked step’s classification. Repeated phrases can remain flagged.
    This English keyword check can miss conditions or flag a prohibition.
    **Check restrictions** highlights possible prohibitions and exceptions,
-   including passages omitted by the step suggestions. Select an excerpt
+   even before you add the first step. Check excluded passages and passive
+   wording such as “Payment is not permitted.” Select an excerpt
    and add it, or review the linked step. Choose **Rule** if appropriate
    and assign a responsible role. This records a limit in the design.
    Enforcement requires separate implementation and testing. A passage

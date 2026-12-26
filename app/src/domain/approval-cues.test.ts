@@ -31,6 +31,14 @@ it('keeps restrictions distinct from approval language and ignores routine actio
   expect(approvals).toHaveLength(0)
   expect(procedureCues('Read the invoice. Note the receipt.',[]).restrictions).toEqual([])
 })
+it('flags passive and conditional restrictions before the first step exists',()=>{
+  for(const phrase of ['No payments are allowed.', 'Approval is not permitted without a receipt.',
+    'The clerk should not release a credit.', 'Post only after clearing the hold.', 'Invoice approval is not allowed.']){
+    const hit=procedureCues(phrase,[]).restrictions
+    expect(hit).toEqual([{start:0,end:phrase.length,index:undefined}])
+  }
+  expect(procedureCues('Review the approval history. Open the customer account.',[]).restrictions).toEqual([])
+})
 it('keeps ambiguous, partial, negative and conditional cues for human review',()=>{
   for(const phrase of [line,'Do not authorize this.', 'No sign-off unless reviewed.']){
     const approval={...row,kind:'Approval' as const,quote:phrase}

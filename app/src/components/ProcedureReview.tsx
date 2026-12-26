@@ -81,7 +81,7 @@ export function ProcedureReview({
           help:'These English phrases may need a human decision. Check the surrounding text, especially exceptions and repeated wording. No steps change automatically.'},
         {title:'Check restrictions', cues:restrictions, count:ruleLimit, more:showRules, type:'restrictions',
           help:'Check for exceptions or actions the procedure forbids. Add any missing passage or review its step. Choosing Rule documents a limit without enforcing it.'},
-      ].map(group=>rows.length>0 && group.cues.length>0 && <details key={group.type}>
+      ].map(group=>group.cues.length>0 && <details key={group.type}>
         <summary>{group.title} ({group.cues.length})</summary>
         <p>{group.help}</p>
         {group.cues.slice(0,group.count).map(({start,end,index})=>{

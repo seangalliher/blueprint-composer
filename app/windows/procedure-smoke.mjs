@@ -294,6 +294,20 @@ try {
   await page.goto('http://127.0.0.1:48968/?view=portfolio')
   await library()
   await button('Start with a procedure').click()
+  await field('Choose procedure').setInputFiles({
+    name:'Limits.txt',mimeType:'text/plain',
+    buffer:Buffer.from('Payment is not permitted. A controller must approve any exception.'),
+  })
+  await expect(page.getByText('Check approval wording (1)')).toBeVisible()
+  await page.getByText('Check restrictions (1)').click()
+  await button('Select source passage').click()
+  await expect(button('Add selected passage')).toBeFocused()
+  await button('Add selected passage').click()
+  await expect(field('Responsible role').first()).toHaveValue('')
+  await expect(button('Save process')).toBeDisabled()
+  await page.goto('http://127.0.0.1:48968/?view=portfolio')
+  await library()
+  await button('Start with a procedure').click()
   const text = 'The clerk checks evidence. A manager must approve the return.'
   await field('Choose procedure').setInputFiles({
     name: 'Returns.txt',
