@@ -299,6 +299,13 @@ blueprint. Leave out credentials, connection IDs and private data.
 | Agent call | Who may invoke it, what inputs are required and what should it return? |
 
 Use **Operating decisions** to record exceptions before implementation.
+In **Decision Lab → Credits & ROI**, expand **What if the workflow starts more or less often?**
+to compare monthly starts with eligible cases. For example, 20 batches of
+25 invoices, six empty checks, one discarded duplicate and three retries
+mean 30 starts for 500 invoices. Enter rates for the start only. Set an
+explicit zero for free starts. Blank rates stay unknown. These temporary
+estimates leave the saved baseline and exported ROI unchanged.
+
 For a scheduled review, decide how to handle clock changes, empty scans,
 batch size, missed checks and overlapping runs. Keep the last completed
 record separate from the policy for catching up. For an agent call, record

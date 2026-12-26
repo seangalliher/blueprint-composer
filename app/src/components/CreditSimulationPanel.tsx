@@ -12,6 +12,7 @@ import {
   type CreditSimulationInputs,
   type SimulationPath,
 } from '../domain/credit-simulation'
+import { StartLoadPanel } from './StartLoadPanel'
 import { Badge } from '../ui/Controls'
 import './CreditSimulationPanel.css'
 
@@ -143,6 +144,7 @@ export function CreditSimulationPanel({
 
         {variant === 'full' && (
           <>
+            <StartLoadPanel key={JSON.stringify([blueprint.id,blueprint.version])} base={projection} design={blueprint.nodes.find(n=>n.kind==='trigger')?.startPlan}/>
             {!selectedPath && (
               <div className="credit-sim-paths" role="group" aria-label="Simulated workflow path">
                 {SIMULATION_PATHS.map(entry => (

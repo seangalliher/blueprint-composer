@@ -35,6 +35,12 @@
   color: var(--pbc-text-muted);
 }
 
+.credit-sim-load { border-top: 1px solid var(--pbc-border); font-size: 14px; overflow-wrap: anywhere; }
+.credit-sim-load summary { cursor: pointer; color: var(--pbc-link); font-weight: 600; padding-block: 12px; }
+.credit-sim-load[open] > :not(summary) { margin-block: 12px; }
+.credit-sim-load .field { min-width: 0; }
+.credit-sim-load input { width: 100%; min-width: 0; }
+
 .credit-sim-inputs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

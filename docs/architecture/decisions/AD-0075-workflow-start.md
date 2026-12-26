@@ -52,6 +52,21 @@ only recorded choices in authoring output. Offer details inline on demand
 so drafting the first process step stays simple. All proposed starts remain
 ineligible for live deployment.
 
+## Trigger volume and costs
+
+A case is not a start. An extra delivery may stop before a case begins.
+A scheduled scan may admit several cases. A separate what-if calculation
+uses monthly cases from Decision Lab and explicit counts of productive
+starts, empty checks, discarded duplicates and extra attempts. Categories
+are disjoint. Exclude rework that already enters the case mix.
+
+Replace the baseline's single deterministic trigger per case only when
+every weighted path has one such trigger. Use the owner's all-in credits
+per attempt, including any trigger checks. Leave volume, price, latency and
+tool usage unknown until provided. Never infer an MCP call from an event.
+The working comparison is local to the open panel and does not change
+the saved blueprint, baseline ROI or reports.
+
 ## Validation
 
 Check input shapes, revision editing, package round trips, unsupported

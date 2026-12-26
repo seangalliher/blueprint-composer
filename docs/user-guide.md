@@ -73,6 +73,11 @@ state. Exiting or reloading discards tour edits, not saved workspace content.
    agent model choices and see their cost impact). A repeat creates no
    additional example records. **Clear example records** replays the normal
    case without losing model choices or restarting the tour.
+   In the full **Credits & ROI** view, expand **What if the workflow starts
+   more or less often?** to model batching, empty checks, duplicate deliveries
+   and retries. Enter the average credits and tool calls for one start,
+   excluding steps already counted downstream. The temporary comparison
+   uses the current case mix and unit price. Clear it to reset those inputs.
 6. Outcomes: Review the modeled monthly Copilot Credit spend, ERP MCP cost,
    and projected ROI linked live from Step 5 alongside the independent ten-case
    synthetic scorecard. Download the demo pack, then finish the tour. Baseline
