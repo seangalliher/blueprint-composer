@@ -321,6 +321,7 @@ export function Portfolio() {
   }
   function linkExisting(current?: ManagedProcess) {
     return <MapExistingWorkflow key={JSON.stringify([view.company,current?.id,current?.version])}
+      created={current ? undefined : p=>{reload(x=>x+1);open(p,'Blueprint')}}
       fromProcess={!!current} inspect={(p,w)=>open(p,'Workflows',w)}
       targets={(current?[current]:processes).map(p => ({ process:p, company:label(p), companyId:companyOf(p), revision:blueprints.find(b=>b.id===p.blueprintId)?.version }))}
       saved={p=>{

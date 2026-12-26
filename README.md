@@ -46,6 +46,12 @@ a separate Microsoft connector download, sandbox and permissions.
 Both paths let you reopen the design and inspect the workflow before
 connecting to Studio. Deployment requires a separate sign-in and review.
 
+**Already have a Studio workflow?** Open [Map existing work](docs/alpha-preview.md#generate-a-blueprint-from-existing-work)
+to inspect its configured paths. Link it to an existing company process or
+group operations into a [new local process draft](docs/alpha-preview.md#start-with-an-existing-workflow-and-no-sop).
+Reading a Studio definition requires sign-in. The draft stays separate from
+the original workflow.
+
 ## Overview
 
 Process Blueprint Composer is a local React workbench and Node.js API that helps

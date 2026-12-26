@@ -478,6 +478,21 @@ view. The corresponding Agent 365 record stays available for review.
 A partner agent with a matching name stays separate throughout. This
 example uses synthetic data only, without querying a tenant or sending mail.
 
+### Start with an existing workflow and no SOP
+
+In **Workflows → Map existing work**, select one workflow, generate its
+current-state blueprint and choose **Propose a new process**. Select one or
+more related operations and group them into a business step. Enter an action
+and role in your own words. Move or ungroup steps and review the proposed
+order, the number of omitted operations and the exact source text.
+
+**Save and open draft** creates a local, unassigned process with a design
+review. A proposal simplifies the selected operations into a sequence.
+Review branches, failures, loops and business controls separately. No Studio
+connection or original step labels are copied to the draft. Your own wording
+can become part of an exported blueprint. Keep it suitable for sharing.
+Use the existing link option instead if the process is already in your model.
+
 ### Follow a batch of invoices across systems
 
 In the invoice lab open **Monthly economics → Compare with case evidence →

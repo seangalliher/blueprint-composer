@@ -1,3 +1,5 @@
+import { DiscoveryDraft } from './DiscoveryDraft'
+import type { discoveryDraft } from '../domain/discovery-draft'
 import { CurrentStateMap } from './CurrentStateMap'
 import { currentState, type CurrentState } from '../domain/current-state'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -212,10 +214,12 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
   </div>
 }
 
-export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { fromProcess?: boolean; targets: Target[]; inspect:Inspect; saved: (p: ManagedProcess) => void }) {
+export function MapExistingWorkflow({ targets, saved, inspect, fromProcess,created }: { created?:(p:ManagedProcess)=>void; fromProcess?: boolean; targets: Target[]; inspect:Inspect; saved: (p: ManagedProcess) => void }) {
   const [open, setOpen] = useState(false)
   const [discovery,discover]=useState(false)
   const [map,displayMap]=useState<CurrentState>()
+  const [draft,propose]=useState(false)
+  const [draftError,warn]=useState(false)
   const [mapError,refused]=useState(false)
   const [choice, select] = useState<Choice>()
   const [environment, setEnvironment] = useState('')
@@ -235,6 +239,18 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
   const eligible = targets.filter(t => t.revision && !linked.includes(t) && t.process.workflows.length < 30)
   const fixed = fromProcess && targets.length === 1 ? targets[0] : undefined
   const target = fixed ? eligible.find(t => t === fixed) : eligible.find(t => t.process.id === id)
+  async function createLocal(value:ReturnType<typeof discoveryDraft>) {
+    if(saving || !draft || !map || !created || draftError)return
+    setSaving(true)
+    try {
+      if(!await sameSession()){reset();return}
+      const result=await requestJson<ManagedProcess>('/api/design/local',{method:'POST',body:JSON.stringify(value)})
+      reset()
+      setOpen(false)
+      created(result)
+    } catch {warn(true)}
+    finally {setSaving(false)}
+  }
   async function preview() {
     if (!identity || saving) return
     setSaving(true)
@@ -259,6 +275,8 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
     }
   }
   function reset() {
+    propose(false)
+    warn(false)
     displayMap(undefined)
     refused(false)
     select(undefined)
@@ -335,6 +353,10 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
             <small>Environment · {identity?.environmentId}</small>
             <small>Workflow · {identity?.workflowId}</small>
           </details>
+          {draft && map && <DiscoveryDraft map={map} busy={saving || draftError}
+            save={value=>void createLocal(value)} discard={()=>propose(false)}/>}
+          {draftError && <p role="alert">Could not confirm the draft. Close this window and check the portfolio before trying again.</p>}
+          {!draft && <>
           {discovery && <>
             <p>Read this workflow once. Only step names, operation types and paths appear here. Nothing runs or changes in Studio.</p>
             <button type="button" className="button button-secondary" disabled={saving || failure} onClick={()=>void preview()}>
@@ -342,6 +364,7 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
             </button>
             {mapError && <p role="alert">Could not verify the definition. Check Studio access and the selected workflow. Some structures are unsupported.</p>}
             {map && <CurrentStateMap map={map}/>}
+            {map && created && <button className="button button-primary" disabled={saving || failure} onClick={()=>propose(true)}>Propose a new process</button>}
           </>}
           {linked.map(t => {
             const link=t.process.workflows.find(w=>studioWorkflowIdentity(w.url)?.workflowId===identity?.workflowId &&
@@ -355,7 +378,7 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
               <button className="button button-secondary" disabled={saving} onClick={()=>{close();inspect(t.process,link)}}>Open contribution for {t.company} / {t.process.name}</button>
             </div>
           })}
-          {discovery && !targets.length ? <p>You can inspect this workflow before creating a process. Start a process when you are ready to link it.</p> : fixed ? (!target && !linked.length && <p>Check the current blueprint and the limit of 30 workflows per process.</p>) : eligible.length ? <label className="field">Company and process
+          {discovery && !targets.length ? <p>You can inspect this workflow before creating a process. Propose a new process after reviewing the map.</p> : fixed ? (!target && !linked.length && <p>Check the current blueprint and the limit of 30 workflows per process.</p>) : eligible.length ? <label className="field">Company and process
             <select value={id} onChange={e => setId(e.target.value)} disabled={saving || failure}>
               <option value="">Select a process</option>
               {eligible.map(t => <option key={t.process.id} value={t.process.id}>{t.company} / {t.process.businessArea} / {t.process.name}</option>)}
@@ -369,12 +392,13 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
           </>}
           {eligible.length>0 && <p>Save a local reference. The preview is temporary. This leaves Studio unchanged and does not verify the workflow or its results.</p>}
           {failure && <p role="alert">Could not confirm the saved link. Reload the portfolio and check the process before trying again.</p>}
+          </>}
         </div>}
       </div>
       <footer className="modal-footer">
-        {choice && !failure && <button className="button button-secondary" disabled={saving} onClick={back}>Back</button>}
+        {choice && !draft && !failure && <button className="button button-secondary" disabled={saving} onClick={back}>Back</button>}
         <button className="button button-secondary" disabled={saving} onClick={close}>Cancel</button>
-        {choice && eligible.length>0 && <button className="button button-primary" disabled={!target || saving || failure} onClick={() => void save()}>Save local link</button>}
+        {choice && !draft && eligible.length>0 && <button className="button button-primary" disabled={!target || saving || failure} onClick={() => void save()}>Save local link</button>}
       </footer>
     </Modal>}
   </>

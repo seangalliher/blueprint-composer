@@ -3,6 +3,40 @@
 .cs-history .pc-picker { grid-template-columns: minmax(0,1fr); }
 .cs-history :is(button,select) { max-width: 100%; min-width: 0; white-space: normal; }
 .cs-history .field { min-width: 0; }
+.modal.process-link-modal:has(.cs-proposal, .cs-map) { width: 960px; }
+.cs-proposal .cs-fields, .cs-proposal .cs-columns { display: grid; gap: 14px; min-width: 0; }
+.cs-proposal :is(h3, p, ol) { margin: 0; }
+.cs-proposal h3 { font-size: 15px; color: var(--pbc-text); }
+.cs-proposal :is(.cs-columns, .cs-confirm) p { margin: 6px 0 12px; }
+.cs-proposal ol { list-style-position: inside; padding: 0; }
+.cs-proposal li { padding: 10px; border-radius: 8px; margin-block: 6px; background: var(--pbc-bg-elevated); }
+.cs-proposal li::marker { font-weight: 700; color: var(--pbc-link); }
+.cs-proposal li small { display: inline; }
+.cs-proposal .cs-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.cs-proposal .field { margin-block: 6px; }
+.cs-proposal > .button { justify-self: start; }
+.cs-proposal .cs-available label:has(:checked) { background: var(--pbc-surface-soft); color: var(--pbc-link); }
+@media (min-width: 820px) {
+  .cs-proposal .cs-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .cs-proposal .cs-columns { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .cs-proposal .cs-step-fields { display: grid; grid-template-columns: minmax(0,3fr) minmax(0,2fr); gap: 8px; }
+  .cs-proposal .cs-step-fields input { width: 100%; }
+  .cs-proposal .cs-columns ol { max-height: max(300px,40dvh); overflow: auto; }
+}
+.cs-proposal {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--pbc-border);
+}
+.cs-proposal :is(input,button,.field) { min-width: 0; max-width: 100%; white-space: normal; }
+.cs-proposal summary { padding-block: 8px; cursor: pointer; }
+.cs-available { max-height: 33vh; overflow: auto; }
+.cs-available label { display: flex; gap: 10px; align-items: center; padding: 8px; cursor: pointer; }
+.cs-available input[type=checkbox] { width: 20px; height: 20px; flex-shrink: 0; }
 .cs-map {
   min-width: 0;
   padding: 12px;

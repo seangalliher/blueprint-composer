@@ -109,6 +109,19 @@ The [discovery provider review](../../implementation/discovery-providers.md)
 separates the directory connectors from the product MCP servers and
 defines the synthetic acceptance cases before any new tenant access.
 
+## Owner-authored process from a transient map
+
+Before there is a company or SOP, let the owner select steps from one
+Studio preview. Preserve the dependency map separately. The owner groups
+the selected steps and writes the business action and role for each group.
+The order is explicitly proposed by the owner. Do not turn a parallel path,
+an error route or a loop into an asserted sequence. Do not send the raw map
+to the local creation endpoint. Only store owner-approved business wording,
+step numbers and broad classifications in the normal local procedure format.
+Exclude environment, workflow identifier, labels, tool inputs, data and links.
+Use the existing atomic process creation path. The result is a separate
+unassigned draft with a design review, no automatic link or remote action.
+
 ## Case correlation in the invoice lab
 
 Allow an optional, transient report from minimized, externally correlated
