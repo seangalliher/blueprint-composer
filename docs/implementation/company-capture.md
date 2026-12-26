@@ -4,6 +4,8 @@ Roadmap proposal [#136](https://github.com/seangalliher/blueprint-composer/issue
 
 A consultant wants to reuse the production setup of a working plant. A finance lead wants to know which subsidiaries differ from the group standard and why. Both need the same starting point, a dated account of how one company was configured and which parts Composer could actually inspect.
 
+[Company and enterprise history](model-history.md) uses these dated observations alongside design and deployment records.
+
 ## What the consultant does
 
 1. In **Company Model → New → From Dynamics 365**, choose an environment and legal entity, or import a local export. Confirm both the environment and company in a persistent header. Allow a standalone company model to gain this binding later.

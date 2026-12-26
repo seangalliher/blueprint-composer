@@ -1,0 +1,36 @@
+# Company and enterprise history
+
+Proposal [#141](https://github.com/seangalliher/blueprint-composer/issues/141). Extend the operating history and date selection in #124. Use [configuration capture](company-capture.md) as one source. This feature is planned.
+
+## What changed since the acquisition?
+
+A group leader chooses **History** on the existing enterprise map. The map stays in place. A date control opens below it. The leader picks the acquisition date and today. One company joined, two plants gained production scheduling and three companies moved to a new invoice review workflow. Select the acquired company to see what it inherited, what it changed and what remains unverified.
+
+The model should answer both “How was the business operating then?” and “What evidence did we have at the time?”
+
+## Interaction
+
+- Default to the selected scope and latest known state. Offer a date picker, previous and next change, play, pause, compare and return to today. Support keyboard operation, reduced motion and a list with the same detail. Preserve date, filters and selection while drilling into a company, process or dependency.
+- Use the organization hierarchy for enterprise changes, the process map for handoffs and the configuration tree for setup. Highlight added, changed, moved, retired and unknown items with labels and shapes. Keep unchanged context quiet. Group large changes by initiative, approval or rollout wave. Count a shared change once and list affected companies separately.
+- Open a change to show before and after, reason, source, owner and approval where available, affected dependencies and related outcomes. Follow a process back to a capability, OKR and strategy or forward to the people, agents, workflows, apps and skills supporting it at that date. Display measured results separately from forecasts. Temporal proximity alone cannot establish business value.
+- Show proposed changes on demand. Comparing the plan with rollout should distinguish configuration, deployment, activation and evidence of use. Offer **Create draft from this date** with fresh bindings and a current compatibility check. Never rewind ERP data, restore access, activate a workflow or revive a prior approval.
+
+## Record history before building playback
+
+1. Assign durable identities to objects and relationships. Track display names, ownership percentages, operating assignments, parent changes, legal entity bindings, environment, component versions and dependency edges over time. Retain predecessor links for mergers and splits. A rename keeps identity. Reusing a company code must not join unrelated companies.
+2. For each revision record event ID, entity or edge ID, prior revision, action, source, scope, evidence reference, recorded UTC instant, effective interval, precision, reason, initiative and approver if available. Use start-inclusive and end-exclusive intervals. Record business dates with the relevant timezone. Distinguish design, approval, deployment, configuration observed, operation confirmed and retirement.
+3. Preserve two dates. A scan on June 10 may first see a module. Record “First observed June 10”. If an approved record received June 15 establishes a May 20 activation, append a linked correction. Today's reconstruction of June 1 can show it active. A view limited to evidence recorded by June 1 must still show unknown. Never infer the day a module was enabled from its first record or the day an agent was created from its first listing.
+4. Bootstrap existing workspaces at the earliest supported revision. Show earlier gaps. Store versioned changes with periodic checkpoints, deduplicate repeated imports using stable source identifiers and rebuild historical views from revisions valid at both selected dates. Do not silently apply today's hierarchy or shared blueprint to a historical company.
+5. Enforce current access on historical rows, graph paths, counts and exports. Keep restricted evidence separate from portable designs. Respect deletion and retention requirements. Show unavailable evidence without exposing protected details. Limit comparisons to equivalent scopes. Losing permission cannot prove retirement.
+
+## Acceptance walkthrough
+
+| Milestone | Evidence required | Expected result |
+| --- | --- | --- |
+| Group acquires Plant B | Dated ownership change | B appears on the effective date. Its existing ERP setup is marked first observed when captured. |
+| Production scheduling added | Capability design, configuration scan, separate owner confirmation | Users can see the gap between planned, configured and operating. |
+| New agent and app support invoice review | Versioned process links and per-company deployment receipts | One shared design appears across sites. Only deployed targets show the new version. |
+| Workflow upgraded while B retains a local exception | Version bindings, approval and expiry | Compare shows the local exception and the date drift review becomes necessary. |
+| Company renamed, late correction received, access narrowed | Stable identity, correction event and access policy | No duplicate company, both historical questions reproducible, no hidden objects disclosed. |
+
+Build in order. First replay saved process revisions, approved baselines and captures for one company. Then add enterprise ownership and shared dependencies. Finally add rollout playback and draft creation. Validate reload, out-of-order imports, identical timestamps, timezone boundaries, missing scans and comparison after a schema upgrade. Require the same results from replay and a checkpoint. Record the history storage and migration decision before implementation.
