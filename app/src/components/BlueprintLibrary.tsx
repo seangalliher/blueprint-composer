@@ -11,7 +11,8 @@ import { StarterOptions } from './StarterOptions'
 import { CollectionPanel } from './CollectionPanel'
 import { collectionKey } from '../domain/collections'
 import { adaptInvoiceStarter, libraryPack, creditExport, invoiceStarter, customizePack } from '../domain/library-pack'
-import { decodeProcessPack, PACK_LIMITS, type ProcessPack } from '../domain/process-packs'
+import { companyFormat, readCompanyFile } from '../domain/company-file'
+import { parseBoundedJson, decodeProcessPack, PACK_LIMITS, type ProcessPack } from '../domain/process-packs'
 import { downloadText, requestJson } from '../ui/workbench'
 
 export function Attribution({origin}:{origin:Origin}) {
@@ -31,7 +32,8 @@ export function Attribution({origin}:{origin:Origin}) {
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 const publicCollection='sha256:9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c'
 type Preview = { starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
-export function BlueprintLibrary({companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+export function BlueprintLibrary({openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+  openTemplate: (file:ReturnType<typeof readCompanyFile>)=>void
   companyDesigns: (community:boolean, matches:(value:string)=>boolean, busy:boolean)=>ReactNode
   guide?: ReactNode
   origins?: Record<string,Origin>
@@ -103,12 +105,16 @@ export function BlueprintLibrary({companyDesigns,blueprints,processes,sample,sta
       setDirty(false)
       credit('')
       describe('')
+      if (file && (parseBoundedJson(content) as {format?:string} | null)?.format===companyFormat) {
+        openTemplate(readCompanyFile(content))
+        return
+      }
       const pack = decodeProcessPack(content)
       if (pack.blueprints.length!==1 || pack.processes.length!==1 || pack.sources.some(s=>s.classification!=='public') || Object.keys(pack.extensions).some(k=>k!==collectionKey)) throw Error()
       const starterPack=source instanceof File ? file?.digest===publicCollection : complete
       returnKey.current = source instanceof File ? 'file' : complete ? 'starter' : (sharing?'share:':'row:') + source.id
       show({starter:starterPack ? pack : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
-    } catch { say('Use a single public Composer process pack under 2 MB. Check the design for private links, credentials and unsupported fields.') }
+    } catch { say('Use a public blueprint, collection or company template under 2 MB. Check the design for private links, credentials and unsupported fields.') }
     finally { lock(false) }
   }
   const mismatch=!!preview?.file&&!!expected.trim()&&expected.trim().toLowerCase().replace(/^sha256:/,'')!==preview.file.digest.slice(7)
@@ -222,7 +228,7 @@ export function BlueprintLibrary({companyDesigns,blueprints,processes,sample,sta
     <article ref={listPanel}>
       <h2>{community?'Starter designs included with Composer':'Start a process from an existing design'}</h2>
       <div className="pf-tools"><input type="search" placeholder="Find a blueprint" aria-label="Find a blueprint" value={query} onChange={e=>search(e.target.value)}/>
-        {!sample && <label>Import blueprint.json or collection.json <input data-library-entry="file" disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/></label>}
+        {!sample && <label>Import a blueprint, collection or company template (.json) <input data-library-entry="file" disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/></label>}
       </div>
       {starter && <button data-library-entry="starter" className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>10 billed, 8 received. Decide who should review the mismatch.</small><small>Complete collection · 7 designs including the Invoice Exception Workbench app</small></span>Preview</button>}
       {starter && <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">Open the invoice collection on GitHub ↗</a>}

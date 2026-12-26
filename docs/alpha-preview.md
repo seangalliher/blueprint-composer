@@ -1107,6 +1107,26 @@ together under a new name. Existing templates and company drafts stay intact.
 If a blueprint was replaced or history is unavailable, select the designs
 again in a new template.
 
+### Move a process template to another workspace
+
+In **Blueprint library → My library → Company templates**, choose a current
+template and **Share template**. Enter public credit and a short change note.
+Review every process and the complete JSON for confidential information,
+including instructions, outcomes, and collection assets. Only download if
+you have the rights to share it. Composer never uploads the file.
+
+On the receiving computer, use the main **Blueprint library** file picker
+or choose **Import template** in the same panel and select `company-template.json`. Review the declared credits and steps, choose
+a unique local name and assign an owner role per design. Import creates a
+template and shared drafts together. Choose a company separately to adopt
+them. Existing companies, configuration, original evidence, workflow links
+and review decisions stay in the source workspace.
+
+Files must fit the portable JSON limits (2 MB, up to 50 distinct process
+names) and contain only reusable public designs. A missing or restricted
+member blocks the whole import. If the app loses contact, check My library
+before trying again.
+
 In **Blueprint library → Community**, search for manufacturing or wholesale
 and choose **Preview template**. This opens the industry example without
 saving anything. Find saved sets in **My library → Company templates**.

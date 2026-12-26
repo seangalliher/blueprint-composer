@@ -14,6 +14,7 @@ import { requestJson } from '../ui/workbench'
 import { navigationSearch, type NavigationContext } from '../ui/navigation'
 import { Appearance } from './Appearance'
 import { portfolioMenu, menuLabel, type PortfolioPage as Page } from '../ui/portfolio-navigation'
+import type { readCompanyFile } from '../domain/company-file'
 import { CompanyTemplates } from './CompanyTemplates'
 import { starterKeys, starters, type Starter } from '../domain/industry-starters'
 import { Modal } from '../ui/Controls'
@@ -90,7 +91,7 @@ export function Portfolio() {
   const [draft, setDraft] = useState(0)
   const [score, setScore] = useState(false)
   const [sessions, remember] = useState<Record<string, OutcomeSession>>({})
-  const [libraryView, showLibraryView] = useState<Starter | 'templates'>()
+  const [libraryView, showLibraryView] = useState<Starter | 'templates' | ReturnType<typeof readCompanyFile>>()
   const [busy, lock] = useState(false)
   const [result, report] = useState<ReturnType<typeof rehearsalResult>>()
   const [explain, feedback] = useState('')
@@ -573,7 +574,7 @@ export function Portfolio() {
           </>}
           {!sample && page==='Business Process Catalog' && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
-          {page === 'Blueprint library' && <><BlueprintLibrary companyDesigns={(community,matches,pending)=>community
+          {page === 'Blueprint library' && <><BlueprintLibrary openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
             ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
               <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
                 <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
@@ -606,7 +607,8 @@ export function Portfolio() {
       </div>
     </main>
     {libraryView && !sample && page==='Blueprint library' && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
-      <CompanyTemplates example={libraryView==='templates'?undefined:libraryView} busy={busy} lock={lock}
+      <CompanyTemplates upload={typeof libraryView==='object'?libraryView:undefined}
+        example={typeof libraryView==='string' && libraryView!=='templates'?libraryView:undefined} busy={busy} lock={lock}
         initial={view.company} origins={data.origins} directory={directory} shared={shared} designs={templates}
         refresh={()=>reload(x=>x+1)} finish={company=>{showLibraryView(undefined);reload(x=>x+1);go({company,page:'Portfolio',mode:'Map',area:'',id:''})}}/>
     </Modal>}

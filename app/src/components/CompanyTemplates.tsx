@@ -1,3 +1,5 @@
+import type { readCompanyFile } from '../domain/company-file'
+import { TemplateExchange } from './TemplateExchange'
 import { starterKeys, starters, type Starter } from '../domain/industry-starters'
 import { templateLayers } from '../domain/template-layers'
 import { useEffect, useState } from 'react'
@@ -8,7 +10,8 @@ import { requestJson } from '../ui/workbench'
 
 const endpoint = '/api/companies/templates'
 
-export function CompanyTemplates({ example, refresh, origins, directory, shared, designs, initial, busy, lock, finish }: {
+export function CompanyTemplates({ upload, example, refresh, origins, directory, shared, designs, initial, busy, lock, finish }: {
+  upload?:ReturnType<typeof readCompanyFile>
   example?: Starter
   refresh: () => void
   origins?: import('../domain/contracts').BootstrapData['origins']
@@ -21,6 +24,8 @@ export function CompanyTemplates({ example, refresh, origins, directory, shared,
   finish: (company: string) => void
 }) {
   const [templates, list] = useState<CompanyTemplate[]>()
+  const [initialUpload,clearUpload] = useState(upload)
+  const [exchange, transfer] = useState<'import'|'export'|undefined>(upload?'import':undefined)
   const [revision, compare] = useState<TemplateReview>()
   const [revisionName, title] = useState('')
   const [choice, choose] = useState('')
@@ -128,6 +133,16 @@ export function CompanyTemplates({ example, refresh, origins, directory, shared,
       say('Check the company and shared revisions before retrying. Template names must be unique. Refresh to check the saved state.')
     } finally { lock(false) }
   }
+  if (exchange) return <TemplateExchange initial={initialUpload} source={exchange==='export'?template:undefined} busy={busy} lock={lock}
+    cancel={()=>{clearUpload(undefined);transfer(undefined)}} done={saved=>{
+      clearUpload(undefined)
+      transfer(undefined)
+      list(old=>[saved,...(old??[])])
+      pick(saved.id)
+      select('')
+      refresh()
+      say('Imported shared designs. Choose a target company when you are ready to tailor them.')
+    }}/>
   return <div className="pf-form" style={{overflowWrap:'anywhere'}}>
     <p>Reuse shared processes and their workflow designs. Each company gets editable local drafts. Studio links and ERP settings stay separate.</p>
     <label>Process template
@@ -136,6 +151,10 @@ export function CompanyTemplates({ example, refresh, origins, directory, shared,
         {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
       </select>
     </label>
+    {!revision && <div className="pf-tools">
+      <button disabled={busy} onClick={()=>transfer('import')}>Import template</button>
+      {template && !rows.some(r=>r.stale) && <button disabled={busy} onClick={()=>transfer('export')}>Share template</button>}
+    </div>}
     {!template ? <>
       <details open={!!example} className="template-layers">
         <summary>Try an industry example</summary>

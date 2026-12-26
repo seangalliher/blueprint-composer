@@ -43,10 +43,11 @@ import { outcomePlanHistorySchema, outcomePlanRevisionSchema, outcomePlanSaveSch
 import { isolatedStateSchema, type IsolatedState } from '../src/domain/governance.js'
 import { initialProcessCatalog, managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
 import { purchaseApproval } from './manufacturing.js'
-import { adaptInvoiceStarter, creditExport, invoiceStarter } from '../src/domain/library-pack.js'
+import { adaptInvoiceStarter, creditExport, libraryPack, invoiceStarter } from '../src/domain/library-pack.js'
 import { collectionKey } from '../src/domain/collections.js'
 import { starters, type Starter } from '../src/domain/industry-starters.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
+import { companyImport, readCompanyFile, companyFormat } from '../src/domain/company-file.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 import { templateLayers } from '../src/domain/template-layers.js'
 import { originFor, type Origin } from '../src/domain/lineage.js'
@@ -1077,32 +1078,85 @@ export class BlueprintStore {
       if (error instanceof PortableLimitError) throw error
       throw new PackImportError(error instanceof Error && error.message === 'Import ID collision; choose a new variant namespace.' ? 'PACK_COLLISION' : 'INVALID_PACK')
     }
+    return this.transaction(()=>this.commitPack(imported,options,afterImport))
+  }
+
+  private commitPack(imported:StoredPackImport, options:{namespace:string;idempotencyKey:string;requestHash:string},
+    afterImport?: (imported: StoredPackImport) => void) {
     for (const blueprint of imported.pack.blueprints) {
       if (!blueprintSchema.safeParse(blueprint).success || !validateBlueprint(blueprint).valid || hasUnsafeNarrative(blueprint) || blueprint.version !== 1 || blueprint.reviewStatus !== 'draft') throw new PackImportError('INVALID_PACK')
     }
     for (const entry of imported.pack.processes) {
       if (!managedProcessSchema.safeParse(entry.process).success || entry.process.version !== 1 || entry.process.workflows.length) throw new PackImportError('INVALID_PACK')
     }
-    return this.transaction(() => {
-      const replay = this.replayPack(options.idempotencyKey, options.requestHash)
-      if (replay) return { result: replay, replayed: true }
-      const occupied = this.occupiedPackIds()
-      const allocated = allocatedPackIds(imported.pack)
-      if (new Set(allocated).size !== allocated.length || allocated.some(id => occupied.has(id))
-        || this.database.prepare('SELECT 1 FROM pack_imports WHERE namespace = ?').get(options.namespace)) throw new PackImportError('PACK_COLLISION')
-      this.database.prepare('INSERT INTO pack_imports (idempotency_key, namespace, request_hash, record) VALUES (?, ?, ?, ?)')
-        .run(options.idempotencyKey, options.namespace, options.requestHash, JSON.stringify(imported))
-      for (const id of allocated) this.database.prepare('INSERT INTO pack_allocations (id, import_key) VALUES (?, ?)').run(id, options.idempotencyKey)
-      for (const blueprint of imported.pack.blueprints) {
-        this.database.prepare('INSERT INTO blueprints (id, model) VALUES (?, ?)').run(blueprint.id, JSON.stringify(blueprint))
-        this.appendRevision('blueprint_revisions', blueprint, 'create', null, `Imported draft-only pack ${imported.pack.id}`)
+    const replay = this.replayPack(options.idempotencyKey, options.requestHash)
+    if (replay) return { result: replay, replayed: true }
+    const occupied = this.occupiedPackIds()
+    const allocated = allocatedPackIds(imported.pack)
+    if (new Set(allocated).size !== allocated.length || allocated.some(id => occupied.has(id))
+      || this.database.prepare('SELECT 1 FROM pack_imports WHERE namespace = ?').get(options.namespace)) throw new PackImportError('PACK_COLLISION')
+    this.database.prepare('INSERT INTO pack_imports (idempotency_key, namespace, request_hash, record) VALUES (?, ?, ?, ?)')
+      .run(options.idempotencyKey, options.namespace, options.requestHash, JSON.stringify(imported))
+    for (const id of allocated) this.database.prepare('INSERT INTO pack_allocations (id, import_key) VALUES (?, ?)').run(id, options.idempotencyKey)
+    for (const blueprint of imported.pack.blueprints) {
+      this.database.prepare('INSERT INTO blueprints (id, model) VALUES (?, ?)').run(blueprint.id, JSON.stringify(blueprint))
+      this.appendRevision('blueprint_revisions', blueprint, 'create', null, `Imported draft-only pack ${imported.pack.id}`)
+    }
+    for (const entry of imported.pack.processes) {
+      this.database.prepare('INSERT INTO process_catalog (id, record) VALUES (?, ?)').run(entry.process.id, JSON.stringify(entry.process))
+      this.appendRevision('process_revisions', entry.process, 'create', null, `Imported draft-only pack ${imported.pack.id}`)
+    }
+    afterImport?.(imported)
+    return { result: imported, replayed: false }
+  }
+
+  async exportCompanyFile(value:unknown) {
+    const {id,author,changes} = z.strictObject({
+      id:z.uuid(),author:z.string().trim().min(1).max(160),changes:z.string().trim().min(1).max(200),
+    }).parse(value)
+    const template = this.companyTemplates().find(t=>t.id===id)
+    if (!template) throw new ProcessCatalogError('conflict')
+    const origins = this.blueprintOrigins()
+    const designs = await Promise.all(template.items.map(async item=>{
+      const p = this.sharedSource(item)
+      const b = this.getBlueprint(item.blueprintId)!
+      let origin = origins[b.id]
+      const seed = getSeedBlueprints().find(s=>s.id===b.id)
+      if (!origin && seed) {
+        const base = await libraryPack(seed,true)
+        origin = originFor(base,'sha256:'+createHash('sha256').update(encodeProcessPack(base)).digest('hex'))
       }
-      for (const entry of imported.pack.processes) {
-        this.database.prepare('INSERT INTO process_catalog (id, record) VALUES (?, ?)').run(entry.process.id, JSON.stringify(entry.process))
-        this.appendRevision('process_revisions', entry.process, 'create', null, `Imported draft-only pack ${imported.pack.id}`)
-      }
-      afterImport?.(imported)
-      return { result: imported, replayed: false }
+      const pack = await libraryPack(b,false,origin,p.outcome)
+      const process = pack.processes[0].process
+      process.businessArea = p.businessArea
+      process.name = p.name
+      process.outcome = p.outcome
+      return {required:item.required, pack:creditExport(pack,author,changes)}
+    }))
+    return readCompanyFile(JSON.stringify({format:companyFormat,name:template.name,designs}))
+  }
+
+  async importCompanyFile(value:unknown) {
+    const {content,name,owners} = companyImport.parse(value)
+    const file = readCompanyFile(content)
+    if (owners.length !== file.designs.length) throw new ProcessCatalogError('conflict')
+    this.initializePackImports()
+    const existingIds = [...this.occupiedPackIds()]
+    const drafts = await Promise.all(file.designs.map(async ({required,pack},i)=>{
+      const namespace = 'ct-'+randomUUID()
+      const text = encodeProcessPack(pack)
+      const imported = await importProcessPack(text,{namespace,localOwner:owners[i],existingIds,
+        importedAt:new Date().toISOString(),allowedClassifications:['public']})
+      return {required,imported,namespace,requestHash:createHash('sha256').update(text).digest('hex')}
+    }))
+    return this.transaction(()=>{
+      const items = drafts.map(({required,imported,namespace,requestHash})=>{
+        const result = this.commitPack(imported,{namespace,idempotencyKey:namespace,requestHash})
+        if (result.replayed) throw new ProcessCatalogError('conflict')
+        const process = imported.pack.processes[0].process
+        return {required,processId:process.id,blueprintId:process.blueprintId,processVersion:1,blueprintVersion:1}
+      })
+      return this.saveCompanyTemplate({name,items})
     })
   }
 

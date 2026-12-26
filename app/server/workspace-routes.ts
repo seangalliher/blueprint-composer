@@ -122,6 +122,10 @@ export function registerIntakeRoutes(app: Express, store: BlueprintStore): void 
       }
     },
   })
+  app.post('/api/companies/templates/import', parser(MAX_PACK_JSON_BYTES), async (request,response)=>{
+    try { response.status(201).json(await store.importCompanyFile(request.body)) }
+    catch { response.status(409).json({message:'Check template name, roles and public design files.'}) }
+  })
   app.post('/api/packs/preview', parser(MAX_PACK_JSON_BYTES), async (request, response) => {
     const input = packPreviewRequestSchema.parse(request.body)
     try {
