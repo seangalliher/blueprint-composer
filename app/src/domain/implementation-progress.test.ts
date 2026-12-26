@@ -53,6 +53,10 @@ it('projects only the selected company, target and process prerequisites into de
     foundation:[],sourceVersion:1,baseVersion:1,changes:'',credits:[],area:'Finance',version:2,
     blueprint:'review',revision:3,owner:'AP',reviewer:'Manager',goal:'Reduce delays',metric:'Time',priceRule:2,
   }
+  const scoped={...view,current:{...view.current,processes:[{...process,start:{status:'different',message:'Excludes DEMO',review:true}}]}}
+  expect(companyProgress(scoped)).toMatchObject({state:'Needs review',evidence:'Review workflow scope'})
+  expect(implementation(scoped,draft,false).next.text).toContain('Excludes DEMO')
+  expect(implementation(scoped,{...draft,environment:'Independent'},false).next.text).not.toContain('Excludes DEMO')
   const link={process:'local',blueprint:'review',revision:3,step:'check',label:'Match',setting:'tolerance' as const,reason:'Check price'}
   const design={...draft,requirements:[link],core:{...draft.core!,tolerance:'1%'}}
   const sample={...view,current:{...view.current,processes:[process]},history:[{...view.history[0],draft:design}]}

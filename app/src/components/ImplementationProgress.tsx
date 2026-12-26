@@ -97,7 +97,8 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
       {p.processes.map(process=>{
         const {assets,collection,agents,invalid,tasks,excluded}=process.platforms
         return <details className="ip-delivery" key={process.id}>
-          <summary>{process.name} · Blueprint v{process.revision}</summary>
+          <summary>{process.name} · Blueprint v{process.revision}{p.erp && process.start?.review && ' · Review workflow scope'}</summary>
+          {process.start && <p>{p.erp ? process.start.message : 'Finance start proposed. Review before use with an independent company.'}</p>}
           <p>{process.area} · {process.owner} · Process v{process.version}</p>
           <p>{process.goal} · Measure · {process.metric}</p>
           <details>

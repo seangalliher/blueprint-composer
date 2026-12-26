@@ -49,6 +49,19 @@ export const starts = {
   agent: 'Agent call',
 }
 
+export function companyStart(plan:WorkflowStart|undefined, entity:string) {
+  if (!plan || (plan.kind!=='finance' && (plan.kind!=='schedule' || !plan.company))) return
+  const codes=companyCodes(plan.company ?? '',plan.scope)
+  const target=entity.trim().toUpperCase()
+  const prefix=starts[plan.kind]+' proposal · '
+  const result=(status:string, message:string)=>({status,review:status!=='matches',message:prefix+message})
+  if (!codes) return result('unconfirmed','Confirm the legal entity scope in the workflow design.')
+  if (!target) return result('no-target','Select a company code to compare the legal entity scope.')
+  if (!codes.includes(target)) return result('different','This start excludes '+target+'. Review the company codes before use.')
+  if (codes.length>1) return result('wider','Includes '+target+' and '+(codes.length-1)+' more. Review cross-company access.')
+  return result('matches','Code matches '+target+'. Verify the Finance instance and permissions in Studio.')
+}
+
 type Field = { key:string; label:string; options?:readonly string[]; hint?:string; numeric?:boolean }
 const eventFields: Field[] = [
   { key:'duplicates', label:'Duplicate deliveries', hint:'Check the case key before starting work' },

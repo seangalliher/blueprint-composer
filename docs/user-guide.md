@@ -454,6 +454,12 @@ matters. The same view appears after adoption under **Progress → Delivery
 by platform** for Dynamics 365 designs. Counts refer to processes in this
 selection. A shared dependency does not establish a common policy value.
 
+When adopting a template, check whether its proposed Finance event or
+scheduled reconciliation covers your legal entity. Composer preserves the
+original codes. If the scope excludes your company or includes others,
+review the trigger in the local blueprint. A matching code still requires
+checking the instance and access in Studio.
+
 Under **Progress → Delivery by platform**, check the selected company's
 Dynamics 365 scope and Studio publication evidence separately. Open a
 process to see which step uses each planned app, agent or skill and

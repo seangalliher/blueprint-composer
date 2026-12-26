@@ -22,8 +22,19 @@ function company() {
   const current=()=>assess(company.id,{pack:'Acquisition',environment:'Independent'},{
     companies:[company],adoptions:[adoption,{...adoption,processId:other.id,companyId:crypto.randomUUID()}],
   },[process,other],[blueprint],{[blueprint.id]:{restricted:false,credits:[],hash:'',collection}})
-  return {process,current,collection}
+  return {process,current,collection,blueprint,entity:company}
 }
+
+it('compares an adopted trigger without copying the event rule to progress',()=>{
+  const {blueprint,entity,current}=company()
+  blueprint.nodes.find(n=>n.kind==='trigger')!.startPlan={kind:'finance',scope:'One legal entity',company:'NORTH',
+    caseKey:'Invoice ID',category:'AP',event:'Example',filter:'Private eligibility rule'}
+  entity.entity='SOUTH'
+  expect(current().processes[0].start?.status).toBe('different')
+  expect(JSON.stringify(current())).not.toContain('Private eligibility rule')
+  entity.entity='North'
+  expect(current().processes[0].start?.status).toBe('matches')
+})
 
 it('ties all collection designs and local tasks to their business steps without surfacing prompts or other companies',()=>{
   const {current,collection}=company()

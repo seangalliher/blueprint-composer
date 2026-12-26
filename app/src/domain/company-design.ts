@@ -1,3 +1,4 @@
+import { companyStart } from './workflow-start.js'
 import { invoicePolicy, tolerancePoints } from './invoice-price.js'
 import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
 import { identityGaps } from './entity-intent.js'
@@ -148,10 +149,12 @@ export function assess(
         gaps.push(p.name + ' · Confirm an independent reviewer.')
       const origin = origins[b.id]
       const strict = invoicePolicy(a.sourceId)
+      const start = companyStart(b.nodes.find(n=>n.kind==='trigger')?.startPlan,company.entity)
       return {
         id: p.id,
         steps: b.nodes.map(({ id, label, kind }) => ({ id, label, kind })),
         ...collectionPlan(b,origin?.collection),
+        ...(start ? {start} : {}),
         foundation: foundationFor(b,origin?.collection),
         ...(strict===undefined ? {} : {priceRule:strict ? 1 : 2}),
         sourceVersion: a.sourceVersion,

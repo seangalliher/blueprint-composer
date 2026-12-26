@@ -9,7 +9,7 @@ import { buildCapabilityReport } from './capabilities'
 import { validateBlueprint } from './blueprint'
 import { initialLinks, inspectLinks } from './step-map'
 import { updateStep } from '../ui/swimlanes'
-import { startBlock, startSummary, workflowStart, type WorkflowStart } from './workflow-start'
+import { companyStart, startBlock, startSummary, workflowStart, type WorkflowStart } from './workflow-start'
 
 const seed = getSeedBlueprints().find(b=>b.id==='invoice-exception-triage')!
 const trigger = seed.nodes.find(n=>n.kind==='trigger')!
@@ -47,6 +47,18 @@ it('keeps unknown policies open and rejects invalid counts, unsupported scopes a
 const finance = {kind:'finance',caseKey:'Company and invoice',company:'North,South',scope:'Named legal entities',
   instance:'Example',filter:'Open holds only',event:'Submitted',category:'Payables',payloadVersion:'v1'} as const
 const fallback = reconciliation(finance)
+
+it('compares only explicit Finance codes with the receiving legal entity',()=>{
+  for (const plan of [undefined,plans[0],plans[2],plans[3]]) expect(companyStart(plan,'North')).toBeUndefined()
+  expect(companyStart(plans[1],'Demo')?.status).toBe('unconfirmed')
+  expect(companyStart(detailed[1],' example ')).toMatchObject({status:'matches',review:false})
+  for (const plan of [finance,fallback]) {
+    expect(companyStart(plan,'')?.status).toBe('no-target')
+    expect(companyStart(plan,'North')).toMatchObject({status:'wider',review:true})
+    expect(companyStart(plan,'Nor')).toMatchObject({status:'different',review:true})
+    expect(companyStart({...plan,company:'North,NORTH'},'North')?.status).toBe('unconfirmed')
+  }
+})
 
 it('keeps the company scope and filter without treating event-specific data as schedule instructions',()=>{
   expect(fallback).toMatchObject({company:finance.company,scope:finance.scope,instance:finance.instance,

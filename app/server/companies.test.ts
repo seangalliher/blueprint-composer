@@ -98,6 +98,31 @@ it.each(starterKeys)('installs the %s pair atomically and keeps company drafts i
   } finally {db.close();rmSync(path,{recursive:true,force:true})}
 })
 
+it('keeps a shared Finance start intact across company copies and flags a different target on reopen',()=>{
+  const path=mkdtempSync(join(tmpdir(),'company-start-'))
+  const seeds=getSeedBlueprints()
+  let db=new BlueprintStore(path,seeds)
+  try {
+    const source=readFileSync(join(REPO_ROOT,'samples/process-documents/source-to-pay/invoice-exception-triage.md'),'utf8')
+    const {process,blueprint}=invoicePilot(source)
+    const start=blueprint.nodes.find(n=>n.kind==='trigger')!
+    start.startPlan={kind:'finance',scope:'One legal entity',company:'NORTH',event:'Synthetic hold',category:'AP',caseKey:'Invoice'}
+    db.saveEditedBlueprint(blueprint)
+    const p=db.saveProcess(process)
+    const template=db.saveCompanyTemplate({name:'AP',items:[{processId:p.id,processVersion:p.version,
+      blueprintId:blueprint.id,blueprintVersion:blueprint.version,required:true}]})
+    const companies=['NORTH','SOUTH',''].map((entity,i)=>{
+      const company=db.saveCompany({name:'Division '+i,version:1,entity})
+      const [local]=db.applyCompanyTemplate({id:template.id,companyId:company.id,companyVersion:1,selected:[p.id],reviewer:'Regional controller'})
+      expect(db.getBlueprint(local.blueprintId)!.nodes.find(n=>n.kind==='trigger')?.startPlan).toEqual(start.startPlan)
+      return company.id
+    })
+    db.close()
+    db=new BlueprintStore(path,seeds)
+    expect(companies.map(id=>db.companyDesign(id).current.processes[0].start?.status)).toEqual(['matches','different','no-target'])
+  } finally {db.close();rmSync(path,{recursive:true,force:true})}
+})
+
 it('adopts required and optional references atomically across independent companies', () => {
   const path = mkdtempSync(join(tmpdir(), 'linked-company-'))
   const seeds = getSeedBlueprints()

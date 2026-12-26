@@ -23,6 +23,15 @@ authoring proposal. Block Studio review compilation for nonmanual starts
 until their target contracts can be verified. Returning to manual requires
 an explicit design edit. No new Studio grants or subscriptions.
 
+## Company adoption
+
+Compare the proposed Finance event or scheduled reconciliation codes with
+the receiving company's legal entity. Preserve the proposal during adoption
+and flag unknown or excluded company codes in Dynamics implementation
+review. A named multi-company proposal must disclose wider scope. A code
+match conveys neither authorization nor a verified Finance instance.
+Independent company designs remain usable without an ERP target.
+
 ## Source guidance
 
 Use local rules to identify candidate starts from intake evidence. A

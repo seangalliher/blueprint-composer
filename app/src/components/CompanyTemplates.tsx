@@ -1,3 +1,4 @@
+import { companyStart } from '../domain/workflow-start'
 import type { readCompanyFile } from '../domain/company-file'
 import { TemplateRequirements, SetupSummary } from './TemplateRequirements'
 import { FinanceSummary, TemplateFinance } from './TemplateFinance'
@@ -65,7 +66,8 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
           ? 'Already adopted. Existing work is protected.'
           : reviewer.trim().toLowerCase() === p.ownerRole.trim().toLowerCase()
             ? 'Choose a reviewer other than the process owner.' : ''
-    return { item, p, b, stale, problem, selected: item.required || extras.includes(item.processId) }
+    const start = !stale && b && companyStart(b.nodes.find(n=>n.kind==='trigger')?.startPlan,company?.entity ?? '')
+    return { item, p, b, stale, problem, start, selected: item.required || extras.includes(item.processId) }
   }) ?? []
   const selected = rows.filter(r => r.selected)
   const layers = templateLayers(selected.flatMap(({ p, b, item }) =>
@@ -232,13 +234,14 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
         </select>
       </label>
       {!directory.companies.length && <p>Add a company in Manage companies first.</p>}
-      {rows.map(({item,p,problem,selected,stale}) => <div key={item.processId}>
+      {rows.map(({item,p,problem,selected,stale,start}) => <div key={item.processId}>
         <label>
           <input type="checkbox" checked={selected} disabled={busy || item.required}
             onChange={e => include(e.target.checked ? [...extras,item.processId] : extras.filter(id => id !== item.processId))}/>
           {p?.name ?? item.processId} · {item.required ? 'Required' : 'Optional'}
         </label>
         <small>Process v{item.processVersion} · Blueprint v{item.blueprintVersion}{!stale && ' · ' + p?.ownerRole}</small>
+        {selected && start && <small>{start.message}</small>}
         {item.requirements && <SetupSummary file={item.requirements}/>}
         {problem && <p>{problem}</p>}
       </div>)}

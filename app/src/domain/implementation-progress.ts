@@ -72,6 +72,8 @@ export function implementation(view:CompanyView, draft:Design, dirty:boolean, sa
       : focus('Save this version before checking its implementation.','Review','Review draft')
     if (changed || outdated || processes.some(p=>p.drift))
       return focus('Review changed process dependencies before relying on earlier evidence.','Business Core','Review dependencies')
+    const scope = erp && processes.find(p=>p.start?.review)
+    if (scope && scope.start) return focus(scope.name+' · '+scope.start.message,'Business Core','Review process scope')
     const conflict = processes.find(p=>p.price?.blocked)
     if (conflict?.price) return focus(conflict.price.message,'Business Core','Review invoice rule')
     const affected = processes.find(p=>p.links.some(w=>w.discrepancy && w.status===w.discrepancy))
@@ -122,11 +124,12 @@ export function companyProgress(view:CompanyView, saved?:FinanceReceipt) {
   const mismatch = p.erp && (!p.target || !view.current.company.entity ||
     latest.draft.core?.entity !== view.current.company.entity || p.conflicts.length>0)
   const missing = p.erp && p.flags && p.references < (p.preflight ? 3 : 4)
-  const state = p.processes.some(process=>process.price?.blocked) || stale || mismatch || p.differences.length || p.collision || missing ? 'Needs review'
+  const scopeReview = p.erp && p.processes.some(process=>process.start?.review)
+  const state = scopeReview || p.processes.some(process=>process.price?.blocked) || stale || mismatch || p.differences.length || p.collision || missing ? 'Needs review'
     : p.erp && !p.flags ? 'Check needed' : p.erp && p.preflight ? 'Creation pending'
     : latest.reviewed ? 'Owner reviewed' : 'Draft'
   const evidence = stale ? 'Dependencies changed' : !p.erp ? 'Independent design'
-    : mismatch ? 'Review target' : p.collision ? 'Company or ledger visible'
+    : mismatch ? 'Review target' : scopeReview ? 'Review workflow scope' : p.collision ? 'Company or ledger visible'
     : !p.flags ? 'No current check' : p.preflight ? p.references+'/3 shared settings found'
     : p.references+'/4 ledger values matched'
   return {
