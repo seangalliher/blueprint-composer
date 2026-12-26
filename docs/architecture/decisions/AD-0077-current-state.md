@@ -56,6 +56,15 @@ step names within the selected workflow. A revision match says nothing
 about whether Studio changed since the last read. If the local index fails,
 show unknown coverage without preventing model navigation.
 
+A local owner can annotate a specific saved step with a handoff question
+or record an owner confirmation. The annotation includes a role, the
+business action and the time recorded. It never changes the Studio map
+or counts as execution evidence. Attach it to the exact current local
+revision only. Reject concurrent edits. Leave earlier annotations with
+their original snapshot, exclude them from exports and summary views,
+and remove them with that snapshot. Do not carry them forward using
+a step number or a label match.
+
 Read history offline. A later comparison is a new projection, never a silent
 replacement. Mark older references as historical, and remove saved maps on
 unlink. Keep up to ten revisions per link with explicit deletion of the set.

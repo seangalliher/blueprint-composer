@@ -1,4 +1,4 @@
-import { baseline, baselineTarget, mapSummary, type BaselineTarget } from '../src/domain/workflow-baseline.js'
+import { baseline, baselineTarget, editHandoff, mapSummary, type BaselineTarget } from '../src/domain/workflow-baseline.js'
 import type { CurrentState } from '../src/domain/current-state.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync } from 'node:fs'
@@ -1541,9 +1541,30 @@ export class BlueprintStore {
     })
   }
 
-  forgetWorkflowBaselines(target:BaselineTarget,latest:string) {
+  reviewMapHandoff(input:unknown) {
+    const parsed=editHandoff.safeParse(input)
+    if(!parsed.success)throw new ProcessCatalogError('invalid')
+    const {target,latest,revision,step,value}=parsed.data
+    return this.transaction(()=>{
+      const head=this.workflowBaselines(target,true)[0]
+      if(!head || head.id!==latest || (head.review?.revision ?? 0)!==revision ||
+        head.target.processVersion!==target.processVersion || head.target.blueprintVersion!==target.blueprintVersion ||
+        head.target.companyVersion!==target.companyVersion || !head.map.steps.some(s=>s.id===step))
+        throw new ProcessCatalogError('conflict')
+      const items=(head.review?.items ?? []).filter(i=>i.step!==step)
+      if(value)items.push({...value,step,recordedAt:new Date().toISOString()})
+      else if(items.length===(head.review?.items.length ?? 0))throw new ProcessCatalogError('invalid')
+      const updated=baseline.parse({...head,review:{revision:revision+1,items}})
+      this.database.prepare('UPDATE workflow_baselines SET record=? WHERE id=? AND company=? AND process=? AND workflow=?')
+        .run(JSON.stringify(updated),latest,target.company,target.process,target.environmentId+'/'+target.workflowId)
+      return updated
+    })
+  }
+
+  forgetWorkflowBaselines(target:BaselineTarget,latest:string,revision=0) {
     this.transaction(()=>{
-      if(this.workflowBaselines(target)[0]?.id!==latest)throw new ProcessCatalogError('conflict')
+      const head=this.workflowBaselines(target)[0]
+      if(head?.id!==latest || (head.review?.revision ?? 0)!==revision)throw new ProcessCatalogError('conflict')
       this.database.prepare('DELETE FROM workflow_baselines WHERE company=? AND process=? AND workflow=?')
         .run(target.company,target.process,target.environmentId+'/'+target.workflowId)
     })

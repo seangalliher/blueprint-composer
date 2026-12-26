@@ -606,10 +606,14 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.setHeader('Cache-Control','no-store')
     res.json(store.workflowBaselines(req.body))
   })
+  app.post('/api/workflow-baselines/handoff',(req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    res.json(store.reviewMapHandoff(req.body))
+  })
   app.post('/api/workflow-baselines/forget',(req,res)=>{
-    const input=z.strictObject({target:baselineTarget,latest:z.uuid()}).safeParse(req.body)
+    const input=z.strictObject({target:baselineTarget,latest:z.uuid(),revision:z.int().nonnegative().optional()}).safeParse(req.body)
     if(!input.success)throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
-    store.forgetWorkflowBaselines(input.data.target,input.data.latest)
+    store.forgetWorkflowBaselines(input.data.target,input.data.latest,input.data.revision)
     res.json({removed:true})
   })
   app.get('/api/company-model/:id', (req,res) => res.json(store.companyModel(req.params.id)))

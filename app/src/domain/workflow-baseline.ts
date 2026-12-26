@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { portableTextIssue } from './process-packs.js'
 import { currentState, type CurrentState } from './current-state.js'
 
 const version=z.int().positive()
@@ -8,9 +9,25 @@ export const baselineTarget=z.strictObject({
   environmentId:z.guid().toLowerCase(),workflowId:z.guid().toLowerCase(),linkedAt:z.iso.datetime(),
 })
 export type BaselineTarget=z.infer<typeof baselineTarget>
+const localText=(limit:number)=>z.string().trim().min(1).max(limit).refine(text=>
+  !portableTextIssue(text) && !/[\p{Cc}]/u.test(text) && !/\S+@\S+/.test(text))
+export const handoff=z.strictObject({
+  role:localText(80),note:localText(320),status:z.enum(['question','confirmed']),
+})
+export type Handoff=z.infer<typeof handoff>
+export const editHandoff=z.strictObject({
+  target:baselineTarget,latest:z.uuid(),revision:z.int().nonnegative(),step:z.int().positive().max(200),
+  value:handoff.nullable(),
+})
+const annotations=z.strictObject({
+  revision:version,items:z.array(handoff.extend({step:z.int().positive(),recordedAt:z.iso.datetime()})).max(200),
+})
 export const baseline=z.strictObject({
+  review:annotations.optional(),
   id:z.uuid(),savedAt:z.iso.datetime(),target:baselineTarget,map:currentState,
-}).refine(({target,map})=>target.workflowId===map.workflowId && target.environmentId===map.environmentId)
+}).refine(({target,map,review})=>target.workflowId===map.workflowId && target.environmentId===map.environmentId &&
+  (!review || (new Set(review.items.map(i=>i.step)).size===review.items.length &&
+    review.items.every(i=>map.steps.some(s=>s.id===i.step)))))
 export type Baseline=z.infer<typeof baseline>
 
 export const mapSummary=z.strictObject({

@@ -42,6 +42,10 @@
 }
 .cs-map .cs-paths button:is(:hover,[data-related="true"]) { border-color: var(--pbc-link); }
 .cs-map .cs-paths button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--pbc-link); }
+.cs-map .cs-paths > div:has(> .cs-handoff) { grid-column: 1 / -1; }
+.cs-map .cs-handoff { padding: 12px; background: var(--pbc-bg-elevated); }
+.cs-map .cs-handoff :is(label, input, select) { display: block; width: 100%; min-width: 0; margin-block: 6px; }
+.cs-map .cs-handoff button { width: fit-content; margin-block: 6px; min-height: 36px; }
 .cs-map summary { padding: 6px; cursor: pointer; }
 .cs-map .cs-detail { background: var(--pbc-surface); padding: 10px; }
 .cs-map details details .cs-level { padding-inline-start: 2px; }

@@ -491,6 +491,13 @@ does not contact Studio or establish that the deployed definition is unchanged.
 
 After linking a workflow to a company-specific process, open its contribution
 and expand **Current-state blueprints**. You can read saved maps offline.
+
+On the latest map for the current revision, select a step and choose
+**Add a handoff**. Record an open question or a handoff confirmed with
+the owner. For example, the buyer checks a revised delivery date outside
+Studio. Enter roles only. These local notes stay with that map when you
+save a newer one. They are excluded from shared packages and do not establish
+that the step ran. Editing or removing a note does not contact Studio.
 Use **Read current Studio map** for a first review, or **Compare with Studio**
 to see changes to the displayed paths and trigger. Check the company, process
 and step names before choosing **Save reviewed map**. Review within five

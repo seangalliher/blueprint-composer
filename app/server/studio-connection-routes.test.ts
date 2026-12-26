@@ -129,7 +129,15 @@ describe('Copilot Studio connection routes', () => {
       expect(read).toHaveBeenCalledTimes(2)
       expect(JSON.stringify(history.data)).not.toContain(String(ticket))
       expect(JSON.stringify(history.data)).not.toContain(String(status.signInKey))
-      expect((await send('/api/workflow-baselines/forget','POST',{target,latest:saved.data.id})).data).toEqual({removed:true})
+      const note={target,latest:saved.data.id,revision:0,step:1,value:{role:'Buyer',note:'Check the date',status:'question'}}
+      const handoffPath='/api/workflow-baselines/handoff'
+      expect((await send(handoffPath,'POST',note)).status).toBe(200)
+      expect((await send(handoffPath,'POST',note)).status).toBe(409)
+      expect((await send('/api/workflow-baselines/company/'+company.id)).data).toEqual(index.data)
+      expect((await send('/api/workflow-baselines/forget','POST',{target,latest:note.latest})).status).toBe(409)
+      expect((await send(handoffPath,'POST',{...note,revision:1,value:null})).status).toBe(200)
+      expect(read).toHaveBeenCalledTimes(2)
+      expect((await send('/api/workflow-baselines/forget','POST',{target,latest:saved.data.id,revision:2})).data).toEqual({removed:true})
       const stale=(await preview()).data.ticket
       await send('/api/studio/connection/disconnect','POST',{})
       expect((await save(stale)).status).toBe(409)

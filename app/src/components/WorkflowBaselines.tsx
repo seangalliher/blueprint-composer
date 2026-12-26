@@ -7,6 +7,7 @@ import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '
 import { baseline, differences, type Baseline } from '../domain/workflow-baseline'
 import { fetchStudioConnectionStatus } from '../ui/studio-mcp-client'
 import { requestJson } from '../ui/workbench'
+import { MapHandoff } from './MapHandoff'
 import { CurrentStateMap } from './CurrentStateMap'
 
 export function WorkflowBaselines({company,process,blueprint,link}:{
@@ -29,7 +30,7 @@ export function WorkflowBaselines({company,process,blueprint,link}:{
   const changes=preview && head ? differences(head.map,preview.map) : undefined
   const stale=old && (old.target.companyVersion!==company.version || old.target.processVersion!==process.version ||
     old.target.blueprintVersion!==blueprint.version)
-  async function run(mode:'history'|'preview'|'save'|'forget') {
+  async function run(mode:'history'|'preview'|'save'|'forget'|'note',edit?:{step:number;value:import('../domain/workflow-baseline').Handoff|null}) {
     if(busy)return
     const controller=new AbortController()
     request.current=controller
@@ -57,8 +58,12 @@ export function WorkflowBaselines({company,process,blueprint,link}:{
       } else if(mode==='save' && preview && rows) {
         const row=baseline.parse(await post('studio/mcp/baseline-save',{ticket:preview.ticket,target,confirmed:true}))
         if(!signal.aborted){choose('');show([row,...rows])}
+      } else if(mode==='note' && edit && head && rows) {
+        const updated=baseline.parse(await post('workflow-baselines/handoff',{target,latest:head.id,
+          revision:head.review?.revision ?? 0,...edit}))
+        if(!signal.aborted)show([updated,...rows.slice(1)])
       } else if(mode==='forget' && head) {
-        z.strictObject({removed:z.literal(true)}).parse(await post('workflow-baselines/forget',{target,latest:head.id}))
+        z.strictObject({removed:z.literal(true)}).parse(await post('workflow-baselines/forget',{target,latest:head.id,revision:head.review?.revision}))
         if(!signal.aborted){choose('');show([])}
       }
     } catch {
@@ -107,7 +112,10 @@ export function WorkflowBaselines({company,process,blueprint,link}:{
           </label>
           <small>Company v{old.target.companyVersion} · Process v{old.target.processVersion} · Blueprint v{old.target.blueprintVersion}</small>
           {stale && <p>Historical context. The company, process or design has changed since this review.</p>}
-          <CurrentStateMap key={old.id} map={old.map} saved/>
+          <CurrentStateMap key={old.id} map={old.map} saved review={old.review?.items}
+            annotate={step=><MapHandoff key={old.review?.revision ?? 0} step={step} entry={old.review?.items.find(i=>i.step===step)}
+              editable={!preview && !stale && old===head && link.blueprintVersion===blueprint.version} busy={busy}
+              submit={value=>void run('note',{step,value})}/>}/>
           {!preview && (forget ? <div>
             <p>Remove all {rows.length} maps for this link? Your Studio workflow and process link stay in place.</p>
             <button className="pf-link" onClick={()=>confirm(false)}>Keep history</button>

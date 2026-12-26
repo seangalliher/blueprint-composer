@@ -13,7 +13,8 @@ function icon(role:Step['role']) {
   return Workflow
 }
 
-export function CurrentStateMap({map,saved=false}:{map:CurrentState; saved?:boolean}) {
+export function CurrentStateMap({map,saved=false,review,annotate}:{map:CurrentState; saved?:boolean;
+  review?:ReadonlyArray<{step:number;status:string}>;annotate?:(step:number)=>React.ReactNode}) {
   const [focus,select]=useState<number>()
   const active=map.steps.find(s=>s.id===focus)
   const byId=new Map(map.steps.map(s=>[s.id,s]))
@@ -47,6 +48,8 @@ export function CurrentStateMap({map,saved=false}:{map:CurrentState; saved?:bool
             onClick={()=>select(step.id===focus ? undefined : step.id)}>
             <span><Icon size={15} aria-hidden="true"/> #{step.id} · {step.role}</span>
             <strong>{step.label}</strong>
+            {review?.some(i=>i.step===step.id) && <small>{review.find(i=>i.step===step.id)?.status==='confirmed' ?
+              'Owner confirmed' : 'Open question'}</small>}
             <small>{step.after.length ? 'After '+step.after.map(p=>'#'+p.id+' '+p.states.join(' or ')).join(' and ') :
               step.parent ? 'Starts inside #'+step.parent : 'From start'}</small>
           </button>
@@ -56,6 +59,7 @@ export function CurrentStateMap({map,saved=false}:{map:CurrentState; saved?:bool
             {step.role==='Other'?'Check this operation in Studio.':step.role==='Decision'||step.role==='Choice'?
               'Ask the owner which business rule determines the path.':'Confirm who owns this step and what happens outside the workflow.'}
           </div>}
+          {step.id===focus && annotate?.(step.id)}
           {children.has(step.id) && <details open={parent===0}><summary>Inside #{step.id} · {children.get(step.id)?.length} direct steps</summary>{draw(step.id)}</details>}
         </div>
       })}</div>
