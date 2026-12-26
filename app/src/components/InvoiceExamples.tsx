@@ -93,7 +93,7 @@ export function InvoiceExamples({examples, row, load, initial, target}: {
     {industry==='Wholesale distribution' && route(row)==='Short receipt' &&
       <WarehouseRehearsal key={JSON.stringify(examples.config)} row={row} money={money}/>}
     <p>Choose a case above. Play Assisted to see when the reviewer gets involved, then try Prevention to see what Receiving can catch earlier.</p>
-    {target && <CompanyExamples key={JSON.stringify([target,examples.config])} target={target} examples={examples} load={load}/>}
+    {target && <CompanyExamples key={JSON.stringify([target,examples.config])} target={target} examples={examples} load={loadPack}/>}
     <details>
       <summary>Make or open a sample pack</summary>
       <p>Choose a scenario for your audience. The same settings and seed produce the same records. Changing packs replaces all six examples until you close the lab.</p>
