@@ -233,10 +233,12 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     return data.payload
   }
   const discover = (key: string, args?: object) => call(key, args, 'discover_resources')
-  const guard = async (target: Pick<z.infer<typeof targetSchema>, 'environment'|'account'|'signInKey'>) => {
+  const guard = async (target: Pick<z.infer<typeof targetSchema>, 'environment'|'account'|'signInKey'>, cleanup = false) => {
     const s = await c.status()
     const env = s.environment
     ensure(s.ready && !s.signingIn && s.environmentAllowed !== false && s.signInKey === target.signInKey && s.account === target.account && env?.id === target.environment && env.type?.toLowerCase() === 'sandbox')
+    // Keep same-target deactivation available if maker rights change after activation.
+    if (!cleanup) ensure(!env.isDefault && env.canAuthor !== false)
     const b = await baseline()
     ensure(b)
     assertUsedToolsUnchanged(b.onlineTools, await c.onlineToolDescriptors(), ['manage_workflows', 'discover_resources'])
@@ -401,7 +403,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     } finally {
       stage = 'Verify deactivation in Studio immediately. Do not repeat the test.'
       await c!.runExclusive(async () => {
-        await guard(r.target)
+        await guard(r.target, true)
         const state = async () => {
           const s = summary.parse(await call('get_summary', { workflowId })).summary
           ensure(s.workflowId === workflowId && s.displayName === displayName)

@@ -7,6 +7,8 @@ import { procedureDefaults, type ProcedureContext } from '../domain/process-cata
 import {ProcedureReview} from './ProcedureReview'
 import { ProcedurePreview } from './ProcedurePreview'
 import type { Blueprint } from '../domain/contracts'
+import type { StudioEnvironment } from '../ui/studio-mcp-client'
+import { environmentDirectory } from '../ui/studio-readiness'
 import { approvalCondition, approvalRoutes, modelApprovals } from '../domain/procedure-approvals'
 import {approvalCues,initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
@@ -16,8 +18,8 @@ const connection = '/api/studio/connection'
 const guide = '/api/guide'
 const sample = 'Vendor invoice exception resolution'
 const stages = ['Procedure', 'Process', 'Sandbox', 'Draft', 'Test', 'Results']
-type Sandbox = { id: string; name: string; type?: string }
-type Status = { signedIn: boolean; signingIn: boolean; account: string; signInKey: string; contractVerified: boolean }
+type Sandbox = StudioEnvironment
+type Status = { environment?: Sandbox; environmentAllowed?: boolean; signedIn: boolean; signingIn: boolean; account: string; signInKey: string; contractVerified: boolean }
 type Preview = { id: string; name: string; dataset: string; marker: string }
 type Result = { duplicate: boolean; disabled: boolean; outcome: string }
 class SignInChanged extends Error {}
@@ -96,6 +98,7 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
   const [draft, link] = useState<{ id: string; url: string }>()
   const [result, finish] = useState<Result>()
   const [locked, lock] = useState(false)
+  const directory = environmentDirectory(options, '')
   const env = options.find(x => x.id === fields.environment)
   async function work(label: string, action: () => Promise<void>) {
     wait(label)
@@ -191,9 +194,13 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
         clearTarget()
         throw new Error('The account changed. Reconnect to load its sandboxes.')
       }
-      const available = result.environments.filter(x => x.type?.toLowerCase() === 'sandbox')
-      if (!result.complete) warn('Studio returned a partial list. If your sandbox is missing, check Connections or switch accounts.')
-      else if (!available.length) throw new Error('No sandbox found for this account. Check Studio access or switch accounts.')
+      const sandboxes = result.environments.filter(x => x.type?.toLowerCase() === 'sandbox')
+      const available = sandboxes.filter(x => !x.isDefault && x.canAuthor !== false)
+      const notices = []
+      if (!result.complete) notices.push('Studio returned a partial list. If your sandbox is missing, check Connections or switch accounts.')
+      if (available.length !== sandboxes.length) notices.push('Shared defaults and sandboxes reporting no maker access are excluded.')
+      if (result.complete && !available.length) notices.push('No eligible sandbox found. Check Studio access or switch accounts.')
+      if (notices.length) warn(notices.join(' '))
       list(available)
     })
   }
@@ -304,12 +311,15 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
                   fill({ environment: e.target.value, company: '', invoice: '', order: '' })
                   review(undefined)
                 }}>
-                <option value="">Choose a sandbox</option>{options.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+                <option value="">Choose a sandbox</option>{options.map(x => <option key={x.id} value={x.id}>{directory.label(x)}{x.location ? ' · ' + x.location : ''}</option>)}</select></label>
               {(['company', 'invoice', 'order'] as const).map((k, i) => <label key={k}>{['Legal entity', 'Invoice number', 'Purchase order'][i]}
                 <input value={fields[k]} disabled={!!busy || !env} autoComplete="off" onChange={e => fill({ ...fields, [k]: k === 'company' ? e.target.value.toUpperCase() : e.target.value })}/></label>)}
-            </div>}<p>Validation checks the workflow and connections. It creates nothing in Studio.</p></>}
+            </div>}
+            {env && <p role="status">Sandbox ID · {env.id} · {env.canAuthor ? 'Maker access reported' : 'Maker access unverified'}</p>}
+            <p>Validation checks the workflow and connections. It creates nothing in Studio.</p></>}
       </>}
       {step >= 3 && preview && <>
+        {env && <small>Sandbox ID · {env.id}{env.location ? ' · ' + env.location : ''}</small>}
         <p><strong>{env?.name} · {fields.company}</strong> / {fields.invoice} / PO {fields.order}</p>
         {result ? <div className="guide-callout" role="status"><ShieldCheck/>{result.outcome}<strong>{result.disabled ? 'Workflow disabled · Draft' : 'Verify deactivation immediately in Studio.'}</strong></div>
           : <><div className="guide-callout"><ShieldCheck/><strong>{draft ? 'Manual draft verified' : 'Validated with Studio'}</strong>{preview.name}<br/>{preview.dataset}</div>
@@ -363,6 +373,11 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
           if (!s.signedIn || s.signInKey !== signInKey || s.account !== account) {
             clearTarget()
             throw new Error('The account changed. Reconnect and choose the sandbox again.')
+          }
+          if (s.environment?.id !== fields.environment || s.environment.type?.toLowerCase() !== 'sandbox' ||
+              s.environmentAllowed === false || s.environment.isDefault || s.environment.canAuthor === false) {
+            clearTarget()
+            throw new Error('Studio did not confirm the selected sandbox and access. Reconnect to check the available targets.')
           }
           if (!s.contractVerified) await request(connection + '/probe', {})
           review(await request<Preview>(guide + '/validate', { account, signInKey, ...fields }))

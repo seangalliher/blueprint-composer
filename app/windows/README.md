@@ -165,7 +165,9 @@ selection. If that sign-in changed, reconnect and pick the sandbox again.
 An incomplete list can omit a sandbox. Check Connections or select
 **Reload sandboxes** if no sandboxes appeared.
 Back in Composer, check **Signed in as**, select the intended sandbox by
-name, and verify the Finance host and legal entity before creating a draft.
+name and ID, and verify the Finance host and legal entity before creating a draft.
+The guide excludes shared defaults and sandboxes reporting no maker access.
+If Studio does not report maker access, verify the role separately.
 If the wrong account has already connected, use **Switch account** and
 validate again. A successful connection alone does not prove maker rights.
 

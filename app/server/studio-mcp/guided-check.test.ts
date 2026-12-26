@@ -24,6 +24,9 @@ it.each([
   'wrong link',
   'changed revision',
   'stale connection',
+  'maker denied before creation',
+  'default before creation',
+  'maker denied after activation',
   'wrong company',
   'wrong history scope',
   'wrong action workflow',
@@ -164,7 +167,11 @@ it.each([
       ready: true,
       account,
       signInKey: 'test',
-      environment: { id: environmentId, type: 'Sandbox', name: 'Demo' },
+      environment: { id: environmentId, type: 'Sandbox', name: 'Demo',
+        isDefault: stale && mode === 'default before creation',
+        canAuthor: !(stale && mode === 'maker denied before creation' ||
+          state === 'Activated' && mode === 'maker denied after activation'),
+      },
     }),
     onlineToolDescriptors: async () => tools,
     clearReadCache: async () => {},
@@ -272,7 +279,7 @@ it.each([
     expect((await post('save', { source, title: 'Invoice' })).data.pilot).toBe(true)
     const review = await post('validate', target)
     expect(review.data).toMatchObject({ marker: 'PBC TEST DEMO-1', dataset: 'demo.operations.dynamics.com' })
-    stale = mode === 'stale connection' || mode === 'partial connections'
+    stale = ['stale connection', 'partial connections', 'maker denied before creation', 'default before creation'].includes(mode)
     const draft = await post('create', { id: review.data.id })
     if (stale) {
       expect(draft.status).toBe(409)
@@ -289,6 +296,14 @@ it.each([
     expect(draft.status, JSON.stringify(draft.data)).toBe(200)
     expect(JSON.stringify(flow)).not.toMatch(/PostItem|shared_teams|Approval|agentnode/)
     const run = await post('test', { id: draft.data.id })
+    if (mode === 'maker denied after activation') {
+      expect(run.status).toBe(409)
+      expect(publish).toHaveBeenCalledTimes(1)
+      expect(test).not.toHaveBeenCalled()
+      expect(disabled).toBe(1)
+      expect(state).toBe('Draft')
+      return
+    }
     const uncertain = [
       'wrong history scope',
       'wrong action workflow',

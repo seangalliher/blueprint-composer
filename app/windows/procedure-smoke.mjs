@@ -421,6 +421,7 @@ try {
   let profile = 'first'
   let disconnects = 0
   let mismatched = true
+  let wrongSandbox = true
   await page.route('**/api/studio/connection**',route=>{
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/disconnect')) {
@@ -433,11 +434,17 @@ try {
       const key = mismatched ? 'changed' : profile
       mismatched = false
       return route.fulfill({json:{complete:true,signInKey:key,environments:[
-        {id:environment,name:'Demo',type:'Sandbox'}, {id:other,name:'Other',type:'Sandbox'}, {id:'prod',name:'Live',type:'Production'},
+        {id:environment,name:'Demo',type:'Sandbox',location:'West'}, {id:other,name:'Demo',type:'Sandbox',location:'East'},
+        {id:'prod',name:'Live',type:'Production'}, {id:'denied',name:'Restricted',type:'Sandbox',canAuthor:false},
+        {id:'default',name:'Shared',type:'Sandbox',isDefault:true},
       ]}})
     }
     if (url.pathname.endsWith('/environment')) {
       expect(route.request().postDataJSON()).toEqual({environment,signInKey:'second'})
+      const id=wrongSandbox ? other : environment
+      wrongSandbox=false
+      return route.fulfill({json:{signedIn:true,account:profile+'@example.org',signInKey:profile,contractVerified:true,
+        environment:{id,name:'Demo',type:'Sandbox'}}})
     }
     return route.fulfill({json:{
       signedIn:true,account:profile+'@example.org',signInKey:profile,contractVerified:true,
@@ -469,6 +476,9 @@ try {
   await expect(field('Sandbox')).toHaveCount(0)
   await button('Connect to Studio').click()
   await expect(field('Sandbox').locator('option')).toHaveCount(3)
+  await expect(field('Sandbox').locator('option').nth(1)).toHaveText('Demo · '+environment+' · West')
+  await expect(field('Sandbox').locator('option').nth(2)).toHaveText('Demo · '+other+' · East')
+  await expect(page.getByText(/sandboxes reporting no maker access/)).toBeVisible()
   await field('Sandbox').selectOption(environment)
   await field('Legal entity').fill('old')
   await field('Invoice number').fill('old-invoice')
@@ -490,7 +500,17 @@ try {
   await field('Invoice number').fill('INV-1')
   await field('Purchase order').fill('PO-2')
   await button('Validate workflow').click()
+  await expect(page.getByText(/Studio did not confirm the selected sandbox/)).toBeVisible()
+  expect(steps).toEqual([])
+  await button('Connect to Studio').click()
+  await field('Sandbox').selectOption(environment)
+  for(const label of ['Legal entity','Invoice number','Purchase order']) await expect(field(label)).toHaveValue('')
+  await field('Legal entity').fill('demo')
+  await field('Invoice number').fill('INV-1')
+  await field('Purchase order').fill('PO-2')
+  await button('Validate workflow').click()
   await expect(page.getByText('PBC TEST INV-1')).toBeVisible()
+  await expect(page.getByText('Sandbox ID · '+environment+' · West')).toBeVisible()
   await page.getByText('What will the workflow read?').click()
   await expect(page.getByText(/no agent, approval or write action/)).toBeVisible()
   await checkAccess(page,'Read-only guided review')
