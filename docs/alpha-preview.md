@@ -1233,6 +1233,12 @@ skill to see its uses in the selected company. Search narrows the list while
 the usage list keeps the complete company scope. **Show on process map**
 opens the relevant step. **Back to model** returns to the same item.
 
+Select an agent or its accountable role under **Agent owner** to see who
+owns the decision and when to involve a person. Expand **Design limits and
+targets** for the planned authority, quality target and credit budget per
+case. Each process keeps its own assignment. A changed revision requires
+a fresh review. Check actual permissions and usage in the connected system.
+
 The model follows saved references. Same-named agents in separate local
 blueprints stay distinct. Studio links refer to the same workflow only when
 both environment and workflow IDs match. A link alone cannot confirm runtime

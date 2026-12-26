@@ -4,6 +4,18 @@
   margin-top: 10px;
   padding: 5px;
 }
+.company-objects .agent-responsibility {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--pbc-accent);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.company-objects .agent-responsibility summary {
+  min-height: 32px;
+}
 .company-objects summary {
   cursor: pointer;
   padding: 9px 0;

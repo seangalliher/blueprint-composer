@@ -1,6 +1,6 @@
 import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog.js'
 import type { Blueprint } from './contracts'
-import type { Strategy } from './strategy'
+import { current, type Strategy } from './strategy'
 import type { Collection } from './collections'
 
 export function assetLinks({ assets: a }: Collection) {
@@ -74,7 +74,9 @@ export function indexObjects(entries: TreeEntry[], company: string) {
       detail: p.outcome.description,
     })
     const assignments = new Map(
-      entry.valid ? entry.s?.assignments.map((a) => [a.stepId, a]) : [],
+      entry.valid && entry.s && b && current(entry.s, p, b)
+        ? entry.s.assignments.map((a) => [a.stepId, a])
+        : [],
     )
     for (const node of b?.nodes ?? []) {
       const a = assignments.get(node.id)
@@ -84,7 +86,8 @@ export function indexObjects(entries: TreeEntry[], company: string) {
             detail: a?.contribution || node.description || node.label,
             step: node.id,
           })
-      } else if (a?.owner || node.kind === 'approval') {
+      }
+      if (a?.owner || node.kind === 'approval') {
         add(
           [
             'role',
@@ -95,9 +98,9 @@ export function indexObjects(entries: TreeEntry[], company: string) {
             node.id,
             entry.valid ? entry.s?.version : null,
           ],
-          'Responsibility',
+          node.kind === 'agent' ? 'Agent owner' : 'Responsibility',
           a?.owner || node.label,
-          { step: node.id, detail: a?.contribution || node.label },
+          { step: node.id, detail: node.kind === 'agent' ? node.label : a?.contribution || node.label },
         )
       }
     }

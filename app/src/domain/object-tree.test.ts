@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ObjectTree } from '../components/ObjectTree'
+import { exampleStrategy } from './strategy'
+import { AgentResponsibility, ObjectTree } from '../components/ObjectTree'
 import { it, expect } from 'vitest'
 import { indexObjects, type TreeEntry } from './object-tree'
 import { traceGoals } from './goal-trace'
@@ -77,6 +78,30 @@ it('links shared objects within scope without combining separate designs or equa
     processes.get('p2')?.find((o) => o.kind === 'Agent'),
   )
 })
+it('shows the human owner of each agent use within the right company and revision', () => {
+  const rows = ['Parent','Regional','Foreign'].map((owner, i) => {
+    const e = entry('p' + i, i === 2 ? 'b' : 'a')
+    e.s = exampleStrategy(e.p, b)
+    e.s.assignments[0].owner = owner
+    e.s.assignments[0].budget = 0
+    e.valid = true
+    return e
+  })
+  const { objects } = indexObjects(rows, 'a')
+  const all = [...objects.values()]
+  expect(all.filter(o => o.kind === 'Agent owner').map(o => o.title)).toEqual(['Parent','Regional'])
+  const uses = all.find(o => o.kind === 'Agent')!.uses
+  const render = (i: number) => renderToStaticMarkup(createElement(AgentResponsibility, uses[i]))
+  expect(render(0)).toContain('Accountable role · Parent')
+  expect(render(0)).toContain('Credit budget per case · 0')
+  expect(render(0)).not.toContain('Regional')
+  expect(render(1)).toContain('Regional')
+  rows[0].s!.blueprintVersion++
+  expect(render(0)).not.toContain('Parent')
+  expect(render(0)).toContain('Review the agent assignment')
+  expect(indexObjects(rows, 'a').processes.get('p0')?.some(o => o.kind === 'Agent owner')).toBe(false)
+})
+
 it('retains an unavailable step as a broken reference', () => {
   const a = entry('p1', 'a')
   a.links[0].step = 'missing'

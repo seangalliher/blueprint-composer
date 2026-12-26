@@ -19,7 +19,33 @@ import type { ManagedProcess } from '../domain/process-catalog'
 import type { GoalTrace as Trace } from '../domain/goal-trace'
 import { ProcessPurpose } from './ProcessPurpose'
 import { GoalTrace } from './GoalTrace'
+import { current, gaps } from '../domain/strategy'
 import './ObjectTree.css'
+
+export function AgentResponsibility({ entry, step }: { entry: TreeEntry; step?: string }) {
+  const { b, p, s } = entry
+  if (!b || !step || !b.nodes.some(n => n.id === step && n.kind === 'agent')) return null
+  if (s && (!entry.valid || !current(s, p, b)))
+    return <p>Review the agent assignment for this revision.</p>
+  const assignment = s?.assignments.find(a => a.stepId === step)
+  return (
+    <div className="agent-responsibility">
+      <strong>Accountable role · {assignment?.owner || 'Unassigned'}</strong>
+      {assignment?.contribution && <span>Agent objective · {assignment.contribution}</span>}
+      {assignment?.escalation && <span>Escalation · {assignment.escalation}</span>}
+      {gaps(assignment, true) && <small>Complete this assignment in Strategy on the process map.</small>}
+      {assignment && (
+        <details>
+          <summary>Design limits and targets</summary>
+          <div>Authority · {assignment.authority || 'Unspecified'}</div>
+          <div>Quality target · {assignment.quality || 'Unspecified'}</div>
+          <div>Credit budget per case · {assignment.budget ?? 'Unspecified'}</div>
+          <small>These are design goals. Verify permissions and actual usage separately.</small>
+        </details>
+      )}
+    </div>
+  )
+}
 
 function symbol(kind: string) {
   if (kind === 'Agent' || kind === 'Agent step') return Bot
@@ -144,6 +170,7 @@ export function ObjectTree({
                             <span>
                               <small>{o.kind}</small>
                               {o.title}
+                              {o.kind === 'Agent owner' && <small>{o.uses[0].detail}</small>}
                             </span>
                             <b aria-label={'Used by ' + o.uses.length}>
                               {o.uses.length}
@@ -181,6 +208,9 @@ export function ObjectTree({
                 <small>Current goals are unconfirmed for this {priorRevision ? 'workflow revision' : 'missing step'}.</small>
               ) : (
                 <>
+                  {['Agent', 'Agent step', 'Agent owner'].includes(active.kind) && (
+                    <AgentResponsibility entry={entry} step={step} />
+                  )}
                   <GoalTrace trace={traces.get(entry.p.id)} />
                   <ProcessPurpose p={entry.p} b={entry.b} plan={entry.s} />
                 </>
