@@ -59,6 +59,7 @@ describe('accessible Word DOCX blueprint report export (#51)', () => {
       ...DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS,
       monthlyCases: 500,
       humanHourlyRateUsd: 75,
+      actionAccess: 'connector' as const,
     }
     const expected = projectBlueprintCreditOutcomes(blueprint, assumptions)
     const processRecord: ManagedProcess = {
@@ -93,6 +94,8 @@ describe('accessible Word DOCX blueprint report export (#51)', () => {
     const extracted = await extractDocxText(Buffer.from(bytes))
     expect(extracted.text).toContain('Decision Lab Economics & Copilot Credit Projection')
     expect(extracted.text).toContain('not measured tenant usage')
+    expect(extracted.text).toContain('Direct connector')
+    expect(extracted.text).toContain('ERP MCP · 2 calls')
     expect(extracted.text).toContain(expected.monthlyCredits.toLocaleString('en-US'))
     expect(expected.monthlyCreditCost.state).toBe('known')
     expect(extracted.text).toContain(formatMoneyUsd(expected.monthlyCreditCost))

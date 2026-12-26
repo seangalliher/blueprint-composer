@@ -284,6 +284,32 @@ Packs live only in the open comparison. They contain no company bindings,
 workflow history or user-supplied records. Closing the lab discards them.
 Opening a pack does not import ERP data, confirm access or run a workflow.
 
+## Compare ERP access costs
+
+Open **Decision Lab → Credits & ROI** on the invoice exception blueprint.
+Keep the same volume and outcome mix while you change **Read steps** and
+**Action steps**. Check the path table to see which steps are reached on
+a rejection or a duplicate. Only steps on the selected path contribute to
+that run. Monthly figures combine paths using the assumed case mix.
+
+| Example design | Reads | Actions | Estimated monthly ERP MCP calls |
+| --- | --- | --- | ---: |
+| Existing simulation baseline | ERP MCP | ERP MCP | 1,750 |
+| Explore evidence and keep a fixed write | ERP MCP | Direct connector | 1,000 |
+| Use known operations for both | Direct connector | Direct connector | 0 |
+
+These examples use the original invoice exception starter, 500 cases per
+month and the default mix. Each modeled MCP step uses two tool calls. Each
+connector step uses one deterministic workflow operation. Agent turns are
+counted separately. Zero MCP calls can still incur workflow and agent costs.
+Verify actual connector calls, licensing and metered usage before budgeting.
+
+Selections apply to all steps of each kind for this revision during the
+session. Export the process kit or Word report to retain the assumptions.
+Changing the estimate cannot connect an agent, grant a permission, revise
+an approval or change the workflow. For a deployed invoice pilot, check
+the actual workflow definition before choosing an access method.
+
 ## Compare invoice skill trials
 
 In a process using the invoice collection, open **Agents → Business skill**.

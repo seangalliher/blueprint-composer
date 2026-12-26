@@ -3,6 +3,8 @@ import type { ProcessNode } from './contracts'
 import {
   commasBeforeDisjunction,
   DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS,
+  DEFAULT_CREDIT_SIMULATION_INPUTS,
+  parseCreditSimulationInputs,
   formatMoneyUsd,
   leadingNegatorBody,
   projectBlueprintCreditOutcomes,
@@ -267,6 +269,37 @@ describe('Copilot Credit, token, and Dynamics 365 ERP MCP Server simulation (#73
     // In English "ä" sorts before "z", and in Swedish after it, so a locale-sensitive tie-break would take different paths.
     expect(pathUnder('en')).toEqual(['t', 'd', 'z', 'end'])
     expect(pathUnder('sv')).toEqual(['t', 'd', 'z', 'end'])
+  })
+
+  it('separates read and action access costs from the modeled route and agent turns', () => {
+    const blueprint = getSeedBlueprints()[0]
+    const base = DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS
+    const inputs = DEFAULT_CREDIT_SIMULATION_INPUTS
+    expect(parseCreditSimulationInputs({ ...inputs, readAccess: 'unknown' }).assumptions).toBeUndefined()
+    for (const path of ['normal', 'rejected', 'missing', 'repeat'] as const) {
+      const legacy = simulateBlueprintCredits(blueprint, path)
+      const explicit = simulateBlueprintCredits(blueprint, path, { ...base, readAccess: 'mcp', actionAccess: 'mcp' })
+      expect(explicit.steps).toEqual(legacy.steps)
+      for (const readAccess of ['connector', 'mcp']) {
+        for (const actionAccess of ['connector', 'mcp']) {
+          const { assumptions } = parseCreditSimulationInputs({ ...inputs, readAccess, actionAccess })
+          expect(assumptions).toBeDefined()
+          const run = simulateBlueprintCredits(blueprint, path, assumptions)
+          expect(run.totalAgentCredits).toBe(legacy.totalAgentCredits)
+          expect(run.steps.map(s=>s.nodeId)).toEqual(legacy.steps.map(s=>s.nodeId))
+          run.steps.forEach((step, i) => {
+            if ((step.kind === 'read' && readAccess === 'connector') ||
+                (step.kind === 'action' && actionAccess === 'connector')) {
+              expect(step).toMatchObject({ mcpToolCalls: 0, mcpActionCredits: 0, totalTokens: 0,
+                totalCredits: base.workflowActionCreditsPerDeterministicStep })
+            } else expect(step).toEqual(legacy.steps[i])
+          })
+        }
+      }
+    }
+    const direct = projectBlueprintCreditOutcomes(blueprint, { ...base, readAccess: 'connector', actionAccess: 'connector' })
+    expect(direct.monthlyMcpToolCalls).toBe(0)
+    expect(direct.monthlyCredits).toBeLessThan(projectBlueprintCreditOutcomes(blueprint, base).monthlyCredits)
   })
 
   it('breaks down per-step agent credits, ERP MCP tool calls, and token overhead across paths', () => {

@@ -3,6 +3,7 @@ import { CircleAlert, Coins, Cpu, Database, TrendingUp } from 'lucide-react'
 import type { Blueprint } from '../domain/contracts'
 import {
   DEFAULT_CREDIT_SIMULATION_INPUTS,
+  DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS,
   formatMoneyUsd,
   parseCreditSimulationInputs,
   projectBlueprintCreditOutcomes,
@@ -63,6 +64,15 @@ export function CreditSimulationPanel({
   const validationMessages = Object.values(parsed.errors).filter((msg): msg is string => Boolean(msg))
   const projection = evaluation.projection
   const run = projection?.paths[activePath]
+  const baseline = useMemo(() => {
+    if (!projection || (inputs.readAccess !== 'connector' && inputs.actionAccess !== 'connector')) return
+    try {
+      return projectBlueprintCreditOutcomes(blueprint, { ...projection.assumptions, readAccess: 'mcp', actionAccess: 'mcp' })
+    } catch {
+      // The alternative can exceed safe money bounds even when the selected scenario fits.
+      return undefined
+    }
+  }, [blueprint, projection, inputs.readAccess, inputs.actionAccess])
   // The full panel is a section under a page heading; the summary variant nests one level deeper.
   const Heading = variant === 'summary' ? 'h4' : 'h3'
 
@@ -71,7 +81,7 @@ export function CreditSimulationPanel({
       <header className="credit-sim-heading">
         <div>
           <Heading><Coins size={15} />{variant === 'summary' ? 'Modeled Copilot Credit cost & ROI projection' : 'Copilot Credit, token & Dynamics 365 ERP MCP simulation'}</Heading>
-          <p>Estimates inline-agent turns, Dynamics 365 ERP MCP Server tool calls &amp; payload token overhead, and projected monthly ROI from explicit assumptions.</p>
+          <p>Compare ERP access costs without changing the workflow. Each direct connector step counts as one workflow operation. The estimate excludes separate connector licensing. Agent turns are counted separately.</p>
         </div>
         <Badge tone="warning">Modeled projection</Badge>
       </header>
@@ -93,6 +103,14 @@ export function CreditSimulationPanel({
           Human role rate (USD/hr)
           <input type="number" min={0} max={10000} step={5} placeholder="Unknown" aria-invalid={Boolean(parsed.errors.hourlyRate)} value={inputs.hourlyRate} onChange={event => updateInput('hourlyRate', event.target.value)} />
         </label>
+        {(['readAccess', 'actionAccess'] as const).map(field =>
+          <label className="field" key={field}>
+            {field === 'readAccess' ? 'Read steps' : 'Action steps'}
+            <select value={inputs[field] ?? 'mcp'} onChange={event => updateInput(field, event.target.value)}>
+              <option value="mcp">ERP MCP · {field === 'readAccess' ? DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS.erpMcpToolCallsPerReadStep : DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS.erpMcpToolCallsPerActionStep} calls</option>
+              <option value="connector">Direct connector</option>
+            </select>
+          </label>)}
       </div>
 
       {(validationMessages.length > 0 || evaluation.error) && (
@@ -103,6 +121,7 @@ export function CreditSimulationPanel({
       )}
 
       {projection && run && <>
+        {baseline && <p role="status">Monthly credits with ERP MCP for both reads and actions would be {baseline.monthlyCredits.toLocaleString()}. Your selection models {projection.monthlyCredits.toLocaleString()}.</p>}
         <dl className="credit-sim-kpis">
           <div>
             <dt><Coins size={14} />Monthly Copilot Credits</dt>
@@ -163,7 +182,7 @@ export function CreditSimulationPanel({
                   {run.steps.map(step => (
                     <tr key={step.nodeId}>
                       <td><strong>{step.label}</strong></td>
-                      <td>{step.kind}{step.modelLabel ? ` / ${step.modelLabel} (${step.modelTierMultiplier}x)` : ''}</td>
+                      <td>{step.kind}{(step.kind === 'read' || step.kind === 'action') && (inputs[step.kind === 'read' ? 'readAccess' : 'actionAccess'] === 'connector' ? ' / Direct connector' : ' / ERP MCP')}{step.modelLabel ? ` / ${step.modelLabel} (${step.modelTierMultiplier}x)` : ''}</td>
                       <td className="mono">{step.mcpToolCalls}</td>
                       <td className="mono">{step.totalTokens.toLocaleString()}</td>
                       <td className="mono">{step.totalCredits}</td>

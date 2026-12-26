@@ -1,7 +1,7 @@
 import { recommendAgentModel } from './agent-models'
 import { requireValidBlueprint } from './blueprint'
 import type { Blueprint, EvidenceSource, NodeKind } from './contracts'
-import { DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS, formatMoneyUsd, projectBlueprintCreditOutcomes, type CreditSimulationAssumptions } from './credit-simulation'
+import { accessLabel, DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS, formatMoneyUsd, projectBlueprintCreditOutcomes, type CreditSimulationAssumptions } from './credit-simulation'
 import type { ManagedProcess, WorkflowLink } from './process-catalog'
 import { orderSteps } from './report'
 
@@ -278,6 +278,8 @@ export async function buildBlueprintDocxReport(
       [
         ['Monthly cases', projection.assumptions.monthlyCases.toLocaleString('en-US')],
         ['Billing mode', billingModeText],
+        ['Read steps', accessLabel(projection.assumptions.readAccess, projection.assumptions.erpMcpToolCallsPerReadStep)],
+        ['Action steps', accessLabel(projection.assumptions.actionAccess, projection.assumptions.erpMcpToolCallsPerActionStep)],
         ['USD per Copilot Credit', creditPriceText],
         ['Baseline manual minutes per case', `${projection.assumptions.baselineManualMinutesPerCase} min`],
         ['Human hourly rate', projection.assumptions.humanHourlyRateUsd !== null ? `$${projection.assumptions.humanHourlyRateUsd.toFixed(2)}/hr` : 'Not specified (capacity hours only)'],

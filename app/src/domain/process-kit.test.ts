@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { parseRequirementDocument } from './blueprint'
 import { orderedNodes, plainText, validateAgentSkill } from './business-skill'
 import type { Blueprint, NodeKind } from './contracts'
-import { DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS, projectBlueprintCreditOutcomes, type CreditSimulationAssumptions } from './credit-simulation'
+import { creditSimulationAssumptionsSchema, DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS, projectBlueprintCreditOutcomes, type CreditSimulationAssumptions } from './credit-simulation'
 import { MAX_JSON_BYTES } from './generation-limits'
 import { buildProcessKit } from './process-kit'
 import { ADVERSARIAL_EDGE_LABELS, approvalChainBlueprint, denseCyclicBlueprint, escapeHeavyBlueprint, jsonBytes, parseStrictYaml, sharedTailBlueprint, tiedAlternativesBlueprint, wideDecisionBlueprint } from './process-kit-fixtures'
@@ -308,6 +308,11 @@ describe('process kit', () => {
     expect(cost).toContain(`| Credits per month | ${projection.monthlyCredits.toLocaleString('en-US')} |`)
     expect(fileOf(kit, 'references/business-value.md')).toContain('**Modeled, not realized.**')
 
+    const mixed = await buildProcessKit(blueprint, { builtAt, creditAssumptions: { ...DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS, readAccess: 'connector' } })
+    const comparison = fileOf(mixed, 'references/cost-estimate.md')
+    expect(fileOf(mixed, 'references/business-value.md')).toContain('Read steps — Direct connector')
+    expect(comparison).toContain('| Read steps | Direct connector')
+    expect(comparison).toContain('| Action steps | ERP MCP · 2 calls')
     const custom = { ...DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS, monthlyCases: 1200 }
     const set = await buildProcessKit(blueprint, { builtAt, creditAssumptions: custom })
     expect(fileOf(set, 'references/cost-estimate.md')).toContain('| Cases per month | 1,200 |')
@@ -387,7 +392,9 @@ describe('process kit', () => {
     const kit = await buildProcessKit(blueprints[0], { builtAt })
     const cost = fileOf(kit, 'references/cost-estimate.md')
     const rows = cost.split('## Assumptions\n')[1].split('\n## ')[0].split('\n').filter(line => line.startsWith('| ') && !line.startsWith('| ---') && !line.startsWith('| Assumption'))
-    expect(rows).toHaveLength(Object.keys(DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS).length + 1)
+    expect(rows).toHaveLength(Object.keys(creditSimulationAssumptionsSchema.shape).length + 1)
+    expect(cost).toContain('| Read steps | ERP MCP · 2 calls per step (baseline) |')
+    expect(cost).toContain('| Action steps | ERP MCP · 2 calls per step (baseline) |')
     expect(cost).toContain('| Review minutes per approval | 4 |')
     expect(cost).toContain('| Exception minutes per stopped case | 8 |')
     expect(cost).toContain('| Workflow credits per deterministic step | 0.2 |')

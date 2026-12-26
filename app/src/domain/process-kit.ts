@@ -10,6 +10,7 @@ import {
   SIMULATION_PATHS,
   type BlueprintCreditOutcomeProjection,
   type CreditSimulationAssumptions,
+  accessLabel,
 } from './credit-simulation'
 import { displayDomain, displayName, draftSkillFromSnapshot, markdownText, orderedNodes, plainText, renderAgentSkill, safeMarkdownText, safePlainText, validateAgentSkill } from './business-skill'
 import { money } from './economics'
@@ -143,8 +144,10 @@ function assumptionRows(a: CreditSimulationAssumptions, asOf: string): string[] 
     agentBaseCreditsPerTurn: ['Agent base credits per turn', exact(a.agentBaseCreditsPerTurn)],
     agentInputTokensPerStep: ['Agent input tokens per step', exact(a.agentInputTokensPerStep)],
     agentOutputTokensPerStep: ['Agent output tokens per step', exact(a.agentOutputTokensPerStep)],
-    erpMcpToolCallsPerReadStep: ['ERP MCP tool calls per read step', exact(a.erpMcpToolCallsPerReadStep)],
-    erpMcpToolCallsPerActionStep: ['ERP MCP tool calls per action step', exact(a.erpMcpToolCallsPerActionStep)],
+    readAccess: ['Read steps', accessLabel(a.readAccess, a.erpMcpToolCallsPerReadStep)],
+    actionAccess: ['Action steps', accessLabel(a.actionAccess, a.erpMcpToolCallsPerActionStep)],
+    erpMcpToolCallsPerReadStep: ['ERP MCP tool calls per read step (MCP only)', exact(a.erpMcpToolCallsPerReadStep)],
+    erpMcpToolCallsPerActionStep: ['ERP MCP tool calls per action step (MCP only)', exact(a.erpMcpToolCallsPerActionStep)],
     erpMcpCreditsPerToolCall: ['ERP MCP credits per tool call', exact(a.erpMcpCreditsPerToolCall)],
     erpMcpSchemaTokensPerTool: ['ERP MCP schema tokens per tool', exact(a.erpMcpSchemaTokensPerTool)],
     erpMcpPayloadTokensPerCall: ['ERP MCP payload tokens per call', exact(a.erpMcpPayloadTokensPerCall)],
@@ -351,6 +354,8 @@ function businessValue(blueprint: Blueprint, projection: BlueprintCreditOutcomeP
     `**Modeled, not realized.** This file states what the assumptions imply. ${SCOPE} It does not claim a saving that has happened, and a draft workflow does not produce one.`,
     '',
     `Built from blueprint ${safeMarkdownText(blueprint.id)} version ${blueprint.version}. ${defaults ? 'The assumptions are the Decision Lab defaults, because none were set for this revision.' : 'The assumptions are the ones set in Decision Lab for this revision.'} They are listed in \`cost-estimate.md\`.`,
+    '',
+    `Read steps — ${accessLabel(a.readAccess, a.erpMcpToolCallsPerReadStep)}. Action steps — ${accessLabel(a.actionAccess, a.erpMcpToolCallsPerActionStep)}.`,
     '',
     '## What the assumptions imply each month',
     '',

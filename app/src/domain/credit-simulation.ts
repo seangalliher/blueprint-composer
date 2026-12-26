@@ -12,6 +12,12 @@ export const SIMULATION_PATHS: readonly { id: SimulationPath; label: string }[] 
   { id: 'repeat', label: 'Repeat / duplicate' },
 ]
 
+const access = z.enum(['connector', 'mcp'])
+export function accessLabel(value: z.infer<typeof access> | undefined, calls: number) {
+  return value === 'connector' ? 'Direct connector · one workflow operation per step'
+    : 'ERP MCP · ' + calls + ' calls per step' + (value === undefined ? ' (baseline)' : '')
+}
+
 const probability = z.number().min(0).max(1)
 const nonNegative = z.number().finite().min(0)
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
@@ -39,6 +45,8 @@ export const creditSimulationAssumptionsSchema = z.strictObject({
   agentBaseCreditsPerTurn: nonNegative.max(1_000),
   agentInputTokensPerStep: z.number().int().min(0).max(200_000),
   agentOutputTokensPerStep: z.number().int().min(0).max(100_000),
+  readAccess: access.optional(),
+  actionAccess: access.optional(),
   erpMcpToolCallsPerReadStep: z.number().int().min(0).max(50),
   erpMcpToolCallsPerActionStep: z.number().int().min(0).max(50),
   erpMcpCreditsPerToolCall: nonNegative.max(1_000),
@@ -71,6 +79,8 @@ export const DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS: CreditSimulationAssumptions 
 }
 
 export interface CreditSimulationInputs {
+  readAccess?: string
+  actionAccess?: string
   monthlyCases: string
   creditPrice: string
   baselineMinutes: string
@@ -122,11 +132,17 @@ export function parseCreditSimulationInputs(
     }
   }
 
-  if (Object.keys(errors).length > 0) return { errors }
+  const read = access.optional().safeParse(inputs.readAccess)
+  const action = access.optional().safeParse(inputs.actionAccess)
+  if (!read.success) errors.readAccess = 'Choose an access method for reads.'
+  if (!action.success) errors.actionAccess = 'Choose an access method for actions.'
+  if (!read.success || !action.success || Object.keys(errors).length > 0) return { errors }
   return {
     errors,
     assumptions: {
       ...DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS,
+      ...(read.data && { readAccess: read.data }),
+      ...(action.data && { actionAccess: action.data }),
       monthlyCases: parsedCases,
       creditPriceUsd: parsedCredit,
       baselineManualMinutesPerCase: parsedMinutes,
@@ -702,6 +718,9 @@ function estimateNodeStep(
     inputTokens = assumptions.agentInputTokensPerStep + instructionsTokens
     outputTokens = assumptions.agentOutputTokensPerStep
     agentCredits = assumptions.agentBaseCreditsPerTurn * multiplier
+  } else if ((node.kind === 'read' && assumptions.readAccess === 'connector') ||
+             (node.kind === 'action' && assumptions.actionAccess === 'connector')) {
+    orchestrationCredits = assumptions.workflowActionCreditsPerDeterministicStep
   } else if (node.kind === 'read') {
     mcpToolCalls = assumptions.erpMcpToolCallsPerReadStep
     mcpSchemaTokens = mcpToolCalls > 0 ? assumptions.erpMcpSchemaTokensPerTool : 0
