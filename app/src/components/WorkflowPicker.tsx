@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { workflowCoverage, type WorkflowTarget as Target, type Category } from '../domain/workflow-coverage'
 import type { Blueprint } from '../domain/contracts'
 import { compareStart, observedStart, type ObservedStart } from '../domain/observed-start'
 import { starts } from '../domain/workflow-start'
@@ -24,10 +25,13 @@ async function inventory(signal: AbortSignal, before: Awaited<ReturnType<typeof 
   return report
 }
 
-export function WorkflowPicker({ process, choose }: { process?: ManagedProcess; choose: (item: Choice, environment: string) => void }) {
+type Inspect = (process:ManagedProcess,link:WorkflowLink)=>void
+
+export function WorkflowPicker({ process, choose, targets, inspect }: { process?: ManagedProcess; targets?:Target[]; inspect?:Inspect; choose: (item: Choice, environment: string, signature:string) => void }) {
   const current = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  const [category, filter] = useState<Category>('All')
   const [query, setQuery] = useState('')
   const [snapshot, show] = useState<{ report: StudioInventoryReport; company: string; signature: string }>()
   useEffect(() => () => current.current?.abort(), [])
@@ -44,9 +48,11 @@ export function WorkflowPicker({ process, choose }: { process?: ManagedProcess; 
       if (choice) {
         if (!snapshot || before.signature !== snapshot.signature) throw Error()
         if (!signal.aborted) {
-          choose(choice, snapshot.report.environmentName)
-          show(undefined)
-          setQuery('')
+          choose(choice, snapshot.report.environmentName,snapshot.signature)
+          if (process) {
+            show(undefined)
+            setQuery('')
+          }
         }
         return
       }
@@ -68,7 +74,8 @@ export function WorkflowPicker({ process, choose }: { process?: ManagedProcess; 
   }
 
   const report = snapshot?.report
-  const rows = report?.workflows.filter(w => (w.name + ' ' + w.workflowId).toLowerCase().includes(query.trim().toLowerCase())) ?? []
+  const coverage = useMemo(()=>report && workflowCoverage(report,targets ?? []),[report,targets])
+  const rows = coverage?.rows.filter(row=>row.groups.includes(category) && row.search.includes(query.trim().toLowerCase())) ?? []
   return <section className="pc-picker" aria-label="Studio discovery">
     <button type="button" className="button button-secondary" disabled={busy} onClick={() => void read()}>
       {busy ? 'Checking Studio…' : report ? 'Refresh workflows' : 'Find workflows in Studio'}
@@ -78,27 +85,41 @@ export function WorkflowPicker({ process, choose }: { process?: ManagedProcess; 
       {process && <p><strong>{snapshot.company}</strong> · {process.outcome.description}</p>}
       <p>Studio · {report.environmentName} <small>{report.environmentId}</small></p>
       {(report.truncated || report.skippedEntries > 0) && <p>Some workflows may be missing.{process && ' You can still paste a link.'}</p>}
-      <label className="field">Search by name or ID<input type="search" value={query} onChange={e => setQuery(e.target.value)}
+      {targets && coverage && <>
+        <div className="pc-coverage" role="group" aria-label="Workflow mapping">
+          {coverage.counts.map(({category:item,count})=><button type="button" key={item}
+            aria-pressed={category===item} onClick={()=>filter(item)}>{item} · {count}</button>)}
+        </div>
+        <small>Counts cover returned Studio entries. Shared means linked to multiple processes in this view.</small>
+        {coverage.absent.length>0 && <details>
+          <summary>Local links outside these results · {coverage.absent.length}</summary>
+          <p>Check Studio access and inventory coverage. A missing result does not establish deletion.</p>
+          {coverage.absent.map(({target:t,link})=><button type="button" key={t.process.id+link.url}
+            className="button button-secondary" onClick={()=>inspect?.(t.process,link)}>{t.company} / {t.process.name} · {link.name}</button>)}
+        </details>}
+      </>}
+      <label className="field">{targets?'Search by workflow, ID, company, process or task':'Search by name or ID'}<input type="search" value={query} onChange={e => setQuery(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}/></label>
       <div className="pc-picker-results">
         {!rows.length && <p role="status">No workflows found in these results.</p>}
-        {rows.map((w, index) => {
-          const url = 'https://copilotstudio.microsoft.com/environments/' + report.environmentId + '/flows/' + w.workflowId
+        {rows.map(({w,url,links,linked:mapped,selectable,issues}, index) => {
           const identity = studioWorkflowIdentity(url)
           const linked = process?.workflows.some(link => {
             const id = studioWorkflowIdentity(link.url)
             return id && identity && id.environmentId === identity.environmentId && id.workflowId === identity.workflowId
           })
-          const valid = identity && w.name.trim() && w.name.trim().length <= 500
-          return <button type="button" key={index} disabled={busy || linked || !valid}
+          return <button type="button" key={index} disabled={busy || linked || !selectable}
             onClick={() => void read({ name: w.name.trim(), url, lifecycle: w.lifecycle })}>
             <strong>{w.name}</strong> · {w.lifecycle}
-            <small>{linked ? 'Linked here' : !valid ? 'Check in Studio' : w.registered ? process ? 'Linked elsewhere' : 'Linked in model' : 'Unlinked'} · {w.workflowId}</small>
+            <small>{linked ? 'Linked here' : !selectable ? 'Check in Studio' : mapped ? process ? 'Linked elsewhere' : links.length ? 'Linked in model' : 'Linked outside this view' : 'Unlinked'} · {w.workflowId}</small>
+            {links.slice(0,2).map(({target:t,link})=><small key={t.process.id+link.url}>{t.company} / {t.process.name}</small>)}
+            {links.length>2 && <small>+ {links.length-2} more links</small>}
+            {!!issues.length && <small>{issues.join(' · ')}</small>}
           </button>
         })}
       </div>
     </>}
-    <p>{process ? report ? 'Select a result to fill the fields below.' : 'Or enter a Studio link below.' : 'Choose a workflow, then select a process.'} This only changes your local model.</p>
+    <p>{process ? report ? 'Select a result to fill the fields below.' : 'Or enter a Studio link below.' : 'Select a workflow to review its contribution or link another process.'} Studio stays unchanged.</p>
   </section>
 }
 
@@ -188,12 +209,15 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
   </div>
 }
 
-type Target = { process: ManagedProcess; company: string; companyId: string; revision?: number }
-
-export function MapExistingWorkflow({ targets, saved }: { targets: Target[]; saved: (p: ManagedProcess) => void }) {
+export function MapExistingWorkflow({ targets, saved, inspect }: { targets: Target[]; inspect:Inspect; saved: (p: ManagedProcess) => void }) {
   const [open, setOpen] = useState(false)
   const [choice, select] = useState<Choice>()
   const [environment, setEnvironment] = useState('')
+  const [signature, remember] = useState('')
+  const [generation, refresh] = useState(0)
+  const [expired, expire] = useState(false)
+  const current=useRef<AbortController|null>(null)
+  useEffect(()=>()=>current.current?.abort(),[])
   const [id, setId] = useState('')
   const [saving, setSaving] = useState(false)
   const [failure, fail] = useState(false)
@@ -206,13 +230,35 @@ export function MapExistingWorkflow({ targets, saved }: { targets: Target[]; sav
   const eligible = targets.filter(t => t.revision && !linked.includes(t) && t.process.workflows.length < 30)
   function reset() {
     select(undefined)
+    remember('')
     setId('')
     fail(false)
   }
   function close() {
     if (saving) return
     reset()
+    expire(false)
     setOpen(false)
+  }
+  async function sameSession() {
+    const controller=new AbortController()
+    current.current=controller
+    try {
+      if ((await scope(controller.signal)).signature===signature && !controller.signal.aborted) return true
+    } catch {
+      // Never restore the previous inventory for an unknown account.
+    }
+    if (!controller.signal.aborted) {
+      refresh(n=>n+1)
+      expire(true)
+    }
+    return false
+  }
+  async function back() {
+    setSaving(true)
+    await sameSession()
+    reset()
+    setSaving(false)
   }
   async function save() {
     if (!target?.revision || !choice || !eligible.includes(target) || saving || failure) return
@@ -221,6 +267,10 @@ export function MapExistingWorkflow({ targets, saved }: { targets: Target[]; sav
       const directory = await requestJson<Directory>('/api/companies')
       const adoption = directory.adoptions.find(a => a.processId === target.process.id)
       if ((adoption?.companyId ?? 'shared') !== target.companyId) throw Error()
+      if (!await sameSession()) {
+        reset()
+        return
+      }
       const draft = addProcessWorkflow(target.process, { ...choice, blueprintVersion:target.revision })
       const result = await saveManagedProcess(draft, false)
       if (!result.workflows.some(w => w.url === choice.url && w.verification === 'user-linked')) throw Error()
@@ -238,14 +288,28 @@ export function MapExistingWorkflow({ targets, saved }: { targets: Target[]; sav
     <button className="pf-link" onClick={() => setOpen(true)}>Link an existing workflow</button>
     {open && <Modal title="Link an existing workflow" titleId="pf-existing-title" onClose={close} className="process-link-modal">
       <div className="modal-body">
-        {!choice ? <WorkflowPicker choose={(item, name) => { select(item); setEnvironment(name) }}/> : <div className="pc-picker">
+        {expired && <p role="alert">Studio access changed. Find workflows again to confirm the current account.</p>}
+        <div hidden={!!choice}>
+          <WorkflowPicker key={generation} targets={targets} inspect={(p,w)=>{close();inspect(p,w)}}
+            choose={(item,name,session)=>{expire(false);select(item);setEnvironment(name);remember(session)}}/>
+        </div>
+        {choice && <div className="pc-picker">
           <strong>{choice.name} · {choice.lifecycle}</strong>
           <details>
             <summary>Studio · {environment} · Show IDs</summary>
             <small>Environment · {identity?.environmentId}</small>
             <small>Workflow · {identity?.workflowId}</small>
           </details>
-          {linked.map(t => <p key={t.process.id}>Already linked · {t.company} / {t.process.name}</p>)}
+          {linked.map(t => {
+            const link=t.process.workflows.find(w=>studioWorkflowIdentity(w.url)?.workflowId===identity?.workflowId &&
+              studioWorkflowIdentity(w.url)?.environmentId===identity?.environmentId)!
+            return <div key={t.process.id}>
+              <strong>Already linked · {t.company} / {t.process.name}</strong>
+              <small>{t.process.ownerRole} · {t.process.outcome.description}</small>
+              {link.context?.cowork && <small>Cowork · {link.context.cowork}</small>}
+              <button className="button button-secondary" disabled={saving} onClick={()=>{close();inspect(t.process,link)}}>Open contribution for {t.company} / {t.process.name}</button>
+            </div>
+          })}
           {eligible.length ? <label className="field">Company and process
             <select value={id} onChange={e => setId(e.target.value)} disabled={saving || failure}>
               <option value="">Select a process</option>
@@ -258,14 +322,14 @@ export function MapExistingWorkflow({ targets, saved }: { targets: Target[]; sav
             <div>{target.process.outcome.description}</div>
             <div>Measure · {target.process.outcome.metric}</div>
           </>}
-          <p>Save a local reference. This leaves Studio unchanged and does not verify the workflow or its results.</p>
+          {eligible.length>0 && <p>Save a local reference. This leaves Studio unchanged and does not verify the workflow or its results.</p>}
           {failure && <p role="alert">Could not confirm the saved link. Reload the portfolio and check the process before trying again.</p>}
         </div>}
       </div>
       <footer className="modal-footer">
-        {choice && !failure && <button className="button button-secondary" disabled={saving} onClick={reset}>Back</button>}
+        {choice && !failure && <button className="button button-secondary" disabled={saving} onClick={back}>Back</button>}
         <button className="button button-secondary" disabled={saving} onClick={close}>Cancel</button>
-        {choice && <button className="button button-primary" disabled={!target || saving || failure} onClick={() => void save()}>Save local link</button>}
+        {choice && eligible.length>0 && <button className="button button-primary" disabled={!target || saving || failure} onClick={() => void save()}>Save local link</button>}
       </footer>
     </Modal>}
   </>

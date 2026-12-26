@@ -1,0 +1,54 @@
+import { expect,it } from 'vitest'
+import { workflowCoverage, type WorkflowTarget } from './workflow-coverage'
+import { initialProcessCatalog } from './process-catalog'
+import { getSeedBlueprints } from './seeds'
+import type { StudioInventoryReport } from '../ui/studio-mcp-client'
+
+const environmentId=crypto.randomUUID()
+const workflowId=crypto.randomUUID()
+const url='https://copilotstudio.microsoft.com/environments/'+environmentId+'/flows/'+workflowId
+const item={workflowId,name:'Prepare brief',registered:true,lifecycle:'published' as const,revision:'2'}
+const report:StudioInventoryReport={environmentId,environmentName:'Sandbox',checkedAt:new Date().toISOString(),
+  truncated:false,skippedEntries:0,workflows:[item],unregisteredCount:0}
+function target(company:string):WorkflowTarget {
+  const process=initialProcessCatalog(getSeedBlueprints())[0]
+  return {company,companyId:company,revision:1,process:{...process,id:company,workflows:[{
+    name:item.name,url,lifecycle:item.lifecycle,verification:'user-linked',blueprintVersion:1,
+    linkedAt:report.checkedAt,context:{cowork:'Read receipts'},
+  }]}}
+}
+
+it('joins by environment and workflow identity, never name, and counts only visible usage',()=>{
+  const north=target('North')
+  const south=target('South')
+  south.process.workflows[0].url=url.replace('studio.microsoft','studio.preview.microsoft').toUpperCase().replace('/ENVIRONMENTS/','/environments/').replace('/FLOWS/','/flows/')
+  const outside=target('Elsewhere')
+  outside.process.workflows[0].url=url.replace(environmentId,crypto.randomUUID())
+  const other={...item,workflowId:crypto.randomUUID(),registered:false}
+  const {rows,absent}=workflowCoverage({...report,workflows:[item,other]},[north,south,outside])
+  expect(rows[0].groups).toEqual(['All','Linked','Shared'])
+  expect(rows[0].search).toContain('read receipts')
+  expect(rows[0].search).not.toContain('elsewhere')
+  expect(rows[1].groups).toEqual(['All','Unlinked'])
+  expect(absent).toEqual([])
+  expect(workflowCoverage(report,[outside]).rows[0].groups).toEqual(['All','Linked'])
+})
+
+it('identifies changed local links and keeps partial results, invalid IDs and ambiguous rows separate',()=>{
+  const target1=target('North')
+  const link=target1.process.workflows[0]
+  link.serviceRevision='1'
+  link.lifecycle='draft'
+  link.name='Earlier name'
+  target1.revision=2
+  expect(workflowCoverage(report,[target1]).rows[0].issues).toEqual([
+    'Name differs','Status differs','Service revision differs','Review blueprint revision',
+  ])
+  expect(workflowCoverage({...report,truncated:true,workflows:[]},[target1]).absent[0].link).toBe(link)
+  const bad={...item,workflowId:'bad',registered:false}
+  const duplicate={...item,workflowId:workflowId.toUpperCase(),name:'Other name'}
+  const {rows}=workflowCoverage({...report,workflows:[bad,item,duplicate]},[target1])
+  expect(rows.every(r=>!r.selectable && r.groups.includes('Review'))).toBe(true)
+  expect(rows[0].groups).not.toContain('Unlinked')
+  expect(workflowCoverage({...report,workflows:[{...item,registered:false}]},[target1]).rows[0].selectable).toBe(false)
+})

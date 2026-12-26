@@ -57,6 +57,15 @@ separately from a direct record lookup. Limit comparisons to the fields
 actually inspected. Avoid claims about live activation, work performed,
 cost, permissions or the identity of an invoked Cowork task.
 
+## Reviewing the inventory
+
+Join the visible Studio inventory to local process links by environment and
+workflow ID. Use registration across the workspace to distinguish unlinked
+workflows from those outside the current company filter. Show sharing and
+differences only for the processes in view. Never infer deletion from a
+missing row. A user can open the exact local process link without writing
+anything. A duplicate service identity is ambiguous even when names differ.
+
 ## Validation
 
 Exercise duplicate names, preview and standard URLs, duplicate prevention,

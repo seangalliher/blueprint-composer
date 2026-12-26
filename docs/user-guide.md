@@ -1017,6 +1017,15 @@ keeps both strictly separate from **modeled economics**:
   workflow**, then **Find workflows in Studio**. Pick a workflow and select
   the receiving company and process. Review the owner, revision and intended
   outcome before choosing **Save local link**. This opens the linked process.
+- **Review workflow coverage.** Filter the returned entries by **Unlinked**
+  to find workflows without a local process link. **Linked** includes links
+  outside the current company view. **Shared** shows workflows used by
+  multiple processes in view. **Review** flags identity, name, status and
+  revision issues. These filters can overlap. Search by process, company,
+  outcome or an owner-described Cowork task. Select a result and choose
+  **Open contribution** for the company and process you want to inspect.
+  This leaves both systems unchanged. If a link falls outside the results,
+  check permissions and refresh before drawing conclusions.
 - **Describe a linked workflow.** Open a user-linked workflow on the current
   blueprint and choose **Describe workflow**. Choose a step or the entire
   process. A Finance business event might start the workflow, which then

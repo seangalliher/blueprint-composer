@@ -613,14 +613,14 @@ export function Portfolio() {
                 {mode==='Cards' && rows.length > 0 && <><h2>Process directory</h2><article>{rows.slice(0,5).map(processRow)}<button className="pf-link" onClick={() => go({ page:'Processes',mode:'List' })}>All processes <ArrowRight/></button></article></>}
               </>}
               {page==='Workflows' && <article><h2>Workflow inventory</h2>
-                {!sample && <MapExistingWorkflow key={view.company}
+                {!sample && <MapExistingWorkflow key={view.company} inspect={(p,w)=>open(p,'Workflows',w)}
                   targets={processes.map(p => ({ process:p, company:label(p), companyId:companyOf(p), revision:blueprints.find(b=>b.id===p.blueprintId)?.version }))}
                   saved={p=>{
                     setData(old=>({...old, processes:old.processes.map(r=>r.id===p.id?p:r)}))
                     open(p,'Workflows')
                   }}/>}
                 {!sample && <button className="pf-primary" onClick={() => planDeployment(true)}>Plan deployment <ArrowRight/></button>}
-                <p>Targets belong to the process. Select a workflow to inspect its history.</p>{rows.map(byProcess)}{!workflows.length && noRows}
+                <p>{!sample && 'Use Link an existing workflow to find unlinked or shared workflows in Studio. '}Select a local workflow to review its process and outcomes.</p>{rows.map(byProcess)}{!workflows.length && noRows}
                 <button onClick={() => go({page:'Processes',mode:'List'})}>Choose a process to create a workflow</button></article>}
               {page==='Agents' && <article><h2>Agent responsibilities by process</h2><p>Expand a step to see who is accountable and how quality is assessed.</p>{rows.map(byProcess)}{!roles.length && noRows}</article>}
               {page==='Insights' && <article><h2>Process outcomes</h2><p>Choose a process to examine outcomes and costs.</p>{rows.map(p => <button key={p.id} className="pf-row" onClick={() => open(p,'Outcomes')}><Target/><span>{p.name}<small>{!sample && label(p)+' · '}{p.outcome.metric}</small></span><em>{sample?'Sample':'Goal'}</em><ChevronRight/></button>)}{!rows.length && noRows}</article>}
