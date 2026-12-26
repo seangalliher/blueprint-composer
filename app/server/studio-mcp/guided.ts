@@ -1,3 +1,4 @@
+import { payablesEvents } from './payables-events.js'
 import { checkColumns, compileLedgerCheck, ledgerEvidence } from './ledger-check.js'
 import { ledgerScope, ledgerSelection, type LedgerScope } from '../../src/domain/ledger-check.js'
 import { inspectFinance } from './finance-discovery.js'
@@ -226,7 +227,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     ensure(!result.isError && !data.failed)
     if (action === 'list_connections' && (data.payload as {connectionsComplete?:boolean})?.connectionsComplete === false)
       throw Error('Incomplete connection list')
-    if (['list_connections', 'list_runs', 'list_run_actions'].includes(action)) {
+    if (['list_connections', 'list_runs', 'list_run_actions', 'resolve_parameter_values', 'get_operation_schema'].includes(action)) {
       requireCompletePage(result.json)
       requireCompletePage(data.payload)
     }
@@ -244,6 +245,27 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     assertUsedToolsUnchanged(b.onlineTools, await c.onlineToolDescriptors(), ['manage_workflows', 'discover_resources'])
     return env
   }
+  app.post('/api/finance/payables-events', async (req,res) => {
+    res.set('Cache-Control','no-store')
+    const input = targetSchema.pick({environment:true,account:true,signInKey:true})
+      .extend({event:str.max(512).optional()}).strict().safeParse(req.body)
+    if (!input.success || busy || existsSync(marker)) return res.status(409).json({message:'Check the sandbox and any pending changes.'})
+    busy = true
+    try {
+      const target = input.data
+      const report = await c.runExclusive(async () => {
+        const env = await guard(target)
+        const result = await payablesEvents(env,target.event,discover,requireCompletePage)
+        ensure((await guard(target)).name === env.name)
+        return result
+      })
+      return res.json(report)
+    } catch {
+      return res.status(409).json({message:'Check the selected sandbox, Finance instance and owned connection.'})
+    } finally {
+      busy = false
+    }
+  })
   const record = () => {
     const process = store.getProcess('procure-to-pay-invoice-review')
     const blueprint = process && store.getBlueprint(process.blueprintId)

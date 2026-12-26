@@ -316,7 +316,7 @@ try {
   await field('Event payload version').fill('v2')
   await field('Which records qualify?').fill('Active holds')
   await expect(options).toContainText('4 open')
-  const rehearsal = dlg.locator('.finance-replay')
+  const rehearsal = dlg.locator('.finance-replay').filter({hasText:'Rehearse sample invoice events'})
   await rehearsal.locator('summary').first().press('Enter')
   await expect(rehearsal).toContainText('Complete the event')
   await field('Finance instance label').fill('Training')
@@ -337,6 +337,39 @@ try {
   await field('Company scope').selectOption('One legal entity')
   await field('Legal entity').fill('Demo')
   await rehearsal.locator('summary').first().click()
+  const catalogPanel = dlg.locator('.finance-replay').filter({hasText:'Check Accounts payable events'})
+  const statusUrl = '**/api/studio/connection'
+  const eventsUrl = '**/api/finance/payables-events'
+  let account = 'owner@example.org'
+  const requests = []
+  await page.route(statusUrl,r=>r.fulfill({json:{transport:'mcp',bridgeVersion:'test',ring:'test',
+    signedIn:true,signingIn:false,account,signInKey:'a'.repeat(32),environment:{id:'test',name:'West',type:'Sandbox'},
+    environmentAllowed:true,onlineToolCount:12,ready:true,contractVerified:true,checkedAt:new Date().toISOString()}}))
+  await page.route(eventsUrl,r=>{
+    const body = r.request().postDataJSON()
+    requests.push(body)
+    return r.fulfill({json:{instance:'west.operations.dynamics.com',category:'Accounts payable',
+      events:[{value:'Matched',displayName:'Invoice matched'}],event:body.event,companies:body.event?['Demo']:undefined}})
+  })
+  await catalogPanel.locator('summary').click()
+  await button('Check selected sandbox').click()
+  await expect(catalogPanel).toContainText('Sandbox · West')
+  expect(requests).toHaveLength(0)
+  await button('Read event list').click()
+  await expect(catalogPanel).toContainText('west.operations.dynamics.com')
+  await catalogPanel.getByRole('combobox',{name:'Available business events'}).selectOption('Matched')
+  await button('Check legal entities').click()
+  await expect(catalogPanel).toContainText('Returned company codes · Demo')
+  await checkAccess(page,'Payables event catalog')
+  expect(requests).toEqual([undefined,'Matched'].map(event=>({environment:'test',account,signInKey:'a'.repeat(32),...(event?{event}:{})})))
+  account = 'another@example.org'
+  await button('Read event list').click()
+  await expect(catalogPanel.getByRole('alert')).toBeVisible()
+  expect(requests).toHaveLength(2)
+  await expect(field('Event name')).toHaveValue('Synthetic exception')
+  await catalogPanel.locator('summary').click()
+  await page.unroute(statusUrl)
+  await page.unroute(eventsUrl)
   await checkAccess(page,'Proposed Finance event')
   await button('Save revision').click()
   await expect(button('Edit diagram')).toBeVisible()

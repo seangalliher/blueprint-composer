@@ -306,6 +306,16 @@ mean 30 starts for 500 invoices. Enter rates for the start only. Set an
 explicit zero for free starts. Blank rates stay unknown. These temporary
 estimates leave the saved baseline and exported ROI unchanged.
 
+For an invoice process in a guided sandbox, open **Check Accounts payable
+events in Finance**. Choose **Check selected sandbox**, review its name,
+then choose **Read event list**. This reads metadata from one owned Finance
+connection whose instance matches the environment name. Select a returned
+event and choose **Check legal entities** to see its company codes. Closing
+the panel clears the results. The lookup leaves your draft unchanged.
+Confirm when the event fires and inspect the actual payload before relying
+on it. A posting event can arrive too late to investigate a pending hold.
+Use a scheduled review or supervised lookup if the right event is missing.
+
 For a Finance start, open **Rehearse sample invoice events**. Set the
 instance label, company scope, payload version and eligibility filter in
 **Operating decisions**. Walk through duplicate deliveries while a case

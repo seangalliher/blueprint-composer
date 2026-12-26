@@ -67,6 +67,21 @@ tool usage unknown until provided. Never infer an MCP call from an event.
 The working comparison is local to the open panel and does not change
 the saved blueprint, baseline ROI or reports.
 
+## Read-only payables event catalog
+
+Offer a separate, explicit sandbox lookup. Use the existing guided session,
+one owned Finance connection and the instance matching the selected
+environment. Fix the connector, operation, category and descriptor shapes
+in code. Resolve available events from that instance. Resolve legal
+entities only for an event selected from a fresh list. Never use an SOP,
+blueprint label or model prediction as a connector parameter.
+
+Check identity and contract before and after the operation. Reject partial
+responses, unknown schema and ambiguous selections. Keep the catalog
+transient and out of exports. No event name proves eligibility, permission
+to subscribe or payload compatibility. Require separate verification before
+delivery. Offer a scheduled check or supervised lookup when no event fits.
+
 ## Local Finance delivery rehearsal
 
 Test proposed Finance starts with a repeatable synthetic timeline before a
