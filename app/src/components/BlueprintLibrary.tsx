@@ -37,7 +37,8 @@ function linkedDesigns(collection:Collection) {
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 const publicCollection='sha256:9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c'
 type Preview = { starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
-export function BlueprintLibrary({openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+  initialInvoice?: boolean
   openTemplate: (file:ReturnType<typeof readCompanyFile>)=>void
   companyDesigns: (community:boolean, matches:(value:string)=>boolean, busy:boolean)=>ReactNode
   guide?: ReactNode
@@ -55,7 +56,7 @@ export function BlueprintLibrary({openTemplate,companyDesigns,blueprints,process
   const [changes,describe] = useState('')
   const [defaults] = useState(getSeedBlueprints)
   const personal = blueprints.filter(b=>sample || b.version>1 || !defaults.some(d=>d.id===b.id) || processes.some(p=>p.blueprintId===b.id))
-  const [community, browse] = useState(!sample && !personal.length)
+  const [community, browse] = useState(!sample && (!!initialInvoice || !personal.length))
   const [preview, show] = useState<Preview>()
   const previewHeading = useRef<HTMLHeadingElement>(null)
   const filePicker = useRef<HTMLInputElement>(null)
@@ -132,6 +133,14 @@ export function BlueprintLibrary({openTemplate,companyDesigns,blueprints,process
     } catch { say('Use a public blueprint, collection or company template under 2 MB. Check the design for private links, credentials and unsupported fields.') }
     finally { lock(false) }
   }
+  // Consume the welcome shortcut once. Back to library must leave the
+  // preview closed, even when React repeats an effect in development.
+  const requested = useRef(initialInvoice && !sample)
+  useLayoutEffect(() => {
+    if (!requested.current || !starter) return
+    requested.current = false
+    void review(starter,false,true)
+  })
   const mismatch=!!preview?.file&&!!expected.trim()&&expected.trim().toLowerCase().replace(/^sha256:/,'')!==preview.file.digest.slice(7)
   async function add(p:Preview, localOwner:string) {
     if (sample || busy || dirty || !localOwner || p.sharing || mismatch) return

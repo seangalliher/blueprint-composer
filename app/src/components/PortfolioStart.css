@@ -63,6 +63,14 @@
   .start-feature {grid-template-columns: 1fr}
   .start-sketch {display:none}
 }
+@media(min-width:761px) and (max-height:690px){
+  .portfolio-start {gap:10px; margin:10px auto}
+  .start-feature {padding:14px 20px}
+  .pf .start-feature h2 {margin:0}
+  .pf .start-feature p {max-width:68ch; margin:6px 0 12px}
+  .start-paths > div {padding:8px 12px}
+  .start-sketch {padding-block:12px}
+}
 @media(max-width:760px){
   .start-paths {grid-template-columns: 1fr; gap: 8px}
   .start-paths > div {padding: 10px 16px}

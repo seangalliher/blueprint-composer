@@ -10,9 +10,12 @@ show the Windows Alpha running in an isolated workspace with synthetic data.
 
 ## 1. Find a starting point
 
-Choose **Browse blueprints** on the welcome screen, or open **Blueprint
-library → Community**. Select **Vendor invoice exceptions**. Look for
-**Complete collection** to get the workflow, app and supporting designs.
+On the welcome screen, choose **Try the invoice example**. It opens all
+seven designs together. You can explore the case without saving anything.
+
+To find it again, open **Blueprint library → Community** and choose
+**Vendor invoice exceptions**. Look for **Complete collection** to get
+the workflow, app and supporting designs.
 
 ![Community library showing the vendor invoice collection and industry templates](images/community-starter.png)
 

@@ -70,7 +70,7 @@ const workbench = (context: NavigationContext) => navigationSearch(context, loca
 const invoiceId = 'process-invoice-exception-triage'
 const example = 'invoice-exception-triage'
 const qty = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : word === 'process' ? 'es' : 's')
-const start = { drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
+const start = { invoiceExample:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
 type View = typeof start
 function initial(): View {
   const url = new URLSearchParams(location.search)
@@ -365,6 +365,7 @@ export function Portfolio() {
     }
   })
   const [previewOpen, setPreviewOpen] = useState(false)
+  const tryInvoice = () => go({page:'Blueprint library', invoiceExample:true})
   const welcome = page==='Portfolio' && ready && !sample && records.length===0 && !error && !recovery?.pending && !localStorage.getItem('composer.activeCheck')
   const starter = !sample && !records.length && blueprints.find(b=>b.id===example)
   const current = rows.find(p=>p.id===previewId) ?? (sample && rows.find(p=>p.id===invoiceId) || areas[0]?.rows[0])
@@ -594,8 +595,11 @@ export function Portfolio() {
                 <section className="start-feature">
                   <div>
                     <h2>Start your process map</h2>
-                    <p>Choose a blueprint and adapt it to the way your company works. Your first draft stays on this device.</p>
-                    <button className="pf-primary" onClick={()=>go({page:'Blueprint library'})}>Browse blueprints <ArrowRight/></button>
+                    <p>Ten units billed. Eight received. See what an agent can check and choose who decides what happens next. Your draft stays on this device.</p>
+                    <div className="pf-actions">
+                      <button className="pf-primary" onClick={tryInvoice}>Try the invoice example <ArrowRight/></button>
+                      <button onClick={()=>go({page:'Blueprint library'})}>Browse blueprints</button>
+                    </div>
                   </div>
                   <div className="start-sketch" aria-hidden="true">
                     <span><FileText/>Invoice received</span><ChevronRight/>
@@ -609,7 +613,10 @@ export function Portfolio() {
                   <div><button onClick={visitSample}><Compass/>Explore Northwind</button><p>Take a guided tour with a sample company.</p></div>
                 </section>
                 {starter && <details className="starter-preview" onToggle={e=>setPreviewOpen(e.currentTarget.open)}><summary>Preview the invoice exception blueprint</summary>
-                  {previewOpen && <ProcessDiagram blueprint={starter}/>}
+                  {previewOpen && <>
+                    <button type="button" onClick={tryInvoice}>Customize this example <ArrowRight/></button>
+                    <ProcessDiagram blueprint={starter}/>
+                  </>}
                 </details>}
                 <button className="start-connect" onClick={()=>go({page:'Connections'})}>Choose or create a Copilot Studio environment <ChevronRight/></button>
               </div> : !sample && (!records.length || localStorage.getItem('composer.activeCheck')) && page === 'Portfolio' && <section className="pf-welcome">
@@ -638,7 +645,7 @@ export function Portfolio() {
           </>}
           {!sample && page==='Business Process Catalog' && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
-          {page === 'Blueprint library' && <><BlueprintLibrary openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
+          {page === 'Blueprint library' && <><BlueprintLibrary initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
             ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
               <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
                 <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
