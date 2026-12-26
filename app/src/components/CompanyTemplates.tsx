@@ -240,6 +240,16 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
       {revision.changes.map(change=><section key={change.processId}>
         <strong>{change.name} · {revision.items.find(i=>i.processId===change.processId)?.required ? 'Required' : 'Optional'}</strong>
         <ul>{change.details.map((line,index)=><li key={index}>{line}</li>)}</ul>
+        {!!change.drafts.length && <details>
+          <summary>Companies using this template for this process ({change.drafts.length})</summary>
+          <p>Compare step edits since adoption. A step edited in both designs needs review before you carry a change over.</p>
+          <ul>{change.drafts.map(({company,reviewer,comparison},index)=><li key={index}>
+            <strong>{company}</strong> · Reviewer · {reviewer || 'Unassigned'}
+            <p>{comparison ? 'Local blueprint v'+comparison.revision+' · Steps changed locally · '+comparison.changed+
+              ' · Edited in both · '+comparison.overlap : 'Check the source revision before comparing.'}</p>
+          </li>)}</ul>
+          <p>Saving a revised template leaves these company drafts unchanged.</p>
+        </details>}
       </section>)}
       <label>Revised template name<input maxLength={160} disabled={busy} value={revisionName} onChange={e=>title(e.target.value)}/></label>
       <button disabled={busy} onClick={()=>compare(undefined)}>Cancel review</button>

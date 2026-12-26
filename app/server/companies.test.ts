@@ -203,6 +203,13 @@ it('adopts required and optional references atomically across independent compan
     expect(pending.changes).toHaveLength(2)
     expect(pending.changes[0].details.join(' ')).toContain('Group reviewer')
     expect(pending.changes[1].details).toContain('No step edits')
+    expect(pending.changes[0].drafts).toHaveLength(2)
+    expect(pending.changes[0].drafts).toEqual(expect.arrayContaining([
+      expect.objectContaining({reviewer:'Local manager',comparison:{revision:2,changed:1,overlap:1}}),
+      expect.objectContaining({reviewer:'Regional controller',comparison:{revision:1,changed:0,overlap:0}}),
+    ]))
+    expect(pending.changes[1].drafts).toHaveLength(1)
+    expect(JSON.stringify(pending.changes[0].drafts)).not.toContain('Controller')
     db.saveProcess({...db.getProcess(selected[0])!,ownerRole:'Shared finance'})
     const draft = {basedOn:template.id,name:'Manufacturing revised',items:pending.items}
     expect(()=>db.reviseCompanyTemplate(draft)).toThrow()

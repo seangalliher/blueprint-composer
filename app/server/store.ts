@@ -34,6 +34,7 @@ import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-revi
 import { businessModel } from '../src/domain/business-model.js'
 import { comparisonInput, savedComparison, validEstimates } from '../src/domain/saved-comparison.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
+import { designDifferences } from '../src/domain/design-differences.js'
 import { controlChanges } from '../src/domain/control-changes.js'
 import { type TemplateReview, applyTemplate, companyTemplate, templateDraft, type CompanyTemplate, companyLabel, companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
 import { z } from 'zod'
@@ -746,6 +747,8 @@ export class BlueprintStore {
     const parent = this.companyTemplates().find(t => t.id === id)
     if (!parent) throw new ProcessCatalogError('conflict')
     const changes: TemplateReview['changes'] = []
+    const {companies,adoptions}=this.directory()
+    const labels=new Map(companies.map(c=>[c.id,companyLabel(c)]))
     const items = parent.items.map(item => {
       const old = this.getProcessRevision(item.processId, item.processVersion)?.snapshot
       const base = this.getBlueprintRevision(item.blueprintId, item.blueprintVersion)?.snapshot
@@ -777,7 +780,22 @@ export class BlueprintStore {
         details.push([c.label, [...fields].join(', '), c.warning].filter(Boolean).join(' · '))
       }
       if (controls.length > 10) details.push('Review ' + (controls.length - 10) + ' more control changes in the shared design.')
-      changes.push({ processId:p.id, name:p.name, details })
+      const sharedSteps=new Set(designDifferences(base,b).changes.map(row=>row.step))
+      const drafts=adoptions.filter(a=>a.template?.id===parent.id && a.sourceId===item.processId).map(a=>{
+        const company=labels.get(a.companyId)
+        const row={company:company ?? 'Company unavailable',reviewer:a.reviewer}
+        if(!company || a.sourceVersion!==item.processVersion || a.baseId!==item.blueprintId ||
+          a.baseVersion!==item.blueprintVersion || this.getProcess(a.processId)?.blueprintId!==a.blueprintId)return row
+        // Compare with the first local copy. Adoption removes private evidence.
+        // Only send counts to the template view, never private step contents.
+        const initial=this.getBlueprintRevision(a.blueprintId,1)?.snapshot
+        const local=this.getBlueprint(a.blueprintId)
+        if(!initial || !local)return row
+        const changed=new Set(designDifferences(initial,local).changes.map(diff=>diff.step))
+        return {...row,comparison:{revision:local.version,changed:changed.size,
+          overlap:[...changed].filter(step=>sharedSteps.has(step)).length}}
+      })
+      changes.push({ processId:p.id, name:p.name, details,drafts })
       return next
     })
     return { items, changes }

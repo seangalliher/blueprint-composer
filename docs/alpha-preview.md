@@ -1483,7 +1483,11 @@ design and leaves the selection unchanged.
 
 A changed source or an already adopted process blocks the selected set.
 Choose **Review shared changes** to compare the saved versions with current
-shared designs. **Save revised copy** keeps the required and optional processes
+shared designs. Expand **Companies using this template for this process**
+to see which reviewers to involve. **Edited in both** counts steps touched
+in both the shared design and a company draft since adoption. Two edits
+to one step can be compatible. Check before merging them manually.
+**Save revised copy** keeps the required and optional processes
 together under a new name. Existing templates and company drafts stay intact.
 If a blueprint was replaced or history is unavailable, select the designs
 again in a new template.
