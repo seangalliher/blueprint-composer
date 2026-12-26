@@ -14,6 +14,8 @@ import { requestJson } from '../ui/workbench'
 import { navigationSearch, type NavigationContext } from '../ui/navigation'
 import { Appearance } from './Appearance'
 import { portfolioMenu, menuLabel, type PortfolioPage as Page } from '../ui/portfolio-navigation'
+import { CompanyTemplates } from './CompanyTemplates'
+import { starterKeys, starters, type Starter } from '../domain/industry-starters'
 import { Modal } from '../ui/Controls'
 import { ExecutionPlan } from './ExecutionPlan'
 import { Attribution, BlueprintLibrary } from './BlueprintLibrary'
@@ -88,6 +90,7 @@ export function Portfolio() {
   const [draft, setDraft] = useState(0)
   const [score, setScore] = useState(false)
   const [sessions, remember] = useState<Record<string, OutcomeSession>>({})
+  const [libraryView, showLibraryView] = useState<Starter | 'templates'>()
   const [busy, lock] = useState(false)
   const [result, report] = useState<ReturnType<typeof rehearsalResult>>()
   const [explain, feedback] = useState('')
@@ -570,7 +573,14 @@ export function Portfolio() {
           </>}
           {!sample && page==='Business Process Catalog' && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
-          {page === 'Blueprint library' && <><BlueprintLibrary guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/></>}
+          {page === 'Blueprint library' && <><BlueprintLibrary companyDesigns={(community,matches,pending)=>community
+            ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
+              <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
+                <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
+              </button>)
+            : matches('Company templates required optional shared processes') && <button className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView('templates')}>
+              <Building2/><span>Company templates<small>Group shared processes and tailor them for a company.</small></span>Browse
+            </button>} guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/></>}
           {page === 'Company model' && ready && <CompanyModel refresh={()=>reload(x=>x+1)} place={place} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={sample}
             records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
             selection={modelSelection} change={setModelSelection} follow={(p,tab)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab)}}
@@ -595,6 +605,11 @@ export function Portfolio() {
         </>}
       </div>
     </main>
+    {libraryView && !sample && page==='Blueprint library' && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
+      <CompanyTemplates example={libraryView==='templates'?undefined:libraryView} busy={busy} lock={lock}
+        initial={view.company} origins={data.origins} directory={directory} shared={shared} designs={templates}
+        refresh={()=>reload(x=>x+1)} finish={company=>{showLibraryView(undefined);reload(x=>x+1);go({company,page:'Portfolio',mode:'Map',area:'',id:''})}}/>
+    </Modal>}
     {create && <Modal title={sample?'New process':'New shared process'} titleId="pf-new" onClose={() => setCreate('')}><form className="pf-form" onSubmit={save}>
       <label>Blueprint<select name="blueprint" defaultValue={create} onChange={e=>setCreate(e.target.value)} required><option value="new" disabled>Choose a blueprint</option>{templates.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
       <label>Process name<input required key={create} name="name" maxLength={160} defaultValue={blueprints.find(b=>b.id===create)?.name}/></label>

@@ -1107,7 +1107,10 @@ together under a new name. Existing templates and company drafts stay intact.
 If a blueprint was replaced or history is unavailable, select the designs
 again in a new template.
 
-For a synthetic example, choose **Create a template → Try an industry example**.
+In **Blueprint library → Community**, search for manufacturing or wholesale
+and choose **Preview template**. This opens the industry example without
+saving anything. Find saved sets in **My library → Company templates**.
+You can also use **Create a template → Try an industry example**.
 Choose an industry, then **Add industry example**. Each example connects a different
 business need to [Source to pay](https://learn.microsoft.com/en-us/dynamics365/guidance/business-processes/source-to-pay-overview)
 and [invoice matching](https://learn.microsoft.com/en-us/dynamics365/finance/accounts-payable/accounts-payable-invoice-matching).

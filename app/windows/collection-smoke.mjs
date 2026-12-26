@@ -242,6 +242,18 @@ try {
     await expect(page.getByText(/Exact match to the public invoice collection/)).toBeVisible()
   } else {
     await button('Community').click()
+    await field('Find a blueprint').fill('Wholesale')
+    await expect(page.getByText('No matching blueprints.')).toHaveCount(0)
+    await page.getByRole('button',{name:/Wholesale distribution.*Preview template/}).click()
+    await expect(page.getByRole('combobox',{name:'Industry example'})).toHaveValue('Wholesale distribution')
+    await expect(button('Add industry example')).toBeVisible()
+    await button('Close dialog').click()
+    await field('Find a blueprint').fill('')
+    await button('My library').click()
+    await page.getByRole('button',{name:/Company templates.*Browse/}).click()
+    await expect(field('Template name')).toBeVisible()
+    await button('Close dialog').click()
+    await button('Community').click()
     await page.getByRole('button', { name: /Complete collection/ }).click()
   }
   const access = page.getByText('Review access and deployment', { exact: true })

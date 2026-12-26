@@ -8,7 +8,8 @@ import { requestJson } from '../ui/workbench'
 
 const endpoint = '/api/companies/templates'
 
-export function CompanyTemplates({ refresh, origins, directory, shared, designs, initial, busy, lock, finish }: {
+export function CompanyTemplates({ example, refresh, origins, directory, shared, designs, initial, busy, lock, finish }: {
+  example?: Starter
   refresh: () => void
   origins?: import('../domain/contracts').BootstrapData['origins']
   directory: Directory
@@ -28,7 +29,7 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
   const [reviewer, assign] = useState('')
   const [message, say] = useState('')
   const [items, set] = useState<CompanyTemplate['items']>([])
-  const [industry,selectIndustry] = useState<Starter>('Manufacturing')
+  const [industry,selectIndustry] = useState<Starter>(example ?? 'Manufacturing')
   const profile = starters[industry]
   const existing = templates?.find(t=>t.name.toLowerCase()===profile.template.toLowerCase())
   const [extras, include] = useState<string[]>([])
@@ -36,10 +37,10 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
     const controller = new AbortController()
     void requestJson<CompanyTemplate[]>(endpoint, { signal: controller.signal }).then(data => {
       list(data)
-      choose(data[0]?.id ?? '')
+      choose(example ? '' : data[0]?.id ?? '')
     }).catch(() => { if (!controller.signal.aborted) say('Could not load templates. Reopen to try again.') })
     return () => controller.abort()
-  }, [])
+  }, [example])
   if (!templates) return <p role="status">{message || 'Loading templates…'}</p>
   const template = templates.find(t => t.id === choice)
   const company = directory.companies.find(c => c.id === target)
@@ -136,7 +137,7 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
       </select>
     </label>
     {!template ? <>
-      <details className="template-layers">
+      <details open={!!example} className="template-layers">
         <summary>Try an industry example</summary>
         <section>
           <label>Industry example<select disabled={busy} value={industry} onChange={e=>selectIndustry(e.target.value as Starter)}>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Plus } from 'lucide-react'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -31,7 +31,8 @@ export function Attribution({origin}:{origin:Origin}) {
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 const publicCollection='sha256:9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c'
 type Preview = { starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
-export function BlueprintLibrary({blueprints,processes,sample,start,saved,origins,guide}:{
+export function BlueprintLibrary({companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+  companyDesigns: (community:boolean, matches:(value:string)=>boolean, busy:boolean)=>ReactNode
   guide?: ReactNode
   origins?: Record<string,Origin>
   blueprints:Blueprint[]; processes:ManagedProcess[]; sample:boolean; start:(id:string)=>void; saved:(process:ManagedProcess)=>void
@@ -72,6 +73,7 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
     const text=value.toLowerCase()
     return terms.every(term=>text.includes(term))
   }
+  const companyRows = sample ? [] : Children.toArray(companyDesigns(community,matches,busy))
   const starter=community && matches('Vendor invoice exceptions complete collection Finance Source to pay Invoice Exception Workbench app accounts payable AP short receipt quantity mismatch 10 billed 8 received agent skills workflow') && defaults.find(b=>b.id==='invoice-exception-triage')
   const list = (community ? defaults : personal).filter(b=>{
     const c=origins?.[b.id]?.collection
@@ -225,7 +227,8 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
       {starter && <button data-library-entry="starter" className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>10 billed, 8 received. Decide who should review the mismatch.</small><small>Complete collection · 7 designs including the Invoice Exception Workbench app</small></span>Preview</button>}
       {starter && <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">Open the invoice collection on GitHub ↗</a>}
       <p role="status">{status}</p>
-      {!starter && !list.length && <p>{query?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
+      {companyRows}
+      {!companyRows.length && !starter && !list.length && <p>{query?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
       {list.map(b=>{
         const existing = processes.find(p=>p.blueprintId===b.id)
         return <div key={b.id} className="pf-tools library-line">
