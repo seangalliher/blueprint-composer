@@ -1,6 +1,23 @@
 # Blueprint Composer Windows Alpha
 
-[Optional Finance sandbox registration](#finance-sandbox-registration) for testing proposed company codes.
+**First visit?** [Set up Composer](#local-setup), then [walk through a
+short delivery](first-blueprint.md). The included example lets you change
+a real decision in the design using fictional records. It needs no sign-in.
+
+| What do you have? | Where to start |
+| --- | --- |
+| A procedure or SOP | [Turn the Returns example into a blueprint](#from-a-procedure) |
+| A Dynamics 365 process | [Find supplier invoices in the Microsoft catalog](#from-the-catalog) |
+| A blueprint file | [Review and import a collection](#bringing-a-download-into-my-library) |
+| An existing Studio workflow | [Map existing work](#generate-a-blueprint-from-existing-work) |
+| Several companies | [Use a shared template](#reuse-processes-across-companies) and [review ownership](#review-company-ownership-and-responsibilities) |
+
+Ready for a sandbox? [Check the target](#before-any-connected-test) before
+[rehearsing a decision in Teams](#try-one-teams-rehearsal-in-the-desktop-app).
+[Finance registration](#finance-sandbox-registration) is optional and only
+applies to the company lookup.
+
+## What the Alpha can do
 
 The Alpha goal is to turn either a standard operating procedure (SOP) document
 or a Microsoft Business Process Catalog process into an editable blueprint
@@ -1226,8 +1243,8 @@ Explorer. Return to Composer to import the downloaded JSON file.
 
 Without Composer, you can read the [invoice example](https://github.com/seangalliher/process-blueprints/tree/eb9edf92befe467cb487f37af87faeac62ed7a55/vendor-invoice-exceptions)
 and save the JSON for later. Downloading a file never asks your browser to
-open a local program. In Composer, choose **Blueprint library → Import
-blueprint.json or collection.json**. Check the source, scope, revision, steps, attribution,
+open a local program. In Composer, choose **Blueprint library → Import JSON**
+and select `blueprint.json` or `collection.json`. Check the source, scope, revision, steps, attribution,
 outcome and full text. Compare SHA-256 with a trusted copy if available.
 The file checksum includes whitespace. The separate lineage digest describes
 the normalized pack. An unverified file can be a legitimate local edit.
@@ -1235,7 +1252,7 @@ Ask its author about unexpected differences before saving.
 
 For the process alone, use blueprint.json. For all seven designs, choose
 collection.json in the [Blueprint Explorer](https://composerblueprints.com/#explorer)
-or use **Community → Vendor invoice exceptions → Complete collection**.
+or use **Community → Vendor invoice exceptions**. Look for **Complete collection** on the row.
 For the included starter or the exact [reviewed collection download](https://github.com/seangalliher/process-blueprints/blob/9dfc68cd9cb97967dc0123f5b775858324377ca1/vendor-invoice-exceptions/collection.json),
 expand **Make it yours** to change the process
 name, reviewer role and measure before saving. Choose **Update preview**

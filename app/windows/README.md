@@ -2,9 +2,9 @@
 
 Public Alpha candidate · Windows x64 · Apache 2.0
 
-For the optional read-only company lookup, see
-[Finance sandbox registration](../../docs/alpha-preview.md#finance-sandbox-registration).
-Setup does not register or authorize an ERP client.
+Start with the [invoice walkthrough](../../docs/first-blueprint.md) to see
+how a reviewer and an agent can work together. You can save and reopen a
+draft without connecting to Microsoft services.
 
 [Capabilities, limitations and a local walkthrough](../../docs/alpha-preview.md).
 The preview installer is unsigned. Check the build's SHA-256 before use. Follow your
@@ -15,6 +15,10 @@ The current build includes Node.js and the packages for local design. Leave
 **Include Copilot Studio for sandbox testing** unchecked for offline setup.
 After launch, choose **Start with a procedure → Try a short returns procedure**.
 The first catalog download, Studio connector and cloud features need internet access.
+
+For the optional read-only company lookup, see
+[Finance sandbox registration](../../docs/alpha-preview.md#finance-sandbox-registration).
+Setup does not register or authorize an ERP client.
 
 To test in a sandbox, select the optional connector during setup.
 Setup downloads [Microsoft's Studio connector](https://www.npmjs.com/package/@microsoft/copilot-studio-mcp)

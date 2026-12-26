@@ -9,10 +9,17 @@ description: Turn enterprise process documentation into evidence-linked blueprin
 
 [Roadmap](https://github.com/seangalliher/blueprint-composer/issues/1) · [Architecture decisions](docs/architecture/decisions/README.md) · [Invoice walkthrough](docs/invoice-pilot.md) · [The Infinite Company Factory](docs/company-factory.md)
 
-Blueprint Composer aims to turn **an SOP document or a Microsoft Business
-Process Catalog process** into an editable business process blueprint, then
-deploy it as a **Copilot Studio workflow**. Start with Dynamics 365 Finance
-and Supply Chain Management or bring your own procedure.
+**Your supplier billed for ten units. The warehouse received eight. What
+should an agent check, and who decides whether to accept the explanation?**
+
+[Try the invoice example](docs/first-blueprint.md) to make that decision
+visible on a process map. Change the reviewer, walk through the discrepancy
+and save a local blueprint. The example runs offline after setup.
+
+Blueprint Composer turns an SOP document or a Microsoft Business Process
+Catalog process into an editable blueprint. Start with Dynamics 365 Finance
+and Supply Chain Management or bring your own procedure. You can deploy
+supported review workflows to Copilot Studio after checking the design.
 
 The Windows preview supports visual process design and Studio review workflows.
 Check the generated steps before deployment. A proposed connector, approval or
@@ -33,6 +40,9 @@ a separate Microsoft connector download, sandbox and permissions.
 
 ### Try your first blueprint
 
+- **From a shared design** — [Follow the illustrated walkthrough](docs/first-blueprint.md)
+  using the included invoice collection or a download from
+  [Blueprint Explorer](https://composerblueprints.com/#explorer).
 - **From an SOP** — Open **Blueprint library → Start with a procedure →
   Try a short returns procedure**. The example is bundled for offline use.
   To practice importing a file, use [Returns.txt](samples/walkthroughs/Returns.txt)
