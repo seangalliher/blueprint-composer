@@ -4,6 +4,7 @@ import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
 import { getSeedBlueprints } from '../domain/seeds'
 import { originFor, libraryUrl as hub, type Origin } from '../domain/lineage'
+import { publicCollection, readReview, type ReviewSelection } from '../domain/review-selection'
 import { portableHash, encodeProcessPack } from '../domain/process-packs'
 import { ProcessDiagram } from './ProcessDiagram'
 import {CollectionComparison} from './CollectionComparison'
@@ -35,8 +36,8 @@ function linkedDesigns(collection:Collection) {
     (kind==='businessSkill'?'Business skill':kind[0].toUpperCase()+kind.slice(1))+' · '+asset.name)
 }
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
-const publicCollection='sha256:9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c'
-type Preview = { starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
+
+type Preview = { selected?: ReviewSelection; starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
 export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
   initialInvoice?: boolean
   openTemplate: (file:ReturnType<typeof readCompanyFile>)=>void
@@ -115,21 +116,34 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
         return JSON.stringify(complete ? await invoiceStarter(b) : await libraryPack(b,!sharing,origin,measure),null,2)
       }
       const bytes=source instanceof File?new Uint8Array(await source.arrayBuffer()):undefined
-      const content = source instanceof File ? new TextDecoder('utf-8',{fatal:true}).decode(bytes) : await make(source)
+      let content = source instanceof File ? new TextDecoder('utf-8',{fatal:true}).decode(bytes) : await make(source)
       const file=source instanceof File && bytes ? {name:source.name,digest:await portableHash(bytes)}:undefined
       checkDigest('')
       setDirty(false)
       credit('')
       describe('')
-      if (file && (parseBoundedJson(content) as {format?:string} | null)?.format===companyFormat) {
+      const document = file ? parseBoundedJson(content) : undefined
+      const format = (document as {format?:string} | null)?.format
+      let selected: ReviewSelection | undefined
+      if (format === 'composer-review-v1') {
+        try {
+          const reviewFile = await readReview(document)
+          content = reviewFile.collection
+          selected = reviewFile.selected
+        } catch {
+          say('Could not verify this review selection. Download the complete collection from Blueprint Explorer instead.')
+          return
+        }
+      }
+      if (file && format===companyFormat) {
         openTemplate(readCompanyFile(content))
         return
       }
       const pack = decodeProcessPack(content)
       if (pack.blueprints.length!==1 || pack.processes.length!==1 || pack.sources.some(s=>s.classification!=='public') || Object.keys(pack.extensions).some(k=>k!==collectionKey)) throw Error()
-      const starterPack=source instanceof File ? file?.digest===publicCollection : complete
+      const starterPack=source instanceof File ? !!selected || file?.digest===publicCollection : complete
       returnKey.current = source instanceof File ? 'file' : complete ? 'starter' : (sharing?'share:':'row:') + source.id
-      show({starter:starterPack ? pack : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
+      show({selected,starter:starterPack ? pack : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
     } catch { say('Use a public blueprint, collection or company template under 2 MB. Check the design for private links, credentials and unsupported fields.') }
     finally { lock(false) }
   }
@@ -192,7 +206,7 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
         <strong>{collection?'Full collection · Seven designs':'Process only · No companion app or skills included'}</strong>
         <small>Revision {preview.pack.revision} · {b.nodes.length} steps · {b.bpc?.bpcAreaTitle??'No catalog area'} · {preview.pack.processes[0].process.outcome?.metric}</small>
         <p>Save a local draft in My library. No Copilot calls or business connections.</p>
-        {preview.file?<><p>Original file · <bdi>{preview.file.name}</bdi> · {preview.file.digest===publicCollection?'Exact match to the public invoice collection at 9dfc68c':preview.file.digest===publicInvoice?'Exact match to the public invoice process at eb9edf9':'Source unverified. Confirm the sender and review the contents.'}</p>
+        {preview.file?<><p>Original file · <bdi>{preview.file.name}</bdi> · {preview.selected?'The enclosed collection matches the public invoice collection. Review priorities are supplied by the file.':preview.file.digest===publicCollection?'Exact match to the public invoice collection at 9dfc68c':preview.file.digest===publicInvoice?'Exact match to the public invoice process at eb9edf9':'Source unverified. Confirm the sender and review the contents.'}</p>
           {preview.starter&&preview.pack!==preview.starter&&<p>Customized local draft. The checksum verifies the original download only.</p>}
           <details><summary>Check the file checksum</summary>
           <p style={{overflowWrap:'anywhere'}}>{preview.file.digest}</p>
@@ -210,7 +224,7 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
         </div>
       </>}
       <ProcessDiagram key={b.id} blueprint={b} collection={collection}/>
-      {collection && <CollectionPanel caseRef={sampleCase} blueprint={b} key={preview.key} collection={collection} apply={preview.sharing?apply:undefined} dirty={()=>{setDirty(true);say('Apply changes before saving or downloading.')}} busy={busy}/>}
+      {collection && <CollectionPanel selected={preview.selected} caseRef={sampleCase} blueprint={b} key={preview.key} collection={collection} apply={preview.sharing?apply:undefined} dirty={()=>{setDirty(true);say('Apply changes before saving or downloading.')}} busy={busy}/>}
       {collection&&preview.sharing&&!dirty&&<CollectionComparison key={'compare-'+preview.key} local={preview.pack}/>}
       {collection && !preview.starter && <p role="status">{status}</p>}
       <details><summary>All step descriptions</summary>{b.nodes.map(n=><details key={n.id}><summary>{n.label} · {n.kind}</summary><p>{n.description}</p><p>{n.instructions}</p></details>)}</details>

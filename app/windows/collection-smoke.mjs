@@ -320,8 +320,25 @@ try {
   await expect(page.getByText('Matched Skill · Three-way matching')).toBeVisible()
   await button('Clear filters').click()
   if (process.env.PBC_PUBLIC_COLLECTION) {
-    await page.locator('input[type=file]').setInputFiles(process.env.PBC_PUBLIC_COLLECTION)
-    await expect(page.getByText(/Exact match to the public invoice collection/)).toBeVisible()
+    const review = process.env.PBC_REVIEW_FILE
+      ? readFileSync(process.env.PBC_REVIEW_FILE)
+      : Buffer.from(JSON.stringify({
+        format:'composer-review-v1', selected:['agent'],
+        collection:readFileSync(process.env.PBC_PUBLIC_COLLECTION,'utf8'),
+      }))
+    const input = page.locator('input[type=file]')
+    const invalid = JSON.parse(review.toString())
+    invalid.collection += ' '
+    await input.setInputFiles({name:'changed.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(invalid))})
+    await expect(page.getByText(/Could not verify this review selection/)).toBeVisible()
+    await input.setInputFiles({name:'invoice-review.json', mimeType:'application/json', buffer:review})
+    await expect(page.getByText(/enclosed collection matches/)).toBeVisible()
+    const priorities = page.getByRole('region',{name:'Review priorities'})
+    await expect(priorities.locator('summary')).toHaveCount(1)
+    await priorities.getByText('Agent · Invoice investigator').press('Enter')
+    await expect(priorities.getByText(/Cite the invoice/)).toBeVisible()
+    await expect(priorities.getByText(/all seven linked designs/)).toBeVisible()
+    console.log('Review selection and altered source rejection passed')
   } else {
     await button('Community').click()
     await field('Find a blueprint').fill('Wholesale')

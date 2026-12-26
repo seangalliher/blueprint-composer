@@ -120,6 +120,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0076](AD-0076-external-links.md) | Map existing Studio workflows | P2 | Proposed |
 | [AD-0077](AD-0077-current-state.md) | Reconstruct current-state blueprints | P2 | Proposed |
 | [AD-0078](AD-0078-existing-assets.md) | Map existing assets to processes | P2 | Proposed |
+| [AD-0079](AD-0079-review-selection.md) | Carry collection review priorities | P2 | Proposed |
 | [AD-0066](AD-0066-outcome-plans.md) | Plan from a reviewed outcome | P1 | Proposed |
 | [AD-0062](AD-0062-studio-restrictions.md) | Retain Studio environment restrictions | P1 | Proposed |
 | [AD-0060](AD-0060-finance-history.md) | Compare saved Finance checks by target | P2 | Proposed |
@@ -259,6 +260,7 @@ future live phases.
 | AD-0076 | Proposed | Link existing workflows to processes locally without changing Studio. |
 | AD-0077 | Proposed | Keep configured paths, owner decisions and observed events separate. |
 | AD-0078 | Proposed | Reuse a local owner reference across companies without claiming a service identity. |
+| AD-0079 | Proposed | Keep review selections separate from the imported collection. |
 | AD-0066 | Proposed | Trace a local change plan to a saved decision. |
 | AD-0062 | Proposed | Keep Studio access restrictions through partial status reads. |
 | AD-0060 | Proposed | Separate changed settings from changed check results. |

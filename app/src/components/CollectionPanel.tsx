@@ -16,6 +16,7 @@ const labels = {
 }
 
 export function CollectionPanel({
+  selected,
   caseRef,
   checkStudio,
   collection: c,
@@ -27,6 +28,7 @@ export function CollectionPanel({
   dirty,
   busy,
 }: {
+  selected?: (keyof typeof labels)[]
   caseRef?: Ref<HTMLSelectElement>
   checkStudio?: boolean
   owner?: string
@@ -65,6 +67,15 @@ export function CollectionPanel({
           ? 'Manual evidence · no ERP required'
           : 'Dynamics 365 Finance · connection required for live data'}
       </p>
+      {selected && <section aria-label="Review priorities">
+        <h4>Selected in Blueprint Explorer</h4>
+        <p>Review these first. Saving adds all seven linked designs to your library.</p>
+        {selected.map(k => <details key={k} className="pf-step">
+          <summary>{labels[k]} · {c.assets[k].name}</summary>
+          <p>{c.assets[k].purpose}</p>
+          <p>{notes[k]}</p>
+        </details>)}
+      </section>}
       <details className="pf-step" onToggle={event => expand(event.currentTarget.open)}>
         <summary>Review access and deployment</summary>
         <p>

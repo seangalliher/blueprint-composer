@@ -1281,6 +1281,15 @@ Choose **Blueprint library → Blueprint Explorer** to browse the shared
 designs in your browser. Choose **Download complete collection** in the
 Explorer. Return to Composer to import the downloaded JSON file.
 
+If Explorer offers **Download for review in Composer**, use it to review
+individual designs first. Open `invoice-review.json` with **Import JSON**.
+Under **Selected in Blueprint Explorer**, expand your picks to review their
+responsibilities. All seven designs stay together when saved. The selection
+only affects this preview. The checksum covers the entire download, while
+Composer checks the enclosed public collection separately. If your version
+doesn't recognize the file, download the complete collection instead.
+`invoice-reference.json` is for reading only.
+
 Without Composer, you can read the [invoice example](https://github.com/seangalliher/process-blueprints/tree/eb9edf92befe467cb487f37af87faeac62ed7a55/vendor-invoice-exceptions)
 and save the JSON for later. Downloading a file never asks your browser to
 open a local program. In Composer, choose **Blueprint library → Import JSON**
