@@ -110,6 +110,14 @@ to company goals starts a fresh list, even when a metric keeps its name.
 
 Read baseline and follow-up separately. Two samples can cover the same cases
 or have different populations. Their readings are never added together.
+Expand a sample and choose **Trace individual cases**. Select a case by
+position and scenario to see recorded visits, repeat steps, effort, credits
+and the first difference from replay. Step labels appear only for the
+matching blueprint revision. Older records retain their step IDs.
+On a current, linked revision, **Show on process map** selects the step
+behind a visit. Finish any unsaved target review before leaving the page.
+A repeated visit can follow the expected route. Missing readings stay unknown.
+
 Check the source and revision before drawing conclusions. An operator report
 by itself does not independently verify that the company met its target.
 

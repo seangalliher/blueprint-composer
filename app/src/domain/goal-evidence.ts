@@ -79,6 +79,24 @@ function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number, c
   ]
 }
 
+// Keep the original event order, including repeats and parallel checks. The
+// reconciliation saved at import owns the first difference from replay.
+export function caseDetail(row:ReturnType<typeof goalEvidence>[number], index:number, blueprint:TreeEntry['b']) {
+  const {trace,summary}=row.sample
+  const record=trace.records[index]
+  if (!record) return
+  const path=summary.paths?.find(p=>p.caseId===record.case)
+  const labels=new Map(blueprint?.id===trace.blueprint && blueprint.version===trace.version
+    ? blueprint.nodes.map(n=>[n.id,n.label]) : [])
+  const visited=new Set<string>()
+  const events=record.events.map(event=>{
+    const repeat=visited.has(event.step)
+    visited.add(event.step)
+    return {...event,label:labels.get(event.step),repeat}
+  })
+  return {events,correct:record.correct,deviation:path?.deviation,difference:path?.difference?.description}
+}
+
 // One decision per sample and key result. Rows are already scoped to this
 // company and process and ordered by event date. Keep cohorts separate.
 export function decisionsForTarget(rows: ReturnType<typeof goalEvidence>, result: string, revision: number) {

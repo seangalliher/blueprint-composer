@@ -2,12 +2,42 @@ import { useEffect, useId, useState } from 'react'
 import { EffortCheck } from './EffortCheck'
 import { OutcomeReview } from './OutcomeReview'
 import type { GoalTrace } from '../domain/goal-trace'
-import { decisionsForTarget, goalEvidence } from '../domain/goal-evidence'
+import { caseDetail, decisionsForTarget, goalEvidence } from '../domain/goal-evidence'
 import type { Journal } from '../domain/improvements'
 import type { TreeEntry } from '../domain/object-tree'
 import { requestJson } from '../ui/workbench'
 
-function Cases({ entry, trace }: { entry: TreeEntry; trace: GoalTrace }) {
+type InspectStep = {inspect:(step:string)=>void}
+
+function CaseSteps({row,blueprint,inspect}:InspectStep & {row:ReturnType<typeof goalEvidence>[number];blueprint:TreeEntry['b']}) {
+  const [selected,select]=useState(0)
+  const [open,toggle]=useState(false)
+  const detail=open && caseDetail(row,selected,blueprint)
+  return <details className="case-steps" onToggle={e=>toggle(e.currentTarget.open)}>
+    <summary>Trace individual cases</summary>
+    {open && <>
+      <label>Case in this sample
+        <select value={selected} onChange={e=>select(Number(e.target.value))}>
+          {row.sample.trace.records.map((record,i)=><option key={i} value={i}>{i+1} · {record.scenario}</option>)}
+        </select>
+      </label>
+      {detail && <>
+        <p role="status">{row.simulation?'Simulated':'Operator reported'} · {detail.correct===null?'No verdict':detail.correct?'Marked correct':'Marked incorrect'} · {detail.deviation===undefined?'Route comparison unavailable':detail.deviation?'Route differs from replay':'Route matches replay'}</p>
+        {detail.difference && <p>First difference · {detail.difference}</p>}
+        <p>Times are in UTC. Effort and credits are recorded separately for each visit. A matching route alone cannot verify a result.</p>
+        <ol>{detail.events.map((event,i)=><li key={i}>
+          <strong>{event.label ?? 'Recorded step'}{event.repeat && ' · Repeat visit'}</strong>
+          <small>Step ID · {event.step}</small>
+          {row.revisionCurrent && event.label && <button type="button" onClick={()=>inspect(event.step)}
+            aria-label={'Show on process map · '+event.label+' · Visit '+(i+1)}>Show on process map</button>}
+          <small>{event.at} · {event.minutes===null?'Effort unknown':event.minutes+' min'} · {event.credits===null?'Credits unknown':event.credits+' credits'}</small>
+        </li>)}</ol>
+      </>}
+    </>}
+  </details>
+}
+
+function Cases({ entry, trace, inspect }: InspectStep & { entry: TreeEntry; trace: GoalTrace }) {
   const prefix = useId()
   function showReview(id: string) {
     const article = document.getElementById(id)
@@ -105,6 +135,7 @@ function Cases({ entry, trace }: { entry: TreeEntry; trace: GoalTrace }) {
               </p>
               {!!gaps.length && <p>{gaps.join(' · ')}</p>}
               <strong>{suggestion}</strong>
+              <CaseSteps inspect={inspect} row={rows[i]} blueprint={entry.b}/>
               <EffortCheck row={rows[i]} now={openedAt}/>
               <OutcomeReview prefix={prefix + '-' + i} row={rows[i]} trace={trace} saved={set} />
             </details>
@@ -119,7 +150,7 @@ function Cases({ entry, trace }: { entry: TreeEntry; trace: GoalTrace }) {
   )
 }
 
-export function GoalEvidence({ entry, trace }: { entry: TreeEntry; trace?: GoalTrace }) {
+export function GoalEvidence({ entry, trace, inspect }: InspectStep & { entry: TreeEntry; trace?: GoalTrace }) {
   const [open, set] = useState(false)
   return (
     <details className="goal-evidence" onToggle={(e) => set(e.currentTarget.open)}>
@@ -131,7 +162,7 @@ export function GoalEvidence({ entry, trace }: { entry: TreeEntry; trace?: GoalT
         A successful run alone cannot show time saved. For a complete observed sample, save a
         Correct cases (%) review and compare signed case verdicts with the quality target.
       </p>
-      {open && trace?.paths.length && <Cases key={entry.companyId + entry.p.id + ':' + trace.revision} entry={entry} trace={trace} />}
+      {open && trace?.paths.length && <Cases inspect={inspect} key={entry.companyId + entry.p.id + ':' + trace.revision} entry={entry} trace={trace} />}
     </details>
   )
 }

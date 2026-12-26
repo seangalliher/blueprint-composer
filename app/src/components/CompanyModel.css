@@ -214,6 +214,9 @@
 }
 .goal-evidence .effort-check summary { display: list-item; cursor: pointer; }
 .goal-evidence .effort-check select { margin-top: 6px; min-height: 40px; }
+.goal-evidence .case-steps select { display:block; width:100%; min-height:40px; margin-block:6px; }
+.goal-evidence .case-steps li { margin-block:10px; }
+.goal-evidence .case-steps small { display:block; overflow-wrap:anywhere; }
 .target-decisions { padding-block: 12px; border-block: 1px solid var(--pbc-border); }
 .target-decisions > div { margin-block-start: 12px; }
 .target-decisions button > * { min-width: 0; overflow-wrap: anywhere; }

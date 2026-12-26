@@ -288,7 +288,7 @@ export function CompanyModel({
             {active.b && strategy(active.p, active.b)}
           </div>
           <GoalTrace key={active.p.id} trace={traces.get(active.p.id)}>
-            <GoalEvidence entry={active} trace={traces.get(active.p.id)} />
+            <GoalEvidence inspect={step=>inspect(active.p,step)} entry={active} trace={traces.get(active.p.id)} />
           </GoalTrace>
           {!org && !sample && active.org && <button onClick={() => switchCompany(active.companyId, active.p.id)}>View company goals</button>}
           <div className="model-chain">

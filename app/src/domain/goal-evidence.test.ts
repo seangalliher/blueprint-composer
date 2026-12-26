@@ -8,7 +8,7 @@ import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
 import { sourceDesign, type CompanyChange } from './company-change'
 import { componentView, groupCoverage, coverageFor, phases } from './group-coverage'
-import { decisionsForTarget, goalEvidence } from './goal-evidence'
+import { caseDetail, decisionsForTarget, goalEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
 import { traceExample } from './invoice-trace'
@@ -97,6 +97,19 @@ function fixture(simulation = false) {
   }
   return journal
 }
+it('traces visits without borrowing labels from a different blueprint revision',()=>{
+  const [row]=goalEvidence(entry,fixture(),now)
+  const detail=caseDetail(row,0,b)!
+  expect(detail.events[0].minutes).toBeNull()
+  expect(detail.events[0].label).toBe(b.nodes.find(n=>n.id===detail.events[0].step)?.label)
+  expect(detail.events[0].label).toBeTruthy()
+  expect(caseDetail(row,1,b)?.events.filter(e=>e.repeat)).toHaveLength(1)
+  expect(caseDetail(row,0,{...b,version:b.version+1})?.events[0].label).toBeUndefined()
+  expect(caseDetail(row,0,{...b,id:'other'})?.events[0].label).toBeUndefined()
+  expect(caseDetail(row,999,b)).toBeUndefined()
+  expect(detail).not.toHaveProperty('case')
+})
+
 it('requires case evidence even with a published workflow and successful execution', () => {
   const execution = { ...entry, runs: [{ status: 'Succeeded' }] }
   expect(goalEvidence(execution, { patterns: [], history: [] }, now)).toEqual([])
