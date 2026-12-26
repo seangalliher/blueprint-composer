@@ -514,6 +514,13 @@ separate. Nothing is sent to a service. Search Company model by asset
 name, provider or responsibility. The list and hierarchy show current
 assignments. Use **Existing assets** to review earlier assignments.
 
+Use **Show assets** to find unassigned references, explicit placeholders
+like TBD, outdated links, missing process targets or reuse across companies.
+Each reference counts once per filter. Earlier revisions stay visible for
+review and do not establish current coverage. Search by a current process
+objective or metric to find supporting assets. A target describes intent.
+Review actual operating evidence separately.
+
 In **Group coverage** choose the shared process. Open **Check approvals
 across companies → Check all adopters**. Expand a company and **What else
 should I check?** to see linked assets that may need retesting. The

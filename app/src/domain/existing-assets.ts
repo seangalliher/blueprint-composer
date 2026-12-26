@@ -28,6 +28,32 @@ export const assetList=z.strictObject({
 export type AssetList=z.infer<typeof assetList>
 export type AssetUse=AssetList['items'][number]['uses'][number]
 export type AssetChange=z.infer<typeof assetChange>
+
+// Report explicit gaps only. Free text cannot establish whether a role is authorized.
+export function needsOwner(label:string) {
+  return /^(?:tbd|tba|unknown|unassigned|not assigned|to be (?:determined|confirmed|assigned)|none|n\/a|pending|[-?]+)$/i.test(label.trim())
+}
+export const reviewFilters=['Unassigned','Check responsibility','Outdated link','Missing process target','Used across companies'] as const
+export type ReviewFilter=typeof reviewFilters[number]
+export function reviewAsset(item:Pick<AssetList['items'][number],'technicalOwner'|'uses'>,
+  resolve:(u:AssetUse)=>'outdated'|'target'|'missing') {
+  const flags=new Set<ReviewFilter>()
+  if(!item.uses.length)flags.add('Unassigned')
+  if(needsOwner(item.technicalOwner))flags.add('Check responsibility')
+  const companies=new Set<string>()
+  for(const use of item.uses){
+    const state=resolve(use)
+    if(state==='outdated'){
+      flags.add('Outdated link')
+      continue
+    }
+    companies.add(use.company)
+    if(needsOwner(use.owner)||needsOwner(use.responsibility))flags.add('Check responsibility')
+    if(state==='missing')flags.add('Missing process target')
+  }
+  if(companies.size>1)flags.add('Used across companies')
+  return [...flags]
+}
 export function validUse(use:Omit<AssetUse,'id'>,company?:{id:string;version:number},
   process?:{id:string;version:number;blueprintId:string},
   blueprint?:{id:string;version:number;nodes:{id:string}[]}) {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Blocks } from 'lucide-react'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
-import { assetChange,assetKinds,assetList,validUse,type AssetList,type AssetUse } from '../domain/existing-assets'
+import { assetChange,assetKinds,assetList,validUse,needsOwner,reviewAsset,reviewFilters,type AssetList,type AssetUse } from '../domain/existing-assets'
 import type { TreeEntry } from '../domain/object-tree'
 import type { Company } from '../domain/companies'
 
@@ -23,6 +23,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
   const [list,set]=useState<AssetList>()
   const [id,select]=useState('')
   const [term,search]=useState('')
+  const [review,filter]=useState('')
   const [process,pick]=useState(current ?? '')
   const [edit,form]=useState<'add'|'link'|'forget'|'unlink'>()
   const [prior,choose]=useState<AssetUse>()
@@ -78,7 +79,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
       const next=assetList.parse(await requestJson(path,{method:'POST',body:JSON.stringify(check.data)}))
       set(next)
       update(next)
-      if(edit==='add'){search('');select(next.items.at(-1)!.id)}
+      if(edit==='add'){search('');filter('');select(next.items.at(-1)!.id)}
       if(edit==='forget')select('')
       start()
       tell(edit==='add'?'Local reference added.':edit==='link'?'Process link saved.':
@@ -87,8 +88,15 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
       fail('Check for a duplicate step or a changed revision. Reopen the company model before retrying.')
     }finally{wait(false)}
   }
-  const filtered=list?.items.filter(a=>[a.name,a.provider,a.environment,a.technicalOwner,a.kind,...a.uses.flatMap(u=>[find(u)?.name,find(u)?.p.name,u.owner,u.responsibility,u.goal])]
-    .join(' ').toLowerCase().includes(term.trim().toLowerCase()))
+  const inventory=list?.items.map(a=>({
+    a,flags:reviewAsset(a,u=>outdated(u)?'outdated':find(u)?.valid?'target':'missing'),
+  })) ?? []
+  const filtered=inventory.filter(({a,flags})=>(!review || flags.some(f=>f===review)) &&
+    [a.name,a.provider,a.environment,a.technicalOwner,a.kind,...a.uses.flatMap(u=>{
+      const e=find(u)
+      return [e?.name,e?.p.name,u.owner,u.responsibility,u.goal,
+        ...(!outdated(u) && e?.valid ? [e.s?.metric,e.s?.objective] : [])]
+    })].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
   const caption=(a:AssetList['items'][number])=>a.kind+' · '+a.provider+' · '+a.environment+(list?.items.some(x=>x.id!==a.id && x.name.toLowerCase()===a.name.toLowerCase())?' · Local ID '+a.id.slice(0,8):'')
   const input=(name:string,title:string,value='')=><label className="field">{title}
     <input required maxLength={160} name={name} defaultValue={value}/></label>
@@ -101,13 +109,20 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
       {list && !item && !edit && <>
         <p>Record an agent, app, skill or Cowork task once. Link it to each process it supports.</p>
         <button className="button button-primary" onClick={()=>start('add')}>Add existing asset</button>
-        <label className="field">Find an asset<input value={term} onChange={e=>search(e.target.value)}/></label>
-        <small>{list.items.length} local references · {list.items.filter(a=>!a.uses.length).length} unassigned
-          {' · '}{list.items.filter(a=>a.uses.some(outdated)).length} need review</small>
-        {filtered?.map(a=><button key={a.id} className="asset-row" onClick={()=>{select(a.id);start()}}>
+        <div className="asset-filters">
+          <label className="field">Find an asset<input value={term} onChange={e=>search(e.target.value)}/></label>
+          <label className="field">Show assets<select value={review} onChange={e=>filter(e.target.value)}>
+            <option value="">All references</option>
+            {reviewFilters.map(f=><option key={f} value={f}>{f} ({inventory.filter(i=>i.flags.includes(f)).length})</option>)}
+          </select></label>
+        </div>
+        <small role="status">{filtered.length} of {list.items.length} local references</small>
+        {review==='Check responsibility' && <small>Looks for placeholders like TBD in current roles and responsibilities.</small>}
+        {review==='Missing process target' && <small>At least one current link needs a process objective and target for this revision.</small>}
+        {filtered.map(({a,flags})=><button key={a.id} className="asset-row" onClick={()=>{select(a.id);start()}}>
           <strong>{a.name}</strong><small>{caption(a)}</small>
-          {a.uses.length ? 'Companies · '+new Set(a.uses.map(u=>u.company)).size+' · Process links · '+a.uses.length:'Unassigned'}
-          {a.uses.some(outdated) && ' · Review needed'}
+          {a.uses.length>0 && <span>Current companies · {new Set(a.uses.filter(u=>!outdated(u)).map(u=>u.company)).size} · Saved links · {a.uses.length}</span>}
+          {flags.length>0 && <small>{flags.join(' · ')}</small>}
         </button>)}
         {!filtered?.length && list.items.length>0 && <p>No matching assets.</p>}
       </>}
@@ -115,7 +130,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
         <div className="asset-identity">
           <h3>{item.name}</h3>
           <small>{caption(item)}</small>
-          <small>Technical owner · {item.technicalOwner}</small>
+          <small>Technical owner · {item.technicalOwner}{needsOwner(item.technicalOwner) && ' · Check responsibility'}</small>
         </div>
       </>}
       {item && !edit && <>
@@ -136,9 +151,10 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
             <div><b>{e?.p.name ?? 'Process unavailable'}</b>
               <p>{stale?'Review needed':u.step?e?.b?.nodes.find(n=>n.id===u.step)?.label:'Whole process'}</p>
             </div>
-            <p><b>{u.owner}</b> · {u.responsibility}</p>
-            <p>Expected result · {u.goal}</p>
-            {!stale && <small>{e?.valid && e.s ? e.s.objective+' · '+e.s.metric : 'Check the process objective and key result'}</small>}
+            <p>{stale && 'Earlier assignment · '}<b>{u.owner}</b> · {u.responsibility}</p>
+            {!stale && (needsOwner(u.owner)||needsOwner(u.responsibility)) && <small>Check responsibility</small>}
+            <p>{stale?'Earlier expectation':'Expected result'} · {u.goal}</p>
+            {!stale && <small>{e?.valid && e.s ? e.s.objective+' · Target · '+e.s.metric+' · '+e.s.direction+' to '+e.s.target+' · '+e.s.period : 'Check the process objective and key result'}</small>}
             <div className="pf-tools">
               {e && !stale && <button onClick={()=>{close();visit(e,u.step)}}>View process</button>}
               {e && <button onClick={()=>start('link',u)}>Review link</button>}
