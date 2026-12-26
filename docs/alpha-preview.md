@@ -1799,8 +1799,21 @@ In **Review**, save the draft and preview the private proposal. Download it only
 
 ### Compare a company after setup
 
-If an administrator has created the company, keep the saved **New company**
-proposal open in **Review** and expand **Compare after setup**. Confirm the
+If an administrator has created the company, keep the complete saved **New company**
+proposal open in **Review**. Two options are available.
+
+**Through Studio**. Expand **Check a proposed company in Finance** and choose
+**After setup · compare the company and ledger**. The default preflight only
+checks availability. Changing the check before validation resets the target
+review. Confirm the matching sandbox and Finance hostname independently.
+Validate, review the draft, then authorize a single run only if appropriate.
+This uses the existing Studio Finance connector and can consume credits.
+The workflow reads company and ledger fields. It omits the private profile.
+Check that the workflow is disabled afterwards. The two kinds of checks
+retain separate results, even on the same design. A comparison cannot
+clear a company-code warning or establish who created the company.
+
+**With local files**. Expand **Compare after setup**. Confirm the
 Finance address belongs to the proposed environment. In an authorized
 browser, open each generated read-only address and save the two JSON
 responses. Supply the LegalEntities and Ledgers files, each at most 16 KiB.

@@ -8,7 +8,7 @@ import { registration, type Registration, type ErpResult } from '../src/domain/e
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
 import { readVisibility } from './erp-read.js'
 
-const scope = ledgerScope.extend({preflight:z.literal(true)})
+const scope = ledgerScope.safeExtend({preflight:z.literal(true)})
 const command = z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('prepare'),scope}),
   z.strictObject({action:z.literal('connect'),scope,key:z.string().length(64)}),

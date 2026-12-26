@@ -1,7 +1,7 @@
 import { readSavedFinance } from '../ui/finance-results'
 import { FinanceHistory } from './FinanceHistory'
 import { useEffect, useMemo, useState } from 'react'
-import { companyNextStep, comparisons, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
+import { companyNextStep, comparisons, ledgerSelection, prerequisites, type FinanceReceipt, type LedgerScope } from '../domain/ledger-check'
 import type { CompanyView } from '../domain/company-design'
 import { fetchStudioConnectionStatus } from '../ui/studio-mcp-client'
 import { downloadText, requestJson } from '../ui/workbench'
@@ -16,7 +16,29 @@ type Finding = {
 }
 
 export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:boolean)=>void }) {
-  const selection = useMemo(()=>ledgerSelection(view),[view])
+  const before = useMemo(()=>ledgerSelection(view),[view])
+  const after = useMemo(()=>ledgerSelection(view,true),[view])
+  const [compare, choose] = useState(false)
+  const [started, freeze] = useState(false)
+  if (!before) return <p>For a sandbox comparison, save a company with a unique target, a short alphanumeric code and simple chart and calendar names.</p>
+  const selection = compare && after ? after : before
+  return <details className="ledger-check">
+    <summary>{before.preflight ? 'Check a proposed company in Finance' : 'Compare an existing company with Finance'}</summary>
+    {after && <label>When are you checking Finance?
+      <select value={selection.afterSetup ? 'after' : 'before'} disabled={started}
+        onChange={event=>choose(event.target.value==='after')}>
+        <option value="before">Before setup · check availability</option>
+        <option value="after">After setup · compare the company and ledger</option>
+      </select>
+    </label>}
+    {selection.afterSetup && <p>Use this after an administrator sets up the company. This compares four values with the saved proposal. It cannot confirm who created the company, verify its address or clear a preflight warning.</p>}
+    <LedgerSession key={selection.afterSetup?'after':'default'} view={view} selection={selection} lock={lock} freeze={freeze} />
+  </details>
+}
+
+function LedgerSession({view,selection,lock,freeze}:{
+  view:CompanyView; selection:LedgerScope; lock:(value:boolean)=>void; freeze:(value:boolean)=>void
+}) {
   const [previous, remember] = useState<FinanceReceipt>()
   const [unavailable, failed] = useState(false)
   useEffect(()=>{
@@ -33,7 +55,6 @@ export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:bo
   const [result, show] = useState<Finding>()
   const [message, say] = useState('')
   const [stopped, stop] = useState(false)
-  if (!selection) return <p>For a sandbox comparison, save a company with a unique target, a short alphanumeric code and simple chart and calendar names.</p>
   const path = '/api/guide/ledger-'
   const preflight = selection.preflight
   const flags = result?.comparison ?? (!result && !review ? previous?.comparison : undefined)
@@ -63,6 +84,7 @@ export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:bo
         confirm(await requestJson<{id:string;name:string}>(path+'validate',{
           method:'POST',body:JSON.stringify({...target,selection}),
         },180000))
+        freeze(true)
         say('Validated. Create a manual workflow in this sandbox only if the target and settings are correct.')
       } else if (!draft) {
         say('Creating and verifying one Studio draft…')
@@ -97,8 +119,7 @@ export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:bo
         (review ? ' Inspect Studio for this workflow and confirm it is disabled before any further attempt.' : ''))
     } finally { lock(false) }
   }
-  return <details className="ledger-check">
-    <summary>{preflight ? 'Check a proposed company in Finance' : 'Compare an existing company with Finance'}</summary>
+  return <>
     <p>{preflight ? 'Check for a conflicting code and look up the three shared ledger settings. The workflow sends no address or legal name. Check similar names and addresses separately before creation.' :
       'One manual Studio workflow reads the legal entity and ledger for '+selection.entity+' only.'}
       {' '}No ERP changes, agents or messages. Completed checks are saved locally.</p>
@@ -143,5 +164,5 @@ export function LedgerCheck({ view, lock }: { view: CompanyView; lock: (value:bo
     {result?.comparison && <button type="button" onClick={()=>downloadText('private-ledger-check.json',JSON.stringify({
       schema:'composer.ledger.check.v1',selection,host:target?.host,workflow:draft?.url,result,
     },null,2))}>Download private comparison</button>}
-  </details>
+  </>
 }

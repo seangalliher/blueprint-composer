@@ -8,6 +8,7 @@ import { BlueprintStore } from '../store.js'
 import { REPO_ROOT } from '../paths.js'
 import { contractFingerprint, snapshotTool, type ContractSnapshot } from './contract.js'
 import { ledgerSelection } from '../../src/domain/ledger-check.js'
+import { profileFields } from '../../src/domain/entity-intent.js'
 import { emptyFoundation } from '../../src/domain/core-foundation.js'
 import { registerGuide } from './guided.js'
 import type { StudioConnection } from './connection.js'
@@ -18,6 +19,7 @@ it.each([
   'present',
   'ledger',
   'ledger drift',
+  'ledger after setup',
   'absent',
   'lost response',
   'wrong run',
@@ -131,7 +133,7 @@ it.each([
           workflowId: mode === 'wrong action workflow' ? 'another' : workflowId,
           runId: mode === 'wrong action run' ? 'another' : 'run',
           continuationToken: mode === 'partial actions' ? 'more' : '',
-          actions: mode === 'ledger' ? [
+          actions: mode.startsWith('ledger') ? [
             'Request_check_passed','Company','Ledger','Identity_check_passed','Country_matches',
             'Currency_matches','Calendar_differs','Chart_matches',
           ].map(actionName=>({actionName,status:'Succeeded'})) : [
@@ -226,14 +228,23 @@ it.each([
       return { status: res.status, data: (await res.json()) as Record<string, unknown> }
     }
     if (mode.startsWith('ledger')) {
+      const afterSetup = mode==='ledger after setup'
       const company = store.saveCompany({name:'Test company',entity:'DEMO',version:1})
       const input = {
         company:company.id,previous:0,fingerprint:store.companyDesign(company.id).fingerprint,reviewed:false,
         draft:{environment:'Dynamics 365',pack:'Acquisition',policy:'Policy',owner:'Owner',application:'App',
           technology:'System',foundation:'Foundation',country:'US',currency:'USD',calendar:'Fiscal',ledger:'Chart',
-          core:{...emptyFoundation('DEMO'),mode:'Existing company',environmentId}},
+          core:{...emptyFoundation('DEMO'),mode:afterSetup?'New company':'Existing company',environmentId,
+            ...(afterSetup ? {profile:Object.fromEntries(profileFields.map(([key])=>[key,'Private proposal']))} : {})}},
       }
-      const selection = ledgerSelection(store.saveCompanyDesign(input))
+      const design = store.saveCompanyDesign(input)
+      const selection = ledgerSelection(design,afterSetup)
+      if (afterSetup) {
+        expect(selection?.afterSetup).toBe(true)
+        expect(selection?.preflight).toBeUndefined()
+        expect(JSON.stringify(selection)).not.toContain('Private proposal')
+        expect(ledgerSelection(design)?.preflight).toBe(true)
+      } else expect(ledgerSelection(design,true)).toBeUndefined()
       const validated = await post('ledger-validate',{environment:environmentId,account,signInKey:'test',
         host:'demo.operations.dynamics.com',selection})
       expect(validated.status).toBe(200)
@@ -254,7 +265,17 @@ it.each([
       })
       expect(test.mock.calls[0][0].triggerInputs).toEqual({caseDetails:'LEDGER/DEMO'})
       expect(store.latestFinanceCheck(selection!)).toMatchObject({disabled:true,runId:'run',comparison:{calendar:false}})
-      const current=ledgerSelection(store.saveCompanyDesign({...input,previous:1}))!
+      if (afterSetup) {
+        const before=ledgerSelection(design)!
+        const completed=store.latestFinanceCheck(selection!)!
+        expect(store.latestFinanceCheck(before)).toBeUndefined()
+        store.recordFinanceCheck({...completed,selection:before,runId:'preflight',
+          comparison:{companyVisible:true,ledgerVisible:true,currency:true,calendar:true,ledger:true}})
+        expect(store.latestFinanceCheck(before)?.runId).toBe('preflight')
+        expect(store.latestFinanceCheck(selection!)?.runId).toBe('run')
+        expect(store.latestFinanceCheck({...selection!,afterSetup:undefined})).toBeUndefined()
+      }
+      const current=ledgerSelection(store.saveCompanyDesign({...input,previous:1}),afterSetup)!
       expect(store.latestFinanceCheck(selection!)).toBeUndefined()
       expect(store.latestFinanceCheck(current)).toBeUndefined()
       expect(()=>store.financeHistory(selection!)).toThrow()
@@ -262,7 +283,10 @@ it.each([
         method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(current),
       })
       expect(history.headers.get('cache-control')).toBe('no-store')
-      expect(await history.json()).toMatchObject([{selection:{version:1},comparison:{calendar:false}}])
+      expect(await history.json()).toMatchObject([
+        ...(afterSetup ? [{selection:{preflight:true,version:1}}] : []),
+        {selection:{version:1},comparison:{calendar:false}},
+      ])
       const changed=ledgerSelection(store.saveCompanyDesign({...input,previous:2,draft:{
         ...input.draft,core:{...input.draft.core,environmentId:'99999999-9999-4999-8999-999999999999'},
       }}))!

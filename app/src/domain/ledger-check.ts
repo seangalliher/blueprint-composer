@@ -1,17 +1,19 @@
 import { z } from 'zod'
+import { discoveryFile } from './entity-intent.js'
 import { financeTarget } from './finance-discovery.js'
 import { studioWorkflowIdentity } from './process-catalog.js'
 import { entityConflicts, type CompanyView } from './company-design.js'
 
 export const ledgerScope = z.strictObject({
   preflight: z.literal(true).optional(),
+  afterSetup: z.literal(true).optional(),
   id: z.uuid(), version: z.int().positive(), fingerprint: z.string().length(64),
   environment: z.guid(), entity: z.string().regex(/^[A-Z0-9]{1,4}$/),
   country: z.string().regex(/^[A-Z]{2}$/), currency: z.string().regex(/^[A-Z]{3}$/),
   calendar: z.string().regex(/^[a-zA-Z0-9 _.-]{1,60}$/), ledger: z.string().regex(/^[a-zA-Z0-9 _.-]{1,60}$/),
-})
+}).refine(scope => !scope.preflight || !scope.afterSetup)
 export type LedgerScope = z.infer<typeof ledgerScope>
-export function ledgerSelection(view: CompanyView) {
+export function ledgerSelection(view: CompanyView, afterSetup = false) {
   const rev = view.history[0]
   const company = view.current.company
   if (!rev || rev.company !== company.id || rev.fingerprint !== view.fingerprint ||
@@ -19,7 +21,8 @@ export function ledgerSelection(view: CompanyView) {
   const { core, environment, country, currency, calendar, ledger } = rev.draft
   if (environment !== 'Dynamics 365' || !core ||
       core.entity !== company.entity || !/^[a-zA-Z0-9]{1,4}$/.test(core.entity)) return
-  return ledgerScope.safeParse({ ...(core.mode === 'New company' ? {preflight:true} : {}), id: company.id, version: rev.version, fingerprint: view.fingerprint,
+  if (afterSetup && !discoveryFile(rev.draft,company.entity,rev.version)) return
+  return ledgerScope.safeParse({ ...(afterSetup ? {afterSetup:true} : core.mode === 'New company' ? {preflight:true} : {}), id: company.id, version: rev.version, fingerprint: view.fingerprint,
     environment: core.environmentId, entity: core.entity.toUpperCase(), country, currency, calendar, ledger }).data
 }
 
@@ -59,7 +62,7 @@ export function checkedReceipt(scope:LedgerScope, value:unknown, now=Date.now())
   if (value===null) return undefined
   const receipt=financeReceipt.parse(value)
   if (Date.parse(receipt.checkedAt)>now ||
-      receipt.selection.preflight!==scope.preflight ||
+      receipt.selection.preflight!==scope.preflight || receipt.selection.afterSetup!==scope.afterSetup ||
       Object.entries(scope).some(([key,v])=>receipt.selection[key as keyof LedgerScope]!==v))
     throw Error('Saved Finance result does not match this selection')
   return receipt
@@ -74,7 +77,7 @@ export function financeChanges(check:FinanceReceipt,prior?:FinanceReceipt) {
   const boundary=!prior ? 'First saved check for this target' :
     !sameFinanceTarget(scope,prior.selection) ? 'Different company or environment' :
     prior.host!==check.host ? 'Finance host changed' :
-    prior.selection.preflight!==scope.preflight ? 'Check type changed' : undefined
+    prior.selection.preflight!==scope.preflight || prior.selection.afterSetup!==scope.afterSetup ? 'Check type changed' : undefined
   const fields=scope.preflight
     ? prerequisites.map(([,key,label,,,setting])=>({key,label,setting}))
     : comparisons.map(([,key,label])=>({key,label,setting:key}))

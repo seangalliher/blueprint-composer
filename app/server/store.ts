@@ -2654,23 +2654,26 @@ export class BlueprintStore {
     const receipt = financeReceipt.parse(value)
     const scope = receipt.selection
     this.transaction(()=>{
-      if (!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id)))) throw new ApiError('VERSION_CONFLICT')
+      if (!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id),scope.afterSetup))) throw new ApiError('VERSION_CONFLICT')
       this.database.prepare('INSERT INTO finance_checks VALUES (?,?,?,?,?)').run(
         scope.id,scope.version,receipt.workflow,receipt.runId,JSON.stringify(receipt))
     })
   }
 
   financeHistory(scope:LedgerScope) {
-    if (!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id)))) throw new ApiError('VERSION_CONFLICT')
+    if (!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id),scope.afterSetup))) throw new ApiError('VERSION_CONFLICT')
     return this.database.prepare('SELECT data FROM finance_checks WHERE company=? AND revision<=? ORDER BY rowid DESC')
       .all(scope.id,scope.version).map(row=>financeReceipt.parse(JSON.parse(String(row.data))))
       .filter(receipt=>sameFinanceTarget(scope,receipt.selection))
   }
 
   latestFinanceCheck(scope:LedgerScope) {
-    if (!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id)))) return
-    const row = this.database.prepare('SELECT data FROM finance_checks WHERE company=? AND revision=? ORDER BY rowid DESC LIMIT 1')
-      .get(scope.id,scope.version)
+    if (!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id),scope.afterSetup))) return
+    const row = this.database.prepare(`SELECT data FROM finance_checks WHERE company=? AND revision=?
+      AND COALESCE(json_extract(data,'$.selection.afterSetup'),0)=?
+      AND COALESCE(json_extract(data,'$.selection.preflight'),0)=?
+      ORDER BY rowid DESC LIMIT 1`)
+      .get(scope.id,scope.version,scope.afterSetup ? 1 : 0,scope.preflight ? 1 : 0)
     if (!row) return
     const receipt = financeReceipt.parse(JSON.parse(String(row.data)))
     return isDeepStrictEqual(scope,receipt.selection) ? receipt : undefined

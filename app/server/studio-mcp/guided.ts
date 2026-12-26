@@ -315,7 +315,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     })
   }
   function currentLedger(selection: LedgerScope) {
-    return equal(ledgerSelection(store.companyDesign(selection.id)), selection)
+    return equal(ledgerSelection(store.companyDesign(selection.id), selection.afterSetup), selection)
   }
   async function validateLedger(input:unknown) {
     const target = ledgerRequest.parse(input)

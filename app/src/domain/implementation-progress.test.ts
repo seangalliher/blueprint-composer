@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { studioComparison, checkPriceRule, packs, type CompanyView, type Design } from './company-design'
 import { stepSetup, deploymentSetup, financeCoverage } from './deployment-setup'
 import { emptyFoundation } from './core-foundation'
-import { checkedReceipt, financeChanges, ledgerSelection, type FinanceReceipt } from './ledger-check'
+import { ledgerScope, checkedReceipt, financeChanges, ledgerSelection, type FinanceReceipt } from './ledger-check'
 import { implementation, companyProgress } from './implementation-progress'
 
 const environmentId = crypto.randomUUID()
@@ -24,6 +24,21 @@ const receipt:FinanceReceipt = {
   disabled:true,checkedAt:'2026-01-02T00:00:00Z',
   comparison:{companyVisible:false,ledgerVisible:false,currency:true,calendar:true,ledger:true},
 }
+it('requires a complete saved proposal and rejects results from another check type',()=>{
+  expect(ledgerSelection(view,true)).toBeUndefined()
+  expect(ledgerScope.safeParse({...receipt.selection,afterSetup:true}).success).toBe(false)
+  const existing={...receipt.selection,preflight:undefined}
+  const after={...existing,afterSetup:true as const}
+  const comparison={country:true,currency:false,calendar:true,ledger:true}
+  const post={...receipt,selection:after,comparison}
+  const prior={...receipt,selection:existing,comparison}
+  expect(checkedReceipt(after,post)?.comparison).toEqual(comparison)
+  expect(()=>checkedReceipt(existing,post)).toThrow()
+  expect(()=>checkedReceipt(after,prior)).toThrow()
+  expect(financeChanges(post,prior).boundary).toBe('Check type changed')
+  expect(implementation(view,draft,false,post).receipt).toBeUndefined()
+})
+
 it('separates a saved preflight from a ledger check and rejects other design evidence',()=>{
   const scope=receipt.selection
   expect(checkedReceipt(scope,null)).toBeUndefined()

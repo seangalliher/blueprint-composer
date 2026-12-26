@@ -4,7 +4,7 @@ import { requestJson } from '../ui/workbench'
 
 function SavedCheck({check,prior}:{check:FinanceReceipt,prior?:FinanceReceipt}) {
   const {rows,boundary,changes}=financeChanges(check,prior)
-  const kind=check.selection.preflight?'Preflight':'Ledger'
+  const kind=check.selection.preflight?'Preflight':check.selection.afterSetup?'After setup':'Ledger'
   return <details>
     <summary>{kind} · Design v{check.selection.version} · {new Date(check.checkedAt).toLocaleString()} · {boundary ??
       (changes===1 ? '1 difference' : changes ? changes+' differences' : 'Same results')}</summary>

@@ -90,7 +90,8 @@ export function implementation(view:CompanyView, draft:Design, dirty:boolean, sa
   const target = erp ? draft.core?.environmentId : undefined
   const conflicts = erp && view.duplicate ? entityConflicts(draft,view.peers) : []
   const receipt = erp && saved && selection && Object.entries(selection).every(([key,value])=>
-    saved.selection[key as keyof typeof selection]===value) && selection.preflight===saved.selection.preflight
+    saved.selection[key as keyof typeof selection]===value) && selection.preflight===saved.selection.preflight &&
+    selection.afterSetup===saved.selection.afterSetup
     ? saved : undefined
   const preflight = draft.core?.mode === 'New company'
   const flags = receipt?.comparison
