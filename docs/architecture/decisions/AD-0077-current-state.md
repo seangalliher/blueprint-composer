@@ -109,6 +109,24 @@ The [discovery provider review](../../implementation/discovery-providers.md)
 separates the directory connectors from the product MCP servers and
 defines the synthetic acceptance cases before any new tenant access.
 
+## Metadata-only discovery boundary
+
+Before enabling a real provider, exercise a transport-independent review
+with synthetic descriptors and normalized pages. A server-maintained
+contract must pin the provider, endpoint, version, tool name, input shape
+and output shape. The application supplies the review decision separately
+from the untrusted descriptor. No contract is approved by default. The
+decision and scope must still match after each page. A new account, target
+or design requires a fresh request. This check creates no permission.
+
+Use exact scoped logical identifiers. Keep duplicate display names separate,
+reject contradictory identifiers and handle denied, partial and malformed
+results explicitly. Require an explicit selection before looking up a single
+entity. Never substitute a data read. A focused search can only describe
+its result set. A metadata reference cannot prove case activity or receipt
+of an invoice. Keep this fixture exercise disconnected until the actual
+schemas and permissions have been verified for each target.
+
 ## Owner-authored process from a transient map
 
 Before there is a company or SOP, let the owner select steps from one

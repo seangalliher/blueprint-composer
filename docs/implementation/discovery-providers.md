@@ -52,6 +52,22 @@ ERP legal entity check reads a specific record and is a separate operation.
    be able to identify what is configured and where a handoff is unknown.
    Only scoped, correlated case evidence can support an observed path.
 
+## Offline contract checks
+
+Run `npx vitest run server/metadata-review.test.ts` in `app`. The server
+module is a disconnected test boundary with no approved contracts. A future
+adapter would supply a separately reviewed endpoint, provider, version,
+tool and input and output schema pins alongside its effective access. These
+synthetic shapes are internal and cannot be sent to an MCP server.
+
+The tests switch the principal, target and design between pages, revoke
+access, simulate legacy and unexpected data responses, and repeat a cursor.
+The projection discards all staged names on failure. It preserves same-name
+objects with distinct identities and flags incomplete searches even with
+zero candidates. A selected object has to match its type and logical ID.
+Pages are limited to 100 entries and ten pages. The adapter must also limit
+wire bytes before parsing. This check covers normalized input only.
+
 The Studio projection and the Northwind reconciliation example are implemented
 separately. The Dataverse and ERP discovery walkthrough above is a test plan,
 not a completed tenant validation.
