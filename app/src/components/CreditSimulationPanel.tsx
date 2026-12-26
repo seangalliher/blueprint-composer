@@ -81,7 +81,7 @@ export function CreditSimulationPanel({
       <header className="credit-sim-heading">
         <div>
           <Heading><Coins size={15} />{variant === 'summary' ? 'Modeled Copilot Credit cost & ROI projection' : 'Copilot Credit, token & Dynamics 365 ERP MCP simulation'}</Heading>
-          <p>Compare ERP access costs without changing the workflow. Each direct connector step counts as one workflow operation. The estimate excludes separate connector licensing. Agent turns are counted separately.</p>
+          <p>Choose by operation. A Finance connector can list records directly or invoke ERP MCP. Each direct connector step counts as one workflow operation. The estimate excludes separate connector licensing. Agent turns are counted separately.</p>
         </div>
         <Badge tone="warning">Modeled projection</Badge>
       </header>

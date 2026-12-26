@@ -243,6 +243,9 @@
   grid-column: 1/-1;
   justify-self: end;
 }
+.studio-more .start-advice { min-width: 0; overflow-wrap: anywhere; }
+.studio-more .start-advice summary { cursor: pointer; padding-block: 8px; min-height: 32px; }
+.studio-more .start-advice small { display: block; margin-bottom: 6px; }
 .studio-bottom .studio-more small {
   grid-column: 1/-1;
 }

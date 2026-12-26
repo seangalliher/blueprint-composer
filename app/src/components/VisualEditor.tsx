@@ -531,7 +531,7 @@ export function VisualEditor({
                       onChange={(e) => edit({ description: e.target.value })}
                     />
                   </label>
-                  {step.kind === 'trigger' && <StartPlan plan={step.startPlan} change={startPlan => edit({ startPlan })} />}
+                  {step.kind === 'trigger' && <StartPlan model={model} plan={step.startPlan} change={startPlan => edit({ startPlan })} />}
                   {step.kind === 'agent' && (
                     <label>
                       Agent instructions

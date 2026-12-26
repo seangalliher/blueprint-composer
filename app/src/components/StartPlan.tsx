@@ -1,3 +1,6 @@
+import { useMemo } from 'react'
+import type { Blueprint } from '../domain/contracts'
+import { suggestStart } from '../domain/start-advice'
 import { starts, workflowStart, type WorkflowStart } from '../domain/workflow-start'
 
 function blank(kind: string, caseKey: string): WorkflowStart | undefined {
@@ -17,13 +20,20 @@ const labels = {
   caseKey: 'Unique case key',
 }
 
-export function StartPlan({ plan, change }: { plan?: WorkflowStart; change: (next?: WorkflowStart) => void }) {
+export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: WorkflowStart; change: (next?: WorkflowStart) => void }) {
+  const advice = useMemo(() => suggestStart(model), [model])
   return <>
     <label>What starts this workflow?
       <select value={plan?.kind ?? 'manual'} onChange={e => change(blank(e.target.value, plan?.caseKey ?? ''))}>
         {Object.entries(starts).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
     </label>
+    {!plan && <details className="start-advice">
+      <summary>Suggested start · {starts[advice.kind]}</summary>
+      <p>{advice.reason}</p>
+      {advice.references.map(ref => <small key={ref}><bdi>{ref}</bdi></small>)}
+      {advice.kind !== 'manual' && <button type="button" onClick={() => change(blank(advice.kind, ''))}>Draft this start</button>}
+    </details>}
     {plan && <>
       {Object.entries(labels).map(([key, label]) => {
         if (!Object.hasOwn(plan, key)) return null
@@ -34,7 +44,7 @@ export function StartPlan({ plan, change }: { plan?: WorkflowStart; change: (nex
       })}
       <small className="start-guidance">
         <strong>Design only.</strong> Studio delivery is blocked. Shared blueprints include these fields.{' '}
-        {plan.kind === 'finance' && 'Check the category, event and legal entity in Finance and Operations.'}
+        {plan.kind === 'finance' && 'Verify the instance, category, event and legal entity in Finance and Operations.'}
         {plan.kind === 'event' && 'Confirm the connector supports the event and filter.'}
         {plan.kind === 'schedule' && 'Consider empty runs, daylight saving changes and overlapping checks.'}
         {plan.kind === 'agent' && 'Check caller permissions and response time. A call cannot grant approval.'}

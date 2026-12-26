@@ -298,6 +298,14 @@ blueprint. Leave out credentials, connection IDs and private data.
 | Schedule | When should the check run, in which time zone, and how will it catch up? |
 | Agent call | Who may invoke it, what inputs are required and what should it return? |
 
+Expand **Suggested start** to see the reason and available source references.
+The local rules inspect the opening requirement, first numbered step and
+explicit start lines in the first 80 lines and 8,000 characters of linked
+requirements. They can miss conditions elsewhere. If the text leaves the
+start unclear, the catalog can suggest an option to investigate. Review
+the original procedure before choosing **Draft this start**. Only the type
+is copied. You supply the business details.
+
 Give each case a stable identifier so a retry can be recognized. A proposed
 case key documents intent. Runtime deduplication still needs implementation.
 Save the revision and review the start with the owner. A download includes
@@ -323,7 +331,10 @@ that run. Monthly figures combine paths using the assumed case mix.
 | Use known operations for both | Direct connector | Direct connector | 0 |
 
 These examples use the original invoice exception starter, 500 cases per
-month and the default mix. Each modeled MCP step uses two tool calls. Each
+month and the default mix. Choose by operation. The Finance connector can expose both a direct record
+operation and an ERP MCP operation. A business event from that connector
+alone tells you nothing about the subsequent steps.
+Each modeled MCP step uses two tool calls. Each
 connector step uses one deterministic workflow operation. Agent turns are
 counted separately. Zero MCP calls can still incur workflow and agent costs.
 Verify actual connector calls, licensing and metered usage before budgeting.
