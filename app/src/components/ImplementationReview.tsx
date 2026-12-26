@@ -29,6 +29,7 @@ function Prerequisites({ row }: {
 }
 
 export function ImplementationReview({
+  requirements,
   onComparison,
   onTrial,
   switchBlock,
@@ -41,6 +42,7 @@ export function ImplementationReview({
   open,
   change,
 }: {
+  requirements?:NonNullable<CompanyView['linkedRequirements']>[number]
   onComparison?:(result:import('../domain/company-design').StudioComparison)=>void
   onTrial?:(summary:import('../domain/invoice-trial').TrialSummary)=>void
   switchBlock?:string
@@ -70,6 +72,7 @@ export function ImplementationReview({
     <details className="pf-step" style={{ overflowWrap: 'anywhere' }}>
       <summary>
         {p.area} · {p.name} · {p.owner}
+        {requirements && <small> · {requirements.file.rows.length} setup suggestions</small>}
       </summary>
       <p>
         Shared process v{p.sourceVersion} · Shared blueprint v{p.baseVersion} · Company blueprint v
@@ -151,7 +154,7 @@ export function ImplementationReview({
         <>
           <h4>Company requirements · {links.length}</h4>
           <p>Link a step to the company setting it needs. Save with the company design in Review.</p>
-          <RequirementTemplate process={p} all={all} links={links} change={change}
+          <RequirementTemplate linked={requirements} process={p} all={all} links={links} change={change}
             fits={requirements => !snapshot || fitsProposal({ ...draft, requirements }, snapshot)} />
           {links.map((link, index) => {
             const row = plan?.steps.find(s => s.id === 'foundation.' + link.setting)

@@ -627,6 +627,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     try { res.json(store.reviewCompanyTemplate(req.body)) }
     catch { res.status(409).json({message:'Check shared designs and revision history.'}) }
   })
+  app.post('/api/companies/templates/requirements', (req,res)=>{
+    try { res.status(201).json(store.copyWithRequirements(req.body)) }
+    catch { res.status(409).json({message:'Check the template name and requirement matches.'}) }
+  })
   app.post('/api/companies/templates/finance', (req,res)=>{
     try { res.status(201).json(store.copyWithFinance(req.body)) }
     catch { res.status(409).json({message:'Check the template name, finance definitions and source versions.'}) }

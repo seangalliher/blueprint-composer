@@ -1,3 +1,4 @@
+import { SetupSummary } from './TemplateRequirements'
 import { FinanceSummary } from './TemplateFinance'
 import { useState } from 'react'
 import { readCompanyFile } from '../domain/company-file'
@@ -53,7 +54,7 @@ export function TemplateExchange({source,busy,lock,cancel,done,initial}:{
     } catch { warn('Check My library before retrying. Choose a unique template name and check every role and design.') }
     finally { lock(false) }
   }
-  return <div className="pf-form">
+  return <div className="pf-form template-exchange">
     <button disabled={busy} onClick={cancel}>Back to templates</button>
     <strong>{source ? 'Share '+source.name : 'Import a company template'}</strong>
     {!file ? source ? <>
@@ -72,13 +73,14 @@ export function TemplateExchange({source,busy,lock,cancel,done,initial}:{
       <p>{file.name} · {file.designs.length} designs</p>
       {file.finance && <FinanceSummary values={file.finance}/>}
       {!source && <label>Local template name<input disabled={busy} value={name} maxLength={160} onChange={e=>rename(e.target.value)}/></label>}
-      {file.designs.map(({required,pack},index)=>{
+      {file.designs.map(({required,pack,requirements},index)=>{
         const p = pack.processes[0].process
         const collection = pack.extensions[collectionKey]
         return <section key={index}>
           <strong>{p.name} · {required?'Required':'Optional'}</strong>
           <p>{p.businessArea} · {p.outcome.metric} · {pack.blueprints[0].nodes.length} steps</p>
           {collection && <p>{collection.name} · {collection.assets.app.name} · {collection.assets.agent.name}</p>}
+          {requirements && <SetupSummary file={requirements}/>}
           <details><summary>Steps and credits</summary>
             <ol>{pack.blueprints[0].nodes.map(n=><li key={n.id}>{n.lane} · {n.label}</li>)}</ol>
             {pack.sources.map(s=><p key={s.id}>{s.owner} · {s.rights.basis}</p>)}

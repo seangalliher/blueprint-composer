@@ -1,3 +1,4 @@
+import { requirementFile } from './requirement-template.js'
 import { financeTemplate } from './core-foundation.js'
 import { z } from 'zod'
 
@@ -24,7 +25,7 @@ export const templateDraft = z.strictObject({
   name,
   items: z.array(z.strictObject({
     processId: name, processVersion: version, blueprintId: name, blueprintVersion: version,
-    required: z.boolean(),
+    required: z.boolean(), requirements:requirementFile.optional(),
   })).min(1).max(50).refine(items => new Set(items.map(i => i.processId)).size === items.length),
 })
 export const companyTemplate = templateDraft.extend({ id: z.uuid(), basedOn: z.uuid().optional(), finance:financeTemplate.optional() })

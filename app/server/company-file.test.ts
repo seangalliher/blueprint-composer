@@ -28,6 +28,14 @@ it.each(starterKeys)('moves %s as a complete company template or saves nothing',
     const file=await source.exportCompanyFile({...credit,id:linked.id})
     expect(file.finance).toEqual(finance)
     expect(()=>readCompanyFile(JSON.stringify({...file,finance:{...finance,environmentId:'hidden'}}))).toThrow()
+    const requirements=file.designs[0].requirements!
+    expect(requirements.rows.map(r=>r.setting)).toEqual(['organization','procurement'])
+    const wrong=structuredClone(file)
+    wrong.designs[0].requirements!.rows[0].label='Unknown task'
+    expect(()=>readCompanyFile(JSON.stringify(wrong))).toThrow()
+    const duplicateLink=structuredClone(file)
+    duplicateLink.designs[0].requirements!.rows.push(requirements.rows[1])
+    expect(()=>readCompanyFile(JSON.stringify(duplicateLink))).toThrow()
     const content=JSON.stringify(file)
     for(const item of template.items) {
       expect(content).not.toContain(item.processId)
@@ -75,6 +83,13 @@ it.each(starterKeys)('moves %s as a complete company template or saves nothing',
     expect(target.directory().adoptions.every(a=>a.template?.id===imported.id)).toBe(true)
     expect(target.companyDesign(company.id).linkedFinance).toMatchObject([{finance,id:imported.id}])
     expect(target.companyDesign(company.id).history).toEqual([])
+    expect(target.companyDesign(company.id).linkedRequirements).toEqual([{process:local[0].id,template:imported.name,file:requirements}])
+    const attach={id:imported.id,processId:selected[0],name:'Revised requirements'}
+    expect(()=>target.copyWithRequirements({...attach,requirements:wrong.designs[0].requirements})).toThrow()
+    const renamed=target.copyWithRequirements({...attach,requirements:{...requirements,name:'New guidance'}})
+    expect(renamed.finance).toEqual(finance)
+    expect(renamed.items[0].requirements?.name).toBe('New guidance')
+    expect(target.companyDesign(company.id).linkedRequirements?.[0].file).toEqual(requirements)
     const other=target.saveCompany({name:'Other',entity:'NW01',version:1})
     expect(target.companyDesign(other.id).linkedFinance).toBeUndefined()
     const alternate=target.copyWithFinance({id:imported.id,name:'Alternate',finance:{...finance,ledger:'Alternate'}})
@@ -90,6 +105,12 @@ it.each(starterKeys)('moves %s as a complete company template or saves nothing',
     const review=source.reviewCompanyTemplate({id:linked.id})
     expect(source.reviseCompanyTemplate({name:'Updated',basedOn:linked.id,items:review.items}).finance).toEqual(finance)
     await expect(source.exportCompanyFile({...credit,id:template.id})).rejects.toThrow()
+    const changed=source.getBlueprint(base.items[0].blueprintId)!
+    changed.nodes.find(n=>n.label===requirements.rows[0].label)!.label='New request'
+    source.saveEditedBlueprint(changed)
+    expect(()=>source.reviewCompanyTemplate({id:linked.id})).toThrow()
+    const clean=source.copyWithRequirements({id:linked.id,name:'Remap',processId:linked.items[0].processId,requirements:null})
+    expect(source.reviewCompanyTemplate({id:clean.id}).items[0].requirements).toBeUndefined()
   } finally {
     source.close()
     target.close()

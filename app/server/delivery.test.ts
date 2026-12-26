@@ -16,7 +16,7 @@ const acceptanceRecord = {
 describe('decision records', () => {
   it('keeps unique AD identities and explicit delivery gates', () => {
     const files = readdirSync(fileURLToPath(decisions)).filter(file => /^AD-\d{4}-.+\.md$/.test(file))
-    expect(files).toHaveLength(71)
+    expect(files).toHaveLength(72)
     const identities = files.map(file => file.slice(0, 7))
     expect(new Set(identities).size).toBe(files.length)
     for (const file of files) {

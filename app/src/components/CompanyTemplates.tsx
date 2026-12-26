@@ -1,4 +1,5 @@
 import type { readCompanyFile } from '../domain/company-file'
+import { TemplateRequirements, SetupSummary } from './TemplateRequirements'
 import { FinanceSummary, TemplateFinance } from './TemplateFinance'
 import { TemplateExchange } from './TemplateExchange'
 import { starterKeys, starters, type Starter } from '../domain/industry-starters'
@@ -98,7 +99,7 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
     } catch {
       compare(undefined)
       say(revision ? 'Refresh and review the latest versions again. Choose a unique name.'
-        : 'Could not compare these versions. Check shared history or create a template if the design was replaced.')
+        : 'Could not compare these versions. Check shared history. If a linked step changed, remove the affected requirements in a copy and review again.')
     } finally { lock(false) }
   }
   async function addExample() {
@@ -133,6 +134,12 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
     } catch {
       say('Check the company and shared revisions before retrying. Template names must be unique. Refresh to check the saved state.')
     } finally { lock(false) }
+  }
+  function savedCopy(saved:CompanyTemplate) {
+    list(old=>[saved,...(old??[])])
+    pick(saved.id)
+    select('')
+    say('Template copy saved. No company settings changed.')
   }
   if (exchange) return <TemplateExchange initial={initialUpload} source={exchange==='export'?template:undefined} busy={busy} lock={lock}
     cancel={()=>{clearUpload(undefined);transfer(undefined)}} done={saved=>{
@@ -207,12 +214,8 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
       {template.basedOn && <p>Based on {templates.find(t=>t.id===template.basedOn)?.name ?? 'an earlier template'}</p>}
       {rows.some(r=>r.stale) && <button disabled={busy} onClick={()=>void revise()}>Review shared changes</button>}
       {template.finance && <FinanceSummary values={template.finance}/>}
-      {!rows.some(r=>r.stale) && <TemplateFinance key={template.id} template={template} busy={busy} lock={lock} done={saved=>{
-        list(old=>[saved,...(old??[])])
-        pick(saved.id)
-        select('')
-        say('Template copy saved. No company settings changed.')
-      }}/>}
+      {!rows.some(r=>r.stale) && <TemplateFinance key={template.id} template={template} busy={busy} lock={lock} done={savedCopy}/>}
+      <TemplateRequirements key={'requirements-'+template.id} template={template} processes={rows} busy={busy} lock={lock} done={savedCopy}/>
       <label>Target company
         <select disabled={busy} value={company?.id ?? ''} onChange={e => { select(e.target.value); pick(choice) }}>
           <option value="">Choose a company</option>
@@ -227,6 +230,7 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
           {p?.name ?? item.processId} · {item.required ? 'Required' : 'Optional'}
         </label>
         <small>Process v{item.processVersion} · Blueprint v{item.blueprintVersion}{!stale && ' · ' + p?.ownerRole}</small>
+        {item.requirements && <SetupSummary file={item.requirements}/>}
         {problem && <p>{problem}</p>}
       </div>)}
       {!!layers.designs.length && <details className="template-layers">

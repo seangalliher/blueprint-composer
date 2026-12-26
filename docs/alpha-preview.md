@@ -1123,6 +1123,24 @@ template and shared drafts together. Choose a company separately to adopt
 them. Existing companies, configuration, original evidence, workflow links
 and review decisions stay in the source workspace.
 
+To tie setup to the work it supports, open **Manage setup requirements**.
+Choose a process and attach a requirements JSON file (up to 512 KB) saved
+from **Business Core → Reuse process requirements**. Review the rationale
+for private details. Each step must have a unique matching name and type,
+with one link per setting. Save a named copy. To change a step that no
+longer matches, remove that process's requirements in a copy, revise the
+copy and attach corrected links. Previously adopted companies keep their
+original template.
+
+Each new industry example includes an operating unit requirement for
+the purchasing request and a purchase order policy requirement for its
+approval. After adoption, open **Company design → Business Core** and
+expand the purchasing process. Choose **Reuse process requirements →
+Review template links**. Check the suggested local steps, remap or skip
+unmatched rows, then choose **Add reviewed links**. Save the draft
+separately in Review. The links describe dependencies. A linked setting
+still needs to be configured and checked in the target environment.
+
 To bundle a financial foundation, choose **Include finance settings** on a
 current template. Select a finance JSON file from **Core setup → Reuse
 finance settings**, check all four values and save a named copy. Review the

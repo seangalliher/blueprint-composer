@@ -7,7 +7,8 @@ import {
 } from '../domain/requirement-template'
 import { downloadText } from '../ui/workbench'
 
-export function RequirementTemplate({ process, all, links, change, fits }: {
+export function RequirementTemplate({ linked, process, all, links, change, fits }: {
+  linked?:{template:string;file:RequirementFile}
   process: Process & { name: string }
   all: Requirement[]
   links: Requirement[]
@@ -26,7 +27,12 @@ export function RequirementTemplate({ process, all, links, change, fits }: {
   const setting = (key: string) => setup.find(s => s[0] === key)?.[1]
   return (
     <details>
-      <summary>Reuse process requirements</summary>
+      <summary>Reuse process requirements{linked && ' · '+linked.file.rows.length+' from '+linked.template}</summary>
+      {linked && <button type="button" disabled={busy} onClick={()=>{
+        preview(linked.file)
+        choose([])
+        say('')
+      }}>Review template links</button>}
       <p>Bring setup requirements into {process.name} · v{process.revision}. Review each step before adding links to this company draft.</p>
       <label>
         Open requirements template

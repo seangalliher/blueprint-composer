@@ -297,6 +297,7 @@ export function studioComparison(process:string, saved:string|undefined, result:
 }
 
 export type CompanyView = {
+  linkedRequirements?: { process:string; template:string; file:import('./requirement-template').RequirementFile }[]
   linkedFinance?: { id:string; name:string; finance:import('./core-foundation').FinanceTemplate; processes:string[] }[]
   studioChecks?:StudioComparison[]
   // One save response only. Never evidence of a deployed workflow.

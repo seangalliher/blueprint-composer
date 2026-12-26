@@ -47,6 +47,7 @@ import { adaptInvoiceStarter, creditExport, libraryPack, invoiceStarter } from '
 import { collectionKey } from '../src/domain/collections.js'
 import { starters, type Starter } from '../src/domain/industry-starters.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
+import { matchesRequirements, requirementFile } from '../src/domain/requirement-template.js'
 import { companyImport, readCompanyFile, companyFormat } from '../src/domain/company-file.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 import { templateLayers } from '../src/domain/template-layers.js'
@@ -715,6 +716,8 @@ export class BlueprintStore {
       blueprint.id !== item.blueprintId || blueprint.version !== item.blueprintVersion ||
       this.directory().adoptions.some(a => a.processId === process.id || a.blueprintId === blueprint.id))
       throw new ProcessCatalogError('conflict')
+    if (item.requirements && !matchesRequirements(blueprint.nodes,item.requirements))
+      throw new ProcessCatalogError('conflict')
     return process
   }
 
@@ -772,6 +775,25 @@ export class BlueprintStore {
       return next
     })
     return { items, changes }
+  }
+
+  copyWithRequirements(value:unknown) {
+    const input = companyTemplate.pick({id:true,name:true}).extend({
+      processId:z.string().min(1).max(160), requirements:requirementFile.nullable(),
+    }).parse(value)
+    return this.transaction(()=>{
+      const parent=this.companyTemplates().find(t=>t.id===input.id)
+      const member=parent?.items.find(i=>i.processId===input.processId)
+      if (!parent || !member || isDeepStrictEqual(member.requirements,input.requirements ?? undefined))
+        throw new ProcessCatalogError('conflict')
+      const copy={...member}
+      if (input.requirements) {
+        this.sharedSource({...member,requirements:input.requirements})
+        copy.requirements=input.requirements
+      } else delete copy.requirements
+      return this.insertTemplate({...parent,id:randomUUID(),name:input.name,basedOn:parent.id,
+        items:parent.items.map(item=>item===member ? copy : item)})
+    })
   }
 
   copyWithFinance(value:unknown) {
@@ -1067,6 +1089,13 @@ export class BlueprintStore {
         name: profile.template,
         items: [buying, billing].map(p => ({
           processId: p.id, processVersion: p.version, blueprintId: p.blueprintId, blueprintVersion: 1, required: true,
+          ...(p.id===buying.id ? {requirements:{
+            schema:'composer.requirements.v1', name:profile.process, version:1,
+            rows:[
+              {label:profile.demand,kind:'rule',setting:'organization',reason:'Identify the operating unit responsible for the request.'},
+              {label:profile.approval,kind:'approval',setting:'procurement',reason:'Confirm who may approve the purchase under the company policy.'},
+            ],
+          }} : {}),
         })),
       })
     })
@@ -1143,7 +1172,7 @@ export class BlueprintStore {
       process.businessArea = p.businessArea
       process.name = p.name
       process.outcome = p.outcome
-      return {required:item.required, pack:creditExport(pack,author,changes)}
+      return {required:item.required,requirements:item.requirements,pack:creditExport(pack,author,changes)}
     }))
     return readCompanyFile(JSON.stringify({format:companyFormat,name:template.name,designs,finance:template.finance}))
   }
@@ -1154,19 +1183,19 @@ export class BlueprintStore {
     if (owners.length !== file.designs.length) throw new ProcessCatalogError('conflict')
     this.initializePackImports()
     const existingIds = [...this.occupiedPackIds()]
-    const drafts = await Promise.all(file.designs.map(async ({required,pack},i)=>{
+    const drafts = await Promise.all(file.designs.map(async ({required,pack,requirements},i)=>{
       const namespace = 'ct-'+randomUUID()
       const text = encodeProcessPack(pack)
       const imported = await importProcessPack(text,{namespace,localOwner:owners[i],existingIds,
         importedAt:new Date().toISOString(),allowedClassifications:['public']})
-      return {required,imported,namespace,requestHash:createHash('sha256').update(text).digest('hex')}
+      return {required,requirements,imported,namespace,requestHash:createHash('sha256').update(text).digest('hex')}
     }))
     return this.transaction(()=>{
-      const items = drafts.map(({required,imported,namespace,requestHash})=>{
+      const items = drafts.map(({required,requirements,imported,namespace,requestHash})=>{
         const result = this.commitPack(imported,{namespace,idempotencyKey:namespace,requestHash})
         if (result.replayed) throw new ProcessCatalogError('conflict')
         const process = imported.pack.processes[0].process
-        return {required,processId:process.id,blueprintId:process.blueprintId,processVersion:1,blueprintVersion:1}
+        return {required,processId:process.id,blueprintId:process.blueprintId,processVersion:1,blueprintVersion:1,...(requirements ? {requirements} : {})}
       })
       return this.insertTemplate(companyTemplate.parse({id:randomUUID(),name,items,
         ...(file.finance ? {finance:file.finance} : {})}))
@@ -2412,13 +2441,21 @@ export class BlueprintStore {
       byProcess.set(trial.process,series)
     }
     const trials=Array.from(byProcess.values(),trialSummary)
-    const linkedFinance = this.companyTemplates().flatMap(t=>{
+    const templates = this.companyTemplates()
+    const linkedRequirements = d.adoptions.flatMap(a=>{
+      if (a.companyId!==id || !a.template) return []
+      const t=templates.find(t=>t.id===a.template?.id)
+      const item=t?.items.find(i=>i.processId===a.sourceId && i.processVersion===a.sourceVersion &&
+        i.blueprintId===a.baseId && i.blueprintVersion===a.baseVersion)
+      return t && item?.requirements ? [{process:a.processId,template:t.name,file:item.requirements}] : []
+    })
+    const linkedFinance = templates.flatMap(t=>{
       if (!t.finance) return []
       const processes = d.adoptions.filter(a=>a.companyId===id && a.template?.id===t.id)
         .map(a=>this.getProcess(a.processId)?.name ?? a.processId)
       return processes.length ? [{id:t.id,name:t.name,finance:t.finance,processes}] : []
     })
-    return {current,...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
+    return {current,...(linkedRequirements.length?{linkedRequirements}:{}),...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   recordFinanceCheck(value:unknown) {
     const receipt = financeReceipt.parse(value)

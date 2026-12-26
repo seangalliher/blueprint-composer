@@ -21,6 +21,16 @@ export const requirementFile = z.strictObject({
 })
 export type RequirementFile = z.infer<typeof requirementFile>
 export type Process = Pick<CompanyView['current']['processes'][number], 'id' | 'blueprint' | 'revision' | 'steps'>
+export function matchesRequirements(steps: Pick<Process['steps'][number],'kind'|'label'>[], file:RequirementFile) {
+  const seen=new Set<string>()
+  return file.rows.every(row=>{
+    const key=JSON.stringify([row.kind,row.label,row.setting])
+    if (seen.has(key)) return false
+    seen.add(key)
+    return steps.filter(s=>s.kind===row.kind && s.label===row.label).length===1
+  })
+}
+
 export const fileLimit = 2 * 1024 * 1024
 
 export function fitsProposal(
