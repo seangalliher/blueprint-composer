@@ -17,11 +17,22 @@ export function studioWorkflowIdentity(value: string): { environmentId: string; 
   } catch { return undefined }
 }
 
+export const workflowContextSchema = z.strictObject({
+  stepId: text.optional(),
+  trigger: z.enum(['manual', 'event', 'finance', 'schedule', 'agent']).optional(),
+  startDetail: text.optional(),
+  cowork: text.optional(),
+  agent: text.optional(),
+  skill: text.optional(),
+})
+export type WorkflowContext = z.infer<typeof workflowContextSchema>
+
 export const workflowLinkSchema = z.strictObject({
   name: text,
   url: z.string().max(500).refine(value => Boolean(studioWorkflowIdentity(value)), 'Use the canonical Copilot Studio workflow URL.'),
   blueprintVersion: z.number().int().positive(),
   linkedAt: z.iso.datetime(),
+  context: workflowContextSchema.optional(),
   lifecycle: z.enum(['draft', 'published', 'unknown']),
   verification: z.enum(['user-linked', 'browser-verified', 'service-verified']),
   serviceRevision: z.string().trim().min(1).max(160).optional(),

@@ -1507,6 +1507,12 @@ export class BlueprintStore {
       workflows: input.workflows.map(workflow => {
         if (workflow.blueprintVersion > blueprint.version) throw new ProcessCatalogError('version')
         const previous = previousLinks.get(workflowKey(workflow.url))
+        if (workflow.context && !isDeepStrictEqual(workflow, previous)) {
+          if (workflow.verification !== 'user-linked' || previous && previous.verification !== 'user-linked') throw new ProcessCatalogError('verification')
+          if (workflow.blueprintVersion !== blueprint.version) throw new ProcessCatalogError('version')
+          const step = workflow.context.stepId
+          if (step && !blueprint.nodes.some(n => n.id === step)) throw new ProcessCatalogError('invalid')
+        }
         if (workflow.verification !== 'user-linked' && !isDeepStrictEqual(workflow, previous)) throw new ProcessCatalogError('verification')
         return { ...workflow, linkedAt: previous?.linkedAt ?? now }
       }),

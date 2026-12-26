@@ -728,6 +728,22 @@ describe('SQLite persistence', () => {
       expect(open().getBlueprintRevision(original.id, 4)?.snapshot).toEqual(reverted)
     })
 
+    it('retains local workflow purpose per process and checks steps against the receiving blueprint', () => {
+      const store = open(getSeedBlueprints())
+      const [p, other] = store.listProcesses()
+      const b = store.getBlueprint(p.blueprintId)!
+      const context = {stepId:b.nodes[1].id, trigger:'finance' as const, cowork:'Draft review', skill:'Match lines', agent:'AP reviewer'}
+      const link = {name:'Existing workflow', url:TEST_WORKFLOW_URL, linkedAt:new Date().toISOString(),
+        lifecycle:'unknown' as const, verification:'user-linked' as const, blueprintVersion:b.version, context}
+      expect(() => store.saveProcess({...p,workflows:[{...link,context:{...context,stepId:'missing-step'}}]})).toThrow()
+      const saved = store.saveProcess({...p,workflows:[link]})
+      expect(store.getProcess(p.id)?.workflows[0].context).toEqual(context)
+      const second=store.saveProcess({...other,workflows:[{...link,context:{trigger:'agent'}}]})
+      expect(second.workflows[0].context).toEqual({trigger:'agent'})
+      store.saveProcess({...saved,workflows:[]})
+      expect(store.getProcess(other.id)?.workflows[0].context).toEqual({trigger:'agent'})
+    })
+
     it('restores removed links without recreating historical native verification', () => {
       const store = open(getSeedBlueprints())
       const original = store.listProcesses()[2]

@@ -22,6 +22,12 @@ Support many processes using the same workflow. Never merge by name. Do
 not infer a Cowork task, owner, blueprint match or business impact from
 the workflow title. Unlinking changes only the local process record.
 
+For a user-linked workflow, let the process owner declare the relevant
+step, trigger and invoked components independently. Scope these notes to the
+specific process link and blueprint revision. Preserve them with the local
+process history. Exclude links from portable blueprints. Never execute notes
+or treat them as Studio observations. Require goal review after a revision.
+
 ## Validation
 
 Exercise duplicate names, preview and standard URLs, duplicate prevention,

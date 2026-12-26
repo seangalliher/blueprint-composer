@@ -1012,6 +1012,13 @@ keeps both strictly separate from **modeled economics**:
   workflow**, then **Find workflows in Studio**. Pick a workflow and select
   the receiving company and process. Review the owner, revision and intended
   outcome before choosing **Save local link**. This opens the linked process.
+- **Describe a linked workflow.** Open a user-linked workflow on the current
+  blueprint and choose **Describe workflow**. Choose a step or the entire
+  process. A Finance business event might start the workflow, which then
+  invokes a Cowork task. Record both separately, along with the agent and
+  skill names if applicable. These notes belong to this process revision.
+  Review targets after saving. These are owner statements, never service
+  evidence or instructions for Studio.
 - **Check an existing link.** Open a linked workflow and choose **Check link
   in Studio**. The read-only check compares its name, lifecycle and any
   comparable revision in the selected environment. A workflow can be hidden
