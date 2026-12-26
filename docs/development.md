@@ -554,6 +554,9 @@ reopens the draft, and tests export and reimport. Add `--installed` to the
 second command to use the installed build. Studio responses are fixtures.
 This walkthrough does not perform a deployment.
 
+For a captioned recording of the installed rehearsal, see the
+[invoice filming guide](implementation/invoice-film.md).
+
 ## Build Verification
 
 Run the offline gates from the repository root:
