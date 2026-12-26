@@ -1,4 +1,5 @@
 // Run after npm run build. Uses a disposable workspace.
+import { importReviewedProcess } from './import-check.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -51,8 +52,7 @@ try {
   const add = async () => {
     await field('Local owner role').fill('Finance')
     await page.getByRole('checkbox').check()
-    await button('Add to my library').click()
-    await expect(page.locator('.drawing-room .lane-board')).toBeVisible()
+    await importReviewedProcess(page, 'Finance')
   }
   await expect(page.getByRole('heading', { name: 'Start your process map' })).toBeVisible()
   const preview = page.locator('details.starter-preview')
