@@ -41,6 +41,41 @@ it('defers conflicts, prohibitions and ambiguous starts to a person', () => {
   expect(suggestStart({...manual, name:invoice.name, bpc:invoice.bpc}).kind).toBe('manual')
 })
 
+it.each([
+  'Do not automate invoice intake.',
+  'Do not automate.',
+  'This workflow must be started manually.',
+  'Never automatically trigger this process.',
+  'Automatic starts are prohibited.',
+  'Don’t schedule this workflow.',
+  '## Start condition: Manual only',
+  '**Trigger:** Only after controller sign-off',
+  'Trigger: TBD',
+])('defers to late owner instructions over schedule and catalog hints · %s', instruction=>{
+  const source=from('Every morning check invoice holds.\n'+'Background information.\n'.repeat(400)+instruction)
+  const result=suggestStart({...source,bpc:invoice.bpc})
+  expect(result.kind).toBe('manual')
+  expect(result.references).toContain('Warehouse intake · line 402')
+})
+
+it('shows conflicting evidence even after several matching references',()=>{
+  const result=suggestStart(from('Schedule: Daily\n'.repeat(5)+'Trigger: Agent call'))
+  expect(result.kind).toBe('manual')
+  expect(result.references).toHaveLength(3)
+  expect(result.references).toContain('Warehouse intake · line 6')
+})
+
+it('does not infer an automatic start from an unknown explicit trigger or a negated instruction',()=>{
+  for(const text of ['Trigger: Ask the owner', 'Don’t run every Monday.', 'Never start automatically.']){
+    expect(suggestStart({...from(text),name:invoice.name,bpc:invoice.bpc}).kind).toBe('manual')
+  }
+})
+
+it('ignores unrelated prohibitions on follow-up actions',()=>{
+  const result=suggestStart(from('Trigger: Daily\n2. Do not schedule reminders.\n3. Never send emails.'))
+  expect(result.kind).toBe('schedule')
+})
+
 it('ignores unlinked material, generated policies and instructions beyond the opening', () => {
   const b = from('1. Verify the invoice.\n2. When an email arrives, attach it.')
   b.sources.push({ ...b.sources[0], id:'other', text:'Trigger: When a file arrives.' })

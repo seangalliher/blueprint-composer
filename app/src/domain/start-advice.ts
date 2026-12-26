@@ -32,35 +32,45 @@ function signals(line: string) {
 export function suggestStart(b: Blueprint): StartAdvice {
   const trigger = b.nodes.find(n => n.kind === 'trigger')
   const refs = new Set<string>()
+  const cautions = new Set<string>()
   const candidates = new Set<Kind>()
-  let uncertain = false
-  const fallback = (reason: string): StartAdvice => ({ kind: 'manual', reason, references: [...refs].slice(0, 3) })
+  const references = () => [...new Set([...cautions,...refs])].slice(0,3)
+  const fallback = (reason: string): StartAdvice => ({ kind: 'manual', reason, references: references() })
   for (const source of b.sources) {
     if (source.kind !== 'requirement' || !trigger?.evidenceIds.includes(source.id)) continue
-    const lines = source.text.slice(0, 8000).split(/\r?\n/, 80)
+    const lines = source.text.split(/\r\n?|\n/)
     let intake = true
     let firstNumbered = true
     for (const [i, raw] of lines.entries()) {
-      const line = raw.trim().replace(/^(?:[-*]|\d+[.)])\s+/, '').slice(0, 360)
-      if (!line || line.startsWith('#')) continue
+      const line = raw.trim().replace(/^(?:[-*]|\d+[.)])\s+/, '').replace(/^#{1,6}\s+/, '').replaceAll('**','')
+      if (!line) continue
+      const declaration = /^(?:trigger|schedule|workflow start|start condition)\s*:/i.test(line)
+      const heading = raw.trimStart().startsWith('#')
       const numbered = firstNumbered && /^\s*1[.)]\s+/.test(raw)
       if (numbered) firstNumbered = false
-      if (!numbered && !intake && !/^(?:trigger|schedule|workflow start|start condition)\s*:/i.test(line)) continue
-      intake = false
+      const opening = !heading && (intake || numbered)
+      if (!heading) intake = false
+      // A later step can prohibit automation without defining a second trigger.
+      // Keep ordinary reminder schedules and follow-up actions out of the intake.
+      const restriction = /\b(?:do not|don['’]t|must not|never|cannot|can['’]t|no)\s+(?:automatically\s+)?(?:automate|schedule|subscribe|trigger|start|automation|subscription)\b/i.test(line)
+      const manualOnly = /\b(?:manual[- ](?:start|trigger|only)|(?:initiated|started|triggered|launched) manually|(?:automated|automatic) (?:starts?|triggers?|scheduling) (?:is|are) (?:disabled|prohibited|forbidden))\b/i.test(line)
+      const concernsStart = /\b(?:intake|workflow|process|automation|subscription|trigger|start)\b/i.test(line)
+      const standalone = /^(?:do not|don['’]t|never) (?:automate|schedule|subscribe|trigger|start)[.!]?$/i.test(line)
+      if (!opening && !declaration && !manualOnly && !standalone && !(restriction && concernsStart)) continue
       const found = signals(line)
-      if (raw.trim().length > 360 && found.size) uncertain = true
-      const restricted = /\b(?:do not|don't|must not|never|cannot|can't|no)\s+(?:automate|schedule|subscribe|trigger|start|automation|subscription)\b/i.test(line)
-      if (!found.size && !restricted) continue
-      if (restricted) uncertain = true
-      refs.add(source.title.slice(0, 90) + ' · line ' + (i + 1))
-      if (/\b(?:no|not|never|without|avoid|except|instead|optional|disabled|formerly|used to)\b/i.test(line)) uncertain = true
+      const uncertain = restriction || (declaration && !found.size) || (manualOnly && !found.has('manual')) ||
+        (found.size>0 && (line.length>360 || /\b(?:no|not|never|without|avoid|except|instead|optional|disabled|formerly|used to|don['’]t|can['’]t|cannot)\b/i.test(line)))
+      if (!found.size && !uncertain) continue
+      const ref = source.title.slice(0, 90) + ' · line ' + (i + 1)
+      if (uncertain || (candidates.size && [...found].some(kind=>!candidates.has(kind)))) cautions.add(ref)
+      refs.add(ref)
       for (const kind of found) candidates.add(kind)
     }
   }
-  if (uncertain || candidates.size > 1)
-    return fallback('The source mentions alternatives or a restriction. Confirm the start with the process owner before choosing automation.')
+  if (cautions.size || candidates.size > 1)
+    return fallback('Check the start with the process owner. The source contains a restriction, conflicting instructions or an unclear trigger.')
   const [kind] = candidates
-  if (kind) return { kind, reason: reasons[kind], references: [...refs].slice(0, 3) }
+  if (kind) return { kind, reason: reasons[kind], references: references() }
 
   const catalog = b.bpc
   if (catalog && trigger) {

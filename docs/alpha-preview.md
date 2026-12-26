@@ -408,9 +408,12 @@ subscribe to or change an environment.
 
 Expand **Suggested start** to see the reason and available source references.
 The local rules inspect the opening requirement, first numbered step and
-explicit start lines in the first 80 lines and 8,000 characters of linked
-requirements. They can miss conditions elsewhere. If the text leaves the
-start unclear, the catalog can suggest an option to investigate. Review
+explicit start lines throughout linked requirements. Recognized restrictions
+and conflicting starts take priority in the three source references.
+For example, a daily intake with a later instruction to start the workflow
+manually stays manual for owner review. An unrecognized explicit trigger
+also needs review. If there is no start instruction, the catalog may
+suggest an option to investigate. These rules can miss other wording. Review
 the original procedure before choosing **Draft this start**. Only the type
 is copied. You supply the business details.
 
