@@ -1470,6 +1470,13 @@ appear once with every selected process that needs them. Each local process
 keeps its own draft. Conflicting definitions of the same collection, broken
 step links and circular dependencies block adoption. Review designs without
 collection metadata manually. Check the shared owners before adding local drafts.
+Expand **What if a dependency is unavailable?** under a linked collection.
+Select **App** to see which workflows rely on it. In the manufacturing
+example, the invoice workflow depends on the app. The agent and skills
+can still be reviewed separately. Switch to **Company inputs** to see how
+both paths depend on the same foundation. This exercise only reads the
+design and leaves the selection unchanged.
+
 A changed source or an already adopted process blocks the selected set.
 Choose **Review shared changes** to compare the saved versions with current
 shared designs. **Save revised copy** keeps the required and optional processes

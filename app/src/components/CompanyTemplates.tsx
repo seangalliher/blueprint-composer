@@ -7,7 +7,7 @@ import { starterKeys, starters, type Starter } from '../domain/industry-starters
 import { foundationFor } from '../domain/company-design'
 import { settingUsage } from '../domain/setup-plan'
 import { SettingUsage } from './SettingUsage'
-import { templateLayers } from '../domain/template-layers'
+import { dependentLayers, layerLabels, templateLayers } from '../domain/template-layers'
 import { useEffect, useState } from 'react'
 import { companyLabel, type TemplateReview, type CompanyTemplate, type Directory } from '../domain/companies'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -15,6 +15,30 @@ import type { Blueprint } from '../domain/contracts'
 import { requestJson } from '../ui/workbench'
 
 const endpoint = '/api/companies/templates'
+
+type Bundle=ReturnType<typeof templateLayers>['groups'][number]
+function LayerReview({collection,processes}:Bundle) {
+  type Layer=keyof typeof layerLabels
+  const [key,pick]=useState<Layer>('app')
+  const assets=collection.assets
+  const affected=dependentLayers(collection,key)
+  const separate=(Object.keys(layerLabels) as Layer[]).filter(k=>k!==key && !affected.includes(k))
+  return <details>
+    <summary>What if a dependency is unavailable?</summary>
+    <label>Unavailable item
+      <select value={key} onChange={e=>pick(e.target.value as Layer)}>
+        {(Object.keys(layerLabels) as Layer[]).filter(k=>k!=='process').map(k=>
+          <option key={k} value={k}>{layerLabels[k]} · {assets[k].name}</option>)}
+      </select>
+    </label>
+    <div role="status">
+      <p><b>Processes to review</b> · {processes.join(', ')}</p>
+      <p><b>Depends on this item</b> · {affected.filter(k=>k!=='process').map(k=>layerLabels[k]+' · '+assets[k].name).join(', ') || 'Only the process itself'}</p>
+      {!!separate.length && <p><b>Can review separately</b> · {separate.map(k=>layerLabels[k]).join(', ')}</p>}
+    </div>
+    <small>Based on this collection’s requirements. No connection or deployment checks.</small>
+  </details>
+}
 
 export function CompanyTemplates({ upload, example, refresh, origins, directory, shared, designs, initial, busy, lock, finish }: {
   upload?:ReturnType<typeof readCompanyFile>
@@ -267,6 +291,7 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
             <li>Skill · {c.assets.skill.name}</li>
             <li>Business skill · {c.assets.businessSkill.name}</li>
           </ul>
+          <LayerReview collection={c} processes={processes}/>
         </section>)}
       </details>}
       {layers.problems.map((problem, index) => <p role="alert" key={index}>{problem}</p>)}

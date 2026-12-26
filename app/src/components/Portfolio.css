@@ -103,6 +103,8 @@
 .template-layers summary{cursor:pointer;font-weight:600;padding:12px}
 .template-layers section{border-top:1px solid var(--pbc-border);padding:12px}
 .template-layers section p{margin:6px 0}
+.template-layers details select { width: 100%; min-width: 0; }
+.template-layers section { min-width: 0; overflow-wrap: anywhere; }
 .template-layers ul{margin:8px 0 0;padding-left:18px;line-height:1.6}
 .pf-form button{padding:10px 14px;border:1px solid var(--pbc-border);border-radius:8px;background:var(--pbc-surface)}
 .pf .modal.pf-draft{width:860px;overflow:auto}
