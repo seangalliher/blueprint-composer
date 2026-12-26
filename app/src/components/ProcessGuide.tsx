@@ -10,7 +10,7 @@ import type { Blueprint } from '../domain/contracts'
 import type { StudioEnvironment } from '../ui/studio-mcp-client'
 import { environmentDirectory } from '../ui/studio-readiness'
 import { approvalCondition, approvalRoutes, modelApprovals } from '../domain/procedure-approvals'
-import {approvalCues,initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
+import {procedureCues,initialPassages,reconcileProcedure,suggestedRoles,type Passage} from '../domain/procedure-review'
 import { Modal } from '../ui/Controls'
 import './ProcessGuide.css'
 
@@ -88,7 +88,7 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
   const [confirmed,confirmReview]=useState(false)
   const [diagram, displayDiagram]=useState<Blueprint>()
   const editor=useRef<HTMLDivElement>(null)
-  const [doc, setDoc] = useState({ title: '', source: '', commentOpen: false, structure: undefined as import('../domain/source-structure').SourceStructure | undefined, pilot: false, enabled: false, steps: [] as string[], approvalCount:0, joined: [] as number[] })
+  const [doc, setDoc] = useState({ title: '', source: '', commentOpen: false, structure: undefined as import('../domain/source-structure').SourceStructure | undefined, pilot: false, enabled: false, steps: [] as string[], approvalCount:0, restrictionCount:0, joined: [] as number[] })
   const [strictPrice, setStrictPrice] = useState(false)
   const [signInKey, identify] = useState('')
   const [account, setAccount] = useState('')
@@ -129,7 +129,8 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
       confirmReview(false)
       setStrictPrice(false)
       const joined = extracted.flatMap((row, i) => wrappedActions(row.quote).length ? [i + 1] : [])
-      setDoc({ source, structure, commentOpen: parsed.summary.endsWith(commentNotice), pilot, title, steps, joined, approvalCount:pilot?0:approvalCues(source,extracted).length, enabled: config.enabled })
+      const cues=procedureCues(source,extracted)
+      setDoc({ source, structure, commentOpen: parsed.summary.endsWith(commentNotice), pilot, title, steps, joined, approvalCount:cues.approvals.length, restrictionCount:cues.restrictions.length, enabled: config.enabled })
       go(1)
     })
   }
@@ -270,6 +271,10 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
         {!editing && !doc.pilot && doc.approvalCount>0 && <p className="guide-callout">
           <strong>Check approval wording ({doc.approvalCount})</strong>
           The original extraction does not create approval decisions. Choose Correct steps and roles to check the source and classify any required approvals.
+        </p>}
+        {!editing && !doc.pilot && doc.restrictionCount>0 && <p className="guide-callout">
+          <strong>Check restrictions ({doc.restrictionCount})</strong>
+          Choose Correct steps and roles to review possible exceptions and limits before saving.
         </p>}
         {!editing && !doc.pilot && suggestedRoles(rows).length>0 &&
           <p>Some steps name a responsible role. Choose <strong>Correct steps and roles</strong> to review suggestions.</p>}

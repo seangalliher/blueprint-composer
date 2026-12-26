@@ -380,7 +380,8 @@ try {
   await button('Done').click()
   await library()
   await button('Start with a procedure').click()
-  const numbered='1. AP Clerk checks the invoice.\n2. Buyer reviews the receipt.\n3. Finance Manager approves the adjustment.'
+  const limit='Never release payment without a receipt.'
+  const numbered=limit+'\n\n1. AP Clerk checks the invoice.\n2. Buyer reviews the receipt.\n3. Finance Manager approves the adjustment.'
   await field('Choose procedure').setInputFiles({
     name:'Invoice adjustment.txt',mimeType:'text/plain',buffer:Buffer.from(numbered),
   })
@@ -401,12 +402,22 @@ try {
   await expect(page.getByRole('combobox',{name:'Classification'}).last()).toBeFocused()
   await expect(button('Save process')).toBeDisabled()
   await expect(page.getByRole('region',{name:'Approval routes'})).toContainText('Step 3 · Finance Manager')
+  await page.getByText('Check restrictions (1)').click()
+  await button('Select source passage').click()
+  await button('Add selected passage').press('Enter')
+  await button('Review classification for step 4').click()
+  const limitKind=page.getByRole('combobox',{name:'Classification'}).last()
+  await expect(limitKind).toBeFocused()
+  await limitKind.selectOption('Rule')
+  await expect(page.getByText('Check restrictions (1)')).toHaveCount(0)
+  await field('Responsible role').last().fill('AP lead')
   await checkAccess(page,'Suggested list roles and separate approval')
   await page.getByLabel(/I checked the order/).check()
   const submitted=page.waitForResponse(r=>r.url().endsWith('/api/guide/save'))
   await button('Save process').click()
   const accepted=await submitted
   expect(accepted.ok()).toBe(true)
+  expect(accepted.request().postDataJSON().source).toContain('| Rule | '+limit+' | AP lead | '+limit+' |')
   expect(accepted.request().postDataJSON().approvals).toEqual([{step:3,role:'Finance Manager',action:'Finance Manager approves the adjustment.'}])
   await expect(page.getByText('Process saved',{exact:true})).toBeVisible()
   console.log('Structured role suggestions and explicit approval passed')

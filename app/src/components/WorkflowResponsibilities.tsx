@@ -6,6 +6,12 @@ import type { Blueprint } from '../domain/contracts'
 export function WorkflowResponsibilities({ blueprint }: { blueprint: Blueprint }) {
   const nodes = new Map(blueprint.nodes.map(n => [n.id, n]))
   const sources = new Map(blueprint.sources.map(s=>[s.id,s]))
+  function excerpt(n: Blueprint['nodes'][number], kind: 'Approval' | 'Rule') {
+    if (procedureCategory(n, sources) !== kind) return
+    const evidence = n.evidenceIds.map(id => sources.get(id)?.text).find(text => text?.startsWith('| '))
+    const cells = evidence ? splitTableRow(evidence, true) : undefined
+    return cells?.length === 5 && cells[1] === kind ? cells[4] : undefined
+  }
   const approvals = blueprint.nodes.filter(n => n.kind === 'approval' || procedureCategory(n, sources) === 'Approval')
   const outside = blueprint.nodes.filter(n =>
     n.kind === 'read' || n.kind === 'action' || (n.kind === 'rule' && procedureCategory(n, sources) !== 'Approval'))
@@ -14,12 +20,17 @@ export function WorkflowResponsibilities({ blueprint }: { blueprint: Blueprint }
       <strong>People supply the case details. The standard draft does not read or update business records.</strong>
       <details>
         <summary>Work outside the draft · {outside.length} {outside.length === 1 ? 'step' : 'steps'}</summary>
-        {outside.map(n => <div key={n.id}>
-          <strong>{n.lane} · {n.label}</strong><br/>
-          {n.kind === 'read' ? 'Supply this evidence with the case.'
-            : n.kind === 'action' ? 'Complete this action separately.'
-            : 'Check this step separately.'}
-        </div>)}
+        {outside.map(n => {
+          const quote = excerpt(n, 'Rule')
+          return <div key={n.id}>
+            <strong>{n.lane} · {n.label}</strong><br/>
+            {n.kind === 'read' ? 'Supply this evidence with the case.'
+              : n.kind === 'action' ? 'Complete this action separately.'
+              : procedureCategory(n, sources) === 'Rule' ? 'Check this rule separately. The standard draft does not enforce it.'
+              : 'Check this step separately.'}
+            {quote && quote !== n.label && <div>Source excerpt · {quote}</div>}
+          </div>
+        })}
       </details>
     </div>}
     {approvals.length > 0 && <section aria-label="Approval handoff" className="pf-approvals">
@@ -27,9 +38,7 @@ export function WorkflowResponsibilities({ blueprint }: { blueprint: Blueprint }
       <div>The standard Studio draft reviews the case without sending or waiting for approval. Check the intended routes below before connecting.</div>
       {approvals.map(n => {
         const routes = blueprint.edges.filter(e => e.from === n.id)
-        const evidence=n.evidenceIds.map(id=>sources.get(id)?.text).find(text=>text?.startsWith('| '))
-        const cells=evidence && procedureCategory(n,sources)==='Approval' ? splitTableRow(evidence,true) : undefined
-        const quote=cells?.length===5 && cells[1]==='Approval' ? cells[4] : undefined
+        const quote = excerpt(n, 'Approval')
         const conditional=approvalCondition(n.label,quote??'') && n.id!=='document-approval'
         return <details key={n.id}>
           <summary><strong>{n.lane}</strong> · {n.label}{conditional?' · Check condition':''}</summary>

@@ -79,6 +79,10 @@ export function listSuggestion(row:Passage) {
 // The same excerpt can appear at several places. Without source offsets we
 // cannot prove which occurrence the reviewer meant. Keep those cues visible.
 export function approvalCues(source:string, rows:Passage[]){
+  return procedureCues(source,rows).approvals
+}
+
+export function procedureCues(source:string, rows:Passage[]){
   const text=source.replace(/\r\n?/g,'\n')
   const spans=rows.flatMap((row,index)=>{
     const quote=row.quote.replace(/\r\n?/g,'\n').trim()
@@ -87,21 +91,26 @@ export function approvalCues(source:string, rows:Passage[]){
     if(start<0 || text.indexOf(quote,start+1)>=0)return []
     return [{start,end:start+quote.length,index,kind:row.kind}]
   })
-  const cues:{start:number;end:number;index?:number}[]=[]
+  type Cue = {start:number;end:number;index?:number}
+  const approvals:Cue[]=[]
+  const restrictions:Cue[]=[]
   for(const match of text.matchAll(/[^\n]+/g)){
     const line=match[0]
     const start=match.index
     for(const sentence of line.matchAll(/.+?(?:[.!?](?=\s|$)|$)/g)){
       const body=sentence[0].trim()
-      if(!/\b(?:approv(?:e[sd]?|al[s]?|ing)|authori[sz](?:e[sd]?|ation)|sign[ -]?off|countersign[s]?)\b/i.test(body))continue
+      const approval=/\b(?:approv(?:e[sd]?|al[s]?|ing)|authori[sz](?:e[sd]?|ation)|sign[ -]?off|countersign[s]?)\b/i.test(body)
+      const restriction=/\b(?:never|cannot|must not|may not|do not|shall not|prohibited|forbidden|unless|except|only if|only when|without|on hold|hold until|no payment|no posting|no refunds?)\b|n['’]t\b/i.test(body)
+      if(!approval && !restriction)continue
       const offset=start+sentence.index+sentence[0].indexOf(body)
       const end=offset+body.length
       const links=spans.filter(s=>s.start<=offset && end<=s.end)
-      if(links.some(s=>s.kind==='Approval'))continue
-      cues.push({start:offset,end,index:links[0]?.index})
+      const cue={start:offset,end,index:links[0]?.index}
+      if(approval && !links.some(s=>s.kind==='Approval'))approvals.push(cue)
+      if(restriction && !links.some(s=>s.kind==='Rule'))restrictions.push(cue)
     }
   }
-  return cues
+  return {approvals,restrictions}
 }
 
 export function suggestedRoles(rows:Passage[]) {

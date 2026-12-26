@@ -77,7 +77,13 @@ validate** to finish without sending a definition to Studio.
    approval, authorization or sign-off. Select a missing excerpt or jump to
    the linked step’s classification. Repeated phrases can remain flagged.
    This English keyword check can miss conditions or flag a prohibition.
-   Review the entire source before confirming.
+   **Check restrictions** highlights possible prohibitions and exceptions,
+   including passages omitted by the step suggestions. Select an excerpt
+   and add it, or review the linked step. Choose **Rule** if appropriate
+   and assign a responsible role. This records a limit in the design.
+   Enforcement requires separate implementation and testing. A passage
+   may mention both a restriction and an approval. Review the entire
+   source before confirming.
    Review **Human approvals**. Approval continues to process owner review.
    Every case reaching a modeled approval goes through it. The guide flags
    possible conditions in English actions and excerpts, even if the edited
