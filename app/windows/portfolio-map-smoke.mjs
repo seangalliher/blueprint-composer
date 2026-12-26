@@ -119,6 +119,18 @@ try {
     await expandedText.evaluate(style => style.remove())
     await page.setViewportSize(previousSize)
   }
+  for (const colorScheme of ['light','dark']) {
+    await page.emulateMedia({forcedColors:'active', colorScheme})
+    const line = page.locator('.map-preview .lane-lines > path').first()
+    await expect(line).toBeAttached()
+    expect(await line.evaluate(path => {
+      const foreground = getComputedStyle(path.closest('.lane-board')).color
+      const marker = path.closest('svg').querySelector('marker path')
+      return getComputedStyle(path).stroke === foreground && getComputedStyle(marker).fill === foreground
+    })).toBe(true)
+    await expect(button('Portfolio')).toHaveCSS('outline-style','solid')
+  }
+  await page.emulateMedia({forcedColors:'none',colorScheme:null})
   await page.locator('.area-heading').first().click()
   await overlay.selectOption('Controls')
   await expect(page.locator('.lane-caption')).toContainText('Enforcement unverified')

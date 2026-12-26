@@ -253,6 +253,24 @@ pre,
   border: 0;
 }
 
+/* SVG markers and icons can retain author colors on a system-colored sheet. */
+@media (forced-colors: active) {
+  html[data-theme], html[data-interface][data-theme], [data-preview] {
+    --pbc-wire: CanvasText;
+    --pbc-mark: CanvasText;
+    --pbc-mint: CanvasText;
+    --pbc-lilac: CanvasText;
+    --pbc-rail-ink: CanvasText;
+    --pbc-rail: Canvas;
+    --pbc-rail-active: Canvas;
+    --pbc-paper: Canvas;
+    --pbc-drawing: Canvas;
+    --pbc-accent-fg: ButtonText;
+    --pbc-accent: ButtonText;
+    --pbc-link: LinkText;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

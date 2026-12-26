@@ -131,6 +131,18 @@
 .pf .pf-brand svg{width:24px;height:24px}
 .pf>aside>a:not(.modal *){padding-inline:3px}
 }
+@media (forced-colors: active) {
+  .pf > aside nav button[aria-current]:not(.modal *),
+  .pf .pf-tabs button[aria-pressed=true],
+  :is(.pf,.wi-case) .lane-board button[aria-pressed=true]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .lane-board .lane-card[data-dim=true]:not(:hover,:focus) {
+    opacity: 1;
+    border-style: dashed;
+  }
+}
 @media(prefers-reduced-motion:reduce){.pf *{transition:none!important}}
 .pf-scenario{display:grid;gap:8px;font-weight:600}
 .pf-scenario select{width:100%;text-overflow:ellipsis}
