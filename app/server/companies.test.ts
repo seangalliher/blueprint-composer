@@ -14,6 +14,70 @@ import { encodeProcessPack } from '../src/domain/process-packs.js'
 
 import { starterKeys, starters } from '../src/domain/industry-starters.js'
 
+it('keeps live references, local reviews and rehearsal receipts outside a shared company revision',async()=>{
+  const path=mkdtempSync(join(tmpdir(),'company-reuse-'))
+  let db=new BlueprintStore(path,[])
+  try {
+    const template=await db.addManufacturingTemplate('Manufacturing')
+    const invoice=template.items[1]
+    const source=db.getProcess(invoice.processId)!
+    const environment=crypto.randomUUID()
+    const link={
+      name:'Private test workflow',url:'https://copilotstudio.microsoft.com/environments/'+environment+'/flows/'+crypto.randomUUID(),
+      lifecycle:'unknown',verification:'user-linked',linkedAt:new Date().toISOString(),
+      blueprintVersion:invoice.blueprintVersion,context:{caller:'Private caller',trigger:'agent',cowork:'Private task'},
+    }
+    db.saveProcess({...source,workflows:[link]})
+    const revision=db.reviewCompanyTemplate({id:template.id})
+    const copy=db.reviseCompanyTemplate({basedOn:template.id,name:'New division',items:revision.items})
+    const adopt=(name:string,entity:string)=>{
+      const company=db.saveCompany({name,entity,version:1})
+      const [,draft]=db.applyCompanyTemplate({id:copy.id,companyId:company.id,companyVersion:company.version,
+        selected:copy.items.map(i=>i.processId),reviewer:name+' controller'})
+      return {company,draft,trial:{company:company.id,process:draft.id,processVersion:draft.version,
+        blueprint:draft.blueprintId,revision:1,pack:JSON.stringify(generateExamples(standard))}}
+    }
+    const north=adopt('North','NORTH')
+    db.companyExamples({...north.trial,confirmCompanyVersion:1})
+    const local=db.getBlueprint(north.draft.blueprintId)!
+    const approval=local.nodes.find(n=>n.kind==='approval')!
+    approval.lane='Local controller'
+    db.saveEditedBlueprint(local)
+    const south=adopt('South','')
+    const shared=db.getBlueprint(invoice.blueprintId)!
+    shared.nodes.find(n=>n.kind==='approval')!.lane='Group controller'
+    db.saveEditedBlueprint(shared)
+    db.close()
+    db=new BlueprintStore(path,[])
+    const next=db.reviewCompanyTemplate({id:copy.id})
+    expect(next.changes[0].drafts).toEqual(expect.arrayContaining([
+      {company:'North',reviewer:'North controller',comparison:{revision:2,changed:1,overlap:1}},
+      {company:'South',reviewer:'South controller',comparison:{revision:1,changed:0,overlap:0}},
+    ]))
+    expect(db.getProcess(source.id)?.workflows[0].url).toBe(link.url)
+    for(const {company,draft} of [north,south]){
+      const p=db.getProcess(draft.id)!
+      const design=db.getBlueprint(p.blueprintId)!
+      expect(p.workflows).toEqual([])
+      expect(design.reviewStatus).toBe('draft')
+      expect(db.getProcessHistory(p.id).artifacts).toHaveLength(0)
+      expect(db.directory().adoptions.find(a=>a.processId===p.id)).toMatchObject({
+        companyId:company.id,sourceId:source.id,baseId:invoice.blueprintId,baseVersion:invoice.blueprintVersion,
+        template:{id:copy.id},reviewer:company.name+' controller',
+      })
+      const content=JSON.stringify([p,design,db.companyDesign(company.id)])
+      expect(content).not.toContain(environment)
+      expect(content).not.toMatch(/Private (test workflow|caller|task)/)
+    }
+    expect(db.companyExamples(south.trial).saved).toEqual([])
+    expect(db.companyDesign(north.company.id).rehearsals.packs).toHaveLength(1)
+    expect(JSON.stringify(db.companyDesign(south.company.id))).not.toContain('Local controller')
+  } finally {
+    db.close()
+    rmSync(path,{recursive:true,force:true})
+  }
+})
+
 it('previews company samples, reconciles retries and refuses same-seed changes after restart',async()=>{
   const path=mkdtempSync(join(tmpdir(),'company-samples-'))
   let db=new BlueprintStore(path,[])
