@@ -140,6 +140,17 @@ simulation separate from service checks, history, cost evidence, activation
 and ERP permissions. A local reservation illustrates concurrent delivery.
 A deployed workflow still needs an atomic reservation and current ERP data.
 
+## Rehearse a busy schedule
+
+Let an owner test a fixed UTC cadence against a short burst of cases.
+Compare a single queue with skipping checks while busy. Assume a durable
+backlog, one worker, one batch per check and an immediate empty check.
+Count cases once at pickup, report waiting cases after the last scheduled
+check and let queued checks finish. A skipped check does not drop its
+cases. Partitioning requires separate capacity and case-key assumptions
+and cannot be inferred from a single queue. Never write these trial
+numbers into the workflow, the cost model or service evidence.
+
 ## Validation
 
 Check input shapes, revision editing, package round trips, unsupported

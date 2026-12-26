@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { reconciliation, scheduledChecks } from './reconciliation'
+import { busySchedule,reconciliation, scheduledChecks } from './reconciliation'
 import { getSeedBlueprints } from './seeds'
 import { libraryPack } from './library-pack'
 import { encodeProcessPack, importProcessPack } from './process-packs'
@@ -109,4 +109,20 @@ it('rejects incomplete or misplaced starts and extra connection properties', () 
   expect(workflowStart.safeParse({...plans[0],caseKey:' '}).success).toBe(false)
   expect(workflowStart.safeParse({...plans[1],connection:'external'}).success).toBe(false)
   expect(validateBlueprint(updateStep(seed, seed.nodes.find(n=>n.kind==='read')!.id, {startPlan:plans[0]})).valid).toBe(false)
+})
+
+it('distinguishes lost checks from lost cases and includes arrivals before a delayed start',()=>{
+  const trial=(duration:string,batch='15')=>busySchedule(fallback,'10',duration,batch)
+  expect(trial('90')).toMatchObject([
+    {picked:30,remaining:0,skipped:0,empty:1,delay:90},
+    {picked:25,remaining:5,skipped:2,empty:0,delay:0},
+  ])
+  expect(trial('60')?.every(row=>row.empty===1 && row.picked===30 && row.skipped===0)).toBe(true)
+  expect(trial('240','20')).toMatchObject([
+    {picked:30,empty:2,delay:360},{picked:10,remaining:20,skipped:3},
+  ])
+  expect(trial('15','2')?.map(row=>row.remaining)).toEqual([22,22])
+  for(const duration of ['','0','1.5','1000000','-2'])expect(trial(duration)).toBeUndefined()
+  expect(busySchedule(finance,'10','10','10')).toBeUndefined()
+  expect(busySchedule({...fallback,zone:'America/Denver'},'10','10','10')).toBeUndefined()
 })

@@ -349,6 +349,14 @@ comparison in **Credits & ROI** shows planned checks for a calendar month.
 This is a projection for one schedule across all companies. Enter actual
 or estimated counts separately to account for missed checks and retries.
 
+Try **What if a check runs late?** in the start editor. With an hourly
+interval, ten arrivals at each of the first three checks, a 15-case limit
+and 90 minutes per batch, queuing lets one worker pick up all 30 cases.
+Skipping checks while busy leaves five waiting after the fourth check.
+Change the processing time to 60 minutes. Both policies now pick up all
+30. Cases carry over until picked up. These are trial assumptions, separate
+from observed performance and estimated charges.
+
 With that same fixed interval, expand **Check interval in Studio** and
 confirm your selected sandbox before choosing **Validate interval**.
 Studio receives the interval with one synthetic step and no connections.
