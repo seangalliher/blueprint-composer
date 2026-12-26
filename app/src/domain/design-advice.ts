@@ -9,8 +9,7 @@ export function adviseStep(row: Row, draft: Decision) {
   const method = best.method
   const recipe =
     node.kind === 'read' &&
-    node.id === 'invoice-evidence' &&
-    row.handoff.includes('[vendor invoice]')
+    row.invoiceEvidence
       ? invoiceRecipe
       : ''
   const reference =
@@ -30,7 +29,7 @@ export function adviseStep(row: Row, draft: Decision) {
     reason,
     recipe,
     cost: best.cost,
-    ...guidance(node, method),
+    ...guidance(node, method, row.invoiceEvidence),
     control,
   }
 }

@@ -1,3 +1,4 @@
+import type { Collection } from './collections.js'
 import { procedureCategory } from './procedure-category.js'
 import { z } from 'zod'
 import type { Blueprint, ProcessNode } from './contracts'
@@ -148,9 +149,10 @@ export function planRows(
   mode: Cadence,
   plan?: Plan,
   conserve = false,
+  collection?: Collection,
 ) {
   const byId = new Map(b.sources.map((s) => [s.id, s]))
-  return executionPlan(b, owner, mode).map((row) => {
+  return executionPlan(b, owner, mode, collection).map((row) => {
     const n = row.node
     const evidence = n.evidenceIds
       .map((id) => byId.get(id))
@@ -176,7 +178,7 @@ export function planRows(
     const choices = candidates(allocationNode, row.method, !missing, conserve)
     const selected = plan?.choices.find((c) => c.node === n.id)
     const method = selected?.method ?? choices[0].method
-    const { connector, mapping } = guidance(n, method)
+    const { connector, mapping } = guidance(n, method, row.invoiceEvidence)
     return {
       ...row,
       reason:
@@ -196,8 +198,7 @@ export function planRows(
   })
 }
 
-export function guidance(n: ProcessNode, method: Method) {
-  const invoice = n.id === 'invoice-evidence' || n.id === 'invoice-explain'
+export function guidance(n: ProcessNode, method: Method, invoice = n.id === 'invoice-evidence' || n.id === 'invoice-explain') {
   const connector =
     method === 'Person' || method === 'Rule'
       ? 'No automatic connection'

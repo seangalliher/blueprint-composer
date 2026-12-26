@@ -1,3 +1,4 @@
+import { planRows } from './choices'
 import { it, expect } from 'vitest'
 import { getSeedBlueprints } from './seeds'
 import { collectionKey } from './collections'
@@ -17,6 +18,17 @@ it('attaches split receipts to the imported matching rule and never guesses a mi
   expect(match).not.toBe('invoice-check')
   expect(invoiceMatchStep(design,collection)).toBe(match)
   expect(invoiceMatchStep(design)).toBeUndefined()
+  collection.assets.workflow.reviewer = 'Regional AP lead'
+  for (const mode of ['One case','Recurring'] as const) {
+    const rows = planRows(design, 'Owner', mode, undefined, false, collection)
+    expect(rows.find(r=>r.node.id===collection.assets.businessSkill.readStep)?.handoff).toContain('[vendor invoice]')
+    expect(rows.find(r=>r.node.id===collection.assets.agent.agentStep)?.connector).toContain('Dynamics 365 Finance')
+    expect(rows.find(r=>r.node.id===collection.assets.workflow.reviewStep)?.responsible).toBe('Regional AP lead')
+    expect(rows.filter(r=>r.handoff.includes('routing table'))).toHaveLength(1)
+  }
+  const broken = structuredClone(collection)
+  broken.assets.businessSkill.readStep = match
+  expect(executionPlan(design, 'Owner', 'Recurring', broken).some(r=>r.invoiceEvidence)).toBe(false)
   expect(invoiceMatchStep({...design,nodes:design.nodes.filter(n=>n.id!==match)},collection)).toBeUndefined()
 })
 

@@ -1,3 +1,4 @@
+import type { Collection } from '../domain/collections'
 import { DesignAdvice } from './DesignAdvice'
 import { useEffect, useState } from 'react'
 import {
@@ -45,7 +46,7 @@ function Choice({
     set({ ...draft, ...patch, checked: false })
   }
   const option = choices.find((c) => c.method === draft.method)!
-  const { connector, mapping } = guidance(n, draft.method)
+  const { connector, mapping } = guidance(n, draft.method, row.invoiceEvidence)
   const reusable = draft.method === 'Workflow + reusable agent'
   const incomplete =
     !!draft.lookup && !lookupContract.safeParse(draft.lookup).success
@@ -329,7 +330,9 @@ export function PlanReview({
   p,
   b,
   mode,
+  collection,
 }: {
+  collection?: Collection
   p: ManagedProcess
   b: Blueprint
   mode: Cadence
@@ -389,7 +392,7 @@ export function PlanReview({
       lock(false)
     }
   }
-  const rows = planRows(b, p.ownerRole, mode, plan, conserve)
+  const rows = planRows(b, p.ownerRole, mode, plan, conserve, collection)
   const stale = ({ node, selected: c }: Row) =>
     !!c &&
     (c.kind !== node.kind ||
