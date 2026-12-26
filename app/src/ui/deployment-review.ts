@@ -51,7 +51,7 @@ export function inspectDesign(design: Design, pin: string, environmentId?: strin
     studioWorkflowIdentity(w.url)?.environmentId === environmentId.toLowerCase()) : []
   const guidance = b && reviewAgentGuidance(b)
   const blocked = !b || b.id !== p.blueprintId ? 'The linked blueprint is missing.'
-    : pin !== revisionKey(design) ? 'This selection changed. Remove it and select the current revision.'
+    : pin !== revisionKey(design) ? 'This selection changed. Review the current revision before continuing.'
     : design.companyId !== 'shared' && !design.companyVersion ? 'Company profile unavailable. Refresh the portfolio before review.'
     : !guidance?.usable ? guidance?.reason
     : receipts.length ? 'Inspect the existing workflow before creating another draft.'

@@ -829,7 +829,11 @@ clears the selection. Saved links remain in the portfolio.
 
 To continue later, start with an empty selection and choose **Open selection
 file**. Check the company filter if an item is missing. Review changed
-items and remove and reselect them if needed. A new workflow link can
+items on their cards. Check the company, reviewer, design versions and linked
+workflows. Choose **Select current revision** to update just that item.
+This closes any open review and keeps the rest of the selection. It sends
+no request to create a draft. Save the revised selection to resume with it
+next time. A new workflow link can
 itself change the process revision. Reopening a selection never restores
 approvals, chooses a target or submits a request. Check Studio and saved
 history after an interruption. A change to the company profile, including

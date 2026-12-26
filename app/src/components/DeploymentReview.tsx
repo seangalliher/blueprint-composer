@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
 import { companyDraftReference, reviewDraftName } from '../domain/studio-draft'
 import type { Blueprint } from '../domain/contracts'
 import { attemptReview, historyPath, deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/deployment-review'
@@ -39,6 +39,21 @@ export function DeploymentReview(props: Props) {
   const [loading, setLoading] = useState(false)
   const scope = deploymentScope(status, selected, ready)
   const searchBox=useRef<HTMLInputElement>(null)
+  const cards=useRef(new Map<string, HTMLElement>())
+  const pendingFocus=useRef('')
+  useLayoutEffect(()=>{
+    const card=cards.current.get(pendingFocus.current)
+    pendingFocus.current=''
+    if(card){
+      card.focus({preventScroll:true})
+      card.scrollIntoView({block:'nearest'})
+    }
+  },[choices])
+  function reselect(design:Design) {
+    const {id,name}=design.process
+    pendingFocus.current=id
+    choose(old=>old.map(c=>c.id===id ? {id,name,pin:revisionKey(design)} : c))
+  }
   const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const shown = designs.filter(({process, company, entity, blueprint, origin}) => {
     const text=[company, entity, process.name, process.businessArea, blueprint?.name, origin?.collection?.name]
@@ -73,17 +88,18 @@ export function DeploymentReview(props: Props) {
       {unused.map(b => <button className="button button-secondary" type="button" disabled={disabled} key={b.id} onClick={() => assign(b.id)}>Assign {b.name} · v{b.version}</button>)}
     </details>}
     {!!choices.length && <ReviewSet key={JSON.stringify([scope,choices])} {...props}
-      choices={choices} enabled={!!scope} remove={remove}/>}
+      choices={choices} enabled={!!scope} remove={remove} reselect={reselect} cards={cards}/>}
   </section>
 }
 
-function ReviewSet({ choices, designs, enabled, status, selected, remove, author, visit, disabled, savedLink }: Props & {
+function ReviewSet({ choices, designs, enabled, status, selected, remove, author, visit, disabled, savedLink, reselect, cards }: Props & {
   choices: Choice[]
   enabled: boolean
   remove: (id:string) => void
+  reselect: (design:Design) => void
+  cards: RefObject<Map<string, HTMLElement>>
 }) {
   const [active, select] = useState('')
-  const cards = useRef(new Map<string, HTMLElement>())
   const env = status?.environment
   const items = choices.map(c => {
     const d = designs.find(d => d.process.id === c.id)
@@ -180,6 +196,12 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
           </div>
         })}
         {blocked && (!receipts.length || c.pin !== revisionKey(d)) && <p>{blocked}</p>}
+        {b && b.id===p.blueprintId && c.pin!==revisionKey(d) && (d.companyId==='shared' || !!d.companyVersion) &&
+          <div className="deploy-check">
+            <small>Check the company, owner, linked workflows and versions above. Changing the selection closes any open review. No Studio draft is created.</small>
+            <button className="button button-secondary" type="button" disabled={disabled}
+              onClick={()=>reselect(d)}>Select current revision</button>
+          </div>}
         {canOpen && <button className="button button-primary" type="button" disabled={disabled} aria-expanded={active===p.id}
           onClick={() => select(active===p.id ? '' : p.id)}>{active===p.id?'Close review':'Review in Studio'}</button>}
         {blocked && <button className="button button-secondary" type="button" disabled={disabled} onClick={() => visit(d)}>Open process</button>}

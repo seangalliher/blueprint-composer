@@ -39,7 +39,7 @@ export function DeploymentSelection({
       say(
         [
           result.choices.length + ' selected for fresh review.',
-          result.changed ? result.changed + ' changed. Remove and reselect those designs.' : '',
+          result.changed ? result.changed + ' changed when opened. Review those designs below.' : '',
           result.missing
             ? result.missing + ' unavailable in this view. Check the company filter and workspace.'
             : '',

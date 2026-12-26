@@ -61,7 +61,7 @@ export function processCoverage(selected: SelectedProcess[], rows: LinkedCheck[]
     const links = byProcess.get(item.id) ?? []
     const matched = links.filter(r => r.outcome === 'Matches saved link').length
     const reason = item.state === 'unavailable' ? 'Process unavailable. Remove it and refresh the portfolio.'
-      : item.state === 'changed' ? 'Selection changed. Remove it and select the current revision.'
+      : item.state === 'changed' ? 'Selection changed. Review the current revision before continuing.'
       : !links.length ? 'No link here. Check process history before creating a draft.'
       : matched !== links.length ? 'Review the workflow links below before continuing.'
       : undefined
