@@ -15,7 +15,7 @@ export function finalizeNativeBlueprint(output: unknown, request: GenerationRequ
     ...output,
     ...('nodes' in output && Array.isArray(output.nodes) ? { nodes: output.nodes.map((node: unknown) => {
       if (typeof node !== 'object' || node === null || Array.isArray(node)) return node
-      const { agentModel: _untrustedSelection, ...sourceNode } = node as Record<string, unknown>
+      const { agentModel: _untrustedSelection, startPlan: _untrustedStart, ...sourceNode } = node as Record<string, unknown>
       return sourceNode
     }) } : {}),
     id: `blueprint-${randomUUID()}`,

@@ -1,3 +1,4 @@
+import { startSummary } from '../domain/workflow-start'
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Blueprint, ProcessNode } from '../domain/contracts'
@@ -14,6 +15,7 @@ function describe(b: Blueprint, n: ProcessNode) {
         <KindIcon kind={n.kind} size={14}/> {nodeKinds[n.kind].label} · {n.lane}
       </p>
       <p>{n.description}</p>
+      {n.kind === 'trigger' && <p>{n.startPlan ? 'Proposed start · ' + startSummary(n.startPlan) : 'Manual rehearsal'}</p>}
       {n.kind==='agent' && <details key={JSON.stringify([b.version,n.id])}>
         <summary>Agent instructions and model</summary>
         <p>Model · {!n.agentModel ? 'Not specified' :

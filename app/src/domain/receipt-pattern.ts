@@ -21,7 +21,7 @@ export function receiptReference(b: Blueprint, collection?: Collection) {
   if (pattern.nodes.some((n, i) => {
     const local = b.nodes[i]
     return n.kind !== local.kind || n.label !== local.label || n.lane !== local.lane ||
-      n.description !== local.description || n.instructions !== local.instructions || !!local.agentModel
+      n.description !== local.description || n.instructions !== local.instructions || !!local.agentModel || !!local.startPlan
   })) return
   const paths = (design: Blueprint, remap?: Map<string,string>) => design.edges.map(edge =>
     JSON.stringify([remap ? remap.get(edge.from) : edge.from, remap ? remap.get(edge.to) : edge.to, edge.label]),

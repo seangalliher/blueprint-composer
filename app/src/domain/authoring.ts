@@ -1,3 +1,4 @@
+import { startSummary } from './workflow-start.js'
 import type { Blueprint, NodeKind, ProcessNode } from './contracts'
 import { blueprintJsonSchema, requireValidBlueprint, toMermaid } from './blueprint'
 import { recommendAgentModel } from './agent-models'
@@ -152,7 +153,7 @@ export function buildAuthoringPack(blueprint: Blueprint) {
       const isRecoveryRule = hasRecoveryRule && node.kind === 'rule' && node.id === 'evaluate-recovery'
       return {
         nodeId: node.id, label: node.label, kind: node.kind, lane: node.lane,
-        targetNode: targetNodeNames[node.kind], state: 'proposed', requiresHumanReview: true,
+        targetNode: node.startPlan ? startSummary(node.startPlan) + ' · Design only' : targetNodeNames[node.kind], state: 'proposed', requiresHumanReview: true,
         evidenceSourceIds: [...node.evidenceIds],
         proposedInstructions: node.instructions ?? node.description,
         bindingStatus: 'unconfigured', verifiedToolBindings: [],

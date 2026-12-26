@@ -1,3 +1,4 @@
+import { workflowStart } from './workflow-start.js'
 import { z } from 'zod'
 import { bpcMetadataSchema } from './bpc-taxonomy'
 import type { Blueprint, EvidenceSource, ProcessEdge, ProcessNode } from './contracts'
@@ -30,6 +31,7 @@ const nodeSchema = z.strictObject({
   evidenceIds: z.array(identifier).min(1).max(512),
   instructions: nonblank.max(20000).optional(),
   agentModel: agentModelSelectionSchema.optional(),
+  startPlan: workflowStart.optional(),
 })
 const edgeSchema = z.strictObject({ id: identifier, from: identifier, to: identifier, label: nonblank.max(4000).optional() })
 const blueprintSchema = z.strictObject({
@@ -52,7 +54,7 @@ export const blueprintJsonSchema = {
   ...z.toJSONSchema(blueprintSchema.extend({
     sources: z.array(sourceSchema).min(1).max(512),
     reviewStatus: z.literal('draft'), generator: z.literal('copilot-studio'),
-    nodes: z.array(nodeSchema.omit({ agentModel: true })).min(2).max(512),
+    nodes: z.array(nodeSchema.omit({ agentModel: true, startPlan: true })).min(2).max(512),
   }), { target: 'draft-7' }),
   title: 'Draft Process Blueprint',
   description: 'Native custom structured output proposal. Graph and evidence validation are still required. Schema compliance never proves facts, human approval, tool access, deployment, or execution.',
@@ -104,6 +106,7 @@ export function validateBlueprint(input: unknown): { valid: boolean; errors: str
     }
     if (new Set(node.evidenceIds).size !== node.evidenceIds.length) errors.push(`Node ${node.id} repeats an evidence reference.`)
     if (node.kind === 'agent' && !node.instructions) errors.push(`Agent ${node.id} needs explicit instructions.`)
+    if (node.kind !== 'trigger' && node.startPlan) errors.push('Only a trigger can define a workflow start.')
     if (node.kind !== 'agent' && node.agentModel) errors.push(`Only agent steps can select a model: ${node.id}.`)
     const branches = blueprint.edges.filter((edge) => edge.from === node.id)
     if (node.kind === 'end' && branches.length > 0) errors.push(`End node ${node.id} must not have outgoing edges.`)

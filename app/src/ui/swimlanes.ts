@@ -159,9 +159,14 @@ export function laneLayout(b: Blueprint, available = 850, extraHeight = 0) {
 export function updateStep(
   b: Blueprint,
   id: string,
-  changes: Partial<Pick<ProcessNode, 'lane' | 'label' | 'description' | 'instructions'>>,
+  changes: Partial<Pick<ProcessNode, 'lane' | 'label' | 'description' | 'instructions' | 'startPlan'>>,
 ): Blueprint {
-  return { ...b, reviewStatus: 'draft', nodes: b.nodes.map((n) => (n.id === id ? { ...n, ...changes } : n)) }
+  return { ...b, reviewStatus: 'draft', nodes: b.nodes.map(n => {
+    if (n.id !== id) return n
+    const result = { ...n, ...changes }
+    if (!result.startPlan) delete result.startPlan
+    return result
+  }) }
 }
 
 export function insertStep(b: Blueprint, edgeId: string, step: ProcessNode): Blueprint {

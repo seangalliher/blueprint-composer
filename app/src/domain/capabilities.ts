@@ -1,3 +1,4 @@
+import { startBlock } from './workflow-start.js'
 import { z } from 'zod'
 import { requireValidBlueprint, validateBlueprint } from './blueprint'
 import { recommendAgentModel } from './agent-models'
@@ -130,7 +131,9 @@ export function buildCapabilityReport(
     const base = { id: node.id, label: node.label, executionSupported: false as const }
     if (loopNodes.has(node.id)) return { ...base, status: 'unsupported', reviewTreatment: 'omitted', reason: 'Loop semantics are not supported by the native review compiler or business execution adapter.' }
     switch (node.kind) {
-      case 'trigger': return { ...base, status: 'supported', reviewTreatment: 'manual-trigger', reason: 'Review projection uses a manual Case details input; the source event is not connected or verified.' }
+      case 'trigger': return node.startPlan
+        ? { ...base, status: 'unsupported', reviewTreatment: 'omitted', reason: startBlock }
+        : { ...base, status: 'supported', reviewTreatment: 'manual-trigger', reason: 'Review projection uses a manual Case details input; the source event is not connected or verified.' }
       case 'agent': return agentCount <= capability.verified.maximumAgents
         ? { ...base, status: 'supported', reviewTreatment: 'included-agent', reason: 'Included as a tool-free inline review role with a proposed model and structured output; native model availability and business actions remain unverified.' }
         : { ...base, status: 'unsupported', reviewTreatment: 'omitted', reason: 'The verified review adapter supports at most four inline agents.' }

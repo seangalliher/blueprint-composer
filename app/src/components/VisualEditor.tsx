@@ -12,6 +12,8 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import type { Blueprint, ProcessNode } from '../domain/contracts'
+import { StartPlan } from './StartPlan'
+import { startSummary, workflowStart } from '../domain/workflow-start'
 import { validateBlueprint } from '../domain/blueprint'
 import { validateCollection } from '../domain/collections'
 import { insertStep, updateStep } from '../ui/swimlanes'
@@ -205,6 +207,14 @@ export function VisualEditor({
   }
   async function commit() {
     if (!dirty || busy || adding) return
+    const incomplete = draft.nodes.find(n => n.startPlan && !workflowStart.safeParse(n.startPlan).success)
+    if (incomplete) {
+      pick(incomplete.id)
+      show(true)
+      more(true)
+      say('Complete the workflow start fields before saving.')
+      return
+    }
     const validation = validateBlueprint(draft)
     if (!validation.valid) {
       say(validation.errors[0])
@@ -429,7 +439,7 @@ export function VisualEditor({
                 </small>
                 <strong>{step.label}</strong>
               </div>
-              <span>{step.description}</span>
+              <span>{step.startPlan ? 'Design only · ' + startSummary(step.startPlan) : step.description}</span>
               <div>
                 {workspace && <SopDiff key={JSON.stringify([workspace.company, workspace.processId, workspace.processVersion, original.id, original.version])} model={original} scope={{company:workspace.company,process:workspace.processId,processVersion:workspace.processVersion,blueprint:original.id,version:original.version}}/>}
                 {workspace && original.version>1 && <StepMap process={workspace.processId} blueprint={original} selected={step.id}/>}
@@ -480,7 +490,7 @@ export function VisualEditor({
                   <div className="studio-actions">
                     <button aria-expanded={details} onClick={() => more(!details)}>
                       <KindIcon kind={step.kind} size={16} />
-                      {nodeKinds[step.kind].label} details
+                      {step.kind === 'trigger' ? 'Workflow start' : nodeKinds[step.kind].label + ' details'}
                     </button>
                     {!!routes.length && (
                       <button
@@ -515,12 +525,13 @@ export function VisualEditor({
                   <label>
                     Description
                     <textarea
-                      rows={3}
+                      rows={step.kind === 'trigger' ? 4 : 3}
                       maxLength={20000}
                       value={step.description}
                       onChange={(e) => edit({ description: e.target.value })}
                     />
                   </label>
+                  {step.kind === 'trigger' && <StartPlan plan={step.startPlan} change={startPlan => edit({ startPlan })} />}
                   {step.kind === 'agent' && (
                     <label>
                       Agent instructions

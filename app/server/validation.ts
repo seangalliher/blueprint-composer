@@ -1,3 +1,4 @@
+import { workflowStart } from '../src/domain/workflow-start.js'
 import { z } from 'zod'
 import { bpcMetadataSchema } from '../src/domain/bpc-taxonomy.js'
 import type { Blueprint, GenerationRequest, ProofEvidence } from '../src/domain/contracts.js'
@@ -69,7 +70,8 @@ const nodeSchema = z.strictObject({
   evidenceIds: z.array(identifierSchema).max(128),
   instructions: z.string().max(8000).optional(),
   agentModel: agentModelSelectionSchema.optional(),
-})
+  startPlan: workflowStart.optional(),
+}).refine(n => !n.startPlan || n.kind === 'trigger', 'Only a trigger can define a workflow start.')
 
 export const blueprintSchema = z.strictObject({
   id: identifierSchema,

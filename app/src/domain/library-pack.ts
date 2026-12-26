@@ -22,6 +22,7 @@ export async function libraryPack(original: Blueprint, bundled = false, origin?:
       text:'Source material was removed for sharing. Revalidate each step against local policies.' }],
     nodes: original.nodes.map(n => ({
       id: ids.get(n.id)!, kind:n.kind, label:n.label, description:n.description, lane:n.lane,
+      ...(n.startPlan ? { startPlan: { ...n.startPlan } } : {}),
       ...(n.instructions ? { instructions:n.instructions } : {}), evidenceIds:['review'],
     })),
     edges: original.edges.map((e,i) => ({ id:'route-' + i, from:ids.get(e.from)!, to:ids.get(e.to)!, ...(e.label ? {label:e.label} : {}) })),

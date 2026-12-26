@@ -134,6 +134,7 @@ const STRUCTURAL_KINDS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^Node .+ references missing evidence: /, 'missing-evidence'],
   [/^Node .+ repeats an evidence reference\.$/, 'repeated-evidence'],
   [/^Agent .+ needs explicit instructions\.$/, 'agent-without-instructions'],
+  [/^Only a trigger can define a workflow start\.$/, 'start-trigger'],
   [/^Only agent steps can select a model: /, 'model-on-non-agent'],
   [/^End node .+ must not have outgoing edges\.$/, 'end-with-outgoing-edge'],
   [/^Trigger .+ must not have incoming edges\.$/, 'trigger-with-incoming-edge'],

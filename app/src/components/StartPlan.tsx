@@ -1,0 +1,45 @@
+import { starts, workflowStart, type WorkflowStart } from '../domain/workflow-start'
+
+function blank(kind: string, caseKey: string): WorkflowStart | undefined {
+  switch (kind) {
+    case 'event': return { kind, caseKey, connector: '', event: '', filter: '' }
+    case 'finance': return { kind, caseKey, category: '', event: '', company: '' }
+    case 'schedule': return { kind, caseKey, frequency: '', zone: '', checkpoint: '' }
+    case 'agent': return { kind, caseKey, caller: '', inputs: '', response: '' }
+  }
+}
+
+const labels = {
+  connector: 'Connector', category: 'Business event category', event: 'Event name',
+  filter: 'Which records qualify?', company: 'Legal entity',
+  frequency: 'When should it run?', zone: 'Time zone', checkpoint: 'How should it find missed work?',
+  caller: 'Calling agent', inputs: 'Required inputs', response: 'Expected response',
+  caseKey: 'Unique case key',
+}
+
+export function StartPlan({ plan, change }: { plan?: WorkflowStart; change: (next?: WorkflowStart) => void }) {
+  return <>
+    <label>What starts this workflow?
+      <select value={plan?.kind ?? 'manual'} onChange={e => change(blank(e.target.value, plan?.caseKey ?? ''))}>
+        {Object.entries(starts).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+    {plan && <>
+      {Object.entries(labels).map(([key, label]) => {
+        if (!Object.hasOwn(plan, key)) return null
+        return <label key={key}>{label}
+          <input value={String(Reflect.get(plan, key))} maxLength={160} required
+            onChange={e => change({ ...plan, [key]: e.target.value })} />
+        </label>
+      })}
+      <small className="start-guidance">
+        <strong>Design only.</strong> Studio delivery is blocked. Shared blueprints include these fields.{' '}
+        {plan.kind === 'finance' && 'Check the category, event and legal entity in Finance and Operations.'}
+        {plan.kind === 'event' && 'Confirm the connector supports the event and filter.'}
+        {plan.kind === 'schedule' && 'Consider empty runs, daylight saving changes and overlapping checks.'}
+        {plan.kind === 'agent' && 'Check caller permissions and response time. A call cannot grant approval.'}
+        {!workflowStart.safeParse(plan).success && ' Complete each start field before saving.'}
+      </small>
+    </>}
+  </>
+}

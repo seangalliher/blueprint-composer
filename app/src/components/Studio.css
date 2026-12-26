@@ -246,6 +246,12 @@
 .studio-bottom .studio-more small {
   grid-column: 1/-1;
 }
+@media (min-width: 980px) {
+  .studio-bottom .studio-more small.start-guidance {
+    grid-column: span 2;
+    align-self: center;
+  }
+}
 .pf .studio-stage .lane-card:focus-visible {
   outline: 3px solid var(--pbc-mark);
 }

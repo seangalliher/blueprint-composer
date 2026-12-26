@@ -284,6 +284,30 @@ Packs live only in the open comparison. They contain no company bindings,
 workflow history or user-supplied records. Closing the lab discards them.
 Opening a pack does not import ERP data, confirm access or run a workflow.
 
+## Choose what starts the workflow
+
+Select the first trigger on the diagram. Choose **Edit diagram → Workflow
+start**. Manual rehearsal is the default. For an operating design, choose
+one of the following and enter business labels that can travel with the
+blueprint. Leave out credentials, connection IDs and private data.
+
+| Start | What to discuss with the process owner |
+| --- | --- |
+| Connector event | Which connector and event apply, and what makes a record eligible? |
+| F&O business event | Which category, event and legal entity match the catalog in the target environment? |
+| Schedule | When should the check run, in which time zone, and how will it catch up? |
+| Agent call | Who may invoke it, what inputs are required and what should it return? |
+
+Give each case a stable identifier so a retry can be recognized. A proposed
+case key documents intent. Runtime deduplication still needs implementation.
+Save the revision and review the start with the owner. A download includes
+these fields. Importing a blueprint cannot subscribe to an event.
+
+**Only manual rehearsal is supported by the Studio review compiler.**
+A proposed nonmanual start blocks that handoff. Keep the operating revision
+and save a separate manual revision if you need a rehearsal. A schedule's
+idle runs and event retries are outside the current cost estimate.
+
 ## Compare ERP access costs
 
 Open **Decision Lab → Credits & ROI** on the invoice exception blueprint.

@@ -123,6 +123,11 @@ export function inspectLinks(before: Blueprint, after: Blueprint, links: Links, 
     if (targets.some((n) => !n.lane.trim() || /^(unassigned|unknown|tbd)$/i.test(n.lane.trim())))
       concerns.push('Missing owner')
     const bypass = control && review ? review(step.id, targets.filter(n => n.kind === step.kind), concerns) : undefined
+    if (step.kind === 'trigger') {
+      const start = (n: typeof step) => JSON.stringify(Object.entries(n.startPlan ?? {}).sort(([a],[b])=>a.localeCompare(b)))
+      if (targets.length !== 1 || targets.some(n => n.kind !== 'trigger' || start(n) !== start(step)))
+        concerns.push('Workflow start changed')
+    }
     if (step.kind === 'agent') {
       const agents = targets.filter(n => n.kind === 'agent')
       if (!agents.length) concerns.push('Agent replaced or removed')

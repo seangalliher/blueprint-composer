@@ -18,6 +18,7 @@ export interface EvidenceSource {
 }
 
 export interface ProcessNode {
+  startPlan?: import('./workflow-start').WorkflowStart
   id: string
   label: string
   kind: NodeKind

@@ -1,3 +1,4 @@
+import { startBlock } from './workflow-start.js'
 import { z } from 'zod'
 import { requireValidBlueprint } from './blueprint'
 import { recommendAgentModel } from './agent-models'
@@ -192,6 +193,7 @@ export function buildStudioDraftPlan(
 ): StudioDraftPlan {
   managedProcessSchema.parse(process)
   requireValidBlueprint(blueprint)
+  if (blueprint.nodes.some(node => node.startPlan)) throw new Error(startBlock)
   if (process.blueprintId !== blueprint.id) throw new Error('The process must reference this blueprint.')
   const remaining = new Map(blueprint.nodes.map(node => [node.id, node]))
   const ordered: Blueprint['nodes'] = []
