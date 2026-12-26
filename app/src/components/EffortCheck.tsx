@@ -4,6 +4,31 @@ import { compareProcess, inputs } from '../domain/process-comparison'
 import type { SavedComparison } from '../domain/saved-comparison'
 import { requestJson } from '../ui/workbench'
 
+type Costs=NonNullable<NonNullable<ReturnType<typeof effortCheck>>['costs']>
+function CostComparison({row,plan,costs}:{row:EffortSample;plan:SavedComparison;costs:Costs}){
+  const [confirmed,confirm]=useState(false)
+  const money=(value:number)=>value.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:4})
+  return <details>
+    <summary>Compare variable cost per case</summary>
+    {'gap' in costs ? <p>{costs.gap}</p> : <>
+      <p>Plan · {money(plan.estimates.rate)}/hour · {!costs.aiDesign?'No AI attempts':money(plan.estimates.price)+'/AI attempt'}</p>
+      <p>Report · {money(row.rates.hourly)}/hour · {money(row.rates.price)}/credit · Rates dated {row.rates.effective}</p>
+      <label><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/>
+        I checked that these rates apply and reported credits cover the same work as the planned AI spend.
+      </label>
+      {confirmed && <div role="status">
+        <strong>Variable cost per case · USD</strong>
+        <p>Projected {money(costs.projected)} · Reported inputs {money(costs.reported)}</p>
+        <p>Staff time · {money(costs.labor)} projected · {money(costs.actualLabor)} reported</p>
+        <p>AI · {money(costs.ai)} planned · {money(costs.credits)} from reported credits</p>
+        <strong>Difference · {money(costs.difference)}</strong>
+        <p>Minutes at the planned rate {money(costs.timeEffect)} · Rate change at reported minutes {money(costs.rateEffect)} · AI spend change {money(costs.usageEffect)}</p>
+        <p>Estimates exclude recurring overhead and setup. Verify billing, quality and volume before claiming any savings.</p>
+      </div>}
+    </>}
+  </details>
+}
+
 function PriorScenarios({row,now}:{row:EffortSample;now:number}){
   const [plans,set]=useState<SavedComparison[]|null>()
   const [id,pick]=useState('')
@@ -48,6 +73,7 @@ function PriorScenarios({row,now}:{row:EffortSample;now:number}){
         <p>{Math.abs(result.difference)<0.005?'Matches to the nearest hundredth':Math.abs(result.difference).toFixed(2)+(result.difference>0?' above':' below')+' the projection'} · {row.sample.summary.count} cases</p>
         <p>Operator report only. Check errors and rework before drawing conclusions. This difference cannot establish savings or the effect of AI.</p>
       </div>}
+      {plan && result.costs && <CostComparison key={JSON.stringify([id,option,row.rates,row.sample.summary])} row={row} plan={plan} costs={result.costs}/>}
     </>)}
   </div>
 }

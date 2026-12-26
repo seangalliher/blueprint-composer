@@ -35,5 +35,31 @@ export function effortCheck(row:EffortSample,plan:SavedComparison,option:string,
   const s=row.sample.summary
   const projected=selected.hours*60/plan.estimates.cases
   const reported=s.minutes!/s.count
-  return {missing,required,projected,reported,difference:reported-projected}
+  const costs = variableCost(row, plan, selected, projected, reported)
+  return {missing,required,projected,reported,difference:reported-projected,costs}
+}
+
+// Reconcile the variable components only. The case report has no measured
+// counterpart for the scenario's monthly overhead or implementation costs.
+function variableCost(row:EffortSample,plan:SavedComparison,design:ReturnType<typeof compareProcess>['options'][number],
+  projected:number,reported:number) {
+  const {rates,first,sample:{summary}}=row
+  if (rates.currency!=='USD') return {gap:'The scenario uses USD. This report uses '+rates.currency+'.'}
+  if (!(Date.parse(rates.effective)<=first)) return {gap:'The rate date falls after the sample started or is missing.'}
+  if (summary.credits===null) return {gap:'Reported credits are missing.'}
+  if (!plan.edited.includes('rate') || (design.ai && !plan.edited.includes('price')))
+    return {gap:'The scenario still uses an example staff rate or AI price.'}
+  const {rate,price,cases}=plan.estimates
+  const labor=projected*rate/60
+  const ai=design.ai ? design.attempts*price/cases : 0
+  const actualLabor=reported*rates.hourly/60
+  const credits=summary.credits*rates.price/summary.count
+  return {
+    aiDesign:design.ai,labor,ai,actualLabor,credits,
+    projected:labor+ai,reported:actualLabor+credits,
+    timeEffect:(reported-projected)*rate/60,
+    rateEffect:reported*(rates.hourly-rate)/60,
+    usageEffect:credits-ai,
+    difference:actualLabor+credits-labor-ai,
+  }
 }

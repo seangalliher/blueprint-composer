@@ -164,6 +164,28 @@ it('checks prior effort estimates against complete scoped reports without claimi
   expect(result?.difference).toBeCloseTo(row.sample.summary.minutes!/t.records.length-12)
   expect(result).not.toHaveProperty('savings')
   expect(effortCheck(row,{...plan,edited:[]},'Checks + AI',true,now)?.missing).toHaveLength(8)
+  const n=row.sample.summary.count
+  const priced={...row,rates:{...row.rates,effective:'2025-12-01',currency:'USD' as const,hourly:60,price:0.01},
+    sample:{...row.sample,summary:{...row.sample.summary,credits:n*5,minutes:n*13.5}}}
+  const costs=effortCheck(priced,plan,'Today',true,now)?.costs
+  expect(costs?.projected).toBeCloseTo(9.6)
+  expect(costs?.reported).toBeCloseTo(13.55)
+  expect(costs?.difference).toBeCloseTo(3.95)
+  expect(costs?.timeEffect).toBeCloseTo(1.2)
+  expect(costs?.rateEffect).toBeCloseTo(2.7)
+  expect(costs?.usageEffect).toBeCloseTo(0.05)
+  const ai=effortCheck(priced,plan,'AI briefs',true,now)?.costs
+  expect(ai?.ai).toBeCloseTo(0.072)
+  expect(ai!.difference).toBeCloseTo(ai!.timeEffect!+ai!.rateEffect!+ai!.usageEffect!)
+  expect(effortCheck(priced,plan,'Today',false,now)?.costs).toBeUndefined()
+  for(const key of ['price','rate']){
+    const draft={...plan,edited:levers.filter(k=>k!==key)}
+    expect(effortCheck(priced,draft,'AI briefs',true,now)?.costs?.gap).toMatch(/example/)
+  }
+  for(const patch of [{currency:'EUR' as const},{effective:'2028-01-01'}]){
+    const other={...priced,rates:{...priced.rates,...patch}}
+    expect(effortCheck(other,plan,'Today',true,now)?.costs?.gap).toBeTruthy()
+  }
   for(const checkedAt of ['2025-12-01T00:00:00Z','2027-01-01T00:00:00Z']){
     journal.studioChecks=[{...drift,status:'aligned',checkedAt}]
     expect(effortGap(current(),now)).toMatch(/Studio/)

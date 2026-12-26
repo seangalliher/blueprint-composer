@@ -88,6 +88,21 @@ the pilot. The comparison uses staff minutes per case, excluding queues.
 It is a read-only check of projection error. Independently corroborate
 quality and evaluate a baseline before drawing conclusions about ROI.
 
+### Comparing costs with an earlier plan
+
+After checking effort, expand **Compare variable cost per case**. Confirm
+the rate dates and that the reported credits cover the same work. The
+plan needs an explicit hourly rate and, for AI designs, a cost per attempt.
+Only USD reports with rates effective by the first event qualify.
+
+Composer prices the planned minutes at the planned hourly rate, then
+shows the difference due to time at that rate and the difference due to
+repricing reported minutes at the reported rate. The separate AI amount
+compares expected attempts times price per attempt with reported credits
+times price per credit. Both amounts are divided by their respective
+case counts. These estimates omit fixed and setup costs. An operator
+report cannot establish billed spend, realized savings or causation.
+
 ## Reading the monthly result
 
 Each case can enter one investigation. The model deducts prevented investigations
