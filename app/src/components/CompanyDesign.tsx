@@ -373,7 +373,7 @@ export function CompanyDesign({
           {tab === 'Core setup' && draft.environment === 'Dynamics 365' && (
             <>
               {view.current.company.entity && (!draft.core || draft.core.entity === view.current.company.entity) && (
-                <FinanceDefinitions draft={draft} entity={view.current.company.entity} apply={update} />
+                <FinanceDefinitions linked={view.linkedFinance} draft={draft} entity={view.current.company.entity} apply={update} />
               )}
               {view.duplicate && (
                 <section>

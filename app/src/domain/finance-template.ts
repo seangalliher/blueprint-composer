@@ -8,6 +8,11 @@ export const definitions = [
   ['structures', 'Account structures'],
 ] as const
 
+export function conflictingDefinitions(linked: {finance:FinanceTemplate}[]) {
+  return definitions.filter(([key])=>new Set(linked.map(item=>item.finance[key])).size>1)
+    .map(([,label])=>label)
+}
+
 export function financeValues(draft: Design) {
   return {
     ledger: draft.ledger.trim(),

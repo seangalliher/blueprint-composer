@@ -1,3 +1,4 @@
+import { financeTemplate } from './core-foundation.js'
 import { z } from 'zod'
 import { assertPortableContent, parseBoundedJson, validateProcessPack, PACK_LIMITS } from './process-packs'
 import { templateLayers } from './template-layers'
@@ -13,7 +14,7 @@ export const companyImport = z.strictObject({
 
 export function readCompanyFile(text: string) {
   const file = z.strictObject({
-    format:z.literal(companyFormat), name:title,
+    format:z.literal(companyFormat), name:title, finance:financeTemplate.optional(),
     designs:z.array(z.strictObject({ required:z.boolean(), pack:z.unknown() })).min(1).max(50),
   }).parse(parseBoundedJson(text))
   assertPortableContent(file)

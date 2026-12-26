@@ -1,3 +1,4 @@
+import { financeTemplate } from './core-foundation.js'
 import { z } from 'zod'
 
 const name = z.string().trim().min(1).max(160)
@@ -26,7 +27,7 @@ export const templateDraft = z.strictObject({
     required: z.boolean(),
   })).min(1).max(50).refine(items => new Set(items.map(i => i.processId)).size === items.length),
 })
-export const companyTemplate = templateDraft.extend({ id: z.uuid(), basedOn: z.uuid().optional() })
+export const companyTemplate = templateDraft.extend({ id: z.uuid(), basedOn: z.uuid().optional(), finance:financeTemplate.optional() })
 export type TemplateReview = {
   items: CompanyTemplate['items']
   changes: { processId: string; name: string; details: string[] }[]

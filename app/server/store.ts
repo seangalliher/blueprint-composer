@@ -774,13 +774,25 @@ export class BlueprintStore {
     return { items, changes }
   }
 
+  copyWithFinance(value:unknown) {
+    const input = companyTemplate.pick({name:true,id:true,finance:true}).parse(value)
+    return this.transaction(()=>{
+      const parent = this.companyTemplates().find(t=>t.id===input.id)
+      if (!parent || isDeepStrictEqual(parent.finance,input.finance)) throw new ProcessCatalogError('conflict')
+      for (const item of parent.items) this.sharedSource(item)
+      return this.insertTemplate({id:randomUUID(),name:input.name,basedOn:parent.id,items:parent.items,
+        ...(input.finance ? {finance:input.finance} : {})})
+    })
+  }
+
   reviseCompanyTemplate(value: unknown) {
     const draft = templateDraft.extend({ basedOn:z.uuid() }).parse(value)
     return this.transaction(() => {
       const review = this.reviewCompanyTemplate({ id:draft.basedOn })
       if (!review.changes.length || !isDeepStrictEqual(review.items,draft.items))
         throw new ProcessCatalogError('conflict')
-      return this.insertTemplate({ ...draft, id:randomUUID() })
+      const finance = this.companyTemplates().find(t=>t.id===draft.basedOn)?.finance
+      return this.insertTemplate({ ...draft, id:randomUUID(), ...(finance ? {finance} : {}) })
     })
   }
 
@@ -1133,7 +1145,7 @@ export class BlueprintStore {
       process.outcome = p.outcome
       return {required:item.required, pack:creditExport(pack,author,changes)}
     }))
-    return readCompanyFile(JSON.stringify({format:companyFormat,name:template.name,designs}))
+    return readCompanyFile(JSON.stringify({format:companyFormat,name:template.name,designs,finance:template.finance}))
   }
 
   async importCompanyFile(value:unknown) {
@@ -1156,7 +1168,8 @@ export class BlueprintStore {
         const process = imported.pack.processes[0].process
         return {required,processId:process.id,blueprintId:process.blueprintId,processVersion:1,blueprintVersion:1}
       })
-      return this.saveCompanyTemplate({name,items})
+      return this.insertTemplate(companyTemplate.parse({id:randomUUID(),name,items,
+        ...(file.finance ? {finance:file.finance} : {})}))
     })
   }
 
@@ -2399,7 +2412,13 @@ export class BlueprintStore {
       byProcess.set(trial.process,series)
     }
     const trials=Array.from(byProcess.values(),trialSummary)
-    return {current,...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
+    const linkedFinance = this.companyTemplates().flatMap(t=>{
+      if (!t.finance) return []
+      const processes = d.adoptions.filter(a=>a.companyId===id && a.template?.id===t.id)
+        .map(a=>this.getProcess(a.processId)?.name ?? a.processId)
+      return processes.length ? [{id:t.id,name:t.name,finance:t.finance,processes}] : []
+    })
+    return {current,...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   recordFinanceCheck(value:unknown) {
     const receipt = financeReceipt.parse(value)

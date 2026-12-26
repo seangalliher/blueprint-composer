@@ -1,3 +1,4 @@
+import { FinanceSummary } from './TemplateFinance'
 import { useState } from 'react'
 import { readCompanyFile } from '../domain/company-file'
 import type { CompanyTemplate } from '../domain/companies'
@@ -69,6 +70,7 @@ export function TemplateExchange({source,busy,lock,cancel,done,initial}:{
       }}/></label>
     </> : <>
       <p>{file.name} · {file.designs.length} designs</p>
+      {file.finance && <FinanceSummary values={file.finance}/>}
       {!source && <label>Local template name<input disabled={busy} value={name} maxLength={160} onChange={e=>rename(e.target.value)}/></label>}
       {file.designs.map(({required,pack},index)=>{
         const p = pack.processes[0].process

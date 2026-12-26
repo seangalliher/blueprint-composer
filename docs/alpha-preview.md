@@ -1122,6 +1122,23 @@ template and shared drafts together. Choose a company separately to adopt
 them. Existing companies, configuration, original evidence, workflow links
 and review decisions stay in the source workspace.
 
+To bundle a financial foundation, choose **Include finance settings** on a
+current template. Select a finance JSON file from **Core setup → Reuse
+finance settings**, check all four values and save a named copy. Review the
+names for private information before sharing. Use **Change linked finance
+settings** to replace or remove the definitions in another copy.
+
+Adopting the designs keeps a reference to their template. In a Dynamics 365
+company with a matching legal entity, open **Company design → Core setup**.
+Under **Finance from adopted templates**, choose **Compare** to see the
+current chart of accounts, fiscal calendar, dimensions and account structures
+alongside the proposed values. If templates disagree, Composer lists the fields in conflict.
+Compare each set separately. **Apply four settings** changes only the local draft.
+Review and save it separately. The company ledger, currency, environment
+and verification evidence are excluded. No ERP changes run during import,
+adoption or local editing. Independent companies can use the processes
+without applying any finance settings.
+
 Files must fit the portable JSON limits (2 MB, up to 50 distinct process
 names) and contain only reusable public designs. A missing or restricted
 member blocks the whole import. If the app loses contact, check My library

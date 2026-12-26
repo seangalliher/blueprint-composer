@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { BlueprintStore } from './store.js'
 import { starterKeys } from '../src/domain/industry-starters.js'
+import { conflictingDefinitions } from '../src/domain/finance-template.js'
 import { readCompanyFile } from '../src/domain/company-file.js'
 
 it.each(starterKeys)('moves %s as a complete company template or saves nothing',async industry=>{
@@ -15,7 +16,18 @@ it.each(starterKeys)('moves %s as a complete company template or saves nothing',
     const base=await source.addManufacturingTemplate(industry)
     const template=source.saveCompanyTemplate({name:'Division',items:base.items.map((i,n)=>({...i,required:n===0}))})
     const credit={author:'Contributor',changes:'Paired processes'}
-    const file=await source.exportCompanyFile({...credit,id:template.id})
+    const finance={schema:'composer.finance.v1',name:'Group accounts',version:2,ledger:'Shared',
+      calendar:'Fiscal',dimensions:'Department',structures:'Group structure'}
+    expect(()=>source.copyWithFinance({id:template.id,name:'Leak',finance:{...finance,entity:'USMF'}})).toThrow()
+    const linked=source.copyWithFinance({id:template.id,name:'Linked division',finance})
+    expect(linked.basedOn).toBe(template.id)
+    expect(linked.items).toEqual(template.items)
+    expect(source.copyWithFinance({id:linked.id,name:'Independent division'}).finance).toBeUndefined()
+    expect(()=>source.copyWithFinance({id:linked.id,name:'Same',finance})).toThrow()
+    expect((await source.exportCompanyFile({...credit,id:template.id})).finance).toBeUndefined()
+    const file=await source.exportCompanyFile({...credit,id:linked.id})
+    expect(file.finance).toEqual(finance)
+    expect(()=>readCompanyFile(JSON.stringify({...file,finance:{...finance,environmentId:'hidden'}}))).toThrow()
     const content=JSON.stringify(file)
     for(const item of template.items) {
       expect(content).not.toContain(item.processId)
@@ -40,6 +52,7 @@ it.each(starterKeys)('moves %s as a complete company template or saves nothing',
     expect(target.listProcesses()).toHaveLength(2)
     expect(target.listBlueprints()).toHaveLength(2)
     expect(target.companyTemplates()).toEqual([imported])
+    expect(imported.finance).toEqual(finance)
     expect(target.directory().adoptions).toHaveLength(0)
     expect(imported.items.map(i=>i.required)).toEqual([true,false])
     const origins=target.blueprintOrigins()
@@ -60,7 +73,22 @@ it.each(starterKeys)('moves %s as a complete company template or saves nothing',
     expect(local.every(p=>!selected.includes(p.id) && !p.workflows.length)).toBe(true)
     expect(target.blueprintOrigins()[local[1].blueprintId].restricted).toBe(true)
     expect(target.directory().adoptions.every(a=>a.template?.id===imported.id)).toBe(true)
+    expect(target.companyDesign(company.id).linkedFinance).toMatchObject([{finance,id:imported.id}])
+    expect(target.companyDesign(company.id).history).toEqual([])
+    const other=target.saveCompany({name:'Other',entity:'NW01',version:1})
+    expect(target.companyDesign(other.id).linkedFinance).toBeUndefined()
+    const alternate=target.copyWithFinance({id:imported.id,name:'Alternate',finance:{...finance,ledger:'Alternate'}})
+    target.applyCompanyTemplate({...adoption,companyId:other.id,selected:selected.slice(0,1)})
+    const optional=target.saveCompanyTemplate({name:'Other settings',items:[{...alternate.items[1],required:true}]})
+    const competing=target.copyWithFinance({id:optional.id,name:'Other finance',finance:alternate.finance})
+    target.applyCompanyTemplate({...adoption,id:competing.id,companyId:other.id,selected:selected.slice(1)})
+    expect(target.companyDesign(other.id).linkedFinance?.map(r=>r.finance.ledger).sort()).toEqual(['Alternate','Shared'])
+    expect(target.companyDesign(company.id).linkedFinance).toHaveLength(1)
+    expect(conflictingDefinitions(target.companyDesign(other.id).linkedFinance!)).toEqual(['Chart of accounts'])
+    expect(conflictingDefinitions(target.companyDesign(company.id).linkedFinance!)).toEqual([])
     source.saveEditedBlueprint(source.getBlueprint(base.items[0].blueprintId)!)
+    const review=source.reviewCompanyTemplate({id:linked.id})
+    expect(source.reviseCompanyTemplate({name:'Updated',basedOn:linked.id,items:review.items}).finance).toEqual(finance)
     await expect(source.exportCompanyFile({...credit,id:template.id})).rejects.toThrow()
   } finally {
     source.close()

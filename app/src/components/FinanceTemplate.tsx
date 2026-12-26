@@ -1,23 +1,28 @@
 import { useState } from 'react'
 import type { Design } from '../domain/company-design'
 import { financeTemplate, type FinanceTemplate } from '../domain/core-foundation'
-import { definitions, financeValues, reuseFinance } from '../domain/finance-template'
+import { conflictingDefinitions, definitions, financeValues, reuseFinance } from '../domain/finance-template'
 import { downloadText } from '../ui/workbench'
 
 export function FinanceDefinitions({
   draft,
+  linked,
   entity,
   apply,
 }: {
+  linked?: import('../domain/company-design').CompanyView['linkedFinance']
   draft: Design
   entity: string
   apply: (d: Design) => void
 }) {
+  const [expanded,expand] = useState(false)
   const [name, rename] = useState('')
   const [version, number] = useState('1')
   const [incoming, preview] = useState<FinanceTemplate>()
   const [busy, lock] = useState(false)
   const [status, say] = useState('')
+  const conflicts = conflictingDefinitions(linked ?? [])
+  const selected = linked?.find(item=>item.finance===incoming)
   const source = draft.core?.template
   const values = financeValues(draft)
   const changed = definitions.filter(([k]) => source && source[k] !== values[k])
@@ -37,7 +42,19 @@ export function FinanceDefinitions({
             : 'Shared values unchanged'}
         </p>
       )}
-      <details>
+      {!!linked?.length && <section aria-label="Finance from adopted templates">
+        <strong>Finance from adopted templates</strong>
+        {!!conflicts.length && <p role="status">These templates disagree on {conflicts.join(', ')}. Review the differences before choosing a set.</p>}
+        {linked.map(item=><div key={item.id}>
+          <p>{item.name} · {item.processes.join(', ')}</p>
+          <button type="button" aria-pressed={selected?.id===item.id && expanded} disabled={busy} onClick={()=>{
+            preview(item.finance)
+            expand(true)
+            say('')
+          }}>Compare {item.finance.name} · v{item.finance.version}{linked.length>1 && ' from '+item.name}</button>
+        </div>)}
+      </section>}
+      <details open={expanded} onToggle={e=>expand(e.currentTarget.open)}>
         <summary>Reuse finance settings</summary>
         <p>
           Only the four definitions below, the template name and version travel with this file. Keep
@@ -68,6 +85,7 @@ export function FinanceDefinitions({
             }}
           />
         </label>
+        {selected && <p role="status">Comparing {selected.name} with the current draft for {entity}.</p>}
         <ul>
           {definitions.map(([k, label]) => (
             <li key={k}>

@@ -1,4 +1,5 @@
 import type { readCompanyFile } from '../domain/company-file'
+import { FinanceSummary, TemplateFinance } from './TemplateFinance'
 import { TemplateExchange } from './TemplateExchange'
 import { starterKeys, starters, type Starter } from '../domain/industry-starters'
 import { templateLayers } from '../domain/template-layers'
@@ -205,6 +206,13 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
     </> : <>
       {template.basedOn && <p>Based on {templates.find(t=>t.id===template.basedOn)?.name ?? 'an earlier template'}</p>}
       {rows.some(r=>r.stale) && <button disabled={busy} onClick={()=>void revise()}>Review shared changes</button>}
+      {template.finance && <FinanceSummary values={template.finance}/>}
+      {!rows.some(r=>r.stale) && <TemplateFinance key={template.id} template={template} busy={busy} lock={lock} done={saved=>{
+        list(old=>[saved,...(old??[])])
+        pick(saved.id)
+        select('')
+        say('Template copy saved. No company settings changed.')
+      }}/>}
       <label>Target company
         <select disabled={busy} value={company?.id ?? ''} onChange={e => { select(e.target.value); pick(choice) }}>
           <option value="">Choose a company</option>

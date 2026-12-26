@@ -112,6 +112,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0068](AD-0068-inventory-scope.md) | Check the Studio account for workflow inventory | P1 | Proposed |
 | [AD-0069](AD-0069-template-revisions.md) | Review company template revisions | P1 | Proposed |
 | [AD-0070](AD-0070-company-template-exchange.md) | Exchange linked company templates | P1 | Proposed |
+| [AD-0071](AD-0071-linked-finance.md) | Link finance and process templates | P1 | Proposed |
 | [AD-0066](AD-0066-outcome-plans.md) | Plan from a reviewed outcome | P1 | Proposed |
 | [AD-0062](AD-0062-studio-restrictions.md) | Retain Studio environment restrictions | P1 | Proposed |
 | [AD-0060](AD-0060-finance-history.md) | Compare saved Finance checks by target | P2 | Proposed |
@@ -243,6 +244,7 @@ future live phases.
 | AD-0068 | Proposed | Exclude inventory from a different sign-in. |
 | AD-0069 | Proposed | Save a reviewed template revision as a separate copy. |
 | AD-0070 | Proposed | Import public template members in a single transaction. |
+| AD-0071 | Proposed | Compare linked finance definitions before applying to a local draft. |
 | AD-0066 | Proposed | Trace a local change plan to a saved decision. |
 | AD-0062 | Proposed | Keep Studio access restrictions through partial status reads. |
 | AD-0060 | Proposed | Separate changed settings from changed check results. |
