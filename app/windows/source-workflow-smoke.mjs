@@ -147,7 +147,10 @@ try {
     console.log('Catalog source, generated agent and Studio handoff passed')
   }
   await page.goto('http://127.0.0.1:48979/?view=portfolio')
-  await button('Blueprint library').click()
+  // The first save changes an empty portfolio into a process map. The
+  // welcome guide must survive that refresh until the saved design opens.
+  if (!sopOnly) await button('Blueprint library').click()
+  else await expect(page.getByText('Start your process map')).toBeVisible()
   await button('Start with a procedure').click()
   const returnsFile=fileURLToPath(new URL('../../samples/walkthroughs/Returns.txt', import.meta.url))
   if (process.argv.includes('--bundled-procedure')) {
@@ -179,22 +182,28 @@ try {
     page.getByRole('combobox', { name: 'Classification' }).last(),
   ).toHaveValue('Approval')
   await expect(button('Save process')).toBeDisabled()
-  await button('Remove').last().click()
-  await button('Remove').first().click()
-  for (const [index, role] of ['Clerk', 'Manager'].entries()) {
-    if (index) await page.getByText('Choose a sentence or line').click()
-    await button(
-      index
-        ? 'A manager must approve the return.'
-        : 'The clerk checks evidence.',
-    ).click()
-    await button('Add selected passage').click()
-    await field('Responsible role').nth(index).fill(role)
+  if (sopOnly) {
+    await expect(field('Responsible role').nth(1)).toHaveValue('manager')
+    await field('Responsible role').first().fill('Clerk')
+    await field('Responsible role').nth(1).fill('Manager')
+  } else {
+    await button('Remove').last().click()
+    await button('Remove').first().click()
+    for (const [index, role] of ['Clerk', 'Manager'].entries()) {
+      if (index) await page.getByText('Choose a sentence or line').click()
+      await button(
+        index
+          ? 'A manager must approve the return.'
+          : 'The clerk checks evidence.',
+      ).click()
+      await button('Add selected passage').click()
+      await field('Responsible role').nth(index).fill(role)
+    }
+    await page
+      .getByRole('combobox', { name: 'Classification' })
+      .nth(1)
+      .selectOption('Approval')
   }
-  await page
-    .getByRole('combobox', { name: 'Classification' })
-    .nth(1)
-    .selectOption('Approval')
   const routesPanel=page.getByRole('region', { name: 'Approval routes' })
   await expect(routesPanel).toContainText('Step 2 · Manager → Process owner review if approved')
   await field('Action').nth(1).fill('Approve only if the credit exceeds $2,500.')
@@ -261,7 +270,9 @@ try {
   await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
 
   await expect(page.getByText('Order to cash · Returns lead',{exact:true})).toBeVisible()
+  await expect(button('Open saved blueprint')).toBeEnabled()
   await button('Open saved blueprint').click()
+  await expect(page.getByText('Start your process map')).toHaveCount(0)
   await expect(button('Process details')).toBeVisible()
   await button('What if?').click()
   const analysis=page.getByRole('dialog',{name:'What if?'})

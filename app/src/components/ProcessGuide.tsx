@@ -40,14 +40,19 @@ function firstVisit() {
 }
 type Navigation = { areas?:string[]; blueprint?: (processId: string) => (() => void) | undefined }
 
-export function ProcessGuide({ onRefresh, demo, blueprint, areas }: Navigation & { onRefresh: () => void; demo?: () => void }) {
+export function ProcessGuide({ onRefresh, demo, blueprint, areas, onOpenChange }: Navigation & {
+  onRefresh: () => void
+  demo?: () => void
+  onOpenChange?: (open: boolean) => void
+}) {
   const [open, show] = useState(firstVisit)
   function close() {
     try { localStorage.setItem(welcome, 'seen') } catch { /* Storage may be disabled. */ }
     show(false)
+    onOpenChange?.(false)
   }
   return <>
-    <button type="button" className="button button-primary" onClick={() => show(true)}><Workflow size={17}/>Start with a procedure</button>
+    <button type="button" className="button button-primary" onClick={() => { show(true); onOpenChange?.(true) }}><Workflow size={17}/>Start with a procedure</button>
     {open && <Walkthrough areas={areas} close={close} refresh={onRefresh} demo={demo} blueprint={blueprint}/>}
   </>
 }

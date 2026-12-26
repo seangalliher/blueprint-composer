@@ -88,7 +88,8 @@ validate** to finish without sending a definition to Studio.
 
 #### From a procedure
 
-1. Open **Blueprint library → Start with a procedure → Try a short returns procedure**.
+1. From the welcome screen, choose **Start with a procedure → Try a short returns procedure**.
+   If you already have processes, open **Blueprint library** to find the same option.
    To practice file import instead, choose **Use my own procedure** and open
    [Returns.txt](../samples/walkthroughs/Returns.txt). Both paths start with the same text.
 
@@ -131,7 +132,8 @@ validate** to finish without sending a definition to Studio.
    **Edit step** to return to that action. Previewing makes no changes.
    Confirm the order,
    roles and controls, then save the process.
-3. Open Returns in **Portfolio**. Choose **Create workflow** and continue.
+3. On **Process saved**, choose **Open saved blueprint**. You can also reopen
+   Returns from **Portfolio**. Choose **Process details → Create workflow** and continue.
    Under **Review after**, select the clerk's check. Set **Agent task** to
    **Explain declared exception paths** and save the revision with the agent.
 4. Reopen Returns. Check that the agent sits between the check and the

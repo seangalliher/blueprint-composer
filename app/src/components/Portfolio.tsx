@@ -90,6 +90,7 @@ export function Portfolio() {
   const [plans,setPlans]=useState<Strategy[]>(()=>sample?[exampleStrategy(data.processes.find(p=>p.id===invoiceId)!,data.blueprints.find(b=>b.id===example)!)]:[])
   const [directory,setDirectory] = useState<Directory>({companies:[],adoptions:[]})
   const [ready, setReady] = useState(sample)
+  const [firstProcedure, holdWelcome] = useState(false)
   const [error, warn] = useState('')
   const [refresh, reload] = useState(0)
   const [view, setView] = useState<View>(initial)
@@ -192,7 +193,7 @@ export function Portfolio() {
     return () => { cancelled = true }
   }, [sample, refresh])
   useEffect(() => {
-    const back = () => { setView(history.state?.composer ?? initial()); setDraft(0); setCreate(''); report(undefined) }
+    const back = () => { holdWelcome(false); setView(history.state?.composer ?? initial()); setDraft(0); setCreate(''); report(undefined) }
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
@@ -296,7 +297,11 @@ export function Portfolio() {
     focus={focus} disabled={busy} refresh={()=>reload(x=>x+1)} select={company=>go({company})}
     open={(p,c)=>go({company:c ?? companyOf(p),page:'Processes',id:p.id,area:p.businessArea})}/>
   const newButton = <button className={page==='Portfolio' && !records.length ? undefined : "pf-primary"} onClick={() => setCreate('new')} disabled={!ready || busy}><Plus size={17}/>New process</button>
-  const guide = !sample && <ProcessGuide areas={[...new Set(records.map(p=>p.businessArea))].sort()} onRefresh={() => reload(x => x + 1)} demo={visitSample} blueprint={id => {
+  // The first save populates the map. Keep its launching panel mounted until
+  // the user opens the saved design or closes the procedure guide.
+  const welcome = page === 'Portfolio' && ready && !sample && (firstProcedure ||
+    (!records.length && !error && !recovery?.pending && !localStorage.getItem('composer.activeCheck')))
+  const guide = !sample && <ProcessGuide onOpenChange={welcome ? holdWelcome : undefined} areas={[...new Set(records.map(p=>p.businessArea))].sort()} onRefresh={() => reload(x => x + 1)} demo={visitSample} blueprint={id => {
     const saved = records.find(p => p.id === id)
     return saved && blueprints.some(b => b.id === saved.blueprintId) ? () => open(saved, 'Blueprint') : undefined
   }}/>
@@ -366,7 +371,6 @@ export function Portfolio() {
   })
   const [previewOpen, setPreviewOpen] = useState(false)
   const tryInvoice = () => go({page:'Blueprint library', invoiceExample:true})
-  const welcome = page==='Portfolio' && ready && !sample && records.length===0 && !error && !recovery?.pending && !localStorage.getItem('composer.activeCheck')
   const starter = !sample && !records.length && blueprints.find(b=>b.id===example)
   const current = rows.find(p=>p.id===previewId) ?? (sample && rows.find(p=>p.id===invoiceId) || areas[0]?.rows[0])
   const design = blueprints.find(b=>b.id===current?.blueprintId)
@@ -394,7 +398,7 @@ export function Portfolio() {
     }}><ArrowLeft/>Back to company model</button>
   const goal=plans.find(s=>s.processId===current?.id)
   const participant=goal?.assignments.find(a=>a.stepId===trail(current).step)
-  const mapHome=page==='Portfolio' && mode==='Map' && !id && !!current && ready && !sample
+  const mapHome=!welcome && page==='Portfolio' && mode==='Map' && !id && !!current && ready && !sample
   const subject = mapHome ? current : tab==='Blueprint' ? process : undefined
   const sheet = mapHome ? design : blueprint
   const companyDrawing = !sample && view.drawing && subject && companyOf(subject)!=='shared' ? subject.id : undefined
