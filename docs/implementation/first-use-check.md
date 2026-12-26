@@ -46,6 +46,11 @@ show what a download would include and explain whether anything has gone live.
 Ask where they would go to change a company goal. Record expectations before
 showing the intended route. Check whether they mistake a preview for a live app.
 
+The automated Windows screen reader check exercises the bundled invoice
+collection, including **Make it yours**, the reviewer field, the local owner
+and returning to the same design. Treat the announcements as a regression
+check. Only the participant can explain what the labels meant to them.
+
 For the accessibility review, repeat the guided sample, catalog, Decision Lab
 and scorecard with keyboard only, Narrator or NVDA, 200% zoom and Windows
 high contrast. Record the screen reader version, focus order, announced names,
