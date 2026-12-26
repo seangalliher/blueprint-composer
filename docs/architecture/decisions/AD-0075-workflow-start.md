@@ -67,6 +67,22 @@ tool usage unknown until provided. Never infer an MCP call from an event.
 The working comparison is local to the open panel and does not change
 the saved blueprint, baseline ROI or reports.
 
+## Local Finance delivery rehearsal
+
+Test proposed Finance starts with a repeatable synthetic timeline before a
+subscription exists. Check explicit entity scope, source, event identity,
+payload version, permission and eligibility evidence before admitting work.
+Partition by legal entity and case. Treat active work, duplicates, stale
+versions and self-updates separately. Unknown or conflicting evidence
+requires review. Use an ordered synthetic record revision for this example.
+Do not infer ordering from event arrival or assume Finance supplies one.
+
+The rehearsal illustrates a recommended control policy. Never interpret
+an owner's free text as executable rules. Show missing settings and keep
+simulation separate from service checks, history, cost evidence, activation
+and ERP permissions. A local reservation illustrates concurrent delivery.
+A deployed workflow still needs an atomic reservation and current ERP data.
+
 ## Validation
 
 Check input shapes, revision editing, package round trips, unsupported

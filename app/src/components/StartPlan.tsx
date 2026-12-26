@@ -1,3 +1,4 @@
+import { FinanceReplay } from './FinanceReplay'
 import { useMemo } from 'react'
 import type { Blueprint } from '../domain/contracts'
 import { suggestStart } from '../domain/start-advice'
@@ -68,6 +69,10 @@ export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: Wo
           </label>
         })}
       </details>
+      {plan.kind === 'finance' && <details className="start-advice finance-replay">
+        <summary>Rehearse sample invoice events</summary>
+        <FinanceReplay key={JSON.stringify(plan)} plan={plan}/>
+      </details>}
       <small className="start-guidance">
         <strong>Design only.</strong> Studio delivery is blocked. Shared blueprints include these fields.{' '}
         {plan.kind === 'finance' && 'Verify the instance, category, event and legal entity in Finance and Operations.'}

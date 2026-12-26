@@ -306,6 +306,15 @@ mean 30 starts for 500 invoices. Enter rates for the start only. Set an
 explicit zero for free starts. Blank rates stay unknown. These temporary
 estimates leave the saved baseline and exported ROI unchanged.
 
+For a Finance start, open **Rehearse sample invoice events**. Set the
+instance label, company scope, payload version and eligibility filter in
+**Operating decisions**. Walk through duplicate deliveries while a case
+is active and after completion. Try two comma-separated company codes
+under **Named legal entities** to see the same invoice number count as a
+different case. Changing the design restarts the example. The example uses
+synthetic permission, eligibility and revision evidence. It does not run
+your written instructions, connect to Finance or verify a subscription.
+
 For a scheduled review, decide how to handle clock changes, empty scans,
 batch size, missed checks and overlapping runs. Keep the last completed
 record separate from the policy for catching up. For an agent call, record

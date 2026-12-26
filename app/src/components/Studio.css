@@ -246,6 +246,7 @@
 .studio-more .start-advice { min-width: 0; overflow-wrap: anywhere; }
 .studio-more .start-advice summary { cursor: pointer; padding-block: 8px; min-height: 32px; }
 .studio-more .start-advice small { display: block; margin-bottom: 6px; }
+.studio-more .finance-replay[open],
 .studio-more .start-options[open] { grid-column: 1/-1; }
 .studio-more .start-options[open] label { display: inline-grid; gap: 4px; width: min(100%, 300px); padding: 6px 12px 6px 0; vertical-align: top; }
 .studio-bottom .studio-more small {
