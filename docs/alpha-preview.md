@@ -470,6 +470,27 @@ that need review in Studio. The preview excludes connector parameters, case
 values and expressions. Action names may contain internal business information.
 Review the screen before sharing it.
 
+### Keep and compare a company baseline
+
+After linking a workflow to a company-specific process, open its contribution
+and expand **Current-state blueprints**. You can read saved maps offline.
+Use **Read current Studio map** for a first review, or **Compare with Studio**
+to see changes to the displayed paths and trigger. Check the company, process
+and step names before choosing **Save reviewed map**. Review within five
+minutes using the same Studio account. A new read is required after expiry
+or a conflicting edit. Closing or discarding the preview leaves history alone.
+
+The local workspace retains up to ten reviewed maps per link, including
+internal names, IDs, timestamps and revision references. Older company,
+process and design contexts are marked historical. Renames and moves can
+appear as removals and additions. Repeated names need manual review.
+An unchanged map cannot rule out a changed expression, binding or threshold.
+Review those details in Studio. No saved map establishes a verified run.
+
+**Clear saved maps** removes the full history for this association after
+confirmation. Unlinking also removes its maps. Separate company links and
+previous workspace backups remain independent.
+
 ## Map an existing Studio workflow to a business outcome
 
 Suppose you built a workflow in Studio that asks Cowork to compare a supplier

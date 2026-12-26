@@ -41,6 +41,21 @@ details on the server. Treat names as untrusted local text. No model invocation,
 automatic discovery of adjacent systems, workflow writes or new permissions.
 Discard the preview on dismissal. No executable or reusable package is created.
 
+## Reviewed local baselines
+
+For a workflow already linked to a company process, offer a separate explicit
+save after preview. Only the server can issue the short-lived preview for
+this action. It binds the reviewed projection to the selected session,
+company, process, blueprint, environment, workflow and previous baseline.
+Confirm those bindings before storing. Persist the bounded projection and
+review timestamp, never the session, raw definition or ticket. Use the local
+workspace backup boundary. Prevent accidental sharing through portable exports.
+Read history offline. A later comparison is a new projection, never a silent
+replacement. Mark older references as historical, and remove saved maps on
+unlink. Keep up to ten revisions per link with explicit deletion of the set.
+The user can review and save separately for each company. A saved projection
+is evidence of configured structure only. It cannot prove execution.
+
 ## Validation
 
 Tests cover parallel and nested actions, failure paths, malformed references,

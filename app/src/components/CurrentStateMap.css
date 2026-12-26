@@ -1,3 +1,8 @@
+.cs-history { min-width: 0; }
+.cs-history > summary { cursor: pointer; padding-block: 12px; min-height: 44px; }
+.cs-history .pc-picker { grid-template-columns: minmax(0,1fr); }
+.cs-history :is(button,select) { max-width: 100%; min-width: 0; white-space: normal; }
+.cs-history .field { min-width: 0; }
 .cs-map {
   min-width: 0;
   padding: 12px;

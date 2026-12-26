@@ -1,3 +1,4 @@
+import { WorkflowBaselines } from './WorkflowBaselines'
 import { StepSetup } from './StepSetup'
 import { WorkflowGoals } from './WorkflowGoals'
 import { WorkflowPurpose } from './WorkflowContext'
@@ -562,6 +563,8 @@ export function Portfolio() {
                   setData(old=>({...old, processes:old.processes.map(r=>r.id===p.id?p:r)}))
                   if(!p.workflows.some(w=>w.url===flow.url)) open(p,'Workflows')
                 }}/>}
+              {!sample && stepCompany && <WorkflowBaselines key={JSON.stringify(['maps',stepCompany.id,stepCompany.version,process.id,process.version,blueprint.version,flow.url])}
+                company={stepCompany} process={process} link={flow} blueprint={blueprint}/>}
               {!sample && <InspectWorkflowLink key={JSON.stringify(['inspection',process.id,process.version,flow.url,blueprint.version])} link={flow} process={process} blueprint={blueprint}/>}
               {!sample && <a href={workbench({ ...scope, blueprint: { id: blueprint.id, version: flow.blueprintVersion }, view:'workflow', workflow: studioWorkflowIdentity(flow.url) })}>View workflow and run history <ArrowRight/></a>}
               {[example,'procure-to-pay-invoice-review'].includes(blueprint.id) || process.id === 'procure-to-pay-invoice-review' ? <>

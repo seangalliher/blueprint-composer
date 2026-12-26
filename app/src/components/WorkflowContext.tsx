@@ -108,7 +108,7 @@ export function WorkflowPurpose({ process, link, blueprint, saved, company, comp
           <small>Environment · {identity?.environmentId}</small>
           <small>Workflow · {identity?.workflowId}</small>
         </details>
-        <p>This saves a new process revision without this link and its local description. Review the goals after saving.</p>
+        <p>This saves a new process revision without this link and its local description. This also removes its saved current-state maps from the workspace. Review the goals after saving.</p>
         <p>The workflow stays in Studio. Other processes keep their links.</p>
         {error && <p role="alert">Could not confirm removal. Reload and check the process before trying again.</p>}
       </div>

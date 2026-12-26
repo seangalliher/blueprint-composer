@@ -728,6 +728,42 @@ describe('SQLite persistence', () => {
       expect(open().getBlueprintRevision(original.id, 4)?.snapshot).toEqual(reverted)
     })
 
+    it('reopens company maps offline, keeps old revisions and removes only the unlinked copy',()=>{
+      const store=open(getSeedBlueprints())
+      const [source]=store.listProcesses()
+      const environmentId='00000000-0000-4000-8000-000000000001'
+      const workflowId='00000000-0000-4000-8000-000000000002'
+      const map={environmentId,workflowId,start:{kind:'manual' as const,agents:0,financeReads:0,erpMcp:0,checkedAt:new Date().toISOString()},
+        steps:[{id:1,label:'Check receipts',role:'Action' as const,after:[]}]}
+      function add(name:string) {
+        const c=store.saveCompany({name,version:1,entity:''})
+        const local=store.adoptProcess({companyId:c.id,companyVersion:1,processId:source.id,processVersion:source.version,blueprintVersion:1,
+          owner:'Buyer',reviewer:'Lead',metric:'Hours',goal:'Fewer delays',today:'',changes:'',direction:'reduce'})
+        const p=store.saveProcess({...local,workflows:[{name:'Review',url:TEST_WORKFLOW_URL,linkedAt:new Date().toISOString(),
+          verification:'user-linked',lifecycle:'draft',blueprintVersion:1}]})
+        const target={company:c.id,companyVersion:c.version,process:p.id,processVersion:p.version,blueprint:p.blueprintId,
+          blueprintVersion:1,environmentId,workflowId,linkedAt:p.workflows[0].linkedAt}
+        return {target,p,row:store.saveWorkflowBaseline(target,map,null)}
+      }
+      const north=add('North'),south=add('South')
+      for(const patch of [{company:south.target.company},{companyVersion:2},{blueprintVersion:2},{processVersion:3},
+        {linkedAt:'2025-01-01T00:00:00Z'},{workflowId:environmentId}])
+        expect(()=>store.workflowBaselines({...north.target,...patch})).toThrow()
+      expect(()=>store.saveWorkflowBaseline(north.target,{...map,workflowId:environmentId},north.row.id)).toThrow()
+      const next=store.saveProcess({...north.p,ownerRole:'Review lead'})
+      const current={...north.target,processVersion:next.version}
+      expect(()=>store.saveWorkflowBaseline(north.target,map,north.row.id)).toThrow()
+      const second=store.saveWorkflowBaseline(current,map,north.row.id)
+      store.close()
+      const reopened=open(getSeedBlueprints())
+      expect(reopened.workflowBaselines(current)).toEqual([second,north.row])
+      expect(()=>reopened.forgetWorkflowBaselines(current,north.row.id)).toThrow()
+      reopened.saveProcess({...next,workflows:[]})
+      expect(reopened.workflowBaselines(south.target)).toEqual([south.row])
+      reopened.close()
+      expect(withDatabase(db=>db.prepare('SELECT count(*) AS n FROM workflow_baselines').get()?.n)).toBe(1)
+    })
+
     it('retains local workflow purpose per process and checks steps against the receiving blueprint', () => {
       const store = open(getSeedBlueprints())
       const [p, other] = store.listProcesses()

@@ -1,3 +1,5 @@
+import { baseline, baselineTarget, type BaselineTarget } from '../src/domain/workflow-baseline.js'
+import type { CurrentState } from '../src/domain/current-state.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -243,6 +245,8 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS operating_reports (id INTEGER PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_changes (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS workflow_baselines (id TEXT PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL, workflow TEXT NOT NULL, record TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS workflow_baseline_lookup ON workflow_baselines(company,process,workflow);
         CREATE TABLE IF NOT EXISTS company_models (company TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY(company, version));
         CREATE TABLE IF NOT EXISTS process_comparisons (
           company TEXT NOT NULL, process TEXT NOT NULL, record TEXT NOT NULL
@@ -1485,6 +1489,51 @@ export class BlueprintStore {
     })
   }
 
+  workflowBaselines(value:unknown, requireCurrent=false) {
+    const parsed=baselineTarget.safeParse(value)
+    if(!parsed.success)throw new ProcessCatalogError('invalid')
+    const t=parsed.data
+    const directory=this.directory()
+    const p=this.getProcess(t.process)
+    const key=t.environmentId+'/'+t.workflowId
+    const link=p?.workflows.find(w=>workflowKey(w.url)===key)
+    if(!p || !link || link.linkedAt!==t.linkedAt || p.version!==t.processVersion ||
+      p.blueprintId!==t.blueprint || this.getBlueprint(t.blueprint)?.version!==t.blueprintVersion ||
+      (requireCurrent && link.blueprintVersion!==t.blueprintVersion) ||
+      !directory.companies.some(c=>c.id===t.company && c.version===t.companyVersion) ||
+      !directory.adoptions.some(a=>a.processId===p.id && a.companyId===t.company && a.blueprintId===t.blueprint))
+      throw new ProcessCatalogError('conflict')
+    return this.database.prepare('SELECT record FROM workflow_baselines WHERE company=? AND process=? AND workflow=? ORDER BY rowid DESC')
+      .all(t.company,t.process,key).map(row=>{
+        const entry=baseline.parse(JSON.parse(String(row.record)))
+        const saved=entry.target
+        if(saved.company!==t.company || saved.process!==t.process || saved.blueprint!==t.blueprint ||
+          saved.workflowId!==t.workflowId || saved.environmentId!==t.environmentId || saved.linkedAt!==t.linkedAt)
+          throw new ProcessCatalogError('conflict')
+        return entry
+      })
+  }
+
+  saveWorkflowBaseline(target:BaselineTarget,map:CurrentState,previous:string|null) {
+    return this.transaction(()=>{
+      const history=this.workflowBaselines(target,true)
+      if((history[0]?.id ?? null)!==previous || history.length>=10 ||
+        target.environmentId!==map.environmentId || target.workflowId!==map.workflowId)throw new ProcessCatalogError('conflict')
+      const row=baseline.parse({id:randomUUID(),savedAt:new Date().toISOString(),target,map})
+      this.database.prepare('INSERT INTO workflow_baselines VALUES (?,?,?,?,?)')
+        .run(row.id,target.company,target.process,target.environmentId+'/'+target.workflowId,JSON.stringify(row))
+      return row
+    })
+  }
+
+  forgetWorkflowBaselines(target:BaselineTarget,latest:string) {
+    this.transaction(()=>{
+      if(this.workflowBaselines(target)[0]?.id!==latest)throw new ProcessCatalogError('conflict')
+      this.database.prepare('DELETE FROM workflow_baselines WHERE company=? AND process=? AND workflow=?')
+        .run(target.company,target.process,target.environmentId+'/'+target.workflowId)
+    })
+  }
+
   reviewWorkflowLink(value:unknown):ManagedProcess {
     const key=z.string().min(1).max(500)
     const version=z.number().int().positive()
@@ -1549,6 +1598,11 @@ export class BlueprintStore {
     }
     this.database.prepare('INSERT INTO process_catalog (id, record) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET record = excluded.record')
       .run(saved.id, JSON.stringify(saved))
+    for (const prior of original?.workflows ?? []) {
+      const key=workflowKey(prior.url)
+      if(original?.blueprintId!==saved.blueprintId || !saved.workflows.some(w=>workflowKey(w.url)===key))
+        this.database.prepare('DELETE FROM workflow_baselines WHERE process=? AND workflow=?').run(saved.id,key)
+    }
     this.appendRevision('process_revisions', saved, revertedFromVersion !== null ? 'revert' : original ? 'edit' : 'create', original?.version ?? null, changeReason, revertedFromVersion)
     return saved
   }

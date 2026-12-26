@@ -3,6 +3,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { Express, RequestHandler } from 'express'
 import { z } from 'zod'
+import { baselineTarget, type BaselineTarget } from '../src/domain/workflow-baseline.js'
+import type { CurrentState } from '../src/domain/current-state.js'
 import { reportedCase } from '../src/domain/goal-evidence.js'
 import { compareCaseRun } from './case-run.js'
 import { targetScopeSchema } from '../src/domain/capabilities.js'
@@ -317,6 +319,40 @@ export function registerStudioConnectionRoutes(
     }))
     if(!isDeepStrictEqual(target,resolveCase())) throw new ApiError('VERSION_CONFLICT')
     response.json(compareCaseRun(report,runId,target.events))
+  })
+
+  const pendingMaps=new Map<string,{target:BaselineTarget;map:CurrentState;previous:string|null;account:string;expires:number}>()
+  app.post('/api/studio/mcp/baseline-preview',async (req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    req.socket.setTimeout(60_000)
+    const parsed=z.strictObject({target:baselineTarget,previous:z.uuid().nullable(),signInKey:z.string().regex(/^[a-f0-9]{32}$/)}).safeParse(req.body)
+    if(!parsed.success)throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const {target,previous,signInKey}=parsed.data
+    const check=()=>{
+      const history=store.workflowBaselines(target,true)
+      if((history[0]?.id ?? null)!==previous)throw new ApiError('VERSION_CONFLICT')
+    }
+    check()
+    const map=await withDisconnectSignal(res,signal=>observer.inspectCurrentState(target.workflowId,target.environmentId,signInKey,signal))
+    check()
+    const ticket=randomUUID()
+    if(pendingMaps.size>=12)pendingMaps.delete(pendingMaps.keys().next().value!)
+    pendingMaps.set(ticket,{target,map,previous,account:signInKey,expires:Date.now()+300_000})
+    setTimeout(()=>pendingMaps.delete(ticket),300_000).unref()
+    res.json({map,ticket})
+  })
+  app.post('/api/studio/mcp/baseline-save',async (req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    const parsed=z.strictObject({ticket:z.uuid(),target:baselineTarget,confirmed:z.literal(true)}).safeParse(req.body)
+    if(!parsed.success)throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const {ticket,target}=parsed.data
+    const item=pendingMaps.get(ticket)
+    pendingMaps.delete(ticket)
+    if(!item || JSON.stringify(item.target)!==JSON.stringify(target))throw new ApiError('VERSION_CONFLICT')
+    const status=await connection.status()
+    if(!status.signedIn || !status.ready || status.signInKey!==item.account || status.environment?.id.toLowerCase()!==target.environmentId ||
+      item.expires<=Date.now())throw new ApiError('VERSION_CONFLICT')
+    res.json(store.saveWorkflowBaseline(item.target,item.map,item.previous))
   })
 
   app.post('/api/studio/mcp/current-state',async (request,response)=>{

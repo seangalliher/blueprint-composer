@@ -1,3 +1,4 @@
+import { baselineTarget } from '../src/domain/workflow-baseline.js'
 import { starterKeys } from '../src/domain/industry-starters.js'
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
 import { z } from 'zod'
@@ -597,6 +598,16 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.json(store.ownership(date))
   })
   app.post('/api/company-ownership', (req,res) => res.json(store.saveOwnership(req.body)))
+  app.post('/api/workflow-baselines/history',(req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    res.json(store.workflowBaselines(req.body))
+  })
+  app.post('/api/workflow-baselines/forget',(req,res)=>{
+    const input=z.strictObject({target:baselineTarget,latest:z.uuid()}).safeParse(req.body)
+    if(!input.success)throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    store.forgetWorkflowBaselines(input.data.target,input.data.latest)
+    res.json({removed:true})
+  })
   app.get('/api/company-model/:id', (req,res) => res.json(store.companyModel(req.params.id)))
   app.get('/api/company-model/:id/:version', (req,res) => {
     const revision = Number(req.params.version)

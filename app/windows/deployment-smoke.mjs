@@ -652,6 +652,61 @@ try {
   }
   await expect(contribution).not.toContainText('North Ltd')
   await checkAccess(page,'Company targets on a workflow')
+  const baselineTitle=page.getByText('Current-state blueprints',{exact:true})
+  const baselineTicket='81000000-0000-4000-8000-000000000001'
+  const baselineRows=[]
+  let captured
+  let mapReads=0
+  const historyUrl='**/api/workflow-baselines/history'
+  const previewUrl='**/api/studio/mcp/baseline-preview'
+  const saveUrl='**/api/studio/mcp/baseline-save'
+  const clearUrl='**/api/workflow-baselines/forget'
+  await page.route(historyUrl,r=>{
+    expect(r.request().postDataJSON()).toMatchObject({company:other.id,process:local[1].id,workflowId:linkedId,environmentId:env.id})
+    return r.fulfill({json:baselineRows})
+  })
+  await page.route(previewUrl,r=>{
+    const {target,previous,signInKey:key}=r.request().postDataJSON()
+    expect(key).toBe(signInKey)
+    expect(previous).toBe(baselineRows[0]?.id ?? null)
+    mapReads++
+    const steps=[{id:1,role:'Action',after:[],label:'Compare delivery quantities'}]
+    if(mapReads>1)steps.push({id:2,role:'Decision',label:'Escalate short receipt',after:[{id:1,states:['Succeeded']}]})
+    captured={target,id:baselineTicket,savedAt:now,map:{start:{kind:'manual',agents:0,erpMcp:0,financeReads:0,checkedAt:now},
+      workflowId:linkedId,environmentId:env.id,steps}}
+    return r.fulfill({json:{ticket:baselineTicket,map:captured.map}})
+  })
+  await page.route(saveUrl,r=>{
+    expect(r.request().postDataJSON()).toEqual({target:captured.target,ticket:baselineTicket,confirmed:true})
+    baselineRows.push(captured)
+    return r.fulfill({json:captured})
+  })
+  await page.route(clearUrl,r=>{
+    expect(r.request().postDataJSON()).toEqual({target:captured.target,latest:baselineTicket})
+    baselineRows.length=0
+    return r.fulfill({json:{removed:true}})
+  })
+  await baselineTitle.click()
+  await button('Read current Studio map').click()
+  await expect(button('Save reviewed map')).toBeVisible()
+  expect(baselineRows.length).toBe(0)
+  await button('Save reviewed map').click()
+  await expect(page.getByText(/1 saved locally/)).toBeVisible()
+  await baselineTitle.click()
+  await baselineTitle.click()
+  await expect(page.getByText('Compare delivery quantities',{exact:true})).toBeVisible()
+  expect(mapReads).toBe(1)
+  await button('Compare with Studio').click()
+  await expect(page.getByText('Added · Escalate short receipt')).toBeVisible()
+  await checkAccess(page,'Compare a reviewed local map with Studio')
+  await button('Discard preview').click()
+  await expect(page.getByText('Escalate short receipt')).toHaveCount(0)
+  await button('Clear saved maps').click()
+  await button('Confirm removal').click()
+  await expect(button('Read current Studio map')).toBeVisible()
+  expect(baselineRows.length).toBe(0)
+  await baselineTitle.click()
+  for (const path of [historyUrl,previewUrl,saveUrl,clearUrl]) await page.unroute(path)
   const checkLink=button('Check link in Studio')
   await checkLink.click()
   await expect(page.getByText(/Name and status match/)).toBeVisible()

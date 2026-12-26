@@ -10,6 +10,8 @@ import { seedScenario } from '../src/domain/recovery.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { createApp, type AppRuntime } from './app.js'
 import { writeFakeBridgePackage } from './studio-mcp/bridge-fixture.js'
+import { StudioMcpObserver } from './studio-mcp/observe.js'
+import type { ManagedProcess } from '../src/domain/process-catalog.js'
 import { StudioConnection } from './studio-mcp/connection.js'
 import { FakeBridge, readOnlyTool, type FakeBridgeOptions } from './studio-mcp/fake-bridge.js'
 import { connectionGrants } from './studio-mcp/policy.js'
@@ -85,6 +87,52 @@ describe('Copilot Studio connection routes', () => {
     }
     throw new Error('Condition not reached.')
   }
+
+  it('binds a reviewed map to one local process, session and previous baseline and refuses content from the client',async()=>{
+    const {send,connection}=await start({signedIn:true})
+    await send('/api/studio/connection/environment','POST',{environment:'Contoso Dev'})
+    const status=await connection.status()
+    if(!status.signedIn)throw Error()
+    const company=(await send('/api/companies','POST',{name:'Example',version:1,entity:''})).data
+    const [source]=(await send('/api/process-catalog')).data as unknown as ManagedProcess[]
+    const adopted=(await send('/api/companies/adopt','POST',{companyId:company.id,companyVersion:1,processId:source.id,
+      processVersion:source.version,blueprintVersion:1,owner:'Buyer',reviewer:'Lead',metric:'Hours',goal:'Fewer delays',today:'',changes:'',direction:'reduce'})).data
+    const workflowId='11111111-1111-4111-8111-111111111111'
+    const link={name:'Receipt review',url:'https://copilotstudio.microsoft.com/environments/'+developmentId+'/flows/'+workflowId,
+      lifecycle:'draft',linkedAt:new Date().toISOString(),verification:'user-linked',blueprintVersion:1}
+    const p=(await send('/api/process-catalog','POST',{...adopted,workflows:[link]})).data as unknown as ManagedProcess
+    const target={company:company.id,companyVersion:1,process:p.id,processVersion:p.version,
+      blueprint:p.blueprintId,blueprintVersion:1,environmentId:developmentId,workflowId,linkedAt:p.workflows[0].linkedAt}
+    const read=vi.spyOn(StudioMcpObserver.prototype,'inspectCurrentState').mockResolvedValue({
+      workflowId,environmentId:developmentId,start:{kind:'manual',agents:0,financeReads:0,erpMcp:0,checkedAt:new Date().toISOString()},
+      steps:[{label:'Read receipt',role:'Action',id:1,after:[]}],
+    })
+    try {
+      const preview=()=>send('/api/studio/mcp/baseline-preview','POST',{target,previous:null,signInKey:status.signInKey})
+      const save=(ticket:unknown,patch:object={})=>send('/api/studio/mcp/baseline-save','POST',{ticket,target,confirmed:true,...patch})
+      const prior=await preview()
+      expect(prior.status).toBe(200)
+      const ticket=prior.data.ticket
+      const other=(await preview()).data.ticket
+      expect((await save(ticket,{map:prior.data.map})).status).toBe(400)
+      expect((await save(ticket,{confirmed:false})).status).toBe(400)
+      const saved=await save(ticket)
+      expect(saved.status).toBe(200)
+      expect((await save(ticket)).status).toBe(409)
+      expect((await save(other)).status).toBe(409)
+      expect((await preview()).status).toBe(409)
+      expect(read).toHaveBeenCalledTimes(2)
+      const history=await send('/api/workflow-baselines/history','POST',target)
+      expect(history.data).toEqual([saved.data])
+      expect(JSON.stringify(history.data)).not.toContain(String(ticket))
+      expect(JSON.stringify(history.data)).not.toContain(String(status.signInKey))
+      expect((await send('/api/workflow-baselines/forget','POST',{target,latest:saved.data.id})).data).toEqual({removed:true})
+      const stale=(await preview()).data.ticket
+      await send('/api/studio/connection/disconnect','POST',{})
+      expect((await save(stale)).status).toBe(409)
+      expect((await send('/api/workflow-baselines/history','POST',target)).data).toEqual([])
+    } finally {read.mockRestore()}
+  })
 
   it('selects the MCP transport without any browser generator or draft author', async () => {
     const { send } = await start()

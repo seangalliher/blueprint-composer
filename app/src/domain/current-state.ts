@@ -16,5 +16,19 @@ const step = z.strictObject({
 export const currentState = z.strictObject({
   workflowId:z.guid(), environmentId:z.guid(), start:observedStart,
   steps:z.array(step).min(1).max(200),
-})
+}).refine(({steps})=>{
+  const seen=new Map<number,z.infer<typeof step>>()
+  let edges=0
+  for(const row of steps) {
+    if(seen.has(row.id) || !!row.parent!==!!row.branch || (row.parent && !seen.has(row.parent)))return false
+    edges+=row.after.length
+    if(edges>1000 || new Set(row.after.map(p=>p.id)).size!==row.after.length)return false
+    for(const p of row.after) {
+      const previous=seen.get(p.id)
+      if(!previous || previous.parent!==row.parent || previous.branch!==row.branch)return false
+    }
+    seen.set(row.id,row)
+  }
+  return true
+},'Invalid workflow path')
 export type CurrentState = z.infer<typeof currentState>

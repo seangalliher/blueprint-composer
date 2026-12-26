@@ -13,7 +13,7 @@ function icon(role:Step['role']) {
   return Workflow
 }
 
-export function CurrentStateMap({map}:{map:CurrentState}) {
+export function CurrentStateMap({map,saved=false}:{map:CurrentState; saved?:boolean}) {
   const [focus,select]=useState<number>()
   const active=map.steps.find(s=>s.id===focus)
   const byId=new Map(map.steps.map(s=>[s.id,s]))
@@ -61,12 +61,12 @@ export function CurrentStateMap({map}:{map:CurrentState}) {
       })}</div>
     </div>)
   }
-  return <section className="cs-map" aria-label="Current-state blueprint">
-    <h3>Current-state blueprint</h3>
+  return <section className="cs-map" aria-label={saved?'Saved baseline':'Current-state blueprint'}>
+    <h3>{saved?'Saved baseline':'Current-state blueprint'}</h3>
     <small>Studio definition · {new Date(map.start.checkedAt).toLocaleString()} · {map.steps.length} steps</small>
     <p>Configured paths only. Select a step to trace its dependencies. Numbers identify steps, not execution order.</p>
     <strong className="cs-start"><Play size={15} aria-hidden="true"/>{labels[map.start.kind]} {map.start.interval}</strong>
     {draw(0)}
-    <p>Confirm the process boundaries, people and business outcome with the owner. Conditions, data values and actual runs are excluded. Closing discards this preview.</p>
+    <p>Confirm the process boundaries, people and business outcome with the owner. Conditions, data values and actual runs are excluded. {saved?'Saved locally for this company process.':'Closing discards this preview.'}</p>
   </section>
 }
