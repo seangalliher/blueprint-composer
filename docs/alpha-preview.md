@@ -1797,6 +1797,28 @@ In **Company model → Business Core → Configuration**, enter company and ledg
 
 In **Review**, save the draft and preview the private proposal. Download it only for an authorized read-only ERP MCP client. Use the included prompt to check the target, duplicate codes, legal entity fields and ledger references. A prompt alone cannot enforce permissions. Stop if the client cannot independently confirm the environment or references. The proposal is neither proof of readiness nor an instruction to provision a company.
 
+### Compare a company after setup
+
+If an administrator has created the company, keep the saved **New company**
+proposal open in **Review** and expand **Compare after setup**. Confirm the
+Finance address belongs to the proposed environment. In an authorized
+browser, open each generated read-only address and save the two JSON
+responses. Supply the LegalEntities and Ledgers files, each at most 16 KiB.
+The comparison expects the exact projected fields, one row per file and a
+matching host and company code. If a response is empty or inaccessible,
+check access and company scope with the administrator.
+
+Compare the country, accounting currency, fiscal calendar and chart of
+accounts with the saved proposal. Investigate any differences before
+continuing. Confirm address details, financial dimensions, structures and
+policies separately. The files stay in the browser. Composer rechecks the
+saved proposal against the local workspace before displaying results.
+Close the comparison to clear it.
+
+This check cannot establish export authenticity, time of observation,
+company creation or permission to deploy. It leaves the saved proposal,
+preflight and connected check history unchanged.
+
 ### Browse the Company Model
 
 Choose **Company model**, select a company, then toggle **Browse model**.

@@ -935,7 +935,44 @@ try {
   const content=JSON.parse(readFileSync(await (await privateFile).path(),'utf8'))
   expect(content).toMatchObject({intent:'read-only',revision:3,environmentId:envId,
     proposed:{entity:'NW02',street:'123 Sample Street'}})
+  const afterSetup=dialog.locator('details').filter({has:page.getByText('Compare after setup · NW02',{exact:true})}).last()
+  await afterSetup.locator(':scope > summary').click()
+  await field('Finance address for comparison').fill('test.operations.dynamics.com')
+  await field('I confirmed test.operations.dynamics.com belongs to this environment.').check()
+  const fileInput=(label,body)=>field(label+' response file').setInputFiles({
+    name:'result.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(body)),
+  })
+  const context='https://test.operations.dynamics.com/data/$metadata#'
+  const companyExport={'@odata.context':context+'LegalEntities(LegalEntityId,AddressCountryRegionISOCode)',
+    value:[{LegalEntityId:'NW02',AddressCountryRegionISOCode:content.proposed.country}]}
+  const ledgerExport={'@odata.context':context+'Ledgers(LegalEntityId,Name,AccountingCurrency,FiscalCalendar,ChartOfAccounts)',
+    value:[{LegalEntityId:'NW02',Name:'PRIVATE-LEDGER-NAME',AccountingCurrency:content.ledgerReferences.currency,
+      FiscalCalendar:content.ledgerReferences.calendar,ChartOfAccounts:'Different chart'}]}
+  const compareFiles=button('Compare with saved proposal')
+  const requests=[]
+  const collectRequest=req=>requests.push([req.method(),req.url(),req.postData()])
+  page.on('request',collectRequest)
+  await fileInput('Legal entity',companyExport)
+  await fileInput('Ledger',ledgerExport)
+  await compareFiles.press('Enter')
+  await expect(afterSetup).toContainText('3 of 4 values match')
+  await expect(afterSetup).toContainText('Chart of accounts · Differs')
+  await expect(afterSetup).not.toContainText('PRIVATE-LEDGER-NAME')
+  page.off('request',collectRequest)
+  expect(requests).toEqual([['GET',api+'company-design/'+central.id,null]])
+  await checkAccess(page,'Compare proposed company with local exports')
+  await fileInput('Legal entity',{...companyExport,value:[]})
+  await expect(afterSetup).not.toContainText('3 of 4 values match')
+  await compareFiles.click()
+  await expect(afterSetup).toContainText('An empty response does not prove absence')
+  await fileInput('Legal entity',companyExport)
   await map(central,crypto.randomUUID())
+  await compareFiles.click()
+  await expect(afterSetup).toContainText('The saved proposal has changed')
+  await expect(afterSetup).not.toContainText('3 of 4 values match')
+  await afterSetup.locator(':scope > summary').click()
+  await afterSetup.locator(':scope > summary').click()
+  await expect(field('Finance address for comparison')).toHaveValue('')
   await button('Download private proposal').click()
   await expect(dialog).toContainText('The target or revision changed')
   await button('Close dialog').click()

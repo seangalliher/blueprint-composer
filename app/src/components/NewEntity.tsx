@@ -1,3 +1,4 @@
+import { ProposalComparison } from './ProposalComparison'
 import { useState } from 'react'
 import { validId, type CoreFoundation } from '../domain/core-foundation'
 import { type CompanyView, entityConflicts } from '../domain/company-design'
@@ -67,6 +68,10 @@ export function DiscoveryHandoff({view,dirty}:{view:CompanyView;dirty:boolean}) 
         catch {set('Select and copy the prompt above.')}
       }}>Copy read-only prompt</button>
     </details>
+    <ProposalComparison key={view.current.company.id+'-'+file.revision} proposal={file} current={async()=>{
+      const fresh = await requestJson<CompanyView>('/api/company-design/'+view.current.company.id)
+      return JSON.stringify(proposal(fresh),null,2) === json
+    }}/>
     <p role="status">{message}</p>
   </section>
 }
