@@ -3,8 +3,48 @@
   max-width: 96vw;
 }
 .ownership .modal-inner {
-  overflow: auto;
   overflow-wrap: anywhere;
+  padding: 0 clamp(12px, 2vw, 20px) 18px;
+}
+.ownership .modal-inner > .panel-heading {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--pbc-surface);
+  padding: 10px 0;
+}
+.ownership .panel-heading h2 { margin: 0; }
+.ownership .modal-inner > p { margin: 12px 0; }
+.ownership :is(button,input,select,summary) { scroll-margin-top: 68px; }
+.ownership :is(.ownership-tools,.ownership-view) button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--pbc-border-strong);
+  border-radius: 9px;
+  background: var(--pbc-surface);
+  color: var(--pbc-text);
+  padding: 8px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.ownership :is(.ownership-tools,.ownership-view) button:enabled:hover {
+  border-color: var(--pbc-link);
+  background: var(--pbc-surface-soft);
+}
+.ownership :is(.ownership-tools,.ownership-view) button:disabled { cursor: default; opacity: .65; }
+.ownership .ownership-edit button.pf-primary {
+  color: var(--pbc-accent-fg);
+  background: var(--pbc-accent);
+}
+.ownership .ownership-edit button.pf-primary:enabled:hover { background: var(--pbc-accent-hover); }
+.ownership .ownership-tree button[draggable='true'] { cursor: grab; }
+.ownership .ownership-tree button[draggable='true']:active { cursor: grabbing; }
+.ownership-tree button span {
+  min-width: 0;
+  font-weight: 600;
 }
 .ownership-tools,
 .ownership-edit > div {
@@ -35,7 +75,7 @@
   max-height: 52dvh;
   padding: 4px;
 }
-.ownership-tree button {
+.ownership .ownership-tree button {
   width: 100%;
   justify-content: flex-start;
   text-align: left;
@@ -49,9 +89,12 @@
 }
 .ownership-tree small {
   display: block;
-  color: var(--pbc-text-soft);
+  color: var(--pbc-text-muted);
+  font-weight: 400;
+  margin-top: 3px;
 }
-.ownership button[aria-pressed='true'] {
+.ownership .modal-inner button[aria-pressed='true'],
+.ownership .modal-inner button[aria-pressed='true']:enabled:hover {
   background: var(--pbc-accent-soft);
   border-color: var(--pbc-link);
   color: var(--pbc-link);
@@ -74,6 +117,10 @@
   display: block;
   width: 100%;
   margin: 8px 0;
+}
+.ownership-edit > div:has(> label input[type="number"]) > button { align-self: end; margin-bottom: 10px; }
+@media (min-width: 721px) and (min-height: 520px) {
+  .ownership-tree { position: sticky; top: 68px; align-self: start; max-height: calc(100dvh - 130px); }
 }
 @media (max-width: 720px) {
   .ownership-view {

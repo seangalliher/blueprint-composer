@@ -836,6 +836,14 @@ the installed app, including the normal workbook digest check. A download
 failure blocks the preview upload. Pull requests run the SOP portion alone.
 The workbook stays in the disposable workspace. No tenant credentials are needed.
 
+For a separate layout pass, set both `PBC_A11Y=1` and `PBC_A11Y_MATRIX=1`
+in the test shell. The accessibility checkpoints then exercise 320×640,
+860×660 and 1366×768 with a dark system preference, plus 640×425 and
+1024×768 with a light preference. These five profiles request reduced motion
+and replace the usual two tall viewports for that run. An explicit Composer
+theme still takes precedence. Run the normal checks as well. These are
+automated checks and cannot establish first-use comprehension.
+
 On Windows with Edge and the matching build installed, run from `app` after
 `npm ci` in a fresh PowerShell session.
 
