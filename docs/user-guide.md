@@ -421,6 +421,10 @@ In **Browse model**, use **Show in each process** to find People, Agents,
 Workflows, Apps or Skills across the selected company. Search narrows the
 processes while the filter controls which roles and assets appear inside them.
 Choose an item to see where it is used. **Back to model** returns to that item.
+When you open a map or linked workflows from a role or asset, choose
+**Back to company model** to return to the same search and selection.
+This shortcut applies to the current session and checks the process and design
+versions before restoring your place. A changed design needs a fresh selection.
 An agent's accountable owner appears under People. Skills includes business skills.
 
 When reviewing changed controls, check any missing or detached policy sources

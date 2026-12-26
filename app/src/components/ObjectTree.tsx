@@ -54,15 +54,18 @@ function symbol(kind: string) {
   if (kind === 'Skill' || kind === 'Business skill') return GraduationCap
   return UserRound
 }
+export type TreePlace = { group:ModelGroup; object:string; process:string; branch:string }
+
 type Props = {
+  restore?: TreePlace
   traces: Map<string, Trace>
   entries: TreeEntry[]
   company: string
   matches: TreeEntry[]
   term: string
   select: (p: ManagedProcess) => void
-  inspect: (p: ManagedProcess, step?: string) => void
-  workflows: (p: ManagedProcess) => void
+  inspect: (p: ManagedProcess, step: string | undefined, place: TreePlace) => void
+  workflows: (p: ManagedProcess, place: TreePlace) => void
 }
 // Keep the native disclosure keyboard behavior without mounting hidden branches.
 function Branch({
@@ -87,7 +90,7 @@ function Branch({
 }
 
 export function ObjectTree(props: Props) {
-  const [group, choose] = useState<ModelGroup>('All')
+  const [group, choose] = useState<ModelGroup>(props.restore?.group ?? 'All')
   return (
     <div className="company-objects" role="region" aria-label="Company Model">
       <label className="model-group">Show in each process
@@ -103,6 +106,7 @@ export function ObjectTree(props: Props) {
 
 function ModelBranches({
   group,
+  restore,
   traces,
   entries,
   company,
@@ -116,7 +120,10 @@ function ModelBranches({
     () => indexObjects(entries, company),
     [entries, company],
   )
-  const [selected, pick] = useState('')
+  const [origin] = useState(() => restore?.group===group && matches.some(e=>e.p.id===restore.branch) &&
+    [restore.branch,restore.process].every(id=>processes.get(id)?.some(o=>o.id===restore.object)) ? restore : undefined)
+  const branch = useRef(origin?.branch ?? '')
+  const [selected, pick] = useState(origin?.object ?? '')
   const active = objects.get(selected)
   const previous = useRef<HTMLButtonElement | null>(null)
   const back = useRef<HTMLButtonElement | null>(null)
@@ -144,7 +151,7 @@ function ModelBranches({
         {[...areas].map(([area, rows]) => (
           <Branch
             key={area}
-            initial={areas.size === 1 || ((!!term || group !== 'All') && areas.size <= 10)}
+            initial={rows.some(e=>e.p.id===origin?.branch) || areas.size === 1 || ((!!term || group !== 'All') && areas.size <= 10)}
             title={
               <>
                 {area} · {rows.length}
@@ -156,7 +163,7 @@ function ModelBranches({
                 <Branch
                   key={p.id}
                   initial={
-                    rows.length === 1 || ((!!term || group !== 'All') && filtered.size <= 10)
+                    p.id === origin?.branch || rows.length === 1 || ((!!term || group !== 'All') && filtered.size <= 10)
                   }
                   title={
                     <>
@@ -176,7 +183,9 @@ function ModelBranches({
                         return (
                           <button
                             key={o.id}
+                            ref={origin?.branch===p.id && o.id===origin.object ? previous : undefined}
                             onClick={(event) => {
+                              branch.current = p.id
                               previous.current = event.currentTarget
                               pick(o.id)
                             }}
@@ -237,9 +246,11 @@ function ModelBranches({
                 <p>Referenced step unavailable</p>
               ) : (
                 <button
-                  onClick={() =>
-                    workflow ? workflows(entry.p) : inspect(entry.p, step)
-                  }
+                  onClick={() => {
+                    const place = {group, object:active.id, process:entry.p.id, branch:branch.current}
+                    if (workflow) workflows(entry.p, place)
+                    else inspect(entry.p, step, place)
+                  }}
                 >
                   {workflow
                     ? 'Review linked workflows'

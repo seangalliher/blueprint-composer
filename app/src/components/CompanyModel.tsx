@@ -1,7 +1,7 @@
 import { companyLabel } from '../domain/companies'
 import { GroupCoverage } from './GroupCoverage'
 import { ChangePlans } from './ChangePlans'
-import { ObjectTree } from './ObjectTree'
+import { ObjectTree, type TreePlace } from './ObjectTree'
 import { ListTree, ListChecks } from 'lucide-react'
 import { CompanyRollout } from './CompanyRollout'
 import { CompanyDesign } from './CompanyDesign'
@@ -30,11 +30,13 @@ import { GoalEvidence } from './GoalEvidence'
 import { GoalTrace } from './GoalTrace'
 import { CompanyGoals } from './CompanyGoals'
 import { CompanyStructure, type DirectoryPlace } from './CompanyStructure'
-import { ModelIndex } from './ModelIndex'
+import { ModelIndex, type IndexPlace } from './ModelIndex'
 import './CompanyModel.css'
 
+export type ModelPlace = TreePlace | IndexPlace
 type Selection = { term: string; processId: string }
 type Props = {
+  restore?: ModelPlace
   refresh:()=>void
   place?: DirectoryPlace
   rememberPlace: (place: DirectoryPlace | undefined) => void
@@ -47,14 +49,15 @@ type Props = {
   sample: boolean
   selection: Selection
   change: (next: Selection) => void
-  follow: (p: ManagedProcess, tab: 'Workflows' | 'Outcomes') => void
-  inspect: (p: ManagedProcess, step?: string) => void
+  follow: (p: ManagedProcess, tab: 'Workflows' | 'Outcomes', place?: ModelPlace) => void
+  inspect: (p: ManagedProcess, step?: string, place?: ModelPlace) => void
   strategy: (p: ManagedProcess, b: Blueprint) => ReactNode
   switchCompany: (id: string, processId: string) => void
 }
 
 export function CompanyModel({
   refresh,
+  restore: initialPlace,
   place,
   rememberPlace,
   directory,
@@ -71,7 +74,8 @@ export function CompanyModel({
   strategy,
   switchCompany,
 }: Props) {
-  const [tree, showTree] = useState(false)
+  const [restore, setRestore] = useState(initialPlace)
+  const [tree, showTree] = useState(!!initialPlace && 'object' in initialPlace)
   const [foundation, showCore] = useState('')
   const [group, compare] = useState(false)
   const [filter, narrow] = useState({query:'',state:'All'})
@@ -183,7 +187,9 @@ export function CompanyModel({
           )}
         />
       )}
-      <section aria-label="Find a process">
+      <section aria-label="Find a process"
+        onChangeCapture={restore ? () => setRestore(undefined) : undefined}
+        onClickCapture={restore ? () => setRestore(undefined) : undefined}>
         <div className="model-shortcuts">
           <button aria-pressed={tree} onClick={() => showTree(!tree)}>
             <ListTree />
@@ -242,13 +248,14 @@ export function CompanyModel({
         {tree ? (
           <ObjectTree
             key={company}
+            restore={restore && 'object' in restore ? restore : undefined}
             entries={entries}
             traces={traces}
             matches={matches}
             company={company}
             term={term.trim()}
             inspect={inspect}
-            workflows={(p) => follow(p, 'Workflows')}
+            workflows={(p,origin) => follow(p, 'Workflows',origin)}
             select={(p) => {
               change({ term: '', processId: p.id })
               showTree(false)
@@ -256,11 +263,12 @@ export function CompanyModel({
           />
         ) : (
           <ModelIndex
+            restore={restore && 'mode' in restore ? restore : undefined}
             matches={matches}
             active={active}
             select={(p) => change({ term, processId: p.id })}
             inspect={inspect}
-            workflows={(p) => follow(p, 'Workflows')}
+            workflows={(p,origin) => follow(p, 'Workflows',origin)}
             term={term}
           />
         )}

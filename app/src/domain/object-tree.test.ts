@@ -102,6 +102,21 @@ it('shows the human owner of each agent use within the right company and revisio
   expect(indexObjects(rows, 'a').processes.get('p0')?.some(o => o.kind === 'Agent owner')).toBe(false)
 })
 
+it('restores a shared agent from its searched branch only within the same scoped design', () => {
+  const entries = [entry('from','a'), entry('use','a'), entry('outside','b')]
+  const object = indexObjects(entries,'a').processes.get('from')!.find(o=>o.kind==='Agent')!.id
+  const render = (process:string, matches:TreeEntry[]) => renderToStaticMarkup(createElement(ObjectTree, {
+    traces:new Map(), company:'a', entries, matches, term:'Invoice',
+    restore:{group:'Agents',object,process,branch:'from'},
+    select:()=>{}, inspect:()=>{}, workflows:()=>{},
+  }))
+  expect(render('use',[entries[0]])).toContain('Back to model')
+  expect(render('outside',[entries[0]])).not.toContain('Back to model')
+  expect(render('use',[entries[1]])).not.toContain('Back to model')
+  entries[1]=entry('use','a',{...b,version:b.version+1})
+  expect(render('use',[entries[0]])).not.toContain('Back to model')
+})
+
 it('retains an unavailable step as a broken reference', () => {
   const a = entry('p1', 'a')
   a.links[0].step = 'missing'

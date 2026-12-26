@@ -34,7 +34,7 @@ import type { OutcomeSession } from '../ui/outcome-scorecard-helpers'
 import { InvoiceAlternative } from './InvoiceAlternative'
 import {WhatIf} from './WhatIf'
 import {InvoiceLab} from './InvoiceLab'
-import {CompanyModel} from './CompanyModel'
+import {CompanyModel, type ModelPlace} from './CompanyModel'
 import {StrategyLink} from './Strategy'
 import {ProcessPurpose} from './ProcessPurpose'
 import {current as currentStrategy,exampleStrategy,type Strategy} from '../domain/strategy'
@@ -78,6 +78,9 @@ export function Portfolio() {
   const sample = new URLSearchParams(location.search).get('org') === 'sample'
   const [data, setData] = useState<{ processes: ManagedProcess[]; blueprints: Blueprint[]; origins?: BootstrapData['origins']; mode?: BootstrapData['capabilities']['mode'] }>(() => sample ? sampleOrganization() : { processes: [], blueprints: [] })
   const [place,rememberPlace]=useState<DirectoryPlace>()
+  const [modelVisit,visitModel]=useState<{
+    place:ModelPlace; company:string; assigned:string; blueprint:string; version:number; revision:number
+  }>()
   const [modelSelection,setModelSelection]=useState({term:'',processId:''})
   const [plans,setPlans]=useState<Strategy[]>(()=>sample?[exampleStrategy(data.processes.find(p=>p.id===invoiceId)!,data.blueprints.find(b=>b.id===example)!)]:[])
   const [directory,setDirectory] = useState<Directory>({companies:[],adoptions:[]})
@@ -221,8 +224,9 @@ export function Portfolio() {
     })
     return () => cancelAnimationFrame(frame)
   }, [active,stage])
-  function go(next: Partial<View>) {
+  function go(next: Partial<View>, source?: ModelPlace | 'return') {
     if (busy) return
+    if (source !== 'return') visitModel(source && modelOrigin(source))
     feedback('')
     if (next.id !== id) change('Recurring')
     const v = { ...start, company:view.company, ...next }
@@ -235,8 +239,8 @@ export function Portfolio() {
     setView(v)
     document.querySelector('.pf-main')?.scrollTo(0, 0)
   }
-  function open(p: ManagedProcess, t: Tab = 'Overview', w?: WorkflowLink) {
-    go({ company:sample?'':companyOf(p), page: 'Processes', area: p.businessArea, id: p.id, drawing: t==='Blueprint', tab: t, workflow: w?.url ?? '' })
+  function open(p: ManagedProcess, t: Tab = 'Overview', w?: WorkflowLink, source?: ModelPlace) {
+    go({ company:sample?'':companyOf(p), page: 'Processes', area: p.businessArea, id: p.id, drawing: t==='Blueprint', tab: t, workflow: w?.url ?? '' }, source)
   }
   function choose(name: string) { go(sample?{page:'Processes',area:name,mode:'List'}:{page:'Portfolio',area:name,search,gap,mode:'Map'}) }
   function trial() { report(invoiceRehearsal(prior, 10, received === '' ? NaN : Number(received))) }
@@ -350,6 +354,28 @@ export function Portfolio() {
   const starter = !sample && !records.length && blueprints.find(b=>b.id===example)
   const current = rows.find(p=>p.id===previewId) ?? (sample && rows.find(p=>p.id===invoiceId) || areas[0]?.rows[0])
   const design = blueprints.find(b=>b.id===current?.blueprintId)
+  // Keep the drill-down in memory only. Never restore an asset against a different revision.
+  function modelOrigin(place: ModelPlace) {
+    const p=records.find(item=>item.id===place.process)
+    const b=blueprints.find(item=>item.id===p?.blueprintId)
+    if (p && b) return {place, company:view.company, assigned:companyOf(p),
+      blueprint:b.id, version:b.version, revision:p.version}
+  }
+  const visited=records.find(p=>p.id===modelVisit?.place.process)
+  const sameDesign=modelVisit && visited && companyOf(visited)===modelVisit.assigned &&
+    visited.version===modelVisit.revision && visited.blueprintId===modelVisit.blueprint &&
+    blueprints.some(b=>b.id===modelVisit.blueprint && b.version===modelVisit.version)
+  const modelBack = modelVisit && visited && (process ?? current)?.id===visited.id &&
+    (sample || view.company===modelVisit.assigned) &&
+    <button className="pf-link" disabled={busy} onClick={()=>{
+      const company=modelVisit.company
+      go({page:'Company model',company},'return')
+      if(!sameDesign) {
+        visitModel(undefined)
+        setModelSelection({term:'',processId:''})
+        feedback('This design changed. Choose the current revision in the company model.')
+      }
+    }}><ArrowLeft/>Back to company model</button>
   const goal=plans.find(s=>s.processId===current?.id)
   const participant=goal?.assignments.find(a=>a.stepId===trail(current).step)
   const mapHome=page==='Portfolio' && mode==='Map' && !id && !!current && ready && !sample
@@ -400,6 +426,7 @@ export function Portfolio() {
     <section className="map-preview">
       <div className="pf-between">
         <div className="map-heading">
+          {modelBack}
           <small><button className="map-crumb" aria-expanded={!collapsed} onClick={()=>collapse(!collapsed)}>{collapsed?'Show areas':'Hide areas'}</button> · <button className="map-crumb" onClick={()=>go({company:sample?'':companyOf(current)})}>{sample?'Northwind':label(current)}</button> / <button className="map-crumb" onClick={()=>choose(current.businessArea)}>{current.businessArea}</button></small>
           <h2>{current.name}</h2><small>{current.ownerRole} · {design?'v'+design.version+' · '+design.reviewStatus:'No blueprint'}</small>
         </div>
@@ -472,7 +499,7 @@ export function Portfolio() {
         {error && <p role="alert">{error}</p>}
         {process && blueprint ? <>
           <div className="pf-between">
-            <div><button className="pf-link" onClick={()=>returnMap(process)}><ArrowLeft/>Process map</button>
+            <div>{modelBack}<button className="pf-link" onClick={()=>returnMap(process)}><ArrowLeft/>Process map</button>
             <button className="pf-link" onClick={()=>{preview(process.id);go({company:sample?'':companyOf(process)})}}>{sample?'Northwind':label(process)}</button>
             <button className="pf-link" onClick={() => {preview(process.id);choose(process.businessArea)}}>{process.businessArea}</button></div>
             {process.bpc && <button className="pf-link" onClick={()=>go({page:'Business Process Catalog',search:process.bpc?.bpcRelease==='2026-11'?process.bpc?.bpcSequenceId??'':''})}>Catalog {process.bpc.bpcRelease} / {[process.bpc.bpcAreaTitle,process.bpc.bpcGroup,process.bpc.bpcProcess,process.bpc.bpcScenario].filter(Boolean).join(' / ')} · {process.bpc.bpcSequenceId}</button>}
@@ -587,15 +614,18 @@ export function Portfolio() {
             : matches('Company templates required optional shared processes') && <button className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView('templates')}>
               <Building2/><span>Company templates<small>Group shared processes and tailor them for a company.</small></span>Browse
             </button>} guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/></>}
-          {page === 'Company model' && ready && <CompanyModel refresh={()=>reload(x=>x+1)} place={place} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={sample}
+          {page === 'Company model' && explain && <p role="status">{explain}</p>}
+          {page === 'Company model' && ready && <CompanyModel
+            restore={sameDesign && modelVisit?.company===view.company ? modelVisit.place : undefined}
+            refresh={()=>reload(x=>x+1)} place={place} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={sample}
             records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
-            selection={modelSelection} change={setModelSelection} follow={(p,tab)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab)}}
+            selection={modelSelection} change={setModelSelection} follow={(p,tab,source)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab,undefined,source)}}
             switchCompany={(company,processId)=>{setModelSelection({term:'',processId});go({page:'Company model',company})}}
-            inspect={(p,step)=>{
+            inspect={(p,step,source)=>{
               setModelSelection(old=>({...old,processId:p.id}))
               trail(p).update({step,flow:false,lens:undefined})
               preview(p.id)
-              go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'})
+              go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'},source)
             }}/>}
           {['Settings','Connections','Diagnostics'].includes(page) && <div role="group" aria-label="Settings sections" className="settings-sections">
             {(['Settings','Connections','Diagnostics'] as const).map(section=>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   Bot,
   Blocks,
@@ -21,6 +21,7 @@ const modes = {
   Skills: GraduationCap,
 }
 type Mode = keyof typeof modes
+export type IndexPlace = { mode: Mode; process: string; title: string; step?: string }
 type Entry = {
   p: ManagedProcess
   b?: Blueprint
@@ -102,15 +103,19 @@ export function ModelIndex({
   inspect,
   workflows,
   term,
+  restore,
 }: {
+  restore?: IndexPlace
   matches: Entry[]
   active?: Entry
   select: (p: ManagedProcess) => void
-  inspect: (p: ManagedProcess, step?: string) => void
-  workflows: (p: ManagedProcess) => void
+  inspect: (p: ManagedProcess, step: string | undefined, place: IndexPlace) => void
+  workflows: (p: ManagedProcess, place: IndexPlace) => void
   term: string
 }) {
-  const [mode, setMode] = useState<Mode>('Processes')
+  const [mode, setMode] = useState<Mode>(restore?.mode ?? 'Processes')
+  const source = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => { source.current?.focus() }, [])
   const results = matches.flatMap((e) => {
     const all = items(e, mode)
     const hits = all.filter((x) =>
@@ -164,13 +169,14 @@ export function ModelIndex({
             key={e.p.id + '-' + i}
             aria-pressed={mode === 'Processes' ? active === e : undefined}
             disabled={item.missing}
-            onClick={() =>
-              item.workflow
-                ? workflows(e.p)
-                : item.step
-                  ? inspect(e.p, item.step)
-                  : select(e.p)
-            }
+            ref={restore?.mode===mode && restore.process===e.p.id &&
+              restore.step===item.step && restore.title===item.title ? source : undefined}
+            onClick={() => {
+              if (!item.workflow && !item.step) return select(e.p)
+              const place = {mode,process:e.p.id,title:item.title,step:item.step}
+              if (item.workflow) workflows(e.p, place)
+              else inspect(e.p,item.step, place)
+            }}
           >
             <span>
               <small>
