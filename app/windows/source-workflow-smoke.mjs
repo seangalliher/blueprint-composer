@@ -158,10 +158,22 @@ try {
   }
   const original = page.getByRole('textbox', { name: 'Original procedure' })
   await expect(original).toBeVisible()
+  const previewSteps = page.getByText('Preview 2 suggested steps')
+  await expect(previewSteps).toBeInViewport()
+  expect((await previewSteps.boundingBox()).x).toBeGreaterThan((await original.boundingBox()).x + (await original.boundingBox()).width)
+  for (const width of [320, 640]) {
+    await page.setViewportSize({ width, height: width === 320 ? 720 : 425 })
+    await previewSteps.scrollIntoViewIfNeeded()
+    await expect(previewSteps).toBeInViewport({ ratio: 1 })
+    expect(await page.locator('.guide-body').evaluate(body => body.scrollWidth <= body.clientWidth + 1)).toBe(true)
+  }
+  await page.setViewportSize({ width: 1280, height: 840 })
+  await checkAccess(page,'Original procedure and suggestions')
   await expect(button('Save process')).toBeDisabled()
   await page.getByText('Preview 2 suggested steps').click()
   await button('Use suggestions for review').click()
 
+  await expect(field('Responsible role').first()).toBeFocused()
   await expect(field('Responsible role').first()).toHaveValue('clerk')
   await expect(
     page.getByRole('combobox', { name: 'Classification' }).last(),

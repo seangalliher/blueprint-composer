@@ -77,6 +77,9 @@ validate** to finish without sending a definition to Studio.
 
    > The clerk checks evidence. A manager must approve the return.
 
+   Compare **Original procedure** with **Process steps** side by side in a
+   wide window. In a narrow window, scroll below the source to find the steps.
+
 2. Optionally open **Portfolio details**. Choose an existing business area
    or enter a new one, set the owner role, and define the intended outcome.
    For example, use **Order to cash**, **Returns lead** and a goal to

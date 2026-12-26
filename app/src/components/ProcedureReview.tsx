@@ -60,15 +60,12 @@ export function ProcedureReview({
   const usable = quote.length > 0 && quote.length <= 1200
   return (
     <section className="procedure-review">
-      <p>
-        Highlight a passage to add a step. Check the sequence, name each responsible role and identify rules
-        and approvals. Nothing runs from this review.
-      </p>
+      <div className="procedure-source">
       <label>
         Original procedure
         <textarea
           ref={original}
-          rows={6}
+          rows={source.length>300 ? 9 : 4}
           readOnly
           value={source}
           onSelect={(e) => capture(e.currentTarget)}
@@ -76,6 +73,7 @@ export function ProcedureReview({
           onKeyUp={(e) => capture(e.currentTarget)}
         />
       </label>
+      <p>Highlight a passage or choose a line to add it as a step.</p>
       {[
         {title:'Check approval wording', cues:approvals, count:shown, more:reveal, type:'approval wording',
           help:'These English phrases may need a human decision. Check the surrounding text, especially exceptions and repeated wording. No steps change automatically.'},
@@ -102,49 +100,6 @@ export function ProcedureReview({
         })}
         {group.cues.length>group.count && <button type="button" onClick={()=>group.more(group.count+5)}>Show more {group.type}</button>}
       </details>)}
-      {roles.length>0 && <details>
-        <summary>Review suggested roles ({roles.length})</summary>
-        <p>These names come from the procedure. Applying them fills empty roles only. Check approvals separately.</p>
-        <ol>
-          {roles.map(({index,role})=><li key={index} value={index+1}>
-            <strong>{role}</strong> · {rows[index].action}
-          </li>)}
-        </ol>
-        <button type="button" onClick={()=>{
-          const next=rows.slice()
-          for (const {index,role} of roles) next[index]={...rows[index],role}
-          change(next)
-          const first=roles[0].index
-          requestAnimationFrame(()=>fields.current[first]?.focus())
-        }}>Fill suggested roles</button>
-      </details>}
-      {suggestions.length > 0 && (
-        <details>
-          <summary>Preview {suggestions.length} suggested steps</summary>
-          <p>
-            Check the original for missing steps, especially exceptions and sentences containing “not” or
-            “never”. Add those passages manually. Give long excerpts a short action name before saving.
-          </p>
-          {suggestions.map((s, i) => (
-            <blockquote key={i}>
-              <b>
-                {s.role} · {s.kind}
-              </b>
-              <br />
-              {s.quote}
-            </blockquote>
-          ))}
-          <button
-            type="button"
-            onClick={() => {
-              select('')
-              change(suggestions)
-            }}
-          >
-            Use suggestions for review
-          </button>
-        </details>
-      )}
       {parts.length > 0 && (
         <details open={!rows.length}>
           <summary>Choose a sentence or line</summary>
@@ -181,9 +136,57 @@ export function ProcedureReview({
       >
         Add selected passage
       </button>
-      <p>
-        {rows.length} steps · {rows.filter((r) => !r.role.trim() || !r.action.trim()).length} incomplete
-      </p>
+      </div>
+      <div className="procedure-actions">
+      <strong>Process steps</strong>
+      {roles.length>0 && <details>
+        <summary>Review suggested roles ({roles.length})</summary>
+        <p>These names come from the procedure. Applying them fills empty roles only. Check approvals separately.</p>
+        <ol>
+          {roles.map(({index,role})=><li key={index} value={index+1}>
+            <strong>{role}</strong> · {rows[index].action}
+          </li>)}
+        </ol>
+        <button type="button" onClick={()=>{
+          const next=rows.slice()
+          for (const {index,role} of roles) next[index]={...rows[index],role}
+          change(next)
+          const first=roles[0].index
+          requestAnimationFrame(()=>fields.current[first]?.focus())
+        }}>Fill suggested roles</button>
+      </details>}
+      {suggestions.length > 0 && (
+        <details className="procedure-suggestions">
+          <summary>Preview {suggestions.length} suggested steps</summary>
+          <p>
+            Check the original for missing steps, especially exceptions and sentences containing “not” or
+            “never”. Add those passages manually. Give long excerpts a short action name before saving.
+          </p>
+          {suggestions.map((s, i) => (
+            <blockquote key={i}>
+              <b>
+                {s.role} · {s.kind}
+              </b>
+              <br />
+              {s.quote}
+            </blockquote>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              select('')
+              change(suggestions)
+              requestAnimationFrame(()=>fields.current[0]?.focus())
+            }}
+          >
+            Use suggestions for review
+          </button>
+        </details>
+      )}
+      {!rows.length && <p>{suggestions.length?'Review the suggestions or add a passage from the original procedure.':'Add a passage from the procedure to begin.'}</p>}
+      {!!rows.length && <p role="status">
+        {rows.length} {rows.length===1?'step':'steps'} · {rows.filter((r) => !r.role.trim() || !r.action.trim()).length} incomplete
+      </p>}
       {rows.map((r, i) => {
         const hint=listSuggestion(r)
         return (
@@ -196,6 +199,7 @@ export function ProcedureReview({
             Action
             <input data-procedure-action="" maxLength={150} value={r.action} onChange={(e) => update(i, { action: e.target.value })} />
           </label>
+          <div className="procedure-pair">
           <label>
             Responsible role
             <input data-procedure-role="" ref={el=>{fields.current[i]=el}} maxLength={120} value={r.role} onChange={(e) => update(i, { role: e.target.value })} />
@@ -208,6 +212,7 @@ export function ProcedureReview({
               ))}
             </select>
           </label>
+          </div>
           <div className="pf-tools">
             {hint?.role && !r.role.trim() && <button type="button" onClick={()=>{
               update(i,{role:hint.role})
@@ -245,6 +250,7 @@ export function ProcedureReview({
         </fieldset>
         )
       })}
+      </div>
     </section>
   )
 }

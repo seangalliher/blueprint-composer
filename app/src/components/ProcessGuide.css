@@ -51,3 +51,64 @@
 .procedure-review label:has(select) { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .procedure-review blockquote{margin:4px;padding-inline-start:10px;border-inline-start:3px solid var(--pbc-accent)}
 .procedure-review details button{display:block;text-align:left;white-space:normal;width:100%;height:auto;margin-block:5px}
+
+/* Keep the source and the reviewed design visible together at desktop widths. */
+.modal.guide:has(.procedure-review) { width: 1160px; }
+.guide:has(.procedure-review) .panel-heading { padding-block: 8px; }
+.guide:has(.procedure-review) .panel-heading h2 { margin: 0; }
+.guide:has(.procedure-review) .guide-body { padding: clamp(14px,2vw,26px); }
+.guide:has(.procedure-review) .guide-rail { padding-block: 10px; }
+.procedure-review {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-items: start;
+  gap: 16px;
+  margin-top: 14px;
+}
+.procedure-review :is(.procedure-source,.procedure-actions) { min-width: 0; }
+.procedure-source {
+  background: var(--pbc-bg);
+  border-radius: 12px;
+  padding: 14px;
+}
+.procedure-review .procedure-source > label { margin-top: 0; }
+.procedure-review .procedure-source > p { margin: 6px 0; font-size: 14px; }
+.procedure-review .procedure-suggestions {
+  margin-top: 10px;
+  padding: 6px 16px;
+  background: var(--pbc-accent-soft);
+  border-radius: 10px;
+}
+.procedure-review .procedure-suggestions summary { color: var(--pbc-text); }
+.procedure-review .procedure-suggestions blockquote { margin-block: 14px; }
+.procedure-review .procedure-actions fieldset { padding: 12px; margin-inline: 0; }
+.procedure-review .procedure-actions legend { padding-inline: 6px; font-weight: 650; color: var(--pbc-link); }
+.procedure-review .procedure-actions .pf-tools { gap: 6px; margin: 10px 0 0; }
+.procedure-review button:not(.button) {
+  font: inherit;
+  font-size: 14px;
+  background: var(--pbc-surface);
+  color: var(--pbc-link);
+  border-radius: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--pbc-border-strong);
+  min-height: 38px;
+  cursor: pointer;
+}
+.procedure-review button:not(.button):hover:enabled { background: var(--pbc-accent-soft); }
+.procedure-review button:disabled { opacity: .55; cursor: default; }
+.procedure-review .procedure-suggestions button:not(.button) {
+  background: var(--pbc-accent);
+  color: var(--pbc-accent-fg);
+  text-align: center;
+  font-weight: 600;
+}
+.procedure-review .procedure-suggestions button:not(.button):hover:enabled { background: var(--pbc-accent-hover); }
+@media (min-width: 860px) {
+  .procedure-review { grid-template-columns: minmax(0,2fr) minmax(0,3fr); gap: 22px; }
+  .procedure-review .procedure-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .procedure-review .procedure-pair label { min-width: 0; margin: 0; }
+}
+@media (min-width: 860px) and (min-height: 650px) {
+  .procedure-source { position: sticky; top: 0; max-height: calc(100dvh - 280px); overflow: auto; }
+}

@@ -242,6 +242,7 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
           <p>AP still owns matching, posting and payment.</p>
           <InvoiceRehearsal strict={strictPrice} select={setStrictPrice} busy={!!busy}/>
           {strictPrice && <p>Save a separate 1% process for supplied invoice data. The standard process and Finance sandbox check stay unchanged.</p>}</>
+          : editing ? <p>Check the sequence, roles and approvals. Saving creates a local design. Nothing runs.</p>
           : <p>Check the steps and roles. After saving, open your blueprint to review decisions and prepare a workflow. The guided Finance check is available only for the sample invoice.</p>}
         {!doc.pilot && <details ref={details}>
           <summary>Portfolio details · {context.businessArea || 'Choose a business area'} · {context.outcome.metric || 'Set a measure'}</summary>
