@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Monday only",
+    "evidence": {"order":"PO1","line":"1","currency":"USD","ordered":10,"billed":10,"orderUnitCents":10000,"invoiceUnitCents":10000,"receipts":[{"order":"PO1","line":"1","id":"MON","units":8}]},
+    "expected": {"reason":"quantity_mismatch","receivedUnits":8,"priceDifferenceCents":0,"requiresReview":true}
+  },
+  {
+    "name": "Both deliveries",
+    "evidence": {"order":"PO1","line":"1","currency":"USD","ordered":10,"billed":10,"orderUnitCents":10000,"invoiceUnitCents":10000,"receipts":[{"order":"PO1","line":"1","id":"MON","units":8},{"order":"PO1","line":"1","id":"TUE","units":2}]},
+    "expected": {"reason":"within_example_limits","receivedUnits":10,"priceDifferenceCents":0,"requiresReview":true}
+  },
+  {
+    "name": "Repeated Tuesday receipt",
+    "evidence": {"order":"PO1","line":"1","currency":"USD","ordered":10,"billed":10,"orderUnitCents":10000,"invoiceUnitCents":10000,"receipts":[{"order":"PO1","line":"1","id":"MON","units":8},{"order":"PO1","line":"1","id":"TUE","units":2},{"order":"PO1","line":"1","id":"TUE","units":2}]},
+    "expected": {"reason":"duplicate_receipt","receivedUnits":null,"priceDifferenceCents":null,"requiresReview":true}
+  },
+  {
+    "name": "Tuesday reversed",
+    "evidence": {"order":"PO1","line":"1","currency":"USD","ordered":10,"billed":10,"orderUnitCents":10000,"invoiceUnitCents":10000,"receipts":[{"order":"PO1","line":"1","id":"MON","units":8},{"order":"PO1","line":"1","id":"TUE","units":2},{"order":"PO1","line":"1","id":"REV","units":-2}]},
+    "expected": {"reason":"invalid_evidence","receivedUnits":null,"priceDifferenceCents":null,"requiresReview":true}
+  },
+  {
+    "name": "Tuesday on another line",
+    "evidence": {"order":"PO1","line":"1","currency":"USD","ordered":10,"billed":10,"orderUnitCents":10000,"invoiceUnitCents":10000,"receipts":[{"order":"PO1","line":"1","id":"MON","units":8},{"order":"PO1","line":"2","id":"TUE","units":2}]},
+    "expected": {"reason":"different_line","receivedUnits":null,"priceDifferenceCents":null,"requiresReview":true}
+  },
+  {
+    "name": "Higher price",
+    "evidence": {"order":"PO1","line":"1","currency":"USD","ordered":10,"billed":10,"orderUnitCents":10000,"invoiceUnitCents":10300,"receipts":[{"order":"PO1","line":"1","id":"MON","units":8},{"order":"PO1","line":"1","id":"TUE","units":2}]},
+    "expected": {"reason":"price_variance","receivedUnits":10,"priceDifferenceCents":3000,"requiresReview":true}
+  }
+]

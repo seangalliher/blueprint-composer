@@ -60,6 +60,9 @@ A workflow that checks only Monday's receipt will keep reporting a shortage
 even after the second delivery. Two companies can learn from that mistake
 without using the same chart of accounts or approval limits.
 
+[Replay the six synthetic cases](implementation/receipt-replay.md) to see
+which discrepancy disappears and which decisions stay with the reviewer.
+
 1. **Optimize locally.** Compare all eligible receipts for the order line
    in the same unit, accounting for reversals. Hold ambiguous matches for
    investigation. Test eight plus two, a reversed second receipt and a

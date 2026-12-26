@@ -9,6 +9,32 @@ main = runpy.run_path(str(sample.with_suffix(".py")))["main"]
 examples = json.loads(sample.with_suffix(".json").read_text(encoding="utf8"))
 
 
+class CommunityReplay(unittest.TestCase):
+    def test_split_delivery(self):
+        path = Path(__file__).with_name("receipt-replay.json")
+        cases = json.loads(path.read_text(encoding="utf8"))
+        self.assertEqual([case["name"] for case in cases], [
+            "Monday only", "Both deliveries", "Repeated Tuesday receipt",
+            "Tuesday reversed", "Tuesday on another line", "Higher price",
+        ])
+        for case in cases:
+            with self.subTest(case=case["name"]):
+                data = case["evidence"]
+                rows = data["receipts"]
+                # Illustrative old rule uses the earliest delivery only.
+                first = rows[0]["units"]
+                self.assertLess(first, data["billed"])
+                for order in [rows, rows[::-1]]:
+                    raw = json.dumps(dict(data, receipts=order))
+                    result = main({"evidence": raw})
+                    self.assertEqual(result, case["expected"])
+                    self.assertIs(result["requiresReview"], True)
+                    self.assertEqual(result["reason"] == "within_example_limits",
+                                     case["name"] == "Both deliveries")
+                print(f'{case["name"]} | first receipt: {first}/{data["billed"]}'
+                      f' | revised: {result["reason"]} | human review required')
+
+
 class ReceiptTests(unittest.TestCase):
     def test_displayed_cases(self):
         for case in examples:
