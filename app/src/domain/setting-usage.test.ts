@@ -1,5 +1,7 @@
 import { it,expect } from 'vitest'
-import { settingUsage } from './setup-plan'
+import { settingUsage, setupPlan, setupPriorities } from './setup-plan'
+import { packs, type Design } from './company-design'
+import { emptyFoundation } from './core-foundation'
 
 const process={name:'Review',id:'one',blueprint:'b',revision:1,owner:'Controller',
   steps:[{id:'review',kind:'approval' as const,label:'Approve'},{id:'check',kind:'rule' as const,label:'Compare'}],
@@ -20,6 +22,27 @@ it('groups by setting and process ID, even with duplicate names and overlapping 
   expect(settingUsage([process],[],[bundle]).shared).toBe(0)
   const linked=settingUsage([process,other],[link],[bundle])
   expect(linked.rows.find(r=>r.key==='procurement')?.uses[1].reasons).toEqual(['Linked · Approve · Confirm approver'])
+})
+
+it('prioritizes a shared check once, then advances only when its prerequisites match',()=>{
+  const environmentId=crypto.randomUUID()
+  const draft:Design={
+    ...packs.Acquisition,pack:'Acquisition',environment:'Dynamics 365',owner:'Controller',
+    country:'US',currency:'USD',calendar:'Fiscal',ledger:'Standard',
+    core:{...emptyFoundation('ABC'),environmentId,mode:'Existing company'},
+  }
+  const report=settingUsage([process,other,other],[{...link,setting:'structures'}])
+  const rank=()=>setupPriorities(report,setupPlan('ABC',draft))
+  expect(rank().map(r=>[r.key,r.count])).toEqual([['ledger',2],['entity',1],['country',1],['calendar',1]])
+  expect(rank()[0].action).toBe('Collect evidence')
+  draft.core!.observation={environmentId,entity:'ABC',date:'2025-01-01',source:'Finance',values:{ledger:'Legacy'}}
+  expect(rank()[0].action).toBe('Resolve difference')
+  draft.core!.observation.values.ledger='Standard'
+  expect(rank()[0]).toMatchObject({key:'dimensions',count:2,action:'Define target'})
+  expect(rank().some(r=>r.key==='structures')).toBe(false)
+  expect(setupPriorities(report,setupPlan('XYZ',draft))).toEqual([])
+  expect(setupPriorities(report,null)).toEqual([])
+  expect(setupPriorities(settingUsage([other],[{...link,revision:2}]),setupPlan('ABC',draft))).toEqual([])
 })
 
 it('discloses stale and ambiguous requirements without attaching them to an unrelated step',()=>{

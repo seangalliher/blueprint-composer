@@ -204,6 +204,18 @@ export function setupPlan(
   return { blocked, conflicts, steps: traced, canDeploy: false as const }
 }
 
+// Only recommend a check whose own prerequisites have matching entries.
+// A process with two paths to the same setting still counts once.
+export function setupPriorities(report: ReturnType<typeof settingUsage>, plan: ReturnType<typeof setupPlan>) {
+  if (!plan || plan.blocked) return []
+  const uses = new Map(report.rows.map(row => [row.key, row.uses]))
+  return plan.steps.flatMap(step => {
+    const consumers = uses.get(step.key)
+    if (!consumers || step.reusable || step.waiting.length) return []
+    return [{ key: step.key, label: step.label, count: consumers.length, action: step.action }]
+  }).sort((a, b) => b.count - a.count)
+}
+
 // Compare like-for-like recorded values. Blank, absent and unavailable are
 // distinct. Never carry private observations across entities or environments.
 export function setupChanges(
