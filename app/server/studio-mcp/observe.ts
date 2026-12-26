@@ -1,3 +1,4 @@
+import { readStart } from './observed-start.js'
 import { DetailedApiError } from '../errors.js'
 import { AUTOMATION_LIMITS, importAutomationSnapshot, WDL_SCHEMA } from '../automation-import.js'
 import { requireValidBlueprint } from '../../src/domain/blueprint.js'
@@ -438,6 +439,25 @@ export class StudioMcpObserver {
     const liveTools = await this.connection.onlineToolDescriptors(signal)
     assertUsedToolsUnchanged(baseline.onlineTools, liveTools, usedTools)
     return liveTools
+  }
+
+  async inspectStart(workflowId:string,environmentId:string,signInKey:string,signal?:AbortSignal) {
+    return this.connection.runExclusive(async ()=>{
+      await this.requireSignedInEnvironment(signal,environmentId,signInKey)
+      const tools = await this.assertToolsApproved(['manage_workflows'],signal)
+      await this.connection.clearReadCache(signal)
+      const reply = await this.connection.callOnlineTool('manage_workflows',{
+        action:'get_definition',parameters:{workflowId},...inlineResponseMode(tools,'manage_workflows'),
+      },{timeoutMs:45_000,signal})
+      await this.requireSignedInEnvironment(signal,environmentId,signInKey)
+      const data = unwrapMcpEnvelope(reply.json)
+      try {
+        if (reply.isError || data.failed) throw Error()
+        return readStart(data.payload,environmentId,workflowId,this.now().toISOString())
+      } catch {
+        throw new DetailedApiError('STUDIO_CALL_FAILED','Could not confirm the linked Studio definition.')
+      }
+    })
   }
 
   async listInventory(

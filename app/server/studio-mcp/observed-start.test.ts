@@ -1,0 +1,44 @@
+import { expect,it } from 'vitest'
+import { compareStart } from '../../src/domain/observed-start.js'
+import { readStart } from './observed-start.js'
+
+const checkedAt = new Date().toISOString()
+const environmentId = '11111111-1111-4111-8111-111111111111'
+const workflowId = '22222222-2222-4222-8222-222222222222'
+const inspect = (triggers:object,actions:object={},patch:object={}) => readStart({
+  environmentId,workflowId,definition:{triggers,actions},...patch,
+},environmentId,workflowId,checkedAt)
+const connector = (operationId:string,connector='shared_dynamicsax')=>({
+  type:'OpenApiConnection',inputs:{host:{apiId:'/providers/Microsoft.PowerApps/apis/'+connector,operationId},parameters:{note:'private'}},
+})
+
+it('separates the observed recurrence from task types without returning owner text',()=>{
+  const result = inspect({private:{type:'Recurrence',recurrence:{frequency:'Hour',interval:1}}},{
+    private:{type:'If',actions:{a:connector('GetItems')},else:{actions:{b:connector('InvokeMCP')}}},
+    loop:{type:'Foreach',actions:{c:connector('InvokeDefinition','shared_agentnode')}},
+    misleading:{type:'Compose',inputs:{actions:{invocation:connector('InvokeMCP')}}},
+    custom:connector('InvokeMCP','custom'),
+  })
+  expect(result).toEqual({kind:'schedule',interval:'Every hour',checkedAt,agents:1,financeReads:1,erpMcp:1})
+  expect(compareStart(result,'finance')).toMatch(/Different/)
+  const plan = {kind:'schedule',frequency:'Every hour',zone:'UTC',daylight:'Keep UTC time',caseKey:'Invoice',checkpoint:'Last'} as const
+  expect(compareStart(result,'schedule',plan)).toMatch(/interval match/)
+  expect(compareStart(result,'schedule',{...plan,frequency:'Every 4 hours'})).toMatch(/different interval/)
+})
+
+it('recognizes the connector operation independently from the event name',()=>{
+  const event = {...connector('SubscribeOnABusinessEvent'),type:'OpenApiConnectionWebhook'}
+  expect(inspect({a:event}).kind).toBe('finance')
+  expect(inspect({a:{...event,inputs:connector('SubscribeOnABusinessEvent','other').inputs}}).kind).toBe('event')
+  expect(inspect({a:event,b:event}).kind).toBe('unknown')
+  expect(inspect({manual:{type:'Request',kind:'Http'}}).kind).toBe('unknown')
+  expect(inspect({a:{type:'Request',kind:'Skills'}}).kind).toBe('agent')
+  expect(inspect({a:{type:'Request',kind:'Button'}}).kind).toBe('manual')
+})
+
+it('rejects mismatched identities, missing branches and oversized definitions',()=>{
+  for (const patch of [{workflowId:environmentId},{environmentId:workflowId},{editUrl:'https://invalid.example/'}])
+    expect(()=>inspect({},{},patch)).toThrow()
+  expect(()=>inspect({},{x:{type:'If'}})).toThrow()
+  expect(()=>inspect({},Object.fromEntries(Array.from({length:1001},(_,i)=>[i,{}])))).toThrow()
+})

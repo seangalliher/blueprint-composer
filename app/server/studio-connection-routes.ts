@@ -291,6 +291,28 @@ export function registerStudioConnectionRoutes(
     response.json(await withDisconnectSignal(response, signal => observer.collectionSupport(signal, parsed.data.target)))
   })
 
+  app.post('/api/studio/mcp/linked-start',async (request,response)=>{
+    response.setHeader('Cache-Control','no-store')
+    request.socket.setTimeout(60_000)
+    const parsed = z.strictObject({
+      processId:jobIdSchema,processVersion:z.int().positive(),workflowId:workflowGuidSchema,
+      environmentId:environmentIdQuerySchema,signInKey:z.string().regex(/^[a-f0-9]{32}$/),
+    }).safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const {processId,processVersion,workflowId,environmentId,signInKey} = parsed.data
+    const checkLink = () => {
+      const process = store.getProcess(processId)
+      if (!process || process.version!==processVersion || !process.workflows.some(item=>{
+        const id = studioWorkflowIdentity(item.url)
+        return id?.workflowId===workflowId.toLowerCase() && id.environmentId===environmentId.toLowerCase()
+      })) throw new ApiError('NOT_FOUND')
+    }
+    checkLink()
+    const result = await withDisconnectSignal(response,signal=>observer.inspectStart(workflowId,environmentId,signInKey,signal))
+    checkLink()
+    response.json(result)
+  })
+
   app.get('/api/studio/mcp/inventory', async (request, response) => {
     request.socket.setTimeout(60_000)
     const expectedSignIn = request.get('X-Composer-Sign-In')

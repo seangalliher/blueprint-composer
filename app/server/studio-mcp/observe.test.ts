@@ -203,6 +203,9 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       const reviewAccount = (await connection.status()).signInKey
       expect(reviewAccount).toBeTruthy()
       const scoped = { expectedEnvironmentId: SANDBOX_ENV_ID, expectedSignIn: reviewAccount }
+      await expect(observer.inspectStart(FLOW_A_ID,SANDBOX_ENV_ID,reviewAccount!)).resolves.toMatchObject({kind:'manual'})
+      await expect(observer.inspectStart(FLOW_A_ID,SANDBOX_ENV_ID,'stale')).rejects.toMatchObject({code:'STUDIO_ENVIRONMENT_MISMATCH'})
+      await expect(observer.inspectStart(FLOW_B_ID,SANDBOX_ENV_ID,reviewAccount!)).rejects.toMatchObject({code:'STUDIO_CALL_FAILED'})
       const initialCalls = inventoryCalls
       await expect(observer.listInventory(new Set(), {...scoped,expectedSignIn:'other'}))
         .rejects.toMatchObject({code:'STUDIO_ENVIRONMENT_MISMATCH'})

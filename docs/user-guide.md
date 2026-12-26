@@ -1037,6 +1037,13 @@ keeps both strictly separate from **modeled economics**:
   **Remove local link**. The new process revision omits that link and its
   description. Other company links and the Studio workflow remain unchanged.
   An inventory check that cannot find a workflow never removes it.
+- **Compare workflow starts.** On a linked workflow, open **Compare workflow
+  starts** and choose **Inspect Studio definition**. This reads the definition
+  once and compares its trigger with the owner description and process design.
+  A workflow for a single step can legitimately start differently. Counts
+  include recognized operations in alternative branches, even if they never
+  ran. The comparison does not confirm activation, eligibility rules or
+  Cowork task identity. No definition is imported or saved.
 - **Check an existing link.** Open a linked workflow and choose **Check link
   in Studio**. The read-only check compares its name, lifecycle and any
   comparable revision in the selected environment. A workflow can be hidden

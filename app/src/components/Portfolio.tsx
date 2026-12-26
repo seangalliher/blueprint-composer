@@ -551,7 +551,7 @@ export function Portfolio() {
                   setData(old=>({...old, processes:old.processes.map(r=>r.id===p.id?p:r)}))
                   if(!p.workflows.some(w=>w.url===flow.url)) open(p,'Workflows')
                 }}/>}
-              {!sample && <InspectWorkflowLink key={JSON.stringify([process.id,process.version,flow.url])} link={flow}/>}
+              {!sample && <InspectWorkflowLink key={JSON.stringify(['inspection',process.id,process.version,flow.url,blueprint.version])} link={flow} process={process} blueprint={blueprint}/>}
               {!sample && <a href={workbench({ ...scope, blueprint: { id: blueprint.id, version: flow.blueprintVersion }, view:'workflow', workflow: studioWorkflowIdentity(flow.url) })}>View workflow and run history <ArrowRight/></a>}
               {[example,'procure-to-pay-invoice-review'].includes(blueprint.id) || process.id === 'procure-to-pay-invoice-review' ? <>
                 <h3>Try a local invoice scenario</h3><p>Illustrative rules only. No system calls or approvals.</p>

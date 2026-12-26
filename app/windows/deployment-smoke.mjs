@@ -595,6 +595,27 @@ try {
   await button('Save description').click()
   await expect(purpose).toHaveCount(0)
   await expect(page.getByRole('region',{name:'Workflow role'})).toContainText('F&O business event · Invoice submitted')
+  const startRoute = '**/api/studio/mcp/linked-start'
+  let inspections=0
+  await page.route(startRoute,r=>{
+    inspections++
+    expect(r.request().postDataJSON()).toEqual({processId:local[1].id,processVersion:local[1].version,
+      workflowId:linkedId,environmentId:env.id,signInKey})
+    return r.fulfill({json:{checkedAt:now,kind:'schedule',interval:'Every hour',agents:1,financeReads:2,erpMcp:0}})
+  })
+  await page.getByText('Compare workflow starts',{exact:true}).click()
+  expect(inspections).toBe(0)
+  await button('Inspect Studio definition').click()
+  const observed = page.getByRole('region',{name:'Studio definition comparison'})
+  await expect(observed).toContainText('Studio · Schedule · Every hour')
+  await expect(observed).toContainText('Owner · F&O business event · Different trigger type')
+  await expect(observed).toContainText('Finance GetItems 2')
+  await checkAccess(page,'Compare workflow starts')
+  await page.route(startRoute,r=>r.fulfill({status:403,json:{error:'Denied'}}),{times:1})
+  await button('Inspect Studio definition').click()
+  await expect(observed).toHaveCount(0)
+  await expect(page.getByText(/Definition unavailable/)).toBeVisible()
+  await page.unroute(startRoute)
   expect(local[1].workflows[0].context).toMatchObject({trigger:'finance',cowork:'Prepare a supplier brief',agent:'Review agent',skill:'Match receipts'})
   expect(local[0].workflows[0].context).toBeUndefined()
   await expect(contribution).toContainText('Some links refer to an earlier revision')

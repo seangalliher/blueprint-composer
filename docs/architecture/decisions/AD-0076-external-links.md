@@ -39,6 +39,24 @@ or causation. Keep simulated and other workflows' samples outside the
 workflow-specific operating view. Reuse the process scorecard for the
 broader evidence.
 
+## Explicit definition inspection
+
+Keep inventory refresh separate from reading a linked workflow's definition.
+Check the saved process revision, link identity, signed-in session, target
+environment and approved Studio contract. Discard the result if scope
+changes. Inspect only the selected definition on demand with a fresh read.
+Return a timestamp, fixed trigger classification, bounded recurrence values
+and counts of recognized operation types. Do not send raw definition fields,
+names, identifiers from actions, connection details or inputs to the client.
+No imported blueprint, retained report, execution or service write.
+
+Show what the definition declares alongside the owner's annotation and
+current blueprint. Show unknowns for ambiguous starts. A connector used
+inside a workflow is distinct from its trigger. Treat an ERP MCP operation
+separately from a direct record lookup. Limit comparisons to the fields
+actually inspected. Avoid claims about live activation, work performed,
+cost, permissions or the identity of an invoked Cowork task.
+
 ## Validation
 
 Exercise duplicate names, preview and standard URLs, duplicate prevention,

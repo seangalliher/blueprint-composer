@@ -202,6 +202,10 @@ describe('Copilot Studio connection routes', () => {
   it('reads the workflows only of the environment that the page asked about, and refuses a question that is not one environment (#108)', async () => {
     const { send, bridge } = await start({ signedIn: true })
     expect((await send('/api/studio/connection/environment', 'POST', { environment: 'Contoso Dev' })).status).toBe(200)
+    const selection={processId:'not-linked',processVersion:1,workflowId:'11111111-1111-4111-8111-111111111111',
+      environmentId:developmentId,signInKey:'a'.repeat(32)}
+    expect((await send('/api/studio/mcp/linked-start','POST',selection)).data.code).toBe('NOT_FOUND')
+    expect((await send('/api/studio/mcp/linked-start','POST',{...selection,signInKey:''})).data.code).toBe('INVALID_STUDIO_CONNECTION_REQUEST')
     const path = '/api/studio/mcp/inventory?environmentId='+developmentId
     const scope = (key:string) => send(path, 'GET', undefined, {'X-Composer-Sign-In':key})
     expect((await scope('invalid')).status).toBe(400)

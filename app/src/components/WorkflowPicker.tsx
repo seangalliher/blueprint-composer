@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import type { Blueprint } from '../domain/contracts'
+import { compareStart, observedStart, type ObservedStart } from '../domain/observed-start'
+import { starts } from '../domain/workflow-start'
 import { companyLabel, type Directory } from '../domain/companies'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
 import { fetchStudioConnectionStatus, fetchStudioMcpInventory, type StudioInventoryReport } from '../ui/studio-mcp-client'
@@ -99,13 +102,22 @@ export function WorkflowPicker({ process, choose }: { process?: ManagedProcess; 
   </section>
 }
 
-export function InspectWorkflowLink({ link }: { link: WorkflowLink }) {
+const labels = {...starts,manual:'Manual',unknown:'Unrecognized or multiple triggers'}
+
+export function InspectWorkflowLink({ link,process,blueprint }: { link: WorkflowLink; process:ManagedProcess; blueprint:Blueprint }) {
+  const [evidence,display] = useState<ObservedStart>()
+  const [expanded,expand] = useState(false)
+  const triggers = blueprint.nodes.filter(n=>n.kind==='trigger')
+  const plan = triggers[0]?.startPlan
+  const kind = triggers.length===1 && link.blueprintVersion===blueprint.version ? plan?.kind ?? 'manual' : undefined
+  const owner = link.context?.trigger
   const current = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState('')
   useEffect(() => () => current.current?.abort(), [])
 
-  async function check() {
+  async function check(definition = false) {
+    display(undefined)
     const identity = studioWorkflowIdentity(link.url)
     if (!identity || busy) return
     const controller = new AbortController()
@@ -117,6 +129,15 @@ export function InspectWorkflowLink({ link }: { link: WorkflowLink }) {
       const before = await scope(signal)
       if (before.id.toLowerCase() !== identity.environmentId) {
         if (!signal.aborted) setFeedback('Select the linked Studio environment before checking this workflow.')
+        return
+      }
+      if (definition) {
+        const result = observedStart.parse(await requestJson('/api/studio/mcp/linked-start',{
+          method:'POST',signal,body:JSON.stringify({processId:process.id,processVersion:process.version,
+            workflowId:identity.workflowId,environmentId:before.id,signInKey:before.key}),
+        },60_000))
+        if ((await scope(signal)).signature!==before.signature) throw Error()
+        if (!signal.aborted) display(result)
         return
       }
       const report = await inventory(signal, before)
@@ -139,7 +160,8 @@ export function InspectWorkflowLink({ link }: { link: WorkflowLink }) {
         setFeedback(prefix + (differences.join(' · ') || 'Name and status match.') + ' Definition and results were not checked.')
       }
     } catch {
-      if (!signal.aborted) setFeedback('Could not check this link. Confirm your Studio account and environment.')
+      if (!signal.aborted) setFeedback(definition ? 'Definition unavailable. Check the saved link, permissions and Studio sign-in.' :
+        'Could not check this link. Confirm your Studio account and environment.')
     } finally {
       if (!signal.aborted) setBusy(false)
     }
@@ -148,6 +170,21 @@ export function InspectWorkflowLink({ link }: { link: WorkflowLink }) {
   return <div>
     <button className="pf-link" disabled={busy} onClick={() => void check()}>{busy ? 'Checking Studio…' : 'Check link in Studio'}</button>
     <p role="status">{feedback}</p>
+    <button type="button" className="pf-link" aria-expanded={expanded} disabled={busy}
+      onClick={()=>{display(undefined);expand(!expanded)}}>Compare workflow starts</button>
+    {expanded && <div>
+      <p>Read this saved definition once. Only the trigger and recognized operation counts appear here. Nothing is imported or run.</p>
+      <button type="button" className="pf-link" disabled={busy} onClick={()=>void check(true)}>Inspect Studio definition</button>
+      {evidence && <section aria-label="Studio definition comparison" aria-live="polite">
+        <p><strong>Studio · {labels[evidence.kind]}</strong>{evidence.interval && ' · '+evidence.interval} · {new Date(evidence.checkedAt).toLocaleString()}</p>
+        <p>Owner · {owner ? labels[owner]+' · '+compareStart(evidence,owner) : 'No start recorded.'}</p>
+        <p>Process design · {kind ? labels[kind]+' · '+compareStart(evidence,kind,plan) :
+          'Review the linked blueprint revision and its start.'}</p>
+        {link.context?.stepId && <p>A workflow attached to one step can start differently from the whole process.</p>}
+        <p>Recognized steps across branches · Inline agent {evidence.agents} · Finance GetItems {evidence.financeReads} · ERP MCP {evidence.erpMcp}</p>
+        <small>Counts describe the definition. Activation, runs, event filters, task names and costs remain unverified.</small>
+      </section>}
+    </div>}
   </div>
 }
 
