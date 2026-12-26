@@ -619,6 +619,14 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     try { res.status(201).json(store.saveCompanyTemplate(req.body)) }
     catch { res.status(409).json({message:'Check the template name and shared revisions.'}) }
   })
+  app.post('/api/companies/templates/review', (req,res) => {
+    try { res.json(store.reviewCompanyTemplate(req.body)) }
+    catch { res.status(409).json({message:'Check shared designs and revision history.'}) }
+  })
+  app.post('/api/companies/templates/revise', (req,res) => {
+    try { res.status(201).json(store.reviseCompanyTemplate(req.body)) }
+    catch { res.status(409).json({message:'Review the latest revisions and choose a unique name.'}) }
+  })
   app.post('/api/companies/templates/manufacturing', async (req,res) => {
     const input = z.strictObject({industry:z.enum(starterKeys).optional()}).safeParse(req.body ?? {})
     if (!input.success) return res.status(400).json({message:'Choose a supported purchasing example.'})

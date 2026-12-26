@@ -1,7 +1,7 @@
 import { starterKeys, starters, type Starter } from '../domain/industry-starters'
 import { templateLayers } from '../domain/template-layers'
 import { useEffect, useState } from 'react'
-import { companyLabel, type CompanyTemplate, type Directory } from '../domain/companies'
+import { companyLabel, type TemplateReview, type CompanyTemplate, type Directory } from '../domain/companies'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint } from '../domain/contracts'
 import { requestJson } from '../ui/workbench'
@@ -20,6 +20,8 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
   finish: (company: string) => void
 }) {
   const [templates, list] = useState<CompanyTemplate[]>()
+  const [revision, compare] = useState<TemplateReview>()
+  const [revisionName, title] = useState('')
   const [choice, choose] = useState('')
   const [target, select] = useState(initial)
   const [name, rename] = useState('')
@@ -44,24 +46,53 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
   const rows = template?.items.map(item => {
     const p = shared.find(p => p.id === item.processId)
     const b = designs.find(b => b.id === item.blueprintId)
+    const stale = !p || !b || p.version !== item.processVersion || p.blueprintId !== item.blueprintId || b.version !== item.blueprintVersion
     const problem = !p || !b ? 'Source unavailable'
-      : p.version !== item.processVersion || p.blueprintId !== item.blueprintId || b.version !== item.blueprintVersion
+      : stale
         ? 'Source changed. Review a new template.'
         : directory.adoptions.some(a => a.companyId === target && a.sourceId === p.id)
           ? 'Already adopted. Existing work is protected.'
           : reviewer.trim().toLowerCase() === p.ownerRole.trim().toLowerCase()
             ? 'Choose a reviewer other than the process owner.' : ''
-    return { item, p, b, problem, selected: item.required || extras.includes(item.processId) }
+    return { item, p, b, stale, problem, selected: item.required || extras.includes(item.processId) }
   }) ?? []
   const selected = rows.filter(r => r.selected)
   const layers = templateLayers(selected.flatMap(({ p, b, item }) =>
     p && b && p.version === item.processVersion && p.blueprintId === b.id && b.version === item.blueprintVersion
       ? [{ name: p.name, blueprint: b, collection: origins?.[b.id]?.collection }] : []))
   function pick(id: string) {
+    compare(undefined)
+    title('')
     choose(id)
     include([])
     assign('')
     say('')
+  }
+  async function revise() {
+    if (!template || busy) return
+    lock(true)
+    say('')
+    try {
+      if (!revision) {
+        const result = await requestJson<TemplateReview>(endpoint + '/review', { method:'POST', body:JSON.stringify({id:template.id}) })
+        if (!result.changes.length) return say('Refresh to see the current template.')
+        compare(result)
+        title(template.name.slice(0,150) + ' revised')
+        return
+      }
+      const saved = await requestJson<CompanyTemplate>(endpoint + '/revise', { method:'POST', body:JSON.stringify({
+        name:revisionName, basedOn:template.id, items:revision.items,
+      }) })
+      list(old => [saved, ...(old ?? [])])
+      pick(saved.id)
+      select('')
+      refresh()
+      say('Revised copy saved. Existing company drafts are unchanged.')
+    } catch {
+      compare(undefined)
+      say(revision ? 'Refresh and review the latest versions again. Choose a unique name.'
+        : 'Could not compare these versions. Check shared history or create a template if the design was replaced.')
+    } finally { lock(false) }
   }
   async function addExample() {
     lock(true)
@@ -140,7 +171,20 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
       })}
       <button className="pf-primary" disabled={busy || !name.trim() || !items.length || items.length > 50}
         onClick={() => void save()}>Save template</button>
+    </> : revision ? <>
+      <strong>Changes since {template.name}</strong>
+      <p>The copy keeps all {revision.items.length} processes and their required or optional settings. Existing drafts stay as they are.</p>
+      {revision.changes.map(change=><section key={change.processId}>
+        <strong>{change.name} · {revision.items.find(i=>i.processId===change.processId)?.required ? 'Required' : 'Optional'}</strong>
+        <ul>{change.details.map((line,index)=><li key={index}>{line}</li>)}</ul>
+      </section>)}
+      <label>Revised template name<input maxLength={160} disabled={busy} value={revisionName} onChange={e=>title(e.target.value)}/></label>
+      <button disabled={busy} onClick={()=>compare(undefined)}>Cancel review</button>
+      <button className="pf-primary" disabled={busy || !revisionName.trim() || templates.some(t=>t.name.toLowerCase()===revisionName.trim().toLowerCase())}
+        onClick={()=>void revise()}>Save revised copy</button>
     </> : <>
+      {template.basedOn && <p>Based on {templates.find(t=>t.id===template.basedOn)?.name ?? 'an earlier template'}</p>}
+      {rows.some(r=>r.stale) && <button disabled={busy} onClick={()=>void revise()}>Review shared changes</button>}
       <label>Target company
         <select disabled={busy} value={company?.id ?? ''} onChange={e => { select(e.target.value); pick(choice) }}>
           <option value="">Choose a company</option>
@@ -148,13 +192,13 @@ export function CompanyTemplates({ refresh, origins, directory, shared, designs,
         </select>
       </label>
       {!directory.companies.length && <p>Add a company in Manage companies first.</p>}
-      {rows.map(({item,p,problem,selected}) => <div key={item.processId}>
+      {rows.map(({item,p,problem,selected,stale}) => <div key={item.processId}>
         <label>
           <input type="checkbox" checked={selected} disabled={busy || item.required}
             onChange={e => include(e.target.checked ? [...extras,item.processId] : extras.filter(id => id !== item.processId))}/>
           {p?.name ?? item.processId} · {item.required ? 'Required' : 'Optional'}
         </label>
-        <small>Process v{item.processVersion} · Blueprint v{item.blueprintVersion} · {p?.ownerRole}</small>
+        <small>Process v{item.processVersion} · Blueprint v{item.blueprintVersion}{!stale && ' · ' + p?.ownerRole}</small>
         {problem && <p>{problem}</p>}
       </div>)}
       {!!layers.designs.length && <details className="template-layers">

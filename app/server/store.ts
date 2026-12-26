@@ -31,7 +31,8 @@ import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-revi
 import { businessModel } from '../src/domain/business-model.js'
 import { comparisonInput, savedComparison, validEstimates } from '../src/domain/saved-comparison.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
-import { applyTemplate, companyTemplate, templateDraft, type CompanyTemplate, companyLabel, companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
+import { controlChanges } from '../src/domain/control-changes.js'
+import { type TemplateReview, applyTemplate, companyTemplate, templateDraft, type CompanyTemplate, companyLabel, companyChange, adoptionChange, type Directory, type Company, type Adoption } from '../src/domain/companies.js'
 import { z } from 'zod'
 import {replaySet,documentIndex} from '../src/domain/document-set.js'
 import { parseRequirementDocument, validateBlueprint } from '../src/domain/blueprint.js'
@@ -720,10 +721,65 @@ export class BlueprintStore {
     const draft = templateDraft.parse(value)
     return this.transaction(() => {
       for (const item of draft.items) this.sharedSource(item)
-      const template = { ...draft, id: randomUUID() }
-      this.database.prepare('INSERT INTO company_templates VALUES (?,?,?)')
-        .run(template.id, template.name.toLowerCase(), JSON.stringify(template))
-      return template
+      return this.insertTemplate({ ...draft, id: randomUUID() })
+    })
+  }
+
+  private insertTemplate(template: CompanyTemplate) {
+    this.database.prepare('INSERT INTO company_templates VALUES (?,?,?)')
+      .run(template.id, template.name.toLowerCase(), JSON.stringify(template))
+    return template
+  }
+
+  reviewCompanyTemplate(value: unknown): TemplateReview {
+    const { id } = z.strictObject({ id:z.uuid() }).parse(value)
+    const parent = this.companyTemplates().find(t => t.id === id)
+    if (!parent) throw new ProcessCatalogError('conflict')
+    const changes: TemplateReview['changes'] = []
+    const items = parent.items.map(item => {
+      const old = this.getProcessRevision(item.processId, item.processVersion)?.snapshot
+      const base = this.getBlueprintRevision(item.blueprintId, item.blueprintVersion)?.snapshot
+      const p = this.getProcess(item.processId)
+      const b = this.getBlueprint(item.blueprintId)
+      if (!old || !base || !p || !b || old.blueprintId !== b.id || p.blueprintId !== b.id)
+        throw new ProcessCatalogError('conflict')
+      const next = { ...item, processVersion:p.version, blueprintVersion:b.version }
+      this.sharedSource(next)
+      if (isDeepStrictEqual(item, next)) return next
+      const details = [
+        'Process v' + old.version + ' → v' + p.version + ' · Blueprint v' + base.version + ' → v' + b.version,
+      ]
+      for (const [label, from, to] of [
+        ['Name',old.name,p.name], ['Area',old.businessArea,p.businessArea], ['Owner',old.ownerRole,p.ownerRole],
+        ['Outcome',old.outcome.description,p.outcome.description], ['Metric',old.outcome.metric,p.outcome.metric],
+        ['Direction',old.outcome.direction,p.outcome.direction],
+      ]) if (from !== to) details.push(label + ' · ' + from + ' → ' + to)
+      const prior = new Map(base.nodes.map(n=>[n.id,n]))
+      const added = b.nodes.filter(n=>!prior.has(n.id)).length
+      const removed = prior.size + added - b.nodes.length
+      const edited = b.nodes.filter(n=>prior.has(n.id) && !isDeepStrictEqual(prior.get(n.id), n)).length
+      details.push(added || removed || edited ? 'Steps · ' + added + ' added, ' + removed + ' removed, ' + edited + ' edited' : 'No step edits')
+      if (!isDeepStrictEqual(base.edges,b.edges)) details.push('Routing changed')
+      const controls = controlChanges(base,b)
+      for (const c of controls.slice(0,10)) {
+        const fields = new Set(c.changes.map(change=>change.field === 'Owner'
+          ? 'Owner ' + change.saved + ' → ' + change.proposed : change.field))
+        details.push([c.label, [...fields].join(', '), c.warning].filter(Boolean).join(' · '))
+      }
+      if (controls.length > 10) details.push('Review ' + (controls.length - 10) + ' more control changes in the shared design.')
+      changes.push({ processId:p.id, name:p.name, details })
+      return next
+    })
+    return { items, changes }
+  }
+
+  reviseCompanyTemplate(value: unknown) {
+    const draft = templateDraft.extend({ basedOn:z.uuid() }).parse(value)
+    return this.transaction(() => {
+      const review = this.reviewCompanyTemplate({ id:draft.basedOn })
+      if (!review.changes.length || !isDeepStrictEqual(review.items,draft.items))
+        throw new ProcessCatalogError('conflict')
+      return this.insertTemplate({ ...draft, id:randomUUID() })
     })
   }
 

@@ -1101,8 +1101,11 @@ keeps its own draft. Conflicting definitions of the same collection, broken
 step links and circular dependencies block adoption. Review designs without
 collection metadata manually. Check the shared owners before adding local drafts.
 A changed source or an already adopted process blocks the selected set.
-If a required revision changed, review the shared design and save a new
-template. Existing company drafts stay intact.
+Choose **Review shared changes** to compare the saved versions with current
+shared designs. **Save revised copy** keeps the required and optional processes
+together under a new name. Existing templates and company drafts stay intact.
+If a blueprint was replaced or history is unavailable, select the designs
+again in a new template.
 
 For a synthetic example, choose **Create a template → Try an industry example**.
 Choose an industry, then **Add industry example**. Each example connects a different

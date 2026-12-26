@@ -26,7 +26,11 @@ export const templateDraft = z.strictObject({
     required: z.boolean(),
   })).min(1).max(50).refine(items => new Set(items.map(i => i.processId)).size === items.length),
 })
-export const companyTemplate = templateDraft.extend({ id: z.uuid() })
+export const companyTemplate = templateDraft.extend({ id: z.uuid(), basedOn: z.uuid().optional() })
+export type TemplateReview = {
+  items: CompanyTemplate['items']
+  changes: { processId: string; name: string; details: string[] }[]
+}
 export type CompanyTemplate = z.infer<typeof companyTemplate>
 export const applyTemplate = z.strictObject({
   id: z.uuid(), companyId: z.uuid(), companyVersion: version,
