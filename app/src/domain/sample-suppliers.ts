@@ -32,7 +32,13 @@ export function supplierSample() {
   return {scope,studio,view,links,at:observedAt}
 }
 
-export function supplierCoverage(limited:boolean) {
+export type SupplierRefresh='current'|'changed'|'denied'
+export function supplierCoverage(limited:boolean,refresh:SupplierRefresh='current') {
   const {scope,studio,view,links,at}=supplierSample()
+  if(refresh==='denied'){
+    view.state='denied'
+    view.observations[0].state='denied'
+  }
+  if(refresh==='changed')studio[0]={...studio[0],revision:'2'}
   return reconcileComponents(scope,limited?studio.slice(0,1):studio,view,links,at)
 }

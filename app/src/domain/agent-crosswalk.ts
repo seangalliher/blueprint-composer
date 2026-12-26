@@ -30,7 +30,16 @@ export function reconcileComponents(scope:{tenant:string;environment:string;work
   const now=Date.parse(at)
   const current=(from:string,until:string)=>Date.parse(from)<=now && now<Date.parse(until)
   const records=studio.filter(s=>s.tenant===scope.tenant && s.environment===scope.environment)
-  const registry=view.workspaceId===scope.workspace ? view.agents.filter(a=>a.pin.reference.tenantId===scope.tenant) : []
+  // A previous successful row cannot stand in for the latest permitted snapshot.
+  const registry=view.workspaceId===scope.workspace && view.state==='available' ? view.agents.filter(a=>{
+    if(a.pin.reference.tenantId!==scope.tenant || a.inventoryState!=='complete' || !current(a.observedAt,a.validUntil))return false
+    const snapshots=view.observations.filter(o=>o.tenantId===scope.tenant && o.snapshotId===a.pin.snapshotId)
+    if(snapshots.length!==1)return false
+    const o=snapshots[0]
+    return o.sequence===a.pin.snapshotSequence && o.state==='complete' && o.completeness==='complete' &&
+      a.requiredSourceIds.includes(o.accessSourceId) && o.observedAt===a.observedAt && o.validUntil===a.validUntil &&
+      view.observations.filter(x=>x.tenantId===scope.tenant && x.accessSourceId===o.accessSourceId).length===1
+  }) : []
   const matched=new Set<string>()
   const components=records.map(component=>{
     const candidates=links.filter(l=>key(l.component)===key(component) && l.evidenceId.trim() && current(l.verifiedAt,l.validUntil))
@@ -42,8 +51,7 @@ export function reconcileComponents(scope:{tenant:string;environment:string;work
     if(matches.length!==1)return {component}
     const agent=matches[0]
     const ref=agentReferenceKey(agent.pin.reference)
-    if(agent.inventoryState!=='complete' || !current(agent.observedAt,agent.validUntil) ||
-      Date.parse(agent.pin.agentIdentity!.verifiedAt)>now || agent.pin.reference.entityKind==='inlineWorkflowNode' ||
+    if(!(Date.parse(agent.pin.agentIdentity!.verifiedAt)<=Date.parse(agent.observedAt)) || agent.pin.reference.entityKind==='inlineWorkflowNode' ||
       agent.pin.reference.entityKind==='unknown' || canonicalJson(proof.registry)!==canonicalJson(agent.pin) ||
       registry.filter(a=>agentReferenceKey(a.pin.reference)===ref).length!==1 ||
       links.some(l=>l!==proof && current(l.verifiedAt,l.validUntil) && agentReferenceKey(l.registry.reference)===ref))

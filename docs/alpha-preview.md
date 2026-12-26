@@ -486,8 +486,11 @@ Review the screen before sharing it.
 In Northwind, open **Company model → AI agents** and expand the supplier
 communications example. Hide outgoing requests in the simulated Studio
 view. The corresponding Agent 365 record stays available for review.
-A partner agent with a matching name stays separate throughout. This
-example uses synthetic data only, without querying a tenant or sending mail.
+A partner agent with a matching name stays separate. Under **Simulate an
+inventory refresh**, choose **New Studio revision**. The incoming component
+now needs review. Choose **Agent 365 access denied** to see the remaining
+Studio information without drawing conclusions from an unavailable registry.
+This example uses synthetic data only, without querying a tenant or sending mail.
 
 ### Start with an existing workflow and no SOP
 

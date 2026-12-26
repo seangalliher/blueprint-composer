@@ -13,6 +13,17 @@ it('groups two components and retains an unrelated same-name partner record',()=
   expect(partial.components).toHaveLength(1)
   expect(partial.unmatched).toHaveLength(2)
 })
+it('requires a current registry observation even if an old agent row is still available',()=>{
+  const {scope,studio,view,links,at}=supplierSample()
+  for(const observations of [[],[...view.observations,...view.observations],
+    view.observations.map(o=>({...o,sequence:o.sequence+1})),
+    view.observations.map(o=>({...o,state:'denied' as const})),
+    view.observations.map(o=>({...o,validUntil:at}))]) {
+    const snapshot=reconcileComponents(scope,studio,{...view,observations},links,at)
+    expect(snapshot.components.some(x=>x.agent)).toBe(false)
+    expect(snapshot.unmatched).toHaveLength(0)
+  }
+})
 it('rejects wrong scope, expired, conflicting, changed, partial and inline evidence',()=>{
   const {scope,studio,view,links,at}=supplierSample()
   expect(reconcileComponents({...scope,tenant:'other'},studio,view,links,at)).toEqual({components:[],unmatched:[]})
