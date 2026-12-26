@@ -79,7 +79,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       let selectionsAnswered = 0
       // The wide viewport signs out normally. The narrow one meets a bridge that could not remove a sign-in that it remembered.
       const disconnectMode: 'ok' | 'incomplete' = viewport.width === 390 ? 'incomplete' : 'ok'
-      const context = await browser.newContext({ viewport, colorScheme: 'light', reducedMotion: 'reduce', serviceWorkers: 'block' })
+      const context = await browser.newContext({ viewport, locale: viewport.width < 600 ? 'ar-SA' : 'en-US', colorScheme: 'light', reducedMotion: 'reduce', serviceWorkers: 'block' })
       await context.routeWebSocket('**/*', socket => socket.close())
       const page = await context.newPage()
       page.on('pageerror', error => errors.push(error.message))
@@ -364,7 +364,8 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await uiExpect(inspect).toBeDisabled()
       await id.fill('11111111-1111-4111-8111-111111111111')
       await inspect.click()
-      const measure = page.getByText(/Evidence coverage · 0%/)
+      const zero = await page.evaluate(() => (0).toLocaleString())
+      const measure = page.getByText(`Evidence coverage · ${zero}%`)
       await uiExpect(measure).toBeVisible()
       await uiExpect(measure).toContainText('Unavailable')
       await noOverflow('inspected')
