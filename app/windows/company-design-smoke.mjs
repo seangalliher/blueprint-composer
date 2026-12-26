@@ -568,6 +568,7 @@ try {
   let driftReads = 0
   let selected = envId
   const key = 'a'.repeat(32)
+  const sharedWorkflow=crypto.randomUUID()
   const fixture = async route => {
     const response = await route.fetch()
     const json = await response.json()
@@ -580,6 +581,12 @@ try {
       name:'Invoice review',stage:'draft',environment:extraEnvironment,workflowId:crypto.randomUUID(),
       verification:'user-linked',version:1,current:false
     }]
+    for(const [index,owner] of ['Receiving lead','Purchasing lead'].entries()){
+      json.current.processes.push({...payables,id:'shared-'+index,owner,name:'Check '+owner,workflows:[{
+        name:index?'Recheck stock':'Check receipts',stage:'published',environment:envId,workflowId:sharedWorkflow,
+        verification:'service-verified',serviceRevision:'release-'+index,version:payables.revision,current:true,
+      }]})
+    }
     await route.fulfill({response,json})
   }
   await page.route('**/api/company-design/*',fixture)
@@ -617,7 +624,16 @@ try {
   await expect(dialog.locator('.ip-process').filter({hasText:'Invoice review'}).first()).toContainText('Definition changed in Studio · Studio check')
   const workflowStage=dialog.locator('.ip-stage').filter({has:page.getByText('Process workflows',{exact:true})})
   if (!(await workflowStage.evaluate(el=>el.open))) await workflowStage.locator(':scope > summary').click()
-  const saved=workflowStage.locator('.ip-target').filter({hasText:envId})
+  const shared=workflowStage.locator('details').filter({has:page.locator('summary').filter({hasText:'Shared workflow'})})
+  await expect(workflowStage.locator(':scope > summary')).toContainText('Shared workflows to review · 1')
+  await shared.locator('summary').press('Enter')
+  await expect(shared).toContainText('Saved Studio revisions or states disagree')
+  await expect(shared).toContainText('Receiving lead')
+  await expect(shared).toContainText('Purchasing lead')
+  await expect(shared).toContainText('Recheck stock')
+  await expect(shared).toContainText(sharedWorkflow)
+  expect(driftReads).toBe(1)
+  const saved=workflowStage.locator('.ip-target').filter({hasText:workflowId})
   await saved.getByText('Blueprint v1 · Saved Studio revision initial',{exact:true}).click()
   await expect(saved).toContainText('Workflow ID · '+workflowId)
   await expect(saved).toContainText('Last check · published · Revision changed')

@@ -141,6 +141,24 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
   const independentView={...view,current,history:[{...view.history[0],draft:independent}]}
   expect(implementation(independentView,independent,false,receipt)).toMatchObject({erp:false,receipt:undefined})
   expect(implementation({...view,current},draft,false).processes[0].published).toBe(true)
+  const shared=(patch:Partial<typeof process.workflows[number]>, checks:CompanyView['studioChecks']=[])=>{
+    const second={...process,id:'second',name:'Resolve',owner:'Buyer',workflows:[{...link,name:'Different name',...patch}]}
+    const both={...view,current:{...current,processes:[process,second]},studioChecks:checks}
+    return {plan:implementation(both,draft,false),summary:companyProgress(both,receipt)}
+  }
+  const different=shared({serviceRevision:'s2',environment:environmentId.toUpperCase()})
+  const alternate = {...process,id:'alternate',workflows:[{...link,serviceRevision:'s2'},{...link,workflowId:crypto.randomUUID()}]}
+  expect(companyProgress({...view,current:{...current,processes:[process,alternate]}},receipt).published).toBe(1)
+  expect(different.summary).toMatchObject({state:'Needs review',published:0})
+  expect(different.plan.next.action).toBe('Review shared workflow')
+  expect(different.plan.shared[0].uses.map(u=>u.owner)).toEqual(['AP','Buyer'])
+  expect(shared({stage:'draft'}).summary.published).toBe(0)
+  expect(shared({}).summary.published).toBe(2)
+  expect(shared({serviceRevision:'unknown'}).summary.published).toBe(1)
+  expect(shared({serviceRevision:'s2',verification:'user-linked'}).summary.published).toBe(1)
+  for (const patch of [{environment:crypto.randomUUID()},{workflowId:crypto.randomUUID()},{current:false},{workflowId:undefined}]) {
+    expect(shared({...patch,serviceRevision:'s2'}).plan.shared).toEqual([])
+  }
   const other={...link,environment:crypto.randomUUID()}
   const compare=(workflows:typeof process.workflows)=>implementation({...view,current:{...current,processes:[{...process,workflows}]}},draft,false).processes[0]
   expect(compare([other]).targets).toMatchObject([{id:environmentId,items:[],selected:true},{items:[{status:'Other environment'}]}])
@@ -150,6 +168,8 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
   expect(implementation(independentView,independent,false).processes[0].targets[0].label).toBe('Studio environment')
   const check=studioComparison(process.id,link.serviceRevision,{workflowId:link.workflowId,environmentId,
     checkedAt:receipt.checkedAt,status:'aligned',revision:'s1',lifecycle:'published'})
+  expect(shared({},[{...check,status:'missing'}]).summary).toMatchObject({published:0,state:'Needs review'})
+  expect(shared({},[{...check,status:'missing',environment:'other'}]).summary.published).toBe(2)
   const count=(patch:Partial<typeof check>)=>implementation({...view,current,studioChecks:[{...check,...patch}]},draft,false).processes[0].published
   expect(count({})).toBe(true)
   for(const patch of [{status:'missing'},{status:'drifted'},{lifecycle:'draft'},{lifecycle:'unknown'},

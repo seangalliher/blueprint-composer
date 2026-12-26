@@ -1110,6 +1110,15 @@ changed. Check the linked blueprint version separately. For a company workflow,
 deployment review. Look for the time of the check under the process. A failed
 connection leaves the previous dated result in place.
 
+Under **Progress → Process workflows**, open **Shared workflow** to see
+which process owners depend on the same Studio workflow in this company.
+Composer matches current links by environment and workflow ID. A different
+name does not make a separate deployment. If service-verified links disagree
+on revision or state, or a verified link has a conflicting Studio check,
+the shared workflow stops contributing to the published count. Review
+each affected process in **Business Core**. Other workflow links still
+count independently. This comparison only reads saved evidence.
+
 A missing workflow, a different definition, or a changed or unconfirmed state
 or revision removes that link from the published count. Check access before
 recreating anything. The comparison never updates a link, confirms ERP

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Layers, FlaskConical, ArrowRight, Building2, Database, GitBranch, ClipboardCheck, History } from 'lucide-react'
 import type { CompanyView, Design } from '../domain/company-design'
 import { comparisons, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
@@ -36,6 +36,18 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
   },[selection])
   const p = implementation(view,draft,dirty,current?.receipt)
   const owner = draft.owner
+  const firstWarning = useRef<HTMLDetailsElement>(null)
+  const warnings = p.shared.filter(group=>group.warning)
+  function openNext() {
+    const detail = firstWarning.current
+    const stage = detail?.parentElement?.closest('details')
+    if (p.next.page!=='Progress' || !detail || !stage) return go(p.next.page)
+    stage.open = true
+    detail.open = true
+    const title = detail.querySelector('summary')
+    title?.focus({preventScroll:true})
+    title?.scrollIntoView({block:'center'})
+  }
   const pending = view.rehearsals?.trials.reduce((sum,t)=>sum+t.followUps.length,0) ?? 0
   const published = p.processes.filter(x=>x.published).length
   const baseline = !p.latest ? 'Not saved' : dirty ? 'Unsaved edits' : p.changed ? 'Review changes' :
@@ -55,7 +67,7 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
     <div className="ip-next" role="status">
       <div><strong>Next step</strong><p>{loading ? 'Looking for a saved Finance check…' : failed ?
         'The saved check could not be read. Reopen this view before repeating any work.' : p.next.text}</p></div>
-      {!loading && !failed && <button type="button" className="pf-primary" onClick={()=>go(p.next.page)}>{p.next.action}<ArrowRight/></button>}
+      {!loading && !failed && <button type="button" className="pf-primary" onClick={openNext}>{p.next.action}<ArrowRight/></button>}
     </div>
     <Stage icon={<Building2/>} title="Company design" status={baseline} owner={owner}>
       <p>Confirm the target, settings and dependencies before recording owner review.</p>
@@ -137,8 +149,18 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
       })}
     </Stage>
     <Stage icon={<GitBranch/>} title="Process workflows" owner={owner}
-      status={p.processes.length ? published+' of '+p.processes.length+' processes with published links' : 'No processes linked'}>
+      status={p.processes.length ? published+' of '+p.processes.length+' processes with published links'+(warnings.length?' · Shared workflows to review · '+warnings.length:'') : 'No processes linked'}>
       <p>Check the blueprint version and workflow target with each process owner. A saved publishing status cannot confirm live operation.</p>
+      {p.shared.map(({key,uses,warning})=><details key={key} className="ip-process" ref={key===warnings[0]?.key ? firstWarning : undefined}>
+        <summary>Shared workflow · {uses[0].link.name} · {uses.length} process links{warning && ' · Review needed'}</summary>
+        <p>Environment · {uses[0].link.environment}<br/>Workflow ID · {uses[0].link.workflowId}</p>
+        {warning && <p><strong>{warning}.</strong> This workflow is excluded from the published count. Check each link in Business Core before changing the design.</p>}
+        <ul>{uses.map(({process,name,owner,link},i)=><li key={i}>
+          <strong>{name} · {owner || 'Owner unassigned'}</strong>
+          <p>{link.name} · {link.status} · Saved revision {knownRevision(link.serviceRevision) ?? 'unknown'}</p>
+          <button type="button" onClick={()=>inspect(process)}>View design for {name}</button>
+        </li>)}</ul>
+      </details>)}
       {p.processes.map(process=><div key={process.id} className="ip-process">
         <strong>{process.name} · v{process.revision}</strong>
         <p>{process.owner} · Reviewer {process.reviewer || 'unassigned'}</p>
