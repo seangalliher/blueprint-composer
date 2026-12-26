@@ -12,6 +12,9 @@ see where the line falls before you invest time. The [README](../README.md) list
 capabilities, and the [architecture decisions](architecture/decisions/README.md)
 explain the reasoning.
 
+The [company capture and drift proposal](implementation/company-capture.md) describes
+planned work on deriving reusable blueprints from existing Finance and Supply Chain setup.
+
 See the [Windows Alpha walkthrough](alpha-preview.md) for the current desktop entry points.
 The older guided demo below remains a separate example.
 

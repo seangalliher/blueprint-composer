@@ -1,0 +1,90 @@
+# Create a company blueprint from Dynamics 365
+
+Roadmap proposal [#136](https://github.com/seangalliher/blueprint-composer/issues/136). This capability is planned. It does not change the Alpha launch criteria.
+
+A consultant wants to reuse the production setup of a working plant. A finance lead wants to know which subsidiaries differ from the group standard and why. Both need the same starting point, a dated account of how one company was configured and which parts Composer could actually inspect.
+
+## What the consultant does
+
+1. In **Company Model → New → From Dynamics 365**, choose an environment and legal entity, or import a local export. Confirm both the environment and company in a persistent header. Allow a standalone company model to gain this binding later.
+2. Select **Finance foundation**, **Discrete manufacturing** or individual areas. Preview scope, required access, shared dependencies, likely effort and exclusions. Show which sites, periods and fields will be inspected. Ask before expanding scope.
+3. **Review current setup** opens a navigable company tree. Show a summary such as “18 verified, 3 need review, 2 unavailable” with counts by component and a separate field coverage report. Every count opens its evidence. A sample number is never an actual readiness score.
+4. **Create blueprint** starts a private draft. Suggest reusable rules, ask for replacements for local identifiers, flag gaps and require a business owner to accept design intent. Group decisions by business area and support undo. Show an example of the resulting design before saving.
+5. **Use for another company** collects target bindings, localization and policy exceptions. Preview existing, missing, incompatible and shared setup in dependency order. Link affected catalog processes, people, agents, apps, skills and workflows only where supported by a declared dependency or owner confirmation.
+6. **Compare** works independently of creating or deploying a company. Start from an existing company, a blueprint revision or a prior snapshot. Filter by business area, owner, severity and process. Select a change to see the original evidence, business consequence, proposed response and history.
+7. **Monitor** starts with an explicit refresh. Later allow opt-in scheduled scans with expiring permissions, visible last success, missed checks, retention, deduplicated alerts and a pause control. Explain when a local client must be running. No background access by default.
+
+## Product boundary and Microsoft evidence
+
+| Existing capability | Design implication |
+| --- | --- |
+| [Configuration projects](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/data-entities/configuration-data-projects) and [copy between legal entities](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/data-entities/copy-configuration) move selected configuration. | Reuse supported exports. Keep the capture free of copy and import operations. Add business intent, dependencies, version history and comparison in Composer. |
+| [Configuration templates](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/data-entities/configuration-data-templates) carry processing order. [Configuration keys](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/data-entities/data-entities) affect availability. | Preserve units, levels and sequences as hints. Verify the actual fields and dependencies for each build, localization, feature set and extension. |
+| [Cross-company sharing](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/sysadmin/srs-overview) can associate data across legal entities. | Model global definitions, shared policy references and company-specific assignments separately. Matching text alone cannot establish a shared object. |
+| [ERP MCP](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/copilot/copilot-mcp) supports data operations. [Package API](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/data-entities/data-management-api) provides export job status. | Prefer narrow reads for individual checks and explicit exports for bulk. Validate each adapter independently. A tool listing cannot prove a readable field or complete snapshot. |
+| [Production prerequisites](https://learn.microsoft.com/en-us/dynamics365/supply-chain/production-control/production-set-up-requirements) span finance, inventory, products and resource scheduling. | Separate configuration readiness from proof that an order can be scheduled, costed and posted. |
+| [Database logging](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/sysadmin/configure-manage-database-log) can capture selected changes when configured. | Two snapshots establish a difference. Only link actor or change time with authorized corroborating evidence. Never enable logging for capture. |
+
+## Delivery sequence
+
+### 1. Capture [#137](https://github.com/seangalliher/blueprint-composer/issues/137)
+
+Start with the two strict projections in [AD-0080](../architecture/decisions/AD-0080-proposal-comparison.md). Reuse finance-discovery.ts for target context, ledger-evidence.ts for constrained parsing and proposal-comparison.ts for existing comparisons. Add a separate capture path that requires no prior proposal. Preserve current receipts. The first test loads a synthetic legal entity and ledger, matches one company and host and offers country, accounting currency, fiscal calendar and chart of accounts as design candidates. These four values cannot establish a complete Finance configuration.
+
+Define a versioned adapter registry. For each component record its business area, source entity and field allowlist, company and site filters, natural key, units, locale rules, required access, reference targets, prerequisites, effective dates, sensitivity, supported versions, comparison rules and independent read, plan, apply and verify capabilities. Ship only validated mappings. Surface custom entities as unsupported until reviewed. Use explicit manual attestations with owner and expiry where necessary.
+
+| Record | Required information |
+| --- | --- |
+| Capture | Immutable ID, private source binding, start/end in UTC, effective date, product build, profile and adapter versions, selection, completeness per projection, row counts and private digest |
+| Component | Stable semantic key, scope, typed normalized values, evidence references, effective period, dependencies and verification status |
+| Blueprint revision | Parent revision, portable component IDs, fixed values, input constraints, exclusions, required references, process links and rationale |
+| Company baseline | Approved revision, pinned target bindings, effective local overrides, owner, approval time, expiry and independent last verified observation |
+| Finding | Stable target/component/field identity, expected and observed values, first and last seen, confidence, impact, action, reviewer and resolution evidence |
+
+Bound sizes, entries, decompression and parsing. Reject unsafe paths, malformed packages, unexpected columns and mixed environments. Pin queries to the approved target. Verify pages, counts, uniqueness and filters. Invalidate incomplete reads on permission or company changes. Retry transient page reads within limits. Recheck changed dependencies if reads span a moving source. Never promise a transactionally consistent point in time without source support. Preserve the last complete result alongside a failed refresh.
+
+Keep raw files out of the workspace by default. Store minimum private observations locally with access, retention and purge controls. Exclude transactions, balances, customer and vendor records, people, bank details, credentials, free text, attachments, source URLs and runtime identifiers from portable content. No raw data in prompts, telemetry, public fixtures or Git. Treat imported material as data only. An optional agent may explain evidence or propose mappings. Deterministic code performs comparisons and an owner approves each promotion.
+
+### 2. Generalize [#138](https://github.com/seangalliher/blueprint-composer/issues/138)
+
+Each selection becomes a fixed policy, a typed input, a shared reference, a manual prerequisite or an exclusion. Require a reason for omitting a required component. Treat unrecognized values as unresolved. Never turn a current number sequence counter into a reusable starting value.
+
+Save the draft through the existing company design and file boundaries. Keep private ancestry outside the portable file, with public attribution only for approved sources. Run a strict allowlist and show a sanitized preview before any export. Validate reference closure, cycles, missing mappings, localization and compatibility on import. Updating the parent proposes a reviewed merge for each child. Preserve independent company policies. No source credentials, approvals or deployment receipts follow a copy.
+
+### 3. Compare [#139](https://github.com/seangalliher/blueprint-composer/issues/139)
+
+A **peer comparison** describes differences after explicit site, calendar and account mappings. A **change history** compares snapshots. **Drift** requires approved intent for this company and effective date. A first observation cannot approve itself.
+
+Resolve the pinned revision, bindings and approved exceptions into expected values. Compare using typed equality, declared precision, business keys, effective dates and order only where significant. Ignore export order, transient IDs, timestamps and display labels unless explicitly governed. Distinguish null, empty, default and unknown. A renamed key requires confirmed mapping.
+
+| Condition | User sees and can do |
+| --- | --- |
+| Missing access, partial pages, inconsistent scope or incompatible versions | Unknown. Explain the gap and offer a targeted recheck. Missing rows count as absent only within a proven complete scope. |
+| Current matches approved local rules | Aligned. Expose any difference from the group policy and its authorized rationale. |
+| Current matches a proposed but unapproved revision | Pending review. Keep any variance from the active baseline visible. |
+| Current differs from baseline while design is unchanged | Drift. Show additions, removals or field changes, first seen and affected processes. |
+| Current and proposed both diverge from the baseline differently | Conflict. Present all three values to the owner. |
+| Approved exception expires | Re-evaluate against the underlying rule. Preserve the original decision and date. |
+
+Prioritize by control risk, blocking dependencies and number of affected companies. Count a shared finding once and show each impacted company. Provide private redacted reports. Assign investigation, approve an exception, propose a new design or hand a remediation plan to #122. Require fresh authorization before any action in the environment. Recheck before marking a fix verified. No automatic write-back.
+
+### 4. Manufacturing proof [#140](https://github.com/seangalliher/blueprint-composer/issues/140)
+
+Use USMF as a selectable example. The following values are invented for testing. Validate entity and field availability before claiming support.
+
+| Layer | Capture or require | Tailor and verify |
+| --- | --- | --- |
+| Finance | Ledger, currencies, fiscal periods, chart, account structures and dimensions | Map shared definitions, validate posting references and local requirements |
+| Inventory | Site and warehouse relationships, item groups, storage and tracking policies, posting rules | Replace plant IDs, check inventory posting dependencies |
+| Capacity | Working time templates, calendars, resource groups, resource assignments and effective dates | Map plant shifts and check scheduling coverage |
+| Production | Production parameters, groups, journal policies, costing and route prerequisites | Review controls and dependencies. Keep products, BOMs, formulas, routes and sample orders separate by default. |
+
+Example acceptance test
+
+1. Capture Plant A with two weekday shifts. Keep the two-shift policy, replace the site with an input and map the calendar by business purpose. Exclude workforce identities.
+2. Bind Plant B to its own site and approve a temporary one-shift exception. A peer comparison shows the difference. Drift is zero for this rule during the exception.
+3. Remove calendar read access. Report unknown. Restore access and find that the plant still uses one shift after expiry. Flag drift and link production scheduling. Show the impact as potential until tested.
+4. Preview an amended calendar in the twin, run selected regression cases through #128 and obtain separate authorization for any sandbox operation. Recapture after correction. Verify the rule, retain history and record the functional scheduling result separately.
+5. A second consultant repeats the import without the source environment. Verify all references resolve or block explicitly. Confirm zero sensitive fields in the portable file and zero writes on capture or compare.
+
+Track time to first reviewed blueprint, required fields verified versus required total, unresolved references, false alarms, manual corrections and time to detect and resolve drift. Report results against a manual setup review. Before implementation, record the storage, migration, permission and adapter decisions in an ADR and qualify each connected path in a sandbox.
