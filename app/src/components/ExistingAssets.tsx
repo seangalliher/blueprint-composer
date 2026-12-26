@@ -89,18 +89,18 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
   }
   const filtered=list?.items.filter(a=>[a.name,a.provider,a.environment,a.technicalOwner,a.kind,...a.uses.flatMap(u=>[find(u)?.name,find(u)?.p.name,u.owner,u.responsibility,u.goal])]
     .join(' ').toLowerCase().includes(term.trim().toLowerCase()))
-  const caption=(a:AssetList['items'][number])=>a.kind+' · '+a.provider+' · '+a.environment+' · '+a.id.slice(0,8)
+  const caption=(a:AssetList['items'][number])=>a.kind+' · '+a.provider+' · '+a.environment+(list?.items.some(x=>x.id!==a.id && x.name.toLowerCase()===a.name.toLowerCase())?' · Local ID '+a.id.slice(0,8):'')
   const input=(name:string,title:string,value='')=><label className="field">{title}
     <input required maxLength={160} name={name} defaultValue={value}/></label>
-  return <Modal title="Existing assets" titleId="existing-assets" onClose={()=>{if(!busy)close()}}>
+  return <Modal className="asset-dialog" title="Existing assets" titleId="existing-assets" onClose={()=>{if(!busy)close()}}>
     <div ref={panel} className="modal-body pc-picker existing-assets">
-      <small>All companies · Local owner descriptions only. No service access or deployment.</small>
+      <small>All companies · Owner descriptions saved locally</small>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {!list && !error && <p role="status">Loading local references…</p>}
       {list && !item && !edit && <>
         <p>Record an agent, app, skill or Cowork task once. Link it to each process it supports.</p>
-        <button onClick={()=>start('add')}>Add existing asset</button>
+        <button className="button button-primary" onClick={()=>start('add')}>Add existing asset</button>
         <label className="field">Find an asset<input value={term} onChange={e=>search(e.target.value)}/></label>
         <small>{list.items.length} local references · {list.items.filter(a=>!a.uses.length).length} unassigned
           {' · '}{list.items.filter(a=>a.uses.some(outdated)).length} need review</small>
@@ -112,25 +112,31 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
         {!filtered?.length && list.items.length>0 && <p>No matching assets.</p>}
       </>}
       {item && <>
-        <strong>{item.name}</strong>
-        <small>{caption(item)} · Technical owner · {item.technicalOwner}</small>
+        <div className="asset-identity">
+          <h3>{item.name}</h3>
+          <small>{caption(item)}</small>
+          <small>Technical owner · {item.technicalOwner}</small>
+        </div>
       </>}
       {item && !edit && <>
         <div className="pf-tools">
           <button onClick={()=>{select('');start()}}>All assets</button>
-          {available.length>0 && <button onClick={()=>start('link')}>Link to a process</button>}
+          {available.length>0 && <button className="button button-primary" onClick={()=>start('link')}>Link to a process</button>}
           {!item.uses.length && <button onClick={()=>start('forget')}>Remove reference</button>}
         </div>
         {!available.length && <p>Assign a process to a company to link this asset.</p>}
         {!item.uses.length && <p>Unassigned</p>}
+        <div className="asset-uses">
         {item.uses.map(u=>{
           const e=find(u)
           const stale=outdated(u)
           return <article key={u.id}>
-            <strong>{e?e.name+' · '+e.p.name:'Process unavailable'}</strong>
-            <p>Process v{u.processVersion} · Blueprint v{u.blueprintVersion} · {stale?'Review needed':
-              u.step?e?.b?.nodes.find(n=>n.id===u.step)?.label:'Whole process'}</p>
-            <p>{u.owner} · {u.responsibility}</p>
+            <strong>{e?.name ?? 'Company unavailable'}</strong>
+            <small>Process v{u.processVersion} · Blueprint v{u.blueprintVersion}</small>
+            <div><b>{e?.p.name ?? 'Process unavailable'}</b>
+              <p>{stale?'Review needed':u.step?e?.b?.nodes.find(n=>n.id===u.step)?.label:'Whole process'}</p>
+            </div>
+            <p><b>{u.owner}</b> · {u.responsibility}</p>
             <p>Expected result · {u.goal}</p>
             {!stale && <small>{e?.valid && e.s ? e.s.objective+' · '+e.s.metric : 'Check the process objective and key result'}</small>}
             <div className="pf-tools">
@@ -140,6 +146,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
             </div>
           </article>
         })}
+        </div>
       </>}
       {edit && <form key={edit} onSubmit={e=>{e.preventDefault();void save(new FormData(e.currentTarget))}}>
         <fieldset disabled={busy}>
@@ -152,7 +159,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
             {input('technicalOwner','Technical owner role')}
           </>}
           {edit==='link' && <>
-            <label className="field">Company and process<select required disabled={!!prior} value={entry?.p.id ?? ''} onChange={e=>pick(e.target.value)}>
+            <label className="field asset-target">Company and process<select required disabled={!!prior} value={entry?.p.id ?? ''} onChange={e=>pick(e.target.value)}>
               <option value="">Choose a company process</option>
               {available.map(e=><option key={e.p.id} value={e.p.id}>{e.name} · {e.p.name}</option>)}
             </select></label>
@@ -169,7 +176,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
           {edit==='unlink' && prior && <p>{find(prior)?.name} · {find(prior)?.p.name} · {prior.responsibility} · {prior.goal}</p>}
           <div className="pf-tools">
             <button type="button" onClick={()=>start()}>Cancel</button>
-            <button type="submit" disabled={edit==='link' && !entry}>
+            <button className="button button-primary" type="submit" disabled={edit==='link' && !entry}>
               {edit==='add'?'Save reference':edit==='link'?'Save process link':edit==='forget'?'Confirm removal':'Confirm unlink'}
             </button>
           </div>

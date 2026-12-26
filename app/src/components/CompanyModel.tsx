@@ -198,12 +198,12 @@ export function CompanyModel({
         onChangeCapture={restore ? () => setRestore(undefined) : undefined}
         onClickCapture={restore ? () => setRestore(undefined) : undefined}>
         <div className="model-shortcuts">
-          {!sample && <ExistingAssets update={assets.update} entries={entries} current={active?.p.id}
-            visit={(e,step)=>inspect(e.p,step)}/>}
           <button aria-pressed={tree} onClick={() => showTree(!tree)}>
             <ListTree />
             Browse model
           </button>
+          {!sample && <ExistingAssets update={assets.update} entries={entries} current={active?.p.id}
+            visit={(e,step)=>inspect(e.p,step)}/>}
           {!sample && directory.companies.length > 0 && (
             <CompanyStructure
               place={place}

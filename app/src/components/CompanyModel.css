@@ -195,6 +195,78 @@
   background: var(--pbc-accent-soft);
 }
 
+.asset-dialog.modal {
+  width: 840px;
+}
+.asset-dialog .panel-heading h2,
+.asset-dialog .existing-assets :is(h3, p, article, .pf-tools, fieldset) {
+  margin: 0;
+}
+.asset-dialog .existing-assets {
+  grid-template-columns: minmax(0,1fr);
+  font-size: 14px;
+  margin: 0;
+  padding: clamp(12px, 2vw, 24px);
+}
+.asset-dialog .panel-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--pbc-surface);
+  padding: 10px 16px;
+}
+.asset-dialog .asset-identity {
+  padding: 14px;
+  background: var(--pbc-accent-soft);
+  border-radius: 12px;
+}
+.asset-dialog .asset-identity h3 {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+.asset-dialog .asset-uses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,330px),1fr));
+  gap: 12px;
+}
+.asset-dialog .asset-uses article {
+  gap: 8px;
+  align-content: start;
+  padding: 14px;
+}
+.asset-dialog .existing-assets .field {
+  margin: 0;
+}
+.asset-dialog .asset-uses article strong {
+  font-size: 16px;
+}
+.asset-dialog .existing-assets .pf-tools {
+  gap: 6px;
+}
+.asset-dialog .existing-assets button:not(.button-primary) {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--pbc-border-strong);
+  color: var(--pbc-link);
+  background: var(--pbc-surface);
+  min-height: 40px;
+  font-weight: 600;
+}
+.asset-dialog .existing-assets button:not(.button-primary):hover {
+  background: var(--pbc-accent-soft);
+}
+.asset-dialog .existing-assets :is(input,select,button) { scroll-margin-top: 80px; }
+.asset-dialog .existing-assets :is(label,legend) { font-size: 14px; }
+.asset-dialog .existing-assets fieldset > div:not(.pf-tools) {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0,1fr);
+}
+@media (min-width: 750px) {
+  .asset-dialog .existing-assets fieldset { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .asset-dialog .existing-assets fieldset > :is(div,small,p,.asset-target) { grid-column: 1/-1; }
+  .asset-dialog .existing-assets fieldset > div:not(.pf-tools) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 .existing-assets :is(fieldset, article, .asset-row) {
   display: grid;
   min-width: 0;
@@ -232,6 +304,7 @@
 @media (max-width: 410px) {
   .pf .company-model .model-shortcuts > button { flex-direction: column; }
 }
+.model-shortcuts > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .model-shortcuts:empty {
   display: none;
 }
