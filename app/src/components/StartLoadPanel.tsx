@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatMoneyUsd, type BlueprintCreditOutcomeProjection } from '../domain/credit-simulation'
 import { startLoad, type StartLoad } from '../domain/start-load'
+import { scheduledChecks } from '../domain/reconciliation'
 import { starts, type WorkflowStart } from '../domain/workflow-start'
 
 const fields = [
@@ -12,6 +13,8 @@ function display(value: number | null) {
 }
 
 export function StartLoadPanel({base,design}: {base:BlueprintCreditOutcomeProjection;design?:WorkflowStart}) {
+  const [month, setMonth] = useState(()=>new Date().toISOString().slice(0,7))
+  const calendar = scheduledChecks(design,month)
   const [values, set] = useState<StartLoad>({})
   let result
   let error
@@ -21,6 +24,18 @@ export function StartLoadPanel({base,design}: {base:BlueprintCreditOutcomeProjec
     <summary>What if the workflow starts more or less often?</summary>
     <p><strong>{starts[design?.kind ?? 'manual']}</strong> · {display(base.assumptions.monthlyCases)} eligible cases per month
       {design?.kind==='schedule' && design.batch && ' · Up to '+design.batch+' cases per batch'}</p>
+    {design?.kind==='schedule' && <>
+      <label>Month to compare
+        <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
+      </label>
+      {calendar ? <p aria-live="polite">
+        {calendar.checks.toLocaleString()} planned checks · {calendar.daily} per day over {calendar.days} days.
+        {' '}Assumes one check per interval across all selected companies, with no interruptions.
+        {result && result.productive!==null && result.empty!==null &&
+          result.productive + result.empty !== calendar.checks &&
+          ' Your productive and empty checks differ from this schedule. Check for missed or extra runs.'}
+      </p> : <p>For a calendar estimate, select a full month and use a suggested interval in UTC with Keep UTC time.</p>}
+    </>}
     <p>Count each start once. Include empty checks, discarded duplicates and retries that stop before work begins. Exclude repeat cases already in the case mix.</p>
     <div className="credit-sim-inputs">
       {fields.map(([key,label],i)=><label key={key} className="field">{label}

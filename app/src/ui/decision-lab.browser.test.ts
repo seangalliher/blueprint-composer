@@ -10,6 +10,7 @@ import { expect, it } from 'vitest'
 import { createSyntheticProcessDesignFixture, evaluateProcessDesign } from '../domain/process-design'
 import { initialProcessCatalog, type ManagedProcess } from '../domain/process-catalog'
 import { createQualityRecoveryConfiguration, createRecoveryScenarioInstance, DecisionLab, hashDecisionValue, type CaseEvaluationView, type EvidenceAccess, type EvidenceProvenance } from '../domain/decision-lab'
+import { reconciliation } from '../domain/reconciliation'
 import { getSeedBlueprints } from '../domain/seeds'
 import { seedScenario } from '../domain/recovery'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
@@ -143,6 +144,11 @@ it.skipIf(process.env.PBC_DECISION_LAB_UI_TEST !== '1')('checks Decision Lab wit
       page.on('pageerror', error => errors.push(error.message))
       const design = scopedDesignFixture()
       const templates = [...getSeedBlueprints(), design.input.blueprint]
+      if (viewport.width === 390) {
+        const start = templates.find(b=>b.id==='invoice-exception-triage')!.nodes.find(n=>n.kind==='trigger')!
+        start.startPlan = reconciliation({kind:'finance', category:'Payables',event:'Submitted',caseKey:'Invoice',
+          company:'North',scope:'One legal entity',instance:'Training',filter:'Open holds'})
+      }
       const catalog = [...initialProcessCatalog(templates), design.context.process]
       const originalSnapshots = JSON.stringify({ templates, catalog, design: design.input })
       const invoice = catalog.find(record => record.blueprintId === 'invoice-exception-triage')!
@@ -240,8 +246,15 @@ it.skipIf(process.env.PBC_DECISION_LAB_UI_TEST !== '1')('checks Decision Lab wit
         const calls = lab.locator('.credit-sim-kpis > div').filter({ hasText: 'Monthly ERP MCP calls' }).locator('dd .mono')
         const load = lab.locator('.credit-sim-load')
         await load.locator('summary').click()
+        if (viewport.width === 390) {
+          await load.getByLabel('Month to compare').fill('2028-02')
+          await uiExpect(load).toContainText('696 planned checks')
+          await load.getByLabel('Month to compare').fill('2027-02')
+          await uiExpect(load).toContainText('672 planned checks')
+        }
         for (const [index, value] of ['20','6','1','3','0.5','1.5','30'].entries())
-          await load.locator('input').nth(index).fill(value)
+          await load.locator('.credit-sim-inputs input').nth(index).fill(value)
+        if (viewport.width === 390) await uiExpect(load).toContainText('differ from this schedule')
         await uiExpect(load.locator('dd').first()).toContainText('30')
         await uiExpect(load.locator('dd').nth(1)).toContainText('45')
         await load.getByRole('button', {name:'Clear start estimates'}).click()

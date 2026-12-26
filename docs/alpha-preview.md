@@ -325,6 +325,19 @@ different case. Changing the design restarts the example. The example uses
 synthetic permission, eligibility and revision evidence. It does not run
 your written instructions, connect to Finance or verify a subscription.
 
+If the right event is unavailable, choose **No suitable event? → Draft
+scheduled reconciliation**. The proposed hourly UTC check keeps your
+instance label, company codes, scope, case key and eligibility rule.
+Review them and the suggested checkpoint before saving. Use **Undo edit**
+to return to the event draft immediately. Save the event as a revision
+first if you want both designs in history. Choosing a generic schedule
+directly from the start menu creates a blank schedule instead.
+
+With a suggested fixed interval in UTC and **Keep UTC time**, the start
+comparison in **Credits & ROI** shows planned checks for a calendar month.
+This is a projection for one schedule across all companies. Enter actual
+or estimated counts separately to account for missed checks and retries.
+
 For a scheduled review, decide how to handle clock changes, empty scans,
 batch size, missed checks and overlapping runs. Keep the last completed
 record separate from the policy for catching up. For an agent call, record

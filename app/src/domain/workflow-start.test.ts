@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest'
+import { reconciliation, scheduledChecks } from './reconciliation'
 import { getSeedBlueprints } from './seeds'
 import { libraryPack } from './library-pack'
 import { encodeProcessPack, importProcessPack } from './process-packs'
@@ -43,7 +44,32 @@ it('keeps unknown policies open and rejects invalid counts, unsupported scopes a
   expect(startSummary(detailed[3])).toContain('Execution role · Reviewer')
 })
 
-for (const startPlan of [...plans,...detailed]) {
+const finance = {kind:'finance',caseKey:'Company and invoice',company:'North,South',scope:'Named legal entities',
+  instance:'Example',filter:'Open holds only',event:'Submitted',category:'Payables',payloadVersion:'v1'} as const
+const fallback = reconciliation(finance)
+
+it('keeps the company scope and filter without treating event-specific data as schedule instructions',()=>{
+  expect(fallback).toMatchObject({company:finance.company,scope:finance.scope,instance:finance.instance,
+    filter:finance.filter,caseKey:finance.caseKey,frequency:'Every hour',zone:'UTC'})
+  expect(fallback).not.toHaveProperty('event')
+  expect(fallback).not.toHaveProperty('payloadVersion')
+  expect(startSummary(fallback)).toContain('Open holds only')
+  for (const patch of [{scope:undefined},{scope:'One legal entity'},{company:'North,NORTH'},{company:'*'},
+    {filter:undefined},{instance:undefined},{company:undefined},{filter:' '}])
+    expect(workflowStart.safeParse({...fallback,...patch}).success).toBe(false)
+})
+
+it('calculates nominal UTC checks without guessing editable or local clock rules',()=>{
+  expect(scheduledChecks(fallback,'2028-02')).toEqual({days:29,daily:24,checks:696})
+  expect(scheduledChecks({...fallback,frequency:'Every 15 minutes'},'2027-02')?.checks).toBe(2688)
+  expect(scheduledChecks({...fallback,frequency:'Every 24 hours'},'2027-01')?.checks).toBe(31)
+  for (const patch of [{zone:'America/Denver'},{daylight:undefined},{frequency:'Each morning'}])
+    expect(scheduledChecks({...fallback,...patch},'2027-01')).toBeUndefined()
+  expect(scheduledChecks(fallback,'2027-13')).toBeUndefined()
+  expect(scheduledChecks(finance,'2027-01')).toBeUndefined()
+})
+
+for (const startPlan of [...plans,...detailed,fallback]) {
   it('keeps the '+(detailed.includes(startPlan)?'detailed ':'')+startPlan.kind+' proposal through reimport and blocks silent manual fallback', async () => {
     const b = updateStep(seed, trigger.id, { startPlan })
     expect(validateBlueprint(b).valid).toBe(true)

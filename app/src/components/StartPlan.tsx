@@ -3,7 +3,8 @@ import { FinanceReplay } from './FinanceReplay'
 import { useMemo } from 'react'
 import type { Blueprint } from '../domain/contracts'
 import { suggestStart } from '../domain/start-advice'
-import { decisions, starts, validStartCount, workflowStart, type WorkflowStart } from '../domain/workflow-start'
+import { intervals, reconciliation } from '../domain/reconciliation'
+import { companyCodes, decisions, starts, validStartCount, workflowStart, type WorkflowStart } from '../domain/workflow-start'
 
 function blank(kind: string, caseKey: string): WorkflowStart | undefined {
   switch (kind) {
@@ -47,12 +48,35 @@ export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: Wo
     </details>}
     {plan && <>
       {Object.entries(labels).map(([key, label]) => {
+        if (plan.kind === 'schedule' && (key === 'filter' || key === 'company')) return null
         if (!Object.hasOwn(plan, key) || extra.some(f=>f.key===key)) return null
         return <label key={key}>{label}
-          <input value={String(Reflect.get(plan, key))} maxLength={160} required
+          <input list={key==='frequency'?'start-intervals':undefined} value={String(Reflect.get(plan, key))} maxLength={160} required
             onChange={e => change({ ...plan, [key]: e.target.value })} />
         </label>
       })}
+      {plan.kind === 'schedule' && <datalist id="start-intervals">{intervals.map(f=><option key={f} value={f}/>)}</datalist>}
+      {plan.kind === 'schedule' && plan.company !== undefined && <>
+        <label>Finance instance label
+          <input required maxLength={160} value={plan.instance ?? ''} onChange={e=>change({...plan,instance:e.target.value})}/>
+        </label>
+        <label>Company scope
+          <select aria-label="Company scope" value={plan.scope ?? ''} required
+            onChange={e=>change({...plan,scope:(e.target.value || undefined) as typeof plan.scope})}>
+            <option value="">Select scope</option>
+            <option>One legal entity</option>
+            <option>Named legal entities</option>
+          </select>
+        </label>
+        <label>Legal entity
+          <input required maxLength={160} value={plan.company} onChange={e=>change({...plan,company:e.target.value})}/>
+        </label>
+        <label>Which records qualify?
+          <input required maxLength={160} value={plan.filter ?? ''} onChange={e=>change({...plan,filter:e.target.value})}/>
+        </label>
+        <small>{!companyCodes(plan.company,plan.scope) ? 'Select a scope and enter one company code or distinct codes separated by commas.' :
+          'Review the checkpoint and eligibility rule for each company. Undo restores the previous edit.'}</small>
+      </>}
       <details key={plan.kind} className="start-advice start-options">
         <summary>Operating decisions · {open ? open + ' open' : 'All recorded'}</summary>
         <small>Optional design choices. Blank fields remain undecided.</small>
@@ -75,6 +99,12 @@ export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: Wo
         <FinanceReplay key={JSON.stringify(plan)} plan={plan}/>
       </details>}
       {plan.kind === 'finance' && <PayablesEvents/>}
+      {plan.kind === 'finance' && <details className="start-advice finance-replay">
+        <summary>No suitable event?</summary>
+        <p>Check qualifying records every hour in UTC. This replaces the event draft and keeps the company, filter and case key. Adjust the timing and checkpoint before saving. Undo restores the draft.</p>
+        <button type="button" onClick={()=>change(reconciliation(plan))}>Draft scheduled reconciliation</button>
+        <p>For a supervised check, select Manual rehearsal above. That clears the start fields. Save your event design first to keep it as a revision.</p>
+      </details>}
       <small className="start-guidance">
         <strong>Design only.</strong> Studio delivery is blocked. Shared blueprints include these fields.{' '}
         {plan.kind === 'finance' && 'Verify the instance, category, event and legal entity in Finance and Operations.'}

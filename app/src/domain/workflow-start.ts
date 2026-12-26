@@ -5,6 +5,13 @@ const common = { caseKey: label }
 const positiveCount = z.string().regex(/^[1-9][0-9]{0,5}$/)
 export function validStartCount(value: unknown) { return positiveCount.safeParse(value).success }
 const companyScope = z.enum(['One legal entity', 'Named legal entities'])
+export function companyCodes(company:string, scope:string | undefined) {
+  const entities = company.split(',').map(code => code.trim().toUpperCase())
+  if (entities.some(code => !/^[A-Z0-9_-]+$/.test(code)) || new Set(entities).size !== entities.length) return
+  if (scope === 'One legal entity' && entities.length === 1) return entities
+  if (scope === 'Named legal entities' && entities.length > 1) return entities
+}
+
 const delivery = {
   duplicates: label.optional(),
   selfUpdates: label.optional(),
@@ -27,7 +34,10 @@ export const workflowStart = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('event'), ...common, ...delivery, connector: label, event: label, filter: label }),
   z.strictObject({ kind: z.literal('finance'), ...common, ...delivery, instance: label.optional(), payloadVersion: label.optional(),
     scope: companyScope.optional(), filter:label.optional(), category: label, event: label, company: label }),
-  z.strictObject({ kind: z.literal('schedule'), ...common, ...schedule, frequency: label, zone: label, checkpoint: label }),
+  z.strictObject({ kind: z.literal('schedule'), ...common, ...schedule, frequency: label, zone: label, checkpoint: label,
+    instance:label.optional(), company:label.optional(), scope:companyScope.optional(), filter:label.optional(),
+  }).refine(p => [p.instance,p.company,p.scope,p.filter].every(value=>value===undefined) ||
+    !!(p.instance && p.company && p.filter && companyCodes(p.company,p.scope)), 'Complete the Finance scope and eligibility rule.'),
   z.strictObject({ kind: z.literal('agent'), ...common, ...caller, caller: label, inputs: label, response: label }),
 ])
 export type WorkflowStart = z.infer<typeof workflowStart>
@@ -74,7 +84,8 @@ export function startSummary(plan: WorkflowStart) {
     switch (plan.kind) {
       case 'event': return [plan.connector, plan.event, plan.filter]
       case 'finance': return [plan.category, plan.event, plan.company]
-      case 'schedule': return [plan.frequency, plan.zone, plan.checkpoint]
+      case 'schedule': return [plan.frequency, plan.zone, plan.checkpoint,
+        ...(plan.company ? ['Finance',plan.instance,plan.scope,plan.company,plan.filter] : [])]
       case 'agent': return [plan.caller, plan.inputs, plan.response]
     }
   })()

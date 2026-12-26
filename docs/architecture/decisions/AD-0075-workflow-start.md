@@ -82,6 +82,23 @@ transient and out of exports. No event name proves eligibility, permission
 to subscribe or payload compatibility. Require separate verification before
 delivery. Offer a scheduled check or supervised lookup when no event fits.
 
+## Scheduled reconciliation
+
+An owner may replace an event proposal with a scheduled check in one
+undoable edit. Carry the business case key, instance label, explicit company
+scope, company codes and eligibility filter. No event name, connector
+binding, permission, subscription or event delivery policy transfers.
+A new saved revision preserves the earlier saved event design. A supervised
+manual rehearsal remains a separate explicit choice.
+
+Keep the Finance fields flat and require the entire group on a scheduled
+Finance check. A general schedule with no Finance fields stays valid.
+Use a suggested UTC interval and an editable per-company checkpoint.
+Only calculate nominal checks for recognized fixed intervals in UTC.
+Use the selected calendar month and separate productive starts, empty
+checks and extra attempts. Never infer demand, credit rate or actual
+execution from a cadence. Do not prefill costs or overwrite owner counts.
+
 ## Local Finance delivery rehearsal
 
 Test proposed Finance starts with a repeatable synthetic timeline before a

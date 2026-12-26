@@ -1,4 +1,4 @@
-import { workflowStart, type WorkflowStart } from './workflow-start'
+import { companyCodes, workflowStart, type WorkflowStart } from './workflow-start'
 
 type Finance = Extract<WorkflowStart, {kind:'finance'}>
 type Delivery = {
@@ -20,9 +20,8 @@ type Verdict = 'Start' | 'Ignore' | 'Review' | 'Wait'
 export function rehearsalScope(plan: Finance) {
   if (!workflowStart.safeParse(plan).success || !plan.instance || !plan.payloadVersion || !plan.scope || !plan.filter)
     return { error:'Complete the event, case key, instance, company scope, payload version and eligibility filter first.' }
-  const entities = plan.company.split(',').map(code => code.trim().toUpperCase())
-  if (entities.some(code => !/^[A-Z0-9_-]+$/.test(code)) || new Set(entities).size !== entities.length ||
-    (plan.scope === 'One legal entity' ? entities.length !== 1 : entities.length < 2))
+  const entities = companyCodes(plan.company,plan.scope)
+  if (!entities)
     return { error:plan.scope === 'One legal entity' ? 'Enter one company code for this example.' :
       'Enter distinct company codes separated by commas for this example.' }
   return { entities, instance:plan.instance, schema:plan.payloadVersion, category:plan.category, event:plan.event }
