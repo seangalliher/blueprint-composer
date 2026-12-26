@@ -815,7 +815,9 @@ same version. The first walkthrough checks that a customized reviewer and measur
 survive restart. Both use disposable workspaces. A changed desktop database
 fails verification. After the connector install, CI runs further Edge checks against the installed
 runtime and UI before uploading the preview. Each creates a disposable local
-workspace. Strategy covers company targets and responsibilities. Journal
+workspace. Company design exports a template, reopens the JSON file through the
+library and checks that previewing it does not adopt any processes. Company
+checks workspace changes and Theme checks appearance. Strategy covers company targets and responsibilities. Journal
 checks invoice follow-up, evidence review and reusable design export. Deployment
 simulates Studio responses, including a changed definition, a target switch
 and an interrupted creation. Every run imports the public Returns sample
@@ -830,7 +832,7 @@ On Windows with Edge and the matching build installed, run from `app` after
 
 ```powershell
 $env:PBC_A11Y = '1'
-foreach ($scenario in 'strategy', 'journal', 'deployment') {
+foreach ($scenario in 'strategy', 'journal', 'deployment', 'company', 'company-design', 'theme') {
   node "windows/$scenario-smoke.mjs" --installed
   if ($LASTEXITCODE) { throw "Installed $scenario walkthrough failed" }
 }

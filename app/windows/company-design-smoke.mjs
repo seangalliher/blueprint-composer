@@ -1007,7 +1007,11 @@ try {
   expect((await (await page.request.get(coverageApi+'companies')).json()).adoptions).toEqual(fresh.adoptions)
   await button('Close dialog').click()
   await button('Blueprint library').click()
-  await page.locator('[data-library-entry=file]').setInputFiles(filePath)
+  const [libraryPicker] = await Promise.all([
+    page.waitForEvent('filechooser', { timeout: 5000 }),
+    button('Import JSON').press('Enter'),
+  ])
+  await libraryPicker.setFiles(filePath)
   await expect(field('Local template name')).toHaveValue(exported.name)
   await button('Back to templates').click()
   await button('Import template').click()
