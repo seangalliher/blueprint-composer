@@ -495,6 +495,31 @@ use a [separate Teams rehearsal](alpha-preview.md#try-one-teams-rehearsal-in-the
 The rehearsal sends a fixed example to your own account only after confirmation.
 Your procedure text does not become an executable approval rule.
 
+### Try split receipts in Studio Code (preview)
+
+In the vendor invoice starter, open **Process details → Overview → Step assignments**.
+Choose **Recurring** and expand **Check matching facts and duplicates**. Select
+**Compare split receipts with Python**. The example shows how five units on
+one receipt and three on another leave two of the ten billed units unresolved.
+Change the case to compare a price exactly at the example limit, one cent above
+it or a repeated receipt ID.
+
+The displayed answers are expected results from fixed tests. Composer does
+not execute Python or add a Code node when it builds a workflow. To evaluate
+the example, expand the setup instructions and review the full source before
+copying it into a [Studio Code node](https://learn.microsoft.com/en-us/microsoft-copilot-studio/workflows-experience/code-node-workflow)
+in a test workflow. Use a text input named `evidence`, copy the matching sample
+and compare the Run node result with the expected JSON. Studio testing may
+consume credits. Use synthetic data only.
+
+The sample takes one order line at a time. It requires unique, normalized
+receipt-row IDs and whole USD cents. It flags an absolute difference above
+2% of the order unit price or $100 on the line. A positive difference means
+the invoice costs more. A human still reviews the case within tolerance.
+A missing result, timeout or unexpected output requires investigation.
+Keep connector reads, ERP duplicate checking and approval outside this step.
+A real policy and environment require separate validation.
+
 ### Review step assignments
 
 Open **Process details → Overview → Step assignments**. Select **One case** or

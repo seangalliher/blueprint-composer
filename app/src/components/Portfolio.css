@@ -130,6 +130,12 @@
 .allocation summary span{flex:1;min-width:min(210px,100%)}
 .allocation summary strong{font-size:13px;color:var(--pbc-link);background:var(--pbc-accent-soft);border-radius:7px;padding:5px 9px}
 .step-body{margin:12px 0 0 18px;max-width:72ch}
+.receipt-example{margin-block:14px;padding:12px;border:1px solid var(--pbc-border);border-radius:10px;overflow-wrap:anywhere}
+.receipt-example summary{cursor:pointer;color:var(--pbc-text);font-weight:600}
+.receipt-example label{display:grid;gap:6px;margin-block:12px;min-width:0}
+.receipt-example :is(textarea,select){width:100%;min-width:0;padding:8px;background:var(--pbc-surface);color:inherit;border:1px solid var(--pbc-border);border-radius:6px}
+.receipt-example textarea{font:14px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.receipt-example ol{padding-inline-start:20px}
 .step-body small{display:block;margin-top:10px}
 .library-line .pf-row{flex:1;min-width:min(245px,100%)}
 .pf input[type=file]{max-width:100%;height:auto}

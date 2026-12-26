@@ -509,7 +509,7 @@ export function Portfolio() {
           <div className="pf-tabs">{tabs.map(t => <button key={t} data-focus={active && ((stage === 2 && t === 'Blueprint') || (stage === 3 && t === 'Workflows') || (stage === 6 && t === 'Outcomes'))} disabled={busy} aria-pressed={t === tab} onClick={() => open(process, t)}>{t}</button>)}</div>
           {!sample && (tab==='Overview'||tab==='Blueprint') && blueprint.nodes.length>0 && <button className="pf-primary" onClick={()=>open(process,'Blueprint')}><Network/>Open blueprint</button>}
           {(sample || recovery?.pending || error || localStorage.getItem('composer.activeCheck')) && (tab==='Overview' || tab==='Blueprint') && <ProcessDiagram key={blueprint.id} trail={trail(process)} blueprint={blueprint} {...visualProps(process,blueprint)}/>}
-          {!sample && tab==='Overview' && <details className="pf-step"><summary>Step assignments</summary><ExecutionPlan process={process} blueprint={blueprint} owner={process.ownerRole} cadence={cadence} change={change}/></details>}
+          {!sample && tab==='Overview' && <details className="pf-step"><summary>Step assignments</summary><ExecutionPlan collection={data.origins?.[blueprint.id]?.collection} process={process} blueprint={blueprint} owner={process.ownerRole} cadence={cadence} change={change}/></details>}
           <article>
             {tab === 'Overview' && <>{!sample && companies(process)}{!directory.adoptions.some(a=>a.processId===id) && <><small>Business goal</small><h2>{process.outcome.description}</h2></>}
               <p><Target/> {process.outcome.metric} · {process.outcome.direction}</p>
@@ -521,7 +521,7 @@ export function Portfolio() {
             {tab === 'Blueprint' && <><div className="pf-between"><h2>Process steps · v{blueprint.version}</h2></div>
               {data.origins?.[blueprint.id] && <Attribution origin={data.origins[blueprint.id]}/>}
               {data.origins?.[blueprint.id]?.collection && <CollectionPanel checkStudio={!sample} owner={process.ownerRole} blueprint={blueprint} key={blueprint.id} reviewer={directory.adoptions.find(a=>a.processId===process.id)?.reviewer} metric={process.outcome.metric} collection={data.origins[blueprint.id].collection!}/>}
-              <ExecutionPlan process={sample?undefined:process} blueprint={blueprint} owner={process.ownerRole} cadence={cadence} change={change}/></>}
+              <ExecutionPlan collection={data.origins?.[blueprint.id]?.collection} process={sample?undefined:process} blueprint={blueprint} owner={process.ownerRole} cadence={cadence} change={change}/></>}
             {tab === 'Agents' && <>{purpose(process)}{!sample&&<SkillEditor key={'skill-'+sessionKey} p={process} b={blueprint} origin={data.origins?.[blueprint.id]}/>} <InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/><h2>Agent responsibilities</h2>{agents(process).map(n => roleRow({ p:process,n }))}{!agents(process).length && <p>No agent steps in this blueprint.</p>}</>}
             {tab==='Workflows' && selectedStep && <div className="map-step">
               <div><small>Selected step · {selectedStep.lane}</small><strong>{selectedStep.label}</strong>

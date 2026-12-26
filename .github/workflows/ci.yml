@@ -38,6 +38,9 @@ jobs:
       # The Copilot Studio bridge is optional and separate from the app's dependencies. Installing it here runs the real
       # installer on both systems and lets the contract tests exercise the real bridge.
       - run: npm run studio:install
+      - name: Verify the curated split receipt example
+        if: runner.os == 'Linux'
+        run: python3 -I -B scripts/test-receipts.py
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
@@ -83,7 +86,7 @@ jobs:
         env:
           PBC_A11Y: '1'
         run: |
-          foreach ($scenario in 'strategy', 'journal', 'deployment', 'company', 'company-design', 'theme') {
+          foreach ($scenario in 'strategy', 'journal', 'deployment', 'company', 'company-design', 'choices', 'theme') {
             node "windows/$scenario-smoke.mjs" --installed
             if ($LASTEXITCODE) { throw "Installed $scenario walkthrough failed" }
           }

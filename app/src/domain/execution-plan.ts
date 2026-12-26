@@ -1,11 +1,18 @@
+import type { Collection } from './collections'
 import type { Blueprint, ProcessNode } from './contracts'
 
 export type Cadence = 'Recurring' | 'One case'
 export const invoiceRecipe = 'https://coworkcookbook.com/recipes/vendor-invoice-three-way-match-status'
 
+export function invoiceMatchStep(blueprint: Blueprint, collection?: Collection) {
+  const rule = collection?.assets.skill.ruleStep ?? 'invoice-check'
+  const agent = collection?.assets.agent.agentStep ?? 'invoice-explain'
+  if (blueprint.nodes.some(n => n.kind==='rule' && n.id===rule) &&
+      blueprint.nodes.some(n => n.kind==='agent' && n.id===agent)) return rule
+}
+
 export function executionPlan(blueprint: Blueprint, owner: string, cadence: Cadence) {
-  const invoice = blueprint.nodes.some(n => n.kind==='rule' && n.id==='invoice-check') &&
-    blueprint.nodes.some(n => n.kind==='agent' && n.id==='invoice-explain')
+  const invoice = !!invoiceMatchStep(blueprint)
   const held = new Set(blueprint.edges.filter(e=>blueprint.nodes.some(n=>n.id===e.from&&n.kind==='approval')&&/reject|timeout|timed out/i.test(e.label??'')).map(e=>e.to))
   const once = cadence === 'One case'
   return blueprint.nodes.map((node: ProcessNode) => {

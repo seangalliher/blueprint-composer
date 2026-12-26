@@ -1,17 +1,21 @@
 import type { ManagedProcess } from '../domain/process-catalog'
+import { ReceiptCode } from './ReceiptCode'
 import {PlanReview} from './PlanReview'
 import { useState } from 'react'
 import { Bot, ClipboardList, UserRound, Workflow } from 'lucide-react'
 import type { Blueprint } from '../domain/contracts'
-import { executionPlan, invoiceRecipe, type Cadence } from '../domain/execution-plan'
+import type { Collection } from '../domain/collections'
+import { executionPlan, invoiceMatchStep, invoiceRecipe, type Cadence } from '../domain/execution-plan'
 import { draftBusinessSkill, renderAgentSkill } from '../domain/business-skill'
 import { downloadText } from '../ui/workbench'
 
-export function ExecutionPlan({ blueprint, owner, cadence, change, process }: {
+export function ExecutionPlan({ blueprint, owner, cadence, change, process, collection }: {
+  collection?:Collection
   process?:ManagedProcess;
   blueprint:Blueprint; owner:string; cadence:Cadence; change:(value:Cadence)=>void
 }) {
   const [review,showReview]=useState(false)
+  const match = cadence==='Recurring' ? invoiceMatchStep(blueprint,collection) : undefined
   const rows = executionPlan(blueprint, owner, cadence)
   const [status, say] = useState('')
   return <article className="allocation">
@@ -23,10 +27,11 @@ export function ExecutionPlan({ blueprint, owner, cadence, change, process }: {
     {review&&process?<PlanReview key={JSON.stringify([process.id,process.version,blueprint.id,blueprint.version,cadence])} p={process} b={blueprint} mode={cadence}/>:rows.map(({node:n,method,reason,handoff,responsible},i)=>{
       const Icon = method==='Person'?UserRound:method==='Business skill'?ClipboardList:method==='Workflow'?Workflow:Bot
       return <details key={n.id} className="pf-step">
-        <summary><span>{i+1}. {n.label}</span><strong><Icon/> {method}</strong></summary>
+        <summary><span>{i+1}. {n.label}</span><strong><Icon/> {method}{n.id===match && ' · Python option'}</strong></summary>
         <div className="step-body">
           <small>{n.lane} · {n.kind}</small><p>{n.description}</p>
           <b>Why this fits</b><p>{reason}</p><b>Next action · {responsible}</b><p>{handoff}</p>
+          {n.id===match && <ReceiptCode/>}
           <div className="pf-tools">
             {method==='Cowork' && <button type="button" onClick={()=>void navigator.clipboard.writeText(handoff).then(()=>say('Prompt copied for Cowork.'),()=>say('Select and copy the prompt above.'))}>Copy Cowork prompt</button>}
             {method==='Business skill' && <button type="button" onClick={()=>{

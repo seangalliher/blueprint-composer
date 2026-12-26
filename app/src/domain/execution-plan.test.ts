@@ -1,12 +1,25 @@
 import { it, expect } from 'vitest'
 import { getSeedBlueprints } from './seeds'
-import { executionPlan } from './execution-plan'
-import { libraryPack } from './library-pack'
+import { collectionKey } from './collections'
+import { executionPlan, invoiceMatchStep } from './execution-plan'
+import { invoiceStarter, libraryPack } from './library-pack'
 import { encodeProcessPack, importProcessPack } from './process-packs'
 import { buildStudioDraftPlan } from './studio-draft'
 
 const seeds = getSeedBlueprints()
 const invoice = seeds.find(b=>b.id==='invoice-exception-triage')!
+it('attaches split receipts to the imported matching rule and never guesses a missing step', async () => {
+  const pack = await invoiceStarter(invoice)
+  const {pack:copy} = await importProcessPack(encodeProcessPack(pack),{namespace:'personal',localOwner:'Reviewer',existingIds:[],importedAt:invoice.createdAt})
+  const design = copy.blueprints[0]
+  const collection = copy.extensions[collectionKey]!
+  const match = collection.assets.skill.ruleStep
+  expect(match).not.toBe('invoice-check')
+  expect(invoiceMatchStep(design,collection)).toBe(match)
+  expect(invoiceMatchStep(design)).toBeUndefined()
+  expect(invoiceMatchStep({...design,nodes:design.nodes.filter(n=>n.id!==match)},collection)).toBeUndefined()
+})
+
 it('keeps invoice controls independent of case frequency', () => {
   for (const mode of ['One case','Recurring'] as const) {
     const rows = executionPlan(invoice,'AP',mode)

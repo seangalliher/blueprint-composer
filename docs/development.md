@@ -803,6 +803,14 @@ cannot be converted into a position list. Keep the original 16-document
 evaluation and its separate six-file retry distinct. Do not run hosted
 generation again to reconstruct a missing trace without authorization.
 
+### Fixed Python workflow example
+
+From `app`, run `python3.12 -I -B scripts/test-receipts.py` to compare the bundled
+source with the displayed synthetic cases in Studio's documented Python version.
+The test also covers duplicate keys, incomplete evidence, unsupported currency,
+fractional cents and tolerance boundaries. Linux CI runs the same script with
+the runner's Python 3 interpreter. This test accepts no user-supplied code.
+
 ### Installed business walkthroughs
 
 On clean Windows setup, CI and release verification use `smoke.ps1 -CheckJourneys`
@@ -817,7 +825,8 @@ fails verification. After the connector install, CI runs further Edge checks aga
 runtime and UI before uploading the preview. Each creates a disposable local
 workspace. Company design exports a template, reopens the JSON file through the
 library and checks that previewing it does not adopt any processes. Company
-checks workspace changes and Theme checks appearance. Strategy covers company targets and responsibilities. Journal
+checks workspace changes. Choices verifies the split receipt example and saved step
+assignments. Theme checks appearance. Strategy covers company targets and responsibilities. Journal
 checks invoice follow-up, evidence review and reusable design export. Deployment
 simulates Studio responses, including a changed definition, a target switch
 and an interrupted creation. Every run imports the public Returns sample
@@ -832,7 +841,7 @@ On Windows with Edge and the matching build installed, run from `app` after
 
 ```powershell
 $env:PBC_A11Y = '1'
-foreach ($scenario in 'strategy', 'journal', 'deployment', 'company', 'company-design', 'theme') {
+foreach ($scenario in 'strategy', 'journal', 'deployment', 'company', 'company-design', 'choices', 'theme') {
   node "windows/$scenario-smoke.mjs" --installed
   if ($LASTEXITCODE) { throw "Installed $scenario walkthrough failed" }
 }

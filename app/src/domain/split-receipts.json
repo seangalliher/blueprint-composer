@@ -1,0 +1,130 @@
+[
+  {
+    "name": "Two units short",
+    "evidence": {
+      "order": "PO1",
+      "line": "1",
+      "currency": "USD",
+      "ordered": 10,
+      "billed": 10,
+      "orderUnitCents": 10000,
+      "invoiceUnitCents": 10000,
+      "receipts": [
+        {
+          "id": "R1",
+          "order": "PO1",
+          "line": "1",
+          "units": 5
+        },
+        {
+          "id": "R2",
+          "order": "PO1",
+          "line": "1",
+          "units": 3
+        }
+      ]
+    },
+    "expected": {
+      "reason": "quantity_mismatch",
+      "receivedUnits": 8,
+      "priceDifferenceCents": 0,
+      "requiresReview": true
+    }
+  },
+  {
+    "name": "At the 2% limit",
+    "evidence": {
+      "order": "PO1",
+      "line": "1",
+      "currency": "USD",
+      "ordered": 10,
+      "billed": 10,
+      "orderUnitCents": 10000,
+      "invoiceUnitCents": 10200,
+      "receipts": [
+        {
+          "id": "R1",
+          "order": "PO1",
+          "line": "1",
+          "units": 5
+        },
+        {
+          "id": "R2",
+          "order": "PO1",
+          "line": "1",
+          "units": 5
+        }
+      ]
+    },
+    "expected": {
+      "reason": "within_example_limits",
+      "receivedUnits": 10,
+      "priceDifferenceCents": 2000,
+      "requiresReview": true
+    }
+  },
+  {
+    "name": "One cent over per unit",
+    "evidence": {
+      "order": "PO1",
+      "line": "1",
+      "currency": "USD",
+      "ordered": 10,
+      "billed": 10,
+      "orderUnitCents": 10000,
+      "invoiceUnitCents": 10201,
+      "receipts": [
+        {
+          "id": "R1",
+          "order": "PO1",
+          "line": "1",
+          "units": 5
+        },
+        {
+          "id": "R2",
+          "order": "PO1",
+          "line": "1",
+          "units": 5
+        }
+      ]
+    },
+    "expected": {
+      "reason": "price_variance",
+      "receivedUnits": 10,
+      "priceDifferenceCents": 2010,
+      "requiresReview": true
+    }
+  },
+  {
+    "name": "Receipt counted twice",
+    "evidence": {
+      "order": "PO1",
+      "line": "1",
+      "currency": "USD",
+      "ordered": 10,
+      "billed": 10,
+      "orderUnitCents": 10000,
+      "invoiceUnitCents": 10000,
+      "receipts": [
+        {
+          "id": "R1",
+          "order": "PO1",
+          "line": "1",
+          "units": 5
+        },
+        {
+          "id": "R1",
+          "order": "PO1",
+          "line": "1",
+          "units": 5
+        }
+      ]
+    },
+    "expected": {
+      "reason": "duplicate_receipt",
+      "receivedUnits": null,
+      "priceDifferenceCents": null,
+      "requiresReview": true
+    }
+  }
+]
