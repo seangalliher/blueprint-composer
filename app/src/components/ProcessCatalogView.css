@@ -105,6 +105,18 @@
 .process-link-modal .pc-link-process { margin-bottom: 16px; font-size: 13px; }
 .process-link-modal .modal-body, .process-link-modal form { min-width: 0; }
 .process-link-modal .button { white-space: normal; }
+.pc-picker { font-size: 13px; overflow-wrap: anywhere; display: grid; gap: 10px; margin-bottom: 14px; }
+.pc-picker > p { margin: 0; }
+.pc-picker summary { color: var(--pbc-link); cursor: pointer; }
+.pc-picker > p:last-child { color: var(--pbc-text-muted); }
+.pc-picker > .button { justify-self: start; }
+.pc-picker small { display: block; }
+.pc-picker-results { max-height: min(25vh, 220px); overflow: auto; border: 1px solid var(--pbc-border); border-radius: 8px; }
+.pc-picker-results button + button { border-top: 1px solid var(--pbc-border); }
+.pc-picker-results p { padding: 10px; }
+.pc-picker-results button { display: block; text-align: left; width: 100%; padding: 10px; color: inherit; background: transparent; border: 0; cursor: pointer; }
+.pc-picker-results button:enabled:hover, .pc-picker-results button:focus-visible { color: var(--pbc-link); text-decoration: underline; }
+.pc-picker-results button:disabled { color: var(--pbc-text-muted); cursor: default; }
 
 @container process-catalog (max-width: 760px) {
   .process-catalog-view .pc-heading { flex-wrap: wrap; }

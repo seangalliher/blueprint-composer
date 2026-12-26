@@ -1111,6 +1111,57 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('checks exact context, prefli
     await uiExpect(page.locator('.pc-save-bar')).toHaveCount(0)
     expect(catalog[0].workflows[0].verification).toBe('user-linked')
     expect(catalog[0].workflows[0].url).toBe(workflowUrl)
+    {
+      const env = workflowUrl.split('/')[4]
+      const selected = currentWorkflowUrl.split('/').at(-1)!
+      const calls: string[] = []
+      let key = 'first'
+      await page.route('**/api/companies', route => route.fulfill({ json: { companies: [], adoptions: [] } }))
+      await page.route('**/api/studio/connection', route => route.fulfill({ json: {
+        transport:'mcp', bridgeVersion:'test', ring:'test', signedIn:true, signingIn:false,
+        account:'demo@example.org', signInKey:key, ready:true, contractVerified:true,
+        environment:{id:env,name:'Demo'}, onlineToolCount:12, checkedAt:new Date().toISOString(),
+      } }))
+      await page.route('**/api/studio/mcp/inventory*', route => {
+        const req = route.request()
+        calls.push([req.method(),new URL(req.url()).search,req.headers()['x-composer-sign-in']].join(' '))
+        return route.fulfill({ json: { environmentId:env, environmentName:'Demo', truncated:true, skippedEntries:1,
+          unregisteredCount:1, checkedAt:new Date().toISOString(), workflows:[
+            {workflowId:workflowUrl.split('/').at(-1),name:'Supplier review',lifecycle:'draft',registered:true},
+            {workflowId:selected,name:'Supplier review',lifecycle:'published',registered:true},
+            {workflowId:'bad-id',name:'Other task',lifecycle:'unknown',registered:false},
+          ] } })
+      })
+      await page.getByRole('button', { name:'Register workflow link', exact:true }).click()
+      const picker = page.getByRole('region',{name:'Studio discovery'})
+      const discover = picker.getByRole('button',{name:'Find workflows in Studio'})
+      await discover.click()
+      await uiExpect(picker).toContainText('Some workflows may be missing')
+      await uiExpect(picker.getByRole('button',{name:/Linked here/})).toBeDisabled()
+      await uiExpect(picker.getByRole('button',{name:/Other task/})).toBeDisabled()
+      const pick = picker.getByRole('button',{name:/Linked elsewhere/})
+      await uiExpect(pick).toBeEnabled()
+      key = 'second'
+      await pick.click()
+      await uiExpect(picker.getByRole('alert')).toBeVisible()
+      await uiExpect(page.getByLabel('Workflow name',{exact:true})).toHaveValue('')
+      await discover.click()
+      await picker.getByLabel('Search by name or ID').fill(selected)
+      await uiExpect(picker.getByRole('button',{name:/Supplier review/})).toHaveCount(1)
+      await screenshot(page,'fixture-390-discovery.png')
+      await pick.click()
+      await uiExpect(page.getByLabel('Workflow name',{exact:true})).toHaveValue('Supplier review')
+      await uiExpect(page.getByLabel('Workflow lifecycle',{exact:true})).toHaveValue('published')
+      expect(calls).toEqual(['first','second'].map(k=>'GET ?environmentId='+env+' '+k))
+      await page.getByRole('button',{ name:'Add link to changes',exact:true }).click()
+      await page.getByRole('button',{ name:'Save process',exact:true }).click()
+      await uiExpect(page.locator('.pc-save-bar')).toHaveCount(0)
+      expect(catalog[0].workflows[1]).toMatchObject({verification:'user-linked',url:currentWorkflowUrl.replace('.preview','')})
+      await page.getByRole('button',{ name:'Remove workflow link Supplier review',exact:true }).click()
+      await page.unroute('**/api/companies')
+      await page.unroute('**/api/studio/connection')
+      await page.unroute('**/api/studio/mcp/inventory*')
+    }
     await page.getByRole('button', { name: 'Remove workflow link Fixture registered workflow', exact: true }).click()
     await page.getByRole('button', { name: 'Save process', exact: true }).click()
     await uiExpect(page.locator('.pc-save-bar')).toHaveCount(0)

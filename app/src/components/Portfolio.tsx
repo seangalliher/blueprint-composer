@@ -1,4 +1,5 @@
 import { StepSetup } from './StepSetup'
+import { MapExistingWorkflow } from './WorkflowPicker'
 import type { DirectoryPlace } from './CompanyStructure'
 import { companyLabel } from '../domain/companies'
 import { Fragment, lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
@@ -597,6 +598,12 @@ export function Portfolio() {
                 {mode==='Cards' && rows.length > 0 && <><h2>Process directory</h2><article>{rows.slice(0,5).map(processRow)}<button className="pf-link" onClick={() => go({ page:'Processes',mode:'List' })}>All processes <ArrowRight/></button></article></>}
               </>}
               {page==='Workflows' && <article><h2>Workflow inventory</h2>
+                {!sample && <MapExistingWorkflow key={view.company}
+                  targets={processes.map(p => ({ process:p, company:label(p), companyId:companyOf(p), revision:blueprints.find(b=>b.id===p.blueprintId)?.version }))}
+                  saved={p=>{
+                    setData(old=>({...old, processes:old.processes.map(r=>r.id===p.id?p:r)}))
+                    open(p,'Workflows')
+                  }}/>}
                 {!sample && <button className="pf-primary" onClick={() => planDeployment(true)}>Plan deployment <ArrowRight/></button>}
                 <p>Targets belong to the process. Select a workflow to inspect its history.</p>{rows.map(byProcess)}{!workflows.length && noRows}
                 <button onClick={() => go({page:'Processes',mode:'List'})}>Choose a process to create a workflow</button></article>}

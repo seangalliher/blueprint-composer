@@ -488,7 +488,57 @@ try {
   expect(financeReads).toBe(3)
   await expect(plan.getByText(/Setup order ·/)).toHaveCount(0)
   expect(writes).toHaveLength(2)
+  await page.keyboard.press('Escape')
+  const other = {...company,id:'66666666-6666-4666-8666-666666666666',name:'South Ltd'}
+  const local = [source,{...source,id:'local-two',name:'Regional invoice review'}].map(p=>({...p,workflows:[]}))
+  const linkedId = '99999999-9999-4999-8999-999999999999'
+  const localWrites = []
+  await page.route('**/api/companies',route=>route.fulfill({json:{companies:[company,other],
+    adoptions:local.map((p,i)=>({companyId:i?other.id:company.id,processId:p.id,blueprintId:p.blueprintId}))}}))
+  await page.route('**/api/process-catalog',route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:local})
+    const next=route.request().postDataJSON()
+    const index=local.findIndex(p=>p.id===next.id)
+    expect(next.version).toBe(local[index].version)
+    localWrites.push(next.id)
+    local[index]={...next,version:next.version+1}
+    return route.fulfill({json:local[index]})
+  })
+  await page.route('**/api/studio/mcp/inventory*',route=>{
+    expect(route.request().method()).toBe('GET')
+    return route.fulfill({json:{environmentId:env.id,environmentName:env.name,truncated:false,skippedEntries:0,
+      unregisteredCount:localWrites.length?0:1,checkedAt:now,workflows:[
+        {workflowId:linkedId,name:'Cowork investigation',lifecycle:'published',registered:!!localWrites.length},
+      ]}})
+  })
+  for (const [i,p] of local.entries()) {
+    await page.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
+    await button('Link an existing workflow').click()
+    await button('Find workflows in Studio').click()
+    const modal = page.getByRole('dialog')
+    await modal.getByRole('button',{name:/Cowork investigation/}).click()
+    await expect(modal.locator('summary')).toContainText(env.name)
+    await modal.locator('summary').click()
+    await expect(modal.getByText('Workflow · '+linkedId)).toBeVisible()
+    await expect(button('Save local link')).toBeDisabled()
+    if(i) {
+      await expect(modal).toContainText('Already linked · North Ltd')
+      await expect(modal.locator('option')).toHaveCount(2)
+    }
+    await modal.getByLabel('Company and process').selectOption(p.id)
+    await expect(modal).toContainText(p.outcome.description)
+    await expect(modal).toContainText(i?'South Ltd':'North Ltd')
+    await button('Save local link').click()
+    await expect(modal).toHaveCount(0)
+    await expect(page.locator('.pf-main')).toContainText('Cowork investigation')
+    expect(local[i].workflows).toHaveLength(1)
+    expect(local[i].workflows[0]).toMatchObject({verification:'user-linked',lifecycle:'published',
+      url:'https://copilotstudio.microsoft.com/environments/'+env.id+'/flows/'+linkedId})
+  }
+  expect(localWrites).toEqual(local.map(p=>p.id))
+  expect(writes).toHaveLength(2)
   console.log('Invoice collection, company context, target switch, partial deployment and fresh review passed')
+  console.log('One existing Studio workflow linked locally to two company processes')
 } finally {
   await browser?.close()
   if (app.exitCode === null) {

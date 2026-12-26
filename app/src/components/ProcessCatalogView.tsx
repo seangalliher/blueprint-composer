@@ -9,6 +9,8 @@ import { studioDraftJobSchema, type StudioDraftJob } from '../domain/studio-draf
 import { Badge, EmptyState, IconButton, Modal } from '../ui/Controls'
 import { resolveRevision, sameRevision, type RevisionReference, type WorkflowReference } from '../ui/navigation'
 import { dateTime, errorMessage, requestJson } from '../ui/workbench'
+import { addProcessWorkflow, saveManagedProcess, type WorkflowInput } from '../ui/process-links'
+import { WorkflowPicker } from './WorkflowPicker'
 import { LazyBoundary } from './LazyBoundary'
 import { ReconcileCreationDialog, type ReconcileTarget } from './ReconcileCreationDialog'
 import { WorkflowMcpObservationSection } from './WorkflowMcpObservationSection'
@@ -18,7 +20,7 @@ import './ProcessCatalogView.css'
 const ProcessCatalogMap = retryableLazy(() => import('./ProcessCatalogMap').then(module => ({ default: module.ProcessCatalogMap })))
 const StudioMcpPanel = retryableLazy(() => import('./StudioMcpPanel').then(module => ({ default: module.StudioMcpPanel })))
 
-type WorkflowInput = Pick<WorkflowLink, 'name' | 'url' | 'blueprintVersion' | 'lifecycle'>
+export { addProcessWorkflow, saveManagedProcess } from '../ui/process-links'
 type ProcessFeedback = { id: string; message: string }
 export type ProcessHistory = {
   jobs: StudioDraftJob[]; artifacts: GenerationArtifact[]; entries: StudioDraftHistoryEntry[]
@@ -241,37 +243,6 @@ export async function recheckStudioOperation(current: ProcessCatalogCreationStat
   const history = parseProcessHistory(await requestJson<unknown>(`/api/processes/${encodeURIComponent(current.processId)}/history?limit=100&offset=0`, options), current.processId)
   const after = workerSchema.parse(await requestJson<unknown>('/api/studio-drafts', options))
   return reconcileStudioOperation(current, history, { available: before.available && after.available, busy: before.busy || after.busy })
-}
-
-function validatedProcess(value: unknown): ManagedProcess {
-  const result = managedProcessSchema.safeParse(value)
-  if (!result.success) throw new Error(result.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; '))
-  return result.data
-}
-
-export function addProcessWorkflow(process: ManagedProcess, input: WorkflowInput): ManagedProcess {
-  return validatedProcess({
-    ...process,
-    workflows: [...process.workflows, {
-      name: input.name,
-      url: input.url.trim(),
-      blueprintVersion: input.blueprintVersion,
-      lifecycle: input.lifecycle,
-      linkedAt: new Date().toISOString(),
-      verification: 'user-linked',
-    }],
-  })
-}
-
-export async function saveManagedProcess(draft: ManagedProcess, isNew: boolean, signal?: AbortSignal): Promise<ManagedProcess> {
-  const payload = validatedProcess(draft)
-  const response = await requestJson<unknown>('/api/process-catalog', { method: 'POST', body: JSON.stringify(payload), signal })
-  const result = managedProcessSchema.safeParse(response)
-  if (!result.success) throw new Error('The API returned an invalid process record. Your edits are retained.')
-  if (result.data.id !== payload.id || result.data.blueprintId !== payload.blueprintId || result.data.version !== (isNew ? 1 : payload.version + 1)) {
-    throw new Error('The API did not confirm this process version. Your edits are retained.')
-  }
-  return result.data
 }
 
 const directionLabels = { reduce: 'Reduce', increase: 'Increase', maintain: 'Maintain' }
@@ -955,11 +926,33 @@ export function ProcessCatalogView({ blueprints, creationBlueprints = blueprints
 }
 
 function WorkflowRegistration({ process, blueprintVersion, onAdd, onClose }: { process: ManagedProcess; blueprintVersion: number; onAdd: (input: WorkflowInput) => void; onClose: () => void }) {
+  const nameField = useRef<HTMLInputElement>(null)
   const [input, setInput] = useState<WorkflowInput>({ name: '', url: '', blueprintVersion, lifecycle: 'unknown' })
   const [error, setError] = useState<string | null>(null)
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     try { onAdd(input) } catch (failure) { setError(errorMessage(failure)) }
   }
-  return <Modal title="Register workflow link" titleId="process-workflow-title" onClose={onClose} className="process-link-modal"><form onSubmit={submit}><div className="modal-body"><p className="pc-link-process">{process.name}</p><label className="field">Workflow name<input required autoFocus maxLength={500} value={input.name} onChange={event => setInput({ ...input, name: event.target.value })} /></label><label className="field">Canonical Copilot Studio URL<input required type="url" maxLength={500} autoComplete="off" value={input.url} onChange={event => setInput({ ...input, url: event.target.value })} /></label><label className="field">Workflow blueprint version<input required readOnly type="number" min={1} step={1} value={blueprintVersion} /></label><div className="field"><label htmlFor="process-workflow-lifecycle">Workflow lifecycle</label><select id="process-workflow-lifecycle" value={input.lifecycle} onChange={event => setInput({ ...input, lifecycle: event.target.value as WorkflowLink['lifecycle'] })}>{Object.entries(lifecycleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div><Badge>User-linked / Not browser-verified</Badge>{error && <div className="inline-alert" role="alert"><CircleAlert size={16} /><span>{error}</span></div>}</div><footer className="modal-footer"><button type="button" className="button button-secondary" onClick={onClose}>Cancel</button><button type="submit" className="button button-primary"><Link2 size={15} />Add link to changes</button></footer></form></Modal>
+  return <Modal title="Register workflow link" titleId="process-workflow-title" onClose={onClose} className="process-link-modal">
+    <form onSubmit={submit}>
+      <div className="modal-body">
+        <p className="pc-link-process">{process.name}</p>
+        <WorkflowPicker process={process} choose={item => {
+          setInput({ ...item, blueprintVersion })
+          setError(null)
+          nameField.current?.focus()
+        }}/>
+        <label className="field">Workflow name<input ref={nameField} required autoFocus maxLength={500} value={input.name} onChange={event => setInput({ ...input, name: event.target.value })} /></label>
+        <label className="field">Canonical Copilot Studio URL<input required type="url" maxLength={500} autoComplete="off" value={input.url} onChange={event => setInput({ ...input, url: event.target.value })} /></label>
+        <label className="field">Workflow blueprint version<input required readOnly type="number" min={1} step={1} value={blueprintVersion} /></label>
+        <div className="field"><label htmlFor="process-workflow-lifecycle">Workflow lifecycle</label><select id="process-workflow-lifecycle" value={input.lifecycle} onChange={event => setInput({ ...input, lifecycle: event.target.value as WorkflowLink['lifecycle'] })}>{Object.entries(lifecycleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+        <Badge>User-linked / Not browser-verified</Badge>
+        {error && <div className="inline-alert" role="alert"><CircleAlert size={16} /><span>{error}</span></div>}
+      </div>
+      <footer className="modal-footer">
+        <button type="button" className="button button-secondary" onClick={onClose}>Cancel</button>
+        <button type="submit" className="button button-primary"><Link2 size={15} />Add link to changes</button>
+      </footer>
+    </form>
+  </Modal>
 }

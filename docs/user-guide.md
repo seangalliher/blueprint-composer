@@ -1008,6 +1008,21 @@ keeps both strictly separate from **modeled economics**:
   breakdown), and include credits spent by **authoring, testing, and
   evaluating** as well as running. A missing figure is displayed as
   **Unavailable** and is never converted to zero.
+- **Start from the inventory.** In **Workflows**, choose **Link an existing
+  workflow**, then **Find workflows in Studio**. Pick a workflow and select
+  the receiving company and process. Review the owner, revision and intended
+  outcome before choosing **Save local link**. This opens the linked process.
+- **Link a workflow built in Studio.** Open the company's process, select
+  **Workflows** and follow **Link an existing workflow or inspect run history**.
+  Choose **Register workflow link** and **Find workflows in Studio** to read
+  the selected environment. Search by name or ID. Check the company, outcome,
+  environment and workflow ID, especially when names repeat. A workflow linked
+  elsewhere can support this process too. If the list is incomplete, paste
+  the canonical Studio URL. Review the fields, choose **Add link to changes**
+  and **Save process**. This records a local, user-linked reference at the
+  current blueprint revision. Removing the link also affects only Composer.
+  For example, link the Studio workflow that invokes a Cowork task. This does
+  not verify the task, the workflow definition or its impact on the outcome.
 - **Service verification, drift, unregistered inventory, and read-only workflow
   import** use read-only `manage_workflows` `list`, `search`, and
   `get_definition` grants. Service-verified drafts record their environment,

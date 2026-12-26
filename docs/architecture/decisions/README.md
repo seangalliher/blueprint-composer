@@ -117,6 +117,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0073](AD-0073-python-workflow-step.md) | Review Python calculations | P2 | Proposed |
 | [AD-0074](AD-0074-erp-access-estimates.md) | Model ERP access methods | P2 | Proposed |
 | [AD-0075](AD-0075-workflow-start.md) | Preserve workflow starts | P2 | Proposed |
+| [AD-0076](AD-0076-external-links.md) | Map existing Studio workflows | P2 | Proposed |
 | [AD-0066](AD-0066-outcome-plans.md) | Plan from a reviewed outcome | P1 | Proposed |
 | [AD-0062](AD-0062-studio-restrictions.md) | Retain Studio environment restrictions | P1 | Proposed |
 | [AD-0060](AD-0060-finance-history.md) | Compare saved Finance checks by target | P2 | Proposed |
@@ -253,6 +254,7 @@ future live phases.
 | AD-0073 | Proposed | Keep curated Python calculations separate from automatic deployment. |
 | AD-0074 | Proposed | Separate ERP cost assumptions from live bindings. |
 | AD-0075 | Proposed | Keep proposed workflow starts separate from verified Studio bindings. |
+| AD-0076 | Proposed | Link existing workflows to processes locally without changing Studio. |
 | AD-0066 | Proposed | Trace a local change plan to a saved decision. |
 | AD-0062 | Proposed | Keep Studio access restrictions through partial status reads. |
 | AD-0060 | Proposed | Separate changed settings from changed check results. |
