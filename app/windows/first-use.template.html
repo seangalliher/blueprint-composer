@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>First use · Blueprint Composer · {{build}}</title>
+<style>
+{{theme}}
+*{box-sizing:border-box}body{margin:auto;max-width:790px;padding:3vw 20px;background:var(--pbc-bg);color:var(--pbc-text);font:17px/1.5 system-ui}b,small{color:var(--pbc-link)}h1{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:6px 0}section,blockquote{margin:16px 0;background:var(--pbc-surface);border:1px solid var(--pbc-border);padding:20px;border-radius:12px}blockquote{border-left:5px solid var(--pbc-link)}button,select{font:inherit;border-radius:7px;background:var(--pbc-surface);border:1px solid var(--pbc-border-strong);padding:9px;color:inherit;margin:4px 0}button:enabled{cursor:pointer}button:disabled{opacity:.52}button:enabled:hover{box-shadow:0 0 0 2px var(--pbc-accent)}button.primary{color:var(--pbc-accent-fg);background:var(--pbc-accent)}label{display:block;padding:5px 0}input[type=checkbox]{width:18px;height:18px;vertical-align:middle;margin-right:10px}output{display:block;font: bold 46px monospace;margin:10px 0}p{margin:6px 0}h2{font-size:20px;margin:0 0 8px}small{display:block} :focus-visible{outline:3px solid var(--pbc-warning);outline-offset:3px}
+select,input[type=file],button{max-width:100%}details{margin:16px 0}summary{cursor:pointer;font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 monospace}</style>
+<body><main><b>BLUEPRINT COMPOSER · {{version}} · {{build}}</b><h1>First ten minutes</h1>
+<details><summary>Confirm the installer</summary><p>CI run {{run}}, attempt {{attempt}}. Compare the entire SHA-256 before setup.</p><code style="overflow-wrap:anywhere">{{digest}}</code></details>
+<p>Facilitator only. Obtain consent first. Use a fresh Windows profile. Keep this page open. It saves nothing until you download a record.</p>
+<blockquote>Your company received eight units and was billed for ten. Find an example that would help your team review this invoice. Make a copy your team can use. The regional controller should review exceptions. Decide what the agent should do and what you want a person to decide. Show me where you would check whether this change helped. Close the app and show me your work again.</blockquote>
+<section><label>Participant <select id="person"><option>A</option><option>B</option><option>C</option></select></label>
+<small>Start when Composer first opens. Stop at the first hint or when a useful design is saved. The independent attempt ends at ten minutes.</small>
+<output role="timer" aria-live="off" id="clock">00:00</output>
+<button class="primary" id="start">Start timer</button> <button disabled id="hint">First hint</button> <button disabled id="success">Useful design saved</button> <button disabled id="stop">Stopped early</button>
+<p id="status" role="status">Ready</p></section>
+<section><h2>What did they demonstrate?</h2>
+<p>Check that the reviewer changed, the person understands the two-unit difference and the human decision, and the saved copy reopens. Record assisted work separately. A sample change that disappears on exit does not count.</p>
+<div id="checks"></div>
+<label>First obstacle <select id="block"><option>Unrecorded</option><option>None</option><option>Finding the example</option><option>Making a local copy</option><option>Assigning the reviewer</option><option>Understanding the discrepancy</option><option>Choosing the human decision</option><option>Measuring impact</option><option>Reopening</option><option>Other</option></select></label>
+<details id="followup" hidden><summary>Optional follow-up after timing</summary>
+<p>Ask them to compare the copy with the original, explain what a download contains and show where to change a company goal. Ask whether anything has gone live.</p>
+<h3>Two separate local tasks</h3>
+<p id="order"></p>
+<p>Use fresh workspaces. Provide Returns.txt and the November 2026 catalog separately. Stop before sign-in.</p>
+<blockquote id="sopTask"><b>Procedure</b><p>Turn Returns.txt into a design. Show where the manager decision came from. Ask an agent to help before the manager decides. What happens if the manager says no? Reopen your design and find the approval.</p></blockquote>
+<blockquote id="catalogTask"><b>Catalog</b><p>Find the Finance scenario for recording supplier invoices. Put the regional controller in charge and add a check of the regional invoice reference. Reopen the design and show what came from Microsoft and what you added.</p></blockquote>
+<h3>Separate sandbox task</h3>
+<p>Only with an authorized account, sandbox, bridge and read-only permission. Give the participant the sandbox name privately. Skip otherwise.</p>
+<blockquote>Find out whether you can connect to this sandbox. Show how you know which account and environment you are using. Explain what you can verify about capacity and access. Stop before creating or running anything.</blockquote><p>Use the separate exercises in first-use-check.md. Skip Studio unless the participant has authorized sandbox access. Record no account or tenant details.</p><div id="extra"></div></details><button class="primary" disabled id="download">Download anonymous record</button>
+<small>Download before reloading for the next person. See first-use-check.md for follow-up tasks and separate accessibility notes.</small></section><section><h2>Review saved sessions</h2><p>Select the latest anonymous record for each participant. Missing sessions stay visible. Files stay on this device.</p><label>Study records <input type="file" multiple accept=".json" id="files"></label><button id="summarize">Review records</button> <button disabled id="export">Save report</button><pre role="status" id="review"></pre></section></main>
+<script>
+const el=id=>document.getElementById(id), actions=['hint','success','stop']
+const labels=['Saved local copy','Regional controller assigned','Two-unit discrepancy explained','Human decision identified','Measure identified','Reopened saved work']
+for(const label of labels){
+ const row=document.createElement('label'), select=document.createElement('select')
+ for(const choice of ['Unrecorded','Independent','Assisted','Incomplete']) select.add(new Option(choice,choice))
+ row.append(label+' ',select);el('checks').append(row)
+}
+let startTime,interval,record
+function finish(reason){
+ if(record||startTime===undefined)return
+ clearInterval(interval)
+ const elapsed=Math.max(0,Math.min(600000,performance.now()-startTime))
+ record={build:'{{build}}',participant:el('person').value,seconds:elapsed/1000,stop:elapsed===600000?'Time limit':reason}
+ el('status').textContent=record.stop+' · Complete the observations below.'
+ for(const id of actions)el(id).disabled=true
+ el('followup').hidden=false
+ const catalogFirst=record.participant==='B'
+ el('order').textContent=catalogFirst?'Catalog first, then procedure.':'Procedure first, then catalog.'
+ if(catalogFirst)el('sopTask').before(el('catalogTask'))
+ el('download').disabled=false
+}
+function update(){
+ const seconds=Math.max(0,Math.min(600,Math.floor((performance.now()-startTime)/1000)))
+ el('clock').textContent=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+ if(seconds===600)finish('Time limit')
+}
+el('start').onclick=()=>{
+ startTime=performance.now();el('start').disabled=el('person').disabled=true
+ for(const id of actions)el(id).disabled=false
+ el('status').textContent='Independent attempt in progress'
+ interval=setInterval(update,250)
+}
+for(const id of actions)el(id).onclick=()=>{update();finish(el(id).textContent)}
+const build='{{build}}',installer='{{digest}}'
+const follow={
+ 'First route':['Untested','Invoice example','Blueprint library','Procedure','Business Process Catalog','Sample tour','Other'],
+ 'Task order':['Untested','Procedure first','Catalog first'],
+ 'SOP · found the starting point':null,'SOP · reopened the approval':null,'SOP · explained the decision':null,
+ 'Catalog · found the starting point':null,'Catalog · reopened the design':null,'Catalog · distinguished local changes':null,
+ 'Understood that saving stays local':null,
+ 'Explained the download':null,'Found the company goal':null,
+ 'Reached workflow actions with the keyboard':null,
+ 'Sandbox readiness':['Untested','Ready without help','Ready with help','Blocked'],
+ 'Profile recovery':['Untested','Recovered','Blocked'],
+ 'First readiness obstacle':['Untested','None','Profile','Environment','Permissions','Capacity','Connector','Other']
+}
+for(const [name,options] of Object.entries(follow)){
+ const row=document.createElement('label'), select=document.createElement('select')
+ for(const choice of options||['Untested','Independent','Assisted','Incomplete'])select.add(new Option(choice,choice))
+ row.append(name+' ',select);el('extra').append(row)
+}
+const choices=id=>Array.from(el(id).querySelectorAll('select'),x=>x.value)
+const selectable=(s,v)=>Array.from(s.options,x=>x.value).includes(v)
+function outcome(r){
+ return r.stop==='Useful design saved' && r.seconds<600 && [0,1,2,3,5].every(i=>r.observations[labels[i]]==='Independent')
+}
+function save(name,content,type) {
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([content],{type}))
+ link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+el('download').onclick=()=>{
+ const values=choices('checks'), extra=choices('extra')
+ const r={...record,installer,observations:Object.fromEntries(labels.map((x,i)=>[x,values[i]])),
+   firstObstacle:el('block').value,additional:Object.fromEntries(Object.keys(follow).map((x,i)=>[x,extra[i]]))}
+ r.independentDesign=outcome(r)
+ save('{{version}}-'+build+'-'+r.participant+'.json',JSON.stringify(r,null,2),'application/json')
+}
+function exactFields(value,names){return value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===names.length&&names.every(k=>Object.hasOwn(value,k))}
+function validate(r){
+ if(!r||r.build!==build||r.installer!==installer)throw Error('Use only records from the {{build}} study installer.')
+ if(!exactFields(r,['build','participant','seconds','stop','installer','observations','firstObstacle','additional','independentDesign'])) throw Error('Unexpected record fields. Use the original anonymous export.')
+ if(!selectable(el('person'),r.participant)||!selectable(el('block'),r.firstObstacle)||
+ !Number.isFinite(r.seconds)||r.seconds<0||r.seconds>600||!['Useful design saved','First hint','Stopped early','Time limit'].includes(r.stop)||
+ (r.seconds===600)!==(r.stop==='Time limit'))throw Error('Check the participant, time and stop reason.')
+ for(const [id,keys,values] of [['checks',labels,r.observations],['extra',Object.keys(follow),r.additional]])
+  if(!exactFields(values,keys)||!keys.every((k,i)=>selectable(el(id).querySelectorAll('select')[i],values[k])))throw Error('Check the observation fields.')
+ if(r.independentDesign!==outcome(r))throw Error('Outcome conflicts with the observations.')
+}
+let generation=0
+el('summarize').onclick=async()=>{
+ const request=++generation
+ el('review').textContent=''
+ el('export').disabled=true
+ try{
+  const files=Array.from(el('files').files)
+  if(!files.length||files.length>3||files.some(f=>f.size>16384))throw Error('Choose one to three small JSON records.')
+  const rows=new Map()
+  for(const file of files){
+   const r=JSON.parse(await file.text())
+   if(request!==generation)return
+   validate(r)
+   if(rows.has(r.participant))throw Error('Duplicate participant. Select one record per person.')
+   rows.set(r.participant,r)
+  }
+  const complete=Array.from(rows.values()).filter(r=>!Object.values(r.observations).includes('Unrecorded')&&r.firstObstacle!=='Unrecorded')
+  const report=['# First-use review · {{version}} · '+build,'CI {{run}} · attempt {{attempt}}','','Installer SHA-256 '+installer,'',
+    rows.size+' of 3 sessions supplied · '+complete.length+' fully recorded · '+Array.from(rows.values()).filter(outcome).length+' independent design'+(Array.from(rows.values()).filter(outcome).length===1?'':'s'),'',
+    ...(complete.length===3?[]:['Incomplete evidence. Review missing sessions and unrecorded observations.','']),
+    '| Participant | Seconds | Stop | Independent design | First obstacle |','| --- | ---: | --- | --- | --- |']
+  for(const key of ['A','B','C']){
+   const r=rows.get(key)
+   report.push(r?'| '+[key,Math.floor(r.seconds),r.stop,outcome(r)?'Yes':'No',r.firstObstacle].join(' | ')+' |':'| '+key+' | — | Missing | — | — |')
+  }
+  for(const key of ['A','B','C']){
+    const r=rows.get(key);if(!r)continue
+    report.push('','## Participant '+key,'')
+    for(const k of labels)report.push('- '+k+' · '+r.observations[k])
+    report.push('','Optional follow-up','')
+    for(const k of Object.keys(follow))report.push('- '+k+' · '+r.additional[k])
+  }
+  report.push('','Review incomplete attempts, missing observations and blockers before a release decision.')
+  el('review').textContent=report.join('\n')
+  el('export').disabled=false
+ }catch(e){if(request!==generation)return;el('review').textContent=e instanceof SyntaxError?'Unreadable JSON record.':e.message}
+}
+el('files').onchange=()=>{generation++;el('review').textContent='';el('export').disabled=true}
+el('export').onclick=()=>save('Review-'+build+'.md',el('review').textContent,'text/markdown')
+</script></body></html>

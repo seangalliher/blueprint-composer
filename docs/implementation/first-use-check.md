@@ -5,6 +5,32 @@ an operations manager and a process designer. Test each person separately.
 Record only anonymous observations with their consent. Use the same installer
 and invented cases throughout. Leave the walkthrough closed until the end.
 
+## Prepare the facilitator's copy
+
+After the Windows rehearsal, use the same verified installer for all three
+sessions. With PowerShell 7 and GitHub CLI, run the following from the repo
+root. Supply the extracted artifact's build folder, original CI run number,
+independently recorded installer SHA-256 and a new output folder when prompted.
+
+```powershell
+./app/windows/first-use.ps1
+```
+
+Open **Session.html** in Edge on the facilitator's machine. Check the build
+and digest under **Confirm the installer**. The tool does not copy Setup.
+Keep the verified installer available separately. Use the release review
+only for preparation. Keep the guide, answers and timer off the participant's
+screen. Give them Returns.txt only during the follow-up.
+
+Download each anonymous record before reloading. Review A, B and C together
+on the same page to save the report. It rejects mixed installers and duplicate
+participants. Record installation and display details separately. The tool
+cannot verify participant identity or replace observation.
+
+To check the recorder with synthetic cases, run
+`node app/windows/first-use-smoke.mjs <path-to-Session.html>` after installing
+the app's test dependencies. This contributes zero participant sessions.
+
 ## Starting conditions
 
 Use a disposable Windows profile with no Composer data. Note the version,
