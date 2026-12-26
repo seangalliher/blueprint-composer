@@ -4,7 +4,7 @@ import { SlidersHorizontal } from 'lucide-react'
 import { Modal } from '../ui/Controls'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
-import { cashRange, compareProcess, opportunities, inputs, illustrative, levers, type Assumptions } from '../domain/process-comparison'
+import { attemptBudgets, cashRange, compareProcess, opportunities, inputs, illustrative, levers, type Assumptions } from '../domain/process-comparison'
 import { ComparisonHistory } from './ComparisonHistory'
 import { CaseWalk } from './CaseWalk'
 import './WhatIf.css'
@@ -82,6 +82,17 @@ function Comparison({p,b,company,companyId,close}:Scope & {close:()=>void}) {
           <input id={id+'-cash'} type="range" min="0" max="100" value={a.cash} onChange={e=>{set({...a,cash:Number(e.target.value)});edit(new Set(edited).add('cash'))}}/>
           <small>{edited.has('cash')?'Your estimate':'Example'} · {cashRange(a)}</small>
         </div>
+        <details className="wi-budget">
+          <summary>What can we afford per AI attempt?</summary>
+          <p>First-year break-even against {result.bestPlain.name}. Includes reviews, rejected briefs, monthly overhead and setup spread over 12 months.</p>
+          {attemptBudgets(a).map(row=><p key={row.name}>
+            <strong>{row.name}</strong> · {row.attempts===0?'No AI attempts planned.'
+              : row.breakEven===null?'Even at zero cost per attempt, this option costs '+money(-row.monthly)+' more per month on average.'
+              : row.breakEven===0?'Only breaks even at zero cost per attempt.'
+              : (row.breakEven<0.01?'Less than $0.01':'About '+money(row.breakEven))+' per attempt at '+number(row.attempts)+' attempts per month.'}
+          </p>)}
+          <small>Use your own cost per attempt, including retries. Check the estimate against your provider’s rates.</small>
+        </details>
         <h4>Monthly staff hours</h4>
         {result.options.map(o=><div className="wi-row" key={o.name}>
           <div><strong>{o.name}</strong><span>{number(o.hours)} h</span></div>

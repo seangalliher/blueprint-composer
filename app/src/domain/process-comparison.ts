@@ -51,6 +51,17 @@ export function compareProcess(a: Assumptions) {
     payback:monthly>0?a.setup/monthly:null}
 }
 
+// Keep the benchmark independent of the entered unit price. Both AI designs
+// can cross break-even at different prices because checks change the volume.
+export function attemptBudgets(a:Assumptions) {
+  const {options,bestPlain}=compareProcess({...a,price:0})
+  return options.filter(o=>o.ai).map(o=>{
+    const monthly=(o.year-bestPlain.year)/12
+    return {name:o.name,attempts:o.attempts,monthly,
+      breakEven:o.attempts>0 && monthly>=0 ? monthly/o.attempts : null}
+  })
+}
+
 // Re-select both alternatives at each percentage. The cheapest design can switch.
 export function cashRange(a:Assumptions){
   const winning:number[]=[]

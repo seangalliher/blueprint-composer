@@ -124,6 +124,11 @@ validate** to finish without sending a definition to Studio.
 
 On either saved blueprint, open **What if?**. Compare the cost of earlier
 checks with the cost of AI assistance. All starting numbers are examples.
+Open **What can we afford per AI attempt?** and move the released-time slider.
+The estimates compare each design with the better of today's process and
+earlier checks. The budget includes rejected attempts and the full first-year
+setup cost. With no reduction in spending, extra capacity alone cannot pay
+for those costs.
 
 For Returns, choose **Trace a case** and follow the rejection route after
 adding the agent. Try 30 minutes of work at each of the three steps, 480
