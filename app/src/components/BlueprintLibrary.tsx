@@ -9,7 +9,7 @@ import { ProcessDiagram } from './ProcessDiagram'
 import {CollectionComparison} from './CollectionComparison'
 import { StarterOptions } from './StarterOptions'
 import { CollectionPanel } from './CollectionPanel'
-import { collectionKey } from '../domain/collections'
+import { collectionKey, invoiceCollection, type Collection } from '../domain/collections'
 import { adaptInvoiceStarter, libraryPack, creditExport, invoiceStarter, customizePack } from '../domain/library-pack'
 import { companyFormat, readCompanyFile } from '../domain/company-file'
 import { parseBoundedJson, decodeProcessPack, PACK_LIMITS, type ProcessPack } from '../domain/process-packs'
@@ -28,6 +28,11 @@ export function Attribution({origin}:{origin:Origin}) {
     </section>)}
     {origin.hash && <small>Imported pack · {origin.hash}</small>}
   </details>
+}
+const invoice = invoiceCollection()
+function linkedDesigns(collection:Collection) {
+  return Object.entries(collection.assets).map(([kind,asset])=>
+    (kind==='businessSkill'?'Business skill':kind[0].toUpperCase()+kind.slice(1))+' · '+asset.name)
 }
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 const publicCollection='sha256:9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c'
@@ -53,6 +58,7 @@ export function BlueprintLibrary({openTemplate,companyDesigns,blueprints,process
   const [community, browse] = useState(!sample && !personal.length)
   const [preview, show] = useState<Preview>()
   const previewHeading = useRef<HTMLHeadingElement>(null)
+  const filePicker = useRef<HTMLInputElement>(null)
   const listPanel = useRef<HTMLElement>(null)
   const returnKey = useRef('')
   const reviewing = !!preview
@@ -70,16 +76,25 @@ export function BlueprintLibrary({openTemplate,companyDesigns,blueprints,process
   const [status,say] = useState('')
   const [busy, lock] = useState(false)
   const [query,search] = useState('')
-  const terms=query.trim().toLowerCase().split(/\s+/)
+  const [kind,filter]=useState('all')
+  const includes=(type:string)=>kind==='all'||kind===type
+  const normalize=(text:string)=>text.toLowerCase().replace(/[-–—]/g,' ')
+  const terms=normalize(query).trim().split(/\s+/)
   const matches=(value:string)=>{
-    const text=value.toLowerCase()
+    const text=normalize(value)
     return terms.every(term=>text.includes(term))
   }
-  const companyRows = sample ? [] : Children.toArray(companyDesigns(community,matches,busy))
-  const starter=community && matches('Vendor invoice exceptions complete collection Finance Source to pay Invoice Exception Workbench app accounts payable AP short receipt quantity mismatch 10 billed 8 received agent skills workflow') && defaults.find(b=>b.id==='invoice-exception-triage')
+  function matchedAsset(collection:Collection) {
+    if (!query.trim()) return null
+    const hit=linkedDesigns(collection).find(asset=>matches(asset))
+    return hit && <small>Matched {hit}</small>
+  }
+  const companyRows = sample || !includes('company') ? [] : Children.toArray(companyDesigns(community,matches,busy))
+  const starter=community && includes('collection') && matches([invoice.name,'complete collection Finance Source to pay AP short receipt quantity mismatch 10 billed 8 received skills',...linkedDesigns(invoice)].join(' ')) && defaults.find(b=>b.id==='invoice-exception-triage')
   const list = (community ? defaults : personal).filter(b=>{
-    const c=origins?.[b.id]?.collection
-    return matches([b.name,b.domain,b.bpc?.bpcAreaTitle,community?'process only':'',c?.name,c?.assets.app.name,c?'app collection':''].join(' '))
+    const c=community ? undefined : origins?.[b.id]?.collection
+    return includes(c?'collection':'process') && matches([b.name,b.domain,b.bpc?.bpcAreaTitle,
+      ...(c?[c.name,'collection skills',...linkedDesigns(c)]:['process only'])].join(' '))
   })
   const [expected,checkDigest]=useState('')
   async function review(source:Blueprint|File, sharing=false, complete=false) {
@@ -226,19 +241,31 @@ export function BlueprintLibrary({openTemplate,companyDesigns,blueprints,process
       <a href={hub} target="_blank" rel="noreferrer">Browse GitHub ↗</a>
     </div>}
     <article ref={listPanel}>
-      <h2>{community?'Starter designs included with Composer':'Start a process from an existing design'}</h2>
+      <h2>{community?'Starter designs included with Composer':'Your saved designs'}</h2>
       <div className="pf-tools"><input type="search" placeholder="Find a blueprint" aria-label="Find a blueprint" value={query} onChange={e=>search(e.target.value)}/>
-        {!sample && <label>Import a blueprint, collection or company template (.json) <input data-library-entry="file" disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/></label>}
+        {!sample && <select aria-label="Design type" value={kind} onChange={e=>filter(e.target.value)}>
+          <option value="all">All designs</option>
+          <option value="company">{community?'Industry templates':'Company templates'}</option>
+          <option value="collection">Collections</option>
+          <option value="process">Processes only</option>
+        </select>}
+        {(kind!=='all'||query) && <button type="button" onClick={()=>{filter('all');search('');listPanel.current?.querySelector('input')?.focus()}}>Clear filters</button>}
+        {!sample && <>
+          <button type="button" data-library-entry="file" disabled={busy} onClick={()=>filePicker.current?.click()}
+            title="Import a blueprint, collection or company template (.json)">Import JSON</button>
+          <input hidden ref={filePicker} aria-label="Import a blueprint, collection or company template (.json)" disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/>
+        </>}
       </div>
-      {starter && <button data-library-entry="starter" className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>10 billed, 8 received. Decide who should review the mismatch.</small><small>Complete collection · 7 designs including the Invoice Exception Workbench app</small></span>Preview</button>}
+      {starter && <button data-library-entry="starter" className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>10 billed, 8 received. Decide who should review the mismatch.</small><small>Complete collection · 7 designs including the Invoice Exception Workbench app</small>{matchedAsset(invoice)}</span>Preview</button>}
       {starter && <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">Open the invoice collection on GitHub ↗</a>}
       <p role="status">{status}</p>
       {companyRows}
-      {!companyRows.length && !starter && !list.length && <p>{query?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
+      {!companyRows.length && !starter && !list.length && <p>{query||kind!=='all'?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
       {list.map(b=>{
+        const collection = !community && origins?.[b.id]?.collection
         const existing = processes.find(p=>p.blueprintId===b.id)
         return <div key={b.id} className="pf-tools library-line">
-        <button data-library-entry={'row:'+b.id} disabled={busy} className="pf-row" onClick={()=>community?void review(b):existing?saved(existing):start(b.id)}><BookOpen/><span>{b.name}<small>{community && 'Process only · '}{b.bpc?.bpcAreaTitle ?? b.domain} · v{b.version}{!community && origins?.[b.id]?.collection && ' · App · '+origins[b.id].collection!.assets.app.name}</small></span>{community?'Preview':existing?'Open':<Plus/>}</button>
+        <button data-library-entry={'row:'+b.id} disabled={busy} className="pf-row" onClick={()=>community?void review(b):existing?saved(existing):start(b.id)}><BookOpen/><span>{b.name}<small>{community && 'Process only · '}{b.bpc?.bpcAreaTitle ?? b.domain} · v{b.version}{collection && ' · App · '+collection.assets.app.name}</small>{collection && matchedAsset(collection)}</span>{community?'Preview':existing?'Open':<Plus/>}</button>
         {!community && existing && <button disabled={busy} onClick={()=>start(b.id)}>New process</button>}
         {!community && !sample && <button data-library-entry={'share:'+b.id} disabled={busy || origins?.[b.id]?.restricted} title={origins?.[b.id]?.restricted?'Restricted import':undefined} aria-label={(origins?.[b.id]?.collection?'Customize & export ':'Share ')+b.name} onClick={()=>void review(b,true)}>{origins?.[b.id]?.collection?'Customize & export':'Share'}</button>}
       </div>})}

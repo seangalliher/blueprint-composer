@@ -124,7 +124,13 @@ Home's operational totals.
 
 ## Templates, BPC Taxonomy, and Cowork Cookbook
 
-Choose **Blueprint library** to reuse a design you already have.
+Choose **Blueprint library** to reuse a design. Under **Community**, filter by
+industry template, collection or standalone process. Under **My library**, choose
+**Company templates** to browse shared processes for a company. Search for a
+linked design such as **Three-way matching** to find the collection that includes
+that skill. **Clear filters** restores the full list in the current view.
+Use **Import JSON** to preview a downloaded blueprint, collection or company template.
+
 Open **Process catalog** in the sidebar to browse 16 local workflow starters or
 select **Load Microsoft catalog** to download the November 2026 workbook
 directly from Microsoft. Composer checks the pinned workbook and keeps it in
@@ -1260,7 +1266,7 @@ Open **Blueprint library → Community**, search for **Invoice exception triage*
 and preview the ten steps. Assign your own reviewer role and import a copy.
 Alternatively, download blueprint.json from the
 [community library](https://github.com/seangalliher/process-blueprints)
-and choose **Import blueprint.json**. Treat every file as untrusted.
+and choose **Import JSON**. Treat every file as untrusted.
 The import creates a process and editable draft with independent history.
 
 On **Blueprint**, compare **One case** and **Recurring**. Expand the evidence
