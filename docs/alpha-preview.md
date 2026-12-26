@@ -1234,6 +1234,12 @@ or prove that a control works. This view is read-only.
 
 ### Trace the Business Core
 
+From a company process blueprint, select a step and choose **View implementation → Company settings for this step**.
+For example, the invoice approval step suggests Payables controls and explains why approval should stay independent.
+Check the prerequisite order, then choose **Return to step** to resume at the same point.
+This reads the latest saved company design locally. It cannot verify that Dynamics 365 enforces a rule.
+If the process changed, review the company design again before relying on the links.
+
 In Company model, choose one local company and select **Business Core**.
 Use **Setup for** to select a process and optionally a step. Start with the
 listed settings whose prerequisites are clear. The checklist includes indirect

@@ -1,3 +1,4 @@
+import { StepSetup } from './StepSetup'
 import type { DirectoryPlace } from './CompanyStructure'
 import { companyLabel } from '../domain/companies'
 import { Fragment, lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
@@ -161,6 +162,7 @@ export function Portfolio() {
     const prior=mapView && (!mapView.area || mapView.area===p.businessArea) && (!mapView.company || mapView.company===companyOf(p))?mapView:undefined
     go({...prior,page:'Portfolio',company:prior?.company??view.company,mode:'Map',drawing:false})
   }
+  const stepCompany=process && !sample ? directory.companies.find(c=>c.id===companyOf(process)) : undefined
   const selectedStep=blueprint?.nodes.find(n=>n.id===focuses[id]?.step)
   const method=blueprint && selectedStep ? participation(blueprint,data.origins?.[blueprint.id]?.collection,cadence).get(selectedStep.id)?.method:undefined
   const scope = process && blueprint ? { process: { id, version: process.version }, blueprint: { id: blueprint.id, version: blueprint.version } } : {}
@@ -496,7 +498,10 @@ export function Portfolio() {
             {tab === 'Agents' && <>{purpose(process)}{!sample&&<SkillEditor key={'skill-'+sessionKey} p={process} b={blueprint} origin={data.origins?.[blueprint.id]}/>} <InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/><h2>Agent responsibilities</h2>{agents(process).map(n => roleRow({ p:process,n }))}{!agents(process).length && <p>No agent steps in this blueprint.</p>}</>}
             {tab==='Workflows' && selectedStep && <div className="map-step">
               <div><small>Selected step · {selectedStep.lane}</small><strong>{selectedStep.label}</strong>
-              <p>Suggested method · {method??'Unknown'}. Workflow links cover the process. Step execution is unverified.</p></div>
+              <p>Suggested method · {method??'Unknown'}. Workflow links cover the process. Step execution is unverified.</p>
+              {stepCompany && blueprint && <StepSetup key={JSON.stringify([stepCompany.id,stepCompany.version,process.id,process.version,blueprint.id,blueprint.version,selectedStep.id])}
+                selection={{company:stepCompany.id,version:stepCompany.version,entity:stepCompany.entity,process:process.id,processVersion:process.version,blueprint:blueprint.id,revision:blueprint.version}}
+                step={selectedStep.id}/>}</div>
               <button onClick={()=>open(process,'Blueprint')}>Return to step</button></div>}
             {tab === 'Workflows' && !flow && <><h2>Linked workflows</h2>{process.workflows.map(w => workflowRow(process,w))}
               {!process.workflows.length && <p>No workflow linked to this process.</p>}

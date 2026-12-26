@@ -97,6 +97,14 @@
   border-radius: 8px;
   margin-bottom: 16px;
 }
+.pf .map-step .step-setup summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 600;
+}
+.pf .map-step:has(.step-setup[open]) {
+  align-items: flex-start;
+}
 .map-step p {
   margin: 3px 0;
 }

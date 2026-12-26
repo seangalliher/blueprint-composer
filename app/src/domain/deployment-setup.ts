@@ -40,7 +40,7 @@ export function financeCoverage(check:FinanceReceipt, settings:Setting[]) {
   return {message,results,uncovered:settings.filter(key=>!results.has(key)).length}
 }
 
-export function deploymentSetup(view:CompanyView, selection:SetupSelection) {
+function savedSetup(view:CompanyView, selection:SetupSelection) {
   const company=view.current.company
   const process=view.current.processes.find(p=>p.id===selection.process)
   const latest=view.history[0]
@@ -54,6 +54,27 @@ export function deploymentSetup(view:CompanyView, selection:SetupSelection) {
   const {draft}=latest
   const plan=setupPlan(company.entity,draft,view)
   if (!plan) return {message:'Independent company design. No Dynamics 365 setup is planned.'}
+  return {plan,process,latest,draft}
+}
+
+export function stepSetup(view:CompanyView, selection:SetupSelection, step:string) {
+  const saved=savedSetup(view,selection)
+  if (!saved.plan) return {message:saved.message}
+  const {plan,process,draft,latest}=saved
+  if (!step || process.steps.filter(s=>s.id===step).length!==1)
+    return {message:'This step is no longer in the saved process. Refresh the portfolio.'}
+  const subset=processSetup(plan,process,draft.requirements ?? [],step,view.linkedRequirements?.find(r=>r.process===process.id))
+  return {
+    message:view.current.company.name+' · Company design v'+latest.version+' · '+(latest.reviewed?'Owner reviewed':'Draft'),
+    warning:plan.blocked ? plan.conflicts[0] || 'Confirm target and evidence in Business Core.' : undefined,
+    subset,
+  }
+}
+
+export function deploymentSetup(view:CompanyView, selection:SetupSelection) {
+  const saved=savedSetup(view,selection)
+  if (!saved.plan) return {message:saved.message}
+  const {plan,process,draft,latest}=saved
   if (plan.blocked) return {message:plan.conflicts[0] || 'Resolve the environment, legal entity or evidence in Business Core.'}
   if (!selection.environment)
     return {message:'Connect to the intended Studio environment to compare this company’s setup.'}

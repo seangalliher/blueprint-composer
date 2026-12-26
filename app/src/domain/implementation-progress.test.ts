@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { studioComparison, checkPriceRule, packs, type CompanyView, type Design } from './company-design'
-import { deploymentSetup, financeCoverage } from './deployment-setup'
+import { stepSetup, deploymentSetup, financeCoverage } from './deployment-setup'
 import { emptyFoundation } from './core-foundation'
 import { checkedReceipt, financeChanges, ledgerSelection, type FinanceReceipt } from './ledger-check'
 import { implementation, companyProgress } from './implementation-progress'
@@ -71,6 +71,12 @@ it('projects only the selected company, target and process prerequisites into de
   expect(review?.reasons.get('tolerance')).toEqual(['Linked · Match · Check price'])
   expect(deploymentSetup(bundled,{...pin,revision:4}).subset).toBeUndefined()
   expect(design.requirements).toEqual([link])
+  const offline={...pin,environment:undefined}
+  expect(stepSetup(bundled,offline,'check').subset?.reasons).toEqual(review?.reasons)
+  expect(stepSetup(bundled,offline,'missing').subset).toBeUndefined()
+  expect(stepSetup(bundled,offline,'').subset).toBeUndefined()
+  expect(stepSetup(bundled,{...pin,company:'other'},'check').subset).toBeUndefined()
+  expect(stepSetup({...bundled,fingerprint:'changed'},pin,'check').subset).toBeUndefined()
   for(const patch of [{company:'other'},{version:2},{entity:'X'},{process:'other'},{processVersion:1},
     {blueprint:'other'},{revision:4},{environment:undefined},{environment:crypto.randomUUID()}])
     expect(deploymentSetup(sample,{...pin,...patch}).subset).toBeUndefined()
