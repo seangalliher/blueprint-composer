@@ -242,6 +242,10 @@
 .pf-main[data-map-home=true] .map-preview>.process-diagram>.lane-board>.lane-caption{order:1}
 .pf-main[data-map-home=true] .map-preview>.process-diagram>.lane-board>.lane-tools{padding-block:4px}
 }
+.pf .workflow-goals { overflow-wrap: anywhere; }
+.pf .workflow-path { display: grid; gap: 5px; margin-block: 12px; padding-inline-start: 14px; border-inline-start: 3px solid var(--pbc-link); }
+.pf .workflow-path summary { cursor: pointer; }
+.pf .workflow-goals .pf-link { margin-inline-end: 14px; }
 @media(min-width:1121px) and (max-height:815px){
 .pf .pf-main[data-map-home=true]>header :is(button,select):not(.modal *),
 .pf .pf-main[data-map-home=true] .pf-content>.pf-tools :is(input,select,button),

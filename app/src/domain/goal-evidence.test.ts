@@ -8,7 +8,7 @@ import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
 import { sourceDesign, type CompanyChange } from './company-change'
 import { componentView, groupCoverage, coverageFor, phases } from './group-coverage'
-import { caseDetail, decisionsForTarget, goalEvidence } from './goal-evidence'
+import { caseDetail, decisionsForTarget, goalEvidence, workflowEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
 import { traceExample } from './invoice-trace'
@@ -33,6 +33,23 @@ p.workflows = [
 ]
 const entry: TreeEntry = { p, b, companyId: 'one', name: 'Company', valid: true, links: [] }
 const now = Date.parse('2026-03-01T00:00:00Z')
+
+it('scopes reported evidence to a single workflow in a single company and environment', () => {
+  const local = structuredClone(entry)
+  const link = local.p.workflows[0]
+  const journal = fixture()
+  expect(workflowEvidence(local, journal, now, url)).toHaveLength(1)
+  expect(workflowEvidence(local, fixture(true), now, url)).toEqual([])
+  expect(workflowEvidence({...local, companyId:'other'}, journal, now, url)).toEqual([])
+  link.verification = 'user-linked'
+  link.url = url.replace('copilotstudio.', 'copilotstudio.preview.')
+  expect(workflowEvidence(local, journal, now, link.url)[0].revisionCurrent).toBe(false)
+  link.url = url.replace(env, crypto.randomUUID())
+  expect(workflowEvidence(local, journal, now, link.url)).toEqual([])
+  expect(workflowEvidence(local, journal, now, url)).toEqual([])
+  link.url = url.slice(0,url.lastIndexOf('/') + 1) + crypto.randomUUID()
+  expect(workflowEvidence(local, journal, now, link.url)).toEqual([])
+})
 
 it('requires service verification for a current operating revision', () => {
   const copy = structuredClone(entry)

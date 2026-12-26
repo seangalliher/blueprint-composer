@@ -22,7 +22,7 @@ import type { Directory } from '../domain/companies'
 import type { ManagedProcess } from '../domain/process-catalog'
 import { current, type Strategy } from '../domain/strategy'
 import { participation } from '../ui/swimlanes'
-import { assetLinks } from '../domain/object-tree'
+import { assetLinks, workflowNotes } from '../domain/object-tree'
 import { invoiceCollection } from '../domain/collections'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
@@ -107,7 +107,7 @@ export function CompanyModel({
       const links = collection ? assetLinks(collection) : []
       const terms = [
         ...links.map((l) => l.asset.name),
-        ...p.workflows.map((w) => w.name),
+        ...p.workflows.map((w) => w.name + workflowNotes(w, b)),
         p.name,
         p.businessArea,
         name,

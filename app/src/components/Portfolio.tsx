@@ -1,4 +1,5 @@
 import { StepSetup } from './StepSetup'
+import { WorkflowGoals } from './WorkflowGoals'
 import { WorkflowPurpose } from './WorkflowContext'
 import { InspectWorkflowLink, MapExistingWorkflow } from './WorkflowPicker'
 import type { DirectoryPlace } from './CompanyStructure'
@@ -538,6 +539,12 @@ export function Portfolio() {
               {!sample && <a href={workbench({ ...scope, view:'workflows' })}>Link an existing workflow or inspect run history <ArrowRight/></a>}</>}
             {tab === 'Workflows' && flow && <><button className="pf-link" onClick={() => open(process,'Workflows')}>← All linked workflows</button>
               <h2>{flow.name}</h2>{purpose(process,flow.blueprintVersion!==blueprint.version)}<p>{flow.lifecycle} · Blueprint v{flow.blueprintVersion} {flow.blueprintVersion !== blueprint.version && ' · Earlier version'}</p>
+              {!sample && <WorkflowGoals key={JSON.stringify([stepCompany?.id,stepCompany?.version,process.id,process.version,blueprint.version,flow.url])}
+                process={process} blueprint={blueprint} company={stepCompany} link={flow}
+                outcomes={()=>open(process,'Outcomes')} model={()=>{
+                  setModelSelection({term:'', processId:process.id})
+                  go({page:'Company model',company:companyOf(process)})
+                }}/>}
               {!sample && <WorkflowPurpose key={JSON.stringify([process.id,process.version,flow.url,blueprint.version])} process={process} link={flow} blueprint={blueprint}
                 saved={p=>setData(old=>({...old, processes:old.processes.map(r=>r.id===p.id?p:r)}))}/>}
               {!sample && <InspectWorkflowLink key={JSON.stringify([process.id,process.version,flow.url])} link={flow}/>}

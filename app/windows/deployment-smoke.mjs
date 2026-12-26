@@ -535,7 +535,21 @@ try {
     expect(local[i].workflows[0]).toMatchObject({verification:'user-linked',lifecycle:'published',
       url:'https://copilotstudio.microsoft.com/environments/'+env.id+'/flows/'+linkedId})
   }
+  const targetLink={processId:'local-two',processVersion:local[1].version,blueprintId:source.blueprintId,blueprintVersion:local[1].workflows[0].blueprintVersion}
+  await page.route('**/api/company-model/'+other.id,route=>route.fulfill({json:{
+    companyId:other.id,companyVersion:other.version,version:1,strategy:'Protect working capital',
+    capabilities:[{id:company.id,name:'Supplier settlement',processes:[targetLink]}],
+    objectives:[{id:env.id,name:'Pay suppliers on time',owner:'Finance lead',results:[
+      {id:linkedId,metric:'On-time invoices (%)',baseline:85,target:98,period:'Q2',capabilities:[company.id]},
+    ]}],
+  }}))
+  await page.route('**/api/invoice-journal/local-two',route=>route.fulfill({json:{history:[],patterns:[]}}))
   await page.locator('.pf-row').filter({hasText:'Cowork investigation'}).first().click()
+  const contribution=page.getByRole('region',{name:'Business contribution'})
+  for(const text of ['Protect working capital','Supplier settlement','Pay suppliers on time','Finance lead','Baseline 85 → Target 98','No observed cases linked']) {
+    await expect(contribution).toContainText(text)
+  }
+  await expect(contribution).not.toContainText('North Ltd')
   const checkLink=button('Check link in Studio')
   await checkLink.click()
   await expect(page.getByText(/Name and status match/)).toBeVisible()
@@ -568,6 +582,21 @@ try {
   await expect(page.getByRole('region',{name:'Workflow role'})).toContainText('F&O business event · Invoice submitted')
   expect(local[1].workflows[0].context).toMatchObject({trigger:'finance',cowork:'Prepare a supplier brief',agent:'Review agent',skill:'Match receipts'})
   expect(local[0].workflows[0].context).toBeUndefined()
+  await expect(contribution).toContainText('Some links refer to an earlier revision')
+  await expect(contribution).not.toContainText('Target 98')
+  await contribution.getByRole('button',{name:'Review process outcomes'}).click()
+  await expect(button('Open outcome scorecard')).toBeVisible()
+  await page.goBack()
+  await contribution.getByRole('button',{name:'View company model'}).click()
+  await field('Search company model').fill('Prepare a supplier brief')
+  await button('Browse model').click()
+  const objectView=page.getByRole('region',{name:'Company Model',exact:true})
+  await objectView.getByRole('button',{name:/Linked workflow.*Cowork investigation/}).first().click()
+  await expect(objectView).toContainText('Cowork · Prepare a supplier brief')
+  await expect(objectView).not.toContainText('North Ltd')
+  await button('Show workflow step on map').click()
+  await expect(page.locator('.map-preview').getByRole('button',{name:'Locate step 2'})).toBeVisible()
+  await expect(page.locator('.map-preview')).toContainText('Regional invoice review')
   expect(localWrites).toEqual([source.id,'local-two','local-two'])
   expect(writes).toHaveLength(2)
   console.log('Invoice collection, company context, target switch, partial deployment and fresh review passed')

@@ -55,6 +55,21 @@ function entry(
     },
   }
 }
+it('keeps owner descriptions and step references separate for each use of a shared workflow', () => {
+  const north = entry('p1','a')
+  const south = entry('p2','b')
+  const link = north.p.workflows[0]
+  link.blueprintVersion = b.version
+  link.context = { stepId:b.nodes[1].id, trigger:'finance', cowork:'Prepare brief', agent:'Reviewer', skill:'Check lines' }
+  const uses = () => [...indexObjects([north,south], '').objects.values()].find(o=>o.kind==='Linked workflow')!.uses
+  expect(uses()[0].step).toBe(b.nodes[1].id)
+  expect(uses()[0].detail).toContain('F&O business event · Cowork · Prepare brief · Agent · Reviewer · Skill · Check lines')
+  expect(uses()[1].detail).not.toContain('Prepare brief')
+  link.blueprintVersion++
+  expect(uses()[0].step).toBeUndefined()
+  expect(uses()[0].detail).not.toContain('Prepare brief')
+})
+
 it('links shared objects within scope without combining separate designs or equal labels', () => {
   const entries = [
     entry('p1', 'a'),

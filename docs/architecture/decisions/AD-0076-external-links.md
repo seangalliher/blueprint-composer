@@ -28,6 +28,17 @@ specific process link and blueprint revision. Preserve them with the local
 process history. Exclude links from portable blueprints. Never execute notes
 or treat them as Studio observations. Require goal review after a revision.
 
+## Workflow purpose and operating evidence
+
+Use the model's existing revision checks for company, process and design.
+Show separate objectives even when names repeat. Scope case history by
+company, process, blueprint and Studio environment plus workflow ID. Link a
+review only through the current model revision and result ID. An owner link
+can show reported cases as context but cannot establish service verification
+or causation. Keep simulated and other workflows' samples outside the
+workflow-specific operating view. Reuse the process scorecard for the
+broader evidence.
+
 ## Validation
 
 Exercise duplicate names, preview and standard URLs, duplicate prevention,

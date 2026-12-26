@@ -1019,6 +1019,14 @@ keeps both strictly separate from **modeled economics**:
   skill names if applicable. These notes belong to this process revision.
   Review targets after saving. These are owner statements, never service
   evidence or instructions for Studio.
+- **Trace business contribution.** The linked workflow view shows current
+  capabilities, key results, accountable owners and objectives for the
+  selected company. Use **View company model** to review outdated links.
+  Only operator reports for this process and Studio identity appear here.
+  Compare their scope with the target before drawing conclusions. Use
+  **Review process outcomes** for the broader scorecard. Search the company
+  model by a Cowork task, agent or skill name in a current workflow description.
+  Choose **Show workflow step on map** to inspect the associated step.
 - **Check an existing link.** Open a linked workflow and choose **Check link
   in Studio**. The read-only check compares its name, lifecycle and any
   comparable revision in the selected environment. A workflow can be hidden

@@ -242,6 +242,9 @@ function ModelBranches({
               <button onClick={() => select(entry.p)}>
                 Show process details
               </button>
+              {workflow && step && !missing && !priorRevision && <button onClick={() => inspect(entry.p,step,{
+                group, object:active.id, process:entry.p.id, branch:branch.current,
+              })}>Show workflow step on map<ChevronRight /></button>}
               {missing ? (
                 <p>Referenced step unavailable</p>
               ) : (

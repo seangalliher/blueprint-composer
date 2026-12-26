@@ -97,6 +97,15 @@ export function caseDetail(row:ReturnType<typeof goalEvidence>[number], index:nu
   return {events,correct:record.correct,deviation:path?.deviation,difference:path?.difference?.description}
 }
 
+// An operator report about another deployment is not evidence for this link.
+export function workflowEvidence(entry: TreeEntry, journal: Journal, now: number, url: string) {
+  const identity = studioWorkflowIdentity(url)
+  if (!identity || !entry.p.workflows.some(w => w.url === url)) return []
+  return goalEvidence(entry, journal, now).filter(row =>
+    !row.simulation && row.identity && row.identity.workflowId === identity.workflowId &&
+    row.identity.environmentId === identity.environmentId)
+}
+
 // One decision per sample and key result. Rows are already scoped to this
 // company and process and ordered by event date. Keep cohorts separate.
 export function decisionsForTarget(rows: ReturnType<typeof goalEvidence>, result: string, revision: number) {

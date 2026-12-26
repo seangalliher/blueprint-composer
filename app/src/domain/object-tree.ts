@@ -1,4 +1,5 @@
-import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog.js'
+import { starts } from './workflow-start.js'
+import { studioWorkflowIdentity, type WorkflowLink, type ManagedProcess } from './process-catalog.js'
 import type { Blueprint } from './contracts'
 import { current, type Strategy } from './strategy'
 import type { Collection } from './collections'
@@ -54,6 +55,20 @@ export type ModelGroup = keyof typeof modelGroups | 'All'
 
 export function matchingObjects(objects: CompanyObject[], group: ModelGroup) {
   return group === 'All' ? objects : objects.filter(o => modelGroups[group].includes(o.kind))
+}
+
+// A local name describes this process use. It cannot identify a shared agent or task.
+export function workflowNotes(w: WorkflowLink, b?: Blueprint) {
+  const c = w.context
+  if (!c || w.verification !== 'user-linked' || w.blueprintVersion !== b?.version) return ''
+  const step = c.stepId && b.nodes.find(n => n.id === c.stepId)
+  if (c.stepId && !step) return ''
+  const terms = [
+    step && step.label,
+    c.trigger && (c.trigger === 'manual' ? 'Manual' : starts[c.trigger]), c.startDetail,
+    c.cowork && 'Cowork · ' + c.cowork, c.agent && 'Agent · ' + c.agent, c.skill && 'Skill · ' + c.skill,
+  ].filter(Boolean)
+  return terms.length ? ' · Owner description · ' + terms.join(' · ') : ''
 }
 
 export function indexObjects(entries: TreeEntry[], company: string) {
@@ -146,13 +161,14 @@ export function indexObjects(entries: TreeEntry[], company: string) {
           w.name,
           {
             workflow: true,
+            step: b?.version === w.blueprintVersion && w.verification === 'user-linked' ? w.context?.stepId : undefined,
             priorRevision: !b || b.version !== w.blueprintVersion,
             detail:
               w.name +
               ' · ' +
               w.lifecycle +
               ' · Blueprint v' +
-              w.blueprintVersion,
+              w.blueprintVersion + workflowNotes(w, b),
           },
         )
     }
