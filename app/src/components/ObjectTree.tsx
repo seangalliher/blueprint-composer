@@ -73,14 +73,14 @@ export function AgentResponsibility({ entry, step }: { entry: TreeEntry; step?: 
 }
 
 function symbol(kind: string) {
-  if (kind === 'Agent' || kind === 'Agent step') return Bot
-  if (kind === 'Workflow' || kind === 'Linked workflow') return Workflow
-  if (kind === 'App') return Blocks
-  if (kind === 'Skill' || kind === 'Business skill') return GraduationCap
+  if (kind === 'Agent' || kind === 'Agent step' || kind==='Initiating agent' || kind==='Referenced agent') return Bot
+  if (kind === 'Workflow' || kind === 'Linked workflow' || kind==='Cowork task') return Workflow
+  if (kind === 'App' || kind==='Referenced app') return Blocks
+  if (kind === 'Skill' || kind === 'Business skill' || kind==='Referenced skill') return GraduationCap
   return UserRound
 }
 type Scope = 'All workflows' | 'Needs review' | 'Current target'
-export type TreePlace = { group:ModelGroup; scope?:Scope; coverage?:Coverage; object:string; process:string; branch:string }
+export type TreePlace = { group:ModelGroup; scope?:Scope; coverage?:Coverage; workflowUrl?:string; object:string; process:string; branch:string }
 
 type Props = {
   companyVersion?:number
@@ -312,7 +312,7 @@ function ModelBranches({
             {active.kind} · Used by {active.uses.length}{' '}
             {active.uses.length === 1 ? 'process' : 'processes'}
           </small>
-          {active.uses.map(({ entry, detail, workflow, step, missing, priorRevision }) => (
+          {active.uses.map(({ entry, detail, workflow, step, missing, priorRevision, source }) => (
             <div className="object-use" key={entry.p.id}>
               <small>
                 {entry.name} · {entry.p.businessArea}
@@ -344,12 +344,12 @@ function ModelBranches({
                 <button
                   onClick={() => {
                     const place:TreePlace = {group, scope, coverage, object:active.id, process:entry.p.id, branch:branch.current}
-                    if (workflow) workflows(entry.p, place)
+                    if (workflow) workflows(entry.p, source && active.kind!=='Linked workflow' ? {...place,workflowUrl:source.url} : place)
                     else inspect(entry.p, step, place)
                   }}
                 >
                   {workflow
-                    ? 'Review linked workflows'
+                    ? source && active.kind!=='Linked workflow' ? 'Open '+source.name : 'Review linked workflows'
                     : step
                       ? 'Show on process map'
                       : 'Open process map'}

@@ -25,6 +25,13 @@ function company() {
   return {process,current,collection,blueprint,entity:company}
 }
 
+it('tracks an upstream agent separately from the agent and app used by a workflow',()=>{
+  const {current,process}=company()
+  process.workflows[0].context={trigger:'agent',caller:'Buyer assistant',agent:'Analyst',app:'Review desk'}
+  expect(platformDependencies(current().processes[0]).tasks[0]).toMatchObject({
+    trigger:'agent',caller:'Buyer assistant',agent:'Analyst',app:'Review desk'})
+})
+
 it('compares an adopted trigger without copying the event rule to progress',()=>{
   const {blueprint,entity,current}=company()
   blueprint.nodes.find(n=>n.kind==='trigger')!.startPlan={kind:'finance',scope:'One legal entity',company:'NORTH',

@@ -1595,7 +1595,9 @@ export class BlueprintStore {
         lifecycle:'unknown' as const,blueprintVersion:blueprint.version,
         ...(Object.keys(context).length ? {context} : {}),
       })
-      return this.persistProcess({...process,workflows},null,
+      const reviewed=managedProcessSchema.safeParse({...process,workflows})
+      if (!reviewed.success) throw new ProcessCatalogError('invalid')
+      return this.persistProcess(reviewed.data,null,
         'Reviewed local workflow link from blueprint v'+request.previous+' to v'+request.current)
     })
   }

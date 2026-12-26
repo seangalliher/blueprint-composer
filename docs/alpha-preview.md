@@ -515,6 +515,18 @@ Equal timestamps leave order uncertain. A gap may be missing data or a
 different route. Review these with the process owner. The report does not
 fetch events, verify their accuracy, save them or feed outcome estimates.
 
+### Find work that someone else built
+
+Open an existing, manually linked workflow and choose **Describe workflow**.
+For an agent trigger, name the initiating agent separately from any agent
+the workflow calls. Add the app, skill or Cowork task used at that step.
+Use role and product labels that can be shown to others in the workspace.
+
+In **Company model**, browse **Agents**, **Apps**, **Skills** or **Workflows**
+for the corresponding entry. Cowork tasks appear with workflows. These are
+owner descriptions. A matching name in another company does not establish
+identity. Check the link again when the design changes.
+
 ### Find workflows that need mapping
 
 Choose a company, open **Browse model** and select **Workflows** under

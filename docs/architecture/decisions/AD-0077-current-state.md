@@ -148,6 +148,17 @@ a changed policy against a proposed design. Verify that no production system
 changed. Repeat with event evidence enabled and disabled. Only the former
 can show measured delays. This scenario is a roadmap target.
 
+## Owner-described workflow dependencies
+
+A process owner may record the agent starting a workflow separately
+from an agent the workflow calls, an app, a skill and a Cowork task.
+Show these references on the current process revision in both Company
+model views. Keep each use distinct by company, process, linked workflow
+and relationship. A name cannot prove asset identity. Do not join names
+to the registry, derive permissions or count a described dependency as a
+published or observed asset. Suppress descriptions for an outdated link
+or missing step until reviewed. Leave reusable designs unchanged.
+
 ## First-party example for #134
 
 Northwind can demonstrate this mapping offline with synthetic identities.

@@ -97,6 +97,25 @@ it('checks each use of one workflow in a company against its own business target
   }
 })
 
+it('separates initiating and called agents, tasks, apps and skills even for identical owner descriptions',()=>{
+  const entries=[entry('p1','north'),entry('p2','south')]
+  for(const e of entries){
+    const link=e.p.workflows[0]
+    link.blueprintVersion=b.version
+    link.context={trigger:'agent',caller:'Reviewer',agent:'Reviewer',app:'Workbench',skill:'Compare',cowork:'Prepare'}
+  }
+  const refs=()=>[...indexObjects(entries,'').objects.values()].filter(o=>o.id.includes('owner-reference'))
+  expect(refs()).toHaveLength(10)
+  expect(matchingObjects(refs(),'Agents').map(o=>o.kind)).toEqual(['Initiating agent','Referenced agent','Initiating agent','Referenced agent'])
+  expect(refs().every(o=>o.uses.length===1 && o.uses[0].detail.includes('Unverified'))).toBe(true)
+  expect(matchingObjects(refs(),'Apps')).toHaveLength(2)
+  expect(matchingObjects(refs(),'Skills')).toHaveLength(2)
+  expect(matchingObjects(refs(),'Workflows')).toHaveLength(2)
+  entries[0].p.workflows[0].context!.stepId='missing'
+  entries[1].p.workflows[0].blueprintVersion++
+  expect(refs()).toHaveLength(0)
+})
+
 it('keeps owner descriptions and step references separate for each use of a shared workflow', () => {
   const north = entry('p1','a')
   const south = entry('p2','b')

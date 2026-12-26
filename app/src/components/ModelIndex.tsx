@@ -1,3 +1,4 @@
+import { ownerReferences } from '../domain/object-tree'
 import { SupplierSample } from './SupplierSample'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -22,7 +23,7 @@ const modes = {
   Skills: GraduationCap,
 }
 type Mode = keyof typeof modes
-export type IndexPlace = { mode: Mode; process: string; title: string; step?: string }
+export type IndexPlace = { mode: Mode; process: string; title: string; step?: string; workflowUrl?:string; relation?:string }
 type Entry = {
   p: ManagedProcess
   b?: Blueprint
@@ -36,6 +37,8 @@ type Item = {
   detail: string
   step?: string
   workflow?: boolean
+  workflowUrl?:string
+  relation?:string
   missing?: boolean
 }
 
@@ -95,6 +98,8 @@ function items(e: Entry, mode: Mode): Item[] {
       for (const w of e.p.workflows)
         rows.push({ title: w.name, detail: 'Linked workflow', workflow: true })
   }
+  for(const w of e.p.workflows)for(const ref of ownerReferences(w,e.b))
+    if(ref.mode===mode)rows.push({title:ref.title,detail:ref.kind+' · '+ref.detail,workflow:true,step:ref.step,workflowUrl:w.url,relation:ref.kind})
   return rows
 }
 export function ModelIndex({
@@ -174,10 +179,10 @@ export function ModelIndex({
             aria-pressed={mode === 'Processes' ? active === e : undefined}
             disabled={item.missing}
             ref={restore?.mode===mode && restore.process===e.p.id &&
-              restore.step===item.step && restore.title===item.title ? source : undefined}
+              restore.step===item.step && restore.title===item.title && restore.workflowUrl===item.workflowUrl && restore.relation===item.relation ? source : undefined}
             onClick={() => {
               if (!item.workflow && !item.step) return select(e.p)
-              const place = {mode,process:e.p.id,title:item.title,step:item.step}
+              const place = {mode,process:e.p.id,title:item.title,step:item.step,workflowUrl:item.workflowUrl,relation:item.relation}
               if (item.workflow) workflows(e.p, place)
               else inspect(e.p,item.step, place)
             }}

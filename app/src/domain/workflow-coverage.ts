@@ -56,7 +56,7 @@ export function workflowCoverage(report:StudioInventoryReport,targets:WorkflowTa
     if (issues.size) groups.push('Review')
     const search=[w.name,id,...links.flatMap(({target:t,link})=>[link.name,t.company,t.process.name,
       t.process.businessArea,t.process.ownerRole,...(link.blueprintVersion===t.revision ? [
-        t.process.outcome.description,t.process.outcome.metric,link.context?.cowork,link.context?.agent,link.context?.skill] : [])])].join(' ').toLowerCase()
+        t.process.outcome.description,t.process.outcome.metric,link.context?.cowork,link.context?.agent,link.context?.skill,link.context?.app,link.context?.caller] : [])])].join(' ').toLowerCase()
     return {w,url,links,linked,selectable,groups,search,issues:[...issues]}
   })
   const absent=[...uses].filter(([id])=>!frequency.has(id)).flatMap(([,links])=>links)

@@ -175,7 +175,7 @@ export function assess(
         workflows: p.workflows.map((w) => ({
           name: w.name,
           stage: w.lifecycle,
-          ...(w.context ? {tasks:{step:w.context.stepId,trigger:w.context.trigger,cowork:w.context.cowork,agent:w.context.agent,skill:w.context.skill}} : {}),
+          ...(w.context ? {tasks:{step:w.context.stepId,trigger:w.context.trigger,cowork:w.context.cowork,agent:w.context.agent,skill:w.context.skill,caller:w.context.caller,app:w.context.app}} : {}),
           linkedAt: w.linkedAt,
           environment: studioWorkflowIdentity(w.url)?.environmentId,
           workflowId: studioWorkflowIdentity(w.url)?.workflowId,

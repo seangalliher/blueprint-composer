@@ -55,10 +55,10 @@ export type CompanyObject = {
 
 export const modelGroups = {
   People: ['Process owner', 'Responsibility', 'Agent owner'],
-  Agents: ['Agent', 'Agent step'],
-  Workflows: ['Workflow', 'Linked workflow'],
-  Apps: ['App'],
-  Skills: ['Skill', 'Business skill'],
+  Agents: ['Agent', 'Agent step','Initiating agent','Referenced agent'],
+  Workflows: ['Workflow', 'Linked workflow','Cowork task'],
+  Apps: ['App','Referenced app'],
+  Skills: ['Skill', 'Business skill','Referenced skill'],
 } satisfies Record<string, string[]>
 
 export type ModelGroup = keyof typeof modelGroups | 'All'
@@ -76,9 +76,26 @@ export function workflowNotes(w: WorkflowLink, b?: Blueprint) {
   const terms = [
     step && step.label,
     c.trigger && (c.trigger === 'manual' ? 'Manual' : starts[c.trigger]), c.startDetail,
+    c.caller && 'Started by agent · '+c.caller, c.app && 'App · '+c.app,
     c.cowork && 'Cowork · ' + c.cowork, c.agent && 'Agent · ' + c.agent, c.skill && 'Skill · ' + c.skill,
   ].filter(Boolean)
   return terms.length ? ' · Owner description · ' + terms.join(' · ') : ''
+}
+
+export function ownerReferences(w:WorkflowLink,b?:Blueprint) {
+  const c=w.context
+  if(!c || !b || w.verification!=='user-linked' || w.blueprintVersion!==b.version ||
+    (c.stepId && !b.nodes.some(n=>n.id===c.stepId)))return []
+  const items=[
+    ['Initiating agent',c.trigger==='agent'?c.caller:undefined,'Starts','AI agents'],
+    ['Referenced agent',c.agent,'Called by','AI agents'],
+    ['Referenced app',c.app,'Used by','Apps'],
+    ['Referenced skill',c.skill,'Used by','Skills'],
+    ['Cowork task',c.cowork,'Started by','Workflows'],
+  ] as const
+  return items.flatMap(([kind,title,relation,mode])=>title?[{
+    title,kind,mode,step:c.stepId,detail:relation+' '+w.name+' · Owner description · Unverified',
+  }]:[])
 }
 
 export function indexObjects(entries: TreeEntry[], company: string) {
@@ -164,6 +181,9 @@ export function indexObjects(entries: TreeEntry[], company: string) {
       }
     for (const w of p.workflows) {
       const ref = studioWorkflowIdentity(w.url)
+      if(ref)for(const item of ownerReferences(w,b))
+        add(['owner-reference',entry.companyId,p.id,p.version,ref.environmentId,ref.workflowId,item.kind],
+          item.kind,item.title,{step:item.step,workflow:true,source:w,detail:item.detail})
       if (ref)
         add(
           ['studio', ref.environmentId, ref.workflowId],

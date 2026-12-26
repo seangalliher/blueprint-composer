@@ -21,6 +21,8 @@ export const workflowContextSchema = z.strictObject({
   stepId: text.optional(),
   trigger: z.enum(['manual', 'event', 'finance', 'schedule', 'agent']).optional(),
   startDetail: text.optional(),
+  caller: text.optional(),
+  app: text.optional(),
   cowork: text.optional(),
   agent: text.optional(),
   skill: text.optional(),
@@ -66,6 +68,8 @@ export const managedProcessSchema = z.strictObject({
   bpc: bpcMetadataSchema.optional(),
   workflows: z.array(workflowLinkSchema).max(30),
 }).superRefine((record, context) => {
+  if(record.workflows.some(w=>w.context?.caller && w.context.trigger!=='agent'))
+    context.addIssue({code:'custom',path:['workflows'],message:'An initiating agent requires an agent trigger.'})
   const identities = record.workflows.map(workflow => {
     const identity = studioWorkflowIdentity(workflow.url)
     return identity && `${identity.environmentId}/${identity.workflowId}`

@@ -651,7 +651,7 @@ export function Portfolio() {
             restore={sameDesign && modelVisit?.company===view.company ? modelVisit.place : undefined}
             refresh={()=>reload(x=>x+1)} place={place} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={sample}
             records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
-            selection={modelSelection} change={setModelSelection} follow={(p,tab,source)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab,undefined,source)}}
+            selection={modelSelection} change={setModelSelection} follow={(p,tab,source)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab,tab==='Workflows' && source?.workflowUrl ? p.workflows.find(w=>w.url===source.workflowUrl) : undefined,source)}}
             switchCompany={(company,processId)=>{setModelSelection({term:'',processId});go({page:'Company model',company})}}
             inspect={(p,step,source)=>{
               setModelSelection(old=>({...old,processId:p.id}))

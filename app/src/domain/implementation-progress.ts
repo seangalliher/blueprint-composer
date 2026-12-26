@@ -39,11 +39,11 @@ export function platformDependencies(process: Process, target?:string) {
   const steps = new Map(process.steps.map(s=>[s.id,s.label]))
   const descriptions = process.workflows.flatMap(w=>{
     const t=w.tasks
-    if (!t || !(t.trigger || t.cowork || t.agent || t.skill)) return []
+    if (!t || !(t.trigger || t.cowork || t.agent || t.skill || t.app || t.caller)) return []
     const step=t.step ? steps.get(t.step) : 'Whole process'
     const current=w.current && w.version===process.revision && !!step &&
       (!target || w.environment?.toLowerCase()===target.toLowerCase())
-    return [{current,step,workflow:w.name,environment:w.environment,workflowId:w.workflowId,trigger:t.trigger,cowork:t.cowork,agent:t.agent,skill:t.skill}]
+    return [{current,step,workflow:w.name,environment:w.environment,workflowId:w.workflowId,trigger:t.trigger,cowork:t.cowork,agent:t.agent,skill:t.skill,app:t.app,caller:t.caller}]
   })
   const assets=process.plan?.assets ?? []
   const invalid=!!process.invalidPlan || assets.some(item=>!steps.has(item.step))

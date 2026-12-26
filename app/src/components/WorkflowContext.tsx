@@ -8,7 +8,7 @@ import { requestJson } from '../ui/workbench'
 import { Modal } from '../ui/Controls'
 
 const triggers = { ...starts, manual:'Manual' }
-const components = { cowork:'Cowork task', agent:'Agent', skill:'Skill' }
+const components = { cowork:'Cowork task', agent:'Agent', skill:'Skill', app:'App' }
 
 export function WorkflowPurpose({ process, link, blueprint, saved, company, companyId }: {
   company: string
@@ -88,6 +88,7 @@ export function WorkflowPurpose({ process, link, blueprint, saved, company, comp
       <small>Owner description · Not verified by Studio</small>
       <p>Step · {notes.stepId ? step?.label ?? 'Earlier or unavailable step' : 'Whole process'}</p>
       <p>Starts with · {notes.trigger ? triggers[notes.trigger] : 'Unspecified'}{notes.startDetail && ' · '+notes.startDetail}</p>
+      {notes.trigger==='agent' && notes.caller && <p>Started by agent · {notes.caller}</p>}
       {fields.map(([key,label])=>notes[key] && <p key={key}>{label} · {notes[key]}</p>)}
     </> : <p>No trigger or task details recorded.</p>}
     <div className="pf-tools">
@@ -135,12 +136,13 @@ export function WorkflowPurpose({ process, link, blueprint, saved, company, comp
           <option value="">Whole process</option>
           {blueprint.nodes.map((node,i)=><option key={node.id} value={node.id}>{i+1} · {node.label}</option>)}
         </select></label>}
-        <label className="field">What starts it?<select value={draft.trigger ?? ''} onChange={e=>edit({...draft,trigger:e.target.value as WorkflowContext['trigger'] || undefined})}>
+        <label className="field">What starts it?<select value={draft.trigger ?? ''} onChange={e=>edit({...draft,trigger:e.target.value as WorkflowContext['trigger'] || undefined,caller:e.target.value==='agent'?draft.caller:undefined})}>
           <option value="">Unspecified</option>
           {Object.entries(triggers).map(([key,label])=><option key={key} value={key}>{label}</option>)}
         </select></label>
         <label className="field">Start details<input maxLength={500} value={draft.startDetail ?? ''} onChange={e=>edit({...draft,startDetail:e.target.value})}/></label>
-        <strong>What does it call?</strong>
+        {draft.trigger==='agent' && <label className="field">Agent that starts the workflow<input maxLength={500} value={draft.caller ?? ''} onChange={e=>edit({...draft,caller:e.target.value})}/></label>}
+        <strong>What does the workflow use?</strong>
         {fields.map(([key,label])=><label className="field" key={key}>{label}<input maxLength={500} value={draft[key] ?? ''} onChange={e=>edit({...draft,[key]:e.target.value})}/></label>)}
         <p>Use names only. Saving creates a local process revision. Review its goals afterward. Studio stays unchanged.</p>
         {error && <p role="alert">Could not confirm the change. Reload and check this process.</p>}

@@ -124,6 +124,8 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
             <ul>{tasks.map((t,i)=><li key={i}>{t.workflow} → {t.step}
               {t.trigger && <small>Starts with · {t.trigger==='manual'?'Manual start':starts[t.trigger]}</small>}
               {tasks.some(other=>other!==t && other.workflow===t.workflow) && <small>Environment · {t.environment || 'Unknown'} · Workflow · {t.workflowId || 'Unknown'}</small>}
+              {t.caller && <small>Started by agent · {t.caller}</small>}
+              {t.app && <small>App · {t.app}</small>}
               {t.cowork && <small>Cowork · {t.cowork}</small>}
               {t.agent && <small>Agent · {t.agent}</small>}
               {t.skill && <small>Skill · {t.skill}</small>}

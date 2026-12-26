@@ -809,9 +809,10 @@ describe('SQLite persistence', () => {
       store.saveEditedBlueprint({...b,summary:'Separate review'})
       const review={company:'shared',process:p.id,processVersion:previous.version,blueprint:b.id,
         previous:b.version,current:b.version+1,url:TEST_WORKFLOW_URL,step:b.nodes[1].id,
-        description:{cowork:'Updated task',trigger:'agent'}}
+        description:{cowork:'Updated task',trigger:'agent',caller:'Initiating agent'}}
       for(const patch of [{company:'other'},{processVersion:p.version},{current:b.version},{previous:0},
-        {step:'removed'},{step:undefined},{description:{stepId:'injected'}},{verification:'service-verified'},
+        {step:'removed'},{step:undefined},{description:{stepId:'injected'}},
+        {description:{trigger:'manual',caller:'Agent'}},{description:{caller:'Agent'}},{verification:'service-verified'},
         {url:'other'},{blueprint:'other'}]) expect(()=>store.reviewWorkflowLink({...review,...patch})).toThrow()
       expect(store.getProcess(p.id)).toEqual(previous)
       const updated=store.reviewWorkflowLink(review)
