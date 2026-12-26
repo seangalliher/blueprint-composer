@@ -58,6 +58,31 @@ it('checks the exact company, target, revision, definition and lifecycle', () =>
     .toBe('Different blueprint revision')
 })
 
+it('withholds both matches when the same Studio workflow changes during the comparison', async()=>{
+  const other={...design,company:'South',companyId:'south',process:{...process,id:'other'}}
+  const selected=[design,other].map(d=>({id:d.process.id,name:d.process.name,state:'current' as const}))
+  for(const change of [{revision:'r2'},{lifecycle:'published' as const},{status:'missing' as const}]){
+    const second={...link,name:'Local alias',serviceRevision:change.revision??link.serviceRevision,
+      lifecycle:change.lifecycle??link.lifecycle}
+    const rows=[row,{design:other,link:second,request:linkCheck(other,second,environmentId,'key')}]
+    let reads=0
+    const results=await checkLinks(rows,scope,new AbortController().signal,()=>{},async url=>
+      Response.json(url==='/api/studio/connection'?session:++reads===1?report:{...report,...change}))
+    expect(reads).toBe(2)
+    expect(processCoverage(selected,rows,results).map(r=>r.matched)).toEqual([0,0])
+    expect(results[0].outcome).toBe('Matches saved link')
+    expect(results.every(r=>r.conflict)).toBe(true)
+  }
+})
+
+it('keeps process-specific definition differences separate from conflicting service observations',async()=>{
+  let reads=0
+  const results=await checkLinks([row,row],scope,new AbortController().signal,()=>{},async url=>
+    Response.json(url==='/api/studio/connection'?session:++reads===1?report:{...report,status:'drifted',driftReasons:['Name changed']}))
+  expect(results.some(r=>r.conflict)).toBe(false)
+  expect(results.map(r=>r.outcome)).toEqual(['Matches saved link','Definition changed'])
+})
+
 it('keeps failed and manual links separate without retrying',async()=>{
   let reads=0
   const results=await checkLinks([row,{...row,request:undefined},row],scope,new AbortController().signal,()=>{},async url=>{

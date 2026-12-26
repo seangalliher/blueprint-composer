@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { checkLinks, processCoverage, type SelectedProcess, type LinkedCheck } from '../ui/linked-checks'
+import { confirmedMatch, checkLinks, processCoverage, type SelectedProcess, type LinkedCheck } from '../ui/linked-checks'
 
 export function LinkedChecks({ rows, scope, disabled, selected, locate }: {
   selected: SelectedProcess[]
@@ -31,7 +31,7 @@ export function LinkedChecks({ rows, scope, disabled, selected, locate }: {
     }
   }
   const eligible = rows.filter(row => row.request).length
-  const matched = results?.filter(r => r.outcome === 'Matches saved link').length ?? 0
+  const matched = results?.filter(confirmedMatch).length ?? 0
   const coverage = results && processCoverage(selected, rows, results)
   const attention = coverage?.filter(result => result.reason) ?? []
   return <section className="deploy-check" aria-label="Linked workflow comparison">
@@ -59,7 +59,8 @@ export function LinkedChecks({ rows, scope, disabled, selected, locate }: {
       <ul>{results.map((result,i) => {
         const { design, link } = rows[i]
         return <li key={i}>
-          <strong>{result.outcome}</strong> · {design.company} · {design.process.name} · {link.name}
+          {result.conflict && <strong>{result.conflict} </strong>}
+          {result.conflict ? 'Individual check · '+result.outcome : <strong>{result.outcome}</strong>} · {design.company} · {design.process.name} · {link.name}
           {result.checkedAt && <small>{new Date(result.checkedAt).toLocaleString()}</small>}
         </li>
       })}</ul>

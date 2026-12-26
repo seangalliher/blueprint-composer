@@ -818,7 +818,12 @@ response was interrupted.
 
 The separate link count includes multiple workflows per process. A link
 match requires the current blueprint, matching definition, revision and
-draft or published state. A matching draft does not prove execution.
+draft or published state. When processes share a workflow, Studio must give
+consistent answers about its presence, revision and state during the check.
+Conflicting observations keep every affected link out of the match count.
+Review the individual results, confirm access and compare again. Different
+local names and process definitions alone do not imply a service conflict.
+A matching draft does not prove execution.
 Changing the selection, sandbox or sign-in clears the snapshot. No runs,
 publications or link updates happen during the check.
 

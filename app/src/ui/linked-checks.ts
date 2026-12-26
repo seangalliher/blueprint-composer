@@ -1,3 +1,4 @@
+import { knownRevision } from '../domain/studio-evidence'
 import type { WorkflowLink } from '../domain/process-catalog'
 import { studioWorkflowIdentity } from '../domain/process-catalog'
 import { type Design, deploymentScope } from './deployment-review'
@@ -41,7 +42,26 @@ export function compareLink({ link, request }: LinkedCheck, report: StudioWorkfl
   return 'Matches saved link'
 }
 
-type Result = { outcome: ReturnType<typeof compareLink>; checkedAt?: string }
+type Result = { outcome: ReturnType<typeof compareLink>; checkedAt?: string; conflict?: string }
+
+export function confirmedMatch(result:Result) {
+  return !result.conflict && result.outcome==='Matches saved link'
+}
+
+// A process can legitimately expect a different definition. Only compare
+// observations about the remote object itself, within this one check.
+function reconcileObservations(groups:Map<string,{result:Result; report:StudioWorkflowDrift}[]>) {
+  for (const group of groups.values()) {
+    if (group.length<2) continue
+    const missing = new Set(group.map(({report})=>report.status==='missing'))
+    const versions = new Set(group.map(({report})=>knownRevision(report.revision)).filter(Boolean))
+    const states = new Set(group.map(({report})=>report.lifecycle).filter(s=>s && s!=='unknown'))
+    const conflict = missing.size>1 ? 'The shared workflow was found on only some reads.'
+      : versions.size>1 ? 'Studio returned different revisions of the shared workflow.'
+      : states.size>1 ? 'Studio returned different states for the shared workflow.' : undefined
+    if (conflict) for (const {result} of group) result.conflict=conflict
+  }
+}
 export type SelectedProcess = {
   id: string
   name: string
@@ -59,10 +79,11 @@ export function processCoverage(selected: SelectedProcess[], rows: LinkedCheck[]
   })
   return selected.map(item => {
     const links = byProcess.get(item.id) ?? []
-    const matched = links.filter(r => r.outcome === 'Matches saved link').length
+    const matched = links.filter(confirmedMatch).length
     const reason = item.state === 'unavailable' ? 'Process unavailable. Remove it and refresh the portfolio.'
       : item.state === 'changed' ? 'Selection changed. Review the current revision before continuing.'
       : !links.length ? 'No link here. Check process history before creating a draft.'
+      : links.some(l=>l.conflict) ? 'Shared workflow checks disagree. Check access and compare again.'
       : matched !== links.length ? 'Review the workflow links below before continuing.'
       : undefined
     return { item, matched, total: links.length, reason }
@@ -74,6 +95,7 @@ export async function checkLinks(
   progress: (count: number) => void, fetcher: typeof fetch = fetch,
 ) {
   const results: Result[] = []
+  const groups = new Map<string,{result:Result; report:StudioWorkflowDrift}[]>()
   const assertTarget = async (environment: string) => {
     signal.throwIfAborted()
     const status = await fetchStudioConnectionStatus(fetcher, signal)
@@ -89,7 +111,13 @@ export async function checkLinks(
       try {
         const report = await checkStudioMcpWorkflowDrift(row.request, fetcher, signal)
         const outcome = compareLink(row, report)
-        if (outcome !== 'Unverified') result = { outcome, checkedAt: report.checkedAt }
+        if (outcome !== 'Unverified') {
+          result = { outcome, checkedAt: report.checkedAt }
+          const key=JSON.stringify([report.environmentId.toLowerCase(),report.workflowId.toLowerCase()])
+          const group=groups.get(key) ?? []
+          group.push({result,report})
+          groups.set(key,group)
+        }
       } catch {
         signal.throwIfAborted()
       }
@@ -99,5 +127,6 @@ export async function checkLinks(
   }
   const first = rows.find(r => r.request)?.request
   if (first) await assertTarget(first.environmentId)
+  reconcileObservations(groups)
   return results
 }

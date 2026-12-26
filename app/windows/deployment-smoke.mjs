@@ -396,18 +396,32 @@ try {
   expect(reads.slice(2).map(r=>r.deployment.company)).toEqual([null,{id:company.id,version:1}])
   expect(reads[3].processId).toBe('local-two')
   await checkAccess(page,'Compare linked workflows')
+  // Both processes now point at one workflow. The fixture returns published
+  // on the first read and draft on the second for that same workflow.
+  records[1]={...original,version:original.version+1,workflows:[{...receipt,url:records[0].workflows[0].url}]}
+  await page.reload()
+  await button('Plan deployment').click()
+  await plan.getByRole('checkbox').first().check()
+  await plan.getByRole('checkbox').last().check()
+  await button('Check linked workflows (2)').click()
+  await expect(group).toContainText('Studio returned different states for the shared workflow')
+  await expect(group).toContainText('Processes with all links matching · 0 of 2')
+  await expect(group).toContainText('Matches saved link and current blueprint · 0 of 2 links')
+  await expect(group).toContainText('Individual check · Matches saved link')
+  await checkAccess(page,'Shared workflow conflict')
   // Restore the incomplete fixture for the separate restart test below.
   records[1]=original
   expect(writes[1].deployment.company).toEqual({id:company.id,version:1})
   await expect(plan).toContainText('Company v1 · Legal entity NTH')
   expect(writes).toHaveLength(2)
+  await page.locator('.deploy-settings > summary').click()
   await picker.selectOption(envs[0].id)
   await button('Use environment').click()
   await expect(plan).toContainText('Studio · West')
   await expect(plan).toContainText('0 of 2 linked here')
   await expect(plan).not.toContainText('Definition changed in Studio')
   await expect(group).toHaveCount(0)
-  expect(reads).toHaveLength(4)
+  expect(reads).toHaveLength(6)
   expect(writes).toHaveLength(2)
   await page.reload()
   await button('Plan deployment').click()
