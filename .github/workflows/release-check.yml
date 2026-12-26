@@ -45,7 +45,7 @@ jobs:
               $env:VERSION -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+\z' -or
               $env:DIGEST -cnotmatch '^[0-9a-f]{64}\z') {throw 'Invalid candidate'}
           ./app/windows/release-check.tests.ps1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
       - name: Install current Edge test harness before loading candidate lockfiles
