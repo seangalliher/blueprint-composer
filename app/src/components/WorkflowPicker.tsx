@@ -210,7 +210,7 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
   </div>
 }
 
-export function MapExistingWorkflow({ targets, saved, inspect }: { targets: Target[]; inspect:Inspect; saved: (p: ManagedProcess) => void }) {
+export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { fromProcess?: boolean; targets: Target[]; inspect:Inspect; saved: (p: ManagedProcess) => void }) {
   const [open, setOpen] = useState(false)
   const [choice, select] = useState<Choice>()
   const [environment, setEnvironment] = useState('')
@@ -222,13 +222,14 @@ export function MapExistingWorkflow({ targets, saved, inspect }: { targets: Targ
   const [id, setId] = useState('')
   const [saving, setSaving] = useState(false)
   const [failure, fail] = useState(false)
-  const target = targets.find(t => t.process.id === id)
   const identity = choice && studioWorkflowIdentity(choice.url)
   const linked = targets.filter(t => t.process.workflows.some(w => {
     const existing = studioWorkflowIdentity(w.url)
     return existing && identity && existing.workflowId === identity.workflowId && existing.environmentId === identity.environmentId
   }))
   const eligible = targets.filter(t => t.revision && !linked.includes(t) && t.process.workflows.length < 30)
+  const fixed = fromProcess && targets.length === 1 ? targets[0] : undefined
+  const target = fixed ? eligible.find(t => t === fixed) : eligible.find(t => t.process.id === id)
   function reset() {
     select(undefined)
     remember('')
@@ -289,6 +290,7 @@ export function MapExistingWorkflow({ targets, saved, inspect }: { targets: Targ
     <button className="pf-link" onClick={() => setOpen(true)}>Link an existing workflow</button>
     {open && <Modal title="Link an existing workflow" titleId="pf-existing-title" onClose={close} className="process-link-modal">
       <div className="modal-body">
+        {fixed && !choice && <p><strong>{fixed.company} · {fixed.process.name}</strong><br/>{fixed.process.outcome.description}</p>}
         {expired && <p role="alert">Studio access changed. Find workflows again to confirm the current account.</p>}
         <div hidden={!!choice}>
           <WorkflowPicker key={generation} targets={targets} inspect={(p,w)=>{close();inspect(p,w)}}
@@ -313,7 +315,7 @@ export function MapExistingWorkflow({ targets, saved, inspect }: { targets: Targ
               <button className="button button-secondary" disabled={saving} onClick={()=>{close();inspect(t.process,link)}}>Open contribution for {t.company} / {t.process.name}</button>
             </div>
           })}
-          {eligible.length ? <label className="field">Company and process
+          {fixed ? (!target && !linked.length && <p>Check the current blueprint and the limit of 30 workflows per process.</p>) : eligible.length ? <label className="field">Company and process
             <select value={id} onChange={e => setId(e.target.value)} disabled={saving || failure}>
               <option value="">Select a process</option>
               {eligible.map(t => <option key={t.process.id} value={t.process.id}>{t.company} / {t.process.businessArea} / {t.process.name}</option>)}

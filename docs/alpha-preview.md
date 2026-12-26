@@ -454,6 +454,8 @@ who owns the process and how the team will judge whether the work helps.
 1. Connect to the environment containing the workflow. In **Workflows**, choose
    **Link an existing workflow → Find workflows in Studio**. Search by name
    or ID. If names repeat, check both IDs under **Show IDs**.
+   If you already have the process open, use **Link an existing workflow**
+   on its **Workflows** tab to keep the company and process selected.
 2. Choose the company and process, for example the North company's invoice
    exception review. Check the outcome and measure, then **Save local link**.
    For a shared workflow, repeat for each process it supports.

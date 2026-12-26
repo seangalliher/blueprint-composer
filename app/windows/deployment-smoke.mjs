@@ -491,6 +491,7 @@ try {
   await page.keyboard.press('Escape')
   const other = {...company,id:'66666666-6666-4666-8666-666666666666',name:'South Ltd'}
   const local = [source,{...source,id:'local-two',name:'Regional invoice review'}].map(p=>({...p,workflows:[]}))
+  let processPicker = false
   const linkedId = '99999999-9999-4999-8999-999999999999'
   const localWrites = []
   await page.route('**/api/companies',route=>route.fulfill({json:{companies:[company,other],
@@ -507,7 +508,8 @@ try {
   await page.route('**/api/studio/mcp/inventory*',route=>{
     expect(route.request().method()).toBe('GET')
     return route.fulfill({json:{environmentId:env.id,environmentName:env.name,truncated:false,skippedEntries:0,
-      unregisteredCount:localWrites.length?0:1,checkedAt:now,workflows:[
+      unregisteredCount:localWrites.length?(processPicker?1:0):1,checkedAt:now,workflows:[
+        ...(processPicker?[{workflowId:'22222222-2222-4222-8222-222222222222',name:'Prepare receiving brief',lifecycle:'draft',registered:false}]:[]),
         {workflowId:linkedId,name:'Cowork investigation',lifecycle:'published',registered:!!localWrites.length},
       ]}})
   })
@@ -548,6 +550,29 @@ try {
     await button('Save local link').click()
     await expect(modal).toHaveCount(0)
     await expect(page.locator('.pf-main')).toContainText('Cowork investigation')
+    if(!i) {
+      await button('Link an existing workflow').click()
+      await expect(modal).toContainText(p.outcome.description)
+      await expect(modal).toContainText('North Ltd')
+      processPicker=true
+      await button('Find workflows in Studio').click()
+      await modal.getByRole('button',{name:/Prepare receiving brief/}).click()
+      processPicker=false
+      await expect(modal.getByLabel('Company and process')).toHaveCount(0)
+      await expect(modal).toContainText(p.outcome.description)
+      await expect(modal).toContainText('North Ltd')
+      await expect(modal).not.toContainText('South Ltd')
+      await expect(button('Save local link')).toBeEnabled()
+      await modal.getByRole('button',{name:'Back',exact:true}).click()
+      await candidate.click()
+      await expect(modal).toContainText('Already linked · North Ltd')
+      await expect(modal.getByLabel('Company and process')).toHaveCount(0)
+      await expect(button('Save local link')).toHaveCount(0)
+      await expect(modal).not.toContainText('South Ltd')
+      await checkAccess(page,'Existing link from company process')
+      await page.keyboard.press('Escape')
+      expect(localWrites).toHaveLength(1)
+    }
     expect(local[i].workflows).toHaveLength(1)
     expect(local[i].workflows[0]).toMatchObject({verification:'user-linked',lifecycle:'published',
       url:'https://copilotstudio.microsoft.com/environments/'+env.id+'/flows/'+linkedId})

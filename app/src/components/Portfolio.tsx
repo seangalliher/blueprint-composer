@@ -318,6 +318,15 @@ export function Portfolio() {
       {flows?p.workflows.map(w=>workflowRow(p,w)):steps.map(n=>roleRow({p,n}))}
     </div>
   }
+  function linkExisting(current?: ManagedProcess) {
+    return <MapExistingWorkflow key={JSON.stringify([view.company,current?.id,current?.version])}
+      fromProcess={!!current} inspect={(p,w)=>open(p,'Workflows',w)}
+      targets={(current?[current]:processes).map(p => ({ process:p, company:label(p), companyId:companyOf(p), revision:blueprints.find(b=>b.id===p.blueprintId)?.version }))}
+      saved={p=>{
+        setData(old=>({...old, processes:old.processes.map(r=>r.id===p.id?p:r)}))
+        open(p,'Workflows')
+      }}/>
+  }
   const workflowRow = (p: ManagedProcess, w: WorkflowLink) => <button key={p.id + w.url} data-focus={active && stage === 4 && w === process?.workflows[0]} className="pf-row" onClick={() => open(p, 'Workflows', w)}>
     <Workflow/><span><strong>{w.name}</strong><small>{!sample && label(p)+' · '}{p.name} · Blueprint v{w.blueprintVersion}{w.blueprintVersion!==blueprints.find(b=>b.id===p.blueprintId)?.version && ' · Current targets unconfirmed'}</small></span><em>{w.lifecycle}</em><ChevronRight/></button>
   const processRow = (p: ManagedProcess) => <button className="pf-row" data-focus={active && stage === 1 && p.id === invoiceId} key={p.id} onClick={() => open(p)}>
@@ -536,8 +545,9 @@ export function Portfolio() {
               <button onClick={()=>open(process,'Blueprint')}>Return to step</button></div>}
             {tab === 'Workflows' && !flow && <><h2>Linked workflows</h2>{process.workflows.map(w => workflowRow(process,w))}
               {!process.workflows.length && <p>No workflow linked to this process.</p>}
+              {!sample && linkExisting(process)}
               {!sample && <ProcessGrouping key={JSON.stringify([process.id,process.version,companyOf(process),blueprint.version])} process={process} companyId={companyOf(process)} companyName={label(process)} blueprint={blueprint}/>}
-              {!sample && <a href={workbench({ ...scope, view:'workflows' })}>Link an existing workflow or inspect run history <ArrowRight/></a>}</>}
+              {!sample && <a href={workbench({ ...scope, view:'workflows' })}>Inspect run history <ArrowRight/></a>}</>}
             {tab === 'Workflows' && flow && <><button className="pf-link" onClick={() => open(process,'Workflows')}>← All linked workflows</button>
               <h2>{flow.name}</h2>{purpose(process,flow.blueprintVersion!==blueprint.version)}<p>{flow.lifecycle} · Blueprint v{flow.blueprintVersion} {flow.blueprintVersion !== blueprint.version && ' · Earlier version'}</p>
               {!sample && <WorkflowGoals key={JSON.stringify([stepCompany?.id,stepCompany?.version,process.id,process.version,blueprint.version,flow.url])}
@@ -614,12 +624,7 @@ export function Portfolio() {
                 {mode==='Cards' && rows.length > 0 && <><h2>Process directory</h2><article>{rows.slice(0,5).map(processRow)}<button className="pf-link" onClick={() => go({ page:'Processes',mode:'List' })}>All processes <ArrowRight/></button></article></>}
               </>}
               {page==='Workflows' && <article><h2>Workflow inventory</h2>
-                {!sample && <MapExistingWorkflow key={view.company} inspect={(p,w)=>open(p,'Workflows',w)}
-                  targets={processes.map(p => ({ process:p, company:label(p), companyId:companyOf(p), revision:blueprints.find(b=>b.id===p.blueprintId)?.version }))}
-                  saved={p=>{
-                    setData(old=>({...old, processes:old.processes.map(r=>r.id===p.id?p:r)}))
-                    open(p,'Workflows')
-                  }}/>}
+                {!sample && linkExisting()}
                 {!sample && <button className="pf-primary" onClick={() => planDeployment(true)}>Plan deployment <ArrowRight/></button>}
                 <p>{!sample && 'Use Link an existing workflow to find unlinked or shared workflows in Studio. '}Select a local workflow to review its process and outcomes.</p>{rows.map(byProcess)}{!workflows.length && noRows}
                 <button onClick={() => go({page:'Processes',mode:'List'})}>Choose a process to create a workflow</button></article>}
