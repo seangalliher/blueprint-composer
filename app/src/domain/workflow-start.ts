@@ -2,11 +2,33 @@ import { z } from 'zod'
 
 const label = z.string().max(160).regex(/\S/)
 const common = { caseKey: label }
+const positiveCount = z.string().regex(/^[1-9][0-9]{0,5}$/)
+export function validStartCount(value: unknown) { return positiveCount.safeParse(value).success }
+const companyScope = z.enum(['One legal entity', 'Named legal entities'])
+const delivery = {
+  duplicates: label.optional(),
+  selfUpdates: label.optional(),
+  lateEvents: label.optional(),
+}
+const schedule = {
+  daylight: z.enum(['Keep local time', 'Keep UTC time', 'Skip missing times and run once on repeats']).optional(),
+  empty: z.enum(['Stop quietly', 'Record a check', 'Notify the owner']).optional(),
+  batch: positiveCount.optional(),
+  catchUp: z.enum(['Resume after checkpoint', 'Replay missed windows', 'Require owner review']).optional(),
+  overlap: z.enum(['Queue the next run', 'Skip while busy', 'Partition by case key']).optional(),
+}
+const caller = {
+  executionRole: label.optional(),
+  permissionRule: label.optional(),
+  deadline: positiveCount.optional(),
+  timeout: z.enum(['Return pending status', 'Return a failure', 'Escalate for review']).optional(),
+}
 export const workflowStart = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('event'), ...common, connector: label, event: label, filter: label }),
-  z.strictObject({ kind: z.literal('finance'), ...common, category: label, event: label, company: label }),
-  z.strictObject({ kind: z.literal('schedule'), ...common, frequency: label, zone: label, checkpoint: label }),
-  z.strictObject({ kind: z.literal('agent'), ...common, caller: label, inputs: label, response: label }),
+  z.strictObject({ kind: z.literal('event'), ...common, ...delivery, connector: label, event: label, filter: label }),
+  z.strictObject({ kind: z.literal('finance'), ...common, ...delivery, instance: label.optional(), payloadVersion: label.optional(),
+    scope: companyScope.optional(), filter:label.optional(), category: label, event: label, company: label }),
+  z.strictObject({ kind: z.literal('schedule'), ...common, ...schedule, frequency: label, zone: label, checkpoint: label }),
+  z.strictObject({ kind: z.literal('agent'), ...common, ...caller, caller: label, inputs: label, response: label }),
 ])
 export type WorkflowStart = z.infer<typeof workflowStart>
 export const starts = {
@@ -15,6 +37,36 @@ export const starts = {
   finance: 'F&O business event',
   schedule: 'Schedule',
   agent: 'Agent call',
+}
+
+type Field = { key:string; label:string; options?:readonly string[]; hint?:string; numeric?:boolean }
+const eventFields: Field[] = [
+  { key:'duplicates', label:'Duplicate deliveries', hint:'Check the case key before starting work' },
+  { key:'lateEvents', label:'Late or out-of-order events', hint:'Compare the record version with Finance' },
+  { key:'selfUpdates', label:'Updates made by this workflow', hint:'Ignore updates written by this process' },
+]
+export const decisions: Record<WorkflowStart['kind'], Field[]> = {
+  event: eventFields,
+  finance: [
+    { key:'instance', label:'Finance instance label', hint:'Training sandbox' },
+    { key:'scope', label:'Company scope', options:companyScope.options },
+    { key:'payloadVersion', label:'Event payload version' },
+    { key:'filter', label:'Which records qualify?' },
+    ...eventFields,
+  ],
+  schedule: [
+    { key:'daylight', label:'Clock changes', options:schedule.daylight.unwrap().options },
+    { key:'empty', label:'No eligible work', options:schedule.empty.unwrap().options },
+    { key:'batch', label:'Cases per batch', numeric:true },
+    { key:'catchUp', label:'Missed checks', options:schedule.catchUp.unwrap().options },
+    { key:'overlap', label:'If a run is still active', options:schedule.overlap.unwrap().options },
+  ],
+  agent: [
+    { key:'executionRole', label:'Execution role', hint:'Accounts payable reviewer' },
+    { key:'permissionRule', label:'Permission check', hint:'Verify access to the requested company' },
+    { key:'deadline', label:'Response deadline in seconds', numeric:true },
+    { key:'timeout', label:'If the deadline passes', options:caller.timeout.unwrap().options },
+  ],
 }
 
 export function startSummary(plan: WorkflowStart) {
@@ -26,7 +78,11 @@ export function startSummary(plan: WorkflowStart) {
       case 'agent': return [plan.caller, plan.inputs, plan.response]
     }
   })()
-  return [starts[plan.kind], ...fields, 'Case key · ' + plan.caseKey].join(' · ')
+  const detail = decisions[plan.kind].flatMap(({key,label}) => {
+    const value = Reflect.get(plan,key)
+    return value ? [label + ' · ' + value] : []
+  })
+  return [starts[plan.kind], ...fields, 'Case key · ' + plan.caseKey, ...detail].join(' · ')
 }
 
 export const startBlock = 'This start is a design proposal. Studio delivery currently requires a manual rehearsal. Save a separate manual revision to rehearse.'

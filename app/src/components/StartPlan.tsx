@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Blueprint } from '../domain/contracts'
 import { suggestStart } from '../domain/start-advice'
-import { starts, workflowStart, type WorkflowStart } from '../domain/workflow-start'
+import { decisions, starts, validStartCount, workflowStart, type WorkflowStart } from '../domain/workflow-start'
 
 function blank(kind: string, caseKey: string): WorkflowStart | undefined {
   switch (kind) {
@@ -21,6 +21,15 @@ const labels = {
 }
 
 export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: WorkflowStart; change: (next?: WorkflowStart) => void }) {
+  function update(key: string, value: string) {
+    if (!plan) return
+    const next = {...plan}
+    if (value.trim()) Reflect.set(next,key,value)
+    else Reflect.deleteProperty(next,key)
+    change(next)
+  }
+  const extra = plan ? decisions[plan.kind] : []
+  const open = plan ? extra.filter(f => !Object.hasOwn(plan,f.key) || (f.numeric && !validStartCount(Reflect.get(plan,f.key)))).length : 0
   const advice = useMemo(() => suggestStart(model), [model])
   return <>
     <label>What starts this workflow?
@@ -36,12 +45,29 @@ export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: Wo
     </details>}
     {plan && <>
       {Object.entries(labels).map(([key, label]) => {
-        if (!Object.hasOwn(plan, key)) return null
+        if (!Object.hasOwn(plan, key) || extra.some(f=>f.key===key)) return null
         return <label key={key}>{label}
           <input value={String(Reflect.get(plan, key))} maxLength={160} required
             onChange={e => change({ ...plan, [key]: e.target.value })} />
         </label>
       })}
+      <details key={plan.kind} className="start-advice start-options">
+        <summary>Operating decisions · {open ? open + ' open' : 'All recorded'}</summary>
+        <small>Optional design choices. Blank fields remain undecided.</small>
+        {extra.map(({key,label,options,numeric,hint})=>{
+          const value = String(Reflect.get(plan,key) ?? '')
+          const invalid = numeric && !!value && !validStartCount(value)
+          return <label key={key}>{label}
+            {options ? <select aria-label={label} value={value} onChange={e=>update(key,e.target.value)}>
+              <option value="">Undecided</option>
+              {options.map(o=><option key={o}>{o}</option>)}
+            </select> : <input aria-label={label} value={value} placeholder={hint} maxLength={numeric?6:160}
+              inputMode={numeric?'numeric':'text'} aria-invalid={invalid}
+              onChange={e=>update(key,e.target.value)}/>}
+            {invalid && <small>Enter a whole number from 1 to 999999.</small>}
+          </label>
+        })}
+      </details>
       <small className="start-guidance">
         <strong>Design only.</strong> Studio delivery is blocked. Shared blueprints include these fields.{' '}
         {plan.kind === 'finance' && 'Verify the instance, category, event and legal entity in Finance and Operations.'}

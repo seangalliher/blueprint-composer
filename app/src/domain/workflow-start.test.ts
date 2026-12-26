@@ -19,8 +19,32 @@ const plans: WorkflowStart[] = [
   {kind:'agent', caller:'AP assistant', inputs:'Invoice reference', response:'Status', caseKey:'Request ID'},
 ]
 
-for (const startPlan of plans) {
-  it('keeps the '+startPlan.kind+' proposal through reimport and blocks silent manual fallback', async () => {
+const detailed: WorkflowStart[] = [
+  {kind:'event', connector:'Inbox', event:'Received', filter:'AP', caseKey:'Message ID', duplicates:'Ignore same ID', lateEvents:'Compare version', selfUpdates:'Ignore self'},
+  {kind:'finance', category:'AP', event:'Hold', company:'Example', caseKey:'Invoice ID', scope:'One legal entity', filter:'Only holds', payloadVersion:'v2', instance:'Demo'},
+  {kind:'schedule', frequency:'09:00', zone:'America/Denver', checkpoint:'Last complete', caseKey:'Order ID', daylight:'Keep local time',
+    empty:'Record a check', batch:'25', overlap:'Queue the next run', catchUp:'Resume after checkpoint'},
+  {kind:'agent', caller:'AP assistant', inputs:'Invoice', response:'Status', caseKey:'Request ID', executionRole:'Reviewer',
+    permissionRule:'Verify company', deadline:'30', timeout:'Return pending status'},
+]
+
+it('keeps unknown policies open and rejects invalid counts, unsupported scopes and cross-trigger settings',()=>{
+  expect(workflowStart.parse(plans[2])).toEqual(plans[2])
+  expect(workflowStart.safeParse({...plans[1],scope:'All companies'}).success).toBe(false)
+  expect(workflowStart.safeParse({...plans[2],executionRole:'Other'}).success).toBe(false)
+  for (const value of ['0','-1','1.2','1e6','1000000','']) {
+    expect(workflowStart.safeParse({...plans[2],batch:value}).success).toBe(false)
+    expect(workflowStart.safeParse({...plans[3],deadline:value}).success).toBe(false)
+  }
+  const changed=updateStep(seed, trigger.id,{startPlan:detailed[2]})
+  const other=updateStep(changed,trigger.id,{startPlan:{...detailed[2],kind:'schedule',frequency:'09:00',zone:'America/Denver',checkpoint:'Last complete',batch:'26'}})
+  expect(inspectLinks(changed,other,initialLinks(changed,other)).forward.find(r=>r.step.id===trigger.id)?.concerns).toContain('Workflow start changed')
+  expect(startSummary(detailed[2])).toContain('Cases per batch · 25')
+  expect(startSummary(detailed[3])).toContain('Execution role · Reviewer')
+})
+
+for (const startPlan of [...plans,...detailed]) {
+  it('keeps the '+(detailed.includes(startPlan)?'detailed ':'')+startPlan.kind+' proposal through reimport and blocks silent manual fallback', async () => {
     const b = updateStep(seed, trigger.id, { startPlan })
     expect(validateBlueprint(b).valid).toBe(true)
     const changes = inspectLinks(seed, b, initialLinks(seed, b))

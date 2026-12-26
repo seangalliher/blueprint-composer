@@ -38,6 +38,20 @@ explicit company scope even though the connector schema makes it optional.
 Resolve identifiers from the target before delivery. The same connector
 exposes GetItems and InvokeMCP, so classify downstream access by operation.
 
+## Operating decisions
+
+Optional typed settings on each proposed trigger carry owner choices, not
+connector bindings. Existing revisions with no settings remain valid and
+show undecided items. Do not assume an execution identity, daylight saving
+rule, retry behavior, or approval. Separate the catch-up policy from the
+checkpoint used to resume a scan. An agent call records who runs the
+operation, how long the caller waits and who checks authorization.
+
+Keep the settings flat for deterministic revision comparisons. Summarize
+only recorded choices in authoring output. Offer details inline on demand
+so drafting the first process step stays simple. All proposed starts remain
+ineligible for live deployment.
+
 ## Validation
 
 Check input shapes, revision editing, package round trips, unsupported

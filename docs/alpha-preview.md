@@ -298,6 +298,20 @@ blueprint. Leave out credentials, connection IDs and private data.
 | Schedule | When should the check run, in which time zone, and how will it catch up? |
 | Agent call | Who may invoke it, what inputs are required and what should it return? |
 
+Use **Operating decisions** to record exceptions before implementation.
+For a scheduled review, decide how to handle clock changes, empty scans,
+batch size, missed checks and overlapping runs. Keep the last completed
+record separate from the policy for catching up. For an agent call, record
+the execution role, authorization check, response deadline and timeout
+behavior. An agent requesting a review does not approve it.
+
+For an event, record how to handle duplicate deliveries and events caused
+by the workflow itself. For Finance, describe the intended instance with a
+business label and record the payload version and eligibility filter. Have
+the owner confirm the legal entity scope before delivery. Blank decisions
+stay open. These fields travel with the blueprint and cannot connect to,
+subscribe to or change an environment.
+
 Expand **Suggested start** to see the reason and available source references.
 The local rules inspect the opening requirement, first numbered step and
 explicit start lines in the first 80 lines and 8,000 characters of linked
