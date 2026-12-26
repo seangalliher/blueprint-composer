@@ -19,6 +19,17 @@ it('creates an unlinked business draft without copying private Studio names or i
   for(const secret of [map.environmentId,map.workflowId,'Private title'])expect(JSON.stringify(result)).not.toContain(secret)
   expect(blueprint.sources[0].text).toContain('#3 (Action), #1 (Action)')
 })
+it('keeps owner handoffs distinct from Studio evidence in the saved proposal',()=>{
+  const handoff={ownerStep:true as const,ids:[],action:'Call supplier',role:'Buyer'}
+  const {blueprint}=manualDesign(discoveryDraft(map,fields,[rows[0],handoff,{...handoff,action:'Confirm receipt'},rows[1]]))
+  expect(validateBlueprint(blueprint).valid).toBe(true)
+  expect(blueprint.sources[0].text).toContain('Owner-reported handoff at step 2 outside Studio. Execution unverified.')
+  expect(blueprint.sources[0].text).toContain('Owner-reported handoff at step 3 outside Studio. Execution unverified.')
+  expect(blueprint.nodes.filter(n=>n.id.startsWith('step-')).map(n=>n.label)).toEqual([rows[0].action,'Call supplier','Confirm receipt',rows[1].action])
+  expect(()=>discoveryDraft(map,fields,[handoff])).toThrow(/Studio operation/)
+  expect(()=>discoveryDraft(map,fields,[{...handoff,ids:[1]}])).toThrow(/separate/)
+  expect(()=>discoveryDraft(map,fields,[rows[0],{...handoff,action:map.workflowId}])).toThrow()
+})
 it('rejects missing or repeated steps, private identifiers and invalid wording',()=>{
   for(const patch of [{ids:[]},{ids:[4]},{ids:[2,2]},{role:'unassigned'},{action:map.workflowId},{role:'name@example.org'}])
     expect(()=>discoveryDraft(map,fields,[{...rows[0],...patch}])).toThrow()

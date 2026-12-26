@@ -521,6 +521,12 @@ more related operations and group them into a business step. Enter an action
 and role in your own words. Move or ungroup steps and review the proposed
 order, the number of omitted operations and the exact source text.
 
+Choose **Add a handoff outside Studio** for a missing step such as a buyer
+calling the supplier. Enter the action and responsible role, then move it
+into place. Each handoff stays labeled as owner-reported in the review and
+saved source. It provides context without proving execution. Include at
+least one grouped Studio operation in the proposal.
+
 **Save and open draft** creates a local, unassigned process with a design
 review. A proposal simplifies the selected operations into a sequence.
 Review branches, failures, loops and business controls separately. No Studio

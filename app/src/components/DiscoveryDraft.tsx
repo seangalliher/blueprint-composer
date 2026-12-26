@@ -4,7 +4,8 @@ import { discoveryDraft, type ProposalRow } from '../domain/discovery-draft'
 
 export function DiscoveryDraft({map,busy,save,discard}:{map:CurrentState;busy:boolean;discard:()=>void;save:(draft:ReturnType<typeof discoveryDraft>)=>void}) {
   const [fields,update]=useState({name:'',area:'',owner:''})
-  const [rows,change]=useState<ProposalRow[]>([])
+  const [rows,change]=useState<(ProposalRow & {key:number})[]>([])
+  const nextKey=useRef(0)
   const [checked,mark]=useState<number[]>([])
   const [ready,review]=useState(false)
   const added=useRef(false)
@@ -44,13 +45,16 @@ export function DiscoveryDraft({map,busy,save,discard}:{map:CurrentState;busy:bo
         </label>)}
       </div>}
       <button className="button button-secondary" disabled={!checked.length || rows.length>=20}
-        onClick={()=>{added.current=true;change([...rows,{ids:checked,role:fields.owner,action:''}]);mark([])}}>Group into a business step</button>
+        onClick={()=>{added.current=true;change([...rows,{key:nextKey.current++,ids:checked,role:fields.owner,action:''}]);mark([])}}>Group into a business step</button>
+      <p>Does someone check with a supplier or another team outside Studio?</p>
+      <button className="button button-secondary" disabled={rows.length>=20 || !!checked.length}
+        onClick={()=>{added.current=true;change([...rows,{key:nextKey.current++,ownerStep:true,ids:[],role:'',action:''}])}}>Add a handoff outside Studio</button>
     </div>}
     <div>
     <h3>Proposed steps · {rows.length}</h3>
     {!ready && <p>Set the order for this draft. Review branches and parallel work separately.</p>}
-    <ol>{rows.map((r,i)=><li key={r.ids.join(',')}>
-      <small>Studio · {r.ids.map(id=>'#'+id).join(', ')}</small>
+    <ol>{rows.map((r,i)=><li key={r.key}>
+      <small>{r.ownerStep?'Owner-reported handoff · Outside Studio':'Studio · '+r.ids.map(id=>'#'+id).join(', ')}</small>
       {ready ? <p>{r.role} · {r.action}</p> : <>
         <div className="cs-step-fields">
         <label className="field">Business action {i+1}<input maxLength={120} value={r.action} onChange={e=>revise(i,{action:e.target.value})}/></label>
@@ -58,7 +62,7 @@ export function DiscoveryDraft({map,busy,save,discard}:{map:CurrentState;busy:bo
         </div>
         <div className="cs-row-actions">
         {i>0 && <button className="button button-secondary" onClick={()=>{const next=rows.slice();next.splice(i,1);next.splice(i-1,0,r);change(next)}}>Move step {i+1} up</button>}
-        <button className="button button-secondary" onClick={()=>change(rows.filter(x=>x!==r))}>Ungroup step {i+1}</button>
+        <button className="button button-secondary" onClick={()=>change(rows.filter(x=>x!==r))}>{r.ownerStep?'Remove':'Ungroup'} step {i+1}</button>
         </div>
       </>}
     </li>)}</ol>
