@@ -19,14 +19,27 @@ export const questions:Record<Topic,string> = {
 const checklist=z.array(z.enum(topics)).min(1).max(topics.length)
   .refine(items=>new Set(items).size===items.length)
 const shareable=suggestion.extend({format:z.literal('composer.invoice-review/1'),topics:checklist})
-export type TrialSuggestion=z.infer<typeof suggestion> | z.infer<typeof shareable>
+const reviewRequest = suggestion.extend({
+  format:z.literal('composer.invoice-feedback/1'),
+  topics:checklist,
+  simulated:z.enum(trialRoutes),
+  request:z.enum(['Investigate','Request a revision']),
+})
+export type ReviewRequest = z.infer<typeof reviewRequest>
+export type TrialSuggestion=z.infer<typeof suggestion> | z.infer<typeof shareable> | ReviewRequest
+export function shareRequest(trial:Trial) {
+  return JSON.stringify(reviewRequest.parse({
+    format:'composer.invoice-feedback/1',scenario:trial.scenario,expected:trial.expected,
+    topics:trial.topics,simulated:trial.result,request:trial.action,
+  }),null,2)
+}
 export function shareQuestions(trial:Trial) {
   return JSON.stringify(shareable.parse({format:'composer.invoice-review/1',
     scenario:trial.scenario,expected:trial.expected,topics:trial.topics}),null,2)
 }
 export function inspectSuggestion(text:string):TrialSuggestion {
   if(text.length>1024) throw Error('Unexpected file size')
-  return z.union([suggestion,shareable]).parse(JSON.parse(text))
+  return z.union([suggestion,shareable,reviewRequest]).parse(JSON.parse(text))
 }
 
 export const trialInput = z.strictObject({
@@ -34,8 +47,9 @@ export const trialInput = z.strictObject({
   fingerprint:z.string().length(64), previous:z.uuid().nullable(), retry:z.uuid().nullable(),
   expected:z.enum(trialRoutes), action:z.enum(trialActions),
   topics:checklist.optional(),
+  reference:reviewRequest.optional(),
   owner:z.string().trim().min(1).max(100), feedback:z.string().trim().min(1).max(600),
-})
+}).refine(({reference,expected,retry})=>!reference || (retry===null && reference.expected===expected))
 export type Trial = z.infer<typeof trialInput> & {
   id:string; time:string; scenario:typeof trialCase; blueprint:string; revision:number
   processVersion:number; step:string; percent:number; companyPercent:number

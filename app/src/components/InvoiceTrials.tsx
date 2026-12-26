@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { checkPriceRule, currentStep, type CompanyView } from '../domain/company-design'
-import { firstReviewTimes, openTrials, trialSummary, type TrialSummary, portableTrial, inspectSuggestion, questions, shareQuestions, topics, type Topic, type TrialSuggestion, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
+import { firstReviewTimes, openTrials, trialSummary, type TrialSummary, portableTrial, inspectSuggestion, questions, shareQuestions, shareRequest, type ReviewRequest, topics, type Topic, type TrialSuggestion, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
 import { downloadText, requestJson } from '../ui/workbench'
 import './InvoiceTrials.css'
 
@@ -41,7 +41,8 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
   const [message,say]=useState('')
   const [imported,preview]=useState<TrialSuggestion>()
   const [selected,pick]=useState<Topic[]>([])
-  const unsaved=!!feedback.trim() || !!action || selected.length>0
+  const [reference,attach]=useState<ReviewRequest>()
+  const unsaved=!!reference || !!feedback.trim() || !!action || selected.length>0
   const p=view.current.processes.find(item=>item.id===scope.process)
   const pending=openTrials(history)
   const elapsed=firstReviewTimes(history,view.history)
@@ -53,6 +54,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
     price && (price.points===100 || price.points===200) && links?.length===1 && links[0].step==='step-4' && currentStep([p],links[0])
   const result=ready ? trialResult(p.priceRule!) : undefined
   function reset(next:string,base?:Trial,items:Topic[]=base?.topics ?? []) {
+    attach(undefined)
     pick(items)
     retest(base)
     choose(next)
@@ -67,7 +69,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
       const items=await requestJson<Trial[]>('/api/invoice-trials',{method:'POST',body:JSON.stringify({
         company:scope.company,process:scope.process,version:latest.version,fingerprint:view.fingerprint,
         topics:selected.length ? selected : undefined,
-        previous:history[0]?.id ?? null,retry:retry?.id ?? null,owner,feedback,action,expected,
+        previous:history[0]?.id ?? null,retry:retry?.id ?? null,owner,feedback,action,expected,reference,
       })})
       scope.onTrial?.(trialSummary(items))
       saved(items)
@@ -83,7 +85,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
     try {
       if(file.size>1024) throw Error()
       preview(inspectSuggestion(await file.text()))
-    } catch { say('Choose an exported invoice expectation or review checklist. No entry was added.') }
+    } catch { say('Choose an exported invoice expectation, checklist or feedback request. No entry was added.') }
     finally { wait(false) }
   }
   return <>
@@ -101,14 +103,24 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
         {imported && <section aria-label="Review imported suggestion">
           <p>Suggestion · {imported.expected}. Review against this company’s policy. Nothing has been saved.</p>
           {'topics' in imported && <ul>{imported.topics.map(t=><li key={t}>{questions[t]}</li>)}</ul>}
+          {'request' in imported && <>
+            <p>Shared request · {imported.request}. Their simulation routed to {imported.simulated}. Your current simulation routes to {result.route}.</p>
+            <p>Attaching keeps the original request alongside your review. Choose your own action before saving.</p>
+          </>}
           {unsaved && <p>Save or clear your current feedback and questions first.</p>}
-          <button type="button" disabled={unsaved} onClick={()=>reset(imported.expected,undefined,'topics' in imported ? imported.topics : [])}>
-            {'topics' in imported ? 'Use route and questions' : 'Use suggested route'}
+          <button type="button" disabled={unsaved} onClick={()=>{
+            reset(imported.expected,undefined,'topics' in imported ? imported.topics : [])
+            if ('request' in imported) attach(imported)
+          }}>
+            {'request' in imported ? 'Attach request for local review' : 'topics' in imported ? 'Use route and questions' : 'Use suggested route'}
           </button>
           <button type="button" onClick={()=>preview(undefined)}>Dismiss suggestion</button>
         </section>}
       </>}
-      <label>Expected reviewer<select disabled={!!retry} value={expected} onChange={e=>{choose(e.target.value);decide('');say('')}}>
+      {reference && <p>Attached · {reference.request} · Shared simulation · {reference.simulated}
+        <button type="button" onClick={()=>attach(undefined)}>Detach request</button>
+      </p>}
+      <label>Expected reviewer<select disabled={!!retry || !!reference} value={expected} onChange={e=>{choose(e.target.value);decide('');say('')}}>
         <option value="">Choose a route</option>{trialRoutes.map(route=><option key={route}>{route}</option>)}
       </select></label>
       {expected && <>
@@ -142,12 +154,22 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
         <p>Design v{item.version} · Process v{item.processVersion} · Blueprint v{item.revision} · {item.step} · {new Date(item.time).toLocaleString()}</p>
         {elapsed.has(item.id) && <p>First local review of this process since saving design v{item.version} · {elapsed.get(item.id)}</p>}
         <p>Expected · {item.expected}<br/>Simulated · {item.result}</p>
+        {item.reference && <details>
+          <summary>Imported feedback · {item.reference.request}</summary>
+          <p>Original expectation · {item.reference.expected}<br/>Shared simulation · {item.reference.simulated}</p>
+          <ul>{item.reference.topics.map(t=><li key={t}>{questions[t]}</li>)}</ul>
+        </details>}
         {prior && <p>Retest of trial {history.length-history.indexOf(prior)} · {prior.percent}% → {item.percent}% · {prior.result} → {item.result}</p>}
         <p>{item.owner} · {item.feedback}</p>
         {item.topics && <>
           <ul>{item.topics.map(t=><li key={t}>{questions[t]}</li>)}</ul>
           <p>Share only the listed questions and expected route. Your notes, company, owner and decision stay here.</p>
           <button type="button" onClick={()=>downloadText('invoice-review.json',shareQuestions(item))}>Export review checklist</button>
+          {item.action!=='Accept local result' && <details>
+            <summary>Share a feedback request</summary>
+            <p>Include the questions, expected reviewer, simulated reviewer and request to investigate or revise. The route can reveal the simulated tolerance. Notes, names and company details stay local.</p>
+            <button type="button" onClick={()=>downloadText('invoice-feedback.json',shareRequest(item))}>Export feedback request</button>
+          </details>}
         </>}
         {ready && <button type="button" disabled={busy || unsaved} onClick={()=>reset(item.expected,item)}>Retest this case</button>}
         <button type="button" onClick={()=>downloadText('invoice-expectation.json',portableTrial(item))}>Export expectation only</button>

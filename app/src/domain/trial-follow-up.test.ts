@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { firstReviewTimes, inspectSuggestion, portableTrial, readTrial, shareQuestions, trialInput, openTrials, trialCase, trialSummary, type Trial } from './invoice-trial'
+import { firstReviewTimes, inspectSuggestion, portableTrial, readTrial, shareQuestions, shareRequest, trialInput, openTrials, trialCase, trialSummary, type Trial } from './invoice-trial'
 
 const initial:Trial={
   id:'first',company:'A',process:'p',version:1,processVersion:1,revision:1,blueprint:'design',
@@ -17,6 +17,24 @@ it('counts only the first recorded review per saved design in this process journ
     expect(firstReviewTimes(history,[{...baseline,...change}]).size).toBe(0)
   for(const date of ['invalid','2026-01-02T00:00:00Z'])
     expect(firstReviewTimes(history,[{...baseline,date}]).get('first')).toBe('Time unavailable')
+})
+
+it('shares a closed set of simulated feedback fields without notes or authority',()=>{
+  const trial:Trial={...initial,topics:['evidence']}
+  for (const request of ['Investigate','Request a revision'] as const) {
+    const text=shareRequest({...trial,action:request})
+    const allowed={format:'composer.invoice-feedback/1',scenario:trialCase,expected:initial.expected,
+      simulated:initial.result,topics:trial.topics,request}
+    expect(JSON.parse(text)).toEqual(allowed)
+    expect(inspectSuggestion(text)).toEqual(allowed)
+    expect(()=>readTrial(text)).toThrow()
+    for(const patch of [{owner:'Private'},{feedback:'Secret'},{company:'A'},{reference:allowed},
+      {topics:['tolerance','tolerance']},{simulated:'Unknown'},{request:'Accept local result'}]) {
+      expect(()=>inspectSuggestion(JSON.stringify({...allowed,...patch}))).toThrow()
+    }
+  }
+  expect(()=>shareRequest({...pass,topics:['handoff']})).toThrow()
+  expect(()=>shareRequest(initial)).toThrow()
 })
 
 it('shares only reviewed topics and the fixed route with old expectation compatibility',()=>{

@@ -977,6 +977,16 @@ the local form. Review the questions, enter your own feedback and choose
 a new action before saving. Imported questions cannot resolve a previous
 trial. Use **Retest this case** for that.
 
+For a trial with questions and an investigation or revision request, expand
+**Share a feedback request**. The file includes those questions, both
+review routes and the requested follow-up. The simulated reviewer can
+reveal which tolerance was tested. No private notes, company names, prior
+imports, approval or service evidence are included. Use **Import expectation**
+to compare a shared request with this company's simulated route. **Attach
+request for local review** keeps the request with a new trial. Enter a
+local owner, feedback and decision before saving. Detaching keeps the
+copied questions and expected reviewer available for editing.
+
 **Export expectation only** shares the fixed scenario identifier and the
 requested route. Importing it requires review. It never carries notes,
 company identifiers or an acceptance. Local trials do not run Studio, verify

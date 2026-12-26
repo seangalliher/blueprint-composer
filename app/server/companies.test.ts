@@ -210,7 +210,13 @@ it('switches only an undeployed company invoice variant, retaining step links an
     const trial={...initial,previous:null,retry:null,owner:'Controller',feedback:'Ask buyer to check',expected:'Buyer - verify price',action:'Request a revision'}
     expect(()=>db.saveInvoiceTrial({...trial,action:'Accept local result'})).toThrow()
     expect(()=>db.saveInvoiceTrial({...trial,process:sister.id})).toThrow()
-    const [baseline]=db.saveInvoiceTrial(trial)
+    const reference={format:'composer.invoice-feedback/1',scenario:'invoice-usd-100-10150/1',
+      request:'Investigate',topics:['handoff'],expected:trial.expected,simulated:'Buyer - verify price'}
+    expect(()=>db.saveInvoiceTrial({...trial,reference:{...reference,owner:'secret'}})).toThrow()
+    expect(()=>db.saveInvoiceTrial({...trial,reference:{...reference,expected:'AP - routine review'}})).toThrow()
+    const [baseline]=db.saveInvoiceTrial({...trial,reference})
+    expect(baseline.reference).toEqual(reference)
+    expect(baseline.action).toBe('Request a revision')
     expect(baseline).toMatchObject({percent:2,companyPercent:1,result:'AP - routine review',revision:1})
     const open=db.companyDesign(company.id).rehearsals!.trials[0]
     expect(open.followUps).toEqual([{number:1,revision:1,action:baseline.action,expected:baseline.expected,result:baseline.result}])
@@ -274,6 +280,7 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(()=>db.saveInvoiceTrial(retry)).toThrow()
     const current={...retry,fingerprint:updated.fingerprint,version:2}
     expect(()=>db.saveInvoiceTrial({...current,expected:'AP - routine review',action:'Investigate'})).toThrow()
+    expect(()=>db.saveInvoiceTrial({...current,reference})).toThrow()
     const [replay,prior]=db.saveInvoiceTrial(current)
     const summary=db.companyDesign(company.id).rehearsals!
     expect(summary.trials).toHaveLength(1)
