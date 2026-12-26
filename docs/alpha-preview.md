@@ -478,6 +478,28 @@ view. The corresponding Agent 365 record stays available for review.
 A partner agent with a matching name stays separate throughout. This
 example uses synthetic data only, without querying a tenant or sending mail.
 
+### Follow a batch of invoices across systems
+
+In the invoice lab open **Monthly economics → Compare with case evidence →
+Trace invoices across ERP and Studio**. Try the shared batch and switch
+invoice aliases. One event was delivered twice, a separate attempt was
+retried, and the second invoice has only partial evidence. A different
+company's event is excluded even though its invoice alias matches.
+
+This optional local report is independent of the cost comparison. To try
+your own approved, de-identified events outside the sample tour, adapt the
+example JSON. Set `kind` to `reported` and supply the exact linked published
+workflow URL and service revision. Provide one company-scoped case alias per
+invoice. Use event IDs unique within each source and invoice, stable across
+duplicate deliveries. A retry needs a new ID and the original ID in
+`retryOf`. Use the blueprint step ID, a source of ERP, Studio or Owner, and
+an ISO timestamp with seconds and an explicit offset. At most 1,000 events
+and 200,000 characters. Never paste invoices, customer names or credentials.
+
+Equal timestamps leave order uncertain. A gap may be missing data or a
+different route. Review these with the process owner. The report does not
+fetch events, verify their accuracy, save them or feed outcome estimates.
+
 ### Find workflows that need mapping
 
 Choose a company, open **Browse model** and select **Workflows** under

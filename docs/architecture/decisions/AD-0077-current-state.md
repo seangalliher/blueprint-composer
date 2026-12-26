@@ -109,6 +109,21 @@ The [discovery provider review](../../implementation/discovery-providers.md)
 separates the directory connectors from the product MCP servers and
 defines the synthetic acceptance cases before any new tenant access.
 
+## Case correlation in the invoice lab
+
+Allow an optional, transient report from minimized, externally correlated
+events. Require an exact local company, process, blueprint and deployment
+revision. Partition by company and invoice alias, even when several invoices
+share a scheduled run. An alias is supplied by the owner outside Composer.
+Never correlate by run, name, temporal proximity or search result.
+
+Within one scope, an event key includes its source and invoice. Deduplicate
+identical deliveries. Preserve distinct attempts as retries. Reject conflicting
+IDs and missing or imprecise time zones. Concurrent observations are
+unordered. Show partial paths independently of complete observations and
+keep reported activity out of saved maps, outcome totals and reusable packs.
+No source connection, persistence or automated inference is added.
+
 ## Acceptance example for a future company baseline
 
 In a blank workspace, choose two existing companies that share accounts payable.

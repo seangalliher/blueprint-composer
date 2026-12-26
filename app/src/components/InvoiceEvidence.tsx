@@ -1,3 +1,4 @@
+import { ObservedCases } from './ObservedCases'
 import type { Feedback } from '../domain/improvements'
 import { useState } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -23,6 +24,7 @@ export function InvoiceEvidence({
   rates: Rates
   sample: boolean
 }) {
+  const [open,expand]=useState(false)
   const [share, publish] = useState(false)
   const [text, set] = useState('')
   let report
@@ -33,8 +35,9 @@ export function InvoiceEvidence({
   }
   const show = (n: number | null) => (n === null ? 'Missing' : Number(n.toFixed(2)))
   return (
-    <details>
+    <details onToggle={e=>expand(e.currentTarget.open)}>
       <summary>Compare with case evidence</summary>
+      {open && <ObservedCases key={JSON.stringify([company,p.id,p.version,b.id,b.version])} company={company} p={p} b={b} sample={sample}/>}
       <p>
         Check the assisted source v{b.version} against the same mix of invoices. Only paste consented,
         de-identified JSON. Only a reviewed Optimize draft saves this evidence locally.
