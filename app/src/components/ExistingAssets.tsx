@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from 'react'
+import { Blocks } from 'lucide-react'
+import { Modal } from '../ui/Controls'
+import { requestJson } from '../ui/workbench'
+import { assetChange,assetKinds,assetList,validUse,type AssetList,type AssetUse } from '../domain/existing-assets'
+import type { TreeEntry } from '../domain/object-tree'
+import type { Company } from '../domain/companies'
+
+type Entry=TreeEntry & {org?:Company}
+const path='/api/existing-assets'
+type Props={entries:Entry[];current?:string;visit:(e:Entry,step?:string)=>void}
+
+export function ExistingAssets(props:Props) {
+  const [open,show]=useState(false)
+  return <>
+    <button onClick={()=>show(true)}><Blocks/>Existing assets</button>
+    {open && <AssetDialog {...props} close={()=>show(false)}/>}
+  </>
+}
+
+function AssetDialog({entries,current,visit,close}:Props & {close:()=>void}) {
+  const panel=useRef<HTMLDivElement>(null)
+  const [list,set]=useState<AssetList>()
+  const [id,select]=useState('')
+  const [term,search]=useState('')
+  const [process,pick]=useState(current ?? '')
+  const [edit,form]=useState<'add'|'link'|'forget'|'unlink'>()
+  const [prior,choose]=useState<AssetUse>()
+  const [busy,wait]=useState(false)
+  const [error,fail]=useState('')
+  const [message,tell]=useState('')
+  useEffect(()=>{
+    const request=new AbortController()
+    requestJson(path,{signal:request.signal}).then(result=>set(assetList.parse(result)))
+      .catch(()=>{if(!request.signal.aborted)fail('Could not load local assets. Close and try again.')})
+    return ()=>request.abort()
+  },[])
+  useEffect(()=>{
+    if(!list || busy)return
+    const first=panel.current?.querySelector<HTMLElement>(edit ? 'fieldset :is(input,select,button):not(:disabled)' : 'button')
+    first?.focus()
+  },[edit,id,list,busy])
+  const item=list?.items.find(a=>a.id===id)
+  const available=entries.filter(e=>e.org && e.b)
+  const entry=available.find(e=>e.p.id===process)
+  const find=(u:AssetUse)=>available.find(e=>e.companyId===u.company && e.p.id===u.process)
+  function outdated(u:AssetUse){
+    const e=find(u)
+    return !validUse(u,e?.org,e?.p,e?.b)
+  }
+  function start(mode?:typeof edit,use?:AssetUse){
+    form(mode)
+    choose(use)
+    pick(use?.process ?? current ?? '')
+    fail('')
+    tell('')
+  }
+  async function save(data?:FormData){
+    if(!list || busy)return
+    const fields=data && Object.fromEntries(data)
+    let command:object={}
+    if(edit==='add')command={action:edit,asset:fields}
+    if(edit==='forget')command={action:edit,id}
+    if(edit==='unlink')command={action:edit,id,link:prior?.id}
+    if(edit==='link' && entry?.org && entry.b && fields?.step)command={
+      action:edit,id,replace:prior?.id,use:{
+        ...fields,step:fields.step==='whole'?undefined:String(fields.step).slice(5),
+        company:entry.companyId,companyVersion:entry.org.version,
+        process:entry.p.id,processVersion:entry.p.version,
+        blueprint:entry.b.id,blueprintVersion:entry.b.version,
+      },
+    }
+    const check=assetChange.safeParse({...command,revision:list.revision})
+    if(!check.success)return fail('Use plain business labels. Remove links, addresses and identifiers.')
+    wait(true)
+    fail('')
+    try {
+      const next=assetList.parse(await requestJson(path,{method:'POST',body:JSON.stringify(check.data)}))
+      set(next)
+      if(edit==='add'){search('');select(next.items.at(-1)!.id)}
+      if(edit==='forget')select('')
+      start()
+      tell(edit==='add'?'Local reference added.':edit==='link'?'Process link saved.':
+        edit==='unlink'?'Process link removed.':'Local reference removed.')
+    }catch{
+      fail('Check for a duplicate step or a changed revision. Reopen the company model before retrying.')
+    }finally{wait(false)}
+  }
+  const filtered=list?.items.filter(a=>[a.name,a.provider,a.environment,a.technicalOwner,a.kind,...a.uses.flatMap(u=>[find(u)?.name,find(u)?.p.name,u.owner,u.responsibility,u.goal])]
+    .join(' ').toLowerCase().includes(term.trim().toLowerCase()))
+  const caption=(a:AssetList['items'][number])=>a.kind+' · '+a.provider+' · '+a.environment+' · '+a.id.slice(0,8)
+  const input=(name:string,title:string,value='')=><label className="field">{title}
+    <input required maxLength={160} name={name} defaultValue={value}/></label>
+  return <Modal title="Existing assets" titleId="existing-assets" onClose={()=>{if(!busy)close()}}>
+    <div ref={panel} className="modal-body pc-picker existing-assets">
+      <small>All companies · Local owner descriptions only. No service access or deployment.</small>
+      {error && <p role="alert">{error}</p>}
+      {message && <p role="status">{message}</p>}
+      {!list && !error && <p role="status">Loading local references…</p>}
+      {list && !item && !edit && <>
+        <p>Record an agent, app, skill or Cowork task once. Link it to each process it supports.</p>
+        <button onClick={()=>start('add')}>Add existing asset</button>
+        <label className="field">Find an asset<input value={term} onChange={e=>search(e.target.value)}/></label>
+        <small>{list.items.length} local references · {list.items.filter(a=>!a.uses.length).length} unassigned
+          {' · '}{list.items.filter(a=>a.uses.some(outdated)).length} need review</small>
+        {filtered?.map(a=><button key={a.id} className="asset-row" onClick={()=>{select(a.id);start()}}>
+          <strong>{a.name}</strong><small>{caption(a)}</small>
+          {a.uses.length ? 'Companies · '+new Set(a.uses.map(u=>u.company)).size+' · Process links · '+a.uses.length:'Unassigned'}
+          {a.uses.some(outdated) && ' · Review needed'}
+        </button>)}
+        {!filtered?.length && list.items.length>0 && <p>No matching assets.</p>}
+      </>}
+      {item && <>
+        <strong>{item.name}</strong>
+        <small>{caption(item)} · Technical owner · {item.technicalOwner}</small>
+      </>}
+      {item && !edit && <>
+        <div className="pf-tools">
+          <button onClick={()=>{select('');start()}}>All assets</button>
+          {available.length>0 && <button onClick={()=>start('link')}>Link to a process</button>}
+          {!item.uses.length && <button onClick={()=>start('forget')}>Remove reference</button>}
+        </div>
+        {!available.length && <p>Assign a process to a company to link this asset.</p>}
+        {!item.uses.length && <p>Unassigned</p>}
+        {item.uses.map(u=>{
+          const e=find(u)
+          const stale=outdated(u)
+          return <article key={u.id}>
+            <strong>{e?e.name+' · '+e.p.name:'Process unavailable'}</strong>
+            <p>Process v{u.processVersion} · Blueprint v{u.blueprintVersion} · {stale?'Review needed':
+              u.step?e?.b?.nodes.find(n=>n.id===u.step)?.label:'Whole process'}</p>
+            <p>{u.owner} · {u.responsibility}</p>
+            <p>Expected result · {u.goal}</p>
+            {!stale && <small>{e?.valid && e.s ? e.s.objective+' · '+e.s.metric : 'Check the process objective and key result'}</small>}
+            <div className="pf-tools">
+              {e && !stale && <button onClick={()=>{close();visit(e,u.step)}}>View process</button>}
+              {e && <button onClick={()=>start('link',u)}>Review link</button>}
+              <button onClick={()=>start('unlink',u)}>Unlink</button>
+            </div>
+          </article>
+        })}
+      </>}
+      {edit && <form key={edit} onSubmit={e=>{e.preventDefault();void save(new FormData(e.currentTarget))}}>
+        <fieldset disabled={busy}>
+          <legend>{edit==='add'?'Describe the asset':edit==='link'?prior?'Review this use':'How is it used?':
+            edit==='forget'?'Remove this local reference?':'Remove this process link?'}</legend>
+          {(edit==='add'||edit==='link') && <small>Use role names and labels only. Leave out personal details, credentials and URLs.</small>}
+          {edit==='add' && <>
+            <label className="field">Asset type<select name="kind">{assetKinds.map(k=><option key={k}>{k}</option>)}</select></label>
+            {input('name','Asset name')}{input('provider','Provider')}{input('environment','Environment label')}
+            {input('technicalOwner','Technical owner role')}
+          </>}
+          {edit==='link' && <>
+            <label className="field">Company and process<select required disabled={!!prior} value={entry?.p.id ?? ''} onChange={e=>pick(e.target.value)}>
+              <option value="">Choose a company process</option>
+              {available.map(e=><option key={e.p.id} value={e.p.id}>{e.name} · {e.p.name}</option>)}
+            </select></label>
+            {entry && <div key={entry.p.id}>
+              <label className="field">Process step<select name="step" required defaultValue="">
+                <option value="">Choose a step or the whole process</option><option value="whole">Whole process</option>
+                {entry.b?.nodes.map((n,i)=><option key={n.id} value={'step:'+n.id}>{i+1} · {n.label}</option>)}
+              </select></label>
+              {input('owner','Business owner role',prior?.owner ?? entry.p.ownerRole)}
+              {input('responsibility','Responsibility',prior?.responsibility)}
+              {input('goal','Expected result',prior?.goal)}
+            </div>}
+          </>}
+          {edit==='unlink' && prior && <p>{find(prior)?.name} · {find(prior)?.p.name} · {prior.responsibility} · {prior.goal}</p>}
+          <div className="pf-tools">
+            <button type="button" onClick={()=>start()}>Cancel</button>
+            <button type="submit" disabled={edit==='link' && !entry}>
+              {edit==='add'?'Save reference':edit==='link'?'Save process link':edit==='forget'?'Confirm removal':'Confirm unlink'}
+            </button>
+          </div>
+        </fieldset>
+      </form>}
+    </div>
+  </Modal>
+}

@@ -728,6 +728,47 @@ describe('SQLite persistence', () => {
       expect(open().getBlueprintRevision(original.id, 4)?.snapshot).toEqual(reverted)
     })
 
+    it('keeps local assets distinct, scoped and independent of deployment across restarts',()=>{
+      const store=open(getSeedBlueprints())
+      const [source]=store.listProcesses()
+      function setup(name:string){
+        const c=store.saveCompany({name,version:1,entity:''})
+        const p=store.adoptProcess({companyId:c.id,companyVersion:1,processId:source.id,processVersion:source.version,blueprintVersion:1,
+          owner:'Buyer',reviewer:'Lead',metric:'Hours',goal:'Fewer delays',today:'',changes:'',direction:'reduce'})
+        const b=store.getBlueprint(p.blueprintId)!
+        return {company:c.id,companyVersion:c.version,process:p.id,processVersion:p.version,blueprint:b.id,
+          blueprintVersion:b.version,step:b.nodes[0].id,owner:name+' buyer',responsibility:'Check receipts',goal:name+' target'}
+      }
+      const north=setup('North'),south=setup('South')
+      const asset={kind:'Agent',name:'Supplier review',provider:'Partner',technicalOwner:'Operations',environment:'Test'}
+      for(const patch of [{token:'x'},{environment:'https://private.example'},{name:'password=private'}])
+        expect(()=>store.changeAsset({action:'add',asset:{...asset,...patch},revision:0})).toThrow()
+      const first=store.changeAsset({revision:0,action:'add',asset}).items[0]
+      const second=store.changeAsset({revision:1,action:'add',asset}).items[1]
+      expect(first.id).not.toBe(second.id)
+      const link={revision:2,action:'link',id:first.id,use:north}
+      for(const patch of [{company:south.company},{step:'unknown'},{companyVersion:99},{blueprint:south.blueprint},{processVersion:99}])
+        expect(()=>store.changeAsset({...link,use:{...north,...patch}})).toThrow()
+      const saved=store.changeAsset(link).items[0].uses[0]
+      expect(()=>store.changeAsset({...link,use:south})).toThrow()
+      expect(()=>store.changeAsset({...link,revision:3})).toThrow()
+      expect(()=>store.changeAsset({...link,revision:3,use:south,replace:saved.id})).toThrow()
+      store.changeAsset({...link,revision:3,use:south})
+      const current=store.saveProcess({...store.getProcess(north.process)!,name:'New process label'})
+      const review={...link,revision:4,replace:saved.id}
+      expect(()=>store.changeAsset(review)).toThrow()
+      const updated=store.changeAsset({...review,use:{...north,processVersion:current.version,step:undefined}})
+      expect(updated.items[0].uses[0].step).toBeUndefined()
+      expect(()=>store.changeAsset({revision:5,action:'forget',id:first.id})).toThrow()
+      store.close()
+      const next=open()
+      expect(next.existingAssets()).toEqual(updated)
+      const after=next.changeAsset({revision:5,action:'unlink',id:first.id,link:saved.id})
+      expect(after.items[0].uses).toMatchObject([south])
+      expect(next.changeAsset({revision:6,action:'forget',id:second.id}).items).toEqual([after.items[0]])
+      expect(next.getProcess(north.process)).toEqual(current)
+    })
+
     it('reopens company maps offline, keeps old revisions and removes only the unlinked copy',()=>{
       const store=open(getSeedBlueprints())
       const [source]=store.listProcesses()

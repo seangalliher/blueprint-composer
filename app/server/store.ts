@@ -1,5 +1,6 @@
 import { baseline, baselineTarget, editHandoff, mapSummary, type BaselineTarget } from '../src/domain/workflow-baseline.js'
 import type { CurrentState } from '../src/domain/current-state.js'
+import { assetChange, assetList, validUse, type AssetList } from '../src/domain/existing-assets.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -245,6 +246,7 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS operating_reports (id INTEGER PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_changes (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS existing_assets (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS workflow_baselines (id TEXT PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL, workflow TEXT NOT NULL, record TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS workflow_baseline_lookup ON workflow_baselines(company,process,workflow);
         CREATE TABLE IF NOT EXISTS company_models (company TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY(company, version));
@@ -1567,6 +1569,49 @@ export class BlueprintStore {
       if(head?.id!==latest || (head.review?.revision ?? 0)!==revision)throw new ProcessCatalogError('conflict')
       this.database.prepare('DELETE FROM workflow_baselines WHERE company=? AND process=? AND workflow=?')
         .run(target.company,target.process,target.environmentId+'/'+target.workflowId)
+    })
+  }
+
+  existingAssets():AssetList {
+    const row=this.database.prepare('SELECT record FROM existing_assets WHERE id=1').get()
+    return row ? assetList.parse(JSON.parse(row.record as string)) : {revision:0,items:[]}
+  }
+
+  changeAsset(value:unknown):AssetList {
+    const parsed=assetChange.safeParse(value)
+    if(!parsed.success)throw new ProcessCatalogError('invalid')
+    const input=parsed.data
+    return this.transaction(()=>{
+      const list=this.existingAssets()
+      if(input.revision!==list.revision)throw new ProcessCatalogError('conflict')
+      if(input.action==='add')list.items.push({...input.asset,id:randomUUID(),uses:[]})
+      else {
+        const item=list.items.find(i=>i.id===input.id)
+        if(!item)throw new ProcessCatalogError('conflict')
+        if(input.action==='forget') {
+          if(item.uses.length)throw new ProcessCatalogError('conflict')
+          list.items=list.items.filter(i=>i!==item)
+        } else if(input.action==='unlink') {
+          if(!item.uses.some(u=>u.id===input.link))throw new ProcessCatalogError('conflict')
+          item.uses=item.uses.filter(u=>u.id!==input.link)
+        } else {
+          const u=input.use
+          const {companies,adoptions}=this.directory()
+          const company=companies.find(c=>c.id===u.company)
+          const prior=item.uses.find(a=>a.id===input.replace)
+          if(!adoptions.some(a=>a.companyId===u.company && a.processId===u.process) ||
+            !validUse(u,company,this.getProcess(u.process),this.getBlueprint(u.blueprint)) ||
+            (input.replace && (prior?.process!==u.process || prior.company!==u.company)) ||
+            item.uses.some(a=>a!==prior && a.company===u.company && a.process===u.process && a.step===u.step))
+            throw new ProcessCatalogError('conflict')
+          if(prior)item.uses[item.uses.indexOf(prior)]={...u,id:prior.id}
+          else item.uses.push({...u,id:randomUUID()})
+        }
+      }
+      list.revision++
+      if(!assetList.safeParse(list).success)throw new ProcessCatalogError('invalid')
+      this.database.prepare('INSERT OR REPLACE INTO existing_assets VALUES (1,?)').run(JSON.stringify(list))
+      return list
     })
   }
 

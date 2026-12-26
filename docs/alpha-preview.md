@@ -493,6 +493,26 @@ connection or original step labels are copied to the draft. Your own wording
 can become part of an exported blueprint. Keep it suitable for sharing.
 Use the existing link option instead if the process is already in your model.
 
+### Map an existing asset without deploying a workflow
+
+In your workspace open **Company model → Existing assets**. The list spans
+all local companies. Select **Add existing asset** to describe an agent,
+app, skill, business skill or Cowork task using business labels. Use the
+existing reference again to link another company. Same-name entries remain
+separate. Nothing is sent to a service.
+
+Choose **Link to a process**. Pick a company process, choose a specific step
+or the whole process, then record the business owner, responsibility and
+expected result. Use **View process** to inspect the design. A revision to
+the company, process or blueprint requires a new review. Choose **Review
+link** to select the current step and update the assignment. Unlinking removes
+only that use. Remove a reference after unlinking all its uses.
+
+The list holds up to 200 references with up to 100 uses each. These are
+local notes, separate from discovered identities, execution records,
+deployment plans and exported designs. Use roles instead of people's names.
+Do not enter personal data or secrets.
+
 ### Follow a batch of invoices across systems
 
 In the invoice lab open **Monthly economics → Compare with case evidence →

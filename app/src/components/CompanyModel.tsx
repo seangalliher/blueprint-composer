@@ -1,4 +1,5 @@
 import { companyLabel } from '../domain/companies'
+import { ExistingAssets } from './ExistingAssets'
 import { GroupCoverage } from './GroupCoverage'
 import { ChangePlans } from './ChangePlans'
 import { ObjectTree, type TreePlace } from './ObjectTree'
@@ -191,6 +192,8 @@ export function CompanyModel({
         onChangeCapture={restore ? () => setRestore(undefined) : undefined}
         onClickCapture={restore ? () => setRestore(undefined) : undefined}>
         <div className="model-shortcuts">
+          {!sample && <ExistingAssets entries={entries} current={active?.p.id}
+            visit={(e,step)=>inspect(e.p,step)}/>}
           <button aria-pressed={tree} onClick={() => showTree(!tree)}>
             <ListTree />
             Browse model
