@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { compareProposal, proposalQueries, type Proposal } from './proposal-comparison'
+import { capture, compareFiles, reopen } from './company-snapshot'
 import { emptyProfile } from './entity-intent'
 
 const host = 'example.operations.dynamics.com'
@@ -42,6 +43,36 @@ it('requires one unambiguous response per set, a common source host and the prop
   expect(compareProposal(proposal,host,JSON.stringify(company),raw.replace('"ABC"','"DEF","LegalEntityId":"ABC"'))).toBeUndefined()
   expect(compareProposal(proposal,host,JSON.stringify(company),raw+' '.repeat(16385))).toBeUndefined()
   expect(compareProposal(proposal,host,'{',raw)).toBeUndefined()
+})
+
+it('captures a private observation without any proposal, binding or ledger name', () => {
+  const snapshot = capture('https://' + host, 'abc', JSON.stringify(company), JSON.stringify(ledger))!
+  expect(snapshot.entity).toBe('ABC')
+  expect(snapshot.values).toEqual({ country:'US', currency:'USD', calendar:'Fiscal', ledger:'Main' })
+  const file = JSON.stringify(snapshot)
+  expect(file).not.toMatch(/Internal|etag|environmentId|Name/)
+  expect(reopen(file)).toEqual(snapshot)
+  expect(compareFiles(snapshot, reopen(file)!)).toEqual([])
+  expect(compareFiles(snapshot, reopen(file.replace('"Fiscal"', '"Local"'))!)).toEqual(['Fiscal calendar'])
+  expect(compareFiles(snapshot, {...snapshot,entity:'DEF'})).toBeUndefined()
+  expect(compareFiles(snapshot, {...snapshot,host:'other.operations.dynamics.com'})).toBeUndefined()
+  for (const invalid of [
+    file.replace('v1','v2'), file.replace('ABC','ABCDX'), file.replace(host, host + '/path'),
+    file.replace('"USD"', '"CAD","currency":"USD"'), file.replace('"Main"', '"Main","other":1'),
+    file.replace('Fiscal', 'Fi\u202Escal'), file + ' '.repeat(16384),
+  ]) expect(reopen(invalid)).toBeUndefined()
+})
+
+it('blocks incomplete and mixed observations before any settings can be reused', () => {
+  const first = JSON.stringify(company)
+  const second = JSON.stringify(ledger)
+  for (const invalid of [
+    second.replace(host, 'other.operations.dynamics.com'), second.replace('ABC','DEF'),
+    second.replace('"ABC"', '"DEF","LegalEntityId":"ABC"'),
+    JSON.stringify({...ledger,value:[]}), JSON.stringify({...ledger,value:[...ledger.value,...ledger.value]}),
+    JSON.stringify({...ledger,'@odata.nextLink':'more'}),
+  ]) expect(capture(host, 'ABC', first, invalid)).toBeUndefined()
+  expect(capture(host,'ABC',first.replace('abc','def'),second)).toBeUndefined()
 })
 
 it('limits both addresses to the proposed company and fields',()=>{

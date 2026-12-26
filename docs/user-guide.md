@@ -13,6 +13,26 @@ preview its design. **Open blueprint** gives the drawing the full window.
 **Portfolio** takes you back to the map. The surrounding workspace follows the
 system light or dark theme. The drawing keeps its blueprint colors.
 
+**Reuse settings from a working company.** Choose the destination company,
+open **Company design → Configuration**, choose **Dynamics 365** and expand
+**Start from an existing Dynamics 365 company**. You can work before linking
+the target to an environment or proposing a new legal entity.
+
+1. Enter the source Finance host and legal entity. Open both displayed queries
+   in an authorized browser. Save each JSON response locally (16 KiB maximum).
+2. Choose the two files and select **Review Finance settings**. Both responses
+   must identify the same source host and company with exactly one row each.
+3. Optionally download a private snapshot. Keep this file local. It contains
+   the source host, company code, import time and four settings. It is separate
+   from a shareable blueprint. To reopen it, select **Private snapshot**.
+4. **Compare another snapshot** checks two files for that same host and code.
+   Names alone cannot verify calendar periods or account definitions. The
+   import time does not identify when a setting changed.
+5. Select only the values you want to reuse. **Copy selected settings to draft**
+   leaves other fields alone. Check local requirements, dimensions and
+   account structures before saving. Revisit any new-company proposal when
+   changing its country. No ERP operation runs during this review.
+
 To rename a step in an editable design, double-click it or focus it and press
 **F2**. **Enter** accepts the change and **Escape** cancels it. Both return
 keyboard focus to the step. Review the change before saving a revision.

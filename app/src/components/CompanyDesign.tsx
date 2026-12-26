@@ -1,3 +1,4 @@
+import { CompanySnapshot } from './CompanySnapshot'
 import { fitsProposal } from '../domain/requirement-template'
 import { companyLabel } from '../domain/companies'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
@@ -351,6 +352,7 @@ export function CompanyDesign({
                   verify the target environment separately
                 </small>
               )}
+              {draft.environment === 'Dynamics 365' && <CompanySnapshot draft={draft} apply={update} />}
               {field('owner', 'Design owner', 160)}
               {field('country', 'Country code (2 letters)', 2)}
               {field('currency', 'Accounting currency (3 letters)', 3)}

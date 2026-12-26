@@ -142,6 +142,50 @@ try {
     await button('Capabilities').click()
     await button('Design target company').click()
     await select('Target system', 'Dynamics 365')
+    if (pack === 'Acquisition') {
+      const summary = dialog.getByText('Start from an existing Dynamics 365 company')
+      await summary.click()
+      const host = 'example.operations.dynamics.com'
+      const metadata = 'https://' + host + '/data/$metadata#'
+      const input = (name, body) => field(name).setInputFiles({
+        name:'capture.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(body)),
+      })
+      await field('Source Finance address').fill(host)
+      await field('Source legal entity').fill('ABC')
+      await input('Legal entity export', {
+        '@odata.context':metadata+'LegalEntities(LegalEntityId,AddressCountryRegionISOCode)',
+        value:[{LegalEntityId:'ABC',AddressCountryRegionISOCode:'US'}],
+      })
+      const load = LegalEntityId => input('Ledger export', {
+        '@odata.context':metadata+'Ledgers(LegalEntityId,Name,AccountingCurrency,FiscalCalendar,ChartOfAccounts)',
+        value:[{LegalEntityId,Name:'Private name',AccountingCurrency:'CAD',FiscalCalendar:'January',ChartOfAccounts:'Example'}],
+      })
+      await load('XYZ')
+      await button('Review Finance settings').click()
+      await expect(dialog).toContainText('Expected one legal entity')
+      await load('ABC')
+      await button('Review Finance settings').click()
+      const pending = page.waitForEvent('download')
+      await button('Download private snapshot').click()
+      const file = await (await pending).path()
+      const raw = readFileSync(file,'utf8')
+      expect(raw).not.toContain('Private name')
+      await field('Source legal entity').fill('BCD')
+      await expect(button('Copy selected settings to draft')).toHaveCount(0)
+      await dialog.getByRole('combobox', {name:'Source', exact:true}).selectOption('snapshot')
+      await field('Open private snapshot').setInputFiles(file)
+      const snapshot = JSON.parse(raw)
+      await input('Compare another snapshot', {...snapshot,entity:'BCD'})
+      await expect(dialog).toContainText('same host and company')
+      await input('Compare another snapshot', {...snapshot,values:{...snapshot.values,calendar:'February'}})
+      await expect(dialog).toContainText('1 of 4 values differ')
+      await dialog.getByRole('checkbox',{name:/Fiscal calendar · January/}).check()
+      await button('Copy selected settings to draft').click()
+      await expect(field('Fiscal calendar')).toHaveValue('January')
+      await expect(field('Accounting currency (3 letters)')).toHaveValue('')
+      await checkAccess(page,'Company snapshot')
+      await summary.click()
+    }
     await field('Design owner').fill('Controller')
     await field('Country code (2 letters)').fill('us')
     await field('Accounting currency (3 letters)').fill('usd')

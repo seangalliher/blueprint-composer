@@ -31,7 +31,7 @@ export function ledgerQuery(origin: string, entity: string) {
   }
 }
 
-export function readLedger(raw: string, origin: string, entity: string, environmentId: string) {
+export function ledgerRow(raw: string, origin: string, entity: string) {
   const query = ledgerQuery(origin, entity)
   if (!query || raw.length > 16384) return
   try {
@@ -39,6 +39,17 @@ export function readLedger(raw: string, origin: string, entity: string, environm
     const row = body.value[0]
     if (body['@odata.context'] !== 'https://' + query.host + '/data/$metadata#Ledgers(' + fields + ')' ||
         row.LegalEntityId.toLowerCase() !== entity.toLowerCase()) return
+    return row
+  } catch {
+    return
+  }
+}
+
+export function readLedger(raw: string, origin: string, entity: string, environmentId: string) {
+  const row = ledgerRow(raw, origin, entity)
+  const query = ledgerQuery(origin, entity)
+  if (!row || !query) return
+  try {
     return ledgerEvidence.parse({
       host: query.host, environmentId, importedAt: new Date().toISOString(),
       values: {

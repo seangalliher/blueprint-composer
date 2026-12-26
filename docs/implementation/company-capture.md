@@ -1,6 +1,6 @@
 # Create a company blueprint from Dynamics 365
 
-Roadmap proposal [#136](https://github.com/seangalliher/blueprint-composer/issues/136). This capability is planned. It does not change the Alpha launch criteria.
+Roadmap proposal [#136](https://github.com/seangalliher/blueprint-composer/issues/136). The first local slice reads two Finance exports, downloads and reopens private snapshots, compares same-source values and copies selected fields into a draft. See [the user guide](../user-guide.md) and [AD-0082](../architecture/decisions/AD-0082-company-snapshot.md). The broader capabilities below are planned. They do not change the Alpha launch criteria.
 
 A consultant wants to reuse the production setup of a working plant. A finance lead wants to know which subsidiaries differ from the group standard and why. Both need the same starting point, a dated account of how one company was configured and which parts Composer could actually inspect.
 
