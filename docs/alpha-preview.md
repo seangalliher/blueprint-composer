@@ -37,6 +37,14 @@ task. Check the order and number of processes sharing this design. **Save
 revision with agent** updates the local blueprint. Review any existing links
 and assignments against the new revision before continuing.
 
+For an imported invoice collection, reopen the blueprint and choose
+**Process details → Create workflow → Continue**. Expand **Work outside
+the draft** to see which evidence to supply and which business actions
+remain separate. Check the named reviewer under the manual approval.
+The standard review agent can explain the short receipt using supplied
+facts. It cannot retrieve the receipt, request approval or save a note
+to Finance. Continuing to **Connect and validate** does not create a workflow.
+
 ### Try either path locally
 
 Use a test workspace. These steps save local designs. Stop at **Connect and

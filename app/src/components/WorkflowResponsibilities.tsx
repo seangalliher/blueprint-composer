@@ -6,8 +6,22 @@ import type { Blueprint } from '../domain/contracts'
 export function WorkflowResponsibilities({ blueprint }: { blueprint: Blueprint }) {
   const nodes = new Map(blueprint.nodes.map(n => [n.id, n]))
   const sources = new Map(blueprint.sources.map(s=>[s.id,s]))
-  const approvals = blueprint.nodes.filter(n => n.kind === 'approval')
+  const approvals = blueprint.nodes.filter(n => n.kind === 'approval' || procedureCategory(n, sources) === 'Approval')
+  const outside = blueprint.nodes.filter(n =>
+    n.kind === 'read' || n.kind === 'action' || (n.kind === 'rule' && procedureCategory(n, sources) !== 'Approval'))
   return <>
+    {outside.length > 0 && <div className="pf-approvals">
+      <strong>People supply the case details. The standard draft does not read or update business records.</strong>
+      <details>
+        <summary>Work outside the draft · {outside.length} {outside.length === 1 ? 'step' : 'steps'}</summary>
+        {outside.map(n => <div key={n.id}>
+          <strong>{n.lane} · {n.label}</strong><br/>
+          {n.kind === 'read' ? 'Supply this evidence with the case.'
+            : n.kind === 'action' ? 'Complete this action separately.'
+            : 'Check this step separately.'}
+        </div>)}
+      </details>
+    </div>}
     {approvals.length > 0 && <section aria-label="Approval handoff" className="pf-approvals">
       <strong>{approvals.length === 1 ? '1 approval stays manual' : approvals.length + ' approvals stay manual'}</strong>
       <div>The standard Studio draft reviews the case without sending or waiting for approval. Check the intended routes below before connecting.</div>
