@@ -63,6 +63,17 @@ describe('Dynamics company foundation', () => {
     expect(processSetup(plan,process,links,'').steps).toHaveLength(11)
     expect(processSetup({...plan,blocked:true},process,links,'one').first).toEqual([])
     expect(processSetup(plan,process,[],'one').steps).toEqual([])
+    const suggestions={process:'invoice',template:'Group',file:{schema:'composer.requirements.v1' as const,name:'Rules',version:1,
+      rows:[{label:'Review',kind:'approval' as const,setting:'payables' as const,reason:'Check review rights'}]}}
+    expect(processSetup(plan,process,[],'',suggestions).unresolved).toEqual(['Review'])
+    const single={...process,steps:process.steps.slice(0,1)}
+    const proposed=processSetup(plan,single,[],'one',suggestions)
+    expect(proposed.pending).toBe(1)
+    expect(proposed.unmapped).toEqual(['Review'])
+    expect(proposed.reasons.get('payables')).toEqual(['Template suggestion · Review · Check review rights'])
+    expect(processSetup(plan,single,[],'one',{...suggestions,process:'other'}).steps).toHaveLength(0)
+    expect(processSetup(plan,single,links,'one',suggestions).pending).toBe(0)
+    expect(processSetup(plan,single,links,'one',suggestions).reasons.get('payables')).toEqual(['Linked · Review · AP controls'])
   })
   it('compares plans and evidence independently and follows removed and indirect dependencies',()=>{
     const link={process:'p',blueprint:'b',revision:1,step:'s',label:'Check tolerance',setting:'tolerance' as const,reason:'AP'}

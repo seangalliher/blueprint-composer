@@ -51,9 +51,11 @@ export function DeploymentSetup({selection}:{selection:SetupSelection}) {
         : result.scope ? 'No completed Finance check saved for this design revision.'
         : 'Review the company code, chart and calendar before a Finance check.'}</p>}
       {result.price && <p>{result.price.blocked?'Draft blocked · ':''}{result.price.message}</p>}
+      {subset.pending>0 && <p>Unconfirmed template settings · {subset.pending}. Review the proposed links in Business Core before rollout.</p>}
+      {!!subset.unresolved.length && <p>Unmatched template steps · {subset.unresolved.join(', ')}. Check the local design before rollout.</p>}
       {subset.stale>0 && <p>Outdated step links · {subset.stale}. Refresh them in Business Core.</p>}
       {subset.unmapped.length>0 && <p>Steps without explicit setup links · {subset.unmapped.length}. Review any suggestions with the process owner.</p>}
-      {!subset.steps.length ? <p>No settings mapped or suggested for this process.</p> : <>
+      {!subset.steps.length ? <p>No settings matched the current steps.</p> : <>
         <p>{subset.first.length ? 'Check first · '+subset.first.map(r=>r.label).join(', ') : 'Review recorded matches in Finance before relying on them.'}</p>
         <details>
           <summary>Setup order · {subset.steps.length} settings</summary>

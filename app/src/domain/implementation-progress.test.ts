@@ -62,6 +62,15 @@ it('projects only the selected company, target and process prerequisites into de
   expect(result.subset?.first.map(s=>s.key)).toContain('country')
   expect(result.subset?.reasons.get('tolerance')).toEqual(['Linked · Match · Check price'])
   expect(result.price?.blocked).toBe(true)
+  const bundled:CompanyView={...sample,linkedRequirements:[{process:'local',template:'Distribution',
+    file:{schema:'composer.requirements.v1',name:'Controls',version:1,
+      rows:[{label:'Match',kind:'decision',setting:'payables',reason:'Review controls'}]}}]}
+  const review=deploymentSetup(bundled,pin).subset
+  expect(review?.pending).toBe(1)
+  expect(review?.reasons.get('payables')).toEqual(['Template suggestion · Match · Review controls'])
+  expect(review?.reasons.get('tolerance')).toEqual(['Linked · Match · Check price'])
+  expect(deploymentSetup(bundled,{...pin,revision:4}).subset).toBeUndefined()
+  expect(design.requirements).toEqual([link])
   for(const patch of [{company:'other'},{version:2},{entity:'X'},{process:'other'},{processVersion:1},
     {blueprint:'other'},{revision:4},{environment:undefined},{environment:crypto.randomUUID()}])
     expect(deploymentSetup(sample,{...pin,...patch}).subset).toBeUndefined()

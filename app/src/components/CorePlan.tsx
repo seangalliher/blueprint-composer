@@ -32,7 +32,7 @@ export function CorePlan({
   const links = draft.requirements ?? []
   const process = view.current.processes.find(item=>item.id===focus)
   const stepId = process?.steps.some(item=>item.id===step) ? step : ''
-  const subset = process && plan && processSetup(plan,process,links,stepId)
+  const subset = process && plan && processSetup(plan,process,links,stepId,view.linkedRequirements?.find(r=>r.process===process.id))
   const outdated = links.filter(link => !currentStep(view.current.processes, link))
   const usage = new Map<string, string[]>()
   const downstream = new Map<string, string[]>()
@@ -113,6 +113,8 @@ export function CorePlan({
               <p role="status"><strong>{subset.steps.length} of {plan.steps.length} settings</strong> · Includes prerequisites and suggested dependencies.
                 {subset.first.length>0 && <> Start with {subset.first.map(s=>s.label).join(', ')}.</>}
               </p>
+              {!!subset.pending && <p>Unconfirmed template settings · {subset.pending}. Review template links in the process below.</p>}
+              {!!subset.unresolved.length && <p>Unmatched template steps in this process · {subset.unresolved.join(', ')}. Review the local step names and types.</p>}
               {!!subset.stale && <p>{subset.stale} outdated links excluded. Review changed step links below.</p>}
               {!!subset.unmapped.length && <details>
                 <summary>Steps without explicit links · {subset.unmapped.length}</summary>

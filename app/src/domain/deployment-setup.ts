@@ -59,7 +59,7 @@ export function deploymentSetup(view:CompanyView, selection:SetupSelection) {
     return {message:'Connect to the intended Studio environment to compare this company’s setup.'}
   if (selection.environment.toLowerCase()!==draft.core?.environmentId.toLowerCase())
     return {message:'The saved company design targets a different environment. Check the connected ID against Business Core.'}
-  const subset=processSetup(plan,process,draft.requirements ?? [],'')
+  const subset=processSetup(plan,process,draft.requirements ?? [],'',view.linkedRequirements?.find(r=>r.process===process.id))
   const price=checkPriceRule(process,draft)
   return {
     message:'Company design v'+latest.version+' · '+draft.core.mode+' · '+(latest.reviewed?'Owner reviewed':'Draft'),

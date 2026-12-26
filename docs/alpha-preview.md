@@ -1138,7 +1138,9 @@ approval. After adoption, open **Company design → Business Core** and
 expand the purchasing process. Choose **Reuse process requirements →
 Review template links**. Check the suggested local steps, remap or skip
 unmatched rows, then choose **Add reviewed links**. Save the draft
-separately in Review. The links describe dependencies. A linked setting
+separately in Review. Business Core and the deployment review include uniquely matched
+suggestions in setup order and flag unmatched steps. Suggested settings
+stay unconfirmed until linked. A linked setting
 still needs to be configured and checked in the target environment.
 
 To bundle a financial foundation, choose **Include finance settings** on a

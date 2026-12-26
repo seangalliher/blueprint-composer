@@ -28,9 +28,29 @@ type FocusProcess = Pick<CompanyView['current']['processes'][number],
   'id' | 'steps' | 'foundation' | 'blueprint' | 'revision'>
 
 export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, process:FocusProcess,
-  links:NonNullable<Design['requirements']>, stepId:string) {
+  links:NonNullable<Design['requirements']>, stepId:string,
+  bundled?:NonNullable<CompanyView['linkedRequirements']>[number]) {
   const local = links.filter(link=>link.process===process.id)
   const current = local.filter(link=>currentStep([process],link))
+  const pending: {step:string;setting:Setting;reason:string}[]=[]
+  const unresolved:string[]=[]
+  if (bundled?.process===process.id) {
+    for (const row of bundled.file.rows) {
+      const matches=process.steps.filter(s=>s.kind===row.kind && s.label===row.label)
+      const reviewed=current.some(link=>link.setting===row.setting && link.source?.name===bundled.file.name &&
+        link.source.version===bundled.file.version && link.source.label===row.label &&
+        process.steps.some(s=>s.id===link.step && s.kind===row.kind))
+      if (reviewed) continue
+      if (matches.length!==1) {
+        unresolved.push(row.label)
+        continue
+      }
+      const step=matches[0].id
+      if (stepId && stepId!==step) continue
+      if (!current.some(link=>link.step===step && link.setting===row.setting))
+        pending.push({step,setting:row.setting,reason:row.reason})
+    }
+  }
   const reasons = new Map<Setting,string[]>()
   const selected = process.steps.filter(step=>!stepId || step.id===stepId)
   const unmapped:string[] = []
@@ -41,9 +61,11 @@ export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, pro
     for (const {key} of plan.steps) {
       const linked = assigned.find(link=>link.setting===key)
       const suggestion = suggestions.find(item=>item.requires.includes(key))
-      if (!linked && !suggestion) continue
+      const proposed=pending.find(item=>item.step===step.id && item.setting===key)
+      if (!linked && !suggestion && !proposed) continue
       const rows = reasons.get(key) ?? []
-      rows.push((linked ? 'Linked' : 'Suggested')+' · '+step.label+' · '+(linked?.reason || suggestion?.purpose || 'Review this link'))
+      if (proposed) rows.push('Template suggestion · '+step.label+' · '+proposed.reason)
+      if (linked || suggestion) rows.push((linked ? 'Linked' : 'Suggested')+' · '+step.label+' · '+(linked?.reason || suggestion?.purpose || 'Review this link'))
       reasons.set(key,rows)
     }
   }
@@ -53,7 +75,7 @@ export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, pro
   }
   const steps = plan.steps.filter(row=>included.has(row.key))
   const first = plan.blocked ? [] : steps.filter(row=>!row.reusable && !row.waiting.length)
-  return {steps, first, reasons, unmapped, stale:local.length-current.length}
+  return {steps, first, reasons, unmapped, stale:local.length-current.length, pending:pending.length, unresolved}
 }
 
 export function setupPlan(
