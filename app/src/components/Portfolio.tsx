@@ -10,6 +10,7 @@ import type { Blueprint, BootstrapData } from '../domain/contracts'
 import type { ManagedProcess, WorkflowLink } from '../domain/process-catalog'
 import { invoiceCollection } from '../domain/collections'
 import { ProcessDiagram } from './ProcessDiagram'
+import { CollectionReview } from './CollectionReview'
 import { CollectionPanel } from './CollectionPanel'
 import { studioWorkflowIdentity } from '../domain/process-catalog'
 import { BPC_END_TO_END_AREAS } from '../domain/bpc-taxonomy'
@@ -704,6 +705,7 @@ export function Portfolio() {
         {draft===2 && !sample && !agents(process).length && <><ReviewAgentSetup key={sessionKey} blueprint={blueprint} scope={visualProps(process,blueprint).scope} save={visualProps(process,blueprint).save} busy={busy} lock={lock}/><a href={workbench({ ...scope,view:'blueprint' })}>Open blueprint editor</a></>}
         {draft===2 && (sample||agents(process).length>0) && <><p>{qty(agents(process).length,'advisory agent step')}. Decisions remain with the process owner.</p>{sample ? blueprint.nodes.filter(n=>['approval','agent','decision'].includes(n.kind)).map(n=><span key={n.id}><strong>{n.lane}</strong> · {n.label}</span>) : <WorkflowResponsibilities blueprint={blueprint}/>}
           {blueprint.sources.filter(s=>s.id==='catalog-design').map(s=><section key={s.id} className="pf-welcome"><strong>Studio setup</strong><p style={{whiteSpace:'pre-line'}}>{s.text}</p><small>The generated Studio draft runs the advisory review only. Bind and test the other steps separately.</small></section>)}
+          {!sample && data.origins?.[blueprint.id]?.collection && <CollectionReview key={'review-'+sessionKey} reviewer={directory.adoptions.find(a=>a.processId===process.id)?.reviewer} process={process} blueprint={blueprint} collection={data.origins[blueprint.id].collection!}/>}
           <InvoiceTask key={'invoice-'+sessionKey} p={process} b={blueprint} c={data.origins?.[blueprint.id]?.collection} sample={sample}/><CookbookTask key={'custom-'+sessionKey} process={process} blueprint={blueprint} sample={sample}/>
           {!sample && <a href={workbench({ ...scope,view:'blueprint' })}>Adjust the blueprint before connecting</a>}</>}
         {draft===3 && (sample ? <><p>Save a rehearsal draft in Northwind. No real connection or deployment will be made.</p><button className="pf-primary" onClick={addSampleDraft}>Save sample draft</button></>

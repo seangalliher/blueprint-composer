@@ -17,6 +17,21 @@ Use a versioned process pack extension for one business process, its native work
 
 This avoids separate installers and divergent copies of the workflow. The tradeoff is that the first collection format supports one process at a time. Multi-process distribution, connected app deployment and additional ERP adapters require separate decisions.
 
+## Local Studio case review
+
+For the standard manual review draft, bind a collection example to the
+current process, blueprint and agent step through the actual draft planner.
+Copy only the three validated quantities and fixed synthetic context.
+Exclude owner names, source documents, arbitrary case labels and expected
+answers. Keep the local comparison separate from the agent output. Invalid
+bindings or conflicting expectations must not produce a handoff.
+
+Accept a pasted synthetic structured result only for transient local
+inspection. Check its shape and advisory flags, never infer execution,
+review quality or business impact. A person must compare the response
+with the example. Do not log, persist, publish or send the pasted result.
+No new Studio permissions or automatic runs.
+
 ## Validation
 
 Exercise the sample through the library and persistent store. Confirm a file can move between workspaces, step mappings survive rebasing, the app preview uses synthetic quantities and company adoption needs no ERP identity. Reject cycles, missing assets, invalid bindings and executable properties.

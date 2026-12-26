@@ -53,6 +53,17 @@ The standard review agent can explain the short receipt using supplied
 facts. It cannot retrieve the receipt, request approval or save a note
 to Finance. Continuing to **Connect and validate** does not create a workflow.
 
+Open **Try a collection case in Studio** on the same screen to prepare
+a test. Select Short delivery, Complete delivery or Overbilling. Only the
+quantities and a fixed synthetic description go into **Copy case details**.
+For a separately approved sandbox test of the standard manual draft, check
+the version and paste that text into **Case details** in Studio. A run
+can use credits. Return here and paste the agent's synthetic structured
+output to check its format and advisory flags. Compare the brief with the
+quantities yourself. The local check cannot confirm a run, an approval or
+a correct conclusion. The answer clears when you close the section or
+switch examples.
+
 ### Try either path locally
 
 Use a test workspace. These steps save local designs. Stop at **Connect and

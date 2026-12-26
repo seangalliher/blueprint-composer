@@ -27,6 +27,15 @@
 .pf-content h1{font-size:clamp(25px,2.6vw,37px);letter-spacing:-.04em;line-height:1.18;margin:6px 0}
 .pf-approvals{padding:14px;border:1px solid var(--pbc-border);border-radius:12px;overflow-wrap:anywhere}
 .pf-approvals details{border-top:1px solid var(--pbc-border);margin-top:10px;padding-top:10px}
+.pf-case-review > details{margin:0;padding:0;border:0}
+.pf-case-review summary{font-weight:600}
+.pf-case-review .pf-case-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
+.pf-case-columns > section{border-top:1px solid var(--pbc-border);padding-top:12px;min-width:0}
+.pf-case-columns > section > strong{color:var(--pbc-link)}
+.pf-case-columns > label{min-width:0}
+.pf-case-columns .pf-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pf-case-review textarea[readonly]{field-sizing:content;background:var(--pbc-accent-soft)}
+.pf-case-review textarea, .pf-case-review select{display:block;width:100%;max-width:100%;font:inherit;padding:8px;margin:6px 0}
 .pf-approvals summary{cursor:pointer}
 .pf-approvals div{margin-top:6px;color:var(--pbc-text-muted)}
 .pf-content h2,.pf-form h2{font-size:21px;line-height:1.32;letter-spacing:-.02em;margin:20px 0 14px}
