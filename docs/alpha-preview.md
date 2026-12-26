@@ -309,6 +309,10 @@ target, with no implied support or permission. No run is started by Composer.
 
 ## Review several blueprints together
 
+Search by company name, legal entity code, business area or process. Combine
+terms in any order. Filtering keeps every selection. Check the count of
+selected designs outside the results and use **Clear search** to see them again.
+
 Open **Workflows → Plan deployment**. Select processes in the current
 company view or switch to all companies before starting. You can plan
 offline. For a design with no process, assign an owner and save the

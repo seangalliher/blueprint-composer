@@ -2,6 +2,7 @@
 .deploy-review :is(p,h3,h4) { margin:0; }
 .deploy-review small { display:block; color:var(--pbc-text-muted); }
 .deploy-review > input { width:100%; }
+.deploy-filter { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
 .deploy-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); max-height:250px; overflow:auto; gap:8px; padding:3px; }
 .deploy-options label { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--pbc-border); border-radius:10px; cursor:pointer; }
 .deploy-options label:has(:checked) { background:var(--pbc-accent-soft); border-color:var(--pbc-accent); }

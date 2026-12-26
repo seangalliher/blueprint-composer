@@ -38,16 +38,26 @@ export function DeploymentReview(props: Props) {
   const [query, search] = useState('')
   const [loading, setLoading] = useState(false)
   const scope = deploymentScope(status, selected, ready)
-  const shown = designs.filter(({process, company, blueprint, origin}) =>
-    [company, process.name, process.businessArea, blueprint?.name, origin?.collection?.name]
-      .join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const searchBox=useRef<HTMLInputElement>(null)
+  const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  const shown = designs.filter(({process, company, entity, blueprint, origin}) => {
+    const text=[company, entity, process.name, process.businessArea, blueprint?.name, origin?.collection?.name]
+      .join(' ').toLowerCase()
+    return terms.every(term=>text.includes(term))
+  })
+  const visible=new Set(shown.map(d=>d.process.id))
+  const hidden=choices.filter(choice=>!visible.has(choice.id)).length
   const remove = (id: string) => choose(old => old.filter(c => c.id !== id))
   return <section aria-label="Blueprint selection" className="deploy-review">
     <div><h3>Choose process blueprints</h3>
       <p>Select designs for this session. Review and confirm each draft separately.</p></div>
     <DeploymentSelection designs={designs} choices={choices} restore={choose} disabled={disabled} busy={loading} lock={setLoading}/>
-    <input className="deploy-search" type="search" aria-label="Find a blueprint or company" placeholder="Find a blueprint or company"
+    <input ref={searchBox} className="deploy-search" type="search" aria-label="Find a blueprint or company" placeholder="Search by company, entity code or process"
       value={query} onChange={e => search(e.target.value)} />
+    {terms.length>0 && <div className="deploy-filter">
+      <p role="status">{shown.length} of {designs.length} shown{hidden>0 && <strong> · {hidden} selected outside these results</strong>}</p>
+      <button type="button" className="button button-secondary" onClick={()=>{search('');searchBox.current?.focus()}}>Clear search</button>
+    </div> }
     <div className="deploy-options">
       {shown.map(d => <label key={d.process.id}>
         <input type="checkbox" disabled={disabled || loading} checked={choices.some(c => c.id === d.process.id)}
