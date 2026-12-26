@@ -445,6 +445,31 @@ files. After a change, use **Version history → Past invoice trials** to read
 the previous results. A new version starts with no pairs. Review each client separately. A client listed in the form is a test
 target, with no implied support or permission. No run is started by Composer.
 
+## Generate a blueprint from existing work
+
+In **Workflows → Map existing work**, choose **Find workflows in Studio**.
+Select a workflow, check the environment and workflow IDs, then choose
+**Generate current-state blueprint**. No SOP, event log, local process or
+Process Mining installation is required. Use the signed-in Studio connection.
+
+For example, an invoice check might require both a receipt lookup and a
+terms review. Select the check to trace those prerequisites and see which
+actions depend on a failure or timeout. Expand groups to inspect branches
+and loops. Numbers identify actions. Parallel branches may run independently.
+
+The preview describes the saved definition at the time of the read. It
+cannot tell whether either branch ran, what a person did between systems
+or which company owns the work. Ask the process owner before linking it.
+Closing the dialog discards the map. **Save local link** stores the selected
+association only. It does not save the diagram or grant deployment rights.
+
+The reader requires a matching identity, one trigger and a supported structure.
+It accepts up to 200 actions, eight nesting levels and 1,000 declared
+dependencies within the definition size limit. **Other** marks operations
+that need review in Studio. The preview excludes connector parameters, case
+values and expressions. Action names may contain internal business information.
+Review the screen before sharing it.
+
 ## Map an existing Studio workflow to a business outcome
 
 Suppose you built a workflow in Studio that asks Cowork to compare a supplier

@@ -1,3 +1,5 @@
+import { CurrentStateMap } from './CurrentStateMap'
+import { currentState, type CurrentState } from '../domain/current-state'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { revisionIssue, workflowCoverage, type WorkflowTarget as Target, type Category } from '../domain/workflow-coverage'
 import type { Blueprint } from '../domain/contracts'
@@ -212,6 +214,9 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
 
 export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { fromProcess?: boolean; targets: Target[]; inspect:Inspect; saved: (p: ManagedProcess) => void }) {
   const [open, setOpen] = useState(false)
+  const [discovery,discover]=useState(false)
+  const [map,displayMap]=useState<CurrentState>()
+  const [mapError,refused]=useState(false)
   const [choice, select] = useState<Choice>()
   const [environment, setEnvironment] = useState('')
   const [signature, remember] = useState('')
@@ -230,7 +235,32 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
   const eligible = targets.filter(t => t.revision && !linked.includes(t) && t.process.workflows.length < 30)
   const fixed = fromProcess && targets.length === 1 ? targets[0] : undefined
   const target = fixed ? eligible.find(t => t === fixed) : eligible.find(t => t.process.id === id)
+  async function preview() {
+    if (!identity || saving) return
+    setSaving(true)
+    refused(false)
+    displayMap(undefined)
+    const controller=new AbortController()
+    current.current=controller
+    const {signal}=controller
+    try {
+      const before=await scope(signal)
+      if (before.signature!==signature || before.id.toLowerCase()!==identity.environmentId) throw Error()
+      const result=currentState.parse(await requestJson('/api/studio/mcp/current-state',{
+        method:'POST',signal,body:JSON.stringify({...identity,signInKey:before.key}),
+      },60_000))
+      if (result.environmentId.toLowerCase()!==identity.environmentId || result.workflowId.toLowerCase()!==identity.workflowId ||
+        (await scope(signal)).signature!==signature) throw Error()
+      if (!signal.aborted) displayMap(result)
+    } catch {
+      if (!signal.aborted) refused(true)
+    } finally {
+      if (!signal.aborted) setSaving(false)
+    }
+  }
   function reset() {
+    displayMap(undefined)
+    refused(false)
     select(undefined)
     remember('')
     setId('')
@@ -287,11 +317,13 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
   }
 
   return <>
-    <button className="pf-link" onClick={() => setOpen(true)}>Link an existing workflow</button>
-    {open && <Modal title="Link an existing workflow" titleId="pf-existing-title" onClose={close} className="process-link-modal">
+    <button className="pf-link" onClick={() => {discover(false);setOpen(true)}}>Link an existing workflow</button>
+    {!fromProcess && <button className="pf-link" onClick={()=>{discover(true);setOpen(true)}}>Map existing work</button>}
+    {open && <Modal title={discovery?'Map existing work':'Link an existing workflow'} titleId="pf-existing-title" onClose={close} className="process-link-modal">
       <div className="modal-body">
         {fixed && !choice && <p><strong>{fixed.company} · {fixed.process.name}</strong><br/>{fixed.process.outcome.description}</p>}
         {expired && <p role="alert">Studio access changed. Find workflows again to confirm the current account.</p>}
+        {discovery && !choice && <p>Choose one Studio workflow to see how it is configured. No SOP or event log required.</p>}
         <div hidden={!!choice}>
           <WorkflowPicker key={generation} targets={targets} inspect={(p,w)=>{close();inspect(p,w)}}
             choose={(item,name,session)=>{expire(false);select(item);setEnvironment(name);remember(session)}}/>
@@ -303,6 +335,14 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
             <small>Environment · {identity?.environmentId}</small>
             <small>Workflow · {identity?.workflowId}</small>
           </details>
+          {discovery && <>
+            <p>Read this workflow once. Only step names, operation types and paths appear here. Nothing runs or changes in Studio.</p>
+            <button type="button" className="button button-secondary" disabled={saving || failure} onClick={()=>void preview()}>
+              {map?'Refresh blueprint':'Generate current-state blueprint'}
+            </button>
+            {mapError && <p role="alert">Could not verify the definition. Check Studio access and the selected workflow. Some structures are unsupported.</p>}
+            {map && <CurrentStateMap map={map}/>}
+          </>}
           {linked.map(t => {
             const link=t.process.workflows.find(w=>studioWorkflowIdentity(w.url)?.workflowId===identity?.workflowId &&
               studioWorkflowIdentity(w.url)?.environmentId===identity?.environmentId)!
@@ -315,7 +355,7 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
               <button className="button button-secondary" disabled={saving} onClick={()=>{close();inspect(t.process,link)}}>Open contribution for {t.company} / {t.process.name}</button>
             </div>
           })}
-          {fixed ? (!target && !linked.length && <p>Check the current blueprint and the limit of 30 workflows per process.</p>) : eligible.length ? <label className="field">Company and process
+          {discovery && !targets.length ? <p>You can inspect this workflow before creating a process. Start a process when you are ready to link it.</p> : fixed ? (!target && !linked.length && <p>Check the current blueprint and the limit of 30 workflows per process.</p>) : eligible.length ? <label className="field">Company and process
             <select value={id} onChange={e => setId(e.target.value)} disabled={saving || failure}>
               <option value="">Select a process</option>
               {eligible.map(t => <option key={t.process.id} value={t.process.id}>{t.company} / {t.process.businessArea} / {t.process.name}</option>)}
@@ -327,7 +367,7 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess }: { 
             <div>{target.process.outcome.description}</div>
             <div>Measure · {target.process.outcome.metric}</div>
           </>}
-          {eligible.length>0 && <p>Save a local reference. This leaves Studio unchanged and does not verify the workflow or its results.</p>}
+          {eligible.length>0 && <p>Save a local reference. The preview is temporary. This leaves Studio unchanged and does not verify the workflow or its results.</p>}
           {failure && <p role="alert">Could not confirm the saved link. Reload the portfolio and check the process before trying again.</p>}
         </div>}
       </div>

@@ -198,7 +198,7 @@ const connectors = new Set(['OpenApiConnection', 'OpenApiConnectionWebhook', 'Ap
 const triggerTypes = new Set(['Request', 'Recurrence', 'Http', 'HttpWebhook', 'ApiConnection', 'ApiConnectionWebhook', 'OpenApiConnection', 'OpenApiConnectionWebhook'])
 const outcomes = new Set(['Succeeded', 'Failed', 'Skipped', 'TimedOut'])
 
-function actionLocations(definition: JsonObject, prefix: string): Map<string, { category: 'trigger' | 'action'; type: string }> {
+export function actionLocations(definition: JsonObject, prefix: string): Map<string, { category: 'trigger' | 'action'; type: string }> {
   const locations = new Map<string, { category: 'trigger' | 'action'; type: string }>()
   let actionCount = 0
   function typeOf(name: string, value: unknown): string {

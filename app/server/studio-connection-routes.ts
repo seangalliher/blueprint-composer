@@ -319,6 +319,17 @@ export function registerStudioConnectionRoutes(
     response.json(compareCaseRun(report,runId,target.events))
   })
 
+  app.post('/api/studio/mcp/current-state',async (request,response)=>{
+    response.setHeader('Cache-Control','no-store')
+    request.socket.setTimeout(60_000)
+    const parsed = z.strictObject({
+      workflowId:workflowGuidSchema,environmentId:workflowGuidSchema,signInKey:z.string().regex(/^[a-f0-9]{32}$/),
+    }).safeParse(request.body)
+    if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const {workflowId,environmentId,signInKey} = parsed.data
+    response.json(await withDisconnectSignal(response,signal=>observer.inspectCurrentState(workflowId,environmentId,signInKey,signal)))
+  })
+
   app.post('/api/studio/mcp/linked-start',async (request,response)=>{
     response.setHeader('Cache-Control','no-store')
     request.socket.setTimeout(60_000)

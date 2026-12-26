@@ -513,6 +513,46 @@ try {
         {workflowId:linkedId,name:'Cowork investigation',lifecycle:'published',registered:!!localWrites.length},
       ]}})
   })
+  const previewRoute='**/api/studio/mcp/current-state'
+  let previews=0
+  await page.route(previewRoute,route=>{
+    previews++
+    expect(route.request().postDataJSON()).toEqual({workflowId:linkedId,environmentId:env.id,signInKey})
+    if(previews===3) return route.fulfill({status:403,json:{error:'Denied'}})
+    return route.fulfill({json:{workflowId:previews===2?other.id:linkedId,environmentId:env.id,
+      start:{checkedAt:now,kind:'manual',agents:0,financeReads:1,erpMcp:0},
+      steps:[
+        {id:1,label:'Read receipts',role:'Finance read',after:[]},
+        {id:2,label:'Check terms',role:'Action',after:[]},
+        {id:3,label:'Investigate difference',role:'Decision',after:[{id:1,states:['Succeeded']},{id:2,states:['Succeeded']}]},
+        {id:4,label:'Return for correction',role:'Connector',after:[{id:3,states:['Failed','TimedOut']}]},
+        {id:5,label:'Review invoice lines',role:'For each',parent:3,branch:'Yes',after:[]},
+      ]}})
+  })
+  await page.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
+  await button('Map existing work').click()
+  await button('Find workflows in Studio').click()
+  const discovery=page.getByRole('dialog',{name:'Map existing work'})
+  await discovery.getByRole('button',{name:/Cowork investigation/}).click()
+  expect(previews).toBe(0)
+  await button('Generate current-state blueprint').click()
+  const map=discovery.getByRole('region',{name:'Current-state blueprint'})
+  await expect(map).toContainText('Separate paths')
+  await expect(map).toContainText('Yes · #3')
+  await map.getByRole('button',{name:/Investigate difference/}).press('Enter')
+  await expect(map).toContainText('Requires Check terms')
+  await expect(map).toContainText('Return for correction on Failed or TimedOut')
+  await checkAccess(page,'Current-state blueprint')
+  await button('Refresh blueprint').click()
+  await expect(discovery.getByRole('alert')).toBeVisible()
+  await expect(map).toHaveCount(0)
+  await button('Generate current-state blueprint').click()
+  await expect.poll(()=>previews).toBe(3)
+  await expect(discovery.getByRole('alert')).toBeVisible()
+  await expect(map).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  expect(localWrites).toHaveLength(0)
+  await page.unroute(previewRoute)
   for (const [i,p] of local.entries()) {
     await page.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
     await button('Link an existing workflow').click()

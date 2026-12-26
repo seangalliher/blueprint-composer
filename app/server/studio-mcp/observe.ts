@@ -1,3 +1,4 @@
+import { projectCurrentState } from './current-state.js'
 import { readStart } from './observed-start.js'
 import { DetailedApiError } from '../errors.js'
 import { AUTOMATION_LIMITS, importAutomationSnapshot, WDL_SCHEMA } from '../automation-import.js'
@@ -441,7 +442,15 @@ export class StudioMcpObserver {
     return liveTools
   }
 
-  async inspectStart(workflowId:string,environmentId:string,signInKey:string,signal?:AbortSignal) {
+  inspectStart(workflowId:string,environmentId:string,signInKey:string,signal?:AbortSignal) {
+    return this.inspectDefinition(readStart,workflowId,environmentId,signInKey,signal)
+  }
+
+  inspectCurrentState(workflowId:string,environmentId:string,signInKey:string,signal?:AbortSignal) {
+    return this.inspectDefinition(projectCurrentState,workflowId,environmentId,signInKey,signal)
+  }
+
+  private async inspectDefinition<T>(project:(payload:unknown,env:string,id:string,at:string)=>T,workflowId:string,environmentId:string,signInKey:string,signal?:AbortSignal) {
     return this.connection.runExclusive(async ()=>{
       await this.requireSignedInEnvironment(signal,environmentId,signInKey)
       const tools = await this.assertToolsApproved(['manage_workflows'],signal)
@@ -453,7 +462,7 @@ export class StudioMcpObserver {
       const data = unwrapMcpEnvelope(reply.json)
       try {
         if (reply.isError || data.failed) throw Error()
-        return readStart(data.payload,environmentId,workflowId,this.now().toISOString())
+        return project(data.payload,environmentId,workflowId,this.now().toISOString())
       } catch {
         throw new DetailedApiError('STUDIO_CALL_FAILED','Could not confirm the linked Studio definition.')
       }
