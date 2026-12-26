@@ -499,7 +499,9 @@ In your workspace open **Company model → Existing assets**. The list spans
 all local companies. Select **Add existing asset** to describe an agent,
 app, skill, business skill or Cowork task using business labels. Use the
 existing reference again to link another company. Same-name entries remain
-separate. Nothing is sent to a service.
+separate. Nothing is sent to a service. Search Company model by asset
+name, provider or responsibility. The list and hierarchy show current
+assignments. Use **Existing assets** to review earlier assignments.
 
 Choose **Link to a process**. Pick a company process, choose a specific step
 or the whole process, then record the business owner, responsibility and

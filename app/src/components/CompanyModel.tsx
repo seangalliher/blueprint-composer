@@ -1,4 +1,6 @@
 import { companyLabel } from '../domain/companies'
+import { indexLocalAssets } from '../domain/object-tree'
+import { useExistingAssets } from '../ui/use-existing-assets'
 import { ExistingAssets } from './ExistingAssets'
 import { GroupCoverage } from './GroupCoverage'
 import { ChangePlans } from './ChangePlans'
@@ -81,7 +83,9 @@ export function CompanyModel({
   const [group, compare] = useState(false)
   const [filter, narrow] = useState({query:'',state:'All'})
   const [progress, startProgress] = useState(false)
+  const assets=useExistingAssets(sample)
   const entries = useMemo(() => {
+    const lookup=indexLocalAssets(assets.items)
     const adoption = new Map(directory.adoptions.map((a) => [a.processId, a]))
     const companies = new Map(directory.companies.map((c) => [c.id, c]))
     const strategies = new Map(plans.map((s) => [s.processId, s]))
@@ -106,7 +110,9 @@ export function CompanyModel({
             ? invoiceCollection()
             : undefined))
       const links = collection ? assetLinks(collection) : []
+      const existing=lookup(p,b,org)
       const terms = [
+        ...existing.map(x=>x.title+' '+x.detail),
         ...links.map((l) => l.asset.name),
         ...p.workflows.map((w) => w.name + workflowNotes(w, b)),
         p.name,
@@ -131,7 +137,7 @@ export function CompanyModel({
         b,
         s,
         valid,
-        terms,
+        existing,terms,
         collection,
         links,
         name,
@@ -140,7 +146,7 @@ export function CompanyModel({
         source: a?.sourceId ?? p.id,
       }
     })
-  }, [records, directory, blueprints, plans, sample, origins])
+  }, [records, directory, blueprints, plans, sample, origins, assets.items])
   const org = sample ? undefined : directory.companies.find(c => c.id === company)
   const goals = useCompanyGoals(org?.id)
   const traces = useMemo(() => traceGoals(org, goals.model, entries), [org, goals.model, entries])
@@ -192,7 +198,7 @@ export function CompanyModel({
         onChangeCapture={restore ? () => setRestore(undefined) : undefined}
         onClickCapture={restore ? () => setRestore(undefined) : undefined}>
         <div className="model-shortcuts">
-          {!sample && <ExistingAssets entries={entries} current={active?.p.id}
+          {!sample && <ExistingAssets update={assets.update} entries={entries} current={active?.p.id}
             visit={(e,step)=>inspect(e.p,step)}/>}
           <button aria-pressed={tree} onClick={() => showTree(!tree)}>
             <ListTree />
@@ -239,6 +245,7 @@ export function CompanyModel({
             }}
           />
         )}
+        {assets.failed && <small role="status">Local asset references unavailable. Open Existing assets to retry.</small>}
         <label className="model-search">
           <Search />
           <input

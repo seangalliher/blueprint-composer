@@ -1,3 +1,4 @@
+import { validUse,type AssetList } from './existing-assets.js'
 import { starts } from './workflow-start.js'
 import { studioWorkflowIdentity, type WorkflowLink, type ManagedProcess } from './process-catalog.js'
 import type { Blueprint } from './contracts'
@@ -25,9 +26,32 @@ export type TreeEntry = {
   valid: boolean
   companyId: string
   name: string
+  existing?:LocalLink[]
   collection?: Collection
   links: { type: string; asset: { name: string }; step: string }[]
 }
+type LocalLink={id:string;title:string;kind:string;mode:string;step?:string;detail:string}
+export function indexLocalAssets(list?:AssetList) {
+  const index=new Map<string,{asset:AssetList['items'][number];use:AssetList['items'][number]['uses'][number]}[]>()
+  for(const asset of list?.items ?? [])for(const use of asset.uses) {
+    const rows=index.get(use.process) ?? []
+    rows.push({asset,use})
+    index.set(use.process,rows)
+  }
+  return (p:ManagedProcess,b?:Blueprint,company?:{id:string;version:number}):LocalLink[]=>{
+    const rows:LocalLink[]=[]
+    for(const {asset,use} of index.get(p.id) ?? []){
+      if(!validUse(use,company,p,b))continue
+      const mode=asset.kind==='Agent'?'AI agents':asset.kind==='App'?'Apps':asset.kind==='Cowork task'?'Workflows':'Skills'
+      rows.push({id:asset.id,title:asset.name,kind:'Existing '+asset.kind.toLowerCase(),mode,step:use.step,
+        detail:['Owner description',asset.provider,asset.environment,asset.id.slice(0,8),
+          use.step?b?.nodes.find(n=>n.id===use.step)?.label:'Whole process',use.owner,use.responsibility,
+          'Expected · '+use.goal].join(' · ')})
+    }
+    return rows
+  }
+}
+
 export type WorkflowAlignment = 'Current target' | 'No target' | 'Review revision' | 'Missing step'
 
 export function workflowAlignment(use: Usage, trace?: { paths: unknown[]; outdated: boolean }): WorkflowAlignment {
@@ -55,10 +79,10 @@ export type CompanyObject = {
 
 export const modelGroups = {
   People: ['Process owner', 'Responsibility', 'Agent owner'],
-  Agents: ['Agent', 'Agent step','Initiating agent','Referenced agent'],
-  Workflows: ['Workflow', 'Linked workflow','Cowork task'],
-  Apps: ['App','Referenced app'],
-  Skills: ['Skill', 'Business skill','Referenced skill'],
+  Agents: ['Agent', 'Agent step','Initiating agent','Referenced agent','Existing agent'],
+  Workflows: ['Workflow', 'Linked workflow','Cowork task','Existing cowork task'],
+  Apps: ['App','Referenced app','Existing app'],
+  Skills: ['Skill', 'Business skill','Referenced skill','Existing skill','Existing business skill'],
 } satisfies Record<string, string[]>
 
 export type ModelGroup = keyof typeof modelGroups | 'All'
@@ -123,7 +147,7 @@ export function indexObjects(entries: TreeEntry[], company: string) {
         missing: !!details.step && !nodes.has(details.step),
         entry,
       })
-      linked.push(object)
+      if(!linked.includes(object))linked.push(object)
       objects.set(id, object)
     }
     add(['owner', p.id, p.version], 'Process owner', p.ownerRole, {
@@ -179,6 +203,8 @@ export function indexObjects(entries: TreeEntry[], company: string) {
           },
         )
       }
+    for(const ref of entry.existing ?? [])
+      add(['existing',ref.id],ref.kind,ref.title,{detail:ref.detail,step:ref.step})
     for (const w of p.workflows) {
       const ref = studioWorkflowIdentity(w.url)
       if(ref)for(const item of ownerReferences(w,b))

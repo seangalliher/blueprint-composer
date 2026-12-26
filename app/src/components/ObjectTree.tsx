@@ -73,6 +73,8 @@ export function AgentResponsibility({ entry, step }: { entry: TreeEntry; step?: 
 }
 
 function symbol(kind: string) {
+  if(kind.startsWith('Existing '))return kind==='Existing agent'?Bot:kind==='Existing app'?Blocks:
+    kind==='Existing cowork task'?Workflow:GraduationCap
   if (kind === 'Agent' || kind === 'Agent step' || kind==='Initiating agent' || kind==='Referenced agent') return Bot
   if (kind === 'Workflow' || kind === 'Linked workflow' || kind==='Cowork task') return Workflow
   if (kind === 'App' || kind==='Referenced app') return Blocks
@@ -207,6 +209,7 @@ function ModelBranches({
   const branch = useRef(origin?.branch ?? '')
   const [selected, pick] = useState(origin?.object ?? '')
   const active = objects.get(selected)
+  const processCount=new Set(active?.uses.map(u=>u.entry.p.id)).size
   const previous = useRef<HTMLButtonElement | null>(null)
   const back = useRef<HTMLButtonElement | null>(null)
   useLayoutEffect(() => {
@@ -287,8 +290,8 @@ function ModelBranches({
                               {summaries.get(o.id)?.has(p.id) && <small>{summaries.get(o.id)?.get(p.id)?.description}</small>}
                               {o.kind === 'Agent owner' && <small>{o.uses[0].detail}</small>}
                             </span>
-                            <b aria-label={'Used by ' + o.uses.length}>
-                              {o.uses.length}
+                            <b aria-label={'Used by ' + new Set(o.uses.map(u=>u.entry.p.id)).size}>
+                              {new Set(o.uses.map(u=>u.entry.p.id)).size}
                             </b>
                           </button>
                         )
@@ -309,11 +312,11 @@ function ModelBranches({
           </button>
           <h2 className="object-title">{active.title}</h2>
           <small>
-            {active.kind} · Used by {active.uses.length}{' '}
-            {active.uses.length === 1 ? 'process' : 'processes'}
+            {active.kind} · Used by {processCount}{' '}
+            {processCount === 1 ? 'process' : 'processes'}
           </small>
           {active.uses.map(({ entry, detail, workflow, step, missing, priorRevision, source }) => (
-            <div className="object-use" key={entry.p.id}>
+            <div className="object-use" key={JSON.stringify([entry.p.id,step])}>
               <small>
                 {entry.name} · {entry.p.businessArea}
               </small>

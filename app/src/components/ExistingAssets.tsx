@@ -8,7 +8,7 @@ import type { Company } from '../domain/companies'
 
 type Entry=TreeEntry & {org?:Company}
 const path='/api/existing-assets'
-type Props={entries:Entry[];current?:string;visit:(e:Entry,step?:string)=>void}
+type Props={entries:Entry[];update:(list:AssetList)=>void;current?:string;visit:(e:Entry,step?:string)=>void}
 
 export function ExistingAssets(props:Props) {
   const [open,show]=useState(false)
@@ -18,7 +18,7 @@ export function ExistingAssets(props:Props) {
   </>
 }
 
-function AssetDialog({entries,current,visit,close}:Props & {close:()=>void}) {
+function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>void}) {
   const panel=useRef<HTMLDivElement>(null)
   const [list,set]=useState<AssetList>()
   const [id,select]=useState('')
@@ -31,10 +31,10 @@ function AssetDialog({entries,current,visit,close}:Props & {close:()=>void}) {
   const [message,tell]=useState('')
   useEffect(()=>{
     const request=new AbortController()
-    requestJson(path,{signal:request.signal}).then(result=>set(assetList.parse(result)))
+    requestJson(path,{signal:request.signal}).then(result=>{const data=assetList.parse(result);if(!request.signal.aborted){set(data);update(data)}})
       .catch(()=>{if(!request.signal.aborted)fail('Could not load local assets. Close and try again.')})
     return ()=>request.abort()
-  },[])
+  },[update])
   useEffect(()=>{
     if(!list || busy)return
     const first=panel.current?.querySelector<HTMLElement>(edit ? 'fieldset :is(input,select,button):not(:disabled)' : 'button')
@@ -77,6 +77,7 @@ function AssetDialog({entries,current,visit,close}:Props & {close:()=>void}) {
     try {
       const next=assetList.parse(await requestJson(path,{method:'POST',body:JSON.stringify(check.data)}))
       set(next)
+      update(next)
       if(edit==='add'){search('');select(next.items.at(-1)!.id)}
       if(edit==='forget')select('')
       start()

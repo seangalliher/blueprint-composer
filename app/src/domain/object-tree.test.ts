@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { exampleStrategy } from './strategy'
 import { AgentResponsibility, ObjectTree } from '../components/ObjectTree'
 import { it, expect } from 'vitest'
-import { assetLinks, indexObjects, matchingObjects, type TreeEntry } from './object-tree'
+import { assetLinks, indexLocalAssets, indexObjects, matchingObjects, type TreeEntry } from './object-tree'
 import { traceGoals } from './goal-trace'
 import type { BusinessModel } from './business-model'
 import { getSeedBlueprints } from './seeds'
@@ -13,6 +13,23 @@ import { initialProcessCatalog } from './process-catalog'
 const b = getSeedBlueprints().find((x) => x.id === 'invoice-exception-triage')!
 const p = initialProcessCatalog([b])[0]
 const collection = invoiceCollection()
+it('shares an existing agent by ID, counts uses across steps and omits stale references',()=>{
+  const a=entry('a','north'),other=entry('b','south')
+  const use={id:'one',company:'north',companyVersion:1,process:'a',processVersion:a.p.version,
+    blueprint:b.id,blueprintVersion:b.version,owner:'Buyer',responsibility:'Check order',goal:'Fewer delays'}
+  const asset={id:'first',kind:'Agent' as const,name:'Supplier follow-up',provider:'Partner',
+    environment:'Trial',technicalOwner:'Operations',uses:[use,{...use,id:'two',step:b.nodes[0].id},
+      {...use,id:'three',company:'south',process:'b'}]}
+  const lookup=indexLocalAssets({revision:1,items:[asset,{...asset,id:'second',uses:[{...use,id:'four'}]}]})
+  for(const e of [a,other])e.existing=lookup(e.p,b,{id:e.companyId,version:1})
+  const result=indexObjects([a,other],'')
+  const existing=[...result.objects.values()].filter(o=>o.kind==='Existing agent')
+  expect(existing.map(o=>o.uses.length)).toEqual([3,1])
+  expect(result.processes.get('a')?.filter(o=>o.kind==='Existing agent')).toHaveLength(2)
+  expect(lookup(a.p,b,{id:'north',version:2})).toEqual([])
+  expect(lookup(a.p,b,{id:'south',version:1})).toEqual([])
+  expect(lookup(a.p,{...b,version:2},{id:'north',version:1})).toEqual([])
+})
 const env = '11111111-1111-4111-8111-111111111111'
 const workflow = '22222222-2222-4222-8222-222222222222'
 function entry(
