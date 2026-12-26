@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Layers, FlaskConical, ArrowRight, Building2, Database, GitBranch, ClipboardCheck, History } from 'lucide-react'
 import type { CompanyView, Design } from '../domain/company-design'
 import { comparisons, ledgerSelection, prerequisites, type FinanceReceipt } from '../domain/ledger-check'
+import { knownRevision } from '../domain/studio-evidence'
+import { starts } from '../domain/workflow-start'
 import { implementation } from '../domain/implementation-progress'
 import { readSavedFinance } from '../ui/finance-results'
 import { SettingUsage } from './SettingUsage'
@@ -120,6 +122,8 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
           {!!agents.length && <ul>{agents.map(a=><li key={a.id}>{a.label}</li>)}</ul>}
           {tasks.length>0 && <><strong>Owner descriptions</strong>
             <ul>{tasks.map((t,i)=><li key={i}>{t.workflow} → {t.step}
+              {t.trigger && <small>Starts with · {t.trigger==='manual'?'Manual start':starts[t.trigger]}</small>}
+              {tasks.some(other=>other!==t && other.workflow===t.workflow) && <small>Environment · {t.environment || 'Unknown'} · Workflow · {t.workflowId || 'Unknown'}</small>}
               {t.cowork && <small>Cowork · {t.cowork}</small>}
               {t.agent && <small>Agent · {t.agent}</small>}
               {t.skill && <small>Skill · {t.skill}</small>}
@@ -139,9 +143,18 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
         {process.price && <p>{process.price.message} {process.price.blocked && 'Studio draft blocked.'}</p>}
         {process.drift && <strong>Shared blueprint changed</strong>}
         {process.required.length>0 && <p>{process.required.length} linked prerequisites</p>}
-        {process.links.length ? <ul>{process.links.map((w,i)=><li key={i}>{w.name} · {w.status}
+        {process.links.length ? process.targets.map(group=><div className="ip-target" key={group.id}>
+          <strong>{group.label}</strong> {group.id}
+          {!group.items.length ? <p>No workflow linked to this environment.</p> :
+          <ul>{group.items.map((w,i)=><li key={i}>{w.name} · {w.status}
           {w.discrepancy && w.discrepancy!==w.status && ' · '+w.discrepancy}
-          {w.check && <small> · Studio check {new Date(w.check.checkedAt).toLocaleString()}</small>}</li>)}</ul> : <p>Local design only</p>}
+          {w.check && <small> · Studio check {new Date(w.check.checkedAt).toLocaleString()}</small>}
+          <details><summary>Blueprint {w.version ? 'v'+w.version : 'version unknown'} · Saved Studio revision {knownRevision(w.serviceRevision) ?? 'unknown'}</summary>
+            <p>Workflow ID · {w.workflowId || 'Unknown'}</p>
+            <p>Saved state · {w.stage} · {w.verification==='user-linked'?'Owner link':w.verification==='service-verified'?'Studio verified':'Browser verified'}</p>
+            {w.check && <p>Last check · {w.check.lifecycle} · Revision {w.check.revision}</p>}
+          </details></li>)}</ul>}
+        </div>) : <p>Local design only</p>}
         <button type="button" onClick={()=>inspect(process.id)}>Open {process.name}</button>
       </div>)}
       <button type="button" onClick={()=>go('Business Core')}>Inspect process dependencies</button>

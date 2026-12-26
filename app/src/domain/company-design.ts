@@ -1,3 +1,4 @@
+import { knownRevision } from './studio-evidence.js'
 import { companyStart } from './workflow-start.js'
 import { invoicePolicy, tolerancePoints } from './invoice-price.js'
 import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
@@ -174,7 +175,7 @@ export function assess(
         workflows: p.workflows.map((w) => ({
           name: w.name,
           stage: w.lifecycle,
-          ...(w.context ? {tasks:{step:w.context.stepId,cowork:w.context.cowork,agent:w.context.agent,skill:w.context.skill}} : {}),
+          ...(w.context ? {tasks:{step:w.context.stepId,trigger:w.context.trigger,cowork:w.context.cowork,agent:w.context.agent,skill:w.context.skill}} : {}),
           linkedAt: w.linkedAt,
           environment: studioWorkflowIdentity(w.url)?.environmentId,
           workflowId: studioWorkflowIdentity(w.url)?.workflowId,
@@ -316,7 +317,7 @@ export function studioComparison(process:string, saved:string|undefined, result:
   environmentId:string; workflowId:string; checkedAt:string; revision?:string
   status:StudioComparison['status']; lifecycle?:StudioComparison['lifecycle']
 }):StudioComparison {
-  const unknown = [saved,result.revision].some(v=>!v?.trim() || ['unknown','unversioned'].includes(v.trim().toLowerCase()))
+  const unknown = !knownRevision(saved) || !knownRevision(result.revision)
   return {process,environment:result.environmentId,workflow:result.workflowId,
     checkedAt:result.checkedAt,status:result.status,lifecycle:result.lifecycle ?? 'unknown',
     revision:unknown ? 'unknown' : result.revision===saved ? 'same' : 'changed'}

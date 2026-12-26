@@ -1,3 +1,4 @@
+import { knownRevision } from './studio-evidence.js'
 import { z } from 'zod'
 import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog.js'
 import type { Blueprint } from './contracts'
@@ -67,7 +68,7 @@ export function studioSetup(
       w.verification !== 'service-verified' ||
       !w.ownedFieldsHash ||
       w.blueprintVersion !== b.version ||
-      !w.serviceRevision ||
+      !knownRevision(w.serviceRevision) ||
       w.serviceRevision !== link.revision
     ) {
       throw Error('A workflow link or revision changed. Refresh the portfolio and compare again.')

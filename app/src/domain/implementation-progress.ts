@@ -1,4 +1,4 @@
-import { compareLink } from './studio-evidence.js'
+import { compareLink, knownRevision } from './studio-evidence.js'
 import { checkPriceRule, currentStep, entityConflicts, type CompanyView, type Design } from './company-design'
 import { compareSetup } from './core-foundation'
 import { ledgerSelection, companyNextStep, comparisons, prerequisites, type FinanceReceipt } from './ledger-check'
@@ -10,7 +10,7 @@ export function linkState(process:Process, environment?:string, checks:CompanyVi
     const status = !w.current ? 'Earlier blueprint'
       : !w.environment ? 'Unknown target'
       : environment && environment.toLowerCase() !== w.environment.toLowerCase() ? 'Other environment'
-      : w.verification !== 'service-verified' || !w.serviceRevision ? 'Unverified link'
+      : w.verification !== 'service-verified' || !knownRevision(w.serviceRevision) ? 'Unverified link'
       : discrepancy ? discrepancy
       : w.stage === 'published' ? 'Published at last check'
       : w.stage === 'draft' ? 'Studio draft' : 'Unknown status'
@@ -18,16 +18,32 @@ export function linkState(process:Process, environment?:string, checks:CompanyVi
   })
 }
 
+export function workflowTargets(links:ReturnType<typeof linkState>, target?:string) {
+  const selected=target?.trim().toLowerCase()
+  const groups=new Map<string,typeof links>()
+  for (const link of links) {
+    const id=link.environment?.trim().toLowerCase() ?? ''
+    if (!groups.has(id)) groups.set(id,[])
+    groups.get(id)!.push(link)
+  }
+  if (selected && !groups.has(selected)) groups.set(selected,[])
+  return Array.from(groups,([id,items])=>({
+    id,items,selected:id===selected && !!id,
+    label:!id ? 'Unknown environment' : !selected ? 'Studio environment' :
+      id===selected ? 'Company target' : 'Other environment',
+  })).sort((a,b)=>Number(b.selected)-Number(a.selected))
+}
+
 // Descriptions are local design evidence, never proof that Studio ran a task.
 export function platformDependencies(process: Process, target?:string) {
   const steps = new Map(process.steps.map(s=>[s.id,s.label]))
   const descriptions = process.workflows.flatMap(w=>{
     const t=w.tasks
-    if (!t || !(t.cowork || t.agent || t.skill)) return []
+    if (!t || !(t.trigger || t.cowork || t.agent || t.skill)) return []
     const step=t.step ? steps.get(t.step) : 'Whole process'
     const current=w.current && w.version===process.revision && !!step &&
       (!target || w.environment?.toLowerCase()===target.toLowerCase())
-    return [{current,step,workflow:w.name,cowork:t.cowork,agent:t.agent,skill:t.skill}]
+    return [{current,step,workflow:w.name,environment:w.environment,workflowId:w.workflowId,trigger:t.trigger,cowork:t.cowork,agent:t.agent,skill:t.skill}]
   })
   const assets=process.plan?.assets ?? []
   const invalid=!!process.invalidPlan || assets.some(item=>!steps.has(item.step))
@@ -62,7 +78,7 @@ export function implementation(view:CompanyView, draft:Design, dirty:boolean, sa
     const required = draft.requirements?.filter(r=>currentStep([p],r)) ?? []
     const price = checkPriceRule(p,draft)
     const published = !price?.blocked && links.some(link=>link.status==='Published at last check') && !p.drift && !changed && !dirty && (!erp || !!target && draft.core?.entity===view.current.company.entity && !conflicts.length)
-    return {...p,links,required,published,price,platforms:platformDependencies(p,target)}
+    return {...p,links,targets:workflowTargets(links,target),required,published,price,platforms:platformDependencies(p,target)}
   })
   const outdated = draft.requirements?.some(link=>!currentStep(processes,link))
   const focus = (text:string,page:string,action:string)=>({text,page,action})

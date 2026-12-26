@@ -1,3 +1,4 @@
+import { knownRevision } from './studio-evidence.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts'
 import type { ManagedProcess } from './process-catalog'
@@ -102,7 +103,7 @@ export function reconcile(
     throw Error('Different revision')
   if (
     t.source === 'observed' &&
-    (company === 'shared' ||
+    (company === 'shared' || !knownRevision(t.revision) ||
       !p.workflows.some(
         (w) =>
           w.url === t.deployment &&

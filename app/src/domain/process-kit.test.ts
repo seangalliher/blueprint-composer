@@ -30,6 +30,10 @@ describe('process kit', () => {
       extraSteps: 0, changedSteps: [], checkedAt: builtAt }
     const studioMatch = { processId: process.id, processVersion: process.version, blueprintId: b.id,
       blueprintVersion: b.version, environment, links: [{ id, revision: link.serviceRevision }], comparison }
+    await expect(buildProcessKit(b,{
+      process:{...process,workflows:[{...link,serviceRevision:'unknown'}]},builtAt,
+      studioMatch:{...studioMatch,links:[{id,revision:'unknown'}]},
+    })).rejects.toThrow()
     const kit = await buildProcessKit(b, { process, builtAt, studioMatch })
     const path = 'references/studio-setup.md'
     const setup = fileOf(kit, path)

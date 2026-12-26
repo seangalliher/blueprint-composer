@@ -563,6 +563,7 @@ try {
   await expect(preview).toContainText('Local simulation · 3% → 1%')
   await expect(field('Proposed Invoice tolerance')).toHaveValue('1%')
   await button('Close dialog').click()
+  const extraEnvironment=crypto.randomUUID()
   const workflowId = '44444444-4444-4444-8444-444444444444'
   let driftReads = 0
   let selected = envId
@@ -570,9 +571,14 @@ try {
   const fixture = async route => {
     const response = await route.fetch()
     const json = await response.json()
-    json.current.processes.find(p=>p.area==='Source to pay').workflows=[{
+    const payables=json.current.processes.find(p=>p.area==='Source to pay')
+    payables.start={review:true,status:'different',message:'Review the Finance company codes before use.'}
+    payables.workflows=[{
       name:'Invoice review', stage:'draft', environment:envId, workflowId,
       verification:'service-verified', serviceRevision:'initial', version:1, current:false
+    },{
+      name:'Invoice review',stage:'draft',environment:extraEnvironment,workflowId:crypto.randomUUID(),
+      verification:'user-linked',version:1,current:false
     }]
     await route.fulfill({response,json})
   }
@@ -595,6 +601,8 @@ try {
   await button('Business Core').click()
   await expect(dialog).toContainText('Manual source · Manual review')
   await dialog.locator('summary').filter({hasText:'Source to pay'}).first().click()
+  await expect(dialog).toContainText('Workflow ID '+workflowId)
+  await expect(dialog).toContainText('Review the Finance company codes before use.')
   expect(driftReads).toBe(0)
   await button('Check Studio version').click()
   await expect(dialog).toContainText('Revision changed')
@@ -607,6 +615,16 @@ try {
   await expect(dialog).not.toContainText('Revision changed')
   await button('Progress').click()
   await expect(dialog.locator('.ip-process').filter({hasText:'Invoice review'}).first()).toContainText('Definition changed in Studio · Studio check')
+  const workflowStage=dialog.locator('.ip-stage').filter({has:page.getByText('Process workflows',{exact:true})})
+  if (!(await workflowStage.evaluate(el=>el.open))) await workflowStage.locator(':scope > summary').click()
+  const saved=workflowStage.locator('.ip-target').filter({hasText:envId})
+  await saved.getByText('Blueprint v1 · Saved Studio revision initial',{exact:true}).click()
+  await expect(saved).toContainText('Workflow ID · '+workflowId)
+  await expect(saved).toContainText('Last check · published · Revision changed')
+  const otherLink=workflowStage.locator('.ip-target').filter({hasText:extraEnvironment})
+  await expect(otherLink).toContainText('Saved Studio revision unknown')
+  await expect(otherLink).not.toContainText('Definition changed')
+  await checkAccess(page,'Workflow environment review')
   await dialog.getByRole('button',{name:'Business Core',exact:true}).click()
   await dialog.locator('summary').filter({hasText:'Source to pay'}).first().click()
   expect(driftReads).toBe(1)

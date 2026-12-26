@@ -1,4 +1,4 @@
-import { compareLink } from './studio-evidence.js'
+import { compareLink, knownRevision } from './studio-evidence.js'
 import type { TreeEntry } from './object-tree'
 import type { Journal, Sample } from './improvements'
 import { studioWorkflowIdentity } from './process-catalog'
@@ -35,7 +35,7 @@ function evidence(entry: EvidenceScope, sample: Sample, rates: Rates, now: numbe
     entry.p.workflows.find(
       (w) =>
         w.url === t.deployment &&
-        w.serviceRevision === t.revision &&
+        knownRevision(w.serviceRevision) && w.serviceRevision === t.revision &&
         w.blueprintVersion === t.version &&
         w.verification === 'service-verified' &&
         w.lifecycle === 'published',

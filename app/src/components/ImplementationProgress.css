@@ -92,6 +92,8 @@
 .ip-stage > ol {list-style: none}
 .ip-stage li {margin: 6px 0}
 .ip-stage button, .ip-stage a {margin: 6px 8px 0 0; max-width: 100%}
+.ip-target {overflow-wrap: anywhere; margin-block: 12px; padding-inline-start: 12px; border-inline-start: 2px solid var(--pbc-border)}
+.ip-target summary {cursor: pointer; padding-block: 6px; color: var(--pbc-link)}
 .ip-process {border-top: 1px solid var(--pbc-border); padding: 12px 0}
 @media(max-width: 640px){
   .ip-stage > summary {display:grid;grid-template-columns:18px minmax(0,1fr) 16px;gap:4px 8px}

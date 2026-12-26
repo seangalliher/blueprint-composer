@@ -72,12 +72,14 @@ export function ImplementationReview({
     <details className="pf-step" style={{ overflowWrap: 'anywhere' }}>
       <summary>
         {p.area} · {p.name} · {p.owner}
+        {draft.environment==='Dynamics 365' && p.start?.review && <small> · Review workflow scope</small>}
         {requirements && <small> · {requirements.file.rows.length} setup suggestions</small>}
       </summary>
       <p>
         Shared process v{p.sourceVersion} · Shared blueprint v{p.baseVersion} · Company blueprint v
         {p.revision}
       </p>
+      {p.start && <p>{draft.environment==='Dynamics 365' ? p.start.message : 'Finance start proposed. Review before use with an independent company.'}</p>}
       {isolation && <details>
         <summary>Local checks at save · {isolation.changed} of {isolation.cases} routes changed</summary>
         <p>Composer compared the old and new invoice rules on synthetic lines and checked other companies using either shared invoice example.</p>
@@ -224,7 +226,7 @@ export function ImplementationReview({
             {w.current ? 'Matches design version' : 'Version differs'} · Service revision{' '}
             {w.serviceRevision ?? 'unknown'} · {w.verification}
             <br />
-            Environment {w.environment ?? 'unknown'}
+            Environment {w.environment ?? 'unknown'} · Workflow ID {w.workflowId ?? 'unknown'}
             {plan &&
               draft.core?.environmentId &&
               w.environment &&

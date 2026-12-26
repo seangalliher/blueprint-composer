@@ -460,6 +460,12 @@ original codes. If the scope excludes your company or includes others,
 review the trigger in the local blueprint. A matching code still requires
 checking the instance and access in Studio.
 
+In **Progress → Process workflows**, compare the company target with
+other environments. Expand the blueprint version to check a workflow ID,
+saved state and last comparison, especially when names repeat. A missing
+link only means the local model has no reference for that environment.
+The owner-described start and tasks appear under **Delivery by platform**.
+
 Under **Progress → Delivery by platform**, check the selected company's
 Dynamics 365 scope and Studio publication evidence separately. Open a
 process to see which step uses each planned app, agent or skill and

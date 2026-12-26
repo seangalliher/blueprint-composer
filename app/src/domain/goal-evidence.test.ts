@@ -56,6 +56,11 @@ it('requires service verification for a current operating revision', () => {
   copy.p.workflows[0].verification = 'user-linked'
   expect(goalEvidence(copy, fixture(), now)[0].revisionCurrent).toBe(false)
   expect(goalEvidence(entry, fixture(), now)[0].revisionCurrent).toBe(true)
+  const old=fixture()
+  old.history[0].baseline!.trace.revision='unversioned'
+  copy.p.workflows[0].verification='service-verified'
+  copy.p.workflows[0].serviceRevision='unversioned'
+  expect(goalEvidence(copy,old,now)[0].revisionCurrent).toBe(false)
 })
 
 it('round trips the generalized receipt design with the public parent only', async () => {

@@ -28,6 +28,16 @@ specific process link and blueprint revision. Preserve them with the local
 process history. Exclude links from portable blueprints. Never execute notes
 or treat them as Studio observations. Require goal review after a revision.
 
+## Company delivery review
+
+Group saved Studio references by environment inside each company process.
+Keep the same workflow name visible in multiple targets. Distinguish the
+local blueprint revision, the service revision recorded on the link and
+the later observation (which may only report a difference). Unknown or
+unversioned revisions cannot establish a published version. Show the
+owner's trigger category separately from named tasks and the runtime
+comparison. Keep free-form start rules out of company projections.
+
 ## Workflow purpose and operating evidence
 
 Use the model's existing revision checks for company, process and design.

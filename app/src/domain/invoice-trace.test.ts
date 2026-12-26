@@ -66,6 +66,10 @@ it('reconciles observed cases only with a published link at the correct service 
       },
     ],
   }
+  for (const revision of ['unknown','Unversioned']) {
+    const ambiguous={...process,workflows:[{...process.workflows[0],serviceRevision:revision}]}
+    expect(()=>reconcile({...observed,revision},'demo',ambiguous,b,exampleRates())).toThrow('Deployment mismatch')
+  }
   expect(reconcile(observed, 'demo', process, b, exampleRates()).source).toBe('observed')
   expect(() =>
     reconcile({ ...observed, revision: 'service-1' }, 'demo', process, b, exampleRates()),

@@ -58,7 +58,9 @@ it('excludes stale descriptions and flags an invalid collection without losing t
   collection.assets.app.reviewStep='removed'
   process.workflows[0].context!.stepId='missing'
   expect(platformDependencies(current().processes[0])).toMatchObject({invalid:true,assets:[],tasks:[],excluded:1})
-  process.workflows[0].context!.stepId=undefined
+  process.workflows[0].context={trigger:'finance',startDetail:'Owner-only filter'}
+  expect(platformDependencies(current().processes[0]).tasks[0]).toMatchObject({trigger:'finance',environment:env})
+  expect(JSON.stringify(current())).not.toContain('Owner-only filter')
   expect(platformDependencies(current().processes[0]).tasks[0].step).toBe('Whole process')
   process.workflows[0].blueprintVersion++
   expect(platformDependencies(current().processes[0])).toMatchObject({tasks:[],excluded:1})

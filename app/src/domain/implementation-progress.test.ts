@@ -141,6 +141,13 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
   const independentView={...view,current,history:[{...view.history[0],draft:independent}]}
   expect(implementation(independentView,independent,false,receipt)).toMatchObject({erp:false,receipt:undefined})
   expect(implementation({...view,current},draft,false).processes[0].published).toBe(true)
+  const other={...link,environment:crypto.randomUUID()}
+  const compare=(workflows:typeof process.workflows)=>implementation({...view,current:{...current,processes:[{...process,workflows}]}},draft,false).processes[0]
+  expect(compare([other]).targets).toMatchObject([{id:environmentId,items:[],selected:true},{items:[{status:'Other environment'}]}])
+  const grouped=compare([other,link,{...link,workflowId:crypto.randomUUID(),environment:environmentId.toUpperCase()}])
+  expect(grouped.targets.map(t=>t.items.length)).toEqual([2,1])
+  expect(grouped.targets[0].items[0].workflowId).toBe(link.workflowId)
+  expect(implementation(independentView,independent,false).processes[0].targets[0].label).toBe('Studio environment')
   const check=studioComparison(process.id,link.serviceRevision,{workflowId:link.workflowId,environmentId,
     checkedAt:receipt.checkedAt,status:'aligned',revision:'s1',lifecycle:'published'})
   const count=(patch:Partial<typeof check>)=>implementation({...view,current,studioChecks:[{...check,...patch}]},draft,false).processes[0].published
@@ -149,7 +156,7 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
     {revision:'changed'},{revision:'unknown'}] as const) expect(count(patch)).toBe(false)
   for(const patch of [{environment:'other'},{workflow:'other'},{process:'other'}])
     expect(count({...patch,status:'missing'})).toBe(true)
-  for(const patch of [{environment:'other'},{current:false},{serviceRevision:undefined},{verification:'user-linked' as const}]){
+  for(const patch of [{environment:'other'},{current:false},{serviceRevision:undefined},{serviceRevision:' Unknown '},{serviceRevision:'UNVERSIONED'},{verification:'user-linked' as const}]){
     const updated={...current,processes:[{...process,workflows:[{...link,...patch}]}]}
     expect(implementation({...view,current:updated},draft,false).processes[0].published).toBe(false)
   }

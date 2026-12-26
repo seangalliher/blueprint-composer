@@ -1,6 +1,6 @@
 import { traceGoals } from './goal-trace.js'
 import { decisionsForTarget, goalEvidence } from './goal-evidence.js'
-import { compareLink } from './studio-evidence.js'
+import { compareLink, knownRevision } from './studio-evidence.js'
 import type { StudioComparison } from './company-design.js'
 import type { BusinessModel } from './business-model.js'
 import type { CompanyChange } from './company-change.js'
@@ -192,7 +192,7 @@ export function groupCoverage(
             w.url === t.deployment &&
             w.lifecycle === 'published' &&
             w.verification === 'service-verified' &&
-            w.serviceRevision === t.revision &&
+            knownRevision(w.serviceRevision) && w.serviceRevision === t.revision &&
             w.blueprintVersion === t.version,
         )
         const conflict = link && comparison(target,link.lifecycle)
@@ -233,11 +233,12 @@ export function groupCoverage(
       })
     const builds = p?.workflows.flatMap((w) => {
       const target = studioWorkflowIdentity(w.url)
-      if (w.verification !== 'service-verified' || !w.serviceRevision || w.lifecycle === 'unknown' || !target) return []
+      const service=knownRevision(w.serviceRevision)
+      if (w.verification !== 'service-verified' || !service || w.lifecycle === 'unknown' || !target) return []
       const conflict = comparison(target,w.lifecycle)
       return [{
         name: w.name,
-        service: w.serviceRevision,
+        service,
         revision: w.blueprintVersion,
         conflict,
         current: !conflict && w.blueprintVersion === b?.version,

@@ -1,5 +1,10 @@
 import type { StudioComparison } from './company-design.js'
 
+export function knownRevision(value:string|undefined) {
+  const text=value?.trim()
+  return text && !['unknown','unversioned'].includes(text.toLowerCase()) ? text : undefined
+}
+
 // Callers supply only checks bound by the store to the company's exact saved links.
 export function compareLink(checks: StudioComparison[] | undefined, process: string,
   environment: string | undefined, workflow: string | undefined, stage: string) {
