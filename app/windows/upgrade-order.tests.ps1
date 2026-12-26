@@ -23,4 +23,9 @@ $next.record = $null
 Assert-UpgradeRefused $prior $next 'Missing required build record'
 $next.commit = 'invalid'
 Assert-UpgradeRefused $prior $next 'Invalid upgrade identity'
+$links = '99973f54ef2fb6d5523974f3927d5dcc949e066c'
+$review = 'dad209da100601fc509d2a822c60aa2e44b9a1d8'
+if ((Get-ComposerUpgradeScenario $links $review) -cne 'mapping') {throw 'Missing mapping coverage'}
+if ((Get-ComposerUpgradeScenario (git rev-parse "$links^") $review) -cne 'portfolio') {throw 'Incompatible baseline'}
+if ((Get-ComposerUpgradeScenario $links $links) -cne 'portfolio') {throw 'Incompatible target'}
 Write-Output 'Verified same-Alpha and cross-Alpha ordering and six refusals'

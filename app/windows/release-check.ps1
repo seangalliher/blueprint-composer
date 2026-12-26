@@ -61,6 +61,23 @@ function Test-ComposerBundledDesigner([string]$Commit) {
   return $false
 }
 
+# The older installers can still run the original portfolio scenario.
+function Get-ComposerUpgradeScenario([string]$BaseCommit, [string]$NewCommit) {
+  $links = '99973f54ef2fb6d5523974f3927d5dcc949e066c'
+  $review = 'dad209da100601fc509d2a822c60aa2e44b9a1d8'
+  if ((git rev-parse --is-shallow-repository) -cne 'false') { throw 'Incomplete upgrade history' }
+  $scenario = 'mapping'
+  foreach ($pair in @(@($links,$BaseCommit),@($review,$NewCommit))) {
+    if ($pair[1] -cnotmatch '^[a-f0-9]{40}\z') { throw 'Invalid upgrade commit' }
+    git merge-base --is-ancestor $pair[0] $pair[1]
+    if ($LASTEXITCODE -eq 0) { continue }
+    git merge-base --is-ancestor $pair[1] $pair[0]
+    if ($LASTEXITCODE) { throw 'Cannot classify upgrade history' }
+    $scenario = 'portfolio'
+  }
+  return $scenario
+}
+
 # Called only from the full-history checkout used by the upgrade rehearsal.
 function Confirm-ComposerUpgrade($Prior, $Next) {
   foreach ($build in $Prior, $Next) {

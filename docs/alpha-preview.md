@@ -445,6 +445,32 @@ files. After a change, use **Version history → Past invoice trials** to read
 the previous results. A new version starts with no pairs. Review each client separately. A client listed in the form is a test
 target, with no implied support or permission. No run is started by Composer.
 
+## Map an existing Studio workflow to a business outcome
+
+Suppose you built a workflow in Studio that asks Cowork to compare a supplier
+invoice with delivery receipts. Keep editing it in Studio. Use Composer to show
+who owns the process and how the team will judge whether the work helps.
+
+1. Connect to the environment containing the workflow. In **Workflows**, choose
+   **Link an existing workflow → Find workflows in Studio**. Search by name
+   or ID. If names repeat, check both IDs under **Show IDs**.
+2. Choose the company and process, for example the North company's invoice
+   exception review. Check the outcome and measure, then **Save local link**.
+   For a shared workflow, repeat for each process it supports.
+3. Open the link and choose **Describe workflow**. Select the step that compares
+   receipts. Under **What starts it?** record the actual event, schedule or
+   caller. In **Cowork task**, describe what Cowork does once the workflow starts.
+   Choose **Save description**. These details come from the owner.
+4. Follow the process back to its business objective. For example, compare
+   resolution time before and after introducing the workflow. A run count
+   alone cannot tell you whether exceptions were resolved faster.
+
+Use **Refresh workflows** to check the current inventory. A missing result
+can indicate limited access or an incomplete list. After revising the blueprint,
+use **Review link** to confirm the new step or the whole process.
+**Unlink from process** removes only that local association. None of these
+actions deploy, activate or edit the Studio workflow.
+
 ## Review several blueprints together
 
 Search by company name, legal entity code, business area or process. Combine
@@ -972,6 +998,12 @@ SHA-256 from the independent study record. Keep that digest separate from the
 download. Use **rehearsal** before the Actions artifact expires. It installs
 the study build on a clean Windows runner and checks portfolio startup, notices,
 the optional connector and workspace preservation. It publishes nothing.
+
+The separate Windows upgrade rehearsal checks a company-specific process
+against its shared source. With compatible installers it also checks a saved
+workflow link, moves it to another step in a new revision, reopens the workspace
+and restores the original mapping from backup. This uses synthetic references
+on a disposable runner and requires no Studio connection.
 
 Both modes run the same Edge checks before adding the optional connector.
 Candidates starting at b025f2e run local setup with npm in offline mode. The

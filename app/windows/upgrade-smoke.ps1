@@ -65,7 +65,7 @@ function Test-DesktopLaunch {
 function Test-Workspace($mode) {
   Push-Location "$root/current/app"
   try {
-    & "$root/current/runtime/node.exe" "$PSScriptRoot/upgrade-workspace.mjs" $mode $workspace "$test/expected.json"
+    & "$root/current/runtime/node.exe" "$PSScriptRoot/upgrade-workspace.mjs" $mode $workspace "$test/expected.json" $scenario
     if ($LASTEXITCODE) { throw "Workspace verification failed during $mode" }
   } finally { Pop-Location }
 }
@@ -78,6 +78,8 @@ function Get-WorkspaceManifest($directory) {
 $prior = Get-CheckedInstaller 'baseline' $env:BASELINE_SHA256 $env:BASELINE_ID
 $next = Get-CheckedInstaller 'candidate' $env:CANDIDATE_SHA256 $env:CANDIDATE_ID
 Confirm-ComposerUpgrade $prior $next
+$scenario = Get-ComposerUpgradeScenario $prior.commit $next.commit
+Write-Output "Upgrade scenario $scenario"
 Install-Candidate $prior
 Test-DesktopLaunch
 Test-Workspace 'seed'
@@ -91,6 +93,7 @@ Write-Output 'Verified byte-identical backup and workspace across Setup'
 Test-DesktopLaunch
 Test-Workspace 'verify'
 Test-Workspace 'change'
+Test-Workspace 'reopen'
 if ((Get-WorkspaceManifest $workspace) -ceq $before) { throw 'Expected a post-backup edit' }
 if ((Resolve-Path -LiteralPath $workspace).Path -ne (Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer\workspace')) {
   throw 'Unexpected workspace path'
