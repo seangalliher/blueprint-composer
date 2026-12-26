@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react'
+import type { Setting } from '../domain/core-foundation'
 import { setupPriorities, type setupPlan, type settingUsage } from '../domain/setup-plan'
 
-export function SettingUsage({report,plan,openCore,hold}:{
+export function SettingUsage({report,plan,openCore,hold,initialSetting}:{
   report:ReturnType<typeof settingUsage>
   plan?:ReturnType<typeof setupPlan>
   hold?:string
-  openCore?:()=>void
+  initialSetting?:Setting
+  openCore?:(key?:Setting)=>void
 }) {
   const picker=useRef<HTMLSelectElement>(null)
-  const [key,select]=useState('')
+  const [key,select]=useState<string>(initialSetting ?? '')
   const {rows,shared,absent,stale,unresolved}=report
   const first=hold ? undefined : setupPriorities(report,plan ?? null)[0]
   const selected=rows.find(r=>r.key===key) ?? rows.find(r=>r.key===first?.key) ?? rows.find(r=>r.uses.length>1) ?? rows[0]
@@ -31,11 +33,11 @@ export function SettingUsage({report,plan,openCore,hold}:{
             picker.current?.focus()
           }}>Show affected processes for {first.label}</button>}
         </> : <p>All identified settings have matching local entries. Confirm them in Finance before reuse.</p>}
-      {openCore && <button type="button" onClick={openCore}>Review in Core setup</button>}
+      {openCore && plan.blocked && <button type="button" onClick={()=>openCore()}>Review in Core setup</button>}
     </div>}
     {selected && <>
       <label>Which processes depend on this setting?
-        <select ref={picker} value={selected.key} onChange={e=>select(e.target.value)}>
+        <select ref={picker} data-review-target={initialSetting ? '' : undefined} value={selected.key} onChange={e=>select(e.target.value)}>
           {rows.map(r=><option key={r.key} value={r.key}>{r.label} · {r.uses.length} {r.uses.length===1?'process':'processes'}</option>)}
         </select>
       </label>
@@ -43,6 +45,9 @@ export function SettingUsage({report,plan,openCore,hold}:{
         {step.status} · {step.waiting.length ? 'Waiting for '+step.waiting.join(', ') : step.action}
         {step.firstChecks.length>0 && <span> · Start with {step.firstChecks.map(item=>item.chain[0]).join(', ')}</span>}
       </p>}
+      {openCore && plan && !plan.blocked && <button type="button" onClick={()=>openCore(selected.key)}>
+        Review {selected.label.toLowerCase()} in Core setup
+      </button>}
       {selected.uses.map(u=><div key={u.id} className="setting-consumer">
         <strong>{u.name} · {u.owner}</strong>
         {u.reasons.map((reason,i)=><p key={i}>{reason}</p>)}

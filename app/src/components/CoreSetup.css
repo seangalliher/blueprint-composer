@@ -54,6 +54,16 @@
   border-top: 1px solid var(--pbc-border);
   padding: 10px 0;
 }
+.core-setting[data-review-target] {
+  outline: 2px solid var(--pbc-link);
+  outline-offset: 2px;
+}
+.core-return {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .core-setting strong {
   display: block;
 }

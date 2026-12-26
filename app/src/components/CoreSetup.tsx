@@ -8,6 +8,7 @@ import {
   compareSetup,
   emptyFoundation,
   type CoreFoundation,
+  type Setting,
 } from '../domain/core-foundation'
 import type { Design } from '../domain/company-design'
 import {
@@ -17,12 +18,18 @@ import {
 import './CoreSetup.css'
 
 export function CoreSetup({
+  selected,
+  editTarget,
+  returnToUsage,
   baseline,
   draft,
   entity,
   name,
   change,
 }: {
+  selected?: Setting
+  editTarget: () => void
+  returnToUsage: () => void
   baseline?: CoreFoundation
   draft: Design
   entity: string
@@ -228,7 +235,8 @@ export function CoreSetup({
           {rows
             .filter((row) => row.group === group)
             .map(({ key, label, target, status, supplied }) => (
-              <div className="core-setting" key={key}>
+              <div className="core-setting" key={key}
+                {...(selected === key ? {role:'group', 'aria-label':label+' comparison', 'data-review-target':'', tabIndex:-1} : {})}>
                 {key === 'companyLedger' ||
                 key === 'organization' ||
                 key === 'procurement' ||
@@ -307,6 +315,11 @@ export function CoreSetup({
                 >
                   {status}
                 </small>
+                {selected === key && <div className="core-return">
+                  {['country','currency','ledger','calendar'].includes(key) &&
+                    <button type="button" onClick={editTarget}>Edit {label.toLowerCase()} in Configuration</button>}
+                  <button type="button" onClick={returnToUsage}>Back to affected processes</button>
+                </div>}
               </div>
             ))}
           {group==='Accounts payable' && baseline?.tolerance && c.tolerance!==baseline.tolerance &&

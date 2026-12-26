@@ -6,6 +6,7 @@ import { knownRevision } from '../domain/studio-evidence'
 import { starts } from '../domain/workflow-start'
 import { implementation } from '../domain/implementation-progress'
 import { readSavedFinance } from '../ui/finance-results'
+import type { Setting } from '../domain/core-foundation'
 import { SettingUsage } from './SettingUsage'
 import { settingUsage, setupPlan } from '../domain/setup-plan'
 import './ImplementationProgress.css'
@@ -17,7 +18,9 @@ function Stage({icon,title,status,owner,children}:{icon:ReactNode;title:string;s
   </details>
 }
 
-export function ImplementationProgress({view,draft,dirty,go,inspect}:{
+export function ImplementationProgress({view,draft,dirty,go,inspect,selectedSetting,reviewSetting}:{
+  selectedSetting?:Setting
+  reviewSetting:(key:Setting)=>void
   view:CompanyView; draft:Design; dirty:boolean; go:(tab:string)=>void; inspect:(id:string)=>void
 }) {
   const selection=useMemo(()=>dirty ? undefined : ledgerSelection(view),[dirty,view])
@@ -114,7 +117,8 @@ export function ImplementationProgress({view,draft,dirty,go,inspect}:{
           failed ? 'Review unavailable Finance evidence before prioritizing checks.' :
           p.collision ? 'A company or ledger already uses this code. Review the target first.' :
           p.preflight && !p.receipt ? 'Review the new company code in preflight first.' : undefined}
-        openCore={()=>go('Core setup')}
+        initialSetting={selectedSetting}
+        openCore={key=>key ? reviewSetting(key) : go('Core setup')}
       />}
       {p.processes.map(process=>{
         const {assets,collection,agents,invalid,tasks,excluded}=process.platforms

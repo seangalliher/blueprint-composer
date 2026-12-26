@@ -1740,8 +1740,12 @@ have matching local entries. Ties follow the setup plan. Select another setting 
 trace its dependencies and affected owners. For example, two processes might need
 the same chart of accounts before you can review their account structures.
 Template suggestions count toward this estimate until reviewed. Check missing links
-and confirm the values in Finance before reuse. **Review in Core setup** opens
-the company settings without applying any changes.
+and confirm the values in Finance before reuse. When the company target is
+valid, the review button opens the selected comparison in **Core setup**.
+For a chart of accounts, use **Edit chart of accounts in Configuration** to
+change the design, then **Back to setting comparison** to check the new value
+against the evidence. **Back to affected processes** restores your selection.
+Edits stay in the draft until saved. No Finance values are written.
 
 Choose **Compare companies** from Progress or open Implementation without selecting a company. Search by company, owner, design type or environment and filter by status. Open a row to review that company's design. Close it to return to your filtered comparison. Refresh reads saved evidence locally. Counts show linked processes with a published workflow at the last check and do not measure current service availability.
 

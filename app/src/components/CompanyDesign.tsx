@@ -1,6 +1,7 @@
 import { fitsProposal } from '../domain/requirement-template'
 import { companyLabel } from '../domain/companies'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import type { Setting } from '../domain/core-foundation'
 import {
   design,
   issues,
@@ -59,7 +60,24 @@ export function CompanyDesign({
   const [busy, lock] = useState(true)
   const [dirty, mark] = useState(false)
   const [agree, check] = useState(false)
-  const [tab, show] = useState(progress ? 'Progress' : foundation ? 'Business Core' : 'Capabilities')
+  const [tab, setTab] = useState(progress ? 'Progress' : foundation ? 'Business Core' : 'Capabilities')
+  const [review, setReview] = useState<{company:string; key:Setting}>()
+  const selected = review?.company === id ? review.key : undefined
+  const form = useRef<HTMLFieldSetElement>(null)
+  function show(page:string) {
+    setReview(undefined)
+    setTab(page)
+  }
+  useLayoutEffect(() => {
+    if (!selected) return
+    const target = form.current?.querySelector<HTMLElement>('[data-review-target]')
+    if (!target) return
+    for (let parent = target.parentElement; parent && parent !== form.current; parent = parent.parentElement) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true
+    }
+    target.focus({ preventScroll:true })
+    target.scrollIntoView({block:'center'})
+  }, [tab, selected])
   useEffect(() => {
     let live = true
     requestJson<CompanyView>('/api/company-design/' + id)
@@ -113,6 +131,7 @@ export function CompanyDesign({
           />
         ) : (
           <input
+            data-review-target={selected === k ? '' : undefined}
             value={draft[k]}
             maxLength={max}
             onChange={(e) =>
@@ -179,7 +198,7 @@ export function CompanyDesign({
       }}
     >
       {view && (
-        <fieldset disabled={busy} className="pf-form">
+        <fieldset ref={form} disabled={busy} className="pf-form">
           <div className="pf-between">
             <small>
               {latest
@@ -217,6 +236,10 @@ export function CompanyDesign({
             ))}
           </div>
           {tab === 'Progress' && <ImplementationProgress view={view} draft={draft} dirty={dirty} go={show}
+            selectedSetting={selected} reviewSetting={key=>{
+              setReview({company:id,key})
+              setTab('Core setup')
+            }}
             inspect={process=>{ if(leave()) open(process) }} />}
           {tab === 'Capabilities' && (
             <>
@@ -333,6 +356,7 @@ export function CompanyDesign({
               {field('currency', 'Accounting currency (3 letters)', 3)}
               {field('calendar', 'Fiscal calendar', 160)}
               {field('ledger', 'Chart of accounts', 160)}
+              {selected && <button type="button" onClick={()=>setTab('Core setup')}>Back to setting comparison</button>}
               {field('policy', 'Business policy')}
               {field('foundation', 'Data prerequisites')}
               {field('application', 'Application design')}
@@ -385,6 +409,9 @@ export function CompanyDesign({
                 </section>
               )}
               <CoreSetup
+                selected={selected}
+                editTarget={()=>setTab('Configuration')}
+                returnToUsage={()=>setTab('Progress')}
                 baseline={latest?.draft.core}
                 name={view.current.company.name}
                 draft={draft}
