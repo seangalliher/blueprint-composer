@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { sampleObservations, caseObservations } from './case-observations'
+import { sampleObservations, caseObservations, reviewExample } from './case-observations'
 import { getSeedBlueprints } from './seeds'
 import { initialProcessCatalog } from './process-catalog'
 const b=getSeedBlueprints().find(x=>x.id==='invoice-exception-triage')!
@@ -14,6 +14,17 @@ it('isolates the second company, separates invoices in a batch, normalizes time 
   expect(result.paths[1].gaps).toEqual(['Missing start','Missing end'])
   expect(result.paths[0].rows[1].at).toBe('2026-03-10T10:04:00.000Z')
   expect(check({...sample,events:[sample.events[3]]}).paths[0].gaps).toContain('Missing original attempt')
+})
+it('shows a missing handoff separately from a limited view of another invoice in the scheduled batch',()=>{
+  const partial=reviewExample('north',p,b,false)!
+  const full=reviewExample('north',p,b,true)!
+  expect(check(partial).paths[0].gaps).toContain('Check missing steps or a different route')
+  expect(check(partial).variants).toBe(0)
+  const result=check(full)
+  expect(result).toMatchObject({variants:1,duplicates:1,excluded:1})
+  expect(result.paths[0].rows.filter(r=>r.source==='Owner').map(r=>r.step)).toEqual(['invoice-approval'])
+  expect(result.paths[1]).toEqual(check(partial).paths[1])
+  expect(reviewExample('north',p,{...b,edges:[]},true)).toBeUndefined()
 })
 it('rejects missing case keys, unsupported clocks, conflicting deliveries and different revisions',()=>{
   const [a]=sample.events

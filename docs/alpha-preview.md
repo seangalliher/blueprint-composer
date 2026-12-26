@@ -501,6 +501,14 @@ invoice aliases. One event was delivered twice, a separate attempt was
 retried, and the second invoice has only partial evidence. A different
 company's event is excluded even though its invoice alias matches.
 
+On the standard invoice blueprint, look at invoice A. The example jumps
+from preparing the review to drafting a note. Choose **Include the owner’s
+account** to see a synthetic report of a review outside Studio. Hide it
+again to see why a gap cannot establish a skipped control. Switch to B.
+Even with the additional report, the evidence for B remains incomplete.
+Only the synthetic example offers this switch. Reported cases never get
+extra events from the design.
+
 This optional local report is independent of the cost comparison. To try
 your own approved, de-identified events outside the sample tour, adapt the
 example JSON. Set `kind` to `reported` and supply the exact linked published

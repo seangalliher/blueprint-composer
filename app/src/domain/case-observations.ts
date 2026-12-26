@@ -31,6 +31,25 @@ export function sampleObservations(company:string,p:ManagedProcess,b:Blueprint) 
       {...event,company:company==='sample-other'?'sample-second':'sample-other'}]} satisfies z.infer<typeof evidence>
 }
 
+// Generate a teaching example only where the blueprint has this exact route.
+// Do not fill gaps in reported records from the design.
+export function reviewExample(company:string,p:ManagedProcess,b:Blueprint,includeOwner:boolean) {
+  const route=['trigger','read','rule','decision','agent','rule','approval','action','end']
+  const steps=b.nodes.slice(0,route.length)
+  if(steps.length!==route.length || steps.some((node,i)=>node.kind!==route[i] ||
+    (i>0 && !b.edges.some(e=>e.from===steps[i-1].id && e.to===node.id))))return
+  const sample=sampleObservations(company,p,b)
+  const [start,check,duplicate,retry,,limited,other]=sample.events
+  const remaining:Activity[]=steps.slice(2).map((node,i)=>({
+    company,invoice:start.invoice,id:'entry-'+i,step:node.id,
+    at:new Date(Date.UTC(2026,2,10,10,6+i*5)).toISOString(),
+    ...(node.kind==='approval'?{source:'Owner' as const}:node.kind==='end'?{source:'ERP' as const}:
+      {source:'Studio' as const,batch:'morning'}),
+  }))
+  return {...sample,events:[start,check,duplicate,retry,
+    ...remaining.filter(e=>includeOwner || e.source!=='Owner'),limited,other]}
+}
+
 export function caseObservations(raw:unknown,company:string,p:ManagedProcess,b:Blueprint) {
   const t=evidence.parse(raw)
   if(!company || t.process!==p.id || t.processVersion!==p.version || t.blueprint!==b.id ||
