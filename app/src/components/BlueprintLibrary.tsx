@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Plus } from 'lucide-react'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -31,7 +31,8 @@ export function Attribution({origin}:{origin:Origin}) {
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 const publicCollection='sha256:9e6e9325e40498b7d308162d19ed01c62cfad9e915dc16cf082338da5dc1545c'
 type Preview = { starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
-export function BlueprintLibrary({blueprints,processes,sample,start,saved,origins}:{
+export function BlueprintLibrary({blueprints,processes,sample,start,saved,origins,guide}:{
+  guide?: ReactNode
   origins?: Record<string,Origin>
   blueprints:Blueprint[]; processes:ManagedProcess[]; sample:boolean; start:(id:string)=>void; saved:(process:ManagedProcess)=>void
 }) {
@@ -48,14 +49,33 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
   const personal = blueprints.filter(b=>sample || b.version>1 || !defaults.some(d=>d.id===b.id) || processes.some(p=>p.blueprintId===b.id))
   const [community, browse] = useState(!sample && !personal.length)
   const [preview, show] = useState<Preview>()
+  const previewHeading = useRef<HTMLHeadingElement>(null)
+  const listPanel = useRef<HTMLElement>(null)
+  const returnKey = useRef('')
+  const reviewing = !!preview
+  useLayoutEffect(() => {
+    if (reviewing) {
+      previewHeading.current?.focus({preventScroll:true})
+      previewHeading.current?.closest('article')?.scrollIntoView({block:'start'})
+    } else if (returnKey.current) {
+      const targets = listPanel.current?.querySelectorAll<HTMLElement>('[data-library-entry]')
+      const target = Array.from(targets ?? []).find(item=>item.dataset.libraryEntry === returnKey.current)
+      focusField(target ?? document.getElementById('library-heading'))
+      returnKey.current = ''
+    }
+  }, [reviewing])
   const [status,say] = useState('')
   const [busy, lock] = useState(false)
   const [query,search] = useState('')
-  const matches=(value:string)=>value.toLowerCase().includes(query.trim().toLowerCase())
-  const starter=community && matches('Vendor invoice exceptions collection Finance Source to pay Invoice Exception Workbench app') && defaults.find(b=>b.id==='invoice-exception-triage')
+  const terms=query.trim().toLowerCase().split(/\s+/)
+  const matches=(value:string)=>{
+    const text=value.toLowerCase()
+    return terms.every(term=>text.includes(term))
+  }
+  const starter=community && matches('Vendor invoice exceptions complete collection Finance Source to pay Invoice Exception Workbench app accounts payable AP short receipt quantity mismatch 10 billed 8 received agent skills workflow') && defaults.find(b=>b.id==='invoice-exception-triage')
   const list = (community ? defaults : personal).filter(b=>{
     const c=origins?.[b.id]?.collection
-    return matches([b.name,b.domain,b.bpc?.bpcAreaTitle,c?.name,c?.assets.app.name,c?'app collection':''].join(' '))
+    return matches([b.name,b.domain,b.bpc?.bpcAreaTitle,community?'process only':'',c?.name,c?.assets.app.name,c?'app collection':''].join(' '))
   })
   const [expected,checkDigest]=useState('')
   async function review(source:Blueprint|File, sharing=false, complete=false) {
@@ -84,6 +104,7 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
       const pack = decodeProcessPack(content)
       if (pack.blueprints.length!==1 || pack.processes.length!==1 || pack.sources.some(s=>s.classification!=='public') || Object.keys(pack.extensions).some(k=>k!==collectionKey)) throw Error()
       const starterPack=source instanceof File ? file?.digest===publicCollection : complete
+      returnKey.current = source instanceof File ? 'file' : complete ? 'starter' : (sharing?'share:':'row:') + source.id
       show({starter:starterPack ? pack : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
     } catch { say('Use a single public Composer process pack under 2 MB. Check the design for private links, credentials and unsupported fields.') }
     finally { lock(false) }
@@ -132,13 +153,13 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
     try { current=preview.sharing ? creditExport(preview.pack,author,changes) : preview.pack }
     catch { current=undefined }
     const output=current && !dirty ? JSON.stringify(current,null,2) : ''
-    return <article className="pf-form">
+    return <article className="pf-form library-preview">
       <button disabled={busy} onClick={()=>{show(undefined);say('')}}>← Back to library</button>
-      <h2>{b.name}</h2><p>{b.summary}</p>
-      {!preview.sharing&&<section className="pf-form">
+      <h2 tabIndex={-1} ref={previewHeading}>{b.name}</h2><p>{b.summary}</p>
+      {!preview.sharing&&<section className="library-context">
         <strong>{collection?'Full collection · Seven designs':'Process only · No companion app or skills included'}</strong>
-        <small>{preview.pack.schemaVersion} · Revision {preview.pack.revision} · {b.nodes.length} steps · {b.bpc?.bpcAreaTitle??'No catalog area'} · {preview.pack.processes[0].process.outcome?.metric}</small>
-        <p>Destination · My library on this computer. Creates a draft without requesting permissions, calling Copilot or connecting to business systems.</p>
+        <small>Revision {preview.pack.revision} · {b.nodes.length} steps · {b.bpc?.bpcAreaTitle??'No catalog area'} · {preview.pack.processes[0].process.outcome?.metric}</small>
+        <p>Save a local draft in My library. No Copilot calls or business connections.</p>
         {preview.file?<><p>Original file · <bdi>{preview.file.name}</bdi> · {preview.file.digest===publicCollection?'Exact match to the public invoice collection at 9dfc68c':preview.file.digest===publicInvoice?'Exact match to the public invoice process at eb9edf9':'Source unverified. Confirm the sender and review the contents.'}</p>
           {preview.starter&&preview.pack!==preview.starter&&<p>Customized local draft. The checksum verifies the original download only.</p>}
           <details><summary>Check the file checksum</summary>
@@ -189,27 +210,28 @@ export function BlueprintLibrary({blueprints,processes,sample,start,saved,origin
     </article>
   }
   return <>
+    {guide}
     {!sample && <div className="pf-tools">
       <button disabled={busy} aria-pressed={!community} onClick={()=>browse(false)}>My library</button>
       <button disabled={busy} aria-pressed={community} onClick={()=>browse(true)}>Community</button>
       <a href="https://composerblueprints.com/#explorer" target="_blank" rel="noreferrer">Blueprint Explorer ↗</a>
       <a href={hub} target="_blank" rel="noreferrer">Browse GitHub ↗</a>
     </div>}
-    <article>
+    <article ref={listPanel}>
       <h2>{community?'Starter designs included with Composer':'Start a process from an existing design'}</h2>
       <div className="pf-tools"><input type="search" placeholder="Find a blueprint" aria-label="Find a blueprint" value={query} onChange={e=>search(e.target.value)}/>
-        {!sample && <label>Import blueprint.json or collection.json <input disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/></label>}
+        {!sample && <label>Import blueprint.json or collection.json <input data-library-entry="file" disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/></label>}
       </div>
-      {starter && <button className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>Complete collection · 7 designs including the Invoice Exception Workbench app</small></span>Preview</button>}
-      {community && <p>Preview a starter to make your own copy. For the invoice agent, skill and Cowork prompts, <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">open the invoice collection ↗</a>.</p>}
+      {starter && <button data-library-entry="starter" className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>10 billed, 8 received. Decide who should review the mismatch.</small><small>Complete collection · 7 designs including the Invoice Exception Workbench app</small></span>Preview</button>}
+      {starter && <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">Open the invoice collection on GitHub ↗</a>}
       <p role="status">{status}</p>
       {!starter && !list.length && <p>{query?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
       {list.map(b=>{
         const existing = processes.find(p=>p.blueprintId===b.id)
         return <div key={b.id} className="pf-tools library-line">
-        <button disabled={busy} className="pf-row" onClick={()=>community?void review(b):existing?saved(existing):start(b.id)}><BookOpen/><span>{b.name}<small>{b.bpc?.bpcAreaTitle ?? b.domain} · v{b.version}{!community && origins?.[b.id]?.collection && ' · App · '+origins[b.id].collection!.assets.app.name}</small></span>{community?'Preview':existing?'Open':<Plus/>}</button>
+        <button data-library-entry={'row:'+b.id} disabled={busy} className="pf-row" onClick={()=>community?void review(b):existing?saved(existing):start(b.id)}><BookOpen/><span>{b.name}<small>{community && 'Process only · '}{b.bpc?.bpcAreaTitle ?? b.domain} · v{b.version}{!community && origins?.[b.id]?.collection && ' · App · '+origins[b.id].collection!.assets.app.name}</small></span>{community?'Preview':existing?'Open':<Plus/>}</button>
         {!community && existing && <button disabled={busy} onClick={()=>start(b.id)}>New process</button>}
-        {!community && !sample && <button disabled={busy || origins?.[b.id]?.restricted} title={origins?.[b.id]?.restricted?'Restricted import':undefined} aria-label={(origins?.[b.id]?.collection?'Customize & export ':'Share ')+b.name} onClick={()=>void review(b,true)}>{origins?.[b.id]?.collection?'Customize & export':'Share'}</button>}
+        {!community && !sample && <button data-library-entry={'share:'+b.id} disabled={busy || origins?.[b.id]?.restricted} title={origins?.[b.id]?.restricted?'Restricted import':undefined} aria-label={(origins?.[b.id]?.collection?'Customize & export ':'Share ')+b.name} onClick={()=>void review(b,true)}>{origins?.[b.id]?.collection?'Customize & export':'Share'}</button>}
       </div>})}
     </article>
   </>

@@ -188,6 +188,22 @@ export function Portfolio() {
     return () => window.removeEventListener('beforeunload', guard)
   }, [busy])
   useEffect(() => {
+    const nav = document.querySelector<HTMLElement>('.pf aside nav')
+    if (!nav) return
+    function revealPage() {
+      if (!nav || nav.scrollWidth <= nav.clientWidth) return
+      const selected = nav.querySelector<HTMLElement>('[aria-current="page"]')
+      if (!selected) return
+      const frame = nav.getBoundingClientRect()
+      const item = selected.getBoundingClientRect()
+      if (item.left < frame.left || item.right > frame.right)
+        nav.scrollLeft += item.left - frame.left - (frame.width - item.width) / 2
+    }
+    const observer = new ResizeObserver(revealPage)
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [page, ready, view.drawing])
+  useEffect(() => {
     if (ready) document.title = (process?.name ?? (page === 'Portfolio' ? 'Process portfolio' : page)) + ' · Composer'
   }, [ready, page, process])
 
@@ -552,9 +568,9 @@ export function Portfolio() {
               {page==='Insights' && <article><h2>Process outcomes</h2><p>Choose a process to examine outcomes and costs.</p>{rows.map(p => <button key={p.id} className="pf-row" onClick={() => open(p,'Outcomes')}><Target/><span>{p.name}<small>{!sample && label(p)+' · '}{p.outcome.metric}</small></span><em>{sample?'Sample':'Goal'}</em><ChevronRight/></button>)}{!rows.length && noRows}</article>}
             </>}
           </>}
-          {!sample && ['Business Process Catalog','Blueprint library'].includes(page) && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
+          {!sample && page==='Business Process Catalog' && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
-          {page === 'Blueprint library' && <>{guide}<BlueprintLibrary origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/></>}
+          {page === 'Blueprint library' && <><BlueprintLibrary guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/></>}
           {page === 'Company model' && ready && <CompanyModel refresh={()=>reload(x=>x+1)} place={place} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={sample}
             records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
             selection={modelSelection} change={setModelSelection} follow={(p,tab)=>{setModelSelection(old=>({...old,processId:p.id}));open(p,tab)}}

@@ -77,6 +77,11 @@
 .pf summary{cursor:pointer;font-weight:600}
 .pf-result{padding:18px;border-radius:10px}
 .pf-bar{background:var(--pbc-accent-soft);border-left:4px solid var(--pbc-link);margin:12px 0;padding:15px}
+.pf .library-preview>button:first-child{justify-self:start;padding:6px 10px}
+.pf .library-preview>h2,.pf .library-preview>p,.pf .library-context>p{margin:0}
+.pf .library-preview{overflow-wrap:anywhere;scroll-margin-top:8px}
+.pf .library-context{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px}
+.pf .library-context>details{flex-basis:100%}
 .pf-form,.pf-form label{display:grid;gap:10px}
 .pf-form{padding:18px;min-width:0}
 .template-layers{min-width:0;border:1px solid var(--pbc-border);border-radius:10px}
@@ -103,6 +108,11 @@
 .pf .pf-tabs button:not(.modal *){padding:7px}
 .pf .pf-row:not(.modal *){gap:7px}
 .pf-main>header{padding:10px 4%}
+}
+@media(max-width:380px){
+.pf .pf-brand{gap:6px;padding-left:0;font-size:17px}
+.pf .pf-brand svg{width:24px;height:24px}
+.pf aside>a:not(.modal *){padding-inline:3px}
 }
 @media(prefers-reduced-motion:reduce){.pf *{transition:none!important}}
 .pf-scenario{display:grid;gap:8px;font-weight:600}

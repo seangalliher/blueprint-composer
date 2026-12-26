@@ -37,6 +37,14 @@ task. Check the order and number of processes sharing this design. **Save
 revision with agent** updates the local blueprint. Review any existing links
 and assignments against the new revision before continuing.
 
+In the Community library, search for **short receipt** or **invoice mismatch**
+to find the complete example. **Process only** identifies the standalone
+designs without the companion assets.
+
+When you preview a design, Composer moves focus to its title. **Back to
+library** returns to the starter, saved blueprint or file picker you used.
+Open **Make it yours** to edit the process name, reviewer and measure.
+
 For an imported invoice collection, reopen the blueprint and choose
 **Process details → Create workflow → Continue**. Expand **Work outside
 the draft** to see which evidence to supply and which business actions

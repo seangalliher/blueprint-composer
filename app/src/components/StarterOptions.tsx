@@ -15,7 +15,11 @@ export function StarterOptions({
 }) {
   const { workflow, process, agent } = collection.assets
   return (
-    <details className="pf-step starter-options">
+    <details className="pf-step starter-options" onToggle={event => {
+      const panel = event.currentTarget
+      if (panel.open && panel.getBoundingClientRect().bottom > window.innerHeight)
+        panel.scrollIntoView({block:'start'})
+    }}>
       <summary>
         Make it yours · {workflow.reviewer} · {process.metric}
       </summary>

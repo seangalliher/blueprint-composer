@@ -75,10 +75,39 @@ try {
   const before = await catalog()
   const starter = page.getByRole('button', {name:/Complete collection/})
   await button('Browse blueprints').click()
+  const findDesign=field('Find a blueprint')
+  for (const search of ['short receipt','invoice mismatch','8 received','AP workflow']) {
+    await findDesign.fill(search)
+    await expect(starter).toContainText('10 billed, 8 received')
+  }
+  await findDesign.fill('invoice process only')
+  await expect(starter).toHaveCount(0)
+  await expect(page.getByRole('button',{name:/Invoice exception triage.*Process only/})).toBeVisible()
+  await findDesign.fill('short receipt')
+  await starter.press('Enter')
+  await expect(page.getByRole('heading',{name:'Invoice exception triage',exact:true})).toBeFocused()
+  await page.setViewportSize({width:640,height:420})
+  const activePage=page.getByRole('navigation',{name:'Workspace'}).locator('[aria-current=page]')
+  await expect(activePage).toHaveText('Blueprint library')
+  await expect(activePage).toBeInViewport({ratio:0.99})
+  await page.locator('.starter-options summary').press('Enter')
+  await expect(field('Process name')).toBeInViewport({ratio:0.99})
+  await page.setViewportSize({width:320,height:650})
+  await expect(activePage).toBeInViewport({ratio:0.99})
+  const brand=await page.locator('.pf-brand').boundingBox()
+  const cookbook=await page.locator('aside > a').boundingBox()
+  expect(cookbook.x-(brand.x+brand.width)).toBeGreaterThanOrEqual(5)
+  await expect(field('Reviewer role')).toBeInViewport({ratio:0.99})
+  await button('← Back to library').press('Enter')
+  await expect(starter).toBeFocused()
+  await expect(starter).toBeInViewport()
+  await expect(findDesign).toHaveValue('short receipt')
+  await findDesign.fill('')
+  await page.setViewportSize({width:1280,height:840})
   if(process.env.PBC_CHECK_LIBRARY_LINKS==='1'){
     const repo='https://github.com/seangalliher/process-blueprints'
     for(const [name,href] of [['Blueprint Explorer','https://composerblueprints.com/#explorer'],
-      ['Browse GitHub',repo],['open the invoice collection',repo+'/tree/main/vendor-invoice-exceptions']]){
+      ['Browse GitHub',repo],['Open the invoice collection',repo+'/tree/main/vendor-invoice-exceptions']]){
       const link=page.getByRole('link',{name:new RegExp(name)})
       await expect(link).toHaveAttribute('href',href)
       await expect(link).toHaveAttribute('target','_blank')
@@ -92,6 +121,7 @@ try {
     await expect(page.getByText(/Source unverified/)).toBeVisible()
     await expect(page.getByText(/Make it yours/)).toHaveCount(0)
     await button('← Back to library').click()
+    await expect(input).toBeFocused()
     await input.setInputFiles(downloaded)
     await expect(page.getByText(/Exact match to the public invoice collection/)).toBeVisible()
   }else await starter.click()
