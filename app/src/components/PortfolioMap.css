@@ -157,10 +157,6 @@
   padding: 10px 12px;
   overflow-wrap: anywhere;
 }
-.pf .map-preview .diagram-detail p {
-  max-height: 5em;
-  overflow: auto;
-}
 .pf .map-preview .lane-tools,
 .pf .map-preview .lane-tools > div {
   gap: 2px;

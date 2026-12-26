@@ -103,6 +103,22 @@ try {
   await overlay.selectOption('')
   await shot('map13')
   await checkAccess(page, 'Portfolio map')
+  const previousSize = page.viewportSize()
+  const expandedText = await page.addStyleTag({content:
+    '* {line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important} p {margin-bottom:2em!important}'})
+  try {
+    await page.setViewportSize({width:320,height:640})
+    const brand = await page.locator('.pf-brand').boundingBox()
+    const cookbook = await page.locator('.pf aside > a').boundingBox()
+    expect(brand.x + brand.width).toBeLessThanOrEqual(cookbook.x)
+    expect(cookbook.x + cookbook.width).toBeLessThanOrEqual(320)
+    const description = page.locator('.map-preview .diagram-detail p').first()
+    await expect(description).toBeVisible()
+    expect(await description.evaluate(p => p.scrollHeight <= p.clientHeight)).toBe(true)
+  } finally {
+    await expandedText.evaluate(style => style.remove())
+    await page.setViewportSize(previousSize)
+  }
   await page.locator('.area-heading').first().click()
   await overlay.selectOption('Controls')
   await expect(page.locator('.lane-caption')).toContainText('Enforcement unverified')

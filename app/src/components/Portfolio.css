@@ -111,8 +111,8 @@
 .pf [role=alert]{color:var(--pbc-danger)}
 @media(max-width:960px){
 .pf{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
-.pf aside{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px 12px}
-.pf aside>a{grid-column:2;grid-row:1}
+.pf aside{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px;padding:8px 12px}
+.pf aside>a{grid-column:2;grid-row:1;justify-self:end;min-width:0;overflow-wrap:anywhere}
 .pf aside nav{grid-column:1/-1;min-width:0}
 .pf aside nav [data-group]+[data-group]{margin-top:0}
 .pf aside nav [data-group]::before{display:none}
