@@ -12,9 +12,21 @@ export function reconciliation(plan: Extract<WorkflowStart,{kind:'finance'}>): E
   }
 }
 
-export function scheduledChecks(plan:WorkflowStart | undefined, month:string) {
+export function fixedInterval(plan:WorkflowStart | undefined) {
   if (plan?.kind !== 'schedule' || plan.zone !== 'UTC' || plan.daylight !== 'Keep UTC time') return
-  const i = intervals.findIndex(f=>f===plan.frequency)
+  return intervals.find(f=>f===plan.frequency)
+}
+
+export function recurrence(frequency:typeof intervals[number]) {
+  const count = minutes[intervals.indexOf(frequency)]
+  if (!count) throw Error('Choose a supported interval.')
+  return count < 60 ? {frequency:'Minute',interval:count} : {frequency:'Hour',interval:count / 60}
+}
+
+export function scheduledChecks(plan:WorkflowStart | undefined, month:string) {
+  const frequency = fixedInterval(plan)
+  if (!frequency) return
+  const i = intervals.indexOf(frequency)
   if (i < 0 || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) return
   const [year, monthIndex] = month.split('-').map(Number)
   const days = new Date(Date.UTC(year,monthIndex,0)).getUTCDate()

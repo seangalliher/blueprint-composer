@@ -338,6 +338,13 @@ comparison in **Credits & ROI** shows planned checks for a calendar month.
 This is a projection for one schedule across all companies. Enter actual
 or estimated counts separately to account for missed checks and retries.
 
+With that same fixed interval, expand **Check interval in Studio** and
+confirm your selected sandbox before choosing **Validate interval**.
+Studio receives the interval with one synthetic step and no connections.
+A successful response confirms the sample definition only. No recurrence
+is activated. The actual process, timing, permissions and records still
+need separate verification. Closing the panel clears the check.
+
 For a scheduled review, decide how to handle clock changes, empty scans,
 batch size, missed checks and overlapping runs. Keep the last completed
 record separate from the policy for catching up. For an agent call, record

@@ -99,6 +99,22 @@ Use the selected calendar month and separate productive starts, empty
 checks and extra attempts. Never infer demand, credit rate or actual
 execution from a cadence. Do not prefill costs or overwrite owner counts.
 
+## Studio recurrence definition check
+
+Offer an explicit sandbox check for the fixed UTC intervals used in the
+calendar comparison. Accept only an interval from the built-in list.
+Construct a constant synthetic Compose action with no connections. The only
+Studio workflow operation is validate. The request contains no company
+records, draft text, actual steps, checkpoint, or tool parameters from
+a document. Check session and contract on both sides of the call and
+require the exact synthetic definition back with no findings or persistence.
+Allow only the optional Studio telemetry stamp at the definition root
+with two short source names. Reject changes to any executable field.
+The result describes one validation at one point in time. Clear it when
+the editor changes start details. Do not treat it as proof of runtime,
+delivery, permissions, timing, concurrency, or behavior of the business
+process. Keep deployment of automatic starts blocked.
+
 ## Local Finance delivery rehearsal
 
 Test proposed Finance starts with a repeatable synthetic timeline before a

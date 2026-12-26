@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchStudioConnectionStatus } from '../ui/studio-mcp-client'
+import { selectedSandbox as target } from '../ui/selected-sandbox'
 import { requestJson } from '../ui/workbench'
 
 type Report = {
@@ -8,13 +8,6 @@ type Report = {
   events:{value:string; displayName:string}[]
   event?:string
   companies?:string[]
-}
-
-async function target(signal:AbortSignal) {
-  const s = await fetchStudioConnectionStatus(fetch,signal)
-  if (!s.ready || !s.signedIn || !s.contractVerified || !s.environment || !s.account || !s.signInKey ||
-    s.environment.type?.toLowerCase() !== 'sandbox') throw Error()
-  return { name:s.environment.name, environment:s.environment.id,account:s.account,signInKey:s.signInKey }
 }
 
 export function PayablesEvents() {

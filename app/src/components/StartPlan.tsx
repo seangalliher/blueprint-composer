@@ -1,3 +1,4 @@
+import { ScheduleCheck } from './ScheduleCheck'
 import { PayablesEvents } from './PayablesEvents'
 import { FinanceReplay } from './FinanceReplay'
 import { useMemo } from 'react'
@@ -98,6 +99,7 @@ export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: Wo
         <summary>Rehearse sample invoice events</summary>
         <FinanceReplay key={JSON.stringify(plan)} plan={plan}/>
       </details>}
+      {plan.kind === 'schedule' && <ScheduleCheck key={JSON.stringify(plan)} plan={plan}/>}
       {plan.kind === 'finance' && <PayablesEvents/>}
       {plan.kind === 'finance' && <details className="start-advice finance-replay">
         <summary>No suitable event?</summary>

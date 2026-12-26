@@ -342,9 +342,10 @@ try {
   const eventsUrl = '**/api/finance/payables-events'
   let account = 'owner@example.org'
   const requests = []
-  await page.route(statusUrl,r=>r.fulfill({json:{transport:'mcp',bridgeVersion:'test',ring:'test',
+  const mockSandbox = ()=>page.route(statusUrl,r=>r.fulfill({json:{transport:'mcp',bridgeVersion:'test',ring:'test',
     signedIn:true,signingIn:false,account,signInKey:'a'.repeat(32),environment:{id:'test',name:'West',type:'Sandbox'},
     environmentAllowed:true,onlineToolCount:12,ready:true,contractVerified:true,checkedAt:new Date().toISOString()}}))
+  await mockSandbox()
   await page.route(eventsUrl,r=>{
     const body = r.request().postDataJSON()
     requests.push(body)
@@ -392,8 +393,25 @@ try {
   await expect(field('Unique case key')).toHaveValue('Company and invoice')
   await expect(field('When should it run?')).toHaveValue('Every hour')
   await expect(field('Time zone')).toHaveValue('UTC')
+  await mockSandbox()
+  const intervalUrl = '**/api/guide/check-schedule'
+  const intervalRequests = []
+  await page.route(intervalUrl,r=>{
+    intervalRequests.push(r.request().postDataJSON())
+    return r.fulfill({json:{frequency:'Every hour',validated:'definition',checkedAt:new Date().toISOString()}})
+  })
+  await dlg.getByText('Check interval in Studio').click()
+  await button('Check selected sandbox').click()
+  await expect(dlg).toContainText('Sandbox · West')
+  expect(intervalRequests).toHaveLength(0)
+  await button('Validate interval').click()
+  await expect(dlg).toContainText('Studio accepted the sample interval')
+  expect(intervalRequests).toEqual([{environment:'test',account,signInKey:'a'.repeat(32),frequency:'Every hour'}])
   await checkAccess(page,'Scheduled Finance alternative')
+  await page.unroute(statusUrl)
+  await page.unroute(intervalUrl)
   await field('Legal entity').fill('Demo,Other')
+  await expect(dlg.getByText(/Studio accepted the sample interval/)).toHaveCount(0)
   await button('Save revision').click()
   await expect(dlg.getByRole('alert')).toContainText('Complete the workflow start')
   await button('Undo edit').click()
