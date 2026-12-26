@@ -51,5 +51,62 @@ class ReceiptTests(unittest.TestCase):
         self.check("price_variance", orderUnitCents=101, invoiceUnitCents=104)
 
 
+multi = sample.with_name("invoice-lines")
+compare = runpy.run_path(str(multi.with_suffix(".py")))["main"]
+example = json.loads(multi.with_suffix(".json").read_text(encoding="utf8"))
+
+
+class InvoiceTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads(json.dumps(example["evidence"]))
+
+    def result(self, policy="2%"):
+        result = compare({"policy": policy, "evidence": json.dumps(self.data)})
+        self.assertIs(result["requiresReview"], True)
+        return result
+
+    def test_review_both_policies(self):
+        for case in example["cases"]:
+            for _ in range(2):
+                self.assertEqual(self.result(case["policy"]), case["expected"])
+                self.data["lines"].reverse()
+                self.data["receipts"].reverse()
+
+    def test_policy_is_separate(self):
+        for unknown in [None, 1, True, "0%", "3%", {}]:
+            self.assertEqual(self.result(unknown)["reason"], "unknown_policy")
+        self.data["policy"] = "2%"
+        self.assertEqual(self.result("1%")["reason"], "invalid_evidence")
+
+    def test_reject_partial_results(self):
+        for reason, field, patch in [
+            ("duplicate_line", "lines", {"order": "PO1"}),
+            ("duplicate_receipt", "receipts", {"id": "R1"}),
+            ("unmatched_receipt", "receipts", {"line": "2"}),
+            ("invalid_evidence", "lines", {"billed": True}),
+            ("invalid_evidence", "receipts", {"units": 1.5}),
+        ]:
+            self.data[field][1].update(patch)
+            self.assertEqual(self.result(), {"reason": reason, "lines": [], "requiresReview": True})
+            self.setUp()
+        self.data["receipts"].pop(1)
+        self.assertEqual(self.result()["reason"], "missing_receipts")
+
+    def test_per_line_limits(self):
+        line = self.data["lines"][0]
+        for cost, flag in [(101000, False), (101001, True), (99000, False), (98999, True)]:
+            line.update(orderUnitCents=100000, invoiceUnitCents=cost)
+            self.assertIs(self.result("1%")["lines"][0]["priceVariance"], flag)
+        line.update(orderUnitCents=10000, invoiceUnitCents=10200)
+        self.assertFalse(self.result()["lines"][0]["priceVariance"])
+        line.update(invoiceUnitCents=10201)
+        self.data["receipts"][0]["units"] = 5
+        result = self.result()
+        self.assertTrue(result["lines"][0]["priceVariance"])
+        self.assertTrue(result["lines"][0]["quantityMismatch"])
+        self.assertFalse(result["lines"][1]["quantityMismatch"])
+        self.assertEqual(result["reason"], "investigate")
+
+
 if __name__ == "__main__":
     unittest.main()

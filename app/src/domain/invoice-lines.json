@@ -1,0 +1,30 @@
+{
+  "evidence": {
+    "currency": "USD",
+    "lines": [
+      {"order":"PO1","line":"1","ordered":10,"billed":10,"orderUnitCents":10000,"invoiceUnitCents":10150},
+      {"order":"PO2","line":"1","ordered":4,"billed":4,"orderUnitCents":2500,"invoiceUnitCents":2500}
+    ],
+    "receipts": [
+      {"id":"R1","order":"PO1","line":"1","units":6},
+      {"id":"R2","order":"PO2","line":"1","units":4},
+      {"id":"R3","order":"PO1","line":"1","units":4}
+    ]
+  },
+  "cases": [
+    {
+      "policy":"2%",
+      "expected":{"reason":"within_example_limits","requiresReview":true,"lines":[
+        {"order":"PO1","line":"1","receivedUnits":10,"priceDifferenceCents":1500,"quantityMismatch":false,"priceVariance":false},
+        {"order":"PO2","line":"1","receivedUnits":4,"priceDifferenceCents":0,"quantityMismatch":false,"priceVariance":false}
+      ]}
+    },
+    {
+      "policy":"1%",
+      "expected":{"reason":"investigate","requiresReview":true,"lines":[
+        {"order":"PO1","line":"1","receivedUnits":10,"priceDifferenceCents":1500,"quantityMismatch":false,"priceVariance":true},
+        {"order":"PO2","line":"1","receivedUnits":4,"priceDifferenceCents":0,"quantityMismatch":false,"priceVariance":false}
+      ]}
+    }
+  ]
+}

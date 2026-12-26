@@ -99,6 +99,15 @@ try {
       expect(JSON.parse(await example.getByRole('textbox',{name:'Sample evidence'}).inputValue())).toEqual(c.evidence)
       expect(JSON.parse(await example.getByRole('textbox',{name:'Expected JSON response'}).inputValue())).toEqual(c.expected)
     }
+    await example.getByRole('combobox',{name:'Example case'}).selectOption({label:'Two orders · Compare policies'})
+    const multi = JSON.parse(readSource('src/domain/invoice-lines.json','utf8'))
+    expect(await example.getByRole('textbox',{name:'Python source'}).inputValue()).toBe(readSource('src/domain/invoice-lines.py','utf8').replaceAll('\r\n','\n'))
+    for (const [i,c] of multi.cases.entries()) {
+      await example.getByRole('combobox',{name:'Price tolerance'}).selectOption({label:c.policy})
+      await expect(example).toContainText(i===0?'Both lines are within':'Investigate PO1')
+      expect(JSON.parse(await example.getByRole('textbox',{name:'Sample evidence'}).inputValue())).toEqual(multi.evidence)
+      expect(JSON.parse(await example.getByRole('textbox',{name:'Expected JSON response'}).inputValue())).toEqual(c.expected)
+    }
     await checkAccess(page,'Split receipt handoff')
     await button('One case').click()
     await expect(example).toHaveCount(0)

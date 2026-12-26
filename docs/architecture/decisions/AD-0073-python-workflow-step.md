@@ -24,6 +24,13 @@ The workflow authoring references checked in December 2026 did not establish
 the Code node wire format. Require a verified contract, explicit authorization
 and successful round-trip testing before implementing connected delivery.
 
+The second example groups receipt rows by order and line within a single
+synthetic USD invoice. A separate reviewed text input supplies the 1% or 2%
+policy. Both use a $100 limit per line. The UI shows precomputed fixtures.
+Repeated row IDs, incomplete groups or invalid policies return no partial
+totals. All outcomes require human review. This example does not change
+the company's saved policy or the generated Studio workflow.
+
 ## Validation
 
 Run the reviewed source against normalized synthetic examples in isolation.
