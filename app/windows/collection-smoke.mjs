@@ -403,6 +403,35 @@ try {
   await expect(page.locator('.company-result')).toContainText('3 → 1')
   await button('Browse model').click()
   const tree=page.getByRole('region',{name:'Company Model',exact:true})
+  const group = tree.getByRole('combobox', { name: 'Show in each process' })
+  await group.selectOption('Apps')
+  const appLink = tree.getByRole('button').filter({hasText:'Regional workbench'}).first()
+  await expect(appLink).toBeVisible()
+  const treeViewport = page.viewportSize()
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 840 })
+    await group.focus()
+    await checkAccess(page, 'Company roles ' + width)
+    expect(await tree.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  }
+  await page.setViewportSize(treeViewport)
+  await expect(tree.getByRole('button').filter({hasText:'Invoice investigator'})).toHaveCount(0)
+  const modelSearch = page.getByLabel('Search company model')
+  await modelSearch.fill('no such process xyz')
+  await expect(tree.getByText('No matching processes.')).toBeVisible()
+  await modelSearch.fill('Regional workbench')
+  await expect(group).toHaveValue('Apps')
+  await appLink.press('Enter')
+  await tree.getByRole('button',{name:'Back to model'}).press('Enter')
+  await expect(appLink).toBeFocused()
+  await modelSearch.clear()
+  for(const [category, label] of [['People','Regional finance'],['Agents','Invoice investigator'],
+    ['Workflows','Invoice review'],['Skills','Retrieve invoice evidence']]){
+    await group.selectOption(category)
+    await expect(tree.getByRole('button').filter({hasText:label}).first()).toBeVisible()
+    await expect(appLink).toHaveCount(0)
+  }
+  await group.selectOption('All')
   for (const asset of ['Invoice review','Regional workbench','Invoice investigator','Three-way matching','Retrieve invoice evidence','Regional finance']) {
     await tree.getByRole('button').filter({hasText:asset}).first().click()
     await tree.getByText('Company targets · 1').click()

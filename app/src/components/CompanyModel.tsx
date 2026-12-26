@@ -241,7 +241,7 @@ export function CompanyModel({
         </label>
         {tree ? (
           <ObjectTree
-            key={JSON.stringify([company, term])}
+            key={company}
             entries={entries}
             traces={traces}
             matches={matches}

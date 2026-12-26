@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { exampleStrategy } from './strategy'
 import { AgentResponsibility, ObjectTree } from '../components/ObjectTree'
 import { it, expect } from 'vitest'
-import { indexObjects, type TreeEntry } from './object-tree'
+import { assetLinks, indexObjects, matchingObjects, type TreeEntry } from './object-tree'
 import { traceGoals } from './goal-trace'
 import type { BusinessModel } from './business-model'
 import { getSeedBlueprints } from './seeds'
@@ -174,6 +174,20 @@ it('traces distinct targets through multiple capabilities without crossing compa
     traceGoals(company,model,[{...rows[0],p:{...rows[0].p,version:p.version+1}}]),
     traceGoals(company,model,[entry('p1','a',{...b,id:'other'})]),
   ]) expect(stale.get('p1')).toMatchObject({outdated:true,terms:'',paths:[]})
+})
+
+it('filters dependencies within the scoped process and keeps both skill and workflow forms', () => {
+  const row = { ...entry('p1', 'a'), links: assetLinks(collection) }
+  const { processes } = indexObjects([row, entry('outside', 'b')], 'a')
+  expect(processes.has('outside')).toBe(false)
+  const all = processes.get('p1')!
+  expect(matchingObjects(all, 'All')).toBe(all)
+  expect(matchingObjects(all, 'Agents').map(o => o.kind)).toContain('Agent')
+  expect(matchingObjects(all, 'People').map(o => o.kind)).toContain('Process owner')
+  expect(matchingObjects(all, 'Skills').map(o => o.kind)).toEqual(['Skill', 'Business skill'])
+  expect(matchingObjects(all, 'Workflows').map(o => o.kind)).toEqual(['Workflow', 'Linked workflow'])
+  expect(matchingObjects(all, 'Apps').map(o => o.title)).toEqual([collection.assets.app.name])
+  expect(matchingObjects([], 'Apps')).toEqual([])
 })
 
 it('carries the correct revision for each use of the same linked workflow',()=>{

@@ -411,6 +411,12 @@ For ERP enter the name and description separately. Review permissions and activa
 in the target yourself. Source quotes, review records and agent bindings stay local.
 The export count records files prepared, not successful uploads or executions.
 
+In **Browse model**, use **Show in each process** to find People, Agents,
+Workflows, Apps or Skills across the selected company. Search narrows the
+processes while the filter controls which roles and assets appear inside them.
+Choose an item to see where it is used. **Back to model** returns to that item.
+An agent's accountable owner appears under People. Skills includes business skills.
+
 ### Preview a company design
 
 Select a company in the portfolio and open **Company design**. Begin with Acquisition,

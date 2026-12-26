@@ -14,7 +14,7 @@ import {
   ArrowLeft,
   ChevronRight,
 } from 'lucide-react'
-import { indexObjects, type TreeEntry } from '../domain/object-tree'
+import { indexObjects, matchingObjects, modelGroups, type ModelGroup, type TreeEntry } from '../domain/object-tree'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { GoalTrace as Trace } from '../domain/goal-trace'
 import { ProcessPurpose } from './ProcessPurpose'
@@ -86,7 +86,23 @@ function Branch({
   )
 }
 
-export function ObjectTree({
+export function ObjectTree(props: Props) {
+  const [group, choose] = useState<ModelGroup>('All')
+  return (
+    <div className="company-objects" role="region" aria-label="Company Model">
+      <label className="model-group">Show in each process
+        <select value={group} onChange={event => choose(event.target.value as ModelGroup)}>
+          <option value="All">All roles and assets</option>
+          {Object.keys(modelGroups).map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+      <ModelBranches key={JSON.stringify([props.term, group])} {...props} group={group} />
+    </div>
+  )
+}
+
+function ModelBranches({
+  group,
   traces,
   entries,
   company,
@@ -95,7 +111,7 @@ export function ObjectTree({
   select,
   inspect,
   workflows,
-}: Props) {
+}: Props & { group: ModelGroup }) {
   const { objects, processes } = useMemo(
     () => indexObjects(entries, company),
     [entries, company],
@@ -108,28 +124,27 @@ export function ObjectTree({
     if (selected) back.current?.focus()
     else previous.current?.focus()
   }, [selected])
+  const filtered = new Map<string, ReturnType<typeof matchingObjects>>()
   const areas = new Map<string, TreeEntry[]>()
   for (const e of matches) {
-    if (!processes.has(e.p.id)) continue
+    const linked = processes.get(e.p.id)
+    if (!linked) continue
+    const visible = matchingObjects(linked, group)
+    if (!visible.length) continue
+    filtered.set(e.p.id, visible)
     if (!areas.has(e.p.businessArea)) areas.set(e.p.businessArea, [])
     areas.get(e.p.businessArea)!.push(e)
   }
   return (
-    <div
-      className="company-objects"
-      role="region"
-      aria-label="Company Model"
-    >
+    <div>
       <div hidden={!!active}>
-        <small>
-          Expand a process to see its roles and dependencies. Counts show linked
-          processes in this scope.
-        </small>
-        {!areas.size && <p>No matching processes.</p>}
+        <p role="status">{filtered.size === 0 ? 'No matching processes.' :
+          filtered.size + (filtered.size === 1 ? ' matching process' : ' matching processes')}</p>
+        {filtered.size > 0 && <small>Counts show how many processes use each item.</small>}
         {[...areas].map(([area, rows]) => (
           <Branch
             key={area}
-            initial={areas.size === 1 || (!!term && areas.size <= 10)}
+            initial={areas.size === 1 || ((!!term || group !== 'All') && areas.size <= 10)}
             title={
               <>
                 {area} · {rows.length}
@@ -141,7 +156,7 @@ export function ObjectTree({
                 <Branch
                   key={p.id}
                   initial={
-                    rows.length === 1 || (!!term && matches.length <= 10)
+                    rows.length === 1 || ((!!term || group !== 'All') && filtered.size <= 10)
                   }
                   title={
                     <>
@@ -156,7 +171,7 @@ export function ObjectTree({
                         Show process details
                         <ChevronRight />
                       </button>
-                      {processes.get(p.id)?.map((o) => {
+                      {filtered.get(p.id)?.map((o) => {
                         const Icon = symbol(o.kind)
                         return (
                           <button

@@ -42,6 +42,20 @@ export type CompanyObject = {
   uses: Usage[]
 }
 
+export const modelGroups = {
+  People: ['Process owner', 'Responsibility', 'Agent owner'],
+  Agents: ['Agent', 'Agent step'],
+  Workflows: ['Workflow', 'Linked workflow'],
+  Apps: ['App'],
+  Skills: ['Skill', 'Business skill'],
+} satisfies Record<string, string[]>
+
+export type ModelGroup = keyof typeof modelGroups | 'All'
+
+export function matchingObjects(objects: CompanyObject[], group: ModelGroup) {
+  return group === 'All' ? objects : objects.filter(o => modelGroups[group].includes(o.kind))
+}
+
 export function indexObjects(entries: TreeEntry[], company: string) {
   const objects = new Map<string, CompanyObject>()
   const processes = new Map<string, CompanyObject[]>()
