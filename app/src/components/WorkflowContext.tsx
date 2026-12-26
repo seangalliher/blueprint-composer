@@ -1,19 +1,24 @@
 import { useState } from 'react'
 import type { Blueprint } from '../domain/contracts'
-import type { ManagedProcess, WorkflowContext, WorkflowLink } from '../domain/process-catalog'
+import { studioWorkflowIdentity, type ManagedProcess, type WorkflowContext, type WorkflowLink } from '../domain/process-catalog'
 import { starts } from '../domain/workflow-start'
 import { saveManagedProcess } from '../ui/process-links'
+import type { Directory } from '../domain/companies'
+import { requestJson } from '../ui/workbench'
 import { Modal } from '../ui/Controls'
 
 const triggers = { ...starts, manual:'Manual' }
 const components = { cowork:'Cowork task', agent:'Agent', skill:'Skill' }
 
-export function WorkflowPurpose({ process, link, blueprint, saved }: {
+export function WorkflowPurpose({ process, link, blueprint, saved, company, companyId }: {
+  company: string
+  companyId: string
   process: ManagedProcess
   link: WorkflowLink
   blueprint: Blueprint
   saved: (p: ManagedProcess) => void
 }) {
+  const [removing, confirm] = useState(false)
   const [draft, edit] = useState<WorkflowContext>()
   const [saving, busy] = useState(false)
   const [error, fail] = useState(false)
@@ -40,7 +45,32 @@ export function WorkflowPurpose({ process, link, blueprint, saved }: {
       busy(false)
     }
   }
-  const close = () => { if (!saving) edit(undefined) }
+  async function unlink() {
+    if (!removing || saving || error || link.verification !== 'user-linked') return
+    busy(true)
+    try {
+      const directory = await requestJson<Directory>('/api/companies')
+      const adoption = directory.adoptions.find(a => a.processId === process.id)
+      if ((adoption?.companyId ?? 'shared') !== companyId) throw Error()
+      const remaining = process.workflows.filter(w => w.url !== link.url)
+      if (remaining.length !== process.workflows.length - 1) throw Error()
+      const result = await saveManagedProcess({...process, workflows:remaining}, false)
+      if (result.workflows.length !== remaining.length ||
+          remaining.some(w => !result.workflows.some(other => other.url === w.url))) throw Error()
+      confirm(false)
+      saved(result)
+    } catch {
+      fail(true)
+    } finally {
+      busy(false)
+    }
+  }
+  const identity = studioWorkflowIdentity(link.url)
+  function close() {
+    if (saving) return
+    edit(undefined)
+    confirm(false)
+  }
   return <section aria-label="Workflow role">
     <h3>How this workflow fits</h3>
     <p>{process.ownerRole} · {process.name}</p>
@@ -50,7 +80,29 @@ export function WorkflowPurpose({ process, link, blueprint, saved }: {
       <p>Starts with · {notes.trigger ? triggers[notes.trigger] : 'Unspecified'}{notes.startDetail && ' · '+notes.startDetail}</p>
       {fields.map(([key,label])=>notes[key] && <p key={key}>{label} · {notes[key]}</p>)}
     </> : <p>No trigger or task details recorded.</p>}
-    {current && <button className="pf-link" disabled={error} onClick={()=>edit(notes ?? {})}>Describe workflow</button>}
+    <div className="pf-tools">
+      {current && <button className="pf-link" disabled={error} onClick={()=>edit(notes ?? {})}>Describe workflow</button>}
+      <button className="pf-link" disabled={error} onClick={()=>confirm(true)}>Unlink from process</button>
+    </div>
+    {error && !removing && !draft && <p role="alert">Reload the portfolio to check this process before editing again.</p>}
+    {removing && <Modal title="Unlink from process?" titleId="unlink-workflow" onClose={close}>
+      <div className="modal-body pc-picker">
+        <strong>{company} · {process.name}</strong>
+        <div>{link.name} · Blueprint v{link.blueprintVersion}</div>
+        <details>
+          <summary>Check Studio IDs</summary>
+          <small>Environment · {identity?.environmentId}</small>
+          <small>Workflow · {identity?.workflowId}</small>
+        </details>
+        <p>This saves a new process revision without this link and its local description. Review the goals after saving.</p>
+        <p>The workflow stays in Studio. Other processes keep their links.</p>
+        {error && <p role="alert">Could not confirm removal. Reload and check the process before trying again.</p>}
+      </div>
+      <footer className="modal-footer">
+        <button className="button button-secondary" onClick={close} disabled={saving}>Cancel</button>
+        <button className="button button-primary" disabled={saving || error} onClick={()=>void unlink()}>Remove local link</button>
+      </footer>
+    </Modal>}
     {draft && <Modal title="Describe workflow" titleId="workflow-purpose" onClose={close}>
       <div className="modal-body pc-picker">
         <strong>{link.name}</strong>

@@ -1027,6 +1027,11 @@ keeps both strictly separate from **modeled economics**:
   **Review process outcomes** for the broader scorecard. Search the company
   model by a Cowork task, agent or skill name in a current workflow description.
   Choose **Show workflow step on map** to inspect the associated step.
+- **Unlink a workflow.** Open a user-linked workflow and choose **Unlink
+  from process**. Check the company, process and Studio IDs before selecting
+  **Remove local link**. The new process revision omits that link and its
+  description. Other company links and the Studio workflow remain unchanged.
+  An inventory check that cannot find a workflow never removes it.
 - **Check an existing link.** Open a linked workflow and choose **Check link
   in Studio**. The read-only check compares its name, lifecycle and any
   comparable revision in the selected environment. A workflow can be hidden
