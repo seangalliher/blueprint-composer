@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { CaseRun } from './CaseRun'
 import { EffortCheck } from './EffortCheck'
 import { OutcomeReview } from './OutcomeReview'
 import type { GoalTrace } from '../domain/goal-trace'
@@ -23,6 +24,7 @@ function CaseSteps({row,blueprint,inspect}:InspectStep & {row:ReturnType<typeof 
       </label>
       {detail && <>
         <p role="status">{row.simulation?'Simulated':'Operator reported'} · {detail.correct===null?'No verdict':detail.correct?'Marked correct':'Marked incorrect'} · {detail.deviation===undefined?'Route comparison unavailable':detail.deviation?'Route differs from replay':'Route matches replay'}</p>
+        {!row.simulation && row.revisionCurrent && row.identity && <CaseRun key={JSON.stringify([row.reference,row.stage,row.sample.trace,selected])} row={row} index={selected}/>}
         {detail.difference && <p>First difference · {detail.difference}</p>}
         <p>Times are in UTC. Effort and credits are recorded separately for each visit. A matching route alone cannot verify a result.</p>
         <ol>{detail.events.map((event,i)=><li key={i}>

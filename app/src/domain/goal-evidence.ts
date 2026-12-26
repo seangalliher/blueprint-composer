@@ -4,9 +4,22 @@ import type { Journal, Sample } from './improvements'
 import { studioWorkflowIdentity } from './process-catalog'
 import type { Rates } from './invoice-cost'
 
+type EvidenceScope = Pick<TreeEntry,'companyId'|'p'|'b'>
+
+export function reportedCase(entry:EvidenceScope,journal:Journal,selection:{
+  reference:string; stage:'baseline'|'later'; caseId:string
+}) {
+  const rows=goalEvidence(entry,journal,Date.now()).filter(r=>r.reference===selection.reference&&r.stage===selection.stage)
+  const row=rows[0]
+  if(rows.length!==1||!row.revisionCurrent||row.simulation||!row.identity) return
+  const matches=row.sample.trace.records.filter(r=>r.case===selection.caseId)
+  if(matches.length!==1) return
+  return {...row.identity,events:matches[0].events.map(e=>e.at),revision:row.sample.trace.revision}
+}
+
 // A case sample can inform a review. Never infer the meaning of a key
 // result from its free-text metric or convert workflow success into savings.
-function evidence(entry: TreeEntry, sample: Sample, rates: Rates, now: number, checks: Journal['studioChecks']) {
+function evidence(entry: EvidenceScope, sample: Sample, rates: Rates, now: number, checks: Journal['studioChecks']) {
   const { trace: t, summary: s } = sample
   if (
     t.company !== entry.companyId ||
@@ -121,7 +134,7 @@ export function decisionsForTarget(rows: ReturnType<typeof goalEvidence>, result
   })
 }
 
-export function goalEvidence(entry: TreeEntry, journal: Journal, now: number) {
+export function goalEvidence(entry: EvidenceScope, journal: Journal, now: number) {
   return journal.history
     .flatMap((row) => {
       if (

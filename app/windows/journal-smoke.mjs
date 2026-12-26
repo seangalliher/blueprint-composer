@@ -245,6 +245,7 @@ try {
   await expect(panel.getByText(/labor and credits per case · USD/)).toBeVisible()
   const currentSteps=panel.locator('.case-steps').first()
   await currentSteps.locator('summary').click()
+  await expect(currentSteps.getByText('Compare with a Studio run')).toHaveCount(0)
   const visit=currentSteps.locator('li').nth(1)
   const selectedLabel=await visit.locator('strong').innerText()
   await visit.getByRole('button',{name:/Show on process map/}).click()

@@ -206,6 +206,9 @@ describe('Copilot Studio connection routes', () => {
       environmentId:developmentId,signInKey:'a'.repeat(32)}
     expect((await send('/api/studio/mcp/linked-start','POST',selection)).data.code).toBe('NOT_FOUND')
     expect((await send('/api/studio/mcp/linked-start','POST',{...selection,signInKey:''})).data.code).toBe('INVALID_STUDIO_CONNECTION_REQUEST')
+    const run={processId:selection.processId,processVersion:1,signInKey:selection.signInKey,companyId:'one',reference:'sample',stage:'baseline',caseId:'one',runId:'run1'}
+    expect((await send('/api/studio/mcp/case-run','POST',run)).data.code).toBe('VERSION_CONFLICT')
+    expect((await send('/api/studio/mcp/case-run','POST',{...run,workflowId:selection.workflowId})).data.code).toBe('INVALID_STUDIO_CONNECTION_REQUEST')
     const path = '/api/studio/mcp/inventory?environmentId='+developmentId
     const scope = (key:string) => send(path, 'GET', undefined, {'X-Composer-Sign-In':key})
     expect((await scope('invalid')).status).toBe(400)

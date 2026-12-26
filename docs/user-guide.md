@@ -1037,6 +1037,15 @@ keeps both strictly separate from **modeled economics**:
   **Remove local link**. The new process revision omits that link and its
   description. Other company links and the Studio workflow remain unchanged.
   An inventory check that cannot find a workflow never removes it.
+- **Check a reported invoice case.** In **Trace individual cases**, select a
+  case and expand **Compare with a Studio run**. Paste its run ID and choose
+  **Check Studio run**. This option requires a current, published,
+  service-verified link and an operator report for the exact company and
+  revision. Composer checks up to 50 recent runs. An older run may be missing.
+  Compare reported event times with the Studio interval. A person may work
+  before or after the run. Overlap alone cannot establish which case was
+  handled, the deployed version, business impact or time saved. Closing the
+  comparison clears the ID and result.
 - **Compare workflow starts.** On a linked workflow, open **Compare workflow
   starts** and choose **Inspect Studio definition**. This reads the definition
   once and compares its trigger with the owner description and process design.

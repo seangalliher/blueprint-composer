@@ -8,7 +8,7 @@ import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
 import { sourceDesign, type CompanyChange } from './company-change'
 import { componentView, groupCoverage, coverageFor, phases } from './group-coverage'
-import { caseDetail, decisionsForTarget, goalEvidence, workflowEvidence } from './goal-evidence'
+import { reportedCase, caseDetail, decisionsForTarget, goalEvidence, workflowEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
 import { traceExample } from './invoice-trace'
@@ -82,6 +82,20 @@ it('round trips the generalized receipt design with the public parent only', asy
   ]) expect(receiptReference(edited, collection)).toBeUndefined()
   collection.assets.skill.prompt = 'Changed instructions'
   expect(receiptReference(design, collection)).toBeUndefined()
+})
+
+it('limits run comparisons to one reported case on the current published company link',()=>{
+  const j=fixture()
+  const selection={reference:'test',stage:'baseline' as const,caseId:j.history[0].baseline!.trace.records[0].case}
+  expect(reportedCase(entry,j,selection)).toMatchObject({environmentId:env,revision:'v5'})
+  expect(reportedCase(entry,fixture(true),selection)).toBeUndefined()
+  expect(reportedCase({...entry,companyId:'other'},j,selection)).toBeUndefined()
+  expect(reportedCase({...entry,p:{...p,version:p.version+1}},j,selection)).toBeUndefined()
+  expect(reportedCase(entry,j,{...selection,stage:'later'})).toBeUndefined()
+  expect(reportedCase(entry,j,{...selection,caseId:'absent'})).toBeUndefined()
+  expect(reportedCase({...entry,p:{...p,workflows:[]}},j,selection)).toBeUndefined()
+  j.history.push(j.history[0])
+  expect(reportedCase(entry,j,selection)).toBeUndefined()
 })
 
 function fixture(simulation = false) {

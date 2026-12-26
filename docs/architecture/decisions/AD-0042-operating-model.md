@@ -114,3 +114,10 @@ key. Show a temporary percentage-point difference only for complete, matching
 verdicts in a closed, owner-mapped reporting period. A target comparison cannot
 certify the operator's scope, attribute value to automation or measure savings.
 Leave the journal, shared design and company result unchanged.
+
+For reported invoice cases, resolve the Studio target from the saved company
+journal and current published service link before and after a bounded read.
+Use an exact owner-supplied run ID within the signed-in environment. Only
+status and interval overlap cross back into the case view. No persisted join,
+payload inspection, version inference or upgrade to independent verification.
+An absent or ambiguous result stays unknown.

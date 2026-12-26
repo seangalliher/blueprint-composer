@@ -3,6 +3,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { Express, RequestHandler } from 'express'
 import { z } from 'zod'
+import { reportedCase } from '../src/domain/goal-evidence.js'
+import { compareCaseRun } from './case-run.js'
 import { targetScopeSchema } from '../src/domain/capabilities.js'
 import type { EnvironmentModelList } from '../src/domain/environment-models.js'
 import { studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
@@ -289,6 +291,32 @@ export function registerStudioConnectionRoutes(
     request.socket.setTimeout(120_000)
     response.setHeader('Cache-Control', 'no-store')
     response.json(await withDisconnectSignal(response, signal => observer.collectionSupport(signal, parsed.data.target)))
+  })
+
+  app.post('/api/studio/mcp/case-run',async(request,response)=>{
+    response.setHeader('Cache-Control','no-store')
+    request.socket.setTimeout(60_000)
+    const parsed=z.strictObject({
+      processId:jobIdSchema,processVersion:z.int().positive(),companyId:z.string().min(1).max(200),
+      reference:z.string().min(1).max(200),stage:z.enum(['baseline','later']),caseId:z.string().regex(/^[a-zA-Z0-9_-]{1,48}$/),
+      runId:z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/),signInKey:z.string().regex(/^[a-f0-9]{32}$/),
+    }).safeParse(request.body)
+    if(!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const {processId,processVersion,companyId,signInKey,runId}=parsed.data
+    const resolveCase=()=>{
+      const p=store.getProcess(processId)
+      if(!p||p.version!==processVersion) throw new ApiError('VERSION_CONFLICT')
+      const match=reportedCase({p,b:store.getBlueprint(p.blueprintId),companyId},store.invoiceJournal(processId),parsed.data!)
+      if(!match) throw new ApiError('NOT_FOUND')
+      return match
+    }
+    const target=resolveCase()
+    const report=await withDisconnectSignal(response,signal=>observer.listWorkflowRuns(target.workflowId,50,{
+      signal,expectedSignIn:signInKey,expectedEnvironmentId:target.environmentId,
+      allowedWorkflowKeys:new Set([target.environmentId+'/'+target.workflowId]),
+    }))
+    if(!isDeepStrictEqual(target,resolveCase())) throw new ApiError('VERSION_CONFLICT')
+    response.json(compareCaseRun(report,runId,target.events))
   })
 
   app.post('/api/studio/mcp/linked-start',async (request,response)=>{

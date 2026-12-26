@@ -1243,11 +1243,11 @@ export class StudioMcpObserver {
   async listWorkflowRuns(
     workflowId: string,
     limit = 25,
-    options: { signal?: AbortSignal; allowedWorkflowKeys?: ReadonlySet<string> } = {},
+    options: { signal?: AbortSignal; allowedWorkflowKeys?: ReadonlySet<string>; expectedSignIn?:string; expectedEnvironmentId?:string } = {},
   ): Promise<WorkflowRunsReport> {
     const bounded = Math.max(1, Math.min(MAX_RUN_ITEMS, Math.trunc(limit)))
     return this.connection.runExclusive(async () => {
-      const environment = await this.requireSignedInEnvironment()
+      const environment = await this.requireSignedInEnvironment(options.signal,options.expectedEnvironmentId,options.expectedSignIn)
       const envKey = environment.id.toLowerCase()
       if (options.allowedWorkflowKeys) {
         const normalizedAllowed = new Set([...options.allowedWorkflowKeys].map(key => key.toLowerCase()))
@@ -1255,12 +1255,14 @@ export class StudioMcpObserver {
           throw new DetailedApiError('NOT_FOUND', 'Workflow is not a registered service-verified link in the selected environment.')
         }
       }
-      const liveTools = await this.assertToolsApproved(['manage_workflows'])
+      const liveTools = await this.assertToolsApproved(['manage_workflows'],options.signal)
+      if(options.expectedSignIn) await this.connection.clearReadCache(options.signal)
       const outcome = await this.connection.callOnlineTool(
         'manage_workflows',
         { action: 'list_runs', parameters: { workflowId, limit: bounded }, ...inlineResponseMode(liveTools, 'manage_workflows') },
         { timeoutMs: 45_000, signal: options.signal },
       )
+      if(options.expectedSignIn) await this.requireSignedInEnvironment(options.signal,envKey,options.expectedSignIn)
       if (outcome.isError || outcome.json === undefined) {
         throw new DetailedApiError('STUDIO_CALL_FAILED', 'Copilot Studio could not list workflow runs.')
       }
@@ -1282,13 +1284,20 @@ export class StudioMcpObserver {
       if (!items) {
         throw new DetailedApiError('STUDIO_CALL_FAILED', 'Copilot Studio returned an unrecognized workflow runs shape.')
       }
+      function confirmScope(record:ReturnType<typeof asRecord>) {
+        if ((record?.environmentId!==undefined && String(record.environmentId).toLowerCase()!==envKey) ||
+            (record?.workflowId!==undefined && String(record.workflowId).toLowerCase()!==workflowId.toLowerCase()))
+          throw new DetailedApiError('STUDIO_CALL_FAILED','Unexpected workflow run scope.')
+      }
+      confirmScope(root)
       const runs: ObservedWorkflowRun[] = []
       const counts = { total: 0, succeeded: 0, failed: 0, cancelled: 0, running: 0, unknown: 0 }
       let skippedEntries = 0
       for (const raw of items.slice(0, bounded)) {
         const entry = asRecord(raw)
+        confirmScope(entry)
         const runId = pickString(entry, ['runId', 'id', 'name'])
-        if (!entry || !runId) {
+        if (!entry || !runId || runId.length>160 || (options.expectedSignIn && entry.runId!==runId)) {
           skippedEntries += 1
           continue
         }

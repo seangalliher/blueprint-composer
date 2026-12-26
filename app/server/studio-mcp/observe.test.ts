@@ -319,6 +319,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       environments: [{ id: SANDBOX_ENV_ID, displayName: 'FSCM Sandbox', type: 'Sandbox' }],
       onlineTools: [manageWorkflowsTool, getConsumptionTool],
       handlers: {
+        copilot_studio_clear_read_cache: () => ({ json: { cleared: true } }),
         manage_workflows: (args) => {
           if (args.action === 'list_runs') {
             return {
@@ -340,7 +341,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       allowedEnvironmentTypes: ['sandbox'],
       openSession: async () => {
         await bridge.start()
-        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: [...authoringGrants,{tool:'copilot_studio_clear_read_cache',sideEffect:'session'}], negotiation: 'legacy' })
       },
     })
     try {
@@ -352,6 +353,9 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       expect(report.runs[0].durationSeconds).toBe(12.5)
       expect(JSON.stringify(report)).not.toContain('NEVER_EXPOSE')
 
+      const expectedSignIn=(await connection.status()).signInKey
+      await expect(observer.listWorkflowRuns(FLOW_A_ID,10,{expectedSignIn,expectedEnvironmentId:SANDBOX_ENV_ID})).resolves.toMatchObject({counts:{total:3}})
+      await expect(observer.listWorkflowRuns(FLOW_A_ID,10,{expectedSignIn:'different'})).rejects.toMatchObject({code:'STUDIO_ENVIRONMENT_MISMATCH'})
       // Unregistered workflow must be refused before issuing list_runs.
       await expect(observer.listWorkflowRuns(FLOW_B_ID, 10, { allowedWorkflowKeys: new Set([`${SANDBOX_ENV_ID}/${FLOW_A_ID}`]) }))
         .rejects.toMatchObject({ code: 'NOT_FOUND' })
