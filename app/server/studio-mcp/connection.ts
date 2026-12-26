@@ -156,6 +156,9 @@ export function environmentList(json: unknown, textLength: number): EnvironmentS
   const candidates = arrayCandidates(json)
   for (const candidate of candidates) {
     const parsed = candidate.flatMap(item => summarizeEnvironment(item) ?? [])
+    // Never use a name or the first row to break a tie between conflicting IDs.
+    if (new Set(parsed.map(row=>row.id.toLowerCase())).size !== parsed.length)
+      throw new DetailedApiError('STUDIO_CALL_FAILED', 'Studio returned duplicate environment IDs. Refresh the environment list before selecting a target.')
     if (parsed.length) return parsed
   }
   const single = candidates.length === 0 ? summarizeEnvironment(json) : undefined

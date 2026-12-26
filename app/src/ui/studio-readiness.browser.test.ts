@@ -93,7 +93,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
           if (!statusReadable) { await route.fulfill({ status: 503, json: { code: 'STUDIO_CALL_TIMEOUT', error: 'The connection could not be read.' } }); return }
           await route.fulfill({ json: status }); return
         }
-        if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await route.fulfill({ json: { environments: listed } }); return }
+        if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await route.fulfill({ json: { environments: listed.map(row=>row.id===status.environment?.id ? {...row,id:row.id.toUpperCase()} : row) } }); return }
         if (request.method() === 'POST' && url.pathname === '/api/studio/connection/environment') {
           const chosen = listed.find(environment => environment.id === (request.postDataJSON() as { environment: string }).environment)!
           const allowed = base.allowedEnvironmentTypes.includes(chosen.type!.toLowerCase())
@@ -214,8 +214,9 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await page.getByRole('button', { name: 'Use environment' }).click()
       await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo.')
       await uiExpect(readiness.locator('li').nth(5)).toContainText('539,624.28 credits available (entitlement 375.42; used 0).')
-      await uiExpect(comparison.locator('section').filter({hasText:'Finance Demo · Sandbox'})).toContainText('539,624.28')
       await uiExpect(comparison.locator('section').filter({hasText:'Maker Dev · Developer'})).not.toContainText('539,624.28')
+      await uiExpect(environment).toHaveValue('sbx-1')
+      await uiExpect(comparison.locator('section').filter({hasText:'Finance Demo · Sandbox · Connected'})).toContainText('539,624.28')
       await comparison.locator('summary').click()
       expect(await checks()).toEqual([
         `Ready: Signed in. Signed in as ${account}.`,

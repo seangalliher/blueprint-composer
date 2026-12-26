@@ -751,14 +751,18 @@ export function StudioMcpPanel({
     envAbortRef.current = controller
     const epoch = connectionEpochRef.current
     fetchStudioEnvironments(undefined, fetch, controller.signal)
-      .then(list => {
+      .then(rows => {
         if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+        // Use the connected ID spelling for the same directory entry, including
+        // credit evidence and deployment pins. Names never identify a target.
+        const list = rows.map(row => activeEnvironmentId && row.id.toLowerCase() === activeEnvironmentId.toLowerCase()
+          ? { ...row, id: activeEnvironmentId } : row)
         setEnvironments(list)
         if (list.length > 0) {
           const preferred = (activeEnvironmentId && list.some(env => env.id === activeEnvironmentId) ? activeEnvironmentId : undefined)
             ?? adviseEnvironments(list, allowedTypesKey?.split(',')).recommended?.id
             ?? list[0].id
-          setSelectedEnvId(current => (current && list.some(env => env.id === current) ? current : preferred))
+          setSelectedEnvId(current => list.find(env => env.id.toLowerCase() === current.toLowerCase())?.id ?? preferred)
         } else {
           setSelectedEnvId('')
         }

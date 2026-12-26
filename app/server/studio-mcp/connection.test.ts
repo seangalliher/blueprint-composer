@@ -233,6 +233,8 @@ describe('studio connection', () => {
     expect(environmentList({ environments: [] }, 10)).toEqual([])
     expect(environmentList(undefined, 0)).toEqual([])
     const thrown = (action: () => unknown) => { try { action() } catch (error) { return error as DetailedApiError } return undefined }
+    const sameId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+    expect(thrown(()=>environmentList([{...entry,id:sameId},{...entry,id:sameId.toUpperCase(),canAuthor:false}],10))?.detail).toContain('duplicate environment')
     const unreadable = thrown(() => environmentList({ result: { items: [{ secretValue: 'do-not-leak', count: 3 }] } }, 80))
     expect(unreadable).toMatchObject({ code: 'STUDIO_CALL_FAILED', detail: expect.stringContaining('unrecognized shape') })
     expect(unreadable?.detail).toContain('"secretValue":"string"')
