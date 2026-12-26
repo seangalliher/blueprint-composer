@@ -45,7 +45,21 @@ export function controlGraph(b: Blueprint) {
     }
     return result
   }
-  return { nodes, reachable, all, routes, pathsAvoiding, branches }
+  const approvals=new Set(b.nodes.filter(n=>n.kind==='approval').map(n=>n.id))
+  const unreviewed=pathsAvoiding(approvals)
+  // Attribute alternatives only to the last possible reviewer on each route.
+  function alternativeTargets(id:string, optional:Set<string>) {
+    const targets=new Set<string>()
+    if (!approvals.has(id) || !all.has(id) || approvals.size<2) return targets
+    const blocked=new Set(approvals)
+    blocked.delete(id)
+    for (const key of pathsAvoiding(blocked,id).keys()) {
+      const kind=nodes.get(key)!.kind
+      if ((kind==='action' || kind==='end') && optional.has(key) && !unreviewed.has(key)) targets.add(key)
+    }
+    return targets
+  }
+  return { nodes, reachable, all, routes, pathsAvoiding, branches, unreviewed, alternativeTargets }
 }
 
 export function checkApprovals(source: Blueprint, local: Blueprint) {
@@ -92,6 +106,11 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
     }
     const before = a.reachable(id)
     const after = b.reachable(id)
+    for (const key of a.alternativeTargets(id,before)) {
+      const target=b.nodes.get(key)
+      if (target && target.kind===a.nodes.get(key)?.kind && b.unreviewed.has(key))
+        issues.push('Can reach '+target.label+' without any approval.')
+    }
     for (const n of source.nodes) {
       if (n.id===id || !a.all.has(n.id) || before.has(n.id)) continue
       if (after.has(n.id)) issues.push('Can bypass approval to reach '+n.label+'.')

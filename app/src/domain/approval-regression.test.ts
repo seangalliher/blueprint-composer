@@ -177,6 +177,28 @@ it('calls out new unreviewed outcomes and changed responsibilities without treat
   expect(checkApprovals(shared,local)?.[0].issues).toContain('No role assigned.')
 })
 
+it('traces a shortcut past alternative reviewers without blaming an unrelated decision',()=>{
+  const original=structuredClone(shared)
+  original.nodes.push(node('delegate','approval'),node('other','approval'))
+  original.edges.push(edge('start','delegate'),edge('delegate','save'),edge('start','other'),edge('other','stop'))
+  const draft=structuredClone(original)
+  draft.version++
+  draft.edges.push(edge('start','save'))
+  const warning='Can reach save without any approval.'
+  const checks=draftApprovalChecks(original,draft)!
+  expect(checks.findings.filter(c=>c.issues.includes(warning)).map(c=>c.id)).toEqual(['review','delegate'])
+  expect(checks.findings.some(c=>c.id==='other')).toBe(false)
+  const links=initialLinks(original,draft)
+  const trace=inspectLinks(original,draft,links).forward.find(r=>r.step.id==='delegate')!
+  expect(trace.bypass?.steps.map(s=>s.id)).toEqual(['start','save'])
+  expect(trace.concerns).toContain('Route skips all alternative approvals')
+  expect(checkApprovals(draft,draft)?.every(c=>!c.issues.length)).toBe(true)
+  draft.nodes.push(node('third','approval'))
+  draft.edges.pop()
+  draft.edges.push(edge('start','third'),edge('third','save'))
+  expect(checkApprovals(original,draft)?.every(c=>!c.issues.length)).toBe(true)
+})
+
 it('does not require a shared approval on an existing alternate branch',()=>{
   const original = {...shared,edges:[...shared.edges,edge('start','stop')]}
   expect(checkApprovals(original,original)).toMatchObject([{issues:[],review:[]}])

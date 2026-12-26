@@ -901,7 +901,10 @@ and model** on either side to compare the saved settings. A change to a source
 location or a split approval missing evidence on one branch also needs review.
 For an approval mapped to one later approval, Trace changes compares matching
 outcome labels and follows the mapped actions up to the next visit to that
-approval. Check split approvals or renamed outcomes manually. These checks
+approval. If either a manager or a delegate could approve an action, a new
+route past both reviewers is flagged on each alternative. Trace changes
+shows one example path. A route that already allowed the action without
+approval does not count as a new shortcut. Check split approvals or renamed outcomes manually. These checks
 compare local records without calling an agent.
 
 For example, if one clerk lookup becomes separate order and receipt checks,

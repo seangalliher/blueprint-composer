@@ -77,6 +77,9 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
       }
     }
     const optional = earlier.reachable(id)
+    const alternatives=earlier.alternativeTargets(id,optional)
+    const uncovered=new Set(links.filter(l=>alternatives.has(l.from) &&
+      earlier.nodes.get(l.from)?.kind===later.nodes.get(l.to)?.kind && later.unreviewed.has(l.to)).map(l=>l.to))
     const protectedTargets = new Set<string>()
     for (const link of links) {
       if (link.from === id || optional.has(link.from) || !earlier.all.has(link.from)) continue
@@ -85,10 +88,13 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
       if (target && source?.kind === target.kind && ['approval','action','end'].includes(target.kind))
         protectedTargets.add(target.id)
     }
-    const paths = later.pathsAvoiding(new Set(checks.map(n => n.id)))
-    const exposed = [...paths.keys()].filter(key => protectedTargets.has(key))
-    if (!exposed.length) return
-    concerns.push('Route skips this control')
+    const skipped = later.pathsAvoiding(new Set(checks.map(n => n.id)))
+    const individual = [...skipped.keys()].filter(key => protectedTargets.has(key))
+    if (individual.length) concerns.push('Route skips this control')
+    if (uncovered.size) concerns.push('Route skips all alternative approvals')
+    if (!individual.length && !uncovered.size) return
+    const paths = uncovered.size ? later.unreviewed : skipped
+    const exposed = uncovered.size ? [...paths.keys()].filter(key=>uncovered.has(key)) : individual
     const steps = []
     let key = exposed[0]
     for (;;) {
@@ -97,7 +103,7 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
       if (!edge) break
       key = edge.from
     }
-    return { steps: steps.reverse(), count: exposed.length }
+    return { steps: steps.reverse(), count: new Set([...individual,...uncovered]).size }
   }
 }
 
