@@ -1,5 +1,5 @@
 import { StepSetup } from './StepSetup'
-import { MapExistingWorkflow } from './WorkflowPicker'
+import { InspectWorkflowLink, MapExistingWorkflow } from './WorkflowPicker'
 import type { DirectoryPlace } from './CompanyStructure'
 import { companyLabel } from '../domain/companies'
 import { Fragment, lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
@@ -537,6 +537,7 @@ export function Portfolio() {
               {!sample && <a href={workbench({ ...scope, view:'workflows' })}>Link an existing workflow or inspect run history <ArrowRight/></a>}</>}
             {tab === 'Workflows' && flow && <><button className="pf-link" onClick={() => open(process,'Workflows')}>← All linked workflows</button>
               <h2>{flow.name}</h2>{purpose(process,flow.blueprintVersion!==blueprint.version)}<p>{flow.lifecycle} · Blueprint v{flow.blueprintVersion} {flow.blueprintVersion !== blueprint.version && ' · Earlier version'}</p>
+              {!sample && <InspectWorkflowLink key={JSON.stringify([process.id,process.version,flow.url])} link={flow}/>}
               {!sample && <a href={workbench({ ...scope, blueprint: { id: blueprint.id, version: flow.blueprintVersion }, view:'workflow', workflow: studioWorkflowIdentity(flow.url) })}>View workflow and run history <ArrowRight/></a>}
               {[example,'procure-to-pay-invoice-review'].includes(blueprint.id) || process.id === 'procure-to-pay-invoice-review' ? <>
                 <h3>Try a local invoice scenario</h3><p>Illustrative rules only. No system calls or approvals.</p>

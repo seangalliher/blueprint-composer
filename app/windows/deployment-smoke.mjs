@@ -535,6 +535,25 @@ try {
     expect(local[i].workflows[0]).toMatchObject({verification:'user-linked',lifecycle:'published',
       url:'https://copilotstudio.microsoft.com/environments/'+env.id+'/flows/'+linkedId})
   }
+  await page.locator('.pf-row').filter({hasText:'Cowork investigation'}).first().click()
+  const checkLink=button('Check link in Studio')
+  await checkLink.click()
+  await expect(page.getByText(/Name and status match/)).toBeVisible()
+  const linkedEnvironment=env
+  env=twin
+  await checkLink.click()
+  await expect(page.getByText(/Select the linked Studio environment/)).toBeVisible()
+  env=linkedEnvironment
+  let partialList=false
+  await page.route('**/api/studio/mcp/inventory*',route=>route.fulfill({json:{
+    environmentId:env.id,environmentName:env.name,truncated:partialList,skippedEntries:0,unregisteredCount:0,checkedAt:now,
+    workflows:partialList?[]:[{workflowId:linkedId,name:'Renamed task',lifecycle:'draft',registered:true}],
+  }}))
+  await checkLink.click()
+  await expect(page.getByText(/Studio name differs · Renamed task · Studio status · draft/)).toBeVisible()
+  partialList=true
+  await checkLink.click()
+  await expect(page.getByText(/Partial inventory/)).toBeVisible()
   expect(localWrites).toEqual(local.map(p=>p.id))
   expect(writes).toHaveLength(2)
   console.log('Invoice collection, company context, target switch, partial deployment and fresh review passed')

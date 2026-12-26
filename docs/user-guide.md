@@ -1012,6 +1012,10 @@ keeps both strictly separate from **modeled economics**:
   workflow**, then **Find workflows in Studio**. Pick a workflow and select
   the receiving company and process. Review the owner, revision and intended
   outcome before choosing **Save local link**. This opens the linked process.
+- **Check an existing link.** Open a linked workflow and choose **Check link
+  in Studio**. The read-only check compares its name, lifecycle and any
+  comparable revision in the selected environment. A workflow can be hidden
+  by access or incomplete results. Composer leaves the local link unchanged.
 - **Link a workflow built in Studio.** Open the company's process, select
   **Workflows** and follow **Link an existing workflow or inspect run history**.
   Choose **Register workflow link** and **Find workflows in Studio** to read

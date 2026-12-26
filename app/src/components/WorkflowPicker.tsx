@@ -15,6 +15,12 @@ async function scope(signal: AbortSignal) {
   return { id: s.environment.id, key: s.signInKey, signature: JSON.stringify([s.environment.id, s.account, s.signInKey, s.contractCapturedAt]) }
 }
 
+async function inventory(signal: AbortSignal, before: Awaited<ReturnType<typeof scope>>) {
+  const report = await fetchStudioMcpInventory(fetch, signal, before.id, before.key)
+  if (report.environmentId.toLowerCase() !== before.id.toLowerCase() || (await scope(signal)).signature !== before.signature) throw Error()
+  return report
+}
+
 export function WorkflowPicker({ process, choose }: { process?: ManagedProcess; choose: (item: Choice, environment: string) => void }) {
   const current = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
@@ -46,8 +52,7 @@ export function WorkflowPicker({ process, choose }: { process?: ManagedProcess; 
       const owner = directory?.companies.find(c => c.id === adoption?.companyId)
       if (adoption && !owner) throw Error()
       const company = owner ? companyLabel(owner) : directory?.adoptions.some(a => a.sourceId === process?.id) ? 'Shared process' : 'Unassigned process'
-      const report = await fetchStudioMcpInventory(fetch, signal, before.id, before.key)
-      if (report.environmentId.toLowerCase() !== before.id.toLowerCase() || (await scope(signal)).signature !== before.signature) throw Error()
+      const report = await inventory(signal, before)
       if (!signal.aborted) show({ report, company, signature: before.signature })
     } catch {
       if (!signal.aborted) {
@@ -92,6 +97,58 @@ export function WorkflowPicker({ process, choose }: { process?: ManagedProcess; 
     </>}
     <p>{process ? report ? 'Select a result to fill the fields below.' : 'Or enter a Studio link below.' : 'Choose a workflow, then select a process.'} This only changes your local model.</p>
   </section>
+}
+
+export function InspectWorkflowLink({ link }: { link: WorkflowLink }) {
+  const current = useRef<AbortController | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  useEffect(() => () => current.current?.abort(), [])
+
+  async function check() {
+    const identity = studioWorkflowIdentity(link.url)
+    if (!identity || busy) return
+    const controller = new AbortController()
+    current.current = controller
+    const { signal } = controller
+    setBusy(true)
+    setFeedback('')
+    try {
+      const before = await scope(signal)
+      if (before.id.toLowerCase() !== identity.environmentId) {
+        if (!signal.aborted) setFeedback('Select the linked Studio environment before checking this workflow.')
+        return
+      }
+      const report = await inventory(signal, before)
+      if (signal.aborted) return
+      const matches = report.workflows.filter(w => w.workflowId.toLowerCase() === identity.workflowId)
+      const prefix = report.environmentName + ' · ' + new Date(report.checkedAt).toLocaleString() + ' · '
+      if (!matches.length) {
+        setFeedback(prefix + (report.truncated || report.skippedEntries
+          ? 'Partial inventory. This workflow was not in the returned results.'
+          : 'Workflow not visible. Check access and the original Studio link.'))
+      } else if (matches.length > 1) {
+        setFeedback(prefix + 'Multiple entries for the same ID. Check Studio.')
+      } else {
+        const item = matches[0]
+        const differences = [
+          item.name !== link.name && 'Studio name differs · ' + item.name,
+          item.lifecycle !== link.lifecycle && 'Studio status · ' + item.lifecycle,
+          link.serviceRevision && item.revision && item.revision !== link.serviceRevision && 'Service revision differs',
+        ].filter(Boolean)
+        setFeedback(prefix + (differences.join(' · ') || 'Name and status match.') + ' Definition and results were not checked.')
+      }
+    } catch {
+      if (!signal.aborted) setFeedback('Could not check this link. Confirm your Studio account and environment.')
+    } finally {
+      if (!signal.aborted) setBusy(false)
+    }
+  }
+
+  return <div>
+    <button className="pf-link" disabled={busy} onClick={() => void check()}>{busy ? 'Checking Studio…' : 'Check link in Studio'}</button>
+    <p role="status">{feedback}</p>
+  </div>
 }
 
 type Target = { process: ManagedProcess; company: string; companyId: string; revision?: number }
