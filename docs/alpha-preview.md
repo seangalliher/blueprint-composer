@@ -511,6 +511,13 @@ separate. Nothing is sent to a service. Search Company model by asset
 name, provider or responsibility. The list and hierarchy show current
 assignments. Use **Existing assets** to review earlier assignments.
 
+In **Group coverage** choose the shared process. Open **Check approvals
+across companies → Check all adopters**. Expand a company and **What else
+should I check?** to see linked assets that may need retesting. The
+comparison includes changes to the proposed workflow start and follows
+downstream steps. Earlier assignments require review before the previous
+owner can be treated as current. These checks do not execute the assets.
+
 Choose **Link to a process**. Pick a company process, choose a specific step
 or the whole process, then record the business owner, responsibility and
 expected result. Use **View process** to inspect the design. A revision to

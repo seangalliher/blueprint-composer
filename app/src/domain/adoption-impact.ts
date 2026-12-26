@@ -1,3 +1,4 @@
+import { validUse,type AssetList } from './existing-assets.js'
 import type { Blueprint } from './contracts'
 import type { ManagedProcess } from './process-catalog'
 import type { Requirement } from './company-design'
@@ -9,7 +10,8 @@ import { designDifferences } from './design-differences.js'
 // Use the first local copy to avoid treating the removal of private source
 // evidence during adoption as an edit. Trace both removed and added paths.
 export function adoptionImpact(original:Blueprint, local:Blueprint, process:Pick<ManagedProcess,'id'|'workflows'>,
-  requirements:Requirement[], collection?:Collection) {
+  requirements:Requirement[], collection?:Collection,
+  context?:{company:{id:string;version:number};record:ManagedProcess;list:AssetList}) {
   if(original.id!==local.id || original.version!==1 || local.version<original.version) return
   const changed=new Set(designDifferences(original,local).changes.map(c=>c.step))
   const affected=new Set(changed)
@@ -28,7 +30,17 @@ export function adoptionImpact(original:Blueprint, local:Blueprint, process:Pick
   }))
   const workflows=process.workflows.map(w=>({name:w.name,revision:w.blueprintVersion,
     reason:w.blueprintVersion===local.version?'Linked to this design':'Review version mismatch'}))
-  const summary={changed:changed.size,settings,workflows}
+  const existing=context?.list.items.flatMap(asset=>asset.uses.flatMap(use=>{
+    if(use.process!==process.id || use.company!==context.company.id)return []
+    const current=validUse(use,context.company,context.record,local)
+    return [{
+      name:asset.name,kind:asset.kind,reference:asset.id.slice(0,8),
+      owner:current?use.owner:undefined,
+      step:current?(use.step?local.nodes.find(n=>n.id===use.step)?.label:'Whole process'):undefined,
+      reason:!current?'Review assignment in Existing assets':use.step?reason(use.step):'Review the whole process',
+    }]
+  })) ?? []
+  const summary={changed:changed.size,settings,workflows,existing}
   if(!collection)return {...summary,collection:undefined}
   const assets=collection.assets
   const links=[

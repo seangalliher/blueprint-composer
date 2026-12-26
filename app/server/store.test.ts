@@ -754,11 +754,17 @@ describe('SQLite persistence', () => {
       expect(()=>store.changeAsset({...link,revision:3})).toThrow()
       expect(()=>store.changeAsset({...link,revision:3,use:south,replace:saved.id})).toThrow()
       store.changeAsset({...link,revision:3,use:south})
+      const impacts=()=>store.checkAdopters(source.id).rows.find(r=>r.company===north.company)?.impact?.existing
+      expect(impacts()).toMatchObject([{owner:'North buyer',name:'Supplier review'}])
+      expect(JSON.stringify(impacts())).not.toContain('South')
       const current=store.saveProcess({...store.getProcess(north.process)!,name:'New process label'})
+      expect(impacts()).toMatchObject([{reason:'Review assignment in Existing assets'}])
+      expect(JSON.stringify(impacts())).not.toContain('North buyer')
       const review={...link,revision:4,replace:saved.id}
       expect(()=>store.changeAsset(review)).toThrow()
       const updated=store.changeAsset({...review,use:{...north,processVersion:current.version,step:undefined}})
       expect(updated.items[0].uses[0].step).toBeUndefined()
+      expect(impacts()).toMatchObject([{step:'Whole process',owner:'North buyer'}])
       expect(()=>store.changeAsset({revision:5,action:'forget',id:first.id})).toThrow()
       store.close()
       const next=open()

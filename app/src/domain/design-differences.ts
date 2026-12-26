@@ -1,3 +1,4 @@
+import { starts,startSummary } from './workflow-start.js'
 import type { Blueprint, ProcessNode } from './contracts'
 
 function model(n:ProcessNode){
@@ -40,6 +41,12 @@ export function designDifferences(left:Blueprint,right:Blueprint){
       ['Agent model',model(x),model(y)],
     ]){
       if(v!==w)changes.push({step:id,title:label+' · '+x.label,left:v||'Not set',right:w||'Not set'})
+    }
+    const start=(n:ProcessNode)=>JSON.stringify(Object.entries(n.startPlan ?? {}).sort(([a],[b])=>order(a,b)))
+    if(start(x)!==start(y)) {
+      const before=x.startPlan?startSummary(x.startPlan):starts.manual
+      const after=y.startPlan?startSummary(y.startPlan):starts.manual
+      changes.push({step:id,title:'Workflow start · '+x.label,left:before===after?start(x):before,right:before===after?start(y):after})
     }
     const from=exits(left,id)
     const to=exits(right,id)

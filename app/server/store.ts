@@ -2333,6 +2333,7 @@ export class BlueprintStore {
     if (!selected.length) throw new ProcessCatalogError('conflict')
     const p = this.getProcess(source)
     const shared = p && this.getBlueprint(p.blueprintId)
+    const assetRecords=this.existingAssets()
     const strict = invoicePolicy(source)
     const origins=this.blueprintOrigins()
     const lastDesign=this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1')
@@ -2372,7 +2373,8 @@ export class BlueprintStore {
         } catch {return unavailable}
       }
       const impact=company && process?.blueprintId===a.blueprintId && originalLocal && local
-        ? adoptionImpact(originalLocal,local,process,requirements??[],origins[a.blueprintId]?.collection) : undefined
+        ? adoptionImpact(originalLocal,local,process,requirements??[],origins[a.blueprintId]?.collection,
+            {company,record:process,list:assetRecords}) : undefined
       const update = company && process?.blueprintId===a.blueprintId && adopted && local && shared && originalLocal
         ? sharedRevisionReview(adopted, shared, local, originalLocal) : undefined
       return {company:a.companyId, label:company ? companyLabel(company) : 'Unknown company',

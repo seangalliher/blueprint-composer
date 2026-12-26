@@ -32,6 +32,16 @@ the current revision and a new explicit choice of step before replacing
 one. Keep concurrent edits from overwriting each other. A missing step
 or a different adoption cannot silently become a process-wide assignment.
 
+## Review after a process change
+
+The cross-company review should show the current business owner and the
+name of each linked local reference for this adoption. Include a short
+local identifier to separate namesakes. If an assignment is outdated,
+flag it for review and suppress its previous role and goal. Do not surface
+provider details, service credentials or responsibilities for unrelated
+companies. A proposed start change can affect downstream steps even when
+the process diagram still has the same arrows.
+
 ## Validation
 
 - Map one agent across two companies with different goals and a namesake

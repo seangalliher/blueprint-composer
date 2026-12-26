@@ -15,6 +15,14 @@ function Dependencies({impact}:{impact:NonNullable<ImpactReport['rows'][number][
     <h3>Linked workflows</h3>
     {!workflows.length && <p>No linked workflows. Deployment status unknown.</p>}
     {workflows.map((w,i)=><p key={i}>{w.name} · v{w.revision} · {w.reason}</p>)}
+    {!!impact.existing?.length && <>
+      <h3>Existing assets</h3>
+      <small>Local assignments only. Check each service separately.</small>
+      {impact.existing.map((asset,i)=><p key={i}>
+        <strong>{asset.name}</strong> · {asset.kind} · {asset.reference}
+        {asset.step && ' · '+asset.step}{asset.owner && ' · '+asset.owner} · {asset.reason}
+      </p>)}
+    </>}
     {!collection?<p>No collection attached. Apps, agents and skills need separate review.</p>:<>
       <h3>Collection v{collection.revision}</h3>
       {collection.components.map((c,i)=><p key={i}>{c.name} · {c.step??'Missing step'} · {c.reason}</p>)}
