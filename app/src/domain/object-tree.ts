@@ -28,6 +28,15 @@ export type TreeEntry = {
   collection?: Collection
   links: { type: string; asset: { name: string }; step: string }[]
 }
+export type WorkflowAlignment = 'Current target' | 'No target' | 'Review revision' | 'Missing step'
+
+export function workflowAlignment(use: Usage, trace?: { paths: unknown[]; outdated: boolean }): WorkflowAlignment {
+  if (use.priorRevision || use.entry.b?.id !== use.entry.p.blueprintId) return 'Review revision'
+  if (use.missing) return 'Missing step'
+  if (trace?.outdated) return 'Review revision'
+  return trace?.paths.length ? 'Current target' : 'No target'
+}
+
 type Usage = {
   entry: TreeEntry
   step?: string

@@ -473,6 +473,17 @@ use **Review link** to confirm the new step or the whole process.
 **Unlink from process** removes only that local association. None of these
 actions deploy, activate or edit the Studio workflow.
 
+### Check workflow alignment
+
+Select a company. In **Company model → Browse model**, choose **Workflows**
+under **Show in each process**. Use **Business alignment → Needs review** to
+find a missing step, an earlier revision or a process without a linked company
+key result. Open a workflow to compare its uses across processes in that company.
+A shared workflow can have a current target in one process and need review in
+another. **Current target** shows design intent. Check actual results with the
+process owner. Both filters exclude unlinked designs and use the saved model
+without contacting Studio.
+
 ## Review several blueprints together
 
 Search by company name, legal entity code, business area or process. Combine

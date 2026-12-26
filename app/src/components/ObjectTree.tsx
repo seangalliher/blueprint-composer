@@ -14,7 +14,7 @@ import {
   ArrowLeft,
   ChevronRight,
 } from 'lucide-react'
-import { indexObjects, matchingObjects, modelGroups, type ModelGroup, type TreeEntry } from '../domain/object-tree'
+import { indexObjects, matchingObjects, modelGroups, workflowAlignment, type WorkflowAlignment, type ModelGroup, type TreeEntry } from '../domain/object-tree'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { GoalTrace as Trace } from '../domain/goal-trace'
 import { ProcessPurpose } from './ProcessPurpose'
@@ -54,9 +54,11 @@ function symbol(kind: string) {
   if (kind === 'Skill' || kind === 'Business skill') return GraduationCap
   return UserRound
 }
-export type TreePlace = { group:ModelGroup; object:string; process:string; branch:string }
+type Scope = 'All workflows' | 'Needs review' | 'Current target'
+export type TreePlace = { group:ModelGroup; scope?:Scope; object:string; process:string; branch:string }
 
 type Props = {
+  goalsState?: 'loading' | 'failed' | 'ready'
   restore?: TreePlace
   traces: Map<string, Trace>
   entries: TreeEntry[]
@@ -91,6 +93,9 @@ function Branch({
 
 export function ObjectTree(props: Props) {
   const [group, choose] = useState<ModelGroup>(props.restore?.group ?? 'All')
+  const [filter, setFilter] = useState<Scope>(props.restore?.scope ?? 'All workflows')
+  const show = group === 'Workflows' && !!props.goalsState
+  const scope = show ? filter : 'All workflows'
   return (
     <div className="company-objects" role="region" aria-label="Company Model">
       <label className="model-group">Show in each process
@@ -99,13 +104,23 @@ export function ObjectTree(props: Props) {
           {Object.keys(modelGroups).map(name => <option key={name}>{name}</option>)}
         </select>
       </label>
-      <ModelBranches key={JSON.stringify([props.term, group])} {...props} group={group} />
+      {show && <label className="model-group">Business alignment
+        <select value={scope} onChange={event => setFilter(event.target.value as Scope)}>
+          <option>All workflows</option>
+          <option>Needs review</option>
+          <option>Current target</option>
+        </select>
+      </label>}
+      {show && props.goalsState !== 'ready' && <p role="status">{props.goalsState === 'failed'
+        ? 'Alignment unavailable. Retry in company goals.' : 'Checking company targets…'}</p>}
+      {scope !== 'All workflows' && props.goalsState !== 'ready' ? null :
+        <ModelBranches key={JSON.stringify([props.term, group, scope])} {...props} group={group} scope={scope} />}
     </div>
   )
 }
 
 function ModelBranches({
-  group,
+  group, scope, goalsState,
   restore,
   traces,
   entries,
@@ -115,11 +130,21 @@ function ModelBranches({
   select,
   inspect,
   workflows,
-}: Props & { group: ModelGroup }) {
+}: Props & { group: ModelGroup; scope:Scope }) {
   const { objects, processes } = useMemo(
     () => indexObjects(entries, company),
     [entries, company],
   )
+  const alignment = useMemo(() => {
+    const status = new Map<string, Map<string, WorkflowAlignment>>()
+    if (group === 'Workflows' && goalsState === 'ready') {
+      for (const o of objects.values()) {
+        if (o.kind !== 'Linked workflow') continue
+        status.set(o.id, new Map(o.uses.map(use => [use.entry.p.id, workflowAlignment(use, traces.get(use.entry.p.id))])))
+      }
+    }
+    return status
+  }, [objects, group, goalsState, traces])
   const [origin] = useState(() => restore?.group===group && matches.some(e=>e.p.id===restore.branch) &&
     [restore.branch,restore.process].every(id=>processes.get(id)?.some(o=>o.id===restore.object)) ? restore : undefined)
   const branch = useRef(origin?.branch ?? '')
@@ -136,7 +161,11 @@ function ModelBranches({
   for (const e of matches) {
     const linked = processes.get(e.p.id)
     if (!linked) continue
-    const visible = matchingObjects(linked, group)
+    const visible = matchingObjects(linked, group).filter(o => {
+      if (scope === 'All workflows') return true
+      const status = alignment.get(o.id)?.get(e.p.id)
+      return !!status && (scope === 'Current target' ? status === 'Current target' : status !== 'Current target')
+    })
     if (!visible.length) continue
     filtered.set(e.p.id, visible)
     if (!areas.has(e.p.businessArea)) areas.set(e.p.businessArea, [])
@@ -147,6 +176,7 @@ function ModelBranches({
       <div hidden={!!active}>
         <p role="status">{filtered.size === 0 ? 'No matching processes.' :
           filtered.size + (filtered.size === 1 ? ' matching process' : ' matching processes')}</p>
+        {scope !== 'All workflows' && <p>Linked workflows only. A current target connects this use to a company key result. It does not prove impact.</p>}
         {filtered.size > 0 && <small>Counts show how many processes use each item.</small>}
         {[...areas].map(([area, rows]) => (
           <Branch
@@ -194,6 +224,7 @@ function ModelBranches({
                             <span>
                               <small>{o.kind}</small>
                               {o.title}
+                              {alignment.has(o.id) && <small>{alignment.get(o.id)?.get(p.id)}</small>}
                               {o.kind === 'Agent owner' && <small>{o.uses[0].detail}</small>}
                             </span>
                             <b aria-label={'Used by ' + o.uses.length}>
@@ -228,6 +259,7 @@ function ModelBranches({
               </small>
               <strong>{entry.p.name}</strong>
               <p>{detail}</p>
+              {alignment.has(active.id) && <small>{alignment.get(active.id)?.get(entry.p.id)} · Process owner · {entry.p.ownerRole}</small>}
               {priorRevision || missing ? (
                 <small>Current goals are unconfirmed for this {priorRevision ? 'workflow revision' : 'missing step'}.</small>
               ) : (
@@ -243,14 +275,14 @@ function ModelBranches({
                 Show process details
               </button>
               {workflow && step && !missing && !priorRevision && <button onClick={() => inspect(entry.p,step,{
-                group, object:active.id, process:entry.p.id, branch:branch.current,
+                group, scope, object:active.id, process:entry.p.id, branch:branch.current,
               })}>Show workflow step on map<ChevronRight /></button>}
               {missing ? (
                 <p>Referenced step unavailable</p>
               ) : (
                 <button
                   onClick={() => {
-                    const place = {group, object:active.id, process:entry.p.id, branch:branch.current}
+                    const place = {group, scope, object:active.id, process:entry.p.id, branch:branch.current}
                     if (workflow) workflows(entry.p, place)
                     else inspect(entry.p, step, place)
                   }}

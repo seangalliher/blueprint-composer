@@ -55,6 +55,48 @@ function entry(
     },
   }
 }
+it('checks each use of one workflow in a company against its own business target', () => {
+  const entries=['current','missing','earlier','outdated','unknown'].map(id=>{
+    const e=entry(id,'a')
+    e.p.name=id+' invoice'
+    const w=e.p.workflows[0]
+    w.blueprintVersion=id==='earlier'?b.version+1:b.version
+    if(id==='missing') w.context={stepId:'lost-step'}
+    return e
+  })
+  const model: BusinessModel = {
+    companyId:'a',companyVersion:1,version:1,strategy:'Protect liquidity',
+    capabilities:[{id:'ap',name:'Payables',processes:entries.slice(0,4).map(({p})=>({
+      processId:p.id,processVersion:p.version+(p.id==='outdated'?1:0),blueprintId:b.id,blueprintVersion:b.version,
+    }))}],
+    objectives:[{id:'cash',name:'Keep terms',owner:'Buyer',results:[
+      {id:'time',metric:'Days',baseline:5,target:3,period:'Q1',capabilities:['ap']},
+    ]}],
+  }
+  const traces=traceGoals({id:'a',version:1,name:'A',entity:''},model,entries)
+  function render(scope:'Current target'|'Needs review',goalsState:'ready'|'failed'|'loading'='ready') {
+    return renderToStaticMarkup(createElement(ObjectTree,{
+      company:'a',entries,matches:entries,term:'',traces,goalsState,
+      restore:{group:'Workflows',scope,object:'',branch:'',process:''},
+      select:()=>{},inspect:()=>{},workflows:()=>{},
+    }))
+  }
+  const gaps=render('Needs review')
+  expect(gaps).toContain('4 matching processes')
+  expect(gaps).toContain('Missing step')
+  expect(gaps).toContain('No target')
+  expect(gaps.match(/Review revision/g)).toHaveLength(2)
+  expect(gaps).not.toContain('current invoice')
+  const current=render('Current target')
+  expect(current).toContain('1 matching process')
+  expect(current).toContain('current invoice')
+  expect(current).not.toContain('earlier invoice')
+  for(const state of ['failed','loading'] as const) {
+    expect(render('Needs review',state)).not.toContain('No target')
+    expect(render('Current target',state)).not.toContain('current invoice')
+  }
+})
+
 it('keeps owner descriptions and step references separate for each use of a shared workflow', () => {
   const north = entry('p1','a')
   const south = entry('p2','b')
