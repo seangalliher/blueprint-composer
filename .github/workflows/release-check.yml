@@ -99,4 +99,10 @@ jobs:
           Confirm-ComposerCandidate $run $env:CANDIDATE $env:DIGEST $env:VERSION build
           $bundled = Test-ComposerBundledDesigner $run.head_sha
           ./windows/smoke.ps1 -BundledDesigner:$bundled -CheckJourneys -ExpectedCommit $run.head_sha -ExpectedRun $env:CANDIDATE -ExpectedAttempt $run.run_attempt
+          if ($env:MODE -ceq 'rehearsal') {
+            $notes = Get-ComposerReleaseNotes $run $env:CANDIDATE $env:DIGEST $env:VERSION build
+            '# Draft release notes for maintainer review' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            'Rehearsal only. No public download has been verified.' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            $notes | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          }
           Write-Output "Passed $env:MODE check for $env:VERSION at $($run.head_sha) SHA-256 $env:DIGEST"

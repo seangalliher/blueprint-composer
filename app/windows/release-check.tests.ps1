@@ -28,6 +28,11 @@ try {
   Set-Content "$folder/SHA256SUMS.txt" "$digest  $name"
   $candidate = { Confirm-ComposerCandidate $run '123' $digest $version $folder }
   & $candidate
+  $notes = { Get-ComposerReleaseNotes $run '123' $digest $version $folder }
+  $draft = & $notes
+  foreach ($value in $name,$digest,"/blob/$sha/docs/first-blueprint.md",'/runs/123/attempts/1','**unsigned**','Get-FileHash') {
+    if (!$draft.Contains($value)) { throw "Missing draft detail $value" }
+  }
   $run.head_branch = 'other'
   Assert-Refused $candidate 'Expected successful*'
   $run.head_branch = 'main'
@@ -38,11 +43,14 @@ try {
   $other = (Get-FileHash "$folder/$name").Hash.ToLowerInvariant()
   Set-Content "$folder/SHA256SUMS.txt" "$other  $name"
   Assert-Refused $candidate 'Installer or checksum*'
+  Assert-Refused $notes 'Installer or checksum*'
   $assets = foreach ($file in $name,'SHA256SUMS.txt','composer.build.json') {
     @{name=$file;state='uploaded';browser_download_url="https://github.com/$repo/releases/download/v$version/$file"}
   }
   $release = @{tag_name="v$version";draft=$false;published_at='2026-01-01';body='Unsigned preview';assets=$assets}
   $public = { Confirm-ComposerRelease $release $version $sha $sha }
+  & $public
+  $release.body = $draft
   & $public
   Assert-Refused { Confirm-ComposerRelease $release $version $sha ('b' * 40) } 'Check published*'
   $release.draft = $true

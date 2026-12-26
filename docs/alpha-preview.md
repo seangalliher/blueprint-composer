@@ -1253,6 +1253,11 @@ the Studio handoff. They use isolated workspaces and check that the desktop
 database stays unchanged. The catalog needs access to the pinned Microsoft
 download. These automated results do not count as independent user sessions.
 
+After a successful rehearsal, the Actions job summary includes draft
+release notes with an installer check for that exact build. Review the
+setup directions and links against the candidate. Confirm the digest
+independently in #21. The draft does not create a release.
+
 After release approval, use a tag named `v` followed by the version at that
 same commit. Disclose that the installer is unsigned and attach the exact
 installer, `SHA256SUMS.txt` and `composer.build.json` from the study artifact.

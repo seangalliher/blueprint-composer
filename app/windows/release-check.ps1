@@ -27,6 +27,60 @@ function Confirm-ComposerCandidate {
   }
 }
 
+# Derive the copy for maintainers from the same installer and build record
+# that passed the rehearsal. Nothing is posted or uploaded here.
+function Get-ComposerReleaseNotes {
+  param($Run, [string]$RunId, [string]$Digest, [string]$Version, [string]$Folder)
+  Confirm-ComposerCandidate $Run $RunId $Digest $Version $Folder
+  $attempt = "$($Run.run_attempt)"
+  if ($attempt -cnotmatch '^[1-9][0-9]*\z') { throw 'Invalid build attempt' }
+  $repo = 'https://github.com/seangalliher/blueprint-composer'
+  $tree = "$repo/blob/$($Run.head_sha)"
+  $name = "ProcessBlueprintComposer-$Version-win-x64.exe"
+  $copy = @'
+## Blueprint Composer {0} for Windows x64
+
+Your supplier billed for ten units. The warehouse received eight. Use the
+[invoice example]({1}/docs/first-blueprint.md) to decide what an agent
+should check and where a person needs to review the discrepancy.
+
+### Before installing
+
+This Alpha installer is **unsigned**. Follow your organization's software
+policy. Download `{2}` from the release assets. In the folder where you
+saved it, run this PowerShell check. It only reads the file.
+
+```powershell
+$expected = '{3}'
+$file = '.\{2}'
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {{
+  throw 'Checksum mismatch. Do not run Setup.'
+}} else {{
+  'Installer matches the reviewed SHA-256.'
+}}
+```
+
+Stop if the command fails. A match checks file integrity and does not verify
+the publisher. Compare with the digest in the [release review]({4}/issues/21).
+
+### Try it locally
+
+Run Setup as your normal Windows user with WebView2 installed. Leave the
+Studio connector unchecked for local design. Open the invoice example,
+change the reviewer and save your own copy. Reopen it to check your work.
+
+For connected testing, review the [setup requirements]({1}/app/windows/README.md)
+and [supported workflows]({1}/docs/alpha-preview.md). The optional Microsoft
+connector downloads separately. A local design never activates a workflow.
+
+[Explore more blueprints](https://composerblueprints.com/#explorer) or
+[share feedback]({4}/issues). Leave out business records, credentials and tenant details.
+
+[Source commit]({4}/commit/{5}) · [Build {6}, attempt {7}]({4}/actions/runs/{6}/attempts/{7})
+'@
+  $copy -f $Version,$tree,$name,$Digest,$repo,$Run.head_sha,$RunId,$attempt
+}
+
 function Confirm-ComposerRelease {
   param($Release, [string]$Version, [string]$Commit, [string]$TagCommit)
   $tag = "v$Version"

@@ -10,6 +10,19 @@ draft without connecting to Microsoft services.
 The preview installer is unsigned. Check the build's SHA-256 before use. Follow your
 organization's software policies.
 
+For a published build, open PowerShell in the download folder. For Alpha 34
+run this command, changing the version in the filename for other builds.
+
+```powershell
+Get-FileHash -LiteralPath '.\ProcessBlueprintComposer-0.1.0-alpha.34-win-x64.exe' -Algorithm SHA256 | Format-List Hash
+```
+
+Compare all 64 characters with the installer SHA-256 for the **same build**
+in the [release review](https://github.com/seangalliher/blueprint-composer/issues/21).
+Letter case does not matter. If the value differs or you cannot identify
+the reviewed build, stop before running Setup. Matching bytes do not
+establish publisher identity.
+
 Run Setup as your normal Windows user on Windows x64 with WebView2 installed.
 The current build includes Node.js and the packages for local design. Leave
 **Include Copilot Studio for sandbox testing** unchecked for offline setup.
@@ -42,7 +55,7 @@ includes the version and, for official GitHub builds, the commit, run and attemp
 It excludes the workspace and account. Compare the installer checksum separately.
 
 Open **Process Blueprint Composer** from Start. On your first visit, choose
-**Browse blueprints** to adapt a template, **Start with a procedure** to use
+**Try the invoice example** for a guided case, **Browse blueprints** to adapt a template, **Start with a procedure** to use
 your own document or **Explore Northwind** for a sample tour. You can also
 browse the Dynamics 365 catalog. You can design locally without signing in.
 
