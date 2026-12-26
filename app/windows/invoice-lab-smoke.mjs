@@ -217,6 +217,14 @@ try {
   await dialog.getByRole('combobox',{name:'Invoice alias'}).selectOption('1')
   await expect(dialog.getByText(/Limited access leaves B unresolved/)).toBeVisible()
   await expect(dialog.getByText('Missing start',{exact:true})).toBeVisible()
+  const originalSize = page.viewportSize()
+  await page.setViewportSize({width:320,height:640})
+  const explanation = dialog.getByText(/Limited access leaves B unresolved/)
+  expect(await explanation.evaluate(text => {
+    const aside = text.closest('aside')
+    return aside && aside.scrollWidth <= aside.clientWidth && text.scrollWidth <= text.clientWidth
+  })).toBe(true)
+  await page.setViewportSize(originalSize)
   await checkAccess(page,'Shared batch evidence')
   await dialog.getByText('Trace invoices across ERP and Studio').click()
   await expect(dialog.getByLabel('Invoice event JSON')).toHaveValue('')
