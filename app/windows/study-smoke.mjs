@@ -1,3 +1,4 @@
+import { compare } from '../../studies/impact-review.mjs'
 import { chromium, expect } from '@playwright/test'
 import { createServer } from 'vite'
 import { checkAccess } from './accessibility-check.mjs'
@@ -11,6 +12,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'study.html')
   await page.getByRole('button', { name: 'Start A' }).waitFor()
   page.setDefaultTimeout(4000)
+  const records = []
   for (const letter of 'ABCD') {
     await page.getByRole('button', { name: 'Start ' + letter }).press('Enter')
     for (let round = 0; round < 2; round++) {
@@ -41,6 +43,7 @@ try {
     const download = await downloadEvent
     expect(download.suggestedFilename()).toBe('impact-' + letter + '.csv')
     const csv = await (await import('node:fs/promises')).readFile(await download.path(), 'utf8')
+    records.push(csv)
     const lines = csv.split('\r\n')
     expect(lines).toHaveLength(3)
     expect(lines[0]).toBe(
@@ -53,6 +56,13 @@ try {
     await page.getByRole('button', { name: 'Clear results and restart' }).press('Enter')
     await expect(page.locator('[download]')).toHaveCount(0)
   }
+  const summary = compare(records)
+  // The accessibility matrix also narrows A during its layered App round.
+  const narrowed = process.env.PBC_A11Y === '1'
+  expect(summary.counts).toEqual({ A: narrowed ? 0 : 1, B: 1, C: 1, D: 0 })
+  expect(summary.switchedToFlat[1].rounds).toBe(narrowed ? 2 : 1)
+  expect(summary.completedByTask[2].missed.control).toBe(1)
+  expect(summary.balanced).toBe(false)
   console.log('Both tasks, four sequences, flat fallback, keyboard controls, scoring and reset passed')
 } finally {
   await browser?.close()

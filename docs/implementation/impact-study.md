@@ -29,6 +29,36 @@ no animation or graphics hardware requirement. Both views share the same
 reading order and controls. The narrow layout automatically goes flat.
 The switch remains available at desktop width.
 
+## Review a session locally
+
+Keep the original CSVs outside the checkout. Use a single study version,
+one file per participant and anonymous file names. From the repository root,
+list each file explicitly. No result file is written.
+
+```sh
+node studies/impact-review.mjs /private/impact-A.csv /private/impact-B.csv /private/impact-C.csv /private/impact-D.csv
+```
+
+- Check `counts` and `balanced`. A through D must all have equal nonzero
+  completed counts for a balanced comparison. Identical records stop the
+  report for review. These anonymous files cannot establish unique people,
+  a study version or whether someone received help.
+- Read `completedByTask` by comparing the two assigned views for the same
+  task. One switch excludes both rows from this paired group. Inspect
+  `missed.control` and the other per-question misses before looking at
+  median seconds. Only four-correct rounds contribute to the median.
+  A null median means no fully correct rounds.
+- Check `allByAssignment` alongside `switchedToFlat` to catch access problems
+  that a completed-only comparison could hide. The former includes both
+  rounds of every submitted pair, even when a participant switched.
+  Review barriers, support and abandoned sessions separately. A balanced
+  sample alone cannot demonstrate a benefit or establish accessibility.
+
+Run `node --test studies/impact-review.test.mjs` for synthetic comparisons.
+Use the separate [company tour trial](spatial-company.md) for 3D.
+
+## Facilitator checks
+
 The answer key is for the facilitator only. An agent change affects
 Northwind and Lakeside, shorter reviews and AP owner sign-off, at $100
 more per month. The app change affects Northwind and Summit, fewer
