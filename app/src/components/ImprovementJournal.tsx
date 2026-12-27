@@ -1,3 +1,4 @@
+import { InvoiceImpact } from './InvoiceImpact'
 import { InvoiceOutcomeCheck } from './InvoiceOutcomeCheck'
 import { useEffect, useState } from 'react'
 import type { Feedback, Journal, Sample } from '../domain/improvements'
@@ -64,6 +65,7 @@ export function ImprovementJournal({
   company: string
   stage: (f: Feedback) => void
 }) {
+  const [expanded, expand] = useState(false)
   const url = '/api/invoice-journal/' + encodeURIComponent(p.id)
   const [data, set] = useState<Journal>()
   const [error, warn] = useState('')
@@ -99,13 +101,14 @@ export function ImprovementJournal({
     }
   }
   return (
-    <details className="journal">
+    <details className="journal" onToggle={e=>expand(e.currentTarget.open)}>
       <summary>Optimize & Reuse · Improvement history {data ? '(' + data.history.length + ')' : ''}</summary>
       {error && <p role="alert">{error}</p>}
       <p>
         Optimize this company in Monthly economics → Compare with case evidence. Reuse applies a reviewed
         receipt check to your local design. Each company keeps its own steps and rates.
       </p>
+      {expanded && <InvoiceImpact key={JSON.stringify([company,p.id,b.id,b.version])}/>}
       {base.version === b.version &&
         data?.patterns.map((x) => (
           <p key={x.id}>

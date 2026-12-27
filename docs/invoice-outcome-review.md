@@ -165,7 +165,14 @@ permissions before deciding how to use the design.
 
 ## Compare handling time and rework locally
 
-This separate developer preview uses supplied totals. It does not read
+In the invoice lab, expand **Optimize & Reuse → Improvement history**,
+then **Compare handling time and rework**. Choose **Try example** or
+download the JSON example and replace its figures with de-identified
+totals. Open a local file up to 1 MB. Check the measurement rules and
+expand each site to see its source, revision and corrections. Closing
+the comparison or its history clears the preview.
+
+This separate preview uses supplied totals. It does not read
 the journal, verify the source, or update a company target. From `app`
 with development dependencies installed, run
 

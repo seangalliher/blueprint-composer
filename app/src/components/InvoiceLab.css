@@ -150,6 +150,17 @@
 .journal-results {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
 .journal textarea {display:block; width:100%; min-height:96px}
 .journal button {margin:6px}
+.invoice-impact { min-width: 0; overflow-wrap: anywhere; padding-block: 8px; }
+.invoice-impact :is(label,input,[role="status"]) { display:block; max-width:100%; min-width:0; margin-block:10px; }
+.invoice-impact summary { padding-block:8px; cursor:pointer; }
+.invoice-impact [role="status"] { font-weight:700; color:var(--pbc-link); }
+.impact-measures { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:10px; }
+.impact-measures > div { display:grid; align-content:start; gap:6px; padding:12px; background:var(--pbc-surface); border:1px solid var(--pbc-border); border-radius:10px; }
+.impact-measures { margin-block:12px; font-variant-numeric: tabular-nums; }
+.impact-measures b { font-size:1.32rem; }
+.impact-measures > .ceiling-breach { border-inline-start:4px solid var(--pbc-warning); }
+.ceiling-breach strong:last-child { color:var(--pbc-warning); }
+.invoice-impact input[type=file]::file-selector-button { cursor:pointer; padding:8px 12px; border:1px solid var(--pbc-border-strong); background:var(--pbc-surface-soft); color:var(--pbc-text); border-radius:6px; }
 .redesign-trace { overflow-wrap: anywhere; min-width: 0; }
 .redesign-trace select { display: block; width: 100%; min-width: 0; padding: 8px; }
 .trace-sides {
