@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Blocks } from 'lucide-react'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
-import { assetChange,assetKinds,assetList,validUse,needsOwner,reviewAsset,reviewFilters,type AssetList,type AssetUse } from '../domain/existing-assets'
+import { studioWorkflowIdentity } from '../domain/process-catalog'
+import { directions, handoffDescription, handoffLabels, relatedHandoffs, assetChange,assetKinds,assetList,validUse,needsOwner,reviewAsset,reviewFilters,type AssetList,type AssetUse } from '../domain/existing-assets'
 import type { TreeEntry } from '../domain/object-tree'
 import type { Company } from '../domain/companies'
 
@@ -44,6 +45,16 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
   const item=list?.items.find(a=>a.id===id)
   const available=entries.filter(e=>e.org && e.b)
   const entry=available.find(e=>e.p.id===process)
+  const options=entry && item ? entry.p.workflows.flatMap((w,index)=>{
+    const identity=studioWorkflowIdentity(w.url)
+    if(!identity || w.blueprintVersion!==entry.b?.version)return []
+    return directions(item.kind,w).map(direction=>({
+      label:handoffLabels[direction]+' · '+w.name+' · Link '+(index+1),
+      identity, value:{direction,index,linkedAt:w.linkedAt},
+    }))
+  }) : []
+  const [handoff,pickHandoff]=useState('')
+  const chosen=options.find(o=>JSON.stringify(o.value)===handoff)
   const find=(u:AssetUse)=>available.find(e=>e.companyId===u.company && e.p.id===u.process)
   function outdated(u:AssetUse){
     const e=find(u)
@@ -52,6 +63,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
   function start(mode?:typeof edit,use?:AssetUse){
     form(mode)
     choose(use)
+    pickHandoff(use?.handoff?'':'none')
     pick(use?.process ?? current ?? '')
     fail('')
     tell('')
@@ -63,9 +75,10 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
     if(edit==='add')command={action:edit,asset:fields}
     if(edit==='forget')command={action:edit,id}
     if(edit==='unlink')command={action:edit,id,link:prior?.id}
+    if(edit==='link' && !chosen && handoff!=='none')return fail('Review the workflow handoff before saving.')
     if(edit==='link' && entry?.org && entry.b && fields?.step)command={
       action:edit,id,replace:prior?.id,use:{
-        ...fields,step:fields.step==='whole'?undefined:String(fields.step).slice(5),
+        ...fields,handoff:chosen?.value,step:fields.step==='whole'?undefined:String(fields.step).slice(5),
         company:entry.companyId,companyVersion:entry.org.version,
         process:entry.p.id,processVersion:entry.p.version,
         blueprint:entry.b.id,blueprintVersion:entry.b.version,
@@ -95,6 +108,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
     [a.name,a.provider,a.environment,a.technicalOwner,a.kind,...a.uses.flatMap(u=>{
       const e=find(u)
       return [e?.name,e?.p.name,u.owner,u.responsibility,u.goal,
+        e && !outdated(u) && handoffDescription(u,e.p.workflows),
         ...(!outdated(u) && e?.valid ? [e.s?.metric,e.s?.objective] : [])]
     })].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
   const caption=(a:AssetList['items'][number])=>a.kind+' · '+a.provider+' · '+a.environment+(list?.items.some(x=>x.id!==a.id && x.name.toLowerCase()===a.name.toLowerCase())?' · Local ID '+a.id.slice(0,8):'')
@@ -154,6 +168,12 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
             <p>{stale && 'Earlier assignment · '}<b>{u.owner}</b> · {u.responsibility}</p>
             {!stale && (needsOwner(u.owner)||needsOwner(u.responsibility)) && <small>Check responsibility</small>}
             <p>{stale?'Earlier expectation':'Expected result'} · {u.goal}</p>
+            {u.handoff && (stale || !e ? <small>Review the earlier workflow handoff.</small> : <>
+              <strong>{handoffDescription(u,e.p.workflows)}</strong>
+              <small>Owner description only. The definition and actual use are unverified.</small>
+              {relatedHandoffs(list!,u).map(peer=><button type="button" key={peer.use}
+                onClick={()=>{select(peer.id);start()}}>{peer.role} · {peer.name} · {peer.id.slice(0,8)}</button>)}
+            </>)}
             {!stale && <small>{e?.valid && e.s ? e.s.objective+' · Target · '+e.s.metric+' · '+e.s.direction+' to '+e.s.target+' · '+e.s.period : 'Check the process objective and key result'}</small>}
             <div className="pf-tools">
               {e && !stale && <button onClick={()=>{close();visit(e,u.step)}}>View process</button>}
@@ -175,7 +195,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
             {input('technicalOwner','Technical owner role')}
           </>}
           {edit==='link' && <>
-            <label className="field asset-target">Company and process<select required disabled={!!prior} value={entry?.p.id ?? ''} onChange={e=>pick(e.target.value)}>
+            <label className="field asset-target">Company and process<select required disabled={!!prior} value={entry?.p.id ?? ''} onChange={e=>{pick(e.target.value);pickHandoff('none')}}>
               <option value="">Choose a company process</option>
               {available.map(e=><option key={e.p.id} value={e.p.id}>{e.name} · {e.p.name}</option>)}
             </select></label>
@@ -184,6 +204,17 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
                 <option value="">Choose a step or the whole process</option><option value="whole">Whole process</option>
                 {entry.b?.nodes.map((n,i)=><option key={n.id} value={'step:'+n.id}>{i+1} · {n.label}</option>)}
               </select></label>
+              {(options.length>0 || prior?.handoff) && <div>
+                <label className="field">Workflow handoff
+                  <select required value={handoff} onChange={e=>pickHandoff(e.target.value)}>
+                    {prior?.handoff && <option value="">Review the earlier handoff</option>}
+                    <option value="none">{prior?.handoff?'Remove handoff and keep process link':'Process link only'}</option>
+                    {options.map(o=><option key={o.label} value={JSON.stringify(o.value)}>{o.label}</option>)}
+                  </select>
+                </label>
+                {chosen && <small>Environment · {chosen.identity.environmentId}<br/>Workflow · {chosen.identity.workflowId}</small>}
+                <small>Choose a current workflow. Inline agents belong to the workflow itself. This records your description only.</small>
+              </div>}
               {input('owner','Business owner role',prior?.owner ?? entry.p.ownerRole)}
               {input('responsibility','Responsibility',prior?.responsibility)}
               {input('goal','Expected result',prior?.goal)}

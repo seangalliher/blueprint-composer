@@ -1,6 +1,6 @@
 import { baseline, baselineTarget, editHandoff, mapSummary, type BaselineTarget } from '../src/domain/workflow-baseline.js'
 import type { CurrentState } from '../src/domain/current-state.js'
-import { assetChange, assetList, validUse, type AssetList } from '../src/domain/existing-assets.js'
+import { assetChange, assetList, directions, validUse, type AssetList } from '../src/domain/existing-assets.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -1623,8 +1623,12 @@ export class BlueprintStore {
           const {companies,adoptions}=this.directory()
           const company=companies.find(c=>c.id===u.company)
           const prior=item.uses.find(a=>a.id===input.replace)
+          const process=this.getProcess(u.process)
+          const workflow=u.handoff && process?.workflows[u.handoff.index]
+          if(u.handoff && (!workflow || !directions(item.kind,workflow).includes(u.handoff.direction)))
+            throw new ProcessCatalogError('invalid')
           if(!adoptions.some(a=>a.companyId===u.company && a.processId===u.process) ||
-            !validUse(u,company,this.getProcess(u.process),this.getBlueprint(u.blueprint)) ||
+            !validUse(u,company,process,this.getBlueprint(u.blueprint)) ||
             (input.replace && (prior?.process!==u.process || prior.company!==u.company)) ||
             item.uses.some(a=>a!==prior && a.company===u.company && a.process===u.process && a.step===u.step))
             throw new ProcessCatalogError('conflict')

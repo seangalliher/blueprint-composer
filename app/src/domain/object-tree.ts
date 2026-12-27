@@ -1,4 +1,4 @@
-import { validUse,type AssetList } from './existing-assets.js'
+import { handoffDescription,validUse,type AssetList } from './existing-assets.js'
 import { starts } from './workflow-start.js'
 import { studioWorkflowIdentity, type WorkflowLink, type ManagedProcess } from './process-catalog.js'
 import type { Blueprint } from './contracts'
@@ -46,7 +46,7 @@ export function indexLocalAssets(list?:AssetList) {
       rows.push({id:asset.id,title:asset.name,kind:'Existing '+asset.kind.toLowerCase(),mode,step:use.step,
         detail:['Owner description',asset.provider,asset.environment,asset.id.slice(0,8),
           use.step?b?.nodes.find(n=>n.id===use.step)?.label:'Whole process',use.owner,use.responsibility,
-          'Expected · '+use.goal].join(' · ')})
+          'Expected · '+use.goal,handoffDescription(use,p.workflows)].filter(Boolean).join(' · ')})
     }
     return rows
   }

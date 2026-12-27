@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { studioWorkflowIdentity, type WorkflowLink } from './process-catalog.js'
 import { portableTextIssue } from './process-packs.js'
 
 export const assetKinds=['Agent','App','Skill','Business skill','Cowork task'] as const
@@ -9,7 +10,12 @@ const version=z.int().positive()
 const asset=z.strictObject({
   kind:z.enum(assetKinds),name:label,provider:label,environment:label,technicalOwner:label,
 })
+const handoff=z.strictObject({
+  direction:z.enum(['agent-starts','calls-agent','starts-task']),
+  index:z.int().min(0).max(29),linkedAt:z.iso.datetime(),
+})
 const assignment=z.strictObject({
+  handoff:handoff.optional(),
   company:z.uuid(),companyVersion:version,process:key,processVersion:version,
   blueprint:key,blueprintVersion:version,step:key.optional(),
   owner:label,responsibility:label,goal:label,
@@ -54,9 +60,48 @@ export function reviewAsset(item:Pick<AssetList['items'][number],'technicalOwner
   if(companies.size>1)flags.add('Used across companies')
   return [...flags]
 }
+export const handoffLabels = {
+  'agent-starts':'Agent starts workflow',
+  'calls-agent':'Workflow calls external agent',
+  'starts-task':'Workflow starts Cowork task',
+} as const
+
+export function directions(kind:typeof assetKinds[number],workflow:WorkflowLink):Array<keyof typeof handoffLabels> {
+  if(kind==='Cowork task')return ['starts-task']
+  if(kind!=='Agent')return []
+  return workflow.context?.trigger && workflow.context.trigger!=='agent'
+    ? ['calls-agent'] : ['agent-starts','calls-agent']
+}
+
+export function handoffDescription(use:AssetUse,workflows:WorkflowLink[]) {
+  const h=use.handoff
+  if(!h)return
+  const w=workflows[h.index]
+  if(!w || w.linkedAt!==h.linkedAt || w.blueprintVersion!==use.blueprintVersion)return
+  return handoffLabels[h.direction]+' · '+w.name+' · Link '+(h.index+1)
+}
+
+// Resolve only current owner descriptions attached to this exact workflow.
+export function relatedHandoffs(list:AssetList,use:AssetUse) {
+  const h=use.handoff
+  if(!h)return []
+  return list.items.flatMap(asset=>asset.uses.flatMap(other=>
+    other.id!==use.id && other.company===use.company && other.companyVersion===use.companyVersion &&
+    other.process===use.process && other.processVersion===use.processVersion &&
+    other.blueprint===use.blueprint && other.blueprintVersion===use.blueprintVersion &&
+    other.handoff?.index===h.index && other.handoff.linkedAt===h.linkedAt
+      ? [{id:asset.id,use:other.id,name:asset.name,role:handoffLabels[other.handoff.direction]}] : []))
+}
+
 export function validUse(use:Omit<AssetUse,'id'>,company?:{id:string;version:number},
-  process?:{id:string;version:number;blueprintId:string},
+  process?:{id:string;version:number;blueprintId:string;workflows?:WorkflowLink[]},
   blueprint?:{id:string;version:number;nodes:{id:string}[]}) {
+  const h=use.handoff
+  if(h){
+    const w=process?.workflows?.[h.index]
+    if(!w || !studioWorkflowIdentity(w.url) || w.linkedAt!==h.linkedAt || w.blueprintVersion!==use.blueprintVersion ||
+      (h.direction==='agent-starts' && w.context?.trigger && w.context.trigger!=='agent'))return false
+  }
   return company?.id===use.company && company.version===use.companyVersion &&
     process?.id===use.process && process.version===use.processVersion &&
     process.blueprintId===use.blueprint && blueprint?.id===use.blueprint && blueprint.version===use.blueprintVersion &&

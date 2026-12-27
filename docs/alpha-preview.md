@@ -572,6 +572,20 @@ separate. Nothing is sent to a service. Search Company model by asset
 name, provider or responsibility. The list and hierarchy show current
 assignments. Use **Existing assets** to review earlier assignments.
 
+If the process has a linked Studio workflow, choose **Workflow handoff**
+when linking an agent or Cowork task. For example, choose **Agent starts
+workflow** for a supplier agent. Link a Cowork task to the same workflow
+with **Workflow starts Cowork task**. Open either reference to follow the
+handoff to the other. Check both IDs when names repeat. An agent called by
+the workflow uses **Workflow calls external agent**. Inline agents remain
+steps inside a workflow.
+
+These are local owner descriptions. They do not establish what Studio is
+configured to do or what actually ran. A revised process requires a fresh
+selection. To drop the handoff while keeping the asset assigned, choose
+**Review link**, select the step again and choose **Remove handoff and
+keep process link**.
+
 Use **Show assets** to find unassigned references, explicit placeholders
 like TBD, outdated links, missing process targets or reuse across companies.
 Each reference counts once per filter. Earlier revisions stay visible for

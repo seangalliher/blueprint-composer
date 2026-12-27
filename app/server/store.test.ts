@@ -775,6 +775,35 @@ describe('SQLite persistence', () => {
       expect(next.getProcess(north.process)).toEqual(current)
     })
 
+    it('pins owner-described handoffs to one company process revision without copying Studio bindings',()=>{
+      const store=open(getSeedBlueprints())
+      const [source]=store.listProcesses()
+      const c=store.saveCompany({name:'North',version:1,entity:''})
+      const local=store.adoptProcess({companyId:c.id,companyVersion:1,processId:source.id,processVersion:source.version,blueprintVersion:1,
+        owner:'Buyer',reviewer:'Lead',metric:'Hours',goal:'Fewer delays',today:'',changes:'',direction:'reduce'})
+      const p=store.saveProcess({...local,workflows:[{name:'Review',url:TEST_WORKFLOW_URL,linkedAt:new Date().toISOString(),
+        verification:'user-linked',lifecycle:'draft',blueprintVersion:1}]})
+      const asset={kind:'Agent',name:'Supplier review',provider:'Partner',technicalOwner:'Operations',environment:'Test'}
+      const agent=store.changeAsset({revision:0,action:'add',asset}).items[0]
+      const task=store.changeAsset({revision:1,action:'add',asset:{...asset,kind:'Cowork task'}}).items[1]
+      const handoff={index:0,linkedAt:p.workflows[0].linkedAt,direction:'agent-starts'}
+      const use={company:c.id,companyVersion:c.version,process:p.id,processVersion:p.version,blueprint:p.blueprintId,
+        blueprintVersion:1,owner:'Buyer',responsibility:'Check receipts',goal:'Shorter delays',handoff}
+      const link={action:'link',revision:2,id:agent.id,use}
+      for(const patch of [{index:1},{direction:'starts-task'},{linkedAt:'2000-01-01T00:00:00Z'},{url:TEST_WORKFLOW_URL}])
+        expect(()=>store.changeAsset({...link,use:{...use,handoff:{...handoff,...patch}}})).toThrow()
+      expect(()=>store.changeAsset({...link,id:task.id})).toThrow()
+      const saved=store.changeAsset(link).items[0].uses[0]
+      const list=store.changeAsset({...link,revision:3,id:task.id,use:{...use,handoff:{...handoff,direction:'starts-task'}}})
+      expect(JSON.stringify(list)).not.toContain(TEST_WORKFLOW_URL)
+      store.close()
+      const again=open()
+      expect(again.existingAssets()).toEqual(list)
+      const current=again.saveProcess({...p,workflows:[]})
+      expect(()=>again.changeAsset({...link,replace:saved.id,revision:4,use:{...use,processVersion:current.version}})).toThrow()
+      expect(again.changeAsset({action:'unlink',revision:4,id:agent.id,link:saved.id}).items[1]).toEqual(list.items[1])
+    })
+
     it('reopens company maps offline, keeps old revisions and removes only the unlinked copy',()=>{
       const store=open(getSeedBlueprints())
       const [source]=store.listProcesses()
