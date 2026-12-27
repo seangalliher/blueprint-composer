@@ -406,6 +406,19 @@ record separate from the policy for catching up. For an agent call, record
 the execution role, authorization check, response deadline and timeout
 behavior. An agent requesting a review does not approve it.
 
+Open **What if the agent asks twice?** to try a local status lookup.
+With a 30-second deadline and 45 seconds of work, try a second request
+at 35 seconds, then at 50. The example first reports work in progress,
+then reuses a confirmed response. Revoke access to see why a retry must
+check permission even when a result exists. Choose **Completion unknown**
+to see why a timeout alone cannot justify another run.
+
+The exercise assumes one reservation per case and a stored status. It
+uses synthetic requests, never evaluates the text of your permission
+rule and makes no Studio calls. Trial times and scenarios stay out of
+the blueprint. Validate the real trigger, access and duplicate handling
+before relying on them.
+
 For an event, record how to handle duplicate deliveries and events caused
 by the workflow itself. For Finance, describe the intended instance with a
 business label and record the payload version and eligibility filter. Have

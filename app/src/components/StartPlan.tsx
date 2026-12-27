@@ -1,3 +1,4 @@
+import { AgentTrial } from './AgentTrial'
 import { ScheduleTrial } from './ScheduleTrial'
 import { ScheduleCheck } from './ScheduleCheck'
 import { PayablesEvents } from './PayablesEvents'
@@ -96,6 +97,7 @@ export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: Wo
           </label>
         })}
       </details>
+      {plan.kind === 'agent' && <AgentTrial plan={plan}/>}
       {plan.kind === 'finance' && <details className="start-advice finance-replay">
         <summary>Rehearse sample invoice events</summary>
         <FinanceReplay key={JSON.stringify(plan)} plan={plan}/>
