@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
 export function mount(canvas, virtual, choose, map) {
@@ -32,7 +33,18 @@ export function mount(canvas, virtual, choose, map) {
     g.add(m)
     return m
   }
-  const box = (x, y, z, w, h, d, c, r) => part(new T.BoxGeometry(w, h, d), c, x, y, z, r),
+  const site = !map && !virtual
+  const box = (x, y, z, w, h, d, c, r) =>
+      part(
+        site && Math.min(w, h, d) > 0.08
+          ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.045, w * 0.1, h * 0.15, d * 0.1))
+          : new T.BoxGeometry(w, h, d),
+        c,
+        x,
+        y,
+        z,
+        r,
+      ),
     cyl = (x, y, z, r, h, c, top = r) => part(new T.CylinderGeometry(top, r, h, 16), c, x, y, z)
   const white = 0xfaf9f4,
     wall = 0xe6eae8,
@@ -96,6 +108,44 @@ export function mount(canvas, virtual, choose, map) {
     }
   } else {
     zone()
+    // Procedural grain and window reflections keep the study self-contained.
+    function finish(id, paint, roughness) {
+      const tile = document.createElement('canvas')
+      tile.width = tile.height = 256
+      paint(tile.getContext('2d'))
+      const texture = new T.CanvasTexture(tile)
+      texture.colorSpace = T.SRGBColorSpace
+      materials.set(id, new T.MeshStandardMaterial({ map: texture, roughness }))
+    }
+    finish(
+      wood,
+      (ctx) => {
+        ctx.fillStyle = '#cf9b65'
+        ctx.fillRect(0, 0, 256, 256)
+        for (let i = 0; i < 320; i++) {
+          ctx.fillStyle = i % 2 ? '#622d0d24' : '#ffe3b529'
+          ctx.fillRect(135 * Math.sin(i * 43), (i * 53) % 256, 192, 1.6)
+        }
+      },
+      0.48,
+    )
+    finish(
+      0xa4c9d3,
+      (ctx) => {
+        const sky = ctx.createLinearGradient(0, 0, 74, 256)
+        for (const [at, c] of [
+          [0, '#5686a2'],
+          [0.43, '#c6ebf4'],
+          [0.44, '#efffff'],
+          [0.65, '#bed9e5'],
+          [1, '#779ba8'],
+        ])
+          sky.addColorStop(at, c)
+        ctx.fillStyle = sky
+        ctx.fillRect(0, 0, 256, 256)
+      },
+      0.23,
+    )
     box(0, -0.34, 0, 17.3, 0.33, 10.3, ink)
     box(0, -0.09, 0, 17.5, 0.2, 10.5, 0xf5f6f2)
     for (let i = -8; i <= 8; i++) box(i, 0.011, 0, 0.013, 0.005, 10.45, 0xc3cfcf)
@@ -107,7 +157,12 @@ export function mount(canvas, virtual, choose, map) {
     box(0, 1.1, -5, 17.3, 2.2, 0.2, wall)
     for (let x = -8; x <= 8; x += 2) {
       box(x, 1.14, -4.86, 0.095, 2.3, 0.15, steel)
-      if (x < 8) box(x + 0.85, 1.52, -4.86, 1.5, 0.94, 0.04, 0xa4c9d3)
+      if (x < 8) {
+        box(x + 1, 1.36, -4.86, 1.88, 1.51, 0.04, 0xa4c9d3)
+        box(x + 1, 1.36, -4.82, 0.034, 1.52, 0.042, steel)
+        box(x + 1, 0.59, -4.8, 1.92, 0.06, 0.18, white)
+        box(x + 1, 1.82, -4.82, 1.9, 0.034, 0.042, steel)
+      }
     }
     function plant(x, z, y = 0) {
       cyl(x, y + 0.2, z, 0.19, 0.36, white, 0.25)
@@ -133,19 +188,19 @@ export function mount(canvas, virtual, choose, map) {
       a.position.set(x, y, z)
       a.rotation.y = r
       for (let s of [-1, 1]) {
-        box(s * 0.113, 0.26, 0, 0.155, 0.49, 0.2, ink)
+        part(new T.CapsuleGeometry(0.087, 0.49), ink, s * 0.097, 0.36, 0).rotation.z = s * 0.045
         box(s * 0.113, 0.055, 0.045, 0.17, 0.1, 0.28, 0x172c36)
-        cyl(s * 0.25, 0.735, 0.016, 0.072, 0.38, c)
-        cyl(s * 0.25, 0.53, 0.016, 0.065, 0.105, 0xc78761)
+        part(new T.CapsuleGeometry(0.069, 0.35), c, s * 0.216, 0.84, 0.034).rotation.x = -0.25
+        part(new T.SphereGeometry(0.063), 0xc78761, s * 0.216, 0.601, 0.098).scale.y = 1.28
       }
-      cyl(0, 0.72, 0, 0.22, 0.56, c, 0.238)
-      cyl(0, 1.04, 0, 0.077, 0.15, 0xbc7953)
-      cyl(0, 1.211, 0, 0.163, 0.273, 0xd69771)
-      cyl(0, 1.36, -0.01, 0.176, 0.114, 0x3a302d)
+      part(new T.CapsuleGeometry(0.19, 0.29), c, 0, 0.83, 0).scale.z = 0.74
+      cyl(0, 1.155, 0, 0.077, 0.15, 0xbc7953)
+      part(new T.SphereGeometry(0.133), 0xd69771, 0, 1.34, 0).scale.set(0.9, 1.26, 1)
+      part(new T.SphereGeometry(0.14), 0x3a302d, 0, 1.41, -0.035).scale.set(0.94, 0.88, 1)
       if (c === orange) {
-        cyl(0, 1.425, 0, 0.197, 0.126, orange, 0.15)
-        cyl(0, 1.38, 0.03, 0.204, 0.033, orange)
-        cyl(0, 0.68, 0, 0.225, 0.06, white)
+        part(new T.SphereGeometry(0.166), orange, 0, 1.461, 0).scale.y = 0.79
+        cyl(0, 1.46, 0.03, 0.204, 0.033, orange)
+        cyl(0, 0.77, 0, 0.195, 0.056, white).scale.z = 0.77
       }
       g = old
     }
@@ -156,6 +211,10 @@ export function mount(canvas, virtual, choose, map) {
       box(x + 0.13, y + 0.27, z + 0.294, 0.083, 0.13, 0.011, steel)
     }
     zone()
+    for (const x of [-8.44, -6.75, -5.06, -3.48]) {
+      for (const sign of [-1, 1]) box(x, 1.51, -3.27, 0.041, 2.87, 0.04, steel).rotation.x = sign * 0.31
+      cyl(x, 0.25, -2.75, 0.081, 0.5, orange)
+    }
     for (let x of [-7.65, -5.96, -4.27]) {
       for (let s of [-0.79, 0.79])
         for (let t of [-0.44, 0.44]) box(x + s, 1.53, -3.27 + t, 0.064, 3.06, 0.064, steel)
@@ -258,6 +317,11 @@ export function mount(canvas, virtual, choose, map) {
       box(1.71, 0.097 * (i + 1), -0.23 - i * 0.31, 1.18, 0.191 * (i + 1), 0.33, wall)
     person(7.14, -3, 0x284c76, 1, -1.04)
     plant(1.37, -4.04, 1)
+    for (const x of [3.14, 4.46, 5.76]) {
+      box(x, 1.545, -3.31, 0.58, 0.03, 0.35, steel)
+      box(x, 1.73, -3.145, 0.58, 0.36, 0.028, ink).rotation.x = 0.21
+      cyl(x + 0.47, 1.63, -3.36, 0.069, 0.19, white)
+    }
     box(4.44, 2.27, -4.735, 3.43, 1.39, 0.1, ink)
     for (let i = 0; i < 8; i++) {
       let h = 0.24 + 0.09 * i + 0.12 * Math.sin(i * 3)
@@ -317,7 +381,7 @@ export function mount(canvas, virtual, choose, map) {
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.bias = -0.00025
   sun.shadow.normalBias = 0.025
-  sun.shadow.radius = 3
+  sun.shadow.radius = site ? 7 : 3
   scene.add(sun, new T.HemisphereLight(0xf6fbff, 0xdde2ec, 1.47))
   const deck = new T.Mesh(new T.PlaneGeometry(160, 160), new T.ShadowMaterial({ opacity: 0.18 }))
   deck.rotation.x = -Math.PI / 2
@@ -356,8 +420,7 @@ export function mount(canvas, virtual, choose, map) {
           [4.32, 3.91],
         ]
   const vec = (x, z) => new T.Vector3(x, 0.109, z)
-  for (let i = 1; i < points.length; i++)
-    path.add(new T.LineCurve3(vec(...points[i - 1]), vec(...points[i])))
+  for (let i = 1; i < points.length; i++) path.add(new T.LineCurve3(vec(...points[i - 1]), vec(...points[i])))
   const lines = new T.Group()
   scene.add(lines)
   for (const { v1, v2 } of path.curves) {
@@ -559,6 +622,7 @@ export function mount(canvas, virtual, choose, map) {
         m.geometry?.dispose()
         m.material?.dispose?.()
       })
+      for (const material of materials.values()) material.map?.dispose()
       mat.map.dispose()
       sun.shadow.dispose()
       renderer.dispose()
