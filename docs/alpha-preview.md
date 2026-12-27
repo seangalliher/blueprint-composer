@@ -1278,6 +1278,13 @@ release notes with an installer check for that exact build. Review the
 setup directions and links against the candidate. Confirm the digest
 independently in #21. The draft does not create a release.
 
+If you include the generated PowerShell check, paste that block once
+without editing it. Public verification compares the instructions as text
+with the reviewed version and digest. It never runs commands from a release
+description. Keep other file checksums in the attached checksum file.
+The check also compares the installer asset digest when available and
+always verifies the downloaded installer itself.
+
 After release approval, use a tag named `v` followed by the version at that
 same commit. Disclose that the installer is unsigned and attach the exact
 installer, `SHA256SUMS.txt` and `composer.build.json` from the study artifact.

@@ -48,11 +48,31 @@ try {
     @{name=$file;state='uploaded';browser_download_url="https://github.com/$repo/releases/download/v$version/$file"}
   }
   $release = @{tag_name="v$version";draft=$false;published_at='2026-01-01';body='Unsigned preview';assets=$assets}
-  $public = { Confirm-ComposerRelease $release $version $sha $sha }
+  $public = { Confirm-ComposerRelease $release $version $sha $sha $digest }
   & $public
   $release.body = $draft
   & $public
-  Assert-Refused { Confirm-ComposerRelease $release $version $sha ('b' * 40) } 'Check published*'
+  $release.body = "$draft`n$draft"
+  Assert-Refused $public 'Installer instructions*'
+  $release.body = "$draft`nInstaller SHA-256 $other"
+  Assert-Refused $public 'Installer instructions*'
+  $release.body = "Unsigned preview. Installer SHA256 $digest"
+  & $public
+  $release.body = $draft.Replace($digest,$other)
+  Assert-Refused $public 'Installer instructions*'
+  $release.body = $draft.Replace($name,'OldInstaller.exe')
+  Assert-Refused $public 'Installer instructions*'
+  $release.body = $draft.Replace('Get-FileHash','Get-Item')
+  Assert-Refused $public 'Installer instructions*'
+  $release.body = $draft.Replace($digest,'')
+  Assert-Refused $public 'Installer instructions*'
+  $release.body = $draft.Replace("`r`n","`n").Replace("`n","`r`n")
+  $assets[0].digest = "sha256:$digest"
+  & $public
+  $assets[0].digest = "sha256:$other"
+  Assert-Refused $public 'Installer asset*'
+  $assets[0].Remove('digest')
+  Assert-Refused { Confirm-ComposerRelease $release $version $sha ('b' * 40) $digest } 'Check published*'
   $release.draft = $true
   Assert-Refused $public 'Check published*'
   $release.draft = $false

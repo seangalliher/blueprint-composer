@@ -27,6 +27,22 @@ function Confirm-ComposerCandidate {
   }
 }
 
+function Get-ComposerChecksumInstructions {
+  param([string]$Digest, [string]$Name)
+  $block = @'
+```powershell
+$expected = '{0}'
+$file = '.\{1}'
+if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {{
+  throw 'Checksum mismatch. Do not run Setup.'
+}} else {{
+  'Installer matches the reviewed SHA-256.'
+}}
+```
+'@
+  $block -f $Digest,$Name
+}
+
 # Derive the copy for maintainers from the same installer and build record
 # that passed the rehearsal. Nothing is posted or uploaded here.
 function Get-ComposerReleaseNotes {
@@ -50,15 +66,7 @@ This Alpha installer is **unsigned**. Follow your organization's software
 policy. Download `{2}` from the release assets. In the folder where you
 saved it, run this PowerShell check. It only reads the file.
 
-```powershell
-$expected = '{3}'
-$file = '.\{2}'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {{
-  throw 'Checksum mismatch. Do not run Setup.'
-}} else {{
-  'Installer matches the reviewed SHA-256.'
-}}
-```
+{3}
 
 Stop if the command fails. A match checks file integrity and does not verify
 the publisher. Compare with the digest in the [release review]({4}/issues/21).
@@ -78,17 +86,34 @@ connector downloads separately. A local design never activates a workflow.
 
 [Source commit]({4}/commit/{5}) · [Build {6}, attempt {7}]({4}/actions/runs/{6}/attempts/{7})
 '@
-  $copy -f $Version,$tree,$name,$Digest,$repo,$Run.head_sha,$RunId,$attempt
+  $instructions = Get-ComposerChecksumInstructions $Digest $name
+  $copy -f $Version,$tree,$name,$instructions,$repo,$Run.head_sha,$RunId,$attempt
 }
 
 function Confirm-ComposerRelease {
-  param($Release, [string]$Version, [string]$Commit, [string]$TagCommit)
+  param($Release, [string]$Version, [string]$Commit, [string]$TagCommit, [string]$Digest)
   $tag = "v$Version"
   if ($Release.tag_name -cne $tag -or $Release.draft -ne $false -or !$Release.published_at -or
       $TagCommit -cne $Commit -or $Release.body -notmatch '\bunsigned\b') {
     throw 'Check published version, source commit and unsigned disclosure'
   }
   $names = @("ProcessBlueprintComposer-$Version-win-x64.exe",'SHA256SUMS.txt','composer.build.json')
+  # Never evaluate release text. Check the published helper as text against
+  # the reviewed bytes. A maintainer may also publish prose without a helper.
+  $body = ([string]$Release.body).Replace("`r`n","`n")
+  if ($Digest -cnotmatch '^[a-f0-9]{64}\z') {throw 'Missing reviewed installer digest'}
+  $expected = (Get-ComposerChecksumInstructions $Digest $names[0]).Replace("`r`n","`n")
+  $withoutHelper = $body.Replace($expected,'')
+  if ($withoutHelper -match 'Get-FileHash|\$expected\s*=|Installer matches the reviewed SHA-256' -or
+      $body.IndexOf($expected,[StringComparison]::Ordinal) -ne $body.LastIndexOf($expected,[StringComparison]::Ordinal)) {
+    throw 'Installer instructions differ from the reviewed checksum check'
+  }
+  foreach ($line in $withoutHelper.Split("`n")) {
+    if ($line -notmatch 'installer|\.exe|sha-?256') {continue}
+    foreach ($hash in [regex]::Matches($line,'(?i)\b[a-f0-9]{64}\b')) {
+      if ($hash.Value -ne $Digest) {throw 'Installer instructions list a different checksum'}
+    }
+  }
   if (@($Release.assets).Count -ne $names.Count) {throw 'Unexpected public assets'}
   foreach ($name in $names) {
     $url = "https://github.com/seangalliher/blueprint-composer/releases/download/$tag/$name"
@@ -96,6 +121,9 @@ function Confirm-ComposerRelease {
       $_.name -ceq $name -and $_.browser_download_url -ceq $url -and $_.state -ceq 'uploaded'
     })
     if ($matching.Count -ne 1) {throw "Missing or mismatched public asset $name"}
+    if ($name -ceq $names[0] -and $matching[0].digest -and $matching[0].digest -cne "sha256:$Digest") {
+      throw 'Installer asset digest differs from the reviewed checksum'
+    }
   }
 }
 

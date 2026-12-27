@@ -85,7 +85,7 @@ jobs:
           if ($target.type -cne 'commit') {throw 'Expected release commit'}
           $commit = $target.sha
           $run = Get-Content run.json -Raw | ConvertFrom-Json
-          Confirm-ComposerRelease $release $env:VERSION $run.head_sha $commit
+          Confirm-ComposerRelease $release $env:VERSION $run.head_sha $commit $env:DIGEST
           New-Item -ItemType Directory app/build | Out-Null
           foreach ($asset in $release.assets) {
             Invoke-WebRequest $asset.browser_download_url -OutFile "app/build/$($asset.name)"
