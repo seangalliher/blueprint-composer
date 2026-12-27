@@ -5,7 +5,7 @@ import { FinanceImpact } from './FinanceImpact'
 import type { CompanyView, Design } from '../domain/company-design'
 import { settings } from '../domain/company-snapshot'
 import {
-  forkVariant, reasons, type Exclusions,
+  forkVariant, sourceNote, reasons, type Exclusions,
   initialRules,
   variantPatch,
   type Values,
@@ -86,6 +86,8 @@ export function FinanceVariant({
   const { company, processes } = view.current
   const { missing, patch } = variantPatch(rules, retained, bindings)
   const changes = settings.filter(([k]) => patch?.[k] !== undefined && draft[k] !== patch[k])
+  const note = parent && patch ? sourceNote(parent,rules,why,patch,draft) : undefined
+  const linkOnly = !changes.length && !!note && note.token !== draft.variantSource?.token
   const impact = changes.length
     ? financeImpact(changes.map(([key]) => key), company.entity, { ...draft, ...patch }, processes, view)
     : undefined
@@ -198,7 +200,7 @@ export function FinanceVariant({
       {missing.length ? (
         <p>Resolve before copying · {missing.join(', ')}</p>
       ) : !changes.length ? (
-        <p>No draft changes.</p>
+        <p>{linkOnly ? 'All selected settings already match. Link this checklist without changing their values.' : 'No draft changes.'}</p>
       ) : (
         <>
           <p>Changes · {changes.map(([, label]) => label).join(', ')}</p>
@@ -217,23 +219,13 @@ export function FinanceVariant({
       )}
       <button
         type="button"
-        disabled={!changes.length || stale || (!!imported && incomplete)}
+        disabled={(!changes.length && !linkOnly) || stale || (!!parent && !note)}
         onClick={() => {
-          if (!patch || !changes.length || stale) return
-          apply(parent ? {
-            ...patch,
-            variantSource: {
-              kind: !('kept' in parent) ? 'Portable rules' : 'Private variant',
-              profile: imported?.contract.profile,
-              token: parent.lineage[parent.lineage.length-1],
-              generation: parent.lineage.length,
-              fields: changes.map(([key]) => key),
-              edited: [],
-            },
-          } : patch)
+          if (!patch || (!changes.length && !linkOnly) || stale || (parent && !note)) return
+          apply(note ? { ...patch, variantSource: note } : patch)
         }}
       >
-        Copy variant to draft
+        {linkOnly ? 'Link matching settings' : 'Copy variant to draft'}
       </button>
       <details>
         <summary>Save as a new variant</summary>
@@ -274,7 +266,7 @@ export function FinanceVariant({
                 exclude:'Excluded · ' + why[key], keep:'Private value',
               }[prepared.rules[key]]}</li>)}</ul>
               <details>
-                <summary>Inspect file contents</summary>
+                <summary style={{paddingBlock:12}}>Inspect file contents</summary>
                 <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(prepared,null,2)}</pre>
               </details>
               <button type="button" onClick={() => save(true)}>Download portable rules</button>

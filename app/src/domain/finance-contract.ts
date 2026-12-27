@@ -53,6 +53,15 @@ export function settingGraph() {
   })
 }
 
+export const revisionToken = z.string().regex(/^[a-f0-9]{24}$/)
+export const ancestry = z.array(revisionToken).min(1).max(64)
+  .refine(xs => new Set(xs).size === xs.length)
+export const reasons = ['Managed locally', 'Different local policy', 'Set up separately'] as const
+export const exclusions = z.strictObject({
+  country: z.enum(reasons).optional(), currency: z.enum(reasons).optional(),
+  calendar: z.enum(reasons).optional(), ledger: z.enum(reasons).optional(),
+})
+
 export const profile = z.enum(['Company ledger', 'Invoice review'])
 export type Profile = z.infer<typeof profile>
 

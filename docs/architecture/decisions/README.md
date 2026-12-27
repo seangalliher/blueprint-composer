@@ -127,6 +127,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0092](AD-0092-reported-designs.md) | Inspect designs behind operating reports | P2 | Proposed |
 | [AD-0093](AD-0093-cash-impact.md) | Compare reported cash spending with invoice outcomes | P2 | Proposed |
 | [AD-0094](AD-0094-variant-source.md) | Trace Finance variants in the local plan | P2 | Proposed |
+| [AD-0096](AD-0096-finance-reuse.md) | Continue Finance decisions from a local design | P2 | Proposed |
 | [AD-0095](AD-0095-finance-contract.md) | Carry Finance prerequisites between designs | P2 | Proposed |
 | [AD-0089](AD-0089-setup-follow-up.md) | Record local follow-up without changing a baseline | P2 | Proposed |
 | [AD-0088](AD-0088-setup-baseline.md) | Investigate possible configuration drift | P2 | Proposed |
@@ -283,6 +284,7 @@ future live phases.
 | AD-0092 | Proposed | Resolve reported designs from the company journal without introducing new storage. |
 | AD-0093 | Proposed | Separate recorded spending changes from modeled capacity and verified benefits. |
 | AD-0094 | Proposed | Keep the last applied Finance file revision and mark later field edits locally. |
+| AD-0096 | Proposed | Preserve matched Finance decisions and fork without private values. |
 | AD-0095 | Proposed | Validate portable Finance checklists against the target design. |
 | AD-0089 | Proposed | Preserve scoped decisions and derive expiration separately from observations. |
 | AD-0088 | Proposed | Compare company settings with a selected owner review. |

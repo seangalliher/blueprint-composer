@@ -85,10 +85,20 @@ match is a reason to check Finance, not proof of a shared record. Compare
 again if another company changes. No comparison data travels with the file.
 
 After copying from a file, **Business Core → Last Finance file** shows its
-reported revision and the fields it changed. Later edits are marked even
+reported revision. If all your answers already match, choose **Link matching
+settings** to attach a version two checklist without changing any values.
+The note distinguishes matched and copied settings and records why others
+were excluded. Later edits are marked even
 if you restore a value. Saving preserves that note with the design. A new
 file replaces the note and switching to Independent removes it. File history
 cannot prove approval or verify who created the file.
+
+To reuse this setup, select **Preview next revision** in the note. Inspect
+the portable file, then choose **Download next revision**. It carries the
+checklist, anonymous history and decisions. Kept codes become local questions
+and kept names become shared references. The recipient supplies all local
+values. Downloading leaves the design unchanged. For older notes, reopen
+the original file to continue its history.
 
 **Copy variant to draft** affects only the current unsaved
 design. Run **Check dependencies** before saving. Linking the target and

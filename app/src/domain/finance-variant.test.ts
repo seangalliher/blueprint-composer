@@ -1,7 +1,7 @@
 import { issues, updateDesign, variantSource, packs, type Design } from './company-design'
 import { contractFor, missingSetup } from './finance-contract'
 import { expect, it } from 'vitest'
-import { forkVariant, readVariant, variantPatch, initialRules, type Rules } from './finance-variant'
+import { sourceNote, branchFromNote, forkVariant, readVariant, variantPatch, initialRules, type Rules } from './finance-variant'
 it('tracks a local file reference through edits and drops it when switching systems', () => {
   const note = variantSource.parse({ kind:'Portable rules', token:'a'.repeat(24), generation:2,
     fields:['calendar','currency'], edited:[] })
@@ -112,4 +112,35 @@ it('checks each destination independently even when a setting is excluded', () =
   expect(gaps(core)).toHaveLength(1)
   expect(gaps(complete)).toEqual([])
   expect(gaps({...complete,environmentId:''})).toHaveLength(1)
+})
+
+it('links matching answers and resumes a portable branch without keeping private answers', () => {
+  const choices = {ledger:'Set up separately'} as const
+  const local = {...rules, calendar:'keep'} as const
+  const parent = forkVariant(undefined,local,source,false,'Invoice review',choices)!
+  const patch = variantPatch(local,source,source).patch!
+  const note = variantSource.parse(sourceNote(parent,local,choices,patch,source))
+  expect(note.reuse?.matched).toEqual(['country','currency','calendar'])
+  expect(JSON.stringify(note)).not.toContain(source.calendar)
+  const branch = branchFromNote(note)!
+  expect(readVariant(JSON.stringify(branch))).toEqual(branch)
+  expect(branch.lineage.slice(0,-1)).toEqual(parent.lineage)
+  expect(branch).toMatchObject({rules:{country:'parameter',currency:'parameter',calendar:'shared',ledger:'exclude'},
+    exclusions:choices,contract:contractFor('Invoice review')})
+  for (const value of Object.values(source)) expect(JSON.stringify(branch)).not.toContain(value)
+  const second = variantPatch(branch.rules,{}, {country:'CA',currency:'CAD',calendar:'April'}).patch!
+  const copied = variantSource.parse(sourceNote(branch,branch.rules,choices,second,source))
+  expect(copied.reuse?.matched).toEqual([])
+  expect(copied.generation).toBe(2)
+  expect(sourceNote(parent,local,{},patch,source)).toBeUndefined()
+  expect(sourceNote(parent,local,choices,{},source)).toBeUndefined()
+  expect(branchFromNote({...note,reuse:undefined})).toBeUndefined()
+  for (const changes of [{generation:2},{profile:undefined},{fields:['country']},
+    {token:'e'.repeat(24)},{edited:['ledger']}]) {
+    expect(variantSource.safeParse({...note,...changes}).success).toBe(false)
+  }
+  for (const changes of [{lineage:[]},{matched:['ledger']},{shared:['ledger']},{exclusions:{}},
+    {shared:['calendar','calendar']},{calendar:'private'},{kept:source}]) {
+    expect(variantSource.safeParse({...note,reuse:{...note.reuse,...changes}}).success).toBe(false)
+  }
 })

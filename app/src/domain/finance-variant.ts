@@ -1,4 +1,5 @@
-import { contract, contractFor, type Profile } from './finance-contract'
+import type { Design } from './company-design'
+import { ancestry, exclusions, contract, contractFor, type Profile } from './finance-contract'
 import { z } from 'zod'
 import { parseBoundedJson } from './process-packs'
 import { settings, type SettingKey } from './company-snapshot'
@@ -22,20 +23,12 @@ const values = z.strictObject({
   ledger: local,
 })
 const base = z.strictObject({
-  lineage: z
-    .array(z.string().regex(/^[a-f0-9]{24}$/))
-    .min(1)
-    .max(64)
-    .refine((xs) => new Set(xs).size === xs.length),
+  lineage: ancestry,
   rules: z.strictObject({ country: code, currency: code, calendar: reference, ledger: reference }),
 })
 const portable = base.extend({ schema: z.literal('composer.finance.rules.v1') })
 const privateFile = base.extend({ schema: z.literal('composer.private.variant.v1'), kept: values.partial() })
-export const reasons = ['Managed locally', 'Different local policy', 'Set up separately'] as const
-const exclusions = z.strictObject({
-  country: z.enum(reasons).optional(), currency: z.enum(reasons).optional(),
-  calendar: z.enum(reasons).optional(), ledger: z.enum(reasons).optional(),
-})
+export { reasons } from './finance-contract'
 export type Exclusions = z.infer<typeof exclusions>
 const file = z.discriminatedUnion('schema', [portable, privateFile,
   base.extend({schema:z.literal('composer.finance.rules.v2'), contract, exclusions}),
@@ -77,6 +70,44 @@ export function forkVariant(parent: Variant | undefined, rules: Rules, retained:
       ? { schema: 'composer.finance.rules.v2', ...scope, lineage, rules: next }
       : { schema: 'composer.private.variant.v2', ...scope, lineage, rules: next, kept },
   ).data
+}
+
+type Note = NonNullable<Design['variantSource']>
+
+// Record the resolved decisions only. No target answers travel with the branch.
+export function sourceNote(parent: Variant, rules: Rules, choices: Exclusions,
+  patch: Values, draft: Values): Note | undefined {
+  const bound = settings.filter(([key]) => patch[key] !== undefined).map(([key]) => key)
+  const changed = bound.filter(key => draft[key] !== patch[key])
+  const note = {
+    kind: 'kept' in parent ? 'Private variant' as const : 'Portable rules' as const,
+    token: parent.lineage[parent.lineage.length-1],
+    generation: parent.lineage.length,
+    edited: [],
+  }
+  if (!('contract' in parent)) return changed.length ? {...note, fields:changed} : undefined
+  if (!bound.length || settings.some(([key]) =>
+    (rules[key] === 'exclude') !== !!choices[key] || (rules[key] === 'exclude') === bound.includes(key) ||
+    rules[key] === 'owner')) return
+  return {...note, profile:parent.contract.profile, fields:bound, reuse:{
+    lineage:[...parent.lineage],
+    matched: bound.filter(key => draft[key] === patch[key]),
+    shared: (['calendar','ledger'] as const).filter(key => rules[key] === 'shared' || rules[key] === 'keep'),
+    exclusions: Object.fromEntries(settings.filter(([key]) => choices[key]).map(([key]) => [key,choices[key]])),
+  }}
+}
+
+export function branchFromNote(note: Note) {
+  const plan = note.reuse
+  if (!plan || !note.profile) return
+  const rules: Rules = {...initialRules}
+  for (const [key] of settings) {
+    rules[key] = plan.exclusions[key] ? 'exclude' :
+      (key === 'calendar' || key === 'ledger') && plan.shared.includes(key) ? 'shared' : 'parameter'
+  }
+  const parent = file.safeParse({schema:'composer.finance.rules.v2', rules, lineage:plan.lineage,
+    exclusions:plan.exclusions, contract:contractFor(note.profile)}).data
+  return parent && forkVariant(parent, rules, {}, true)
 }
 
 // Only emit a patch for explicitly bound fields. A missing excluded field

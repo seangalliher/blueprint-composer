@@ -1,8 +1,38 @@
+import { settings } from '../domain/company-snapshot'
+import { branchFromNote, type Variant } from '../domain/finance-variant'
+import { downloadText } from '../ui/workbench'
 import { setup } from '../domain/core-foundation'
 import { ImplementationReview } from './ImplementationReview'
 import { useState } from 'react'
 import { processSetup, setupPlan } from '../domain/setup-plan'
 import { currentStep, type CompanyView, type Design, type Requirement } from '../domain/company-design'
+
+function ContinueFinance({note}: {note: NonNullable<Design['variantSource']>}) {
+  const [file, preview] = useState<Variant>()
+  const plan = note.reuse
+  if (!plan) return <small>Open the original file to continue this revision history.</small>
+  return <>
+    {settings.map(([key,label]) => plan.exclusions[key] && (
+      <p key={key}>{label} · Excluded · {plan.exclusions[key]}</p>
+    ))}
+    {note.generation >= 64 ? <p>Revision limit reached. Start again from a snapshot.</p> : <>
+      <p>Reuse the decisions and history. The next company supplies its own values.</p>
+      <button type="button" onClick={() => preview(branchFromNote(note))}>Preview next revision</button>
+      {file && 'contract' in file && <>
+        <p>{file.contract.profile} · v{file.lineage.length}</p>
+        <ul>{settings.map(([key,label]) => <li key={key}>{label} · {
+          file.exclusions[key] ?? (file.rules[key] === 'shared' ? 'Shared reference' : 'Local question')
+        }</li>)}</ul>
+        <details>
+          <summary style={{paddingBlock:12}}>Inspect portable revision</summary>
+          <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(file,null,2)}</pre>
+        </details>
+        <button type="button" onClick={() => downloadText('finance-rules-v'+file.lineage.length+'.json',
+          JSON.stringify(file,null,2))}>Download next revision</button>
+      </>}
+    </>}
+  </>
+}
 
 export function CorePlan({
   onComparison,
@@ -67,11 +97,14 @@ export function CorePlan({
               <ul>
                 {draft.variantSource.fields.map(key => (
                   <li key={key}>{setup.find(([id]) => id === key)?.[1]}
-                    {draft.variantSource?.edited.includes(key) && ' · Edited after copying'}
+                    {draft.variantSource?.reuse?.matched.includes(key)
+                      ? (draft.variantSource.edited.includes(key) ? ' · Edited after matching' : ' · Matched on import')
+                      : draft.variantSource?.edited.includes(key) ? ' · Edited after copying' : ' · Copied'}
                   </li>
                 ))}
               </ul>
               <small>File history is unverified. Check local values and approvals separately.</small>
+              <ContinueFinance key={JSON.stringify(draft.variantSource)} note={draft.variantSource} />
             </details>
           )}
           <p>
