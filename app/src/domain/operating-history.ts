@@ -32,11 +32,14 @@ export function fieldValue(p: Process, id: string, plan?: CompanyChange) {
     plan?.edits.find((e) => e.key === key)?.value ?? p.fields.find((f) => f.key === key)?.value ?? ''
   )
 }
+export function reportKey(r: Report) {
+  return JSON.stringify([r.company, r.process, r.target.normalize('NFKC').toLowerCase()])
+}
 export function activeReports(reports: Report[], date: string) {
   const active = new Map<string, Report>()
   for (const r of reports) {
     if (date < r.start || date > r.end) continue
-    active.set(JSON.stringify([r.company, r.process, r.target.normalize('NFKC').toLowerCase()]), r)
+    active.set(reportKey(r), r)
   }
   return [...active.values()]
 }

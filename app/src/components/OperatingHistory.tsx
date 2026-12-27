@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { reportTimeline } from '../domain/report-timeline'
 import type { ChangeView } from '../domain/company-change'
 import { asOf, fieldValue, type Report } from '../domain/operating-history'
 import { requestJson } from '../ui/workbench'
@@ -16,6 +17,150 @@ function Observation({ report: r }: { report: Report }) {
         {r.start} to {r.end} UTC · {r.reference} · Recorded {new Date(r.recorded).toLocaleString()}
       </small>
     </div>
+  )
+}
+
+function Timeline({
+  company,
+  reports,
+  date,
+  when,
+  today,
+}: {
+  company: string
+  reports: Report[]
+  date: string
+  when: (day: string) => void
+  today: string
+}) {
+  const [cutoff, limit] = useState(today)
+  const [compare, setCompare] = useState('')
+  const timeline = reportTimeline(company, reports, date, cutoff > today ? '' : cutoff, compare)
+  const { previous, next, entries, history } = timeline
+  const invalid = compare && compare >= date
+  return (
+    <section className="owner-timeline" aria-label="Manual work timeline">
+      <p>
+        Follow changes in reported manual work. A gap means we lack confirmation for that day. The company
+        heading shows its current name.
+      </p>
+      <div className="cp-actions">
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={!previous}
+          onClick={() => when(previous!)}
+        >
+          Previous change
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={!next}
+          onClick={() => when(next!)}
+        >
+          Next change
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => {
+            when(today)
+            limit(today)
+            setCompare('')
+          }}
+        >
+          Return to today
+        </button>
+      </div>
+      <div className="timeline-dates">
+        <label>
+          Reports recorded through (UTC)
+          <input type="date" max={today} value={cutoff} onChange={(e) => limit(e.target.value)} />
+        </label>
+        <label>
+          Compare with earlier day (UTC)
+          <input type="date" value={compare} onChange={(e) => setCompare(e.target.value)} />
+        </label>
+      </div>
+      {!date || !cutoff || cutoff > today ? (
+        <p role="status">Choose an operating day and a reporting cutoff through today.</p>
+      ) : (
+        <>
+          <p role="status">
+            {invalid
+              ? 'Choose a comparison day before the operating date.'
+              : entries.length
+                ? date +
+                  ' · ' +
+                  entries.filter((e) => e.after).length +
+                  ' confirmed assignments' +
+                  (compare
+                    ? ' · ' +
+                      entries.filter((e) => e.change !== 'Same report').length +
+                      ' changes since ' +
+                      compare
+                    : '')
+                : 'No confirmed work on the selected dates.'}
+          </p>
+          {!invalid &&
+            entries.map(({ key, before, after, change }) => {
+              const r = (after ?? before)!
+              return (
+                <article key={key} className="operating-process">
+                  <h4>
+                    {r.name} · {r.target}
+                  </h4>
+                  <strong>{change}</strong>
+                  <div className="timeline-dates">
+                    {compare && (
+                      <div>
+                        <p>{compare}</p>
+                        {before ? (
+                          <>
+                            <p>{before.name}</p>
+                            <Observation report={before} />
+                          </>
+                        ) : (
+                          <p>Unknown</p>
+                        )}
+                      </div>
+                    )}
+                    <div>
+                      <p>{date}</p>
+                      {after ? <Observation report={after} /> : <p>Unknown</p>}
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          <details>
+            <summary>Reports by first confirmed day · {history.length}</summary>
+            <p>
+              Jump between first confirmed days and the day after each report ends. Later reports take
+              precedence for overlapping days at the same site.
+            </p>
+            <ol>
+              {history.map((r) => (
+                <li key={r.previous}>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      when(r.start)
+                      setCompare('')
+                    }}
+                  >
+                    {r.start} · {r.name} · {r.target}
+                  </button>
+                  <Observation report={r} />
+                </li>
+              ))}
+            </ol>
+          </details>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -50,21 +195,22 @@ export function OperatingHistory({
     [...source.processes, ...(plan?.baseline.processes ?? [])].map((p) => [p.source, p.name]),
   )
   for (const r of view.active) if (!ids.has(r.process)) ids.set(r.process, r.name)
-  return (
+  const header = (
     <>
       <button type="button" className="button button-secondary" onClick={back}>
         Back to plans
       </button>
       <h3>What’s running?</h3>
       <p>
-        Owner reports cover manual work at named sites or teams. Coverage elsewhere is unknown. Plans
-        show saved proposals, including undated drafts.
+        Owner reports cover manual work at named sites or teams. Coverage elsewhere is unknown. Plans show
+        saved proposals, including undated drafts.
       </p>
       <div className="cp-actions">
-        {['As-is', 'To-be', 'Compare'].map((m) => (
+        {['As-is', 'To-be', 'Compare', 'Timeline'].map((m) => (
           <button
             key={m}
             className={mode === m ? 'button button-primary' : 'button button-secondary'}
+            disabled={m === 'Timeline' && adding}
             aria-pressed={mode === m}
             onClick={() => show(m)}
           >
@@ -76,6 +222,16 @@ export function OperatingHistory({
         Operating date (UTC)
         <input type="date" value={date} onChange={(e) => when(e.target.value)} />
       </label>
+    </>
+  )
+  if (mode === 'Timeline')
+    return <>
+      {header}
+      <Timeline company={source.source} reports={reports} date={date} when={when} today={today} />
+    </>
+  return (
+    <>
+      {header}
       {date && (
         <p role="status">
           {view.total} distinct {view.total === 1 ? 'process' : 'processes'} · {view.operating} with

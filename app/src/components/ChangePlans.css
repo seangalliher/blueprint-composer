@@ -23,6 +23,10 @@
 .cp-body .adoption-checks > details { border-top: 1px solid var(--pbc-border); }
 .operating-process { border-top: 1px solid var(--pbc-border); margin-block: 12px; }
 .operating-process .cp-row { align-items: start; }
+.timeline-dates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr)); gap:12px; }
+.timeline-dates > * { min-width:0; }
+.cp-body .timeline-dates input { max-width:100%; }
+.owner-timeline li .button { white-space:normal; max-width:100%; overflow-wrap:anywhere; margin-block:8px; }
 .cp-list { display:grid; gap:6px; }
 .cp-row {
   display:grid;

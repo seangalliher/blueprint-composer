@@ -1,6 +1,33 @@
 # Company and enterprise history
 
-Proposal [#141](https://github.com/seangalliher/blueprint-composer/issues/141). Extend the operating history and date selection in #124. Use [configuration capture](company-capture.md) as one source. This feature is planned.
+Proposal [#141](https://github.com/seangalliher/blueprint-composer/issues/141). Extend the operating history and date selection in #124. Use [configuration capture](company-capture.md) as one source. The first read-only timeline covers manual work reported by owners in one company. Enterprise playback and automatic deployment history remain planned.
+
+## Try the owner timeline
+
+Open **Company model → Change plans → Operating history → Timeline**.
+Select the day the work took place. Set **Reports recorded through** to
+the last UTC day of evidence you want to consider. Both fields use whole
+UTC days. The heading identifies the current company. Entries use the
+process name, process version, blueprint revision, owner and controls from
+the report. The timeline excludes current proposals and unreported work.
+
+For example, an owner records a March 1–31 assignment on April 5. On
+March 15, with the evidence cutoff set to March 31, coverage is unknown.
+Set the cutoff to April 5 to see the March assignment. A later correction
+for March 15 takes precedence only for that date and only once included
+by the cutoff. The original report stays in the chronological list.
+
+Use **Previous change** or **Next change** for period boundaries, or choose
+a report in the list to jump to its first day. Compare with an earlier
+day under the same evidence cutoff. Coverage ending means the next day is
+unconfirmed unless another report covers it. It does not establish when
+a team began or stopped work. **Return to today** resets both dates and
+clears the comparison. Switching to As-is returns to all available reports
+for the selected operating date.
+
+This projection uses existing local records as described in
+[AD-0086](../architecture/decisions/AD-0086-owner-timeline.md). It does
+not establish ERP deployment, workflow execution or business impact.
 
 ## What changed since the acquisition?
 
