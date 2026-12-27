@@ -87,7 +87,7 @@ try {
       for (let i = 0; i < 5; i++) {
         if (i) await at('next').click()
         await page.waitForTimeout(300)
-        await page.screenshot({ path: 'dist/visit' + i + '.png' })
+        await page.screenshot({ timeout: 30000, path: 'dist/visit' + i + '.png' })
       }
       await at('reset').click()
       await expect(at('visit')).toHaveAttribute('aria-pressed', 'false')
@@ -97,7 +97,7 @@ try {
     await at('next').focus()
     await page.keyboard.press('Enter')
     await expect(at('story')).toContainText('10 billed · 8 received')
-    if (!small) await page.screenshot({ path: 'dist/receiving.png' })
+    if (!small) await page.screenshot({ timeout: 30000, path: 'dist/receiving.png' })
     await at('open').click()
     await expect(page.locator('li.active')).toContainText('Check matching facts')
     await checkAccess(page, 'Exact step')
@@ -163,7 +163,7 @@ try {
     await at('asof').selectOption({ index: 1 })
     await expect(at('evidence')).toContainText('Stale')
     await checkAccess(page, 'Synthetic operating evidence')
-    if (!small) await page.screenshot({ path: 'dist/operation.png', fullPage: true })
+    if (!small) await page.screenshot({ timeout: 30000, path: 'dist/operation.png', fullPage: true })
     await at('listen').click()
     await at('asof').selectOption('')
     await expect(at('listen')).toBeDisabled()
@@ -204,7 +204,7 @@ try {
     await expect(page.locator('li.active')).toContainText('Check matching facts')
     await at('close').click()
     await checkAccess(page, 'Revision comparison')
-    if (!small) await page.screenshot({ path: 'dist/history.png', fullPage: true })
+    if (!small) await page.screenshot({ timeout: 30000, path: 'dist/history.png', fullPage: true })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await at('scope').selectOption('Company')
     await expect(at('summary')).not.toContainText('Peak Supply')
@@ -229,7 +229,8 @@ try {
         await at('prev').click()
       }
       await expect(at('story')).toContainText(variant === 'manual' ? 'Analyst prepares' : 'Agent drafts')
-      if (!small && variant === 'assisted') await page.screenshot({ path: 'dist/rehearsal.png' })
+      if (!small && variant === 'assisted')
+        await page.screenshot({ timeout: 30000, path: 'dist/rehearsal.png' })
       await at(small ? 'route' : 'stations')
         .locator('button')
         .last()
@@ -257,7 +258,7 @@ try {
     await at('lens').selectOption('combined')
     await expect(at('estimate')).toContainText('$2.50 less')
     await at('comparison').locator('summary').click()
-    if (!small) await page.screenshot({ path: 'dist/cost.png', fullPage: true })
+    if (!small) await page.screenshot({ timeout: 30000, path: 'dist/cost.png', fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await at('volume').fill('0')
     await expect(at('estimate')).toContainText('unavailable')
@@ -302,7 +303,7 @@ try {
     if (!small) {
       await expect(at('change')).toHaveText('Show 2D')
       await page.waitForTimeout(250)
-      await page.screenshot({ path: 'dist/trace.png' })
+      await page.screenshot({ timeout: 30000, path: 'dist/trace.png' })
     }
     await checkAccess(page, 'Generated approval paths')
     await expect(at('branches')).toContainText('Rejected or timed out → 14')
@@ -321,7 +322,7 @@ try {
     await expect(at('story')).toContainText('AI agent')
     if (!small) {
       await expect(page.locator('#pins button:visible')).toHaveCount(5)
-      await page.screenshot({ path: 'dist/service.png' })
+      await page.screenshot({ timeout: 30000, path: 'dist/service.png' })
       await at('shared').click()
     } else {
       await at('next').click()
@@ -344,7 +345,7 @@ try {
       await expect(at('notice')).toContainText('preserved')
       await expect(at('story')).toContainText('Independent manager')
     } else {
-      await page.screenshot({ path: 'dist/phone.png' })
+      await page.screenshot({ timeout: 30000, path: 'dist/phone.png' })
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     await checkAccess(page, 'Service company in 2D')
