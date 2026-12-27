@@ -472,6 +472,12 @@ Node 24.24.0. The probe found each local registry entry, connected over
 Agent Host Protocol 1.0.0 and exited with code 0. No GitHub credential,
 model session or document was used. This checks attachment only.
 
+On 2026-12-27 UTC the [paired discovery run](https://github.com/seangalliher/blueprint-composer/actions/runs/52037224466)
+verified both explicit profiles and default discovery on Intel macOS
+26.7.3 (Node 24.19.0) and Ubuntu x64 (Node 24.24.0). Each pair attached
+to the same VS Code 1.151.1 standalone instance with protocol 1.0.0 and
+both exit codes were zero. Apple silicon still needs the paired check.
+
 To repeat, run **Standalone host compatibility** in GitHub Actions.
 Select **arm64** for Apple silicon or **intel** for x64. Both choices
 also run Linux. Report macOS results for the tested architecture only.
