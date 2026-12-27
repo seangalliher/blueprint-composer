@@ -108,6 +108,21 @@ function Comparison({ report: r }: { report: Report }) {
       {r.regressions.length > 0 && (
         <p>Review these sites · {r.regressions.map((s) => s.company + ' / ' + s.site).join(', ')}</p>
       )}
+      {r.companyRegressions.length > 0 && (
+        <p>Review company totals · {r.companyRegressions.map(c => c.company).join(', ')}</p>
+      )}
+      {r.companies.some(c => c.siteCount > 1) && (
+        <details>
+          <summary>Compare company totals</summary>
+          <p>Each case has equal weight. A shift in volume between sites can change the company result.</p>
+          {r.companies.map(c => (
+            <div key={c.company}>
+              <strong>{c.company} · {c.siteCount} {c.siteCount === 1 ? 'site' : 'sites'} · {c.result.status}</strong>
+              <Measures result={c.result} basis={basis} />
+            </div>
+          ))}
+        </details>
+      )}
       {r.sites.some((s) => s.volumeChanged) && (
         <p>Volumes changed. Check whether the mix of sites or cases shifted.</p>
       )}

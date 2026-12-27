@@ -28,6 +28,19 @@ and credits at the saved unit price. Missing inputs leave cost unknown.
 It excludes fixed costs. Opening a review leaves the company strategy,
 the design and the shared library unchanged.
 
+## Compare saved cases by scenario
+
+In **Improvement history**, record the follow-up and open **Compare by
+scenario**. Check how many invoices of each type appear in each sample.
+For example, if short receipts take ten minutes and matched invoices take
+one, more matched invoices can lower the average without either process
+getting faster. Check each type separately and look for incorrect or
+unrated cases before drawing a conclusion.
+
+Averages include repeated visits. A missing reading leaves that measure
+unknown for its scenario in that period. A missing scenario has no rate.
+Matching proportions alone cannot establish savings or comparable quality.
+
 ## Administrator setup
 
 Use a managed Windows installation with Windows in C:\Windows. Assign a
@@ -186,6 +199,13 @@ frees an estimated 100 gross hours. Reopenings rise from 2% to 5%, above
 the 3% ceiling. The result is **Mixed**. West stays on the original design
 and improves by three minutes. North's additional three-minute reduction
 is descriptive. Differences in staffing or demand could also explain it.
+
+For companies with several sites, use **Compare company totals**.
+Composer weights each period by case volume. If more work moves to a
+slower site, the company average can worsen even when each site speeds
+up. Check flagged companies alongside the enterprise and site results.
+Use a distinct company identifier across environments. Missing or
+incompatible site evidence prevents pooled comparisons.
 
 Use one process, population, metric definition and set of thresholds per
 file. Each company and site pair should occur once. Include manual and

@@ -147,6 +147,23 @@ export function invoiceImpact(raw: unknown) {
   const pooled = gaps.length
     ? null
     : changes(plan, pool(valid.map((r) => r.before)), pool(valid.map((r) => r.after)))
+  // A shift in volume between sites can reverse the trend for a whole company
+  // even when every site and the enterprise average improved.
+  const grouped = new Map<string, NonNullable<typeof pooled>[]>()
+  if (pooled) {
+    for (const { row, result } of sites) {
+      const members = grouped.get(row.company) ?? []
+      members.push(result!)
+      grouped.set(row.company, members)
+    }
+  }
+  const companies = Array.from(grouped, ([company, members]) => ({
+    company,
+    siteCount: members.length,
+    result: changes(plan, pool(members.map(m => m.before)), pool(members.map(m => m.after))),
+  }))
+  const companyRegressions = companies.filter(c =>
+    c.siteCount > 1 && ['Mixed', 'Worse'].includes(c.result.status))
   const regressions = sites
     .filter((s) => s.result && ['Mixed', 'Worse'].includes(s.result.status))
     .map(({ row }) => ({ company: row.company, site: row.site }))
@@ -156,7 +173,7 @@ export function invoiceImpact(raw: unknown) {
     pooled && reference?.result && !reference.gaps.length ? reference.result.delta - pooled.delta : null
   const status = !pooled
     ? 'Insufficient evidence'
-    : regressions.length && pooled.status !== 'Worse'
+    : (regressions.length || companyRegressions.length) && pooled.status !== 'Worse'
       ? 'Mixed'
       : pooled.status
   return {
@@ -166,6 +183,8 @@ export function invoiceImpact(raw: unknown) {
     sites,
     pooled,
     regressions,
+    companies,
+    companyRegressions,
     reference,
     additionalMinutesReduced,
     caution:

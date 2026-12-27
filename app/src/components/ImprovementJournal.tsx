@@ -1,3 +1,4 @@
+import { invoiceMix } from '../domain/invoice-mix'
 import { InvoiceImpact } from './InvoiceImpact'
 import { InvoiceOutcomeCheck } from './InvoiceOutcomeCheck'
 import { useEffect, useState } from 'react'
@@ -50,6 +51,42 @@ function Results({ sample: s, label, url, reference }: { sample: Sample; label: 
     </div>
   )
 }
+function CaseMix({ before, after }: { before: Sample; after: Sample }) {
+  const mix = invoiceMix(before.trace, after.trace)
+  if (!mix) return <p>Unable to compare these samples. Check their company, process and source.</p>
+  function measure(value: number | null) {
+    if (value === null) return 'unknown'
+    return value > 0 && value < 0.01 ? '<0.01' : value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+  }
+  return (
+    <details className="invoice-mix">
+      <summary>{mix.changed ? 'Case mix changed' : 'Same case proportions'} · Compare by scenario</summary>
+      <p>
+        {mix.synthetic ? 'Synthetic cases' : 'Operator reports'} · {mix.partial ? 'Partial coverage' : 'Full reported coverage'}.
+        {mix.changed && ' A different share of difficult cases can change the overall average.'}
+        {' '}Check effort and credits per case alongside reported errors. Missing values stay unknown.
+      </p>
+      {mix.rows.map(({ scenario, prior, later }) => (
+        <div key={scenario}>
+          <strong>{scenario}</strong>
+          <div className="journal-results">
+            {[prior, later].map((row, i) => (
+              <p key={i}>
+                <b>{i ? 'After' : 'Before'}</b> · {row ? <>
+                  {row.count} {row.count === 1 ? 'case' : 'cases'}<br />
+                  Minutes per case · {measure(row.minutes)}<br />
+                  Credits per case · {measure(row.credits)}<br />
+                  {row.incorrect} marked incorrect · {row.unknown} unrated
+                </> : 'No cases in this sample'}
+              </p>
+            ))}
+          </div>
+        </div>
+      ))}
+    </details>
+  )
+}
+
 export function ImprovementJournal({
   p,
   b,
@@ -143,6 +180,7 @@ export function ImprovementJournal({
                   <strong>After · No evidence yet</strong>
                 )}
               </div>
+              {row.later && <CaseMix before={row.baseline} after={row.later} />}
               <p>
                 Case mix and missing records can bias comparisons. Uploaded observations alone do not establish independent verification. Review source
                 records before attributing gains.

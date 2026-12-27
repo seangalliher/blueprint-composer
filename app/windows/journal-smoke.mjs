@@ -156,6 +156,12 @@ try {
   await button('Record follow-up').click()
   await expect(page.getByText(/After · Synthetic/)).toBeVisible()
   await expect(page.getByText('Check case outcomes against independent review')).toHaveCount(0)
+  const mix = page.locator('.invoice-mix')
+  await mix.getByText('Same case proportions · Compare by scenario').click()
+  await expect(mix).toContainText('Synthetic cases · Partial coverage')
+  await expect(mix).toContainText('Minutes per case · unknown')
+  await expect(mix).toContainText('1 marked incorrect')
+  await expect(mix.locator('strong')).toHaveCount(6)
   const impact = page.locator('.invoice-impact')
   const comparison = page.getByText('Compare handling time and rework',{exact:true})
   await comparison.click()
@@ -181,10 +187,27 @@ try {
     await checkAccess(page,'Invoice effort and rework '+width)
     expect(await impact.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
   }
+  const multi = structuredClone(totals)
+  for (const [site, before, after, minutes] of [['Fast',400,100,5], ['Slow',100,400,20]]) {
+    const row = structuredClone(multi.sites[0])
+    row.company = 'South'
+    row.site = site
+    Object.assign(row.before.versions[0], { eligible:before, cases:before, minutes:before*minutes, reopened:0 })
+    Object.assign(row.after.versions[0], { eligible:after, cases:after, minutes:after*(minutes-2), reopened:0 })
+    multi.sites.push(row)
+  }
+  await importTotals(multi)
+  await expect(impact).toContainText('Local file · Unverified · Mixed')
+  await expect(impact).toContainText('Review company totals · South')
+  await impact.getByText('Compare company totals').click()
+  await expect(impact.getByText('South · 2 sites · Worse')).toBeVisible()
+  await expect(impact.getByText('8 → 15 min', {exact:true})).toBeVisible()
+  await checkAccess(page,'Company trend reversal')
   totals.sites[0].after.versions[0].eligible=null
   await importTotals(totals)
   await expect(impact).toContainText('Insufficient evidence')
   await expect(impact).not.toContainText('100 hours freed')
+  await expect(impact.getByText('Compare company totals')).toHaveCount(0)
   await importTotals({invalid:true})
   await expect(impact.getByRole('alert')).toContainText('Could not read')
   await expect(impact).not.toContainText('Unverified')

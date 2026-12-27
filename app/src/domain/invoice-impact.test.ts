@@ -81,6 +81,27 @@ it('weights by cases and reveals smaller company regressions', () => {
   expect(invoiceImpact(example).pooled).toBeNull()
 })
 
+it('flags a company reversal even when each site and the enterprise improve', () => {
+  const example = structuredClone(sample)
+  const big = example.sites[0]
+  big.after.versions[0].reopened = 10
+  for (const [site, before, after, minutes] of [['Fast', 400, 100, 5], ['Slow', 100, 400, 20]] as const) {
+    const row = structuredClone(big)
+    row.company = 'South'
+    row.site = site
+    Object.assign(row.before.versions[0], { eligible: before, cases: before, minutes: before * minutes, reopened: 0 })
+    Object.assign(row.after.versions[0], { eligible: after, cases: after, minutes: after * (minutes - 2), reopened: 0 })
+    example.sites.push(row)
+  }
+  const report = invoiceImpact(example)
+  expect(report.regressions).toEqual([])
+  expect(report.pooled?.status).toBe('Improved')
+  expect(report.companyRegressions).toMatchObject([{company:'South',siteCount:2,result:{from:8,to:15,status:'Worse'}}])
+  expect(report.status).toBe('Mixed')
+  example.sites[1].comparable = false
+  expect(invoiceImpact(example).companies).toEqual([])
+})
+
 it('suppresses zero-base changes and excludes an affected reference', () => {
   const example = structuredClone(sample)
   example.sites[0].before.versions[0].minutes = 0
