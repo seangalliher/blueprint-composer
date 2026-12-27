@@ -588,7 +588,11 @@ publish, sign in, run a workflow or execute code in the library.
 The check covers the standalone public process and its optional linked
 invoice collection. It imports both through Composer, checks author and
 license fields, compares the linked files, tests expected quantities and
-checks routes to actions. A failed design number identifies its position
+checks routes to actions. Both library license files must be present and
+nonempty. Save JSON as UTF-8 without a byte order mark. Supply a nonblank
+title or summary when overriding the defaults in listing.json. Each design
+can include one SKILL.md because the hub flattens its download path.
+A failed design number identifies its position
 in Git tree order. For an update preserve process identity, existing
 credits, review steps and branches, and increase the pack and collection
 revisions together. For a different control, propose a separate design.

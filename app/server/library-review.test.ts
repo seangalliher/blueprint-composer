@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { reviewTree } from './library-review-tree'
 import { reviewRevision } from './library-review'
 
 function example() {
@@ -63,4 +64,31 @@ it('rejects rerouting a rejection into the same action as approval', () => {
   graph.edges.find((e:{id:string}) => e.id === 'invoice-approval-to-invoice-stop').to = 'invoice-draft'
   graph.edges.find((e:{id:string}) => e.id === 'invoice-approval-to-invoice-draft').to = 'invoice-stop'
   expect(() => reviewRevision(files())).toThrow(/approved review/)
+})
+
+it('checks hub download paths, listings, encoding and required licenses before publication', () => {
+  const base = example().files().blueprint
+  function inspect(overrides: Record<string,string | undefined>) {
+    const blobs = new Map<string,Buffer>()
+    let tree = ''
+    for (const [path,value] of Object.entries({
+      LICENSE:'Example', 'LICENSE-CODE':'Example', 'invoice/blueprint.json':base,
+      'invoice/first/SKILL.md':'Test', 'invoice/listing.json':'{"title":"Review"}',
+      ...overrides,
+    })) {
+      if (value === undefined) continue
+      const oid = String(blobs.size).padStart(40,'0')
+      blobs.set(oid,Buffer.from(value))
+      tree += '100644 blob ' + oid + '\t' + path + '\0'
+    }
+    return reviewTree(Buffer.from(tree),oid => blobs.get(oid)!)
+  }
+  expect(inspect({}).get('invoice')?.blueprint).toBe(base)
+  expect(inspect({'another/blueprint.json':base,'another/first/SKILL.md':'Test'}).size).toBe(2)
+  expect(() => inspect({'invoice/second/SKILL.md':'Test'})).toThrow(/one skill/)
+  expect(() => inspect({'LICENSE-CODE':undefined})).toThrow(/LICENSE-CODE/)
+  expect(() => inspect({LICENSE:'  '})).toThrow(/license/)
+  expect(() => inspect({'invoice/blueprint.json':'\ufeff'+base})).toThrow(/byte order/)
+  for (const listing of ['null','[]','{"title":"  "}','{"summary":12}'])
+    expect(() => inspect({'invoice/listing.json':listing})).toThrow(/listing/)
 })
