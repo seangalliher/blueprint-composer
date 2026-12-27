@@ -558,9 +558,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('tours the actual portfolio a
     await uiExpect(page.locator('.pf-hint')).toContainText('8 of 8')
     await click('Finish tour')
     await uiExpect(page.getByRole('navigation', { name: 'Workspace' }).getByRole('button')).toHaveText([
-      'Portfolio', 'Company model', 'Processes', 'Process catalog', 'Blueprint library', 'Workflows',
+      'Home', 'Portfolio', 'Company model', 'Processes', 'Process catalog', 'Blueprint library', 'Workflows',
       'Agents', 'Insights', 'Settings', 'Help & tours',
     ])
+    await click('Home')
+    await uiExpect(page.getByRole('heading', { name: 'Northwind', exact: true })).toBeVisible()
+    await uiExpect(page.getByRole('button', { name: 'Create company', exact: true })).toHaveCount(0)
     await click('Process catalog')
     await uiExpect(page.locator('h1')).toHaveText('Business Process Catalog')
     await click('Blueprint library')
