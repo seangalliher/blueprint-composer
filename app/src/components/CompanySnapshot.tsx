@@ -1,3 +1,6 @@
+import type { CompanyView, Design } from '../domain/company-design'
+import { readVariant, type Variant } from '../domain/finance-variant'
+import { FinanceVariant } from './FinanceVariant'
 import { useRef, useState } from 'react'
 import { proposalQueries } from '../domain/proposal-comparison'
 import { financeCoverage, importWarning, reviewPair } from '../domain/finance-coverage'
@@ -9,21 +12,24 @@ async function read(file?: File) {
   return new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
 }
 
-export function CompanySnapshot({ draft, apply }: {
-  draft: Record<SettingKey, string>
+export function CompanySnapshot({ draft, apply, view }: {
+  view: CompanyView
+  draft: Design
   apply: (values: Partial<Record<SettingKey, string>>) => void
 }) {
   const [open, expand] = useState(false)
   return <details onToggle={event => expand(event.currentTarget.open)}>
     <summary>Start from an existing Dynamics 365 company</summary>
-    {open && <Review draft={draft} apply={apply} />}
+    {open && <Review draft={draft} apply={apply} view={view} />}
   </details>
 }
 
-function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
+function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
   const [source, setSource] = useState('')
   const [entity, setEntity] = useState('')
-  const [saved, setSaved] = useState(false)
+  const [mode, setMode] = useState('exports')
+  const saved = mode === 'snapshot'
+  const [variant, preview] = useState<Variant>()
   const [minimum, setMinimum] = useState('')
   const [snapshot, show] = useState<Snapshot>()
   const [other, compare] = useState<Snapshot>()
@@ -36,6 +42,7 @@ function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
   const query = proposalQueries(source, entity)
   function clear() {
     serial.current++
+    preview(undefined)
     show(undefined)
     compare(undefined)
     say('')
@@ -47,6 +54,12 @@ function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
     const id = serial.current
     lock(true)
     try {
+      if (mode === 'variant') {
+        const value = readVariant(await read(file))
+        if (id !== serial.current) return
+        if (!value) return say('Choose a private Finance variant or portable rules file. No fields changed.')
+        return preview(value)
+      }
       if (saved) {
         const value = reopen(await read(file))
         if (id !== serial.current) return
@@ -83,12 +96,17 @@ function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
   return <>
     <p>Review four Finance settings locally. Your target company and its connection stay separate.</p>
     <label>Source
-      <select value={saved ? 'snapshot' : 'exports'} onChange={e => { clear(); setSaved(e.target.value === 'snapshot') }}>
+      <select value={mode} onChange={e => { clear(); setMode(e.target.value) }}>
         <option value="exports">Finance exports</option>
         <option value="snapshot">Private snapshot</option>
+        <option value="variant">Finance variant or portable rules</option>
       </select>
     </label>
-    {saved ? <>
+    {mode === 'variant' ? <>
+      <label>Open Finance variant<input type="file" accept=".json" onChange={e => void inspect(e.target.files?.[0])} /></label>
+      {variant && <FinanceVariant view={view} draft={draft} apply={apply} parent={variant}
+        retained={variant.schema === 'composer.private.variant.v1' ? variant.kept : {}} />}
+    </> : saved ? <>
       <label>Earliest import date (UTC, optional)<input type="date" value={minimum}
         onChange={e => { clear(); setMinimum(e.target.value) }} /></label>
       <small>Applies to both files. Import dates cannot establish when Finance was read.</small>
@@ -141,6 +159,10 @@ function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
         select([])
         say('Review the draft fields below before saving.')
       }}>Copy selected settings to draft</button>
+      <details>
+        <summary>Create a reusable Finance variant</summary>
+        <FinanceVariant view={view} draft={draft} apply={apply} retained={snapshot.values} />
+      </details>
     </>}
     <p role="status">{busy ? 'Reading files…' : message}</p>
   </>

@@ -87,7 +87,17 @@ try {
   const dialog = page.getByRole('dialog')
   const select = (name, value) =>
     dialog.getByRole('combobox', { name }).selectOption(value)
-  let reusable
+  let reusable, portableRules
+  const variantDownload = async name => {
+    const pending = page.waitForEvent('download')
+    await button(name).click()
+    return JSON.parse(readFileSync(await (await pending).path(),'utf8'))
+  }
+  const decision = name => dialog.getByRole('combobox',{name,exact:true})
+  const chooseVariant = () => dialog.getByRole('combobox',{name:'Source',exact:true}).selectOption('variant')
+  const uploadVariant = data => field('Open Finance variant').setInputFiles({
+    name:'variant.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data)),
+  })
   for (const [company, pack] of [
     ['Parent', 'Acquisition'],
     ['Joint venture', 'Joint venture'],
@@ -197,6 +207,44 @@ try {
       await expect(field('Fiscal calendar')).toHaveValue('January')
       await expect(field('Accounting currency (3 letters)')).toHaveValue('')
       await checkAccess(page,'Company snapshot')
+      await dialog.getByText('Create a reusable Finance variant').click()
+      await decision('Country decision').selectOption('keep')
+      await decision('Accounting currency decision').selectOption('parameter')
+      await decision('Fiscal calendar decision').selectOption('keep')
+      await decision('Chart of accounts decision').selectOption('exclude')
+      await expect(button('Copy variant to draft')).toBeDisabled()
+      await dialog.getByText('Save as a new variant').click()
+      const local = await variantDownload('Download private variant')
+      expect(local.kept).toEqual({country:'US',calendar:'January'})
+      await chooseVariant()
+      await uploadVariant(local)
+      await field('Local accounting currency').fill('cad')
+      await expect(button('Copy variant to draft')).toBeEnabled()
+      await dialog.getByText('Save as a new variant').click()
+      portableRules = await variantDownload('Download portable rules')
+      expect(portableRules.lineage.slice(0,-1)).toEqual(local.lineage)
+      expect(JSON.stringify(portableRules)).not.toMatch(/January|Private name|ABC|Example|CAD|operations.dynamics|kept/)
+      await expect(field('Accounting currency (3 letters)')).toHaveValue('')
+      await summary.click()
+    }
+    if (company === 'Joint venture') {
+      const summary = dialog.getByText('Start from an existing Dynamics 365 company')
+      await summary.click()
+      await chooseVariant()
+      await uploadVariant(portableRules)
+      await expect(dialog).toContainText('Finance setup for Joint venture')
+      await expect(button('Copy variant to draft')).toBeDisabled()
+      await field('Local country').fill('ca')
+      await field('Local accounting currency').fill('cad')
+      await field('Shared fiscal calendar').fill('Local fiscal')
+      await checkAccess(page,'Portable Finance decisions')
+      await button('Copy variant to draft').click()
+      await expect(field('Country code (2 letters)')).toHaveValue('CA')
+      await expect(field('Fiscal calendar')).toHaveValue('Local fiscal')
+      await expect(field('Chart of accounts')).toHaveValue('')
+      await uploadVariant({...portableRules,entity:'ABC'})
+      await expect(dialog).toContainText('Choose a private Finance variant')
+      await expect(button('Copy variant to draft')).toHaveCount(0)
       await summary.click()
     }
     await field('Design owner').fill('Controller')

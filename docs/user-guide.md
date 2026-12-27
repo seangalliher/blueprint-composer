@@ -39,6 +39,38 @@ the target to an environment or proposing a new legal entity.
    account structures before saving. Revisit any new-company proposal when
    changing its country. No ERP operation runs during this review.
 
+### Reuse setup decisions in another company
+
+Under the reviewed snapshot, expand **Create a reusable Finance variant**.
+Decide what to do with each of the four settings.
+
+- **Keep private value** retains that source value only in a private file.
+- **Ask for a local value** prompts each destination for its own answer.
+- **Map a shared reference** requests a target calendar or chart name. Check
+  the actual definition separately before relying on a matching name.
+- **Exclude from changes** leaves the target as it is.
+- **Leave for owner** defers a decision and prevents copying the variant.
+
+Under **Save as a new variant**, download the private file to continue
+later or choose **Download portable rules** to remove all values. Kept codes
+become local questions and kept names become shared reference requests.
+Review before sharing. Neither file includes your local answers, mapped
+names, environment, legal entity binding, approval or connection. A private
+file can contain confidential names. Keep it separate from shared files.
+
+In the destination design, select **Dynamics 365**, expand **Start from an
+existing Dynamics 365 company**, and choose **Finance variant or portable
+rules** under **Source**. Open the file. Verify the target, answer questions
+and inspect affected process steps. Any shared usage shown comes from
+saved designs. **Copy variant to draft** affects only the current unsaved
+design. Run **Check dependencies** before saving. Linking the target and
+reviewing its prerequisites remain separate.
+
+Each download creates a branch from the opened file. Reopen the latest
+file to extend its history, up to 64 revisions. Anonymous revision tokens
+show claimed ancestry only. The file history stays separate from the
+company's own saved revisions. Closing this review clears unsaved choices.
+
 To rename a step in an editable design, double-click it or focus it and press
 **F2**. **Enter** accepts the change and **Escape** cancels it. Both return
 keyboard focus to the step. Review the change before saving a revision.

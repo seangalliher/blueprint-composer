@@ -1,0 +1,177 @@
+import { useState } from 'react'
+import { currentStep, type CompanyView, type Design } from '../domain/company-design'
+import { settings } from '../domain/company-snapshot'
+import {
+  forkVariant,
+  initialRules,
+  variantPatch,
+  type Values,
+  type Rule,
+  type Variant,
+} from '../domain/finance-variant'
+import { downloadText } from '../ui/workbench'
+
+export function FinanceVariant({
+  view,
+  draft,
+  apply,
+  parent,
+  retained,
+}: {
+  view: CompanyView
+  draft: Design
+  apply: (values: Values) => void
+  parent?: Variant
+  retained: Values
+}) {
+  const [rules, setRules] = useState(parent?.rules ?? initialRules)
+  const [bindings, bind] = useState<Values>({})
+  const [notice, say] = useState('')
+  const { company, processes } = view.current
+  const { missing, patch } = variantPatch(rules, retained, bindings)
+  const changes = settings.filter(([k]) => patch?.[k] !== undefined && draft[k] !== patch[k])
+  const affected = draft.requirements?.filter((link) => changes.some(([k]) => link.setting === k)) ?? []
+  const stale = affected.some((link) => !currentStep(processes, link))
+  const shared = view.sharedFinance?.filter((item) =>
+    item.labels.some((label) => changes.some(([, name]) => label === name)),
+  )
+  const generation = (parent?.lineage.length ?? 0) + 1
+  function save(portable: boolean) {
+    const file = forkVariant(parent, rules, retained, portable)
+    if (!file) return say('Check your choices and the revision limit.')
+    downloadText(
+      (portable ? 'finance-rules' : 'private-finance-variant') + '-v' + generation + '.json',
+      JSON.stringify(file, null, 2),
+    )
+    say('Downloaded a new branch. Open that file to continue its history.')
+  }
+  return (
+    <>
+      <h3>Finance setup for {company.name}</h3>
+      <p>
+        Target · {company.entity || 'Legal entity not linked'} ·{' '}
+        {draft.core?.environmentId || 'Environment not linked'}. Only this unsaved draft can change.
+      </p>
+      {parent && (
+        <p>
+          {parent.schema === 'composer.finance.rules.v1' ? 'Portable rules' : 'Private variant'} · v
+          {generation - 1} · {parent.lineage.map((x) => x.slice(0, 8)).join(' → ')}. File history is
+          unverified.
+        </p>
+      )}
+      {settings.map(([key, label]) => {
+        const rule = rules[key]
+        return (
+          <div key={key}>
+            <label>
+              {label} decision
+              <select
+                value={rule}
+                onChange={(e) => {
+                  setRules({ ...rules, [key]: e.target.value as Rule })
+                  bind({ ...bindings, [key]: '' })
+                  say('')
+                }}
+              >
+                <option value="owner">Leave for owner</option>
+                {retained[key] && <option value="keep">Keep private value</option>}
+                <option value="parameter">Ask for a local value</option>
+                {(key === 'calendar' || key === 'ledger') && (
+                  <option value="shared">Map a shared reference</option>
+                )}
+                <option value="exclude">Exclude from changes</option>
+              </select>
+            </label>
+            <small>
+              {key === 'country' ? 'Legal entity' : 'Ledger'} · Draft · <bdi>{draft[key] || 'Empty'}</bdi>
+              {retained[key] && (
+                <>
+                  {' '}
+                  · Source · <bdi>{retained[key]}</bdi>
+                </>
+              )}
+            </small>
+            {(rule === 'parameter' || rule === 'shared') && (
+              <label>
+                {rule === 'shared' ? 'Shared' : 'Local'} {label.toLowerCase()}
+                <input
+                  maxLength={key === 'country' ? 2 : key === 'currency' ? 3 : 160}
+                  placeholder={key === 'country' ? 'US' : key === 'currency' ? 'USD' : undefined}
+                  value={bindings[key] ?? ''}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    bind({
+                      ...bindings,
+                      [key]: key === 'country' || key === 'currency' ? value.toUpperCase() : value,
+                    })
+                    say('')
+                  }}
+                />
+              </label>
+            )}
+          </div>
+        )
+      })}
+      {missing.length ? (
+        <p>Resolve before copying · {missing.join(', ')}</p>
+      ) : !changes.length ? (
+        <p>No draft changes.</p>
+      ) : (
+        <>
+          <p>Changes · {changes.map(([, label]) => label).join(', ')}</p>
+          {affected.length ? (
+            affected.map((link) => (
+              <p key={JSON.stringify([link.process, link.step, link.setting])}>
+                {processes.find((p) => p.id === link.process)?.name ?? 'Process unavailable'} · {link.label} ·{' '}
+                {link.reason}
+              </p>
+            ))
+          ) : (
+            <p>No explicit process links for these changes. Check dependencies before saving.</p>
+          )}
+          {stale && <p>Review outdated process links first.</p>}
+          {shared?.map((item) => (
+            <p key={item.name}>
+              Shared in saved designs · {item.name} · v{item.revision} · {item.labels.join(', ')}
+            </p>
+          ))}
+          <p>Confirm shared references in the target. Other companies stay unchanged.</p>
+        </>
+      )}
+      <button
+        type="button"
+        disabled={!changes.length || stale}
+        onClick={() => {
+          if (!patch || !changes.length || stale) return
+          apply(patch)
+        }}
+      >
+        Copy variant to draft
+      </button>
+      <details>
+        <summary>Save as a new variant</summary>
+        {generation > 64 ? (
+          <p>Revision limit reached. Start again from a snapshot.</p>
+        ) : (
+          <>
+            <p>
+              Private files include values marked Keep. Local answers and shared mappings must be supplied
+              again.
+            </p>
+            <button type="button" onClick={() => save(false)}>
+              Download private variant
+            </button>
+            <p>
+              Portable rules replace kept codes with local questions and kept names with shared reference
+              requests. Only rules and anonymous revision history travel. Review before sharing.
+            </p>
+            <button type="button" onClick={() => save(true)}>
+              Download portable rules
+            </button>
+          </>
+        )}
+        <p role="status">{notice}</p>
+      </details>
+    </>
+  )
+}
