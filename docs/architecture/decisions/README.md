@@ -125,6 +125,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0090](AD-0090-peer-setup.md) | Compare recorded company setup | P2 | Proposed |
 | [AD-0091](AD-0091-workflow-handoffs.md) | Trace local assets to process workflows | P2 | Proposed |
 | [AD-0092](AD-0092-reported-designs.md) | Inspect designs behind operating reports | P2 | Proposed |
+| [AD-0093](AD-0093-cash-impact.md) | Compare reported cash spending with invoice outcomes | P2 | Proposed |
 | [AD-0089](AD-0089-setup-follow-up.md) | Record local follow-up without changing a baseline | P2 | Proposed |
 | [AD-0088](AD-0088-setup-baseline.md) | Investigate possible configuration drift | P2 | Proposed |
 | [AD-0087](AD-0087-finance-variants.md) | Separate private Finance variants from reusable rules | P2 | Proposed |
@@ -278,6 +279,7 @@ future live phases.
 | AD-0090 | Proposed | Keep temporary comparisons separate from approved baselines. |
 | AD-0091 | Proposed | Keep owner descriptions separate from observed definitions and usage. |
 | AD-0092 | Proposed | Resolve reported designs from the company journal without introducing new storage. |
+| AD-0093 | Proposed | Separate recorded spending changes from modeled capacity and verified benefits. |
 | AD-0089 | Proposed | Preserve scoped decisions and derive expiration separately from observations. |
 | AD-0088 | Proposed | Compare company settings with a selected owner review. |
 | AD-0087 | Proposed | Separate private Finance values from portable decisions for a new target. |

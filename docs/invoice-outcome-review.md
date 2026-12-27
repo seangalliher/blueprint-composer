@@ -200,6 +200,44 @@ the 3% ceiling. The result is **Mixed**. West stays on the original design
 and improves by three minutes. North's additional three-minute reduction
 is descriptive. Differences in staffing or demand could also explain it.
 
+### Compare cash spending
+
+Expand **Compare cash spending**. In the example North pays the same
+payroll in both months. Credit charges rise by USD 75, licensing rises by
+USD 25 and other operating costs fall by USD 100. Operating spend is
+unchanged. After USD 500 of implementation costs the net change is
+negative USD 500, a single-period return of −100%. The 100 hours freed
+may still be useful for other work. The quality ceiling is still breached.
+
+The optional `cash` object belongs to a specific period version. Use the
+same population and currency for every participating site. Supply actual
+paid amounts as nonnegative decimal strings with up to six decimal places.
+Enter zero explicitly for no spending. Omit unknown amounts or use null.
+
+| Field | Meaning |
+| --- | --- |
+| `currency` | Three uppercase letters for one reporting currency. No conversion is performed. |
+| `source`, `allocation`, `basis` | De-identified source, unique period allocation ID and explanation of how the expense was assigned. |
+| `reviewed` | Set to true only after checking coverage, allocation and double counting. |
+| `labor` | Payroll and contractor payments attributed to this work. Never multiply freed time by an hourly rate here. |
+| `credits`, `licenses`, `operations` | Paid usage charges, licensing and all other recurring costs. Exclude charges already counted in another category. |
+| `implementation` | Zero in the earlier period. Assign incremental implementation costs once in the later period. |
+
+Operating reduction equals earlier operating spend less later operating
+spend. Deduct implementation spend once for net change. Divide net change
+by positive implementation spend for the single-period percentage. This
+does not annualize the result or identify the cause. Review staffing,
+allocation changes and quality alongside the figures.
+
+A correction must include its own cash record. A missing input, incomplete
+operating comparison, change in site volume, repeated allocation ID,
+unreviewed allocation or currency mismatch suppresses the cash comparison.
+A zero investment leaves the net change visible and ROI unknown. The
+reference site never contributes to the cash totals. These are supplied
+figures with no independent verification.
+
+### Compare companies
+
 For companies with several sites, use **Compare company totals**.
 Composer weights each period by case volume. If more work moves to a
 slower site, the company average can worsen even when each site speeds

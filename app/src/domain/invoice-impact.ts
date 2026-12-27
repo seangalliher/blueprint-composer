@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { cashRecord, compareCash } from './invoice-cash.js'
 
 const key = z.string().trim().min(1).max(160)
 const count = z.int().nonnegative().max(1_000_000_000)
@@ -11,6 +12,7 @@ const period = z.strictObject({
     .array(
       z.strictObject({
         version: z.int().positive(),
+        cash: cashRecord.nullish(),
         recorded: z.iso.datetime(),
         reason: key,
         eligible: count.nullable(),
@@ -177,6 +179,9 @@ export function invoiceImpact(raw: unknown) {
       ? 'Mixed'
       : pooled.status
   return {
+    cash: compareCash(sites.map(({row,volumeChanged})=>({
+      before:row.before.versions.at(-1)?.cash,after:row.after.versions.at(-1)?.cash,volumeChanged
+    })),!!pooled),
     basis: { process, population, definition, ceilingPercent, targetMinutes, minimumMinutes, minimumCases },
     status,
     gaps,

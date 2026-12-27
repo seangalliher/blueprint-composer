@@ -26,6 +26,18 @@
             "reason": "Initial count",
             "eligible": 1000,
             "cases": 1000,
+            "cash": {
+              "currency": "USD",
+              "source": "Synthetic expense register",
+              "allocation": "North-Jan",
+              "basis": "Dedicated invoice desk payroll and allocated invoices for this site only",
+              "reviewed": true,
+              "labor": "12000",
+              "credits": "0",
+              "licenses": "200",
+              "operations": "300",
+              "implementation": "0"
+            },
             "minutes": 20000,
             "reopened": 20
           }
@@ -43,6 +55,18 @@
             "reason": "Initial count",
             "eligible": 1000,
             "cases": 1000,
+            "cash": {
+              "currency": "USD",
+              "source": "Synthetic expense register",
+              "allocation": "North-Mar",
+              "basis": "Same payroll and allocation. Staff used released time on other work.",
+              "reviewed": true,
+              "labor": "12000",
+              "credits": "75",
+              "licenses": "225",
+              "operations": "200",
+              "implementation": "500"
+            },
             "minutes": 14000,
             "reopened": 50
           }

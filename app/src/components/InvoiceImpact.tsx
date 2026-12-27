@@ -90,12 +90,38 @@ function Evidence({ site, basis }: { site: Site; basis: Report['basis'] }) {
               <br />
               {v.cases ?? 'Unknown'} of {v.eligible ?? 'unknown'} cases · {v.reopened ?? 'Unknown'} reopened ·{' '}
               {v.minutes ?? 'Unknown'} total minutes
+              {v.cash && <><br/>Cash source · {v.cash.source ?? 'Unknown'} · {v.cash.allocation ?? 'Unknown allocation'} · {v.cash.reviewed?'Marked reviewed':'Review needed'}<br/>
+                {v.cash.basis ?? 'Basis unknown'}<br/>
+                {v.cash.currency ?? 'Currency unknown'} · Labor {v.cash.labor ?? '?'} · Credit charges {v.cash.credits ?? '?'} · Licensing {v.cash.licenses ?? '?'} · Operations {v.cash.operations ?? '?'} · Implementation {v.cash.implementation ?? '?'}
+              </>}
             </p>
           ))}
         </div>
       ))}
     </details>
   )
+}
+
+const costNames={labor:'Labor paid',credits:'Credit charges',licenses:'Licensing',operations:'Other operations'}
+const amounts=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:6})
+function CashReview({cash:{result:r,gaps}}:{cash:Report['cash']}) {
+  return <details>
+    <summary>Compare cash spending</summary>
+    <p>Hours freed describe capacity. This calculation uses only supplied spending for the two periods. It excludes the reference site.</p>
+    {r ? <>
+      <strong>{r.currency} · Before → After</strong>
+      {r.costs.map(c=><p key={c.category}>{costNames[c.category]} · {amounts.format(c.before)} → {amounts.format(c.after)} · Change {amounts.format(c.delta)}</p>)}
+      <p>Operating cost reduction · {amounts.format(r.operatingReduction)}</p>
+      <p>Implementation investment · {amounts.format(r.investment)}</p>
+      <strong>Net change after investment · {amounts.format(r.net)}</strong>
+      <p>{r.roiPercent===null?'ROI unavailable at zero investment.':'Single-period ROI · '+amount(r.roiPercent)+'%'}</p>
+      <p>Earlier operating costs minus later costs and implementation, divided by the implementation investment. A negative result means additional spending. Check rework and other changes before attributing a benefit.</p>
+    </> : <>
+      <strong>ROI unavailable</strong>
+      <ul>{gaps.map(g=><li key={g}>{g}</li>)}</ul>
+    </>}
+    <small>Supplied figures only. No verified savings or annual projection.</small>
+  </details>
 }
 
 function Comparison({ report: r }: { report: Report }) {
@@ -105,6 +131,7 @@ function Comparison({ report: r }: { report: Report }) {
       <strong>{basis.process}</strong>
       <p>{basis.population}</p>
       {r.pooled ? <Measures result={r.pooled} basis={basis} /> : <p>{[...new Set(r.gaps)].join(' · ')}</p>}
+      <CashReview cash={r.cash} />
       {r.regressions.length > 0 && (
         <p>Review these sites · {r.regressions.map((s) => s.company + ' / ' + s.site).join(', ')}</p>
       )}

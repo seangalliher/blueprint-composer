@@ -170,6 +170,9 @@ try {
   await expect(impact).toContainText('Above the 3% ceiling')
   await expect(impact).toContainText('100 hours freed')
   await expect(impact).toContainText('3 minutes better')
+  await impact.getByText('Compare cash spending',{exact:true}).click()
+  await expect(impact.getByText('Operating cost reduction · 0.00',{exact:true})).toBeVisible()
+  await expect(impact.getByText('Single-period ROI · -100%',{exact:true})).toBeVisible()
   const exampleDownload = page.waitForEvent('download')
   await impact.getByRole('link',{name:'Download example JSON'}).click()
   const totals = JSON.parse(readFileSync(await (await exampleDownload).path(),'utf8'))
@@ -179,6 +182,8 @@ try {
   totals.sites[0].after.versions[0].reopened=10
   await importTotals(totals)
   await expect(impact).toContainText('Local file · Unverified · Improved')
+  if(!await impact.getByText('Single-period ROI · -100%',{exact:true}).isVisible())await impact.getByText('Compare cash spending',{exact:true}).click()
+  await expect(impact.getByText('Single-period ROI · -100%',{exact:true})).toBeVisible()
   await impact.getByText(/Measurement rules and site records/).click()
   await impact.getByText(/North · Main/).click()
   await expect(impact.getByText(/10 reopened/)).toBeVisible()
@@ -206,6 +211,8 @@ try {
   totals.sites[0].after.versions[0].eligible=null
   await importTotals(totals)
   await expect(impact).toContainText('Insufficient evidence')
+  await expect(impact).toContainText('ROI unavailable')
+  await expect(impact).not.toContainText('Single-period ROI')
   await expect(impact).not.toContainText('100 hours freed')
   await expect(impact.getByText('Compare company totals')).toHaveCount(0)
   await importTotals({invalid:true})
