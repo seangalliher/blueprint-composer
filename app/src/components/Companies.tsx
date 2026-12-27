@@ -13,7 +13,8 @@ import type { Blueprint } from '../domain/contracts'
 import { requestJson } from '../ui/workbench'
 import { Modal } from '../ui/Controls'
 
-export function Companies({origins, directory, companyId, select, records, designs, focus, open, refresh, disabled}:{
+export function Companies({intent,origins, directory, companyId, select, records, designs, focus, open, refresh, disabled}:{
+  intent?: 'create' | 'attach' | 'core'
   origins?: import('../domain/contracts').BootstrapData['origins']
   directory:Directory; companyId:string; select:(id:string)=>void; records:ManagedProcess[]
   designs:Blueprint[]; focus?:ManagedProcess; open:(p:ManagedProcess,company?:string)=>void; refresh:()=>void; disabled:boolean
@@ -72,7 +73,11 @@ export function Companies({origins, directory, companyId, select, records, desig
   const latest = designs.find(b=>b.id===base?.blueprintId)
   const changed = link && (link.baseId!==latest?.id || link.baseVersion!==latest?.version || link.sourceVersion!==base?.version)
   return <>
-    {!focus ? <div className="pf-tools company-switch">
+    {intent === 'create' ? <button className="pf-primary" disabled={disabled} onClick={()=>manage()}><Plus/>Create company</button>
+      : intent === 'core' ? <button disabled={disabled || !company} onClick={()=>change('design')}>Review core setup</button>
+      : intent === 'attach' ? <button className="pf-primary" disabled={disabled || !company || !focus || !options.includes(company) || !!link}
+          onClick={()=>{pick(companyId);change('adopt')}}>Review for {company && companyLabel(company)}</button>
+      : !focus ? <div className="pf-tools company-switch">
       <Building2/><select aria-label="Company" disabled={disabled} value={companyId} onChange={e=>select(e.target.value)}>
         <option value="">All companies</option><option value="shared">Shared &amp; unassigned</option>
         {companies.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}{c.entity && ' · '+c.entity}</option>)}
@@ -134,7 +139,8 @@ export function Companies({origins, directory, companyId, select, records, desig
           <small>This label does not connect to Dynamics 365 or control access.</small>
         </> : <>
           {!focus && <label>Shared process<select value={source} onChange={e=>choose(e.target.value)}>{available.map(p=><option key={p.id} value={p.id}>{p.name} · {p.businessArea}</option>)}</select></label>}
-          {focus && !link ? <label>Company<select value={target} onChange={e=>pick(e.target.value)}>{options.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}</option>)}</select></label> : <strong>{selected&&companyLabel(selected)}</strong>}
+          {intent==='attach' && <p>Local draft · {current?.name} · Blueprint v{blueprint?.version}</p>}
+          {focus && !link && intent!=='attach' ? <label>Company<select value={target} onChange={e=>pick(e.target.value)}>{options.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}</option>)}</select></label> : <strong>{selected&&companyLabel(selected)}</strong>}
           {current && <div className="company-fields" key={current.id}>
             <label>Process owner<input name="owner" required defaultValue={current.ownerRole} maxLength={500}/></label>
             <label>Reviewer role<input name="reviewer" defaultValue={link?.reviewer} maxLength={160}/></label>

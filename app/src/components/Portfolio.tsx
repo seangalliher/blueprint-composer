@@ -19,6 +19,7 @@ import { invoiceRehearsal, organizationRecords, sampleLink, sampleOrganization, 
 import { requestJson } from '../ui/workbench'
 import { navigationSearch, type NavigationContext } from '../ui/navigation'
 import { InstalledVersion } from './InstalledVersion'
+import { StudioHome } from './StudioHome'
 import { Appearance } from './Appearance'
 import { portfolioMenu, menuLabel, type PortfolioPage as Page } from '../ui/portfolio-navigation'
 import type { readCompanyFile } from '../domain/company-file'
@@ -71,7 +72,7 @@ const workbench = (context: NavigationContext) => navigationSearch(context, loca
 const invoiceId = 'process-invoice-exception-triage'
 const example = 'invoice-exception-triage'
 const qty = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : word === 'process' ? 'es' : 's')
-const start = { invoiceExample:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
+const start = { homeOrigin:false, homeTarget:'', homeLibrary:false, homeProcess:'', invoiceExample:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
 type View = typeof start
 function initial(): View {
   const url = new URLSearchParams(location.search)
@@ -168,6 +169,10 @@ export function Portfolio() {
     }}
   }
   function returnMap(p:ManagedProcess){
+    if (view.homeOrigin) {
+      go({page:'Home',company:companyOf(p)==='shared'?view.homeTarget:companyOf(p),homeLibrary:companyOf(p)==='shared',homeProcess:p.id})
+      return
+    }
     preview(p.id)
     const prior=mapView && (!mapView.area || mapView.area===p.businessArea) && (!mapView.company || mapView.company===companyOf(p))?mapView:undefined
     go({...prior,page:'Portfolio',company:prior?.company??view.company,mode:'Map',drawing:false})
@@ -247,7 +252,7 @@ export function Portfolio() {
     document.querySelector('.pf-main')?.scrollTo(0, 0)
   }
   function open(p: ManagedProcess, t: Tab = 'Overview', w?: WorkflowLink, source?: ModelPlace) {
-    go({ company:sample?'':companyOf(p), page: 'Processes', area: p.businessArea, id: p.id, drawing: t==='Blueprint', tab: t, workflow: w?.url ?? '' }, source)
+    go({ homeTarget:page==='Home'?view.company:view.homeTarget, homeOrigin:(page==='Home' || (view.homeOrigin && p.id===id)) && !sample, company:sample?'':companyOf(p), page: 'Processes', area: p.businessArea, id: p.id, drawing: t==='Blueprint', tab: t, workflow: w?.url ?? '' }, source)
   }
   function choose(name: string) { go(sample?{page:'Processes',area:name,mode:'List'}:{page:'Portfolio',area:name,search,gap,mode:'Map'}) }
   function trial() { report(invoiceRehearsal(prior, 10, received === '' ? NaN : Number(received))) }
@@ -295,7 +300,7 @@ export function Portfolio() {
     open(process, 'Workflows', w)
   }
   const companies = (focus?:ManagedProcess) => <Companies origins={data.origins} directory={directory} companyId={view.company} records={records} designs={blueprints}
-    focus={focus} disabled={busy} refresh={()=>reload(x=>x+1)} select={company=>go({company})}
+    focus={focus} disabled={busy} refresh={()=>reload(x=>x+1)} select={company=>go({company,page:page==='Home'?'Home':'Portfolio'})}
     open={(p,c)=>go({company:c ?? companyOf(p),page:'Processes',id:p.id,area:p.businessArea})}/>
   const newButton = <button className={page==='Portfolio' && !records.length ? undefined : "pf-primary"} onClick={() => setCreate('new')} disabled={!ready || busy}><Plus size={17}/>New process</button>
   // The first save populates the map. Keep its launching panel mounted until
@@ -413,6 +418,7 @@ export function Portfolio() {
       <h1 className="sr-only">Process diagram · {subject.name}</h1>
       <ProcessDiagram key={subject.id} trail={trail(subject)} blueprint={sheet} {...visualProps(subject,sheet)}
         workspace={{processId:subject.id,company:companyOf(subject),processVersion:subject.version,strategy:<>{strategyLink(subject,sheet)}{compare(subject,sheet)}</>,
+          backLabel:view.homeOrigin?'Back to model':undefined,
           back:()=>{if(mapHome){preview(subject.id);go({...view,drawing:false})}else returnMap(subject)},
           details:()=>mapHome?open(subject):go({...view,drawing:false}),
           title:<div className="sheet-title">
@@ -476,12 +482,12 @@ export function Portfolio() {
         <circle cx="18" cy="4" r="2.5" fill="currentColor"/>
       </svg> Composer</div>
       <nav aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={name} disabled={busy} aria-current={name === page || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
-        go({ page: name, mode: name === 'Processes' ? 'List' : 'Map' })
+        go({ page: name, ...(name==='Home'?{company:''}:{}), mode: name === 'Processes' ? 'List' : 'Map' })
         if(!event.detail && name==='Blueprint library') requestAnimationFrame(()=>document.getElementById('library-heading')?.focus())
       }}><Icon/>{menuLabel(name)}</button>)}</nav>
       <a href="https://coworkcookbook.com/" target="_blank" rel="noreferrer"><BookOpen/>Cowork Cookbook ↗</a>
     </aside>
-    <main className="pf-main" data-map-home={mapHome}><header className="pf-between">{sample ? <span><Building2/> Northwind · Sample organization</span> : companies()}
+    <main className="pf-main" data-map-home={mapHome}><header className="pf-between">{sample ? <span><Building2/> Northwind · Sample organization</span> : page==='Home' ? <span><Building2/> Company workspace</span> : companies()}
       {mapHome && actions}
       {sample ? <div><button onClick={() => { if (confirm('Reset all sample changes?')) { const fresh=sampleOrganization();setData(fresh);setPlans([exampleStrategy(fresh.processes.find(p=>p.id===invoiceId)!,fresh.blueprints.find(b=>b.id===example)!)]); teach(false); go(start);pause(undefined);focus({});preview('');setPrior(true);setReceived('8') } }}>Reset sample</button>
         <a href="?view=portfolio">Exit sample <X/></a></div> : <button onClick={() => reload(x => x+1)} disabled={busy}>Refresh</button>}</header>
@@ -520,7 +526,7 @@ export function Portfolio() {
         {error && <p role="alert">{error}</p>}
         {process && blueprint ? <>
           <div className="pf-between">
-            <div>{modelBack}<button className="pf-link" onClick={()=>returnMap(process)}><ArrowLeft/>Process map</button>
+            <div>{modelBack}<button className="pf-link" onClick={()=>returnMap(process)}><ArrowLeft/>{view.homeOrigin?'Back to model':'Process map'}</button>
             <button className="pf-link" onClick={()=>{preview(process.id);go({company:sample?'':companyOf(process)})}}>{sample?'Northwind':label(process)}</button>
             <button className="pf-link" onClick={() => {preview(process.id);choose(process.businessArea)}}>{process.businessArea}</button></div>
             {process.bpc && <button className="pf-link" onClick={()=>go({page:'Business Process Catalog',search:process.bpc?.bpcRelease==='2026-11'?process.bpc?.bpcSequenceId??'':''})}>Catalog {process.bpc.bpcRelease} / {[process.bpc.bpcAreaTitle,process.bpc.bpcGroup,process.bpc.bpcProcess,process.bpc.bpcScenario].filter(Boolean).join(' / ')} · {process.bpc.bpcSequenceId}</button>}
@@ -591,7 +597,17 @@ export function Portfolio() {
                 <a href={workbench({ ...scope, view:'decision-lab' })}>Estimate costs and value <ArrowRight/></a></>}</>}
           </article>
         </> : id ? <p>Process unavailable. Return to the portfolio and refresh.</p> : <>
-          {!mapHome && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>
+          {page==='Home' && (ready ? <StudioHome key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} records={records} blueprints={blueprints}
+            company={view.company} library={view.homeLibrary} selection={view.homeProcess}
+            navigate={(company,homeLibrary=false,homeProcess='')=>go({page:'Home',company,homeLibrary,homeProcess})}
+            tools={(intent,focus)=><Companies key={[intent,focus?.id,view.company].join('/')} intent={intent} focus={focus}
+              directory={directory} records={records} designs={blueprints} origins={data.origins} companyId={view.company}
+              disabled={busy || !!error} refresh={()=>reload(x=>x+1)}
+              select={company=>go({page:'Home',company})}
+              open={(p,company)=>go({page:'Home',company:company ?? view.company,homeProcess:p.id})}/>}
+            guide={guide} visit={visitSample} go={page=>go({page})} open={open} sample={sample}
+            blocked={!!(error || recovery?.pending || localStorage.getItem('composer.activeCheck'))}/>: <p>Loading workspace…</p>)}
+          {!mapHome && page!=='Home' && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>
             {['Portfolio','Processes'].includes(page) && actions}</div>}
           {['Portfolio','Processes','Workflows','Agents','Insights'].includes(page) && <>
             {!mapHome && !welcome && totals}
@@ -650,14 +666,18 @@ export function Portfolio() {
           </>}
           {!sample && page==='Business Process Catalog' && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
-          {page === 'Blueprint library' && <><BlueprintLibrary initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
+          {page === 'Blueprint library' && <>{!sample && <button onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true})}>Add a shared process to a company</button>}<BlueprintLibrary initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
             ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
               <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
                 <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
               </button>)
             : matches('Company templates required optional shared processes') && <button className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView('templates')}>
               <Building2/><span>Company templates<small>Group shared processes and tailor them for a company.</small></span>Browse
-            </button>} guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{reload(x=>x+1);open(p,'Blueprint')}}/></>}
+            </button>} guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{
+              reload(x=>x+1)
+              if(!sample && directory.companies.some(c=>c.id===view.company)) go({page:'Home',company:view.company,homeLibrary:true,homeProcess:p.id})
+              else open(p,'Blueprint')
+            }}/></>}
           {page === 'Company model' && explain && <p role="status">{explain}</p>}
           {page === 'Company model' && ready && <CompanyModel
             restore={sameDesign && modelVisit?.company===view.company ? modelVisit.place : undefined}

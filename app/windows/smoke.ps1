@@ -104,7 +104,7 @@ foreach($attempt in 1..2) {
     Write-Output "Added connector $($bridge.version) with unchanged workspace database"
   }
   $process=Start-Process -FilePath $exe -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
-  if (!$process.WaitForExit(90000) -or $process.ExitCode) {throw 'Installed desktop did not reach the portfolio'}
+  if (!$process.WaitForExit(90000) -or $process.ExitCode) {throw 'Installed desktop did not reach Home'}
   if (!(Test-Path "$root/workspace/blueprints.sqlite")) {throw 'Missing workspace'}
   if (Get-NetTCPConnection -LocalPort 48173 -State Listen -ErrorAction SilentlyContinue) {throw 'API still running'}
   if ($attempt -eq 1 -and $CheckJourneys) {
@@ -114,6 +114,8 @@ foreach($attempt in 1..2) {
     $previous = $env:PBC_A11Y
     try {
       $env:PBC_A11Y = '1'
+      node windows/home-smoke.mjs --installed
+      if ($LASTEXITCODE) {throw 'Installed company Home walkthrough failed'}
       node windows/collection-smoke.mjs --installed
       if ($LASTEXITCODE) {throw 'Installed invoice collection walkthrough failed'}
       if ($checkBundle) {
@@ -134,7 +136,7 @@ foreach($attempt in 1..2) {
     Write-Output "Verified local-only walkthroughs ($mode) with isolated workspaces"
   }
 }
-Write-Output 'Verified portfolio launch without and with the Studio connector'
+Write-Output 'Verified Home launch without and with the Studio connector'
 
 # Older candidate installers filtered all npm flags, including offline. Only
 # require this failure probe for installers built by this CI checkout.

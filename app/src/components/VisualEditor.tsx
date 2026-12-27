@@ -27,7 +27,7 @@ import './Studio.css'
 import { LayerContext } from './MapLayers'
 
 export type SaveDesign = (edited: Blueprint) => Promise<Blueprint>
-export type StudioSpace = { company:string; processVersion:number; strategy?:React.ReactNode; title: React.ReactNode; back: () => void; details: () => void; processId: string }
+export type StudioSpace = { backLabel?:string; company:string; processVersion:number; strategy?:React.ReactNode; title: React.ReactNode; back: () => void; details: () => void; processId: string }
 
 function recover(key: string, original: Blueprint) {
   if (!key) return
@@ -283,7 +283,7 @@ export function VisualEditor({
         {workspace && (
           <button disabled={editing} onClick={workspace.back}>
             <ArrowLeft />
-            Portfolio
+            {workspace.backLabel ?? 'Portfolio'}
           </button>
         )}
         {editing ? (

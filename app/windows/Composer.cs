@@ -18,7 +18,7 @@ using System.IO.Compression;
 partial class Composer {
     const string Title = "Process Blueprint Composer";
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer";
-    const string Url = "http://127.0.0.1:48173/?view=portfolio";
+    const string Url = "http://127.0.0.1:48173/?view=portfolio&section=Home";
     static string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProcessBlueprintComposer");
     static string Current = Path.Combine(Root, "current");
     static string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Title+".lnk");

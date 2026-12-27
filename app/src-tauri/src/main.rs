@@ -103,14 +103,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     static READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     tauri::Builder::default()
         .setup(|app| {
-            let url = "http://127.0.0.1:48173/?view=portfolio".parse()?;
+            let url = "http://127.0.0.1:48173/?view=portfolio&section=Home".parse()?;
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
                 .title("Process Blueprint Composer · Alpha")
                 .inner_size(1360.0, 880.0)
                 .min_inner_size(850.0, 590.0)
                 .on_document_title_changed(|window, title| {
                     if env::args().any(|arg| arg == "--smoke")
-                        && title == "Process portfolio · Composer"
+                        && title == "Home · Composer"
                     {
                         READY.store(true, std::sync::atomic::Ordering::Relaxed);
                         let _ = window.close();

@@ -59,7 +59,8 @@ Open **Process Blueprint Composer** from Start. On your first visit, choose
 your own document or **Explore Northwind** for a sample tour. You can also
 browse the Dynamics 365 catalog. You can design locally without signing in.
 
-Composer opens on **Portfolio**. Filter by company and business area, select a
+Composer opens on **Home**. Open or create a local company, take a tour, or
+start from a procedure, catalog or blueprint. For the map choose **Portfolio**. Filter by company and business area, select a
 process and choose **Open blueprint** to fill the window with the drawing.
 Select a step to see its details and follow a branch. Press Escape to dismiss
 the details. Use the title to switch processes or **Portfolio** to return

@@ -16,7 +16,18 @@ shows the same version. No Studio connection is required.
 
 ## Company portfolios in the desktop Alpha
 
-Composer starts on the portfolio. Choose the company, then select a process to
+The desktop app opens **Home**. Create a company without connecting an ERP,
+open an existing company, or take a guided tour in Northwind. To begin with
+a procedure or the Business Process Catalog, use **Start with a process**.
+
+Open a company and choose **Add from library**, or start at **Explore blueprints**
+and pick a destination company. Select a shared process under its business
+area, review its steps and choose **Review for** the destination. Check the
+owner, reviewer and local differences. **Create company draft** makes an
+independent copy without deploying a workflow. If a copy exists, use
+**Open company version**. Use **Back to model** from the drawing to return.
+
+For the cross-company map, choose **Portfolio**. Choose the company, then select a process to
 preview its design. **Open blueprint** gives the drawing the full window.
 **Portfolio** takes you back to the map. The surrounding workspace follows the
 system light or dark theme. The drawing keeps its blueprint colors.
