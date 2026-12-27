@@ -105,6 +105,20 @@ as ready without help, ready with help, blocked or untested. A missing
 permission or unavailable service is a separate finding from a confusing
 control. A workflow list read alone cannot prove authoring rights.
 
+In the recorder, complete the sandbox observations only for an authorized
+attempt. Mark whether the setup guide stayed closed, whether the participant
+confirmed the work account and sandbox, and whether they explained capacity
+and access limits. Record the first unresolved check separately from the
+first obstacle. Use **None** only when explicitly observed. A participant
+who needed a hint is assisted even if the check later succeeded.
+
+The report separates the local task, sandbox attempt and profile recovery.
+Independent readiness requires the unaided result, both explanations without
+help, a closed guide and no obstacle or unresolved check. An earlier form
+from the same build and installer remains readable. Missing details cannot
+establish independent readiness. Review each finding before deciding whether
+it reflects the interface, missing permissions or a service problem.
+
 After the independent attempt, test profile recovery with the same authorized
 work account. Start with a different Edge profile in front. If the browser
 opens the wrong profile, move the sign-in tab before authenticating or cancel

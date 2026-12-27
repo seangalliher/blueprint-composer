@@ -77,7 +77,19 @@ const follow={
  'Profile recovery':['Untested','Recovered','Blocked'],
  'First readiness obstacle':['Untested','None','Profile','Environment','Permissions','Capacity','Connector','Other']
 }
-for(const [name,options] of Object.entries(follow)){
+const sandbox={
+ 'Setup guide':['Untested','Stayed closed','Consulted'],
+ 'Confirmed work account and sandbox':null,
+ 'Explained capacity and access limits':null,
+ 'First failed or unknown check':['Untested','None','Sign-in','Target','Contract','Tools','Capacity','Maker access','Read-only check','Other']
+}
+const questions={...follow,...sandbox}
+for(const [name,options] of Object.entries(questions)){
+ if(name==='Sandbox readiness'){
+  const heading=document.createElement('h3')
+  heading.textContent='Read-only sandbox observations'
+  el('extra').append(heading)
+ }
  const row=document.createElement('label'), select=document.createElement('select')
  for(const choice of options||['Untested','Independent','Assisted','Incomplete'])select.add(new Option(choice,choice))
  row.append(name+' ',select);el('extra').append(row)
@@ -95,7 +107,7 @@ function save(name,content,type) {
 el('download').onclick=()=>{
  const values=choices('checks'), extra=choices('extra')
  const r={...record,installer,observations:Object.fromEntries(labels.map((x,i)=>[x,values[i]])),
-   firstObstacle:el('block').value,additional:Object.fromEntries(Object.keys(follow).map((x,i)=>[x,extra[i]]))}
+   firstObstacle:el('block').value,additional:Object.fromEntries(Object.keys(questions).map((x,i)=>[x,extra[i]]))}
  r.independentDesign=outcome(r)
  save('{{version}}-'+build+'-'+r.participant+'.json',JSON.stringify(r,null,2),'application/json')
 }
@@ -106,9 +118,27 @@ function validate(r){
  if(!selectable(el('person'),r.participant)||!selectable(el('block'),r.firstObstacle)||
  !Number.isFinite(r.seconds)||r.seconds<0||r.seconds>600||!['Useful design saved','First hint','Stopped early','Time limit'].includes(r.stop)||
  (r.seconds===600)!==(r.stop==='Time limit'))throw Error('Check the participant, time and stop reason.')
- for(const [id,keys,values] of [['checks',labels,r.observations],['extra',Object.keys(follow),r.additional]])
+ // The earlier recorder for this installer omitted all four sandbox details.
+ const fields=exactFields(r.additional,Object.keys(follow))?Object.keys(follow):Object.keys(questions)
+ for(const [id,keys,values] of [['checks',labels,r.observations],['extra',fields,r.additional]])
   if(!exactFields(values,keys)||!keys.every((k,i)=>selectable(el(id).querySelectorAll('select')[i],values[k])))throw Error('Check the observation fields.')
  if(r.independentDesign!==outcome(r))throw Error('Outcome conflicts with the observations.')
+}
+function sandboxSummary(sessions){
+ const rows=sessions.map(r=>r.additional)
+ const attempted=rows.filter(a=>a['Sandbox readiness']!=='Untested')
+ const count=(field,value)=>attempted.filter(a=>a[field]===value).length
+ const demonstrated=attempted.filter(a=>a['Sandbox readiness']==='Ready without help' &&
+   a['Setup guide']==='Stayed closed' && a['Confirmed work account and sandbox']==='Independent' &&
+   a['Explained capacity and access limits']==='Independent' && a['First readiness obstacle']==='None' &&
+   a['First failed or unknown check']==='None').length
+ return ['','## Separate sandbox exercise','',
+   attempted.length+' attempted · '+(rows.length-attempted.length)+' untested among supplied sessions',
+   ...['Ready without help','Ready with help','Blocked'].map(value=>'- '+value+' · '+count('Sandbox readiness',value)),
+   '- Independent readiness with all supporting observations · '+demonstrated,
+   '- Profile recovery observed separately · '+rows.filter(a=>a['Profile recovery']==='Recovered').length+' recovered · '+rows.filter(a=>a['Profile recovery']==='Blocked').length+' blocked',
+   '',...(attempted.length?[]:['No sandbox readiness evidence.']),
+   'Check missing details and unresolved checks individually. An unknown permission is not a denial.']
 }
 let generation=0
 el('summarize').onclick=async()=>{
@@ -128,7 +158,7 @@ el('summarize').onclick=async()=>{
   }
   const complete=Array.from(rows.values()).filter(r=>!Object.values(r.observations).includes('Unrecorded')&&r.firstObstacle!=='Unrecorded')
   const report=['# First-use review · {{version}} · '+build,'CI {{run}} · attempt {{attempt}}','','Installer SHA-256 '+installer,'',
-    rows.size+' of 3 sessions supplied · '+complete.length+' fully recorded · '+Array.from(rows.values()).filter(outcome).length+' independent design'+(Array.from(rows.values()).filter(outcome).length===1?'':'s'),'',
+    rows.size+' of 3 sessions supplied · '+complete.length+' complete local records · '+Array.from(rows.values()).filter(outcome).length+' independent design'+(Array.from(rows.values()).filter(outcome).length===1?'':'s'),'',
     ...(complete.length===3?[]:['Incomplete evidence. Review missing sessions and unrecorded observations.','']),
     '| Participant | Seconds | Stop | Independent design | First obstacle |','| --- | ---: | --- | --- | --- |']
   for(const key of ['A','B','C']){
@@ -149,12 +179,13 @@ el('summarize').onclick=async()=>{
     const count=sessions.filter(r=>r.firstObstacle===option.value).length
     if(count)report.push('- '+option.value+' · '+count)
   }
+  report.push(...sandboxSummary(sessions))
   for(const key of ['A','B','C']){
     const r=rows.get(key);if(!r)continue
     report.push('','## Participant '+key,'')
     for(const k of labels)report.push('- '+k+' · '+r.observations[k])
     report.push('','Optional follow-up','')
-    for(const k of Object.keys(follow))report.push('- '+k+' · '+r.additional[k])
+    for(const k of Object.keys(questions))report.push('- '+k+' · '+(r.additional[k]??'Not recorded in earlier form'))
   }
   report.push('','Review incomplete attempts, missing observations and blockers before a release decision.')
   el('review').textContent=report.join('\n')

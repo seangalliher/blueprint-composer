@@ -20,6 +20,13 @@ try {
   expect(await page.locator('#followup blockquote').first().getAttribute('id')).toBe(action==='success'?'catalogTask':'sopTask')
   await page.getByLabel('First route').selectOption('Invoice example')
   await page.locator('#block').selectOption('None')
+  if(action==='timeout'){
+   for(const [name,value] of Object.entries({'Setup guide':'Stayed closed','Sandbox readiness':'Blocked',
+    'Confirmed work account and sandbox':'Independent','Explained capacity and access limits':'Assisted',
+    'First failed or unknown check':'Maker access','First readiness obstacle':'Permissions'})){
+    await page.getByRole('combobox',{name,exact:true}).selectOption(value,{timeout:3000})
+   }
+  }
   for(const select of await page.locator('#checks select').all())await select.selectOption('Independent')
   const download=page.waitForEvent('download',{timeout:4000})
   await page.locator('#download').click()
@@ -43,7 +50,11 @@ async function check(rs,match,ok=false){
  await expect(page.locator('#review')).toContainText(match,{timeout:3000})
  expect(await page.locator('#export').isEnabled()).toBe(ok)
 }
-const [a,b,c]=records
+const [a,b,c,timeout]=records
+await check([timeout],'First failed or unknown check · Maker access',true)
+await expect(page.locator('#review')).toContainText('1 attempted · 0 untested')
+await expect(page.locator('#review')).toContainText('Independent readiness with all supporting observations · 0')
+await expect(page.locator('#review')).toContainText('Setup guide · Stayed closed')
 await check([a,b],'Missing',true)
 await page.locator('#files').setInputFiles([])
 await expect(page.locator('#export')).toBeDisabled()
@@ -59,10 +70,32 @@ await check([a,b,c],'B | 32 | Useful design saved | Yes',true)
 const download=page.waitForEvent('download')
 await page.locator('#export').click()
 const report=await readFile(await(await download).path(),'utf8')
-expect(report).toContain('3 of 3 sessions supplied · 3 fully recorded · 1 independent design')
+expect(report).toContain('3 of 3 sessions supplied · 3 complete local records · 1 independent design')
 expect(report).toContain('A | 32 | First hint | No')
 expect(report).toContain('C | 32 | Stopped early | No')
 expect(report).toContain('Sandbox readiness · Untested')
+expect(report).toContain('No sandbox readiness evidence.')
+const ready={...b,additional:{...b.additional,'Sandbox readiness':'Ready without help',
+ 'Setup guide':'Stayed closed','Confirmed work account and sandbox':'Independent',
+ 'Explained capacity and access limits':'Independent','First readiness obstacle':'None','First failed or unknown check':'None'}}
+const blocked={...a,additional:{...a.additional,'Sandbox readiness':'Blocked','First failed or unknown check':'Capacity','Profile recovery':'Recovered'}}
+const independent='Independent readiness with all supporting observations · '
+await check([ready,blocked,c],independent+'1',true)
+await expect(page.locator('#review')).toContainText('2 attempted · 1 untested')
+await expect(page.locator('#review')).toContainText('1 recovered · 0 blocked')
+for(const change of [{'Setup guide':'Consulted'},{'Confirmed work account and sandbox':'Assisted'},
+ {'Explained capacity and access limits':'Incomplete'},{'First failed or unknown check':'Tools'},
+ {'First readiness obstacle':'Profile'},{'Sandbox readiness':'Ready with help'}]){
+ await check([{...ready,additional:{...ready.additional,...change}}],independent+'0',true)
+}
+const previous=structuredClone(ready)
+for(const name of ['Setup guide','Confirmed work account and sandbox','Explained capacity and access limits','First failed or unknown check']){
+ delete previous.additional[name]
+ if(name==='Setup guide')await check([previous],'Check the observation')
+}
+await check([previous],independent+'0',true)
+await expect(page.locator('#review')).toContainText('Not recorded in earlier form')
+await check([{...ready,build:'another'}],'study installer')
 expect(report).toContain('First route · Invoice example')
 expect(report).toContain('Task observations')
 expect(report).toContain('First obstacles')
