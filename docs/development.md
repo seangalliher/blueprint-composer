@@ -476,7 +476,10 @@ On 2026-12-27 UTC the [paired discovery run](https://github.com/seangalliher/blu
 verified both explicit profiles and default discovery on Intel macOS
 26.7.3 (Node 24.19.0) and Ubuntu x64 (Node 24.24.0). Each pair attached
 to the same VS Code 1.151.1 standalone instance with protocol 1.0.0 and
-both exit codes were zero. Apple silicon still needs the paired check.
+both exit codes were zero. The [Apple silicon and Linux run](https://github.com/seangalliher/blueprint-composer/actions/runs/52103612473)
+also passed on macOS 26.7.3 arm64 and Ubuntu 26.04.1 x64 with Node
+24.24.0. Both probes on each platform selected the same standalone
+VS Code 1.151.1 instance with protocol 1.0.0 and exited 0.
 
 To repeat, run **Standalone host compatibility** in GitHub Actions.
 Select **arm64** for Apple silicon or **intel** for x64. Both choices
@@ -498,6 +501,27 @@ version, OS and exit status. A missing local entry means Composer could not
 discover that host. A connection to a separate VS Code instance proves
 nothing about the registered host. Keep registry files, host names, raw
 reports, paths and account information private.
+
+For a shareable check on an already registered Linux machine, have the
+operator identify the running host process locally. Use the host PID,
+not the launcher PID. From `app` with dependencies installed, run the
+following with that numeric value in `HOST_PID`.
+
+```sh
+node --import tsx ../tools/host-evidence.mts "$HOST_PID"
+```
+
+The tool checks for a single eligible local registry entry matching the
+specified process. It makes no GitHub credential offer and starts no model
+session. Share only its one-line JSON summary plus the OS version, CLI
+version and how the host was started. Keep the process ID private.
+
+- Exit 0 confirms a local handshake. The operator must independently
+  confirm the selected process belongs to the registered service.
+- Exit 2 means no unique supported entry. A separate VS Code instance
+  cannot substitute for the requested process.
+- Exit 1 means the check was inconclusive. Exit 64 means the process
+  ID argument was missing or invalid.
 
 ### When a Copilot-Hosted Generation Fails
 

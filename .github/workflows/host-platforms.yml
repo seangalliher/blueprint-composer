@@ -28,6 +28,9 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --prefix app --no-audit --no-fund
+      - name: Check the private host selection and public summary
+        run: node --import tsx --test ../tools/host-evidence.test.mjs
+        working-directory: app
       - name: Verify loopback discovery and attach without authentication
         shell: bash
         run: |
@@ -81,6 +84,7 @@ jobs:
           node - "$registry" "$dir/explicit.json" "$dir/default.json" <<'NODE'
           const fs = require('node:fs')
           const [registry, ...paths] = process.argv.slice(2)
+          let processId
           const identities = paths.map(path => {
             let result
             try { result = JSON.parse(fs.readFileSync(path,'utf8')) }
@@ -92,9 +96,13 @@ jobs:
                 hosts?.length !== 1 || !hosts[0].usable || selected?.kind !== 'standalone' ||
                 !Number.isSafeInteger(selected.pid) || !selected.instanceId || !/^\d+\.\d+\.\d+$/.test(version))
               throw Error('Expected exactly one selected standalone host and an unauthenticated probe')
+            processId = selected.pid
             console.log('Connected', version)
             return JSON.stringify([selected.pid, selected.instanceId, selected.endpoint, version])
           })
           if (identities[0] !== identities[1]) throw Error('Default discovery attached to a different host')
           console.log('Default and explicit discovery selected the same standalone instance')
+          fs.writeFileSync(paths[0]+'.pid',String(processId))
           NODE
+          cd app
+          node --import tsx ../tools/host-evidence.mts "$(cat "$dir/explicit.json.pid")"
