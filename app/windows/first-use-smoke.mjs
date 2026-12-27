@@ -18,8 +18,18 @@ try {
   if(action!=='timeout')await page.locator('#'+action).click()
   await page.locator('#followup summary').click()
   expect(await page.locator('#followup blockquote').first().getAttribute('id')).toBe(action==='success'?'catalogTask':'sopTask')
+  await expect(page.locator('#extra h4').first()).toHaveText(action==='success'?'Catalog':'Procedure')
+  await expect(page.locator('#sandboxNote blockquote')).toContainText('Stop before creating or running')
+  await expect(page.locator('#followup > blockquote')).toHaveCount(2)
   await page.getByLabel('First route').selectOption('Invoice example')
   await page.locator('#block').selectOption('None')
+  if(action==='success'){
+   for(const select of await page.locator('#extra select').all()){
+    const name=await select.getAttribute('data-field')
+    if(/^(Catalog|SOP) · /.test(name))await select.selectOption(name==='Catalog · added the invoice reference check'?'Assisted':'Independent')
+   }
+   await page.getByLabel('Task order').selectOption('Catalog first')
+  }
   if(action==='timeout'){
    for(const [name,value] of Object.entries({'Setup guide':'Stayed closed','Sandbox readiness':'Blocked',
     'Confirmed work account and sandbox':'Independent','Explained capacity and access limits':'Assisted',
@@ -88,7 +98,23 @@ for(const change of [{'Setup guide':'Consulted'},{'Confirmed work account and sa
  {'First readiness obstacle':'Profile'},{'Sandbox readiness':'Ready with help'}]){
  await check([{...ready,additional:{...ready.additional,...change}}],independent+'0',true)
 }
+expect(report).toContain('| SOP | 1 | 0 | 0 | 0 | 2 |')
+expect(report).toContain('| Catalog | 0 | 1 | 0 | 0 | 2 |')
+expect(report).toContain('Task order · Catalog first')
+expect(report).toContain('Catalog · added the invoice reference check · Assisted')
+const revised=(k,v)=>({...b,additional:{...b.additional,[k]:v}})
+await check([revised('SOP · traced the rejection path','Incomplete')],'| SOP | 0 | 0 | 1 | 0 | 0 |',true)
+await check([revised('SOP · traced the rejection path','Untested')],'| SOP | 0 | 0 | 0 | 1 | 0 |',true)
+await check([revised('SOP · traced the rejection path','Ready without help')],'Check the observation')
 const previous=structuredClone(ready)
+for(const key of ['SOP · identified the source of the approval','SOP · added advice before the human decision',
+ 'SOP · traced the rejection path','SOP · explained whether the draft waits for approval',
+ 'Catalog · assigned the regional controller','Catalog · added the invoice reference check']){
+ delete previous.additional[key]
+ if(key==='SOP · traced the rejection path')await check([previous],'Check the observation')
+}
+await check([previous],'| Catalog | 0 | 0 | 0 | 1 | 0 |',true)
+await expect(page.locator('#review')).toContainText(independent+'1')
 for(const name of ['Setup guide','Confirmed work account and sandbox','Explained capacity and access limits','First failed or unknown check']){
  delete previous.additional[name]
  if(name==='Setup guide')await check([previous],'Check the observation')

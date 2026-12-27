@@ -160,6 +160,14 @@ At Confirm responsibilities, ask who must approve the return and where a
 rejection goes. Can the participant find both paths and explain whether the
 standard draft waits for the manager before they connect?
 
+In **Procedure and catalog follow-up**, count each route separately. A route
+is independent only when every check for that route was independent. If any
+step was incomplete, the route is incomplete. If no step was attempted, it
+is untested. Other gaps, including missing checks in earlier forms, appear
+under **Missing observations**. A completed route with a hint is assisted.
+Record whether saving stays local separately. These results do not change
+the ten-minute invoice score or the sandbox readiness assessment.
+
 Only a verified service run can establish what a workflow executed.
 
 ## Optional process redesign study

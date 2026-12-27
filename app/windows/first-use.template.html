@@ -24,11 +24,12 @@ select,input[type=file],button{max-width:100%}details{margin:16px 0}summary{curs
 <h3>Two separate local tasks</h3>
 <p id="order"></p>
 <p>Use fresh workspaces. Provide Returns.txt and the November 2026 catalog separately. Stop before sign-in.</p>
-<blockquote id="sopTask"><b>Procedure</b><p>Turn Returns.txt into a design. Show where the manager decision came from. Ask an agent to help before the manager decides. What happens if the manager says no? Reopen your design and find the approval.</p></blockquote>
+<blockquote id="sopTask"><b>Procedure</b><p>Turn Returns.txt into a design. Show where the manager decision came from. Ask an agent to help before the manager decides. What happens if the manager says no? Reopen your design and find the approval. Show both paths. Would the draft wait for a manager if you ran it as designed?</p></blockquote>
 <blockquote id="catalogTask"><b>Catalog</b><p>Find the Finance scenario for recording supplier invoices. Put the regional controller in charge and add a check of the regional invoice reference. Reopen the design and show what came from Microsoft and what you added.</p></blockquote>
-<h3>Separate sandbox task</h3>
-<p>Only with an authorized account, sandbox, bridge and read-only permission. Give the participant the sandbox name privately. Skip otherwise.</p>
-<blockquote>Find out whether you can connect to this sandbox. Show how you know which account and environment you are using. Explain what you can verify about capacity and access. Stop before creating or running anything.</blockquote><p>Use the separate exercises in first-use-check.md. Skip Studio unless the participant has authorized sandbox access. Record no account or tenant details.</p><div id="extra"></div></details><button class="primary" disabled id="download">Download anonymous record</button>
+<h3>Local task observations</h3>
+<p>Record the order actually used. Mark each task as observed, including where a hint was needed. Leave anything you did not observe untested.</p>
+<div id="sandboxNote"><p>Only with an authorized account, sandbox, bridge and read-only permission. Give the participant the sandbox name privately. Skip otherwise.</p>
+<blockquote>Find out whether you can connect to this sandbox. Show how you know which account and environment you are using. Explain what you can verify about capacity and access. Stop before creating or running anything.</blockquote><p>Use the separate exercises in first-use-check.md. Skip Studio unless the participant has authorized sandbox access. Record no account or tenant details.</p></div><div id="extra"></div></details><button class="primary" disabled id="download">Download anonymous record</button>
 <small>Download before reloading for the next person. See first-use-check.md for follow-up tasks and separate accessibility notes.</small></section><section><h2>Review saved sessions</h2><p>Select the latest anonymous record for each participant. Missing sessions stay visible. Files stay on this device.</p><label>Study records <input type="file" multiple accept=".json" id="files"></label><button id="summarize">Review records</button> <button disabled id="export">Save report</button><pre role="status" id="review"></pre></section></main>
 <script>
 const el=id=>document.getElementById(id), actions=['hint','success','stop']
@@ -49,7 +50,10 @@ function finish(reason){
  el('followup').hidden=false
  const catalogFirst=record.participant==='B'
  el('order').textContent=catalogFirst?'Catalog first, then procedure.':'Procedure first, then catalog.'
- if(catalogFirst)el('sopTask').before(el('catalogTask'))
+ if(catalogFirst){
+  el('sopTask').before(el('catalogTask'))
+  el('SOP').before(el('Catalog'))
+ }
  el('download').disabled=false
 }
 function update(){
@@ -65,14 +69,16 @@ el('start').onclick=()=>{
 }
 for(const id of actions)el(id).onclick=()=>{update();finish(el(id).textContent)}
 const build='{{build}}',installer='{{digest}}'
-const follow={
+const localTasks={
  'First route':['Untested','Invoice example','Blueprint library','Procedure','Business Process Catalog','Sample tour','Other'],
  'Task order':['Untested','Procedure first','Catalog first'],
  'SOP · found the starting point':null,'SOP · reopened the approval':null,'SOP · explained the decision':null,
  'Catalog · found the starting point':null,'Catalog · reopened the design':null,'Catalog · distinguished local changes':null,
  'Understood that saving stays local':null,
  'Explained the download':null,'Found the company goal':null,
- 'Reached workflow actions with the keyboard':null,
+ 'Reached workflow actions with the keyboard':null
+}
+const readiness={
  'Sandbox readiness':['Untested','Ready without help','Ready with help','Blocked'],
  'Profile recovery':['Untested','Recovered','Blocked'],
  'First readiness obstacle':['Untested','None','Profile','Environment','Permissions','Capacity','Connector','Other']
@@ -83,16 +89,38 @@ const sandbox={
  'Explained capacity and access limits':null,
  'First failed or unknown check':['Untested','None','Sign-in','Target','Contract','Tools','Capacity','Maker access','Read-only check','Other']
 }
-const questions={...follow,...sandbox}
+const sourceChecks={
+ 'SOP · identified the source of the approval':null,
+ 'SOP · added advice before the human decision':null,
+ 'SOP · traced the rejection path':null,
+ 'SOP · explained whether the draft waits for approval':null,
+ 'Catalog · assigned the regional controller':null,
+ 'Catalog · added the invoice reference check':null
+}
+const follow={...localTasks,...readiness}
+const questions={...localTasks,...sourceChecks,...readiness,...sandbox}
+for(const route of ['SOP','Catalog']){
+ const group=document.createElement('div'),heading=document.createElement('h4')
+ group.id=route
+ heading.textContent=route==='SOP'?'Procedure':'Catalog'
+ group.append(heading)
+ el('extra').append(group)
+}
 for(const [name,options] of Object.entries(questions)){
  if(name==='Sandbox readiness'){
   const heading=document.createElement('h3')
   heading.textContent='Read-only sandbox observations'
-  el('extra').append(heading)
+  el('extra').append(heading,el('sandboxNote'))
  }
+
  const row=document.createElement('label'), select=document.createElement('select')
+ select.dataset.field=name
  for(const choice of options||['Untested','Independent','Assisted','Incomplete'])select.add(new Option(choice,choice))
- row.append(name+' ',select);el('extra').append(row)
+ row.append(name+' ',select)
+ const route=name.split(' · ')[0]
+ if(route==='SOP'||route==='Catalog')el(route).append(row)
+ else if(name==='First route'||name==='Task order')el('extra').insertBefore(row,el('SOP'))
+ else el('extra').append(row)
 }
 const choices=id=>Array.from(el(id).querySelectorAll('select'),x=>x.value)
 const selectable=(s,v)=>Array.from(s.options,x=>x.value).includes(v)
@@ -105,9 +133,9 @@ function save(name,content,type) {
  link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
 el('download').onclick=()=>{
- const values=choices('checks'), extra=choices('extra')
+ const values=choices('checks'), extra=Array.from(el('extra').querySelectorAll('select'),s=>[s.dataset.field,s.value])
  const r={...record,installer,observations:Object.fromEntries(labels.map((x,i)=>[x,values[i]])),
-   firstObstacle:el('block').value,additional:Object.fromEntries(Object.keys(questions).map((x,i)=>[x,extra[i]]))}
+   firstObstacle:el('block').value,additional:Object.fromEntries(extra)}
  r.independentDesign=outcome(r)
  save('{{version}}-'+build+'-'+r.participant+'.json',JSON.stringify(r,null,2),'application/json')
 }
@@ -118,11 +146,36 @@ function validate(r){
  if(!selectable(el('person'),r.participant)||!selectable(el('block'),r.firstObstacle)||
  !Number.isFinite(r.seconds)||r.seconds<0||r.seconds>600||!['Useful design saved','First hint','Stopped early','Time limit'].includes(r.stop)||
  (r.seconds===600)!==(r.stop==='Time limit'))throw Error('Check the participant, time and stop reason.')
- // The earlier recorder for this installer omitted all four sandbox details.
- const fields=exactFields(r.additional,Object.keys(follow))?Object.keys(follow):Object.keys(questions)
- for(const [id,keys,values] of [['checks',labels,r.observations],['extra',fields,r.additional]])
-  if(!exactFields(values,keys)||!keys.every((k,i)=>selectable(el(id).querySelectorAll('select')[i],values[k])))throw Error('Check the observation fields.')
+ // Accept complete previous forms without inferring answers to newer questions.
+ const known=[questions,{...follow,...sandbox},follow].some(schema=>exactFields(r.additional,Object.keys(schema)))
+ if(!known||!exactFields(r.observations,labels)||
+    !labels.every((k,i)=>selectable(el('checks').querySelectorAll('select')[i],r.observations[k]))||
+    !Array.from(el('extra').querySelectorAll('select')).every(s=>!Object.hasOwn(r.additional,s.dataset.field)||selectable(s,r.additional[s.dataset.field])))
+    throw Error('Check the observation fields.')
  if(r.independentDesign!==outcome(r))throw Error('Outcome conflicts with the observations.')
+}
+function sourceSummary(sessions){
+ const lines=['','## Procedure and catalog follow-up','',
+  'Separate from the timed invoice task. Each row counts one route per supplied session. A missing observation leaves the route unconfirmed.','',
+  '| Starting point | Independent | Assisted | Incomplete | Missing observations | Untested |',
+  '| --- | ---: | ---: | ---: | ---: | ---: |']
+ for(const route of ['SOP','Catalog']){
+  const keys=Object.keys(questions).filter(k=>k.startsWith(route+' · '))
+  const counts={independent:0,assisted:0,incomplete:0,missing:0,untested:0}
+  for(const {additional:a} of sessions){
+   const values=keys.map(k=>a[k]??'Untested')
+   if(values.every(v=>v==='Untested'))counts.untested++
+   else if(values.includes('Incomplete'))counts.incomplete++
+   else if(values.includes('Untested'))counts.missing++
+   else if(values.includes('Assisted'))counts.assisted++
+   else counts.independent++
+  }
+  lines.push('| '+[route,...Object.values(counts)].join(' | ')+' |')
+ }
+ const count=key=>sessions.filter(r=>r.additional[key]==='Independent').length
+ lines.push('','Independently explained that saving stays local · '+count('Understood that saving stays local'),
+ 'These tasks assess design and understanding only. They provide no evidence of a live workflow run.')
+ return lines
 }
 function sandboxSummary(sessions){
  const rows=sessions.map(r=>r.additional)
@@ -179,7 +232,7 @@ el('summarize').onclick=async()=>{
     const count=sessions.filter(r=>r.firstObstacle===option.value).length
     if(count)report.push('- '+option.value+' · '+count)
   }
-  report.push(...sandboxSummary(sessions))
+  report.push(...sourceSummary(sessions),...sandboxSummary(sessions))
   for(const key of ['A','B','C']){
     const r=rows.get(key);if(!r)continue
     report.push('','## Participant '+key,'')
