@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
 import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } from '../src/domain/ledger-check.js'
-import {definitions, financeValues} from '../src/domain/finance-template.js'
+import {definitions, financeValues, referencePreview, type ReferenceMatches} from '../src/domain/finance-template.js'
 import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
 import {baselineReport} from '../src/domain/setup-baseline.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type CompanyView} from '../src/domain/company-design.js'
@@ -2601,6 +2601,54 @@ export class BlueprintStore {
       return row && row.binding===this.comparisonKey(process,link) ? [JSON.parse(String(row.data)) as StudioComparison] : []
     })
   }
+  // Compare the proposed names without returning other companies' settings or observations.
+  previewFinanceReferences(raw: unknown): ReferenceMatches {
+    const request = referencePreview.safeParse(raw)
+    if (!request.success) throw new ApiError('INVALID_BLUEPRINT')
+    const input = request.data
+    const { companies } = this.directory()
+    const target = companies.find(c => c.id === input.company)
+    if (!target || target.version !== input.version || target.entity !== input.entity)
+      throw new ApiError('VERSION_CONFLICT')
+    const latest = this.database.prepare('SELECT data FROM company_designs WHERE company=? ORDER BY revision DESC LIMIT 1')
+    const report: ReferenceMatches = { checked: 0, unresolved: 0, matches: [] }
+    for (const company of companies) {
+      if (company.id === target.id) continue
+      const row = latest.get(company.id)
+      const revision = row && JSON.parse(String(row.data)) as Proposal
+      if (revision?.draft.environment === 'Independent') continue
+      const core = revision?.draft.core
+      if (!revision || !company.entity || !core?.environmentId || core.entity !== company.entity) {
+        report.unresolved++
+        continue
+      }
+      if (core.environmentId.toLowerCase() !== input.environmentId.toLowerCase()) continue
+      if (company.entity.toLowerCase() === target.entity.toLowerCase()) {
+        report.unresolved++
+        continue
+      }
+      const values = financeValues(revision.draft)
+      const before: string[] = [], after: string[] = []
+      let complete = true
+      for (const [key, label] of definitions) {
+        if (key !== 'ledger' && key !== 'calendar') continue
+        const change = input[key]
+        if (!change) continue
+        const name = values[key].toLowerCase()
+        if (!name) complete = false
+        else {
+          if (name === change.before.toLowerCase()) before.push(label)
+          if (name === change.after.toLowerCase()) after.push(label)
+        }
+      }
+      if (complete) report.checked++
+      else report.unresolved++
+      if (before.length || after.length)
+        report.matches.push({ name: companyLabel(company), revision: revision.version, before, after })
+    }
+    return report
+  }
+
   companyDesign(id:string):CompanyView {
     const d=this.directory()
     const company=d.companies.find(c=>c.id===id)

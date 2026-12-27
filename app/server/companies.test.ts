@@ -608,15 +608,26 @@ it('rechecks the company and adopted processes before recording a local design r
     }
     mapSister(environmentId.toUpperCase())
     expect(s.companyDesign(c.id).sharedFinance).toEqual([{name:'Operations',revision:1,labels:['Chart of accounts']}])
+    const references={company:c.id,version:mapped.version,entity:'A',environmentId,
+      calendar:{before:'Old',after:'private CALENDAR'},ledger:{before:'Standard',after:'New'}}
+    expect(s.previewFinanceReferences(references)).toEqual({checked:1,unresolved:0, matches:[
+      {name:'Operations',revision:1,before:['Chart of accounts'],after:['Fiscal calendar']},
+    ]})
+    for(const change of [{entity:'Z'},{version:mapped.version+1},{environmentId:''},{calendar:{before:'X',after:''}},
+      {currency:{before:'CAD',after:'USD'}},{ledger:undefined,calendar:undefined}])
+      expect(()=>s.previewFinanceReferences({...references,...change})).toThrow()
     mapSister(other)
+    expect(s.previewFinanceReferences(references)).toEqual({checked:0,unresolved:0,matches:[]})
     expect(s.companyDesign(c.id).sharedFinance).toEqual([])
     expect(s.companyDesign(c.id).fingerprint).toBe(separate.fingerprint)
     mapPeer(environmentId.toUpperCase())
+    expect(s.previewFinanceReferences(references)).toEqual({checked:0,unresolved:1,matches:[]})
     expect(()=>s.saveCompanyDesign({...next,previous:3,reviewed:false,fingerprint:separate.fingerprint})).toThrow()
     expect(review).toThrow()
     mapPeer(other)
     expect(review().history[0].reviewed).toBe(true)
     mapPeer('')
+    expect(s.previewFinanceReferences(references)).toEqual({checked:0,unresolved:1,matches:[]})
     expect(s.companyDesign(c.id).fingerprint).not.toBe(separate.fingerprint)
    expect(s.companyDesign(c.id).fingerprint).not.toBe(fingerprint)
   }finally{s.close();rmSync(path,{recursive:true,force:true})}

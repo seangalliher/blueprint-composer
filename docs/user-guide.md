@@ -61,8 +61,15 @@ file can contain confidential names. Keep it separate from shared files.
 In the destination design, select **Dynamics 365**, expand **Start from an
 existing Dynamics 365 company**, and choose **Finance variant or portable
 rules** under **Source**. Open the file. Verify the target, answer questions
-and inspect affected process steps. Any shared usage shown comes from
-saved designs. **Copy variant to draft** affects only the current unsaved
+and inspect affected process steps. When the calendar or chart changes,
+choose **Compare with saved companies**. Link the entity and environment
+first. Composer compares the current and proposed names with the latest
+local designs for other entities in that environment. An incomplete design
+can still match one setting. Uncertain targets remain unresolved. A name
+match is a reason to check Finance, not proof of a shared record. Compare
+again if another company changes. No comparison data travels with the file.
+
+**Copy variant to draft** affects only the current unsaved
 design. Run **Check dependencies** before saving. Linking the target and
 reviewing its prerequisites remain separate.
 

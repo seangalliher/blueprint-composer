@@ -1,5 +1,25 @@
+import { z } from 'zod'
 import type { Design } from './company-design'
 import { emptyFoundation, financeTemplate, type FinanceTemplate } from './core-foundation'
+
+const referenceChange = z.strictObject({
+  before: z.string().trim().max(600),
+  after: z.string().trim().min(1).max(160),
+})
+export const referencePreview = z.strictObject({
+  company: z.uuid(),
+  version: z.int().positive(),
+  entity: z.string().trim().min(1).max(24),
+  environmentId: z.guid(),
+  calendar: referenceChange.optional(),
+  ledger: referenceChange.optional(),
+}).refine(input => input.calendar || input.ledger)
+
+export type ReferenceMatches = {
+  checked: number
+  unresolved: number
+  matches: { name: string; revision: number; before: string[]; after: string[] }[]
+}
 
 export const definitions = [
   ['ledger', 'Chart of accounts'],

@@ -9,7 +9,55 @@ import {
   type Rule,
   type Variant,
 } from '../domain/finance-variant'
-import { downloadText } from '../ui/workbench'
+import { referencePreview, type ReferenceMatches } from '../domain/finance-template'
+import { downloadText, requestJson } from '../ui/workbench'
+
+function ReferenceReview({ body }: { body: string }) {
+  const [busy, lock] = useState(false)
+  const [result, show] = useState<ReferenceMatches>()
+  const [failed, warn] = useState(false)
+  async function compare() {
+    lock(true)
+    show(undefined)
+    warn(false)
+    try {
+      show(await requestJson<ReferenceMatches>('/api/company-design/reference-preview', { method: 'POST', body }))
+    } catch {
+      warn(true)
+    } finally {
+      lock(false)
+    }
+  }
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={() => void compare()}>
+        Compare with saved companies
+      </button>
+      <div role="status">
+        {busy && <p>Checking local designs…</p>}
+        {failed && <p>Comparison unavailable. Reopen the company and check the target before relying on shared names.</p>}
+        {result && (
+          <>
+            <p>Other saved designs in this environment · {result.checked} fully compared.
+              {' '}Incomplete or uncertain company mappings · {result.unresolved}.</p>
+            {result.matches.length ? (
+              <ul>
+                {result.matches.map((item, i) => (
+                  <li key={i}>
+                    <strong>{item.name} · v{item.revision}</strong>
+                    {item.before.length > 0 && <div>Matches current draft · {item.before.join(', ')}</div>}
+                    {item.after.length > 0 && <div>Matches proposed names · {item.after.join(', ')}</div>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p>No matching names found in the available settings.</p>}
+            <small>Names alone cannot confirm shared records in Finance. Compare again after editing other companies.</small>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
 
 export function FinanceVariant({
   view,
@@ -32,9 +80,17 @@ export function FinanceVariant({
   const changes = settings.filter(([k]) => patch?.[k] !== undefined && draft[k] !== patch[k])
   const affected = draft.requirements?.filter((link) => changes.some(([k]) => link.setting === k)) ?? []
   const stale = affected.some((link) => !currentStep(processes, link))
-  const shared = view.sharedFinance?.filter((item) =>
-    item.labels.some((label) => changes.some(([, name]) => label === name)),
-  )
+  const references = changes.filter(([key]) => key === 'ledger' || key === 'calendar')
+  const preview = draft.environment === 'Dynamics 365' && draft.core?.entity === company.entity
+    ? referencePreview.safeParse({
+        company: company.id,
+        version: company.version,
+        entity: company.entity,
+        environmentId: draft.core?.environmentId,
+        ...Object.fromEntries(references.map(([key]) => [key, { before: draft[key], after: patch?.[key] }])),
+      }).data
+    : undefined
+  const body = preview && JSON.stringify(preview)
   const generation = (parent?.lineage.length ?? 0) + 1
   function save(portable: boolean) {
     const file = forkVariant(parent, rules, retained, portable)
@@ -130,12 +186,16 @@ export function FinanceVariant({
             <p>No explicit process links for these changes. Check dependencies before saving.</p>
           )}
           {stale && <p>Review outdated process links first.</p>}
-          {shared?.map((item) => (
-            <p key={item.name}>
-              Shared in saved designs · {item.name} · v{item.revision} · {item.labels.join(', ')}
-            </p>
-          ))}
-          <p>Confirm shared references in the target. Other companies stay unchanged.</p>
+          {references.length > 0 && (
+            <>
+              {references.map(([key, label]) => (
+                <p key={key}>{label} · <bdi>{draft[key] || 'Empty'}</bdi> → <bdi>{patch?.[key]}</bdi></p>
+              ))}
+              {body ? <ReferenceReview key={body} body={body} /> :
+                <p>Link the legal entity and environment in Core setup to compare saved companies.</p>}
+              <p>Confirm shared references in the target. Other companies stay unchanged.</p>
+            </>
+          )}
         </>
       )}
       <button
