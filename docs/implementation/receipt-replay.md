@@ -34,6 +34,22 @@ unit of measure and unique posted receipt IDs. Negative quantities stop
 the calculation. A real implementation needs an authoritative source for
 receipt status, reversals and previously invoiced quantities.
 
+## When more than one check fails
+
+In version 1.0.1 both examples check all row values before choosing a
+reason. An invalid quantity takes precedence over duplicate IDs even if
+the connector returns the duplicate first. For valid rows, check duplicate
+order lines first in the multi-line example, then unmatched receipts,
+duplicate receipt IDs and missing receipt groups. The single-line example
+checks for the wrong order or line before duplicate IDs. Neither shows
+partial totals for these errors. Correct the evidence and review the full
+case again. No automatic retry is involved.
+
+Run `python -I -B app/scripts/test-receipts.py` for the complete local suite,
+including permutations of deliveries and invoice lines with multiple faults.
+A separate decimal calculation checks both price increases and decreases
+at the 1%, 2% and $100 boundaries. Unit prices stay in whole cents.
+
 ## Decide whether to adopt it
 
 **Local simulation.** One false shortage disappears. The other five cases

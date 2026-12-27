@@ -1,4 +1,6 @@
 """Execute only the fixed repository example. Never accept a file path or user code."""
+from decimal import Decimal
+from itertools import permutations, product
 import json
 import runpy
 import unittest
@@ -67,6 +69,17 @@ class ReceiptTests(unittest.TestCase):
         self.check("invalid_evidence", receipts=[dict(row, units=-1)])
         self.check("quantity_mismatch", ordered=11, invoiceUnitCents=15000)
 
+    def test_mixed_receipt_faults(self):
+        row = examples[0]["evidence"]["receipts"][0]
+        mixed = [row, row, dict(row, order="OTHER")]
+        for rows, reason in [(mixed, "different_line"),
+                             (mixed + [dict(row, units=-1)], "invalid_evidence")]:
+            for order in permutations(rows):
+                with self.subTest(reason=reason, rows=order):
+                    result = self.check(reason, receipts=order)
+                    self.assertIsNone(result["receivedUnits"])
+                    self.assertIsNone(result["priceDifferenceCents"])
+
     def test_exact_amount_and_percent(self):
         self.check("within_example_limits", orderUnitCents=100000, invoiceUnitCents=101000)
         self.check("price_variance", orderUnitCents=100000, invoiceUnitCents=101001)
@@ -117,6 +130,52 @@ class InvoiceTests(unittest.TestCase):
             self.setUp()
         self.data["receipts"].pop(1)
         self.assertEqual(self.result()["reason"], "missing_receipts")
+
+    def test_mixed_invoice_faults(self):
+        line, row = self.data["lines"][0], self.data["receipts"][0]
+        mixed = [row, row, dict(row, order="OTHER")]
+        for lines, rows, reason in [
+            ([line], mixed, "unmatched_receipt"),
+            ([line], mixed + [dict(row, units=0)], "invalid_evidence"),
+            ([line, line], mixed, "duplicate_line"),
+            ([line, line, dict(line, billed=False)], mixed, "invalid_evidence"),
+            ([line, line], [dict(row, units=0)], "invalid_evidence"),
+        ]:
+            for items in permutations(lines):
+                for receipts in permutations(rows):
+                    with self.subTest(lines=items, receipts=receipts):
+                        self.data.update(lines=items, receipts=receipts)
+                        self.assertEqual(self.result(), {"reason": reason, "lines": [], "requiresReview": True})
+
+    def test_decimal_limits_independent_of_receipt_order(self):
+        prices = [1, 50, 99, 100, 101, 5000, 10000, 100000, 980000]
+        for price, qty, percent in product(prices, [2, 10, 101, 1000, 1000000], [1, 2]):
+            # Probe the last whole cent within each limit and the next cent outside.
+            relative, absolute = price * percent // 100, 10000 // qty
+            offsets = sorted({0, 1, relative, relative + 1, absolute, absolute + 1})
+            for sign, offset in product([-1, 1], offsets):
+                actual = price + sign * offset
+                if not 1 <= actual <= 1000000:
+                    continue
+                unit_change = Decimal(actual - price)
+                flag = abs(unit_change / price) > Decimal(percent) / 100 or abs(unit_change * qty / 100) > 100
+                line = dict(order="PO", line="1", ordered=qty, billed=qty,
+                            orderUnitCents=price, invoiceUnitCents=actual)
+                rows = [dict(order="PO", line="1", id="A", units=1),
+                        dict(order="PO", line="1", id="B", units=qty - 1)]
+                reason = "investigate" if flag else "within_example_limits"
+                expected = dict(order="PO", line="1", receivedUnits=qty, priceDifferenceCents=int(unit_change * qty),
+                                quantityMismatch=False, priceVariance=flag)
+                for receipts in [rows, rows[::-1]]:
+                    with self.subTest(price=price, qty=qty, percent=percent, actual=actual):
+                        self.data = dict(currency="USD", lines=[line], receipts=receipts)
+                        self.assertEqual(self.result(f"{percent}%"),
+                                         dict(reason=reason, lines=[expected], requiresReview=True))
+                        if percent == 2:
+                            raw = json.dumps(dict(line, currency="USD", receipts=receipts))
+                            self.assertEqual(main({"evidence": raw}), dict(
+                                reason="price_variance" if flag else "within_example_limits",
+                                receivedUnits=qty, priceDifferenceCents=int(unit_change * qty), requiresReview=True))
 
     def test_per_line_limits(self):
         line = self.data["lines"][0]

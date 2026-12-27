@@ -1,4 +1,4 @@
-# Invoice lines v1.0.0 · Blueprint Composer contributors · Apache-2.0
+# Invoice lines v1.0.1 · Blueprint Composer contributors · Apache-2.0
 # Synthetic USD example. Supply policy from reviewed configuration.
 import json
 import re
@@ -55,8 +55,6 @@ def main(inputs):
             }:
                 return _review("invalid_evidence")
             key = _key(line)
-            if key in targets:
-                return _review("duplicate_line")
             targets[key] = tuple(_positive(line[k]) for k in (
                 "ordered", "billed", "orderUnitCents", "invoiceUnitCents"
             ))
@@ -64,15 +62,18 @@ def main(inputs):
             if type(row) is not dict or row.keys() != {"order", "line", "id", "units"}:
                 return _review("invalid_evidence")
             key = _key(row)
-            if key not in targets:
-                return _review("unmatched_receipt")
             receipt = row["id"]
             if type(receipt) is not str or not re.fullmatch(r"[A-Z0-9_-]{1,40}", receipt):
                 return _review("invalid_evidence")
-            if receipt in seen:
-                return _review("duplicate_receipt")
             seen.add(receipt)
             totals[key] = totals.get(key, 0) + _positive(row["units"])
+        # Validate all rows first. Never expose totals when any check fails.
+        if len(targets) != len(lines):
+            return _review("duplicate_line")
+        if not totals.keys() <= targets.keys():
+            return _review("unmatched_receipt")
+        if len(seen) != len(rows):
+            return _review("duplicate_receipt")
         if targets.keys() != totals.keys():
             return _review("missing_receipts")
         results = []

@@ -90,6 +90,8 @@ try {
     await example.getByText('Compare split receipts with Python',{exact:true}).press('Enter')
     await expect(example).toContainText('two missing units')
     await example.getByText('Review the Code node setup and source',{exact:true}).press('Enter')
+    await expect(example).toContainText('Manual Studio preview · v1.0.1')
+    await expect(example).toContainText('receipts from another line and repeated receipt IDs')
     const code = await example.getByRole('textbox',{name:'Python source'}).inputValue()
     const {readFileSync:readSource} = await import('node:fs')
     expect(code).toBe(readSource('src/domain/split-receipts.py','utf8').replaceAll('\r\n','\n'))
@@ -100,6 +102,8 @@ try {
       expect(JSON.parse(await example.getByRole('textbox',{name:'Expected JSON response'}).inputValue())).toEqual(c.expected)
     }
     await example.getByRole('combobox',{name:'Example case'}).selectOption({label:'Two orders · Compare policies'})
+    await expect(example).toContainText('duplicate order lines, unmatched receipts and repeated receipt IDs')
+    await expect(example).toContainText('Invalid evidence returns no lines.')
     const multi = JSON.parse(readSource('src/domain/invoice-lines.json','utf8'))
     expect(await example.getByRole('textbox',{name:'Python source'}).inputValue()).toBe(readSource('src/domain/invoice-lines.py','utf8').replaceAll('\r\n','\n'))
     for (const [i,c] of multi.cases.entries()) {

@@ -1,4 +1,4 @@
-# Split receipts v1.0.0 · Blueprint Composer contributors · Apache-2.0
+# Split receipts v1.0.1 · Blueprint Composer contributors · Apache-2.0
 # Synthetic example for Studio Code (preview). No approval or ERP operations.
 import json
 import re
@@ -50,17 +50,20 @@ def main(inputs):
         if type(rows) is not list or not 1 <= len(rows) <= 100:
             return _review("missing_or_excess_receipts")
         seen = set()
+        different_line = False
         received = 0
         for row in rows:
             if type(row) is not dict or row.keys() != {"order", "line", "id", "units"}:
                 return _review("invalid_evidence")
             if (_id(row["order"]), _id(row["line"])) != target:
-                return _review("different_line")
-            receipt = _id(row["id"])
-            if receipt in seen:
-                return _review("duplicate_receipt")
-            seen.add(receipt)
+                different_line = True
+            seen.add(_id(row["id"]))
             received += _positive(row["units"])
+        # Report one consistent reason, independent of connector row order.
+        if different_line:
+            return _review("different_line")
+        if len(seen) != len(rows):
+            return _review("duplicate_receipt")
         delta = change * billed
         if ordered != billed or received != billed:
             return _review("quantity_mismatch", received, delta)

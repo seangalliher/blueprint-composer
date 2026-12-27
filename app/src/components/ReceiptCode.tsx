@@ -46,7 +46,7 @@ export function ReceiptCode() {
   }
   return <details className="receipt-example">
     <summary>Compare split receipts with Python</summary>
-    <p><strong>Manual Studio preview · v1.0.0</strong> Use a workflow expression for a simple threshold.
+    <p><strong>Manual Studio preview · v1.0.1</strong> Use a workflow expression for a simple threshold.
       When several deliveries cover one line, Python can total them and catch repeated receipt IDs
       before an agent explains the difference.</p>
     <p>This example uses invented data and sample policies. It does not change your workflow or run code in Composer.</p>
@@ -89,8 +89,11 @@ export function ReceiptCode() {
       </ol>
       <p>Use {multi ? 'one USD invoice for one legal entity with up to 25 order lines and 100 unique receipt rows' : 'one USD order line'}, positive whole units and integer unit prices in cents.
         An earlier connector supplies the evidence. The example flags a difference above {multi ? selected.policy : '2%'} or $100 per line.
-        A positive difference means the invoice costs more. Missing totals return null.
+        A positive difference means the invoice costs more. {multi ? 'Invalid evidence returns no lines.' : 'Missing totals return null.'}
         This checks receipt IDs within one case. Keep the ERP duplicate invoice check.</p>
+      <p>If several checks fail, the example reports one reason at a time. Fix invalid values first,
+        then {multi ? 'duplicate order lines, unmatched receipts' : 'receipts from another line'} and repeated receipt IDs.
+        Recheck the complete invoice before relying on any totals.</p>
       <label>Python source<textarea readOnly rows={8} value={source} spellCheck={false}/></label>
       <button type="button" onClick={()=>void copy(source,'Python source')}>Copy Python source</button>
       <label>Sample evidence<textarea readOnly rows={4} value={input}/></label>
