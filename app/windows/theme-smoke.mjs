@@ -3,7 +3,7 @@ import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'company-browser-'))
@@ -63,13 +63,27 @@ try {
   const button=name=>['Graphite','Forest','Blueprint'].includes(name)
     ? page.getByRole('group',{name:'Diagram canvas'}).getByRole('button',{name})
     : page.getByRole('button',{name,exact:true})
+  const record = installed ? JSON.parse(readFileSync(join(root,'composer.build.json'),'utf8')) :
+    {version:'0.1.0-alpha.34',commit:'c'.repeat(40)}
+  if (!installed) await page.route('**/api/build-reference',route=>route.fulfill({json:{
+    packaged:true,build:{...record,label:'Blueprint Composer '+record.version+' · Commit '+record.commit},
+  }}))
+  const buildText = 'Version '+record.version+' · '+(record.commit?'Build '+record.commit.slice(0,7):'Local build')
+  const version = page.getByText(buildText,{exact:true})
   await button('Settings').click()
+  await expect(version).toBeVisible()
+  await version.press('Enter')
+  await expect(page.locator('.settings-heading .boundary-note')).toContainText(record.commit ?? 'Local build')
+  await expect(button('Copy build details')).toBeVisible()
+  await checkAccess(page,'Installed version and build details')
+  await version.press('Enter')
   await button('Light').click()
   await button('Forest').click()
   await expect(page.locator('html')).toHaveAttribute('data-theme','light')
   await expect(page.locator('html')).toHaveAttribute('data-palette','forest')
   await page.goto('http://127.0.0.1:48975/?view=portfolio&org=sample&section=Settings')
   await page.reload()
+  await expect(version).toBeVisible()
   await expect(button('Forest')).toHaveAttribute('aria-pressed','true')
   await expect(button('Light')).toHaveAttribute('aria-pressed','true')
   const colors=page.getByRole('combobox',{name:'App colors',exact:true})
@@ -100,10 +114,14 @@ try {
   await expect(page.getByText('Connections are disabled in the sample organization.')).toBeVisible()
   await button('Diagnostics').click()
   await expect(page.getByRole('heading',{name:'Workspace diagnostics'})).toBeVisible()
+  await expect(version).toBeVisible()
   await page.goBack()
   await expect(button('Connections')).toHaveAttribute('aria-pressed','true')
   await button('Appearance').click()
   await page.setViewportSize({width:320,height:720})
+  await version.click()
+  await expect(button('Copy build details')).toBeVisible()
+  console.log('Settings verified · '+buildText)
   for (const name of ['Blueprint','Forest','Graphite']) {
     await button(name).click()
     await expect(page.locator('html')).toHaveAttribute('data-palette',name.toLowerCase())

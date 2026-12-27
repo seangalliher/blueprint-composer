@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, CircleAlert, Info, RefreshCw, TriangleAlert } from 'lucide-react'
+import { BuildReference } from './BuildReference'
 import { Badge } from '../ui/Controls'
 
 export interface SetupCheckItem {
@@ -37,21 +38,6 @@ function StatusIcon({ status }: { status: SetupCheckItem['status'] }) {
   if (status === 'fail') return <CircleAlert size={16} aria-hidden="true" />
   if (status === 'warn') return <TriangleAlert size={16} aria-hidden="true" />
   return <Info size={16} aria-hidden="true" />
-}
-
-function BuildReference({label}:{label:string}) {
-  const [status,say] = useState('')
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(label)
-      say('Build details copied. No workspace or account information included.')
-    } catch { say('Select the build details above and copy them manually.') }
-  }
-  return <div className="boundary-note">
-    <p style={{overflowWrap:'anywhere'}}>{label}</p>
-    <button type="button" className="button button-secondary" onClick={copy}>Copy build details</button>
-    <span role="status">{status}</span>
-  </div>
 }
 
 export function SetupCheckPanel({ refreshToken = 0 }: { refreshToken?: number }) {

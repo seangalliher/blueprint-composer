@@ -13,7 +13,7 @@ import { ApiError, safeError } from './errors.js'
 import { BrowserNativeGenerator, type BlueprintGenerator } from './generator.js'
 import { GenerationWorker, type DomainValidator } from './jobs.js'
 import { loadExcelJs } from './spreadsheet.js'
-import { connectorSetup } from './desktop-build.js'
+import { buildReference, connectorSetup } from './desktop-build.js'
 import { erpSession, readRegistration } from './erp-mcp.js'
 import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
@@ -345,6 +345,13 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     ...configuration.capabilities,
     generatorReady: worker.available,
     ...(!worker.available && configuration.native ? { message: new ApiError('WORKER_UNAVAILABLE').message } : {}),
+  })
+
+  // Read the installed release once, without probing any connections or workspace data.
+  const packaged = (options.env ?? process.env).PBC_DESKTOP === '1'
+  const build = packaged ? buildReference() : undefined
+  app.get('/api/build-reference', (_request,response) => {
+    response.json({packaged, build:build ?? null})
   })
 
   app.get('/api/health', (_request, response) => {

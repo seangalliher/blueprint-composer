@@ -18,6 +18,7 @@ import { BPC_END_TO_END_AREAS } from '../domain/bpc-taxonomy'
 import { invoiceRehearsal, organizationRecords, sampleLink, sampleOrganization, summarizeAreas } from '../ui/portfolio'
 import { requestJson } from '../ui/workbench'
 import { navigationSearch, type NavigationContext } from '../ui/navigation'
+import { InstalledVersion } from './InstalledVersion'
 import { Appearance } from './Appearance'
 import { portfolioMenu, menuLabel, type PortfolioPage as Page } from '../ui/portfolio-navigation'
 import type { readCompanyFile } from '../domain/company-file'
@@ -670,12 +671,12 @@ export function Portfolio() {
               preview(p.id)
               go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'},source)
             }}/>}
-          {['Settings','Connections','Diagnostics'].includes(page) && <div role="group" aria-label="Settings sections" className="settings-sections">
+          {['Settings','Connections','Diagnostics'].includes(page) && <div className="settings-heading"><div role="group" aria-label="Settings sections" className="settings-sections">
             {(['Settings','Connections','Diagnostics'] as const).map(section=>
               <button key={section} type="button" aria-pressed={page===section} onClick={()=>{if(page!==section)go({page:section})}}>
                 {section==='Settings'?'Appearance':section}
               </button>)}
-          </div>}
+          </div><InstalledVersion/></div>}
           {page === 'Settings' && <Appearance/>}
           {page === 'Connections' && <article><h2>Connections</h2><p>Copilot Studio</p>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode}/></Suspense>}</article>}
           {page === 'Diagnostics' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}

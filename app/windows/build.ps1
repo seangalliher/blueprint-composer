@@ -86,7 +86,11 @@ $record | ConvertTo-Json |
   Set-Content -Encoding Ascii -LiteralPath "$pkg/composer.build.json"
 Copy-Item -LiteralPath "$pkg/composer.build.json" -Destination "$out/composer.build.json"
 $stamp=Join-Path $stage 'Release.cs'
-('partial class Composer { internal const string ReleaseVersion = "' + $release + '"; }') | Set-Content -LiteralPath $stamp -Encoding Ascii
+$fileVersion=$release.Replace('-alpha.', '.')
+@(
+  ('[assembly: System.Reflection.AssemblyFileVersion("' + $fileVersion + '")]')
+  ('partial class Composer { internal const string ReleaseVersion = "' + $release + '"; }')
+) | Set-Content -LiteralPath $stamp -Encoding Ascii
 $compiler="$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 $flags=@('/nologo','/platform:x64','/target:winexe','/optimize+','/codepage:65001','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',"/win32icon:$icon")
 $testFlags=$flags -replace '^/target:winexe$','/target:exe'
@@ -103,6 +107,9 @@ if ([Diagnostics.FileVersionInfo]::GetVersionInfo("$pkg\Composer.exe").ProductVe
 $name="ProcessBlueprintComposer-$release-win-x64.exe"
 & $compiler @flags /define:SETUP "/resource:$stage\payload.zip,payload" "/out:$out\$name" "$PSScriptRoot\Composer.cs" $stamp
 if ($LASTEXITCODE) {throw 'Setup failed'}
+foreach ($binary in @("$pkg/Composer.exe","$out/$name")) {
+  if ([Diagnostics.FileVersionInfo]::GetVersionInfo($binary).FileVersion -cne $fileVersion) {throw 'Unexpected Windows file version'}
+}
 ((Get-FileHash "$out\$name").Hash.ToLowerInvariant() + '  '+$name) | Set-Content -Encoding Ascii "$out/SHA256SUMS.txt"
 if ((Split-Path $stage -Parent) -eq $out -and (Split-Path $stage -Leaf) -match '^stage-[a-f0-9]{32}$') {Remove-Item -LiteralPath $stage -Recurse -Force}
 Get-Content "$out/SHA256SUMS.txt"

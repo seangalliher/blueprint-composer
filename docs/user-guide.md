@@ -6,6 +6,14 @@ description: How to use the guided demo, Home, outcome scorecards, and the proce
 This guide describes what each part of the workbench does and what it does not
 do. For installation, see the [development guide](development.md).
 
+## Check the installed version
+
+Open **Settings**. The version beside Appearance, Connections and Diagnostics
+identifies the running desktop package. Expand it to copy build details for
+support. Two installations can have the same Alpha version. Compare the short
+build ID with the Git commit to tell them apart. The sample organization
+shows the same version. No Studio connection is required.
+
 ## Company portfolios in the desktop Alpha
 
 Composer starts on the portfolio. Choose the company, then select a process to

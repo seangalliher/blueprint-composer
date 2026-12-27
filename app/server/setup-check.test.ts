@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as domain from '../src/domain/index.js'
 import type { HostProbeReport } from './agent-host/probe.js'
 import { createApp } from './app.js'
-import { desktopBuild } from './desktop-build.js'
+import { buildReference, desktopBuild } from './desktop-build.js'
 import { fetchLoopbackBrowserTabs, formatSetupCheckReport, hostProbeEnvironment, parseLoopbackHttpOrigin, runSetupCheck, type SetupCheckOptions } from './setup-check.js'
 
 const tempDirs: string[] = []
@@ -280,10 +280,12 @@ describe('first-run setup check', () => {
     expect(desktopBuild(root)).toBeUndefined()
     const local={version,unsigned:true,source:'local'}
     writeFileSync(file,JSON.stringify(local))
+    expect(buildReference(root)).toEqual({version,label:desktopBuild(root)})
     expect(desktopBuild(root)).toContain('Local build')
     const build={...local,source:'actions',repository:'seangalliher/blueprint-composer',
       commit:'a'.repeat(40),runId:'1000',attempt:'2'}
     writeFileSync(file,JSON.stringify(build))
+    expect(buildReference(root)).toEqual({version,commit:build.commit,label:desktopBuild(root)})
     expect(desktopBuild(root)).toContain('GitHub run 1000 · Attempt 2 · Commit '+build.commit)
     writeFileSync(file,JSON.stringify({...build,tag:'checks/windows/'+version+'/3'}))
     expect(desktopBuild(root)).toContain('Verification build')

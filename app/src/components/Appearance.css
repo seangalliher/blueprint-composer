@@ -1,5 +1,8 @@
 .settings-sections,.appearance fieldset div{display:flex;gap:8px;flex-wrap:wrap}
-.settings-sections{margin:12px 0 24px}
+.settings-heading{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px 16px;margin:12px 0 24px}
+.settings-heading details{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.settings-heading summary{cursor:pointer;padding:10px 0;font-size:.94rem}
+.settings-heading details[open]{flex-basis:100%}
 .pf .settings-sections button[aria-pressed=true],.pf .appearance fieldset button[aria-pressed=true]{background:var(--pbc-accent-soft);color:var(--pbc-link);border-color:var(--pbc-accent);box-shadow:inset 0 0 0 1px var(--pbc-accent)}
 .pf .appearance{max-width:840px}
 .appearance fieldset{border:0;padding:0;margin:24px 0;min-width:0}

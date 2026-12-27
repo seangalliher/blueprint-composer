@@ -637,6 +637,7 @@ describe('local Express API', () => {
 
   it('boots real domain seeds once, reports capabilities without native URLs, and does not auto-run the generator', async () => {
     const { send } = await startTestBackend()
+    expect((await send('/api/build-reference')).data).toEqual({packaged:false,build:null})
     expect((await send('/api/health')).data).toEqual({ status: 'ok', generatorReady: false })
     const response = await send('/api/bootstrap')
     const data = response.data as BootstrapData
