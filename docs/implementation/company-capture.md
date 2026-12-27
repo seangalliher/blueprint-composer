@@ -55,7 +55,7 @@ Save the draft through the existing company design and file boundaries. Keep pri
 
 ### 3. Compare [#139](https://github.com/seangalliher/blueprint-composer/issues/139)
 
-The [local review](../architecture/decisions/AD-0088-setup-baseline.md) compares the current design and its recorded evidence with one explicitly selected owner review from the last 30 company revisions. It shows possible drift, competing changes, coverage and downstream process owners. It does not establish effective approval, fetch new observations or manage exceptions. The target capabilities below remain on the roadmap.
+The [local review](../architecture/decisions/AD-0088-setup-baseline.md) compares the current design and its recorded evidence with one explicitly selected owner review from the last 30 company revisions. It shows possible drift, competing changes, coverage and downstream process owners. [Private follow-up](../architecture/decisions/AD-0089-setup-follow-up.md) records an owner, reason, amendment proposal, remediation plan or temporary exception for a saved finding. These records do not establish effective approval, fetch new observations, delegate work to an external system or authorize changes. The target capabilities below remain on the roadmap.
 
 A **peer comparison** describes differences after explicit site, calendar and account mappings. A **change history** compares snapshots. **Drift** requires approved intent for this company and effective date. A first observation cannot approve itself.
 

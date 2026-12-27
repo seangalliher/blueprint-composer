@@ -95,6 +95,29 @@ when the file was read. Neither proves the sequence of changes in Finance.
 Switching tabs clears the baseline choice. Comparing never records an
 approval, changes a saved version or writes to Finance.
 
+### Follow up on a configuration difference
+
+Save the current draft, choose a reviewed baseline and expand a difference.
+Under **Record follow-up**, choose an action, enter the responsible owner
+and describe the next step. Review the decision before saving it. Assigning
+a review sends no notification. A proposed amendment or remediation plan
+leaves the design and ERP unchanged.
+
+**Temporary exception** is available only for possible drift from an
+unchanged target when dependency fingerprints still match. Enter the last
+valid UTC day. The exception expires at the start of the next UTC day.
+It documents a local decision and never clears a deployment check.
+Investigate unknowns or conflicting observations before considering an
+exception. The owner name is self-reported.
+
+Reopen the same baseline and expand **Decision history** for a setting to
+see its last 30 entries. A new decision supersedes the previous one and
+leaves its record intact. A different design revision or dependency set
+requires a fresh review. Earlier decisions remain visible while their
+baseline is among the 30 recent revisions and still matches the target.
+Keep notes free of sensitive details. Records live in the local workspace
+and its backups, separate from portable blueprints.
+
 To rename a step in an editable design, double-click it or focus it and press
 **F2**. **Enter** accepts the change and **Escape** cancels it. Both return
 keyboard focus to the step. Review the change before saving a revision.

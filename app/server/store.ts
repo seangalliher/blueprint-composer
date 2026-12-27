@@ -8,6 +8,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
 import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } from '../src/domain/ledger-check.js'
 import {definitions, financeValues} from '../src/domain/finance-template.js'
+import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
+import {baselineReport} from '../src/domain/setup-baseline.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
@@ -223,6 +225,10 @@ export class BlueprintStore {
           binding TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,process,environment,workflow));
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
         CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
+        CREATE TABLE IF NOT EXISTS setup_follow_ups (
+          company TEXT NOT NULL REFERENCES company_profiles(id), baseline INTEGER NOT NULL,
+          setting TEXT NOT NULL, sequence INTEGER NOT NULL, record TEXT NOT NULL,
+          PRIMARY KEY(company,baseline,setting,sequence));
         CREATE TABLE IF NOT EXISTS company_designs(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS execution_choices(process TEXT NOT NULL, blueprint TEXT NOT NULL, cadence TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(process,blueprint,cadence));
         CREATE TABLE IF NOT EXISTS business_skill_history(process TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(process,revision));
@@ -2677,6 +2683,44 @@ export class BlueprintStore {
     if (!row) return
     const receipt = financeReceipt.parse(JSON.parse(String(row.data)))
     return isDeepStrictEqual(scope,receipt.selection) ? receipt : undefined
+  }
+
+  setupFollowUps(value:unknown):FollowUp[] {
+    const {company,baseline}=followUpScope.omit({setting:true}).parse(value)
+    const view=this.companyDesign(company)
+    const base=view.history.find(r=>r.version===baseline)
+    if(!base || !baselineReport(view.current.company,view.history[0].draft,base))throw new ApiError('VERSION_CONFLICT')
+    return this.database.prepare(
+      `SELECT record FROM (
+         SELECT record, sequence, ROW_NUMBER() OVER (PARTITION BY setting ORDER BY sequence DESC) AS position
+         FROM setup_follow_ups WHERE company=? AND baseline=?
+       ) WHERE position<=30 ORDER BY sequence DESC`
+    ).all(company,baseline).map(row=>JSON.parse(String(row.record)) as FollowUp)
+  }
+
+  recordSetupFollowUp(value:unknown) {
+    const input=followUpInput.parse(value)
+    return this.transaction(()=>{
+      const {company,baseline,setting,version,previous,fingerprint,until}=input
+      const view=this.companyDesign(company)
+      const latest=view.history[0]
+      const base=view.history.find(r=>r.version===baseline)
+      if(!base || !latest || latest.version!==version || view.fingerprint!==fingerprint)
+        throw new ApiError('VERSION_CONFLICT')
+      const row=baselineReport(view.current.company,latest.draft,base)?.find(r=>r.key===setting)
+      const recorded=new Date().toISOString()
+      if(!row || row.finding==='Matches baseline' ||
+         (until && (row.finding!=='Possible drift' || until<recorded.slice(0,10) ||
+          latest.fingerprint!==fingerprint || base.fingerprint!==fingerprint))) throw new ApiError('VERSION_CONFLICT')
+      const last=this.database.prepare(
+        'SELECT MAX(sequence) AS seq FROM setup_follow_ups WHERE company=? AND baseline=? AND setting=?'
+      ).get(company,baseline,setting)
+      if((last?.seq??0)!==previous)throw new ApiError('VERSION_CONFLICT')
+      const entry:FollowUp={...input,recorded,finding:row.finding}
+      this.database.prepare('INSERT INTO setup_follow_ups VALUES (?,?,?,?,?)')
+        .run(company,baseline,setting,previous+1,JSON.stringify(entry))
+      return entry
+    })
   }
 
   saveCompanyDesign(value:unknown){

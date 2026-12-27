@@ -546,6 +546,9 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     try { res.status(201).json(store.saveInvoiceTrial(req.body)) }
     catch { res.status(409).json({message:'Review the current invoice design and trial history.'}) }
   })
+  app.get('/api/setup-follow-ups/:company/:baseline',(req,res)=>res.json(
+    store.setupFollowUps({...req.params,baseline:Number(req.params.baseline)})))
+  app.post('/api/setup-follow-ups',(req,res)=>res.json(store.recordSetupFollowUp(req.body)))
   app.get('/api/company-design/:id',(req,res)=>res.json(store.companyDesign(req.params.id)))
   app.post('/api/company-design',(req,res)=>res.json(store.saveCompanyDesign(req.body)))
   app.get('/api/execution-choices/:id',(req,res)=>res.json(store.executionChoices(req.params.id,req.query.blueprint,req.query.cadence)))

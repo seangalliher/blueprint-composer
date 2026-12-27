@@ -1,3 +1,5 @@
+import { SetupFollowUp } from './SetupFollowUp'
+import { followUpLabel, useSetupJournal } from './useSetupJournal'
 import { useState } from 'react'
 import type { CompanyView, Design } from '../domain/company-design'
 import { eligibleBaseline, baselineReport } from '../domain/setup-baseline'
@@ -7,7 +9,9 @@ export function SetupBaseline({
   view,
   draft,
   go,
+  dirty,
 }: {
+  dirty: boolean
   view: CompanyView
   draft: Design
   go: (page: string) => void
@@ -15,6 +19,7 @@ export function SetupBaseline({
   const [version, select] = useState('')
   const [all, expand] = useState(false)
   const { company, processes } = view.current
+  const journal = useSetupJournal(company.id, Number(version))
   if (draft.environment !== 'Dynamics 365' || draft.core?.mode !== 'Existing company') return null
   const choices = view.history.filter((record) => eligibleBaseline(company, draft, record))
   const base = choices.find((r) => String(r.version) === version)
@@ -38,7 +43,9 @@ export function SetupBaseline({
             Comparison baseline
             <select
               value={version}
+              disabled={journal.pending}
               onChange={(event) => {
+                journal.clear()
                 select(event.target.value)
                 expand(false)
               }}
@@ -61,6 +68,13 @@ export function SetupBaseline({
                 Local comparison only. A review cannot prove deployment. Entries have day precision. Import
                 dates cannot establish when Finance changed.
               </p>
+              {journal.error && (
+                <p role="alert">
+                  Follow-up status is uncertain. Reopen the company design and check decision history before
+                  trying again.
+                </p>
+              )}
+              {!journal.error && !journal.records && <p role="status">Checking local decisions…</p>}
               {base.fingerprint !== view.fingerprint && (
                 <p>Dependencies changed since this review. Check the current links.</p>
               )}
@@ -83,6 +97,7 @@ export function SetupBaseline({
                       <summary>
                         {row.label} · {row.finding}
                         {row.changed && !row.comparable && ' · Design changed'}
+                        {followUpLabel(journal, row, view, dirty)}
                       </summary>
                       <p>
                         Reviewed · <bdi>{row.expected || 'Unset'}</bdi>
@@ -125,6 +140,7 @@ export function SetupBaseline({
                       ) : (
                         <small>No current step identified. Check for other dependencies.</small>
                       )}
+                      <SetupFollowUp journal={journal} row={row} view={view} base={base} dirty={dirty} />
                     </details>
                   )
                 })}
