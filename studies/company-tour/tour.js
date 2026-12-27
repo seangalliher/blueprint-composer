@@ -145,6 +145,8 @@ function mode(flat) {
       failed = true
     }
   }
+  $('visit').hidden = !renderer || source !== companies[0] || Boolean(model.layout)
+  $('visit').setAttribute('aria-pressed', 'false')
   $('tools').hidden = $('pins').hidden = canvas.hidden = !renderer
   $('flat').hidden = Boolean(renderer)
   $('stations').hidden = !renderer
@@ -163,7 +165,15 @@ canvas.addEventListener('webglcontextlost', (e) => {
   mode(true)
 })
 $('change').onclick = () => mode(Boolean(renderer))
-$('reset').onclick = () => renderer?.reset()
+$('visit').onclick = () => {
+  const active = $('visit').getAttribute('aria-pressed') !== 'true'
+  $('visit').setAttribute('aria-pressed', String(active))
+  renderer?.visit(active)
+}
+$('reset').onclick = () => {
+  $('visit').setAttribute('aria-pressed', 'false')
+  renderer?.reset()
+}
 $('rotate').onclick = () => renderer?.rotate()
 function jump(i) {
   if (model.layout && i !== index) history.push(index)

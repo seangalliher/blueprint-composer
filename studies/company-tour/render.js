@@ -5,7 +5,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 export function mount(canvas, virtual, choose, map) {
   const stage = canvas.parentElement
   const scene = new T.Scene(),
-    cam = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 120)
+    overview = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 120),
+    detail = new T.PerspectiveCamera(43, 1, 0.06, 120)
+  let cam = overview
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   renderer.shadowMap.enabled = true
@@ -202,12 +204,34 @@ export function mount(canvas, virtual, choose, map) {
         cyl(0, 1.46, 0.03, 0.204, 0.033, orange)
         cyl(0, 0.77, 0, 0.195, 0.056, white).scale.z = 0.77
       }
+      for (const side of [-1, 1]) {
+        part(new T.SphereGeometry(0.012), ink, side * 0.048, 1.351, 0.122)
+        part(new T.SphereGeometry(0.027), 0xd69771, side * 0.117, 1.335, 0).scale.y = 1.4
+        if (c === orange)
+          box(side * 0.102, 0.934, 0.108, 0.045, 0.294, 0.033, white).rotation.z = -side * 0.08
+      }
+      part(new T.SphereGeometry(0.023), 0xcc875f, 0, 1.32, 0.129)
       g = old
     }
+    // Fine detail is visible at walking height.
+    finish(
+      0xaccaca,
+      (ctx) => {
+        ctx.fillStyle = '#f7f5ec'
+        ctx.fillRect(0, 0, 256, 256)
+        ctx.fillStyle = '#233744'
+        ctx.font = 'bold 32px sans-serif'
+        ctx.fillText('INBOUND', 14, 48)
+        for (let j = 16; j < 238; j += 6) ctx.fillRect(j, 73, 1 + ((j * 17) % 5), 108)
+        ctx.font = '24px monospace'
+        ctx.fillText('LOT  04832', 14, 223)
+      },
+      0.85,
+    )
     function carton(x, y, z, w = 0.68) {
       box(x, y + 0.245, z, w, 0.49, 0.58, 0xd3a26e)
       box(x, y + 0.494, z, 0.11, 0.012, 0.59, 0xe6c496)
-      box(x - 0.09, y + 0.27, z + 0.293, 0.21, 0.13, 0.01, white)
+      box(x - 0.09, y + 0.27, z + 0.293, 0.21, 0.13, 0.01, 0xaccaca)
       box(x + 0.13, y + 0.27, z + 0.294, 0.083, 0.13, 0.011, steel)
     }
     zone()
@@ -227,6 +251,42 @@ export function mount(canvas, virtual, choose, map) {
     for (let x of [-7, -5.35]) {
       for (let i = 0; i < 5; i++) box(x, 0.09, 0.15 + i * 0.27, 1.53, 0.16, 0.17, wood)
       for (let i of [-0.355, 0.355]) for (let j of [0.42, 1.08]) carton(x + i, 0.18, j)
+    }
+    // Corrugated shutter with paired vision panels.
+    box(-8.55, 2.35, 0, 0.18, 2.18, 8.05, wall)
+    box(-8.41, 1.55, 0.5, 0.13, 3.1, 3.98, steel)
+    for (let j = 0; j < 14; j++) box(-8.32, 0.14 + j * 0.21, 0.5, 0.065, 0.202, 3.68, 0xb9c9d2)
+    for (const z of [-0.25, 1.25]) {
+      box(-8.26, 1.8, z, 0.09, 0.41, 1.12, ink)
+      box(-8.2, 1.8, z, 0.04, 0.33, 1.04, 0xa4c9d3)
+    }
+    for (const z of [-1.55, 2.55]) {
+      box(-8.28, 1.65, z, 0.19, 3.3, 0.17, steel)
+      cyl(-8.02, 0.46, z, 0.09, 0.92, orange)
+      cyl(-8.02, 0.78, z, 0.093, 0.095, ink)
+    }
+    // Receiving bay sign and aisle guards.
+    finish(
+      0xaccacb,
+      (ctx) => {
+        ctx.canvas.width = 1024
+        ctx.fillStyle = '#10384a'
+        ctx.fillRect(0, 0, 1024, 256)
+        ctx.fillStyle = '#f5b641'
+        ctx.fillRect(0, 0, 204, 256)
+        ctx.font = 'bold 122px sans-serif'
+        ctx.fillStyle = '#112d3a'
+        ctx.fillText('01', 36, 174)
+        ctx.fillStyle = 'white'
+        ctx.fillText('RECEIVING', 272, 174)
+      },
+      0.54,
+    )
+    box(-5.94, 3.14, -2.68, 2.44, 0.61, 0.068, 0xaccacb)
+    for (const x of [-8.24, -3.31]) {
+      cyl(x, 0.4, -2.39, 0.082, 0.8, orange)
+      cyl(x, 0.65, -2.39, 0.084, 0.1, ink)
+      cyl(x, 0.077, -2.39, 0.16, 0.12, steel)
     }
     person(-4.15, 1.1, orange, 0, -0.8)
     for (let i = 0; i < 9; i++) box(-7.8 + i * 0.52, 0.025, 2.22, 0.33, 0.018, 0.11, orange)
@@ -382,6 +442,15 @@ export function mount(canvas, virtual, choose, map) {
   sun.shadow.bias = -0.00025
   sun.shadow.normalBias = 0.025
   sun.shadow.radius = site ? 7 : 3
+  if (site) {
+    const rim = new T.DirectionalLight(0xc6e6ff, 1.15)
+    rim.position.set(1, 2, -5)
+    scene.add(rim)
+    const haze = new T.FogExp2(0xeef4f7, 0.031)
+    scene.onBeforeRender = (_, __, camera) => {
+      scene.fog = camera === detail ? haze : null
+    }
+  }
   scene.add(sun, new T.HemisphereLight(0xf6fbff, 0xdde2ec, 1.47))
   const deck = new T.Mesh(new T.PlaneGeometry(160, 160), new T.ShadowMaterial({ opacity: 0.18 }))
   deck.rotation.x = -Math.PI / 2
@@ -534,14 +603,52 @@ export function mount(canvas, virtual, choose, map) {
         Math.min(w / (map ? map.layout.width + 3 : 21), (h - 35) / (map ? map.layout.depth + 3 : 13)),
       )
     renderer.setSize(w, h, false)
-    cam.left = -w / 2 / u
-    cam.right = -cam.left
-    cam.top = h / 2 / u
-    cam.bottom = -cam.top
-    cam.updateProjectionMatrix()
+    overview.left = -w / 2 / u
+    overview.right = -overview.left
+    overview.top = h / 2 / u
+    overview.bottom = -overview.top
+    overview.updateProjectionMatrix()
+    detail.aspect = w / Math.max(1, h)
+    detail.updateProjectionMatrix()
+    dirty = true
+  }
+  // Stay inside the walls and look toward the work, away from the truck.
+  function visit(active) {
+    if (!site || !active) return reset()
+    const [eye, aim] = [
+      [
+        [-2.47, 2.32, 4.58],
+        [-5.42, 1.1, -0.05],
+      ],
+      [
+        [1.14, 2.8, 3.7],
+        [-1.8, 1, -0.23],
+      ],
+      [
+        [-0.71, 2.05, 4.04],
+        [1.16, 1.06, 1],
+      ],
+      [
+        [1.98, 2.69, 5.04],
+        [5.44, 1.08, 1.64],
+      ],
+      [
+        [1.12, 3.48, -0.58],
+        [5.3, 2.09, -3.3],
+      ],
+    ][selected]
+    grid.visible = lines.visible = focus.visible = false
+    controls.object = cam = detail
+    controls.minDistance = 1.45
+    controls.maxDistance = 12
+    controls.target.set(...aim)
+    cam.position.set(...eye)
+    controls.update()
     dirty = true
   }
   function reset() {
+    grid.visible = lines.visible = focus.visible = true
+    controls.object = cam = overview
     cam.position.set(map ? 2 : 9, map ? 29 : 21, 26)
     cam.zoom = 1
     controls.target.set(0, 0.9, 0)
@@ -564,6 +671,10 @@ export function mount(canvas, virtual, choose, map) {
       for (const i of [selected, ...pins.map((_, i) => i).filter((i) => i !== selected)]) {
         const b = pins[i],
           v = new T.Vector3(...anchors[i]).project(cam)
+        if (cam === detail) {
+          b.hidden = true
+          continue
+        }
         b.hidden = false
         b.style.left = (v.x + 1) * 50 + '%'
         b.style.top = (1 - v.y) * 50 + '%'
@@ -594,7 +705,9 @@ export function mount(canvas, virtual, choose, map) {
         material.color.setHex(active ? (step.links.indexOf(link) === 1 ? 0xb36c0c : 0x007971) : 0x93a8af)
         head.scale.setScalar(active ? 1.2 : 0.68)
       }
+      const moved = selected !== i
       selected = i
+      if (moved && cam === detail) visit(true)
       dirty = true
       focus.position.set(...targets[i])
       if (playing !== play) {
@@ -605,6 +718,7 @@ export function mount(canvas, virtual, choose, map) {
       }
     },
     reset,
+    visit,
     rotate() {
       cam.position
         .sub(controls.target)

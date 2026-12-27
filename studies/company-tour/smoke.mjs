@@ -54,6 +54,20 @@ try {
     await expect(at('change')).toHaveText(small ? 'Show 3D' : 'Show 2D')
     if (!small) await expect(page.locator('#pins button:visible')).toHaveCount(5)
     await checkAccess(page, 'Tour overview')
+    if (!small) {
+      await at('visit').click()
+      await expect(page.locator('#pins button:visible')).toHaveCount(0)
+      await checkAccess(page, 'Close view')
+      for (let i = 0; i < 5; i++) {
+        if (i) await at('next').click()
+        await page.waitForTimeout(300)
+        await page.screenshot({ path: 'dist/visit' + i + '.png' })
+      }
+      await at('reset').click()
+      await expect(at('visit')).toHaveAttribute('aria-pressed', 'false')
+      await at('stations').locator('button').first().click()
+      await expect(page.locator('#pins button:visible')).toHaveCount(5)
+    }
     await at('next').focus()
     await page.keyboard.press('Enter')
     await expect(at('story')).toContainText('10 billed · 8 received')

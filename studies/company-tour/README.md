@@ -15,6 +15,11 @@ PBC_A11Y_MATRIX to 1 for accessibility checks across five layouts.
 
 ## Try both guided companies
 
+Choose **Close-up** in North Manufacturing for a perspective camera at each
+stop. Use Next or Play tour to move through the site. Fit model restores the
+overhead view with its route and station labels. The rooms are illustrative.
+The model does not capture a real facility or measure its performance.
+
 1. In North Manufacturing, choose Matching. Compare eight received with
    ten billed. Open the blueprint and follow the rule to its decision.
    Escape returns to the tour. Approval retains a draft only.

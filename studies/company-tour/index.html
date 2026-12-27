@@ -39,14 +39,17 @@
             <div id="route"></div>
             <p id="notice" role="status"></p>
           </div>
-          <div id="tools"><button id="reset">Fit model</button><button id="rotate">Rotate</button></div>
+          <div id="tools">
+            <button id="visit" aria-pressed="false">Close-up</button><button id="reset">Fit model</button
+            ><button id="rotate">Rotate</button>
+          </div>
         </div>
         <article>
           <div id="story" tabindex="-1" aria-live="polite" aria-atomic="true"></div>
           <div id="branches" aria-label="Paths from selected step" role="group"></div>
           <footer>
-            <button id="prev">Back</button><button id="next">Next</button
-            ><button id="play">Play tour</button><button id="open">Open blueprint</button>
+            <button id="prev">Back</button><button id="next">Next</button><button id="play">Play tour</button
+            ><button id="open">Open blueprint</button>
           </footer>
         </article>
       </section>
