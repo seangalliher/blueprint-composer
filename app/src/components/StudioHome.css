@@ -29,6 +29,10 @@
 .studio-split details button:not(.modal *){border:0;text-align:left;justify-content:flex-start;width:100%}
 .studio-split details button[aria-pressed=true]:not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link)}
 .studio-split input{width:100%}
+.studio-split details button small{display:block;font-weight:400;margin-top:4px}
+.studio-split .studio-requirements{margin-bottom:12px}
+.studio-requirements select{max-width:100%}
+.studio-requirements label{display:grid;gap:6px;min-width:0}
 .studio-split .studio-building{max-height:190px}
 .studio-split dl{display:grid;grid-template-columns:minmax(100px,30%) 1fr;gap:13px;margin:24px 0}
 .studio-split dt{font-weight:600}

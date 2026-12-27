@@ -27,6 +27,18 @@ owner, reviewer and local differences. **Create company draft** makes an
 independent copy without deploying a workflow. If a copy exists, use
 **Open company version**. Use **Back to model** from the drawing to return.
 
+From **Add from library**, you can also start with a procedure, browse the
+catalog or open **All library designs**. Saving a shared process and adding it
+to a company are separate decisions. Check the destination before creating a
+company draft. Cancelling the second step preserves the shared design.
+
+Expand **Required designs** on a collection to see its roles, approvals,
+company inputs, workflow, app, agent and skills. Choose **What if a dependency
+is unavailable?** and pick an item to trace affected components. This checks
+the blueprint's declared requirements only. Verify access and availability
+in the environment separately. Standalone designs show **Roles and review
+steps** instead.
+
 For the cross-company map, choose **Portfolio**. Choose the company, then select a process to
 preview its design. **Open blueprint** gives the drawing the full window.
 **Portfolio** takes you back to the map. The surrounding workspace follows the

@@ -38,9 +38,9 @@ function firstVisit() {
     return Boolean(localStorage.getItem(recovery))
   } catch { return false }
 }
-type Navigation = { areas?:string[]; blueprint?: (processId: string) => (() => void) | undefined }
+type Navigation = { destination?:string; areas?:string[]; blueprint?: (processId: string) => (() => void) | undefined }
 
-export function ProcessGuide({ onRefresh, demo, blueprint, areas, onOpenChange }: Navigation & {
+export function ProcessGuide({ destination, onRefresh, demo, blueprint, areas, onOpenChange }: Navigation & {
   onRefresh: () => void
   demo?: () => void
   onOpenChange?: (open: boolean) => void
@@ -53,11 +53,11 @@ export function ProcessGuide({ onRefresh, demo, blueprint, areas, onOpenChange }
   }
   return <>
     <button type="button" className="button button-primary" onClick={() => { show(true); onOpenChange?.(true) }}><Workflow size={17}/>Start with a procedure</button>
-    {open && <Walkthrough areas={areas} close={close} refresh={onRefresh} demo={demo} blueprint={blueprint}/>}
+    {open && <Walkthrough destination={destination} areas={areas} close={close} refresh={onRefresh} demo={demo} blueprint={blueprint}/>}
   </>
 }
 
-function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { close: () => void; refresh: () => void; demo?: () => void }) {
+function Walkthrough({ destination, close, refresh, demo, blueprint, areas }: Navigation & { close: () => void; refresh: () => void; demo?: () => void }) {
   const details=useRef<HTMLDetailsElement>(null)
   const [context, describe] = useState<ProcedureContext>(procedureDefaults)
   const [savedId, setSavedId] = useState('')
@@ -346,12 +346,13 @@ function Walkthrough({ close, refresh, demo, blueprint, areas }: Navigation & { 
         <span>{context.outcome.description}</span>
         <span>Goal · {context.outcome.direction} {context.outcome.metric}</span>
       </div>}
-      {step === 5 && !result && (blueprint
+      {destination && (step===0 || step===1) && <p>Save a shared process first. You can then review a separate draft for {destination}.</p>}
+      {step === 5 && !result && (destination ? <p>Review the saved process before adding it to {destination}.</p> : blueprint
         ? <p>Review <strong>{doc.title}</strong> and check who owns each step. Choose Process details, then Create workflow when you’re ready.</p>
         : <p>Find {doc.title} in Processes to review the blueprint and map responsibilities.</p>)}
       {blueprint && savedId && ((step === 5 && !result) || (step === 2 && !account)) &&
         <button type="button" className="button button-primary" disabled={!visit || !!busy}
-          onClick={() => { if (visit) { close(); visit() } }}>Open saved blueprint</button>}
+          onClick={() => { if (visit) { close(); visit() } }}>{destination?'Review saved blueprint for '+destination:'Open saved blueprint'}</button>}
       {busy && <p role="status"><LoaderCircle className="spin" size={16}/> {busy}</p>}
       {error && <p role="alert">{error}</p>}
     </section>

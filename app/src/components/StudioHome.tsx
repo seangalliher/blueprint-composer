@@ -2,7 +2,9 @@ import { Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers
 import { companyLabel, type Directory } from '../domain/companies'
 import { useState, type ReactNode } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
-import type { Blueprint } from '../domain/contracts'
+import type { Blueprint, BootstrapData } from '../domain/contracts'
+import { templateLayers } from '../domain/template-layers'
+import { CollectionRequirements } from './LayerReview'
 import './StudioHome.css'
 
 function Building() {
@@ -32,8 +34,9 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({directory,records,blueprints,company,library,selection,navigate,tools,guide,go,open,visit,sample,blocked}:{
+export function StudioHome({directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open,visit,sample,blocked}:{
   directory: Directory
+  origins: BootstrapData['origins']
   records: ManagedProcess[]
   blueprints: Blueprint[]
   company:string
@@ -110,6 +113,9 @@ export function StudioHome({directory,records,blueprints,company,library,selecti
   const pool=library?shared:local
   const current=pool.find(p=>p.id===selection)
   const design=current && blueprints.find(b=>b.id===current.blueprintId)
+  const requirements=current && design ? templateLayers([{ name:current.name, blueprint:design, collection:origins?.[design.id]?.collection }]) : undefined
+  const bundle=requirements?.groups[0]
+  const linked=bundle ? local.filter(p=>p.id!==current?.id && origins?.[p.blueprintId]?.collection?.id===bundle.collection.id) : []
   const existing=current && org && adoptions.find(a=>a.companyId===company && a.sourceId===current.id)
   const groups=[...new Set(pool.map(p=>p.businessArea))].sort()
   const visible=pool.filter(p=>matches(p.name+' '+p.businessArea+' '+p.ownerRole))
@@ -117,7 +123,7 @@ export function StudioHome({directory,records,blueprints,company,library,selecti
   return <div className="studio-home">
     <section>{crumb}
       <div className="pf-between"><h1>{stepTitle}</h1>
-        <div className="pf-actions">{library ? browse : <>
+        <div className="pf-actions">{library ? <>{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button>{browse}</> : <>
           <button onClick={()=>go('Company model')}>Full model</button>
           {tools('core')}
           <button className="pf-primary" onClick={()=>navigate(company,true)}><Plus/>Add from library</button>
@@ -138,7 +144,12 @@ export function StudioHome({directory,records,blueprints,company,library,selecti
           const group=visible.filter(p=>p.businessArea===area)
           return group.length>0 && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea}>
             <summary>{area} · {group.length}</summary>
-            {group.map(p=><button key={p.id} aria-pressed={current?.id===p.id} onClick={()=>select(p.id)}>{p.name}</button>)}
+            {group.map(p=>{
+              const collection=origins?.[p.blueprintId]?.collection
+              return <button key={p.id} aria-pressed={current?.id===p.id} onClick={()=>select(p.id)}>
+                <span>{p.name}<small>{p.ownerRole}{collection?' · '+collection.name+' · v'+collection.revision:library?' · Process only':''}</small></span>
+              </button>
+            })}
           </details>
         })}
         {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
@@ -148,9 +159,21 @@ export function StudioHome({directory,records,blueprints,company,library,selecti
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           <h2>{current.name}</h2>
           <p>{current.outcome.description}</p>
+          {requirements && <details key={design.id} className="studio-requirements">
+            <summary>{bundle?'Required designs · '+bundle.collection.name+' · v'+bundle.collection.revision:'Roles and review steps'}</summary>
+            <p>Roles · {requirements.designs[0].roles.join(', ') || 'No roles specified'}</p>
+            <p>Approvals · {requirements.designs[0].reviews.join(', ') || 'No approvals specified'}</p>
+            {bundle ? <>
+              <CollectionRequirements {...bundle}/>
+              {linked.length>0 && <p>Other processes in {companyName} using this collection · {linked.map(p=>p.name+' (v'+origins?.[p.blueprintId]?.collection?.revision+')').join(', ')}. Compare their settings before reusing a component.</p>}
+              <p>These are design references. Confirm connections and permissions separately before deployment.</p>
+            </> : !requirements.problems.length && <p>No collection attached. Review the steps for required tools and data access.</p>}
+          </details>}
+          {requirements?.problems.map(problem=><p role="alert" key={problem}>{problem}</p>)}
           {library ? <div className="studio-review">
             {existing ? <><p>Already in {companyName}. Your local version is separate.</p>
               <button onClick={()=>navigate(company,false,existing.processId)}>Open company version <ArrowRight/></button></> :
+              org && requirements?.problems.length ? <p>Check the shared design before adding it to {companyName}.</p> :
               org ? <><p>Review the owner, target and local exceptions for {companyName}. Workflow links and approvals stay behind.</p>
               {tools('attach',current)}</> : <><p>Choose a destination above or create a company before adding this process.</p>{tools('create')}</>}
             <button onClick={()=>open(current,'Overview')}>View shared process</button>

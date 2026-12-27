@@ -285,7 +285,9 @@ export function Portfolio() {
       const saved = sample ? p : await requestJson<ManagedProcess>('/api/process-catalog', { method: 'POST', body: JSON.stringify(p) })
       setData(current => ({ ...current, processes: [...current.processes, saved] }))
       setCreate('')
-      setView({ ...start, page: 'Processes', id: saved.id, area: saved.businessArea })
+      setView(destination && (page==='Business Process Catalog'||page==='Blueprint library')
+        ? {...start,page:'Home',company:destination.id,homeLibrary:true,homeProcess:saved.id}
+        : { ...start, page: 'Processes', id: saved.id, area: saved.businessArea })
     } catch { warn('The process could not be saved. Check the workspace before trying again.'); setCreate('') }
     finally { lock(false) }
   }
@@ -307,9 +309,18 @@ export function Portfolio() {
   // the user opens the saved design or closes the procedure guide.
   const welcome = page === 'Portfolio' && ready && !sample && (firstProcedure ||
     (!records.length && !error && !recovery?.pending && !localStorage.getItem('composer.activeCheck')))
-  const guide = !sample && <ProcessGuide onOpenChange={welcome ? holdWelcome : undefined} areas={[...new Set(records.map(p=>p.businessArea))].sort()} onRefresh={() => reload(x => x + 1)} demo={visitSample} blueprint={id => {
+  const destination=!sample && directory.companies.find(c=>c.id===view.company)
+  function reviewShared(p:ManagedProcess) {
+    if(destination && companyOf(p)==='shared') go({page:'Home',company:destination.id,homeLibrary:true,homeProcess:p.id})
+    else open(p,'Blueprint')
+  }
+  function savedShared(p:ManagedProcess) {
+    reload(x=>x+1)
+    reviewShared(p)
+  }
+  const guide = !sample && <ProcessGuide destination={destination?companyLabel(destination):undefined} onOpenChange={welcome ? holdWelcome : undefined} areas={[...new Set(records.map(p=>p.businessArea))].sort()} onRefresh={() => reload(x => x + 1)} demo={visitSample} blueprint={id => {
     const saved = records.find(p => p.id === id)
-    return saved && blueprints.some(b => b.id === saved.blueprintId) ? () => open(saved, 'Blueprint') : undefined
+    return saved && blueprints.some(b => b.id === saved.blueprintId) ? () => reviewShared(saved) : undefined
   }}/>
   function purpose(p:ManagedProcess, earlier=false) {
     const b=blueprints.find(item=>item.id===p.blueprintId)
@@ -597,13 +608,13 @@ export function Portfolio() {
                 <a href={workbench({ ...scope, view:'decision-lab' })}>Estimate costs and value <ArrowRight/></a></>}</>}
           </article>
         </> : id ? <p>Process unavailable. Return to the portfolio and refresh.</p> : <>
-          {page==='Home' && (ready ? <StudioHome key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} records={records} blueprints={blueprints}
+          {page==='Home' && (ready ? <StudioHome key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             navigate={(company,homeLibrary=false,homeProcess='')=>go({page:'Home',company,homeLibrary,homeProcess})}
             tools={(intent,focus)=><Companies key={[intent,focus?.id,view.company].join('/')} intent={intent} focus={focus}
               directory={directory} records={records} designs={blueprints} origins={data.origins} companyId={view.company}
               disabled={busy || !!error} refresh={()=>reload(x=>x+1)}
-              select={company=>go({page:'Home',company})}
+              select={company=>go({page:'Home',company,homeLibrary:view.homeLibrary,homeProcess:view.homeProcess})}
               open={(p,company)=>go({page:'Home',company:company ?? view.company,homeProcess:p.id})}/>}
             guide={guide} visit={visitSample} go={page=>go({page})} open={open} sample={sample}
             blocked={!!(error || recovery?.pending || localStorage.getItem('composer.activeCheck'))}/>: <p>Loading workspace…</p>)}
@@ -664,8 +675,8 @@ export function Portfolio() {
               {page==='Insights' && <article><h2>Process outcomes</h2><p>Choose a process to examine outcomes and costs.</p>{rows.map(p => <button key={p.id} className="pf-row" onClick={() => open(p,'Outcomes')}><Target/><span>{p.name}<small>{!sample && label(p)+' · '}{p.outcome.metric}</small></span><em>{sample?'Sample':'Goal'}</em><ChevronRight/></button>)}{!rows.length && noRows}</article>}
             </>}
           </>}
-          {!sample && page==='Business Process Catalog' && <p>These designs are shared across the workspace. Open a process overview to customize it for a company.</p>}
-          {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={p=>open(p,'Blueprint')} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={p=>{ reload(x=>x+1); open(p,'Blueprint') }}/>}
+          {!sample && page==='Business Process Catalog' && <p>{destination ? 'Save a shared design, then review it for '+companyLabel(destination)+'.' : 'These designs are shared across the workspace. Open a process overview to customize it for a company.'}</p>}
+          {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={reviewShared} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={savedShared}/>}
           {page === 'Blueprint library' && <>{!sample && <button onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true})}>Add a shared process to a company</button>}<BlueprintLibrary initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
             ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
               <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
@@ -673,11 +684,7 @@ export function Portfolio() {
               </button>)
             : matches('Company templates required optional shared processes') && <button className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView('templates')}>
               <Building2/><span>Company templates<small>Group shared processes and tailor them for a company.</small></span>Browse
-            </button>} guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={p=>{
-              reload(x=>x+1)
-              if(!sample && directory.companies.some(c=>c.id===view.company)) go({page:'Home',company:view.company,homeLibrary:true,homeProcess:p.id})
-              else open(p,'Blueprint')
-            }}/></>}
+            </button>} guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={savedShared}/></>}
           {page === 'Company model' && explain && <p role="status">{explain}</p>}
           {page === 'Company model' && ready && <CompanyModel
             restore={sameDesign && modelVisit?.company===view.company ? modelVisit.place : undefined}
