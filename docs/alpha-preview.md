@@ -714,6 +714,10 @@ company view or switch to all companies before starting. You can plan
 offline. For a design with no process, assign an owner and save the
 process first. Reopen the planner to include it.
 
+If the company profile, process, blueprint or workflow links change while
+Studio checks a selection, Composer discards the outdated validation.
+Refresh the portfolio, review the current revision and validate again.
+
 Expand **Change environment or check readiness** to see the connected
 target. Choose **Check environment workflows (read-only)** to check access
 without importing anything. A partial inventory cannot establish that the

@@ -752,18 +752,26 @@ export function registerStudioConnectionRoutes(
     request.socket.setTimeout(90_000)
     const parsed = mcpValidationSchema.safeParse(request.body)
     if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
-    const process = store.getProcess(parsed.data.processId)
-    const blueprint = process && store.getBlueprint(process.blueprintId)
-    if (!process || !blueprint) throw new ApiError('NOT_FOUND')
-    if (process.version !== parsed.data.processVersion || blueprint.version !== parsed.data.blueprintVersion) {
-      throw new ApiError('VERSION_CONFLICT')
+    const { processId, processVersion, blueprintVersion, deployment } = parsed.data
+    const currentSelection = () => {
+      const process = store.getProcess(processId)
+      const blueprint = process && store.getBlueprint(process.blueprintId)
+      if (!process || !blueprint) throw new ApiError('NOT_FOUND')
+      if (process.version !== processVersion || blueprint.version !== blueprintVersion) {
+        throw new ApiError('VERSION_CONFLICT')
+      }
+      checkDeploymentSelection(store, process, deployment)
+      return { process, blueprint }
     }
-    checkDeploymentSelection(store, process, parsed.data.deployment)
+    currentSelection()
     const envModels = await withDisconnectSignal(response, signal => resolveFreshEnvironmentModels(signal))
+    const { process, blueprint } = currentSelection()
     let plan
     try { plan = store.studioPlan(process, blueprint, { includeDecisions: true, environmentModels: envModels }) }
     catch { throw draftPlanFailure(blueprint, store.directory().adoptions.find(a => a.processId === process.id)?.sourceId) }
-    const result = await author.validateDraft(plan, { deployment: parsed.data.deployment })
+    const result = await author.validateDraft(plan, { deployment })
+    // Local edits can still arrive while Studio holds its connection lock.
+    currentSelection()
     response.json({
       valid: result.valid,
       environmentId: result.environmentId,

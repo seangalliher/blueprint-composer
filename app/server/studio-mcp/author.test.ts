@@ -667,6 +667,61 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     } finally {await api.close()}
   })
 
+  it.each(['process','blueprint'])('discards a validation after a concurrent %s edit outside the planner', async kind => {
+    const { process, blueprint } = samplePlan()
+    let edit: (() => Promise<void>) | undefined
+    const h = makeMcpHarness({onValidate:async () => { await edit?.() },
+      grouping:true,publishing:{grants:approvedPublishGrants,tool:publishableManageWorkflowsTool}})
+    await h.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const api = await startPublishRoutes(h,makeTempDir())
+    try {
+      edit = async () => {
+        const saved = kind === 'process'
+          ? await api.postJson('/api/process-catalog',{...process,ownerRole:'New process owner'})
+          : await api.postJson('/api/blueprints',{...blueprint,name:'Updated design'})
+        expect(saved.status).toBe(200)
+      }
+      const stale = await api.postJson('/api/studio/mcp/validate',{
+        processId:process.id,processVersion:process.version,blueprintVersion:blueprint.version,
+      })
+      expect(stale.status).toBe(409)
+      expect(stale.json).not.toHaveProperty('ownedFieldsHash')
+      expect(h.calls.filter(c => c.action === 'validate')).toHaveLength(1)
+    } finally { await api.close() }
+  })
+
+  it('discards a validation when the company changes while Studio is checking the workflow', async () => {
+    const dir = makeTempDir()
+    const { blueprint, process } = samplePlan()
+    const db = new BlueprintStore(dir, [blueprint])
+    const company = db.saveCompany({name:'North',entity:'A',version:1})
+    const p = db.adoptProcess({companyId:company.id,companyVersion:1,processId:process.id,
+      processVersion:process.version,blueprintVersion:blueprint.version,owner:'Finance',reviewer:'Controller',
+      metric:'Minutes',direction:'reduce',goal:'Reduce delays',today:'Manual',changes:'Check locally'})
+    await db.close()
+    let edit: (() => Promise<void>) | undefined
+    const h = makeMcpHarness({onValidate:async () => { await edit?.() },
+      grouping:true,publishing:{grants:approvedPublishGrants,tool:publishableManageWorkflowsTool}})
+    await h.connection.selectEnvironment(SANDBOX_ENV_ID)
+    const api = await startPublishRoutes(h,dir)
+    try {
+      const signInKey = (await h.connection.status()).signInKey
+      const validate = (version:number) => api.postJson('/api/studio/mcp/validate',{
+        processId:p.id,processVersion:p.version,blueprintVersion:1,
+        deployment:{company:{id:company.id,version},environmentId:SANDBOX_ENV_ID,signInKey,blueprintId:p.blueprintId},
+      })
+      edit = async () => {
+        expect((await api.postJson('/api/companies',{...company,entity:'B'})).status).toBe(200)
+      }
+      const stale = await validate(1)
+      expect(stale.status).toBe(409)
+      expect(stale.json).not.toHaveProperty('ownedFieldsHash')
+      edit = undefined
+      expect((await validate(2)).status).toBe(200)
+      expect(h.calls.map(c => c.action).filter(a => a === 'validate' || a === 'create')).toEqual(['validate','validate'])
+    } finally { await api.close() }
+  })
+
   it('blocks stale company reviews and duplicate deployment links before Studio creation', async () => {
     const dir = makeTempDir()
     const { blueprint, process } = samplePlan()
