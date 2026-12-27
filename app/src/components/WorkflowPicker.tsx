@@ -29,15 +29,26 @@ async function inventory(signal: AbortSignal, before: Awaited<ReturnType<typeof 
   return report
 }
 
+export type VerifyWorkflow = (signal:AbortSignal)=>Promise<boolean>
+
+async function processOwner(id:string,signal:AbortSignal) {
+  const directory = await requestJson<Directory>('/api/companies',{signal})
+  const adoptions = directory.adoptions.filter(a=>a.processId===id)
+  const owner = directory.companies.find(c=>c.id===adoptions[0]?.companyId)
+  if (adoptions.length>1 || (adoptions.length && !owner)) throw Error()
+  const company = owner ? companyLabel(owner) : directory.adoptions.some(a=>a.sourceId===id) ? 'Shared process' : 'Unassigned process'
+  return {company,ownerId:owner?.id}
+}
+
 type Inspect = (process:ManagedProcess,link:WorkflowLink)=>void
 
-export function WorkflowPicker({ process, choose, targets, inspect }: { process?: ManagedProcess; targets?:Target[]; inspect?:Inspect; choose: (item: Choice, environment: string, signature:string) => void }) {
+export function WorkflowPicker({ process, blueprintVersion, choose, targets, inspect }: { process?: ManagedProcess; blueprintVersion?:number; targets?:Target[]; inspect?:Inspect; choose: (item: Choice, environment: string, signature:string, verify:VerifyWorkflow) => void }) {
   const current = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const [category, filter] = useState<Category>('All')
   const [query, setQuery] = useState('')
-  const [snapshot, show] = useState<{ report: StudioInventoryReport; company: string; signature: string }>()
+  const [snapshot, show] = useState<{ report: StudioInventoryReport; company: string; ownerId?:string; signature: string }>()
   useEffect(() => () => current.current?.abort(), [])
 
   async function read(choice?: Choice) {
@@ -52,7 +63,24 @@ export function WorkflowPicker({ process, choose, targets, inspect }: { process?
       if (choice) {
         if (!snapshot || before.signature !== snapshot.signature) throw Error()
         if (!signal.aborted) {
-          choose(choice, snapshot.report.environmentName,snapshot.signature)
+          const id=studioWorkflowIdentity(choice.url)?.workflowId
+          const original=snapshot.report.workflows.find(w=>w.workflowId.toLowerCase()===id)
+          if(!original) throw Error()
+          const verify:VerifyWorkflow=async signal=>{
+            const active=await scope(signal)
+            if(active.signature!==snapshot.signature) return false
+            const fresh=await inventory(signal,active)
+            const matches=fresh.workflows.filter(w=>w.workflowId.toLowerCase()===id)
+            const item=matches[0]
+            if(matches.length!==1 || item.name!==original.name || item.lifecycle!==original.lifecycle ||
+              item.revision!==original.revision || item.registered!==original.registered) return false
+            if(process){
+              const owner=await processOwner(process.id,signal)
+              if(owner.company!==snapshot.company || owner.ownerId!==snapshot.ownerId) return false
+            }
+            return !signal.aborted
+          }
+          choose(choice, snapshot.report.environmentName,snapshot.signature,verify)
           if (process) {
             show(undefined)
             setQuery('')
@@ -60,13 +88,9 @@ export function WorkflowPicker({ process, choose, targets, inspect }: { process?
         }
         return
       }
-      const directory = process ? await requestJson<Directory>('/api/companies') : undefined
-      const adoption = directory?.adoptions.find(a => a.processId === process?.id)
-      const owner = directory?.companies.find(c => c.id === adoption?.companyId)
-      if (adoption && !owner) throw Error()
-      const company = owner ? companyLabel(owner) : directory?.adoptions.some(a => a.sourceId === process?.id) ? 'Shared process' : 'Unassigned process'
+      const owner = process ? await processOwner(process.id, signal) : {company:''}
       const report = await inventory(signal, before)
-      if (!signal.aborted) show({ report, company, signature: before.signature })
+      if (!signal.aborted) show({ report, ...owner, signature: before.signature })
     } catch {
       if (!signal.aborted) {
         show(undefined)
@@ -78,7 +102,9 @@ export function WorkflowPicker({ process, choose, targets, inspect }: { process?
   }
 
   const report = snapshot?.report
-  const coverage = useMemo(()=>report && workflowCoverage(report,targets ?? []),[report,targets])
+  const coverage = useMemo(()=>snapshot && workflowCoverage(snapshot.report,targets ?? (process ? [{
+    company:snapshot.company,companyId:snapshot.ownerId ?? 'shared',process,revision:blueprintVersion,
+  }] : [])),[snapshot,targets,process,blueprintVersion])
   const rows = coverage?.rows.filter(row=>row.groups.includes(category) && row.search.includes(query.trim().toLowerCase())) ?? []
   return <section className="pc-picker" aria-label="Studio discovery">
     <button type="button" className="button button-secondary" disabled={busy} onClick={() => void read()}>
@@ -87,7 +113,7 @@ export function WorkflowPicker({ process, choose, targets, inspect }: { process?
     {error && <p role="alert">Could not confirm the company and Studio connection. Check your account, environment and access, then try again{process && ' or paste a link'}.</p>}
     {report && <>
       {process && <p><strong>{snapshot.company}</strong> · {process.outcome.description}</p>}
-      <p>Studio · {report.environmentName} <small>{report.environmentId}</small></p>
+      <p>Studio · {report.environmentName} <small>{report.environmentId} · Checked {new Date(report.checkedAt).toLocaleString()}</small></p>
       {(report.truncated || report.skippedEntries > 0) && <p>Some workflows may be missing.{process && ' You can still paste a link.'}</p>}
       {targets && coverage && <>
         <div className="pc-coverage" role="group" aria-label="Workflow mapping">
@@ -95,13 +121,13 @@ export function WorkflowPicker({ process, choose, targets, inspect }: { process?
             aria-pressed={category===item} onClick={()=>filter(item)}>{item} · {count}</button>)}
         </div>
         <small>Counts cover returned Studio entries. Shared means linked to multiple processes in this view.</small>
-        {coverage.absent.length>0 && <details>
+      </>}
+      {coverage && coverage.absent.length>0 && <details>
           <summary>Local links outside these results · {coverage.absent.length}</summary>
           <p>Check Studio access and inventory coverage. A missing result does not establish deletion.</p>
-          {coverage.absent.map(({target:t,link})=><button type="button" key={t.process.id+link.url}
+          {coverage.absent.map(({target:t,link})=>process ? <p key={link.url}>{link.name} · {studioWorkflowIdentity(link.url)?.workflowId}</p> : <button type="button" key={t.process.id+link.url}
             className="button button-secondary" onClick={()=>inspect?.(t.process,link)}>{t.company} / {t.process.name} · {link.name}</button>)}
         </details>}
-      </>}
       <label className="field">{targets?'Search by workflow, ID, company, process or task':'Search by name or ID'}<input type="search" value={query} onChange={e => setQuery(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}/></label>
       <div className="pc-picker-results">
@@ -116,7 +142,7 @@ export function WorkflowPicker({ process, choose, targets, inspect }: { process?
             onClick={() => void read({ name: w.name.trim(), url, lifecycle: w.lifecycle })}>
             <strong>{w.name}</strong> · {w.lifecycle}
             <small>{linked ? 'Linked here' : !selectable ? 'Check in Studio' : mapped ? process ? 'Linked elsewhere' : links.length ? 'Linked in model' : 'Linked outside this view' : 'Unlinked'} · {w.workflowId}</small>
-            {links.slice(0,2).map(({target:t,link})=><small key={t.process.id+link.url}>{t.company} / {t.process.name}</small>)}
+            {!process && links.slice(0,2).map(({target:t,link})=><small key={t.process.id+link.url}>{t.company} / {t.process.name}</small>)}
             {links.length>2 && <small>+ {links.length-2} more links</small>}
             {!!issues.length && <small>{issues.join(' · ')}</small>}
           </button>
@@ -222,6 +248,7 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess,creat
   const [draftError,warn]=useState(false)
   const [mapError,refused]=useState(false)
   const [choice, select] = useState<Choice>()
+  const verifyLink=useRef<VerifyWorkflow | undefined>(undefined)
   const [environment, setEnvironment] = useState('')
   const [signature, remember] = useState('')
   const [generation, refresh] = useState(0)
@@ -280,6 +307,7 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess,creat
     displayMap(undefined)
     refused(false)
     select(undefined)
+    verifyLink.current=undefined
     remember('')
     setId('')
     fail(false)
@@ -314,13 +342,19 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess,creat
     if (!target?.revision || !choice || !eligible.includes(target) || saving || failure) return
     setSaving(true)
     try {
-      const directory = await requestJson<Directory>('/api/companies')
-      const adoption = directory.adoptions.find(a => a.processId === target.process.id)
-      if ((adoption?.companyId ?? 'shared') !== target.companyId) throw Error()
-      if (!await sameSession()) {
+      const controller=new AbortController()
+      current.current=controller
+      const valid=await verifyLink.current?.(controller.signal).catch(()=>false)
+      if(controller.signal.aborted) return
+      if (!valid) {
+        refresh(n=>n+1)
+        expire(true)
         reset()
         return
       }
+      const owner = await processOwner(target.process.id,controller.signal)
+      if(controller.signal.aborted) return
+      if ((owner.ownerId ?? 'shared') !== target.companyId) throw Error()
       const draft = addProcessWorkflow(target.process, { ...choice, blueprintVersion:target.revision })
       const result = await saveManagedProcess(draft, false)
       if (!result.workflows.some(w => w.url === choice.url && w.verification === 'user-linked')) throw Error()
@@ -340,11 +374,11 @@ export function MapExistingWorkflow({ targets, saved, inspect, fromProcess,creat
     {open && <Modal title={discovery?'Map existing work':'Link an existing workflow'} titleId="pf-existing-title" onClose={close} className="process-link-modal">
       <div className="modal-body">
         {fixed && !choice && <p><strong>{fixed.company} · {fixed.process.name}</strong><br/>{fixed.process.outcome.description}</p>}
-        {expired && <p role="alert">Studio access changed. Find workflows again to confirm the current account.</p>}
+        {expired && <p role="alert">Studio access changed or the workflow could not be confirmed. Find workflows again to check the account and current entry.</p>}
         {discovery && !choice && <p>Choose one Studio workflow to see how it is configured. No SOP or event log required.</p>}
         <div hidden={!!choice}>
           <WorkflowPicker key={generation} targets={targets} inspect={(p,w)=>{close();inspect(p,w)}}
-            choose={(item,name,session)=>{expire(false);select(item);setEnvironment(name);remember(session)}}/>
+            choose={(item,name,session,verify)=>{verifyLink.current=verify;expire(false);select(item);setEnvironment(name);remember(session)}}/>
         </div>
         {choice && <div className="pc-picker">
           <strong>{choice.name} · {choice.lifecycle}</strong>

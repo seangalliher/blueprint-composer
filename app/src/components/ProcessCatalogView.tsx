@@ -10,7 +10,7 @@ import { Badge, EmptyState, IconButton, Modal } from '../ui/Controls'
 import { resolveRevision, sameRevision, type RevisionReference, type WorkflowReference } from '../ui/navigation'
 import { dateTime, errorMessage, requestJson } from '../ui/workbench'
 import { addProcessWorkflow, saveManagedProcess, type WorkflowInput } from '../ui/process-links'
-import { WorkflowPicker } from './WorkflowPicker'
+import { WorkflowPicker, type VerifyWorkflow } from './WorkflowPicker'
 import { LazyBoundary } from './LazyBoundary'
 import { ReconcileCreationDialog, type ReconcileTarget } from './ReconcileCreationDialog'
 import { WorkflowMcpObservationSection } from './WorkflowMcpObservationSection'
@@ -929,29 +929,62 @@ function WorkflowRegistration({ process, blueprintVersion, onAdd, onClose }: { p
   const nameField = useRef<HTMLInputElement>(null)
   const [input, setInput] = useState<WorkflowInput>({ name: '', url: '', blueprintVersion, lifecycle: 'unknown' })
   const [error, setError] = useState<string | null>(null)
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [selection, select] = useState<{ environment:string; verify:VerifyWorkflow }>()
+  const [checking, check] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(()=>()=>pending.current?.abort(),[])
+  function clearSelection() {
+    select(undefined)
+    setInput({name:'',url:'',blueprintVersion,lifecycle:'unknown'})
+    setError(null)
+    nameField.current?.focus()
+  }
+  function close() {
+    pending.current?.abort()
+    onClose()
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending.current) return
+    if (selection) {
+      const controller = new AbortController()
+      pending.current = controller
+      check(true)
+      const valid = await selection.verify(controller.signal).catch(()=>false)
+      if (controller.signal.aborted) return
+      pending.current = null
+      check(false)
+      if (!valid) {
+        clearSelection()
+        setError('Could not confirm the same Studio account, workflow and company. Find workflows again before adding this link.')
+        return
+      }
+    }
     try { onAdd(input) } catch (failure) { setError(errorMessage(failure)) }
   }
-  return <Modal title="Register workflow link" titleId="process-workflow-title" onClose={onClose} className="process-link-modal">
+  return <Modal title="Register workflow link" titleId="process-workflow-title" onClose={close} className="process-link-modal">
     <form onSubmit={submit}>
       <div className="modal-body">
         <p className="pc-link-process">{process.name}</p>
-        <WorkflowPicker process={process} choose={item => {
+        {selection ? <div className="pc-picker">
+          <p>Selected in {selection.environment}. Composer will recheck the workflow before adding this local link.</p>
+          <button type="button" disabled={checking} className="button button-secondary" onClick={clearSelection}>Clear selection</button>
+        </div> : <WorkflowPicker process={process} blueprintVersion={blueprintVersion} choose={(item,environment,_session,verify) => {
+          select({environment,verify})
           setInput({ ...item, blueprintVersion })
           setError(null)
           nameField.current?.focus()
-        }}/>
-        <label className="field">Workflow name<input ref={nameField} required autoFocus maxLength={500} value={input.name} onChange={event => setInput({ ...input, name: event.target.value })} /></label>
-        <label className="field">Canonical Copilot Studio URL<input required type="url" maxLength={500} autoComplete="off" value={input.url} onChange={event => setInput({ ...input, url: event.target.value })} /></label>
+        }}/>}
+        <label className="field">Workflow name<input ref={nameField} readOnly={checking} required autoFocus maxLength={500} value={input.name} onChange={event => setInput({ ...input, name: event.target.value })} /></label>
+        <label className="field">Canonical Copilot Studio URL<input readOnly={!!selection} required type="url" maxLength={500} autoComplete="off" value={input.url} onChange={event => setInput({ ...input, url: event.target.value })} /></label>
         <label className="field">Workflow blueprint version<input required readOnly type="number" min={1} step={1} value={blueprintVersion} /></label>
-        <div className="field"><label htmlFor="process-workflow-lifecycle">Workflow lifecycle</label><select id="process-workflow-lifecycle" value={input.lifecycle} onChange={event => setInput({ ...input, lifecycle: event.target.value as WorkflowLink['lifecycle'] })}>{Object.entries(lifecycleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+        <div className="field"><label htmlFor="process-workflow-lifecycle">Workflow lifecycle</label><select id="process-workflow-lifecycle" disabled={!!selection} value={input.lifecycle} onChange={event => setInput({ ...input, lifecycle: event.target.value as WorkflowLink['lifecycle'] })}>{Object.entries(lifecycleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
         <Badge>User-linked / Not browser-verified</Badge>
         {error && <div className="inline-alert" role="alert"><CircleAlert size={16} /><span>{error}</span></div>}
       </div>
       <footer className="modal-footer">
-        <button type="button" className="button button-secondary" onClick={onClose}>Cancel</button>
-        <button type="submit" className="button button-primary"><Link2 size={15} />Add link to changes</button>
+        <button type="button" className="button button-secondary" onClick={close}>Cancel</button>
+        <button type="submit" disabled={checking} className="button button-primary"><Link2 size={15} />{checking?'Checking Studio…':'Add link to changes'}</button>
       </footer>
     </form>
   </Modal>

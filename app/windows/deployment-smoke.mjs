@@ -543,12 +543,13 @@ try {
     local[index]={...next,version:next.version+1}
     return route.fulfill({json:local[index]})
   })
+  let changedLifecycle=false
   await page.route('**/api/studio/mcp/inventory*',route=>{
     expect(route.request().method()).toBe('GET')
     return route.fulfill({json:{environmentId:env.id,environmentName:env.name,truncated:false,skippedEntries:0,
       unregisteredCount:localWrites.length?(processPicker?1:0):1,checkedAt:now,workflows:[
         ...(processPicker?[{workflowId:'22222222-2222-4222-8222-222222222222',name:'Prepare receiving brief',lifecycle:'draft',registered:false}]:[]),
-        {workflowId:linkedId,name:'Cowork investigation',lifecycle:'published',registered:!!localWrites.length},
+        {workflowId:linkedId,name:'Cowork investigation',lifecycle:changedLifecycle?'draft':'published',registered:!!localWrites.length},
       ]}})
   })
   const previewRoute='**/api/studio/mcp/current-state'
@@ -673,6 +674,16 @@ try {
     await expect(modal).toContainText(p.outcome.description)
     await expect(modal).toContainText(i?'South Ltd':'North Ltd')
     if(i) await checkAccess(page,'Review receiving process')
+    if(!i) {
+      changedLifecycle=true
+      await button('Save local link').click()
+      await expect(modal.getByRole('alert')).toContainText('workflow could not be confirmed')
+      expect(localWrites).toHaveLength(0)
+      changedLifecycle=false
+      await button('Find workflows in Studio').click()
+      await candidate.click()
+      await modal.getByLabel('Company and process').selectOption(p.id)
+    }
     await button('Save local link').click()
     await expect(modal).toHaveCount(0)
     await expect(page.locator('.pf-main')).toContainText('Cowork investigation')

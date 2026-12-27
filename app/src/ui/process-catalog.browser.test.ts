@@ -1116,7 +1116,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('checks exact context, prefli
       const selected = currentWorkflowUrl.split('/').at(-1)!
       const calls: string[] = []
       let key = 'first'
-      await page.route('**/api/companies', route => route.fulfill({ json: { companies: [], adoptions: [] } }))
+      let reassigned = false
+      let hidden = false
+      await page.route('**/api/companies', route => route.fulfill({ json: {
+        companies: reassigned ? [{id:'south',name:'South'}] : [],
+        adoptions: reassigned ? [{processId:catalog[0].id,companyId:'south'}] : [],
+      } }))
       await page.route('**/api/studio/connection', route => route.fulfill({ json: {
         transport:'mcp', bridgeVersion:'test', ring:'test', signedIn:true, signingIn:false,
         account:'demo@example.org', signInKey:key, ready:true, contractVerified:true,
@@ -1127,7 +1132,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('checks exact context, prefli
         calls.push([req.method(),new URL(req.url()).search,req.headers()['x-composer-sign-in']].join(' '))
         return route.fulfill({ json: { environmentId:env, environmentName:'Demo', truncated:true, skippedEntries:1,
           unregisteredCount:1, checkedAt:new Date().toISOString(), workflows:[
-            {workflowId:workflowUrl.split('/').at(-1),name:'Supplier review',lifecycle:'draft',registered:true},
+            ...hidden ? [] : [{workflowId:workflowUrl.split('/').at(-1),name:'Supplier review',lifecycle:'draft',registered:true}],
             {workflowId:selected,name:'Supplier review',lifecycle:'published',registered:true},
             {workflowId:'bad-id',name:'Other task',lifecycle:'unknown',registered:false},
           ] } })
@@ -1138,6 +1143,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('checks exact context, prefli
       await discover.click()
       await uiExpect(picker).toContainText('Some workflows may be missing')
       await uiExpect(picker.getByRole('button',{name:/Linked here/})).toBeDisabled()
+      await uiExpect(picker).toContainText('Name differs')
       await uiExpect(picker.getByRole('button',{name:/Other task/})).toBeDisabled()
       const pick = picker.getByRole('button',{name:/Linked elsewhere/})
       await uiExpect(pick).toBeEnabled()
@@ -1152,7 +1158,27 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('checks exact context, prefli
       await pick.click()
       await uiExpect(page.getByLabel('Workflow name',{exact:true})).toHaveValue('Supplier review')
       await uiExpect(page.getByLabel('Workflow lifecycle',{exact:true})).toHaveValue('published')
+      await uiExpect(page.getByLabel('Canonical Copilot Studio URL',{exact:true})).toHaveJSProperty('readOnly',true)
       expect(calls).toEqual(['first','second'].map(k=>'GET ?environmentId='+env+' '+k))
+      const savedBefore = writes.length
+      const add = page.getByRole('button',{name:'Add link to changes',exact:true})
+      for (const change of ['session','company']) {
+        if (change==='session') key='third'
+        else reassigned=true
+        await add.click()
+        await uiExpect(page.getByRole('alert').filter({hasText:'Could not confirm the same Studio account'})).toBeVisible()
+        await uiExpect(page.getByLabel('Workflow name',{exact:true})).toHaveValue('')
+        expect(writes).toHaveLength(savedBefore)
+        reassigned=false
+        hidden=true
+        await discover.click()
+        await uiExpect(picker.getByText('Local links outside these results · 1')).toBeVisible()
+        await picker.locator('summary').click()
+        await uiExpect(picker).toContainText('Fixture registered workflow')
+        hidden=false
+        await pick.click()
+        await uiExpect(page.getByLabel('Workflow name',{exact:true})).toHaveValue('Supplier review')
+      }
       await page.getByRole('button',{ name:'Add link to changes',exact:true }).click()
       await page.getByRole('button',{ name:'Save process',exact:true }).click()
       await uiExpect(page.locator('.pc-save-bar')).toHaveCount(0)

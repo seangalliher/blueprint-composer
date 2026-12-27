@@ -699,6 +699,14 @@ who owns the process and how the team will judge whether the work helps.
    resolution time before and after introducing the workflow. A run count
    alone cannot tell you whether exceptions were resolved faster.
 
+Before adding a Studio selection to your local changes, Composer reads
+the inventory again. It checks the sign-in, environment, workflow ID,
+name, status, reported revision and registration state. If a check fails,
+find the workflow again and review the latest entry. This check does
+not verify the workflow definition. In the process catalog, choose
+**Clear selection** to enter a link manually without a Studio connection.
+Manually entered links remain owner references.
+
 Use **Refresh workflows** to check the current inventory. A missing result
 can indicate limited access or an incomplete list. After revising the blueprint,
 use **Review link** to confirm the new step or the whole process.
