@@ -1,0 +1,174 @@
+import { z } from 'zod'
+
+const key = z.string().trim().min(1).max(160)
+const count = z.int().nonnegative().max(1_000_000_000)
+const period = z.strictObject({
+  start: z.iso.date(),
+  end: z.iso.date(),
+  revision: key,
+  source: key,
+  versions: z
+    .array(
+      z.strictObject({
+        version: z.int().positive(),
+        recorded: z.iso.datetime(),
+        reason: key,
+        eligible: count.nullable(),
+        cases: count.nullable(),
+        reopened: count.nullable(),
+        minutes: z.number().nonnegative().max(1e12).nullable(),
+      }),
+    )
+    .min(1)
+    .max(100),
+})
+const site = z.strictObject({
+  company: key,
+  site: key,
+  environment: key,
+  adopted: z.iso.date().nullable(),
+  before: period,
+  after: period,
+  comparable: z.boolean(),
+  overlappingChanges: z.boolean(),
+})
+const input = z.strictObject({
+  process: key,
+  population: key,
+  definition: key,
+  ceilingPercent: z.number().min(0).max(100),
+  targetMinutes: z.number().nonnegative(),
+  minimumMinutes: z.number().nonnegative(),
+  minimumCases: count.positive(),
+  sites: z.array(site).min(1).max(1000),
+  reference: site.optional(),
+})
+type Period = z.infer<typeof period>
+type Site = z.infer<typeof site>
+type Plan = z.infer<typeof input>
+type Totals = { cases: number; minutes: number; reopened: number }
+const day = 86400000
+const duration = (p: Period) => Date.parse(p.end) - Date.parse(p.start) + day
+
+function read(p: Period, minimum: number, gaps: string[]): Totals | undefined {
+  if (duration(p) <= 0) gaps.push('Invalid reporting period')
+  let last = Date.parse(p.end) + day - 1
+  for (const [i, v] of p.versions.entries()) {
+    if (v.version !== i + 1 || Date.parse(v.recorded) <= last)
+      gaps.push('Check version order and reporting close')
+    last = Date.parse(v.recorded)
+  }
+  const { eligible, cases, minutes, reopened } = p.versions.at(-1)!
+  if (!eligible || !cases || minutes === null || reopened === null) {
+    gaps.push('Missing totals or denominator')
+    return
+  }
+  if (cases !== eligible || reopened > cases) gaps.push('Check full coverage and reopened cases')
+  if (cases < minimum) gaps.push('Below minimum case count')
+  return { cases, minutes, reopened }
+}
+
+function changes(plan: Plan, before: Totals, after: Totals) {
+  const from = before.minutes / before.cases
+  const to = after.minutes / after.cases
+  const delta = to - from
+  const prior = (100 * before.reopened) / before.cases
+  const rate = (100 * after.reopened) / after.cases
+  const breach = rate > plan.ceilingPercent
+  const faster = delta < 0 && -delta >= plan.minimumMinutes
+  const slower = delta > 0 && delta >= plan.minimumMinutes
+  const better = faster || rate < prior
+  const worse = slower || rate > prior || breach
+  return {
+    before,
+    after,
+    from,
+    to,
+    delta,
+    relativePercent: from === 0 ? null : (100 * delta) / from,
+    minutesAboveTarget: to - plan.targetMinutes,
+    grossCapacityHours: (-delta * after.cases) / 60,
+    prior,
+    rate,
+    percentagePoints: rate - prior,
+    breach,
+    status: better && worse ? 'Mixed' : better ? 'Improved' : worse ? 'Worse' : 'No meaningful change',
+  }
+}
+
+function review(plan: Plan, row: Site, reference = false) {
+  const gaps: string[] = []
+  const { before, after, adopted } = row
+  if (before.end >= after.start || duration(before) !== duration(after)) gaps.push('Check comparable windows')
+  if (!row.comparable || row.overlappingChanges)
+    gaps.push('Check case mix, seasonality and concurrent changes')
+  if (reference) {
+    if (adopted || before.revision !== after.revision) gaps.push('Reference must be unchanged')
+  } else if (!adopted || adopted <= before.end || adopted > after.start || before.revision === after.revision)
+    gaps.push('Check rollout dates and operating revisions')
+  const a = read(before, plan.minimumCases, gaps)
+  const b = read(after, plan.minimumCases, gaps)
+  const volumeChanged = a && b ? a.cases !== b.cases : null
+  return { row, gaps, volumeChanged, result: a && b && !gaps.length ? changes(plan, a, b) : null }
+}
+
+function pool(rows: Totals[]) {
+  return rows.reduce(
+    (sum, r) => ({
+      cases: sum.cases + r.cases,
+      minutes: sum.minutes + r.minutes,
+      reopened: sum.reopened + r.reopened,
+    }),
+    { cases: 0, minutes: 0, reopened: 0 },
+  )
+}
+
+export function invoiceImpact(raw: unknown) {
+  const plan = input.parse(raw)
+  const { process, population, definition, ceilingPercent, targetMinutes, minimumMinutes, minimumCases } =
+    plan
+  const sites = plan.sites.map((row) => review(plan, row))
+  const reference = plan.reference ? review(plan, plan.reference, true) : null
+  const seen = new Set<string>()
+  const anchor = plan.sites[0]
+  const aligned = (row: Site) =>
+    (['before', 'after'] as const).every(
+      (k) => row[k].start === anchor[k].start && row[k].end === anchor[k].end,
+    )
+  const id = (row: Site) => JSON.stringify([row.company, row.site])
+  const gaps: string[] = []
+  for (const { row, result } of sites) {
+    if (seen.has(id(row))) gaps.push('Duplicate site')
+    seen.add(id(row))
+    if (!aligned(row)) gaps.push('Site windows differ')
+    if (!result) gaps.push('Incomplete site comparison')
+  }
+  const valid = sites.flatMap((s) => (s.result ? [s.result] : []))
+  const pooled = gaps.length
+    ? null
+    : changes(plan, pool(valid.map((r) => r.before)), pool(valid.map((r) => r.after)))
+  const regressions = sites
+    .filter((s) => s.result && ['Mixed', 'Worse'].includes(s.result.status))
+    .map(({ row }) => ({ company: row.company, site: row.site }))
+  if (reference && (!aligned(reference.row) || seen.has(id(reference.row))))
+    reference.gaps.push('Use a separate reference site in the same periods')
+  const additionalMinutesReduced =
+    pooled && reference?.result && !reference.gaps.length ? reference.result.delta - pooled.delta : null
+  const status = !pooled
+    ? 'Insufficient evidence'
+    : regressions.length && pooled.status !== 'Worse'
+      ? 'Mixed'
+      : pooled.status
+  return {
+    basis: { process, population, definition, ceilingPercent, targetMinutes, minimumMinutes, minimumCases },
+    status,
+    gaps,
+    sites,
+    pooled,
+    regressions,
+    reference,
+    additionalMinutesReduced,
+    caution:
+      'Supplied aggregates only. A change in gross capacity does not establish cash savings or causation.',
+  }
+}

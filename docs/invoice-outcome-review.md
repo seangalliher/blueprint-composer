@@ -162,3 +162,38 @@ This read-only comparison is available for the supported pattern with unchanged
 steps, routes and collection definitions. It cannot restore another company's
 baseline or establish an operating result. Check local policy, evidence and
 permissions before deciding how to use the design.
+
+## Compare handling time and rework locally
+
+This separate developer preview uses supplied totals. It does not read
+the journal, verify the source, or update a company target. From `app`
+with development dependencies installed, run
+
+```sh
+node --import tsx server/invoice-impact-cli.ts ../samples/invoice-impact.json
+```
+
+In the synthetic example, North handles 1,000 exceptions in each period.
+Average human effort drops from 20 to 14 minutes. At the later volume that
+frees an estimated 100 gross hours. Reopenings rise from 2% to 5%, above
+the 3% ceiling. The result is **Mixed**. West stays on the original design
+and improves by three minutes. North's additional three-minute reduction
+is descriptive. Differences in staffing or demand could also explain it.
+
+Use one process, population, metric definition and set of thresholds per
+file. Each company and site pair should occur once. Include manual and
+failed cases. Count each reopened case once. Supply total human minutes,
+never elapsed workflow duration. Allow the full rework window to finish
+before reporting. Confirm comparable case mix and seasonality yourself.
+Mark overlapping changes and use null for unknown counts or minutes.
+Append corrections in order with a later UTC timestamp and a reason.
+Keep the original file privately for comparison. File history is not
+independently verified.
+
+Review each site's gaps, volume changes and regressions before using
+the pooled report. Changes in site mix can affect pooled averages.
+A negative capacity figure indicates more effort. A positive target
+gap means slower than target. A zero baseline suppresses relative change.
+The command returns 1 for invalid input or 2 for incomplete comparisons.
+A complete report can still show a breach. Report output contains the
+input observations and should stay private.
