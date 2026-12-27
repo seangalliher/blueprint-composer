@@ -306,6 +306,39 @@ describe('studio connection', () => {
     expect(connection.uncertainWrite).toBeUndefined()
   })
 
+  it('blocks stale authoring when the directory changes type until an explicit consistent selection',async()=>{
+    const listed={...environments[0]}
+    const {bridge,connection}=connectionFor({
+      signedIn:true,environments:[listed],onlineTools:[writeTool('manage_workflows')],
+      statusEnvironment:()=>({id:developmentId,type:'Developer'}),
+    },undefined,{grants:approvedPublishGrants})
+    expect((await connection.selectEnvironment(developmentId)).ready).toBe(true)
+    listed.type='Production'
+    await connection.listEnvironments()
+    const beforeSend=vi.fn()
+    const create=()=>connection.callOnlineTool('manage_workflows',{action:'create'},{beforeSend})
+    expect((await failure(create())).code).toBe('STUDIO_ENVIRONMENT_REFUSED')
+    expect(beforeSend).not.toHaveBeenCalled()
+    expect(bridge.calls.some(c=>c.name==='manage_workflows')).toBe(false)
+    expect(await connection.status()).toMatchObject({ready:false,environmentAllowed:false,environment:{typeConflict:true}})
+    listed.type='DEVELOPER'
+    await connection.listEnvironments()
+    expect((await connection.status()).ready).toBe(false)
+    expect((await connection.selectEnvironment(developmentId)).ready).toBe(true)
+    await create()
+    expect(beforeSend).toHaveBeenCalledOnce()
+  })
+
+  it('retains a conflicting status through missing type metadata even with a permissive type policy',async()=>{
+    let type:string|undefined='Production'
+    const {connection}=connectionFor({signedIn:true,statusEnvironment:()=>({id:developmentId,type})},['any'])
+    expect((await connection.selectEnvironment(developmentId)).ready).toBe(false)
+    type=undefined
+    expect((await failure(connection.requireReady())).code).toBe('STUDIO_ENVIRONMENT_REFUSED')
+    type='Developer'
+    expect((await connection.selectEnvironment(developmentId)).ready).toBe(true)
+  })
+
   it('keeps the environment type from the list when the bridge status omits it', async () => {
     const { connection } = connectionFor({ signedIn: true, statusEnvironment: selected => ({ environmentId: (selected as { id: string }).id }) })
     const status = await connection.selectEnvironment('Contoso Dev')

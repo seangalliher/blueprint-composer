@@ -53,7 +53,7 @@ export function adviseEnvironments(environments: readonly StudioEnvironment[], a
   const isAllowed = (environment: StudioEnvironment): boolean => allowed.includes('any') || (lower(environment.type) !== undefined && allowed.includes(lower(environment.type)!))
   const rank = (environment: StudioEnvironment): number => SUGGESTED_TYPES.indexOf(lower(environment.type) ?? '')
   const recommended = environments
-    .filter(environment => isAllowed(environment) && rank(environment) >= 0 && !environment.isDefault && environment.canAuthor!==false && !blockers.has(environment.id))
+    .filter(environment => isAllowed(environment) && rank(environment) >= 0 && !environment.isDefault && !environment.typeConflict && environment.canAuthor!==false && !blockers.has(environment.id))
     .sort((first, second) =>
       Number(rank(first) === 2) - Number(rank(second) === 2)
       || Number(second.canAuthor === true) - Number(first.canAuthor === true)
@@ -64,6 +64,7 @@ export function adviseEnvironments(environments: readonly StudioEnvironment[], a
 
   const note = (environment: StudioEnvironment): string => {
     const type = lower(environment.type)
+    if(environment.typeConflict)return 'Conflicting environment types. Confirm the type and select the environment again.'
     if(environment.isDefault)return 'Shared default environment. Choose a dedicated test environment.'
     if(environment.canAuthor===false)return 'No author access reported. Ask an administrator to check the maker role.'
     if(blockers.has(environment.id))return blockers.get(environment.id)!
@@ -130,7 +131,7 @@ export function evaluateReadiness(status: StudioConnectionStatus | null, capacit
   const signedIn = status?.signedIn === true
   const environment = status?.environment
   const allowedTypes = status?.allowedEnvironmentTypes ?? DEFAULT_ALLOWED_TYPES
-  const environmentOk = signedIn && environment !== undefined && status?.environmentAllowed === true
+  const environmentOk = signedIn && environment !== undefined && !environment.typeConflict && status?.environmentAllowed === true
   const unknown = (id: ReadinessCheck['id'], label: string, detail: string, next?: string): ReadinessCheck => ({ id, label, state: 'unknown', detail, ...(next ? { next } : {}) })
   const checks: ReadinessCheck[] = []
 
@@ -144,6 +145,11 @@ export function evaluateReadiness(status: StudioConnectionStatus | null, capacit
   else checks.push({ id: 'environment', label: 'Environment selected', state: 'fail', detail: 'No environment is selected.', next: 'Choose an environment in the list and select Use environment.' })
 
   if (!signedIn || !environment) checks.push(unknown('allowed', 'Environment type allowed', 'Select an environment first.'))
+  else if (environment.typeConflict) checks.push({
+    id: 'allowed', label: 'Environment type', state: 'fail',
+    detail: 'Studio and the directory reported different types for this environment.',
+    next: 'Confirm the environment type with your administrator, then select Use environment again or choose another sandbox.',
+  })
   else if (environment.isDefault || lower(environment.type) === 'default')
     checks.push({id:'allowed',label:'Dedicated environment',state:'fail',detail:'This is the shared default environment.',next:'Select a dedicated sandbox or developer environment.'})
   else if (environment.canAuthor===false) checks.push({id:'allowed',label:'Author access',state:'fail',detail:'Maker access is unavailable.',next:'Ask an administrator to check the maker role. After access is restored, select Use environment again or choose another environment.'})

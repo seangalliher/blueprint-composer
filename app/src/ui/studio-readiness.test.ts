@@ -114,6 +114,14 @@ it('prefers a reported maker role in a dedicated test environment while keeping 
 })
 
 describe('readiness', () => {
+  it('requires reselection when the same environment has conflicting types',()=>{
+    const environment={...sandbox,typeConflict:true as const}
+    const result=evaluateReadiness({...ready,environment},capacity,workflowsRead)
+    expect(result.ready).toBe(false)
+    expect(result.summary).toContain('Confirm the environment type')
+    expect(result.checks.find(c=>c.id==='capacity')?.state).toBe('unknown')
+    expect(adviseEnvironments([environment]).recommended).toBeUndefined()
+  })
   it('is ready when everything passes, and says what it read', () => {
     const readiness = evaluateReadiness(ready, capacity, workflowsRead)
     expect(readiness.ready).toBe(true)

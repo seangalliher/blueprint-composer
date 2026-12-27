@@ -1007,9 +1007,11 @@ export function StudioMcpPanel({
   const activeListed = environments.find(e => e.id === activeEnvironmentId)
   const active = status?.environment
   // A reported restriction from either read wins, even if the other read omitted it.
-  const restricted = active && activeListed && (activeListed.canAuthor === false || activeListed.isDefault)
+  const conflict = active?.typeConflict || (active?.type && activeListed?.type &&
+    active.type.toLowerCase() !== activeListed.type.toLowerCase())
+  const restricted = active && activeListed && (conflict || activeListed.canAuthor === false || activeListed.isDefault)
   const readiness = evaluateReadiness(status && restricted ? {
-    ...status, environment: { ...active, canAuthor: activeListed.canAuthor === false ? false : active.canAuthor,
+    ...status, environment: { ...active, ...(conflict ? {typeConflict:true as const} : {}), canAuthor: activeListed.canAuthor === false ? false : active.canAuthor,
       isDefault: activeListed.isDefault || active.isDefault },
   } : status, capacityForEnvironment, workflowsRead)
   const failed=readiness.checks.find(c=>c.state==='fail')
@@ -1019,7 +1021,7 @@ export function StudioMcpPanel({
   const directory = environmentDirectory(environments, environmentQuery)
   const listedTarget = environments.find(e => e.id === selectedEnvId)
   const pendingTarget = !!active && !!listedTarget && active.id !== listedTarget.id
-  const denied = !activeListed || !!restricted || active?.canAuthor === false || !!active?.isDefault || active?.type?.toLowerCase() === 'default'
+  const denied = !!conflict || !activeListed || !!restricted || active?.canAuthor === false || !!active?.isDefault || active?.type?.toLowerCase() === 'default'
 
   return (
     <section className="studio-mcp-panel" aria-labelledby="studio-mcp-title">
@@ -1034,6 +1036,8 @@ export function StudioMcpPanel({
         <div className="tool-group">
           {bridgeMissing ? (
             <Badge tone="warning">Connector not installed</Badge>
+          ) : conflict ? (
+            <Badge tone="warning">Check environment type</Badge>
           ) : status?.ready ? (
             <Badge tone="success">Connected ({status.environment?.name})</Badge>
           ) : status?.signingIn ? (
@@ -1156,13 +1160,13 @@ export function StudioMcpPanel({
                 })}
               </details>}
               <EnvironmentProvisioningPanel disabled={!!busyAction || reviewBusy} signInKey={status.signInKey} onAvailable={() => setRefreshTick(tick => tick + 1)} onBusyChange={setProvisioningBusy} />
-              {status.environment && status.environmentAllowed === false && (
+              {status.environment && !conflict && status.environmentAllowed === false && (
                 <div className="inline-alert" role="alert">
                   <CircleAlert size={16} />
                   <span>Environment type &ldquo;{status.environment.type ?? 'unknown'}&rdquo; is not allowed for authoring. Choose a sandbox, developer, or trial environment.</span>
                 </div>
               )}
-              {status.ready && (
+              {status.ready && !conflict && (
                 <div className="tool-group">
                   {status.contractVerified === false ? (
                     <button type="button" className="button button-primary" disabled={anythingBusy} onClick={() => void handleVerifyContract()}>
@@ -1187,7 +1191,7 @@ export function StudioMcpPanel({
             </>
           )}
           <StudioReadiness heading={Heading==='h3'?'h4':'h5'} readiness={readiness} />
-          {deployment && status.ready && (
+          {deployment && status.ready && !conflict && (
             <div className="tool-group">
               <button type="button" className="button button-secondary"
                 disabled={pendingTarget || inventoryBusy || anythingBusy}
@@ -1204,10 +1208,10 @@ export function StudioMcpPanel({
               </span>
             </div>
           )}
-          {status.ready && status.signInKey && status.environment?.type?.toLowerCase() === 'sandbox' && (
+          {status.ready && !conflict && status.signInKey && status.environment?.type?.toLowerCase() === 'sandbox' && (
             <ProcessInspection key={JSON.stringify([status.signInKey, status.environment.id])} environment={status.environment.id} signInKey={status.signInKey} disabled={anythingBusy} />
           )}
-          {status.ready && (
+          {status.ready && !conflict && (
             <div className="tool-group">
               <button type="button" className="text-button" disabled={anythingBusy} onClick={() => void handleCheckCapacity()}>
                 {busyAction === 'capacity' ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
@@ -1247,7 +1251,7 @@ export function StudioMcpPanel({
         />
       )}
 
-      {!deployment && status?.ready && (
+      {!deployment && status?.ready && !conflict && (
         <div className="studio-mcp-retained">
           <div className="tool-group">
             <button

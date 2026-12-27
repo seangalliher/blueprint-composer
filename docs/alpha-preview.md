@@ -768,6 +768,10 @@ another draft. Changing the environment clears the comparison.
    **Compare environments**. Search by name, type, region or environment ID.
    **Choose target** returns focus to the picker. Check the ID, especially
    when names repeat. Only **Use environment** switches the connection.
+   If Studio and the directory report different environment types for the
+   same ID, Composer blocks authoring. Confirm the type with your administrator,
+   refresh the list and select **Use environment** again. A matching name
+   or an earlier credit check cannot resolve the conflict.
    The company is the owner of the process. The environment is the Studio
    destination. Changing the destination clears the active review.
    Suggestions prioritize reported maker access in developer environments

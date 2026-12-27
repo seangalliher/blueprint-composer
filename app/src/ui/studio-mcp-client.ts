@@ -12,6 +12,7 @@ export const studioEnvironmentSchema = z.object({
   location: z.string().optional(),
   isDefault:z.boolean().optional(),
   canAuthor:z.boolean().optional(),
+  typeConflict:z.literal(true).optional(),
 })
 export type StudioEnvironment = z.infer<typeof studioEnvironmentSchema>
 

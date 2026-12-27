@@ -18,6 +18,7 @@ export interface EnvironmentSummary {
   location?: string
   isDefault?: boolean
   canAuthor?: boolean
+  typeConflict?: true
 }
 
 export interface ConnectionStatus {
@@ -124,9 +125,12 @@ function sameEnvironment(left: EnvironmentSummary, right: EnvironmentSummary): b
 /** Completes what the bridge reported with what the list said. Restrictions win over conflicting or incomplete metadata; a name equal to the id is a placeholder. */
 function mergeEnvironment(reported: EnvironmentSummary, remembered: EnvironmentSummary): EnvironmentSummary {
   const type = reported.type ?? remembered.type
+  const conflict = reported.typeConflict || remembered.typeConflict ||
+    (reported.type && remembered.type && reported.type.toLowerCase() !== remembered.type.toLowerCase())
   const location = reported.location ?? remembered.location
   return {
     id: reported.id,
+    ...(conflict ? { typeConflict: true as const } : {}),
     ...(remembered.isDefault ? {isDefault:true} : reported.isDefault!==undefined ? {isDefault:reported.isDefault} : {}),
     ...(remembered.canAuthor===false ? {canAuthor:false} : reported.canAuthor!==undefined ? {canAuthor:reported.canAuthor} : {}),
     name: reported.name !== reported.id ? reported.name : remembered.name,
@@ -290,6 +294,7 @@ export class StudioConnection {
   }
 
   private environmentAllowed(environment: EnvironmentSummary): boolean {
+    if (environment.typeConflict) return false
     if (this.allowed.includes('any')) return true
     return environment.type !== undefined && this.allowed.includes(environment.type.toLowerCase())
   }
@@ -327,7 +332,7 @@ export class StudioConnection {
     if (this.selected && (this.selected.key !== key || (reported && !sameEnvironment(reported,this.selected.environment))))
       this.selected = undefined
     const environment = reported && this.selected ? mergeEnvironment(reported,this.selected.environment) : reported
-    if (environment && parsed.data.signedIn && (environment.canAuthor===false || environment.isDefault))
+    if (environment && parsed.data.signedIn && (environment.canAuthor===false || environment.isDefault || environment.typeConflict))
       this.selected = {environment,key}
     const environmentAllowed = environment ? this.environmentAllowed(environment) : undefined
     const status: ConnectionStatus = {
@@ -402,8 +407,11 @@ export class StudioConnection {
     const environments = environmentList(outcome.json, outcome.text.length)
     const active = status.environment
     const listed = active && environments.find(e => sameEnvironment(e,active))
-    if (active && listed && (listed.isDefault || listed.canAuthor===false))
-      this.selected = {environment:mergeEnvironment(active,listed),key:signInKey(identity)}
+    if (active && listed) {
+      const combined = mergeEnvironment(active, listed)
+      if (combined.isDefault || combined.canAuthor === false || combined.typeConflict)
+        this.selected = { environment: combined, key: signInKey(identity) }
+    }
     return { environments, complete: flags?.tooManyEnvironments !== true && unreadable === 0, identity }
   }
 
@@ -476,6 +484,8 @@ export class StudioConnection {
       ...options,
       checkTarget: () => {
         const target = this.selected?.environment ?? this.lastStatus?.environment
+        if (target?.typeConflict)
+          throw new DetailedApiError('STUDIO_ENVIRONMENT_REFUSED','The reported environment types disagree. Confirm the type and select the environment again.')
         if (target?.canAuthor===false || target?.isDefault || target?.type?.toLowerCase()==='default')
           throw new DetailedApiError('STUDIO_ENVIRONMENT_REFUSED','Choose a dedicated environment with maker access. After access changes, select the environment again.')
       },

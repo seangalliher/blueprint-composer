@@ -66,6 +66,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
     for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
       let status: StudioConnectionStatus = { ...base, signedIn: false, onlineToolCount: 0, ready: false }
       let statusReadable = true
+      let directoryChanged = false
       let tools = 12
       let capacityMode: 'known' | 'exhausted' | 'payg' | 'error' | 'held' = 'known'
       let inventoryMode: 'known' | 'error' | 'incomplete' | 'held' = 'known'
@@ -93,7 +94,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
           if (!statusReadable) { await route.fulfill({ status: 503, json: { code: 'STUDIO_CALL_TIMEOUT', error: 'The connection could not be read.' } }); return }
           await route.fulfill({ json: status }); return
         }
-        if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await route.fulfill({ json: { environments: listed.map(row=>row.id===status.environment?.id ? {...row,id:row.id.toUpperCase()} : row) } }); return }
+        if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await route.fulfill({ json: { environments: listed.map(row=>row.id===status.environment?.id ? {...row,id:row.id.toUpperCase(),...(directoryChanged?{type:'Production'}:{})} : row) } }); return }
         if (request.method() === 'POST' && url.pathname === '/api/studio/connection/environment') {
           const chosen = listed.find(environment => environment.id === (request.postDataJSON() as { environment: string }).environment)!
           const allowed = base.allowedEnvironmentTypes.includes(chosen.type!.toLowerCase())
@@ -246,6 +247,24 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await uiExpect(readiness.locator('li').nth(5)).toContainText('539,624.28')
       await expectNoAccessibilityViolations(page, `ready at ${viewport.width}px`)
       await page.screenshot({ path: join(artifacts, `ready-${viewport.width}.png`) })
+
+      // The directory can change before the next status poll. Never present
+      // cached sandbox checks as evidence for the conflicting entry.
+      directoryChanged = true
+      await page.getByRole('button', { name: 'Refresh' }).click()
+      await uiExpect(readiness.getByRole('status')).toContainText('Confirm the environment type')
+      await uiExpect(readiness.locator('li').nth(5)).not.toContainText('539,624.28')
+      await uiExpect(page.getByText('Check environment type',{exact:true})).toBeVisible()
+      await uiExpect(page.getByRole('button',{name:'Check capacity'})).toHaveCount(0)
+      await noOverflow('conflicting environment types')
+      directoryChanged = false
+      status = { ...signedInAs, ready:false, environmentAllowed:false, environment:{...sandbox,typeConflict:true} }
+      await page.getByRole('button', { name: 'Refresh' }).click()
+      await uiExpect(comparison.locator('section').filter({hasText:'Finance Demo'}).first()).toContainText('Finance Demo · Sandbox')
+      await uiExpect(readiness.getByRole('status')).toContainText('Confirm the environment type')
+      await uiExpect(page.getByText(/is not allowed for authoring/)).toHaveCount(0)
+      await page.getByRole('button', { name: 'Use environment' }).click()
+      await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo.')
 
       // The workflows of the environment are read only when a person asks. The line says what was seen, and what that does not show, and a
       // read that fails says so, blocks, and says what to do. A read that is answered again takes its place.
