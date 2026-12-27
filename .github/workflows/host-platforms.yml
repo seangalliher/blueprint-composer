@@ -36,11 +36,19 @@ jobs:
           curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 "https://update.code.visualstudio.com/latest/$platform/stable" -o "$dir/cli.tar.gz"
           tar -xzf "$dir/cli.tar.gz" -C "$dir" code
           "$dir/code" --version
-          "$dir/code" agent host --host 127.0.0.1 --user-data-dir "$dir/profile" > "$dir/host.log" 2>&1 &
+          # Let the second probe discover the same instance without an explicit path.
+          unset AGENT_HOST_USER_DATA_DIR VSCODE_PORTABLE XDG_CONFIG_HOME
+          export HOME="$dir/home"
+          mkdir -p "$HOME"
+          case "$(uname -s)" in
+            Darwin) profile="$HOME/Library/Application Support/Code" ;;
+            Linux) profile="$HOME/.config/Code" ;;
+          esac
+          "$dir/code" agent host --host 127.0.0.1 --user-data-dir "$profile" > "$dir/host.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in {1..100}; do
-            registry="$dir/profile/agent-host/local-endpoint"
+            registry="$profile/agent-host/local-endpoint"
             if compgen -G "$registry/entries/*.json" >/dev/null || test -f "$registry/metadata.json"; then break; fi
             if ! kill -0 "$pid" 2>/dev/null && [ "$i" -gt 10 ]; then
               echo "Host launcher exited."
@@ -51,13 +59,32 @@ jobs:
             fi
             sleep 2
           done
-          code=0
-          npm run --silent host:probe --prefix app -- --user-data-dir "$dir/profile" --timeout 90 --json > "$dir/result.json" 2>"$dir/probe.log" || code=$?
-          echo "Probe exit $code"
-          node - "$dir/result.json" <<'NODE'
-          const result = JSON.parse(require('node:fs').readFileSync(process.argv[2],'utf8') || '{}')
-          if(result.status !== 'connected') process.exit(1)
-          const version = result.connection.protocolVersion
-          console.log('Connected', /^[0-9.]+$/.test(version) ? version : '')
+          probe() {
+            local name="$1" code=0
+            shift
+            npm run --silent host:probe --prefix app -- "$@" --timeout 90 --json > "$dir/$name.json" 2>"$dir/$name.log" || code=$?
+            echo "$name probe exit $code"
+            return "$code"
+          }
+          probe explicit --user-data-dir "$profile"
+          probe default
+          node - "$registry" "$dir/explicit.json" "$dir/default.json" <<'NODE'
+          const fs = require('node:fs')
+          const [registry, ...paths] = process.argv.slice(2)
+          const identities = paths.map(path => {
+            let result
+            try { result = JSON.parse(fs.readFileSync(path,'utf8')) }
+            catch { throw Error('Probe did not produce a JSON report') }
+            const hosts = result.hosts?.filter(host => host.selected)
+            const selected = hosts?.[0]?.summary
+            const version = result.connection?.protocolVersion
+            if (result.status !== 'connected' || result.credential || !result.directories?.includes(registry) ||
+                hosts?.length !== 1 || !hosts[0].usable || selected?.kind !== 'standalone' ||
+                !Number.isSafeInteger(selected.pid) || !selected.instanceId || !/^\d+\.\d+\.\d+$/.test(version))
+              throw Error('Expected exactly one selected standalone host and an unauthenticated probe')
+            console.log('Connected', version)
+            return JSON.stringify([selected.pid, selected.instanceId, selected.endpoint, version])
+          })
+          if (identities[0] !== identities[1]) throw Error('Default discovery attached to a different host')
+          console.log('Default and explicit discovery selected the same standalone instance')
           NODE
-          exit "$code"

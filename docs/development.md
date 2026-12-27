@@ -473,12 +473,23 @@ Agent Host Protocol 1.0.0 and exited with code 0. No GitHub credential,
 model session or document was used. This checks attachment only.
 
 To repeat, run **Standalone host compatibility** in GitHub Actions.
-Each job uses an isolated user data directory and discards host logs on
-runner teardown. Check both per-instance entries and legacy metadata.
+Each job starts a standalone host in an isolated home under the platform’s
+standard Code profile. The first probe specifies that profile. The second
+uses default discovery. Both must select the same standalone instance,
+endpoint and protocol. Only the versions and pass or fail information
+belong in a public report. Runner teardown discards local probe reports.
 A launcher may exit after starting its host.
 
 GitHub's [registered Copilot host](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/create-a-custom-environment)
-requires separate setup. No `copilotd` version has been verified.
+requires separate setup. No `copilotd` version has been verified. Composer
+currently searches the local VS Code registry. It has no selector for a
+GitHub-registered remote environment. To test local discovery on an already
+registered Linux machine, run the unauthenticated probe on that machine
+with any unrelated VS Code hosts stopped. Record the CLI version, Node
+version, OS and exit status. A missing local entry means Composer could not
+discover that host. A connection to a separate VS Code instance proves
+nothing about the registered host. Keep registry files, host names, raw
+reports, paths and account information private.
 
 ### When a Copilot-Hosted Generation Fails
 
