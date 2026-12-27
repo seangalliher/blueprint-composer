@@ -59,6 +59,20 @@ export function CorePlan({
             Dynamics 365 · {entity || 'Legal entity unassigned'} ·{' '}
             {draft.core?.mode ?? 'Implementation path unconfirmed'}
           </p>
+          {draft.variantSource && (
+            <details>
+              <summary>Last Finance file · {draft.variantSource.kind} · v{draft.variantSource.generation}</summary>
+              <p>Reported revision · <bdi>{draft.variantSource.token}</bdi></p>
+              <ul>
+                {draft.variantSource.fields.map(key => (
+                  <li key={key}>{setup.find(([id]) => id === key)?.[1]}
+                    {draft.variantSource?.edited.includes(key) && ' · Edited after copying'}
+                  </li>
+                ))}
+              </ul>
+              <small>File history is unverified. Check local values and approvals separately.</small>
+            </details>
+          )}
           <p>
             {plan.blocked
               ? 'Confirm the legal entity, environment and any recorded evidence.'

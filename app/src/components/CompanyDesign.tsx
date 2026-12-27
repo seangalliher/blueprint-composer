@@ -5,6 +5,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import type { Setting } from '../domain/core-foundation'
 import {
   design,
+  updateDesign,
   issues,
   currentStep,
   targetRelation,
@@ -110,7 +111,7 @@ export function CompanyDesign({
       if (!confirm('Clear the private proposal before changing country? Saved revisions remain unchanged.')) return
       d = { ...d, core: { ...draft.core, profile: undefined } }
     }
-    edit({ ...draft, ...d })
+    edit(updateDesign(draft, d))
     mark(true)
     check(false)
     say('')
@@ -120,7 +121,7 @@ export function CompanyDesign({
       !busy && (!dirty || confirm('Discard unsaved company design changes?'))
     )
   }
-  function field(k: Exclude<keyof Design, 'core' | 'requirements'>, label: string, max = 600) {
+  function field(k: Exclude<keyof Design, 'core' | 'requirements' | 'variantSource'>, label: string, max = 600) {
     return (
       <label>
         {label}
@@ -502,6 +503,7 @@ export function CompanyDesign({
                             update({
                               ...r.draft,
                               requirements: r.draft.requirements,
+                              variantSource: r.draft.variantSource,
                               core: r.draft.core
                                 ? { ...r.draft.core, observation: undefined, ledgerImport: undefined, profile: undefined }
                                 : undefined,

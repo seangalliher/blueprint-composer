@@ -1,5 +1,22 @@
+import { updateDesign, variantSource, packs, type Design } from './company-design'
 import { expect, it } from 'vitest'
 import { forkVariant, readVariant, variantPatch, initialRules, type Rules } from './finance-variant'
+it('tracks a local file reference through edits and drops it when switching systems', () => {
+  const note = variantSource.parse({ kind:'Portable rules', token:'a'.repeat(24), generation:2,
+    fields:['calendar','currency'], edited:[] })
+  const draft:Design={...packs.Acquisition,pack:'Acquisition',environment:'Dynamics 365',owner:'AP',
+    currency:'USD',country:'US',calendar:'Fiscal',ledger:'Group',variantSource:note}
+  const touched = updateDesign(draft,{calendar:'New',ledger:'Other'})
+  expect(updateDesign(touched,{calendar:'Fiscal'}).variantSource?.edited).toEqual(['calendar'])
+  expect(note.edited).toEqual([])
+  expect(updateDesign(touched,{environment:'Independent'}).variantSource).toBeUndefined()
+  expect(updateDesign(touched,{...draft,variantSource:undefined}).variantSource).toBeUndefined()
+  expect(updateDesign(touched,draft).variantSource).toEqual(note)
+  for(const change of [{fields:[]},{fields:['ledger','ledger']},{edited:['country']},{generation:65},
+    {token:'address'}, {approval:true},{evidence:'private'}])
+    expect(variantSource.safeParse({...note,...change}).success).toBe(false)
+})
+
 const source = { country: 'US', currency: 'USD', ledger: 'Private ledger', calendar: 'Private calendar' }
 const rules: Rules = { country: 'keep', currency: 'parameter', calendar: 'shared', ledger: 'exclude' }
 it('keeps only deliberate local values and forks with anonymous ancestry', () => {

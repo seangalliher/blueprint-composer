@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Design } from './company-design'
+import { updateDesign, type Design } from './company-design.js'
 import { emptyFoundation, financeTemplate, type FinanceTemplate } from './core-foundation'
 
 const referenceChange = z.strictObject({
@@ -48,5 +48,5 @@ export function reuseFinance(draft: Design, entity: string, input: FinanceTempla
     throw Error('Check the destination company.')
   const template = financeTemplate.parse(input)
   const { ledger, calendar, structures, dimensions } = template
-  return { ...draft, ledger, calendar, core: { ...core, dimensions, structures, template } }
+  return updateDesign(draft, { ledger, calendar, core: { ...core, dimensions, structures, template } })
 }

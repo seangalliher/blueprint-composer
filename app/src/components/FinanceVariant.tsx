@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { currentStep, type CompanyView, type Design } from '../domain/company-design'
+import { financeImpact } from '../domain/setup-plan'
+import { FinanceImpact } from './FinanceImpact'
+import type { CompanyView, Design } from '../domain/company-design'
 import { settings } from '../domain/company-snapshot'
 import {
   forkVariant,
@@ -68,7 +70,7 @@ export function FinanceVariant({
 }: {
   view: CompanyView
   draft: Design
-  apply: (values: Values) => void
+  apply: (values: Values & Pick<Design, 'variantSource'>) => void
   parent?: Variant
   retained: Values
 }) {
@@ -78,8 +80,10 @@ export function FinanceVariant({
   const { company, processes } = view.current
   const { missing, patch } = variantPatch(rules, retained, bindings)
   const changes = settings.filter(([k]) => patch?.[k] !== undefined && draft[k] !== patch[k])
-  const affected = draft.requirements?.filter((link) => changes.some(([k]) => link.setting === k)) ?? []
-  const stale = affected.some((link) => !currentStep(processes, link))
+  const impact = changes.length
+    ? financeImpact(changes.map(([key]) => key), company.entity, { ...draft, ...patch }, processes, view)
+    : undefined
+  const stale = !!impact?.stale.length
   const references = changes.filter(([key]) => key === 'ledger' || key === 'calendar')
   const preview = draft.environment === 'Dynamics 365' && draft.core?.entity === company.entity
     ? referencePreview.safeParse({
@@ -175,17 +179,7 @@ export function FinanceVariant({
       ) : (
         <>
           <p>Changes · {changes.map(([, label]) => label).join(', ')}</p>
-          {affected.length ? (
-            affected.map((link) => (
-              <p key={JSON.stringify([link.process, link.step, link.setting])}>
-                {processes.find((p) => p.id === link.process)?.name ?? 'Process unavailable'} · {link.label} ·{' '}
-                {link.reason}
-              </p>
-            ))
-          ) : (
-            <p>No explicit process links for these changes. Check dependencies before saving.</p>
-          )}
-          {stale && <p>Review outdated process links first.</p>}
+          {impact && <FinanceImpact report={impact} />}
           {references.length > 0 && (
             <>
               {references.map(([key, label]) => (
@@ -203,7 +197,16 @@ export function FinanceVariant({
         disabled={!changes.length || stale}
         onClick={() => {
           if (!patch || !changes.length || stale) return
-          apply(patch)
+          apply(parent ? {
+            ...patch,
+            variantSource: {
+              kind: parent.schema === 'composer.finance.rules.v1' ? 'Portable rules' : 'Private variant',
+              token: parent.lineage[parent.lineage.length-1],
+              generation: parent.lineage.length,
+              fields: changes.map(([key]) => key),
+              edited: [],
+            },
+          } : patch)
         }}
       >
         Copy variant to draft

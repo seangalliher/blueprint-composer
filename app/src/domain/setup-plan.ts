@@ -23,7 +23,23 @@ const checklist: { key: Setting; requires: Setting[]; shared?: boolean }[] = [
   { key: 'matching', requires: ['payables', 'procurement'] },
   { key: 'tolerance', requires: ['matching'] },
 ]
+type Check = (typeof checklist)[number]
+
+// The setup checklist is maintained in code. Reject omissions, duplicate edges,
+// cycles and out-of-order dependencies before constructing a partial plan.
+export function validateChecklist(rows: readonly Check[]) {
+  const remaining = new Set<Setting>(setup.map(([key]) => key))
+  const ready = new Set<Setting>()
+  for (const { key, requires } of rows) {
+    if (!remaining.delete(key) || new Set(requires).size !== requires.length ||
+        requires.some(parent => !ready.has(parent))) return false
+    ready.add(key)
+  }
+  return !remaining.size
+}
+
 export function settingGraph() {
+  if (!validateChecklist(checklist)) throw Error('Check the Finance setup dependencies.')
   const byKey=new Map(setup.map(([key,label])=>[key,{label}]))
   // The checklist is in prerequisite order. Keep one shortest explanation
   // per ancestor, including shared dependencies reached down two branches.
@@ -133,6 +149,33 @@ export function settingUsage(processes:(FocusProcess & {name:string; owner:strin
     stale:plans.reduce((n,p)=>n+p.stale,links.filter(l=>!distinct.has(l.process)).length),
     unresolved:plans.flatMap(p=>p.unresolved.map(label=>p.name+' · '+label)),
   }
+}
+
+// Review an unsaved proposal without assuming that a matching setting name
+// proves a deployed process or that a missing mapping means no business impact.
+export function financeImpact(
+  changed: Setting[], entity: string, proposed: Design,
+  processes: Parameters<typeof settingUsage>[0],
+  scope: Pick<CompanyView, 'duplicate' | 'peers' | 'linkedRequirements'>,
+) {
+  const usage = settingUsage(processes, proposed.requirements, scope.linkedRequirements)
+  const graph = settingGraph()
+  const downstream = graph.filter(row => changed.some(k => row.key === k || row.ancestors.has(k)))
+  const stale = (proposed.requirements ?? []).filter(link =>
+    downstream.some(row => row.key === link.setting) && !currentStep(processes,link))
+  const rows = usage.rows.filter(row => changed.includes(row.key))
+  const count = new Set(rows.flatMap(row => row.uses.map(use => use.id))).size
+  const plan = setupPlan(entity,proposed,scope)
+  const relevant = downstream.filter(row => changed.includes(row.key) ||
+    usage.rows.some(item => item.key === row.key && item.uses.some(use => use.reasons.length)))
+  const requirements = graph.filter(row =>
+    relevant.some(child => child.key === row.key || child.ancestors.has(row.key)))
+  const targets = { ...proposed, ...(proposed.core ?? emptyFoundation(entity)) }
+  const missing = requirements.filter(row => !targets[row.key]?.trim()).map(row => row.label)
+  const first = plan && !plan.blocked ? plan.steps.filter(step => !step.reusable && !step.waiting.length &&
+    requirements.some(row => row.key === step.key)) : []
+  return { rows, count, stale, missing, first, blocked: !plan || plan.blocked,
+    unresolved: usage.unresolved, absent: usage.absent }
 }
 
 export function setupPlan(

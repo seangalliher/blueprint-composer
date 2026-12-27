@@ -74,7 +74,18 @@ export function currentStep(
   return processes.some(p => p.id === link.process && p.blueprint === link.blueprint &&
     p.revision === link.revision && p.steps.some(s => s.id === link.step && s.label === link.label))
 }
+const financeKeys = z.array(z.enum(['country','currency','calendar','ledger']))
+  .max(4).refine(keys => new Set(keys).size === keys.length)
+export const variantSource = z.strictObject({
+  kind: z.enum(['Private variant','Portable rules']),
+  token: z.string().regex(/^[a-f0-9]{24}$/),
+  generation: z.int().min(1).max(64),
+  fields: financeKeys.refine(keys => keys.length > 0),
+  edited: financeKeys,
+}).refine(note => note.edited.every(key => note.fields.includes(key)))
+
 export const design = z.strictObject({
+  variantSource: variantSource.optional(),
   requirements: z.array(requirement).max(200).refine(rows =>
     new Set(rows.map(r => JSON.stringify([r.process, r.step, r.setting]))).size === rows.length,
   ).optional(),
@@ -92,6 +103,17 @@ export const design = z.strictObject({
   ledger: text,
 })
 export type Design = z.infer<typeof design>
+
+export function updateDesign(draft: Design, change: Partial<Design>): Design {
+  const next = { ...draft, ...change }
+  const note = draft.variantSource
+  if (next.environment === 'Independent') delete next.variantSource
+  else if (note && !Object.hasOwn(change,'variantSource')) {
+    const edited = note.fields.filter(key => note.edited.includes(key) || next[key] !== draft[key])
+    next.variantSource = { ...note, edited }
+  }
+  return next
+}
 function collectionPlan(blueprint:Blueprint, collection?:Collection) {
   if (!collection) return {}
   try {

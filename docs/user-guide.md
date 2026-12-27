@@ -61,13 +61,28 @@ file can contain confidential names. Keep it separate from shared files.
 In the destination design, select **Dynamics 365**, expand **Start from an
 existing Dynamics 365 company**, and choose **Finance variant or portable
 rules** under **Source**. Open the file. Verify the target, answer questions
-and inspect affected process steps. When the calendar or chart changes,
+and expand **Process impact**. This preview also appears when you select
+settings directly from a snapshot. It counts each process once and shows
+which owners and steps depend on a changed value. For example, a fiscal
+calendar can affect invoice approval through the company ledger and payables
+controls. Suggested links still need review. Resolve outdated links in
+**Business Core** before copying. Missing setup can be completed in your
+draft. Confirm the target in **Core setup** to see which prerequisites
+to check first.
+
+When the calendar or chart changes,
 choose **Compare with saved companies**. Link the entity and environment
 first. Composer compares the current and proposed names with the latest
 local designs for other entities in that environment. An incomplete design
 can still match one setting. Uncertain targets remain unresolved. A name
 match is a reason to check Finance, not proof of a shared record. Compare
 again if another company changes. No comparison data travels with the file.
+
+After copying from a file, **Business Core → Last Finance file** shows its
+reported revision and the fields it changed. Later edits are marked even
+if you restore a value. Saving preserves that note with the design. A new
+file replaces the note and switching to Independent removes it. File history
+cannot prove approval or verify who created the file.
 
 **Copy variant to draft** affects only the current unsaved
 design. Run **Check dependencies** before saving. Linking the target and

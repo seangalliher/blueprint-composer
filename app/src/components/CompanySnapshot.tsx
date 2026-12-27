@@ -1,5 +1,7 @@
 import type { CompanyView, Design } from '../domain/company-design'
 import { readVariant, type Variant } from '../domain/finance-variant'
+import { financeImpact } from '../domain/setup-plan'
+import { FinanceImpact } from './FinanceImpact'
 import { FinanceVariant } from './FinanceVariant'
 import { useRef, useState } from 'react'
 import { proposalQueries } from '../domain/proposal-comparison'
@@ -15,7 +17,7 @@ async function read(file?: File) {
 export function CompanySnapshot({ draft, apply, view }: {
   view: CompanyView
   draft: Design
-  apply: (values: Partial<Record<SettingKey, string>>) => void
+  apply: (values: Partial<Record<SettingKey, string>> & Pick<Design, 'variantSource'>) => void
 }) {
   const [open, expand] = useState(false)
   return <details onToggle={event => expand(event.currentTarget.open)}>
@@ -93,6 +95,11 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
     compare(value)
   }
   const changes = snapshot && other && compareFiles(snapshot, other)
+  const keys = selected.filter(key => snapshot && snapshot.values[key] !== draft[key])
+  const patch = snapshot && Object.fromEntries(keys.map(key => [key, snapshot.values[key]]))
+  const impact = keys.length && patch
+    ? financeImpact(keys, view.current.company.entity, {...draft, ...patch}, view.current.processes, view)
+    : undefined
   return <>
     <p>Review four Finance settings locally. Your target company and its connection stay separate.</p>
     <label>Source
@@ -154,8 +161,10 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
           {other && <> · Other file · <bdi>{other.values[key]}</bdi>{changes?.includes(label) && ' · Differs'}</>}
         </small>
       </label>)}
-      <button type="button" disabled={!selected.length} onClick={() => {
-        apply(Object.fromEntries(selected.map(key => [key, snapshot.values[key]])))
+      {impact && <FinanceImpact report={impact} />}
+      <button type="button" disabled={!impact || !!impact.stale.length} onClick={() => {
+        if (!patch || !impact || impact.stale.length) return
+        apply(patch)
         select([])
         say('Review the draft fields below before saving.')
       }}>Copy selected settings to draft</button>
