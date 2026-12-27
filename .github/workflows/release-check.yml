@@ -90,6 +90,17 @@ jobs:
           foreach ($asset in $release.assets) {
             Invoke-WebRequest $asset.browser_download_url -OutFile "app/build/$($asset.name)"
           }
+      - name: Prepare first-use materials for the reviewed installer
+        if: inputs.mode == 'rehearsal'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./app/windows/first-use.ps1 -Folder app/build -RunId $env:CANDIDATE -Digest $env:DIGEST -Destination "$env:RUNNER_TEMP/first-use"
+      - name: Test the first-use recorder with synthetic sessions only
+        if: inputs.mode == 'rehearsal'
+        shell: pwsh
+        run: node app/windows/first-use-smoke.mjs "$env:RUNNER_TEMP/first-use/Session.html"
       - name: Verify exact reviewed bytes and test both installation modes
         shell: pwsh
         run: |

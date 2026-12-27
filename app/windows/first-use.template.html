@@ -135,6 +135,20 @@ el('summarize').onclick=async()=>{
    const r=rows.get(key)
    report.push(r?'| '+[key,Math.floor(r.seconds),r.stop,outcome(r)?'Yes':'No',r.firstObstacle].join(' | ')+' |':'| '+key+' | — | Missing | — | — |')
   }
+  const sessions=Array.from(rows.values())
+  const ratings=['Independent','Assisted','Incomplete','Unrecorded']
+  report.push('','## Task observations','',
+    'Counts include supplied sessions only. A task can be completed after a hint without counting as an independent design.','',
+    '| Task | '+ratings.join(' | ')+' |','| --- | ---: | ---: | ---: | ---: |')
+  for(const label of labels){
+    const counts=ratings.map(value=>sessions.filter(r=>r.observations[label]===value).length)
+    report.push('| '+[label,...counts].join(' | ')+' |')
+  }
+  report.push('','## First obstacles','')
+  for(const option of el('block').options){
+    const count=sessions.filter(r=>r.firstObstacle===option.value).length
+    if(count)report.push('- '+option.value+' · '+count)
+  }
   for(const key of ['A','B','C']){
     const r=rows.get(key);if(!r)continue
     report.push('','## Participant '+key,'')

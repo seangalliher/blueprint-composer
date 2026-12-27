@@ -24,7 +24,12 @@ screen. Give them Returns.txt only during the follow-up.
 
 Download each anonymous record before reloading. Review A, B and C together
 on the same page to save the report. It rejects mixed installers and duplicate
-participants. Record installation and display details separately. The tool
+participants. The task table counts observed work across the supplied
+sessions. Missing participants stay outside the totals. An unrecorded
+observation means the facilitator still needs evidence. An incomplete task
+means the participant tried it and could not finish. Use the first obstacle
+counts to prioritize fixes, then inspect individual records for context.
+Record installation and display details separately. The tool
 cannot verify participant identity or replace observation.
 
 To check the recorder with synthetic cases, run

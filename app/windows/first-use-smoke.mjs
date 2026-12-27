@@ -45,6 +45,9 @@ async function check(rs,match,ok=false){
 }
 const [a,b,c]=records
 await check([a,b],'Missing',true)
+await page.locator('#files').setInputFiles([])
+await expect(page.locator('#export')).toBeDisabled()
+await expect(page.locator('#review')).not.toContainText('2 of 3 sessions supplied')
 await check([{...a,extra:'unexpected'}],'Unexpected')
 await check([{...a,observations:{...a.observations,extra:'unexpected'}}],'Check the observation')
 await check([a,b,{...c,firstObstacle:'Unrecorded'}],'Incomplete evidence',true)
@@ -61,6 +64,14 @@ expect(report).toContain('A | 32 | First hint | No')
 expect(report).toContain('C | 32 | Stopped early | No')
 expect(report).toContain('Sandbox readiness · Untested')
 expect(report).toContain('First route · Invoice example')
+expect(report).toContain('Task observations')
+expect(report).toContain('First obstacles')
+expect(report).toContain('- None · 3')
+expect(report).toContain('| Measure identified | 3 | 0 | 0 | 0 |')
+const partial={...a,observations:{...a.observations,'Measure identified':'Assisted','Saved local copy':'Unrecorded'}}
+await check([partial,{...b,observations:{...b.observations,'Measure identified':'Incomplete'}}],
+  '| Measure identified | 0 | 1 | 1 | 0 |',true)
+await expect(page.locator('#review')).toContainText('| Saved local copy | 1 | 0 | 0 | 1 |')
 expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 expect(network).toEqual([])
 console.log('Anonymous review, missing sessions, invalid data, export, narrow viewport and no external requests passed')
