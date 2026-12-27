@@ -605,7 +605,15 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.get('/api/group-coverage', (req,res) => {
     const date = z.iso.date().safeParse(req.query.date)
     if (!date.success) return res.status(400).json({ message:'Choose a valid operating date.' })
-    res.json(store.groupCoverage(date.data))
+    res.set('Cache-Control','no-store').json(store.groupCoverage(date.data))
+  })
+  app.get('/api/company-changes/:id/coverage', (req,res) => {
+    const input = z.strictObject({date:z.iso.date(),process:z.string().min(1).max(1500)}).safeParse(req.query)
+    if (!input.success) return res.status(400).json({message:'Select a process and operating date.'})
+    const {date,process} = input.data
+    const row = store.groupCoverage(date).rows.find(r=>r.company===req.params.id && r.id===process)
+    if (!row) return res.status(404).json({message:'Select a current company process.'})
+    res.set('Cache-Control','no-store').json({date,row})
   })
   app.get('/api/company-ownership', (req,res) => {
     const date = req.query.date

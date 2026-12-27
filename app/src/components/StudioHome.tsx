@@ -60,7 +60,7 @@ export function StudioHome({layer,stage,structure,workspace,showLayer,phase,simu
   tools:(intent:'create'|'core'|'attach',focus?:ManagedProcess)=>ReactNode
   guide:ReactNode
   go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights')=>void
-  open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes')=>void
+  open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes',step?:string)=>void
   visit:()=>void
   sample:boolean
   blocked:boolean

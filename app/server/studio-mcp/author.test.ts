@@ -789,6 +789,13 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(h.calls.slice(mark).map(c=>c.action)).toEqual(['get_definition','get_summary'])
       const coverage = async () => (await api.getJson('/api/group-coverage?date=2026-01-01')).json.rows
       expect(await coverage()).toContainEqual(expect.objectContaining({id:p.id,builds:[expect.objectContaining({current:true})]}))
+      const scoped = '/api/company-changes/'+company.id+'/coverage?date=2026-01-01&process='+encodeURIComponent(p.id)
+      const result = await api.getJson(scoped)
+      expect(result.status).toBe(200)
+      expect(Object.keys(result.json).sort()).toEqual(['date','row'])
+      expect(result.json.row).toMatchObject({company:company.id,id:p.id,builds:[{current:true,lifecycle:'draft'}]})
+      expect((await api.getJson(scoped.replace(company.id,'other'))).status).toBe(404)
+      expect((await api.getJson(scoped+'&process=other')).status).toBe(400)
       h.persisted.get(CREATED_FLOW_ID)!.revision='rev-2'
       expect(await planner({})).toMatchObject({status:200,json:{revision:'rev-2'}})
       expect((await api.getJson('/api/invoice-journal/'+p.id)).json.studioChecks)

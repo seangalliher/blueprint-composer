@@ -22,7 +22,10 @@
 .cp-body .adoption-checks summary { min-height: 32px; padding-block: 8px; }
 .cp-body .adoption-checks > details { border-top: 1px solid var(--pbc-border); }
 .operating-process { border-top: 1px solid var(--pbc-border); margin-block: 12px; }
-.operating-process .cp-row { align-items: start; }
+.operating-process .cp-row, .cp-components .cp-row { align-items: start; }
+.cp-components { margin-block:12px; border-block:1px solid var(--pbc-border); padding-block:12px; }
+.cp-components summary { cursor:pointer; font-weight:600; }
+.cp-components .cp-row section { background:var(--pbc-surface-soft); padding:14px; border-radius:10px; min-width:0; }
 .operating-process .cp-row > div:last-child { display:block; }
 .operating-process .cp-row > div { background:var(--pbc-surface-soft); border-radius:10px; padding:14px; }
 .operating-process .cp-row p { margin-block:8px; }

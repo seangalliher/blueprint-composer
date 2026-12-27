@@ -26,7 +26,7 @@ import {feedback, followup, journal, measure,type Improvement} from '../src/doma
 import {controlLoss, fork, replayRoles as invoiceRoles} from '../src/domain/invoice-redesign.js'
 import { stepMapInput, validLinks, type MapView } from '../src/domain/step-map.js'
 import { groupCoverage } from '../src/domain/group-coverage.js'
-import { assetLinks } from '../src/domain/object-tree.js'
+import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
@@ -2417,6 +2417,8 @@ export class BlueprintStore {
 
   groupCoverage(date: string) {
     const directory = this.directory()
+    const localAssets = indexLocalAssets(this.existingAssets())
+    const companies = new Map(directory.companies.map(c=>[c.id,c]))
     const origins = this.blueprintOrigins()
     const blueprints = new Map(this.listBlueprints().map(b => [b.id, b]))
     const adoptions = new Map(directory.adoptions.map(a => [a.processId,a]))
@@ -2425,7 +2427,9 @@ export class BlueprintStore {
       const s = strategies.get(p.id)
       const b = blueprints.get(p.blueprintId)
       const collection = origins[p.blueprintId]?.collection
-      return { p,b,s,collection,name:p.name,valid:!!(s && b && currentStrategy(s,p,b)),companyId:adoptions.get(p.id)?.companyId ?? 'shared',
+      const companyId=adoptions.get(p.id)?.companyId ?? 'shared'
+      return { p,b,s,collection,name:p.name,valid:!!(s && b && currentStrategy(s,p,b)),companyId,
+        existing:localAssets(p,b,companies.get(companyId)),
         links:collection ? assetLinks(collection) : [] }
     })
     const goals = new Map(directory.companies.map(c => [c.id, this.companyModel(c.id)]))

@@ -12,25 +12,31 @@ import {
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
 
-function ComponentComparison({
+export function ComponentComparison({
   row,
   id,
   mode,
+  embedded = false,
 }: {
+  embedded?: boolean
   row: Coverage['rows'][number]
   id: string
   mode: string
 }) {
   const view = componentView(row, id)
   if (!view) return null
-  const { selected, people, reports, plans } = view
+  const { selected, people, reports, plans, build } = view
   return (
     <section className="cp-table" aria-label="Component comparison">
-      <h4>{selected.name}</h4>
-      {selected.stepName && <p>Linked step · {selected.stepName}</p>}
+      {!embedded && <h4>{selected.name}</h4>}
+      {selected.stepName && (!embedded || !selected.name.endsWith(' · '+selected.stepName)) && <p>Linked step · {selected.stepName}</p>}
       {selected.role && <p>Designed responsibility · {selected.role}</p>}
       {selected.task && <p>Designed task · {selected.task}</p>}
       {selected.workflow && <p>{selected.detail}</p>}
+      {mode !== 'To-be' && build && <p>
+        Last saved Studio check · {build.lifecycle} · Service revision {build.service} · Blueprint v{build.revision}
+        <br />{build.conflict?.discrepancy ?? (build.current ? 'Matches this design' : 'Different design revision')}. Check live state separately.
+      </p>}
       <div className={mode === 'Compare' ? 'cp-row' : ''}>
         {mode !== 'To-be' && (
           <section>
@@ -88,7 +94,7 @@ function ComponentComparison({
           </section>
         )}
       </div>
-      <h4>Related process evidence</h4>
+      {!embedded && <h4>Related process evidence</h4>}
     </section>
   )
 }

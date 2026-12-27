@@ -68,6 +68,8 @@ between them does not change the process status.
 
 In **Operate** or **Improve**, choose **Compare with operations** to see dated owner reports alongside proposed changes for the selected company and process. Check the revision before comparing results. **Open current blueprint** returns to the design without applying the proposal. Use **Edit diagram** and **Save revision** to record your changes.
 
+Expand **Compare roles and tools** to inspect a process owner, agent, workflow or other linked component. Select a date to check owner reports and recorded cases. The selected proposal shows planned responsibilities. Use **Show step on blueprint** to go directly to the linked step. A step visit alone cannot identify the person or tool that performed the work. A saved Studio check describes the last check, even when you select an earlier date.
+
 A saved publication label is not proof of execution. Simulation estimates
 and measured outcomes have different sources. Returning after an edit
 opens Design for review when the process or blueprint revision changed.

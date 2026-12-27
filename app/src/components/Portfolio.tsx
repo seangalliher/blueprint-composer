@@ -653,7 +653,10 @@ export function Portfolio() {
             guide={guide} visit={visitSample} go={page=>{
               if(page==='Company model') setModelSelection({term:'',processId:view.homeProcess})
               go({page})
-            }} open={open} sample={sample}
+            }} open={(p,tab,step)=>{
+              if(step && tab==='Blueprint') trail(p).update({step,flow:false,lens:undefined})
+              open(p,tab)
+            }} sample={sample}
             blocked={!!(error || recovery?.pending || localStorage.getItem('composer.activeCheck'))}/>: <p>Loading workspace…</p>)}
           {!mapHome && page!=='Home' && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>
             {['Portfolio','Processes'].includes(page) && actions}</div>}

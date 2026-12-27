@@ -238,6 +238,8 @@ export function groupCoverage(
       const conflict = comparison(target,w.lifecycle)
       return [{
         name: w.name,
+        workflow: JSON.stringify(['studio', target.environmentId, target.workflowId]),
+        lifecycle: w.lifecycle,
         service,
         revision: w.blueprintVersion,
         conflict,
@@ -250,6 +252,7 @@ export function groupCoverage(
       label: company?.name ?? 'Unknown company',
       source: a.sourceId,
       name: p?.name ?? 'Missing process',
+      blueprint: b?.id,
       shared: byId.get(a.sourceId)?.p.name ?? p?.name ?? 'Missing source',
       revision: b?.version,
       version: p?.version,
@@ -346,6 +349,7 @@ export function componentView(row: Row, id: string) {
   const reports = row.cases.flatMap((c) => {
     if (!c.current) return []
     const workflow = selected.workflow === JSON.stringify(['studio', c.environmentId, c.workflowId])
+    if (selected.workflow && !workflow) return []
     const count = workflow ? c.count : c.visits.find((v) => v.step === selected.step)?.cases
     return count
       ? [{ workflow, count, service: c.service, environment: c.environmentId, workflowId: c.workflowId }]
@@ -378,5 +382,6 @@ export function componentView(row: Row, id: string) {
             }))
         : [],
   }))
-  return { selected, people, reports, plans }
+  const build = selected.workflow ? row.builds.find(b => b.workflow === selected.workflow) : undefined
+  return { selected, people, reports, plans, build }
 }

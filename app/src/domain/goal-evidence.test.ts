@@ -452,6 +452,10 @@ it('requires exact workflow activity on the chosen day, even for a published pro
     { workflow: true, count: 1, service: 'v5' },
   ])
   expect(componentView(row, row.components[0].id)?.reports).toEqual([])
+  expect(componentView(row,workflow.id)?.build).toMatchObject({service:'v5',lifecycle:'published',current:true})
+  const sameStep = {...row, components:[{...workflow,step:'review'}],
+    cases:[{...row.cases[0],workflowId:'other', visits:[{step:'review',cases:1}]}]}
+  expect(componentView(sameStep,workflow.id)?.reports).toEqual([])
   const stale = snapshot({...fixture(),studioChecks:[drift]}).rows[0]
   expect(phases.Build(stale)).toBe(false)
   expect(phases.Operate(stale)).toBe(false)

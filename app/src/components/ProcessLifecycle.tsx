@@ -14,13 +14,13 @@ export function ProcessLifecycle({stage,change,process:p,design,company,blocked,
   design:Blueprint
   company:string
   blocked:boolean
-  open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes')=>void
+  open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes',step?:string)=>void
   simulate:ReactNode
   build:()=>void
 }) {
   const comparison=<ChangePlans company={company} scope={{
     company,source:p.id,version:p.version,blueprint:design.id,revision:design.version,
-  }} edit={!blocked && design.nodes.length?()=>open(p,'Blueprint'):undefined}/>
+  }} edit={!blocked && design.nodes.length?step=>open(p,'Blueprint',step):undefined}/>
   const current=p.workflows.filter(w=>w.blueprintVersion===design.version)
   const earlier=p.workflows.filter(w=>w.blueprintVersion!==design.version)
   const published=current.filter(w=>w.lifecycle==='published')

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ProcessComponents } from './ProcessComponents'
 import { ReportDesign } from './ReportedDesign'
 import { reportTimeline } from '../domain/report-timeline'
 import type { ChangeView } from '../domain/company-change'
@@ -178,7 +179,7 @@ export function OperatingHistory({
   back,
 }: {
   scope?: ProcessScope
-  edit?: ()=>void
+  edit?: (step?:string)=>void
   data: ChangeView
   saved: (v: ChangeView) => void
   mark: (v: boolean) => void
@@ -361,8 +362,10 @@ export function OperatingHistory({
             </article>
           )
         })}
+      {scope && date && !adding && <ProcessComponents inspect={edit} scope={scope} date={date} mode={mode} plan={plan}
+        key={JSON.stringify([scope.company,scope.source,scope.blueprint,scope.version,scope.revision,reports.length])}/>}
       {edit && !adding && <div className="cp-actions">
-        <button type="button" className="button button-secondary" onClick={edit}>Open current blueprint</button>
+        <button type="button" className="button button-secondary" onClick={()=>edit()}>Open current blueprint</button>
         <small>Review and edit the current design. Plan changes stay separate.</small>
       </div>}
       <details>

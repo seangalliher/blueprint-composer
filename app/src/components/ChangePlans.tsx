@@ -18,7 +18,7 @@ export function ChangePlans({ company, origin, scope, edit }: {
   company:string
   origin?:Origin
   scope?:ProcessScope
-  edit?:()=>void
+  edit?:(step?:string)=>void
 }) {
   const [state, set] = useState<State>()
   const [open, show] = useState(false)
@@ -72,7 +72,7 @@ export function ChangePlans({ company, origin, scope, edit }: {
         {state && <fieldset disabled={busy || !!error}>
           <legend>{state.data.source.name} · Local design only</legend>
           {!origin && !state.plan && !history && <button className="button button-secondary" onClick={()=>browse(true)}>Operating history</button>}
-          {history ? <OperatingHistory scope={scope} edit={edit && !busy ? ()=>{leave(true);edit()} : undefined} data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
+          {history ? <OperatingHistory scope={scope} edit={edit && !busy ? step=>{leave(true);edit(step)} : undefined} data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
           state.plan ? <Compare key={state.plan.id+':'+state.plan.version} data={state.data} plan={state.plan}
             back={()=>leave(!!origin)} fromReview={!!origin} mark={mark} send={load}/> :
             <Choose scope={scope} origin={origin} data={state.data} send={load} select={plan=>set({...state,plan})}/>}
