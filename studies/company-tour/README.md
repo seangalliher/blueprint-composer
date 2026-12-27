@@ -4,6 +4,15 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Explore the rendered site
+
+Open `dist/Tour.html` on desktop after building. Choose **North Manufacturing**,
+select **Close-up** and move between Receiving and Accounts payable. Use
+**Fit model** to see the handoffs again. The cutaway, people and equipment
+illustrate the case. They do not represent surveyed facilities or staffing.
+The study uses local WebGL geometry with contact shading on devices supporting
+four samples. The 2D view retains the same selection.
+
 ## Follow an operating case
 
 In North Manufacturing choose **Follow a case**. Read the evidence at each

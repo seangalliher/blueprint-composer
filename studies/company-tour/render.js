@@ -1,3 +1,4 @@
+import { daylight } from './daylight.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -19,6 +20,8 @@ export function mount(canvas, virtual, choose, map) {
   controls.maxZoom = 2.8
   const materials = new Map(),
     groups = []
+  const envelope = new T.Group()
+  scene.add(envelope)
   let g, analyst, advisor, extraReceipt
   function zone() {
     g = new T.Group()
@@ -36,6 +39,7 @@ export function mount(canvas, virtual, choose, map) {
     return m
   }
   const site = !map && !virtual
+  const shading = site && renderer.capabilities.maxSamples >= 4 ? daylight(renderer) : null
   const box = (x, y, z, w, h, d, c, r) =>
       part(
         site && Math.min(w, h, d) > 0.08
@@ -374,6 +378,26 @@ export function mount(canvas, virtual, choose, map) {
     box(-3.666, 0.43, 3.77, 0.13, 0.15, 1.32, steel)
     for (let i = 0; i < 3; i++) box(-3.66, 0.65 + i * 0.088, 3.77, 0.05, 0.043, 0.57, ink)
     for (let i = 0; i < 8; i++) box(-7.42 + i * 0.34, 1.32, 4.437, 0.024, 1.17, 0.015, 0xd5dbd5)
+    for (const s of [-1, 1]) {
+      const z = 3.77 + s * 0.61
+      box(-4.57, 1.31, z, 0.14, 0.52, 0.06, pine)
+      box(-3.86, 1.31, z, 0.062, 0.52, 0.06, pine)
+      box(-4.41, 0.96, z + s * 0.026, 0.155, 0.046, 0.043, steel)
+      box(-3.92, 1.29, z + s * 0.1, 0.04, 0.042, 0.24, steel)
+      box(-3.92, 1.35, z + s * 0.215, 0.126, 0.22, 0.063, ink)
+      for (const x of [-7.1, -5.01, -4.12]) {
+        cyl(x, 0.36, z + s * 0.148, 0.103, 0.038, steel).rotation.x = Math.PI / 2
+        for (let j = 0; j < 6; j++)
+          cyl(
+            x + 0.125 * Math.sin(j * 1.047),
+            0.36 + 0.125 * Math.cos(j * 1.047),
+            z + s * 0.149,
+            0.017,
+            0.024,
+            ink,
+          ).rotation.x = Math.PI / 2
+      }
+    }
     g = dock
     for (let i = 0; i < 3; i++) {
       const z = -1.52 + i * 0.45
@@ -413,14 +437,38 @@ export function mount(canvas, virtual, choose, map) {
       ring.rotation.y = 0.3
     }
     g = reviewStation
+    finish(
+      0x9fd7db,
+      (ctx) => {
+        ctx.canvas.width = 480
+        ctx.fillStyle = '#edf5fa'
+        ctx.fillRect(0, 0, 480, 256)
+        ctx.fillStyle = '#10384a'
+        ctx.fillRect(0, 0, 480, 56)
+        ctx.fillStyle = 'white'
+        ctx.font = 'bold 28px sans-serif'
+        ctx.fillText('Accounts payable', 20, 38)
+        ctx.fillStyle = '#20655f'
+        ctx.font = 'bold 21px sans-serif'
+        ctx.fillText('Invoice review', 20, 93)
+        for (let i = 0; i < 5; i++) {
+          ctx.fillStyle = '#bdcfd8'
+          ctx.fillRect(20, 114 + i * 26, 193 + (i % 3) * 22, 11)
+          ctx.fillStyle = i === 1 ? '#e3ae44' : '#449a92'
+          ctx.fillRect(304, 114 + i * 26, 116 - (i % 3) * 26, 12)
+        }
+      },
+      0.6,
+    )
     function desk(x, z, y = 0) {
       for (let a of [-0.8, 0.8]) box(x + a, y + 0.45, z, 0.09, 0.88, 0.76, steel)
       box(x, y + 0.92, z, 1.96, 0.11, 0.9, wood)
       box(x, y + 1.13, z - 0.13, 0.09, 0.35, 0.08, ink)
       box(x, y + 1.45, z - 0.16, 0.98, 0.57, 0.07, ink)
       box(x, y + 1.45, z - 0.12, 0.87, 0.47, 0.03, 0x9fd7db)
-      for (let i = 0; i < 3; i++)
-        box(x - 0.08, y + 1.56 - i * 0.1, z - 0.097, 0.61 - i * 0.1, 0.054, 0.016, 0x438e96)
+      for (let i = 0; i < 4; i++)
+        for (let j = 0; j < 13; j++)
+          box(x - 0.267 + j * 0.044, 1.023 + y, z + 0.176 + i * 0.043, 0.036, 0.009, 0.034, ink)
       box(x, 1 + y, z + 0.24, 0.62, 0.04, 0.21, steel)
       box(x + 0.67, 1 + y, z + 0.17, 0.34, 0.04, 0.42, white)
       cyl(x, y + 0.33, z + 0.89, 0.064, 0.56, steel)
@@ -462,6 +510,39 @@ export function mount(canvas, virtual, choose, map) {
     }
     for (let x of [2.52, 5.47, 8.34]) box(x, 1.36, -1.56, 0.043, 0.83, 0.042, steel)
     box(5.41, 1.79, -1.56, 5.89, 0.058, 0.05, steel)
+  }
+  if (site) {
+    // In walking views, keep daylight coming through the cutaway.
+    g = envelope
+    box(0, 3.59, -5, 17.32, 2.78, 0.17, wall)
+    for (let i = 0; i < 5; i++) {
+      const z = -4 + i * 2
+      box(8.55, 3.1, z, 0.16, 3.75, 2, wall)
+      box(8.45, 2.95, z, 0.048, 2.93, 1.9, 0xa4c9d3)
+      box(8.41, 2.95, z, 0.06, 0.065, 1.92, steel)
+      box(8.41, 2.95, z - 0.945, 0.07, 2.96, 0.065, steel)
+      box(8.4, 1.46, z, 0.18, 0.065, 2, white)
+    }
+    box(-8.55, 2.35, -4.5, 0.19, 2.2, 0.98, wall)
+    box(-8.55, 4.16, 0, 0.19, 1.54, 10, wall)
+    for (let i = -8; i <= 8; i += 2) {
+      box(i, 3.59, -4.87, 0.096, 2.82, 0.15, steel)
+      if (i < 8) {
+        box(i + 1, 3.63, -4.89, 1.87, 1.84, 0.052, 0xa4c9d3)
+        box(i + 1, 3.63, -4.84, 0.046, 1.84, 0.04, steel)
+        box(i + 1, 3.88, -4.84, 1.88, 0.042, 0.04, steel)
+      }
+      box(i, 4.8, 0, 0.1, 0.24, 10, steel)
+    }
+    for (const y of [2.24, 2.66, 4.58]) box(0, y, -4.82, 17.2, 0.07, 0.12, white)
+    for (const z of [-4, -1, 2, 5]) {
+      box(0, 4.63, z, 17.2, 0.16, 0.14, steel)
+      box(0, 4.49, z, 17.2, 0.037, 0.15, white)
+    }
+    box(0, 5, 0, 17.32, 0.08, 10, wall)
+    envelope.traverse((m) => {
+      m.castShadow = false
+    })
   }
   const surfaces = []
   for (const root of groups.slice(1))
@@ -507,8 +588,8 @@ export function mount(canvas, virtual, choose, map) {
     shadow(3.22, 2.92, 1.26, 1.14, 0.08)
     shadow(-4.15, 1.1, 1.09, 1.16)
   }
-  const sun = new T.DirectionalLight(0xfff1d6, site ? 2.55 : 1.95)
-  sun.position.set(-6, 16, site ? 5 : 9)
+  const sun = new T.DirectionalLight(0xfff1d6, site ? 3.05 : 1.95)
+  sun.position.set(-6, site ? 10 : 16, site ? -4 : 9)
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 13, bottom: -13, near: 0.5, far: 50 })
   sun.shadow.mapSize.set(2048, 2048)
@@ -516,8 +597,8 @@ export function mount(canvas, virtual, choose, map) {
   sun.shadow.normalBias = 0.025
   sun.shadow.radius = site ? 3.5 : 3
   if (site) {
-    const rim = new T.DirectionalLight(0xc6e6ff, 0.91)
-    rim.position.set(1, 2, -5)
+    const rim = new T.DirectionalLight(0xd6ecff, 0.72)
+    rim.position.set(1, 2, 5)
     scene.add(rim)
     const haze = new T.FogExp2(0xeef4f7, 0.031)
     scene.onBeforeRender = (_, __, camera) => {
@@ -533,7 +614,7 @@ export function mount(canvas, virtual, choose, map) {
   const grid = new T.GridHelper(100, 100, 0xcdd7db, 0xcdd7db)
   grid.position.y = -0.56
   grid.material.transparent = true
-  grid.material.opacity = 0.48
+  grid.material.opacity = site ? 0.09 : 0.48
   scene.add(grid)
 
   const path = new T.CurvePath()
@@ -710,6 +791,7 @@ export function mount(canvas, virtual, choose, map) {
         [5.3, 2.09, -3.3],
       ],
     ][selected]
+    envelope.visible = true
     grid.visible = lines.visible = focus.visible = false
     controls.object = cam = detail
     controls.minDistance = 1.45
@@ -720,6 +802,7 @@ export function mount(canvas, virtual, choose, map) {
     dirty = true
   }
   function reset() {
+    envelope.visible = false
     grid.visible = lines.visible = focus.visible = true
     controls.object = cam = overview
     cam.position.set(map ? 2 : 9, map ? 29 : 21, 26)
@@ -767,7 +850,8 @@ export function mount(canvas, virtual, choose, map) {
     }
     const seconds = elapsed + (playing && !motion.matches ? t - paused : 0)
     beads.forEach((b, i) => b.position.copy(path.getPoint((seconds / 9500 + i / 6) % 1)))
-    renderer.render(scene, cam)
+    if (shading) shading.render(scene, cam)
+    else renderer.render(scene, cam)
     dirty = false
   }
   frame = requestAnimationFrame(draw)
@@ -829,6 +913,7 @@ export function mount(canvas, virtual, choose, map) {
       })
       for (const material of materials.values()) material.map?.dispose()
       mat.map.dispose()
+      shading?.dispose()
       sun.shadow.dispose()
       renderer.dispose()
     },
