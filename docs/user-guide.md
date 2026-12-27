@@ -568,6 +568,13 @@ in a test workflow. Use a text input named `evidence`, copy the matching sample
 and compare the Run node result with the expected JSON. Studio testing may
 consume credits. Use synthetic data only.
 
+Open **Check a sample response** and paste the Code response JSON for the
+selected example. Choose **Check result**. A mismatch identifies the first
+field to inspect. For a timeout or missing output, leave the field empty
+and send the case to accounts payable for investigation. Choosing another
+case or tolerance resets the check. The local comparison cannot establish
+that Studio ran the code or that a person approved the invoice.
+
 The sample takes one order line at a time. It requires unique, normalized
 receipt-row IDs and whole USD cents. It flags an absolute difference above
 2% of the order unit price or $100 on the line. A positive difference means

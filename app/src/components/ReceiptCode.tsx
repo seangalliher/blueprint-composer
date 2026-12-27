@@ -1,8 +1,30 @@
 import { useState } from 'react'
+import { checkReceiptResponse } from '../domain/receipt-response'
 import invoiceSource from '../domain/invoice-lines.py?raw'
 import invoice from '../domain/invoice-lines.json'
 import lineSource from '../domain/split-receipts.py?raw'
 import cases from '../domain/split-receipts.json'
+
+function SampleCheck({expected}: {expected: Parameters<typeof checkReceiptResponse>[1]}) {
+  const [raw, edit] = useState('')
+  const [feedback, say] = useState('')
+  return <details onToggle={event => {
+    if (!event.currentTarget.open) { edit(''); say('') }
+  }}>
+    <summary>Check a sample response</summary>
+    <p>Use only the invented example above. The comparison runs locally. It cannot verify where a result came from or enforce an approval.</p>
+    <label>Code response JSON
+      <textarea rows={4} value={raw} autoComplete="off" spellCheck={false}
+        onChange={event => { edit(event.target.value); say('') }} />
+    </label>
+    <button type="button" onClick={() => {
+      const problem = checkReceiptResponse(raw, expected)
+      say(problem ?? 'Matches this sample. Human review is still required.')
+    }}>Check result</button>
+    <button type="button" disabled={!raw && !feedback} onClick={() => { edit(''); say('') }}>Clear result</button>
+    <p role="status">{feedback}</p>
+  </details>
+}
 
 export function ReceiptCode() {
   const [index, select] = useState(0)
@@ -75,6 +97,7 @@ export function ReceiptCode() {
       <button type="button" onClick={()=>void copy(input,'Sample evidence')}>Copy sample evidence</button>
       <p role="status">{message}</p>
       <label>Expected JSON response<textarea readOnly rows={6} value={JSON.stringify(result,null,2)}/></label>
+      <SampleCheck key={index+'-'+policy} expected={result}/>
       <a href="https://learn.microsoft.com/en-us/microsoft-copilot-studio/workflows-experience/code-node-workflow" target="_blank" rel="noreferrer">Code node setup on Microsoft Learn ↗</a>
     </details>
   </details>
