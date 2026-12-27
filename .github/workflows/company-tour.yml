@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   tour:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 12
     defaults:
       run:
@@ -38,9 +38,12 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: app
       - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps chromium --only-shell
+        working-directory: app
       - run: npm run build
-      - name: Check offline tour, timeline and human review in Edge
+      - name: Check offline tour, timeline and human review in Chromium
         run: npm test
         env:
+          TOUR_CHROMIUM: '1'
           PBC_A11Y: '1'
           PBC_A11Y_MATRIX: '1'
