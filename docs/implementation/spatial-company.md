@@ -15,8 +15,9 @@ three support tracing the full graph in 2D or 3D, including alternate
 outcomes and steps omitted from the guided path. North Manufacturing also supports the **What if…** rehearsal,
 editable cost assumptions, and **Design history** across three saved sample
 revisions with separate enterprise membership. The history and rehearsal
-use fictional data. Connecting a user's workspace and operating evidence
-remains future work.
+use fictional data. **Follow a case** uses the synthetic invoice trace to rehearse a hold,
+partial deployment, stale evidence and a missing reporting connection.
+Real workspace observations and the proposal handoff remain future work.
 
 ## The first minute
 

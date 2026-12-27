@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { createRequire } from 'node:module'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
+import { operatingStop } from './operating.mjs'
 import { timeline } from './history.mjs'
 import { trace } from './layout.mjs'
 import { project } from './model.mjs'
@@ -53,7 +54,15 @@ for (const company of study.companies) {
     company.edges.length,
   )
 }
-const browser = await chromium.launch({ channel: 'msedge', args: ['--enable-unsafe-swiftshader'] })
+const context = { allowed: true, environment: study.operation.environment, at: '2026-01-07T12:00:00Z' }
+for (const wrong of [{ allowed: false }, { environment: 'Other' }, { at: '2026-01-01T00:00:00Z' }])
+  assert.equal(operatingStop(first, study.operation, { ...context, ...wrong }, 0), undefined)
+for (const wrong of [study.companies[1], models[2]])
+  assert.equal(operatingStop(wrong, study.operation, context, 0), undefined)
+const browser = await chromium.launch({
+  channel: process.env.TOUR_CHROMIUM === '1' ? undefined : 'msedge',
+  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+})
 const errors = []
 try {
   for (const small of [false, true]) {
@@ -94,6 +103,78 @@ try {
     await checkAccess(page, 'Exact step')
     await page.keyboard.press('Escape')
     await expect(at('open')).toBeFocused()
+    // No audio output or reliance on installed voices in an unattended check.
+    await page.evaluate(() => {
+      window.sampleLines = []
+      window.sampleVoice = false
+      Object.defineProperty(window, 'speechSynthesis', {
+        configurable: true,
+        value: {
+          getVoices: () => [
+            { lang: 'en-US', localService: false },
+            ...(window.sampleVoice ? [{ lang: 'en-US', localService: true }] : []),
+          ],
+          speak: (u) => {
+            if (!u.voice.localService) throw Error('Network voice selected')
+            window.sampleLines.push(u.text)
+            window.utterance = u
+          },
+          cancel: () => {
+            window.utterance = null
+          },
+        },
+      })
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+        configurable: true,
+        value: class {
+          constructor(text) {
+            this.text = text
+          }
+        },
+      })
+    })
+    await at('operate').click()
+    await at('listen').click()
+    await expect(at('voiceState')).toContainText('No local English voice')
+    await page.evaluate(() => {
+      window.sampleVoice = true
+    })
+    await at('listen').click()
+    await page.evaluate(() => {
+      for (let step = 0; step < 5; step++) window.utterance.onend()
+    })
+    await expect(at('story')).toContainText('outcome is unknown')
+    assert.equal(await page.evaluate(() => window.sampleLines.length), 5)
+    await at('listen').click()
+    await expect(at('listen')).toHaveText('Stop reading')
+    await at('listen').click()
+    assert.equal(await page.evaluate(() => window.utterance), null)
+    await expect(at('evidence')).toContainText('2 recorded visits')
+    await expect(at('evidence')).toContainText('6 of 20 cases')
+    await at('next').click()
+    await at('next').click()
+    await expect(at('evidence')).toContainText('Partial deployment')
+    await at('next').click()
+    await expect(at('story')).toContainText('held the invoice')
+    await at('next').click()
+    await expect(at('story')).toContainText('outcome is unknown')
+    await expect(at('evidence')).toContainText('Missing binding')
+    await at('evidence').locator('button').click()
+    await at('asof').selectOption({ index: 1 })
+    await expect(at('evidence')).toContainText('Stale')
+    await checkAccess(page, 'Synthetic operating evidence')
+    if (!small) await page.screenshot({ path: 'dist/operation.png', fullPage: true })
+    await at('listen').click()
+    await at('asof').selectOption('')
+    await expect(at('listen')).toBeDisabled()
+    assert.equal(await page.evaluate(() => window.utterance), null)
+    await expect(at('evidence')).toBeEmpty()
+    await expect(at('story')).toContainText('Evidence unavailable')
+    await at('company').selectOption({ index: 1 })
+    await expect(at('operations')).toBeHidden()
+    await expect(at('evidence')).toBeEmpty()
+    await at('company').selectOption({ index: 0 })
+    await at('next').click()
     await at('dates').click()
     await expect(at('when')).toBeFocused()
     if (!small) await at('rotate').click()

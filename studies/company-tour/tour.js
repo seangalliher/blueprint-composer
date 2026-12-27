@@ -1,5 +1,6 @@
 import { addMoney, money, multiplyMoney, subtractMoney, MONEY_SCALE } from '../../app/src/domain/economics'
 import { replay } from './replay.mjs'
+import { operatingStop } from './operating.mjs'
 import { timeline } from './history.mjs'
 import { trace } from './layout.mjs'
 import { mount } from './render.js'
@@ -86,7 +87,100 @@ for (const action of ['retain', 'reject'])
     choose(4)
     $('story').focus()
   }
+let speaking
+function silence() {
+  if (speaking) {
+    speaking.onend = speaking.onerror = null
+    window.speechSynthesis.cancel()
+    speaking = undefined
+  }
+  $('listen').textContent = 'Narrate from here'
+  $('voiceState').textContent = ''
+}
+$('listen').onclick = () => {
+  if (speaking) return silence()
+  pause()
+  const voice = window.speechSynthesis?.getVoices().find((v) => v.localService && /^en[-_]/i.test(v.lang))
+  if (!voice) {
+    $('voiceState').textContent = 'No local English voice. Read the text below.'
+    return
+  }
+  if (index === model.route.length - 1) choose(0)
+  narrate(voice)
+}
+function narrate(voice) {
+  if ($('operations').hidden || !$('asof').value || document.hidden) return
+  const text = [
+    $('story').querySelector('strong'),
+    $('story').querySelector('p'),
+    $('evidence').querySelector('strong'),
+    $('evidence').querySelector('p'),
+    $('evidence').querySelector('small'),
+  ]
+    .filter(Boolean)
+    .map((el) => el.innerText)
+    .join('. ')
+  const utterance = new SpeechSynthesisUtterance((index === 0 ? 'Synthetic case. ' : '') + text)
+  utterance.voice = voice
+  utterance.lang = voice.lang
+  utterance.onend = () => {
+    if (utterance !== speaking) return
+    speaking = undefined
+    if (index + 1 < model.route.length) {
+      choose(index + 1)
+      narrate(voice)
+    } else silence()
+  }
+  utterance.onerror = () => {
+    speaking = undefined
+    silence()
+    $('voiceState').textContent = 'Speech unavailable. Read the text below.'
+  }
+  speaking = utterance
+  $('listen').textContent = 'Stop reading'
+  window.speechSynthesis.speak(utterance)
+}
+$('operate').onclick = () => {
+  $('operations').hidden = !$('operations').hidden
+  $('asof').selectedIndex = 0
+  restartCase()
+}
+$('asof').onchange = () => choose(index)
 function choose(i, manual = true) {
+  silence()
+  const operating = !$('operations').hidden
+  const observation =
+    operating &&
+    operatingStop(
+      model,
+      STUDY.operation,
+      { environment: 'Training sandbox', allowed: !!$('asof').value, at: $('asof').value },
+      i,
+    )
+  $('operate').hidden = model !== companies[0] || !$('scenario').hidden
+  $('operate').textContent = operating ? 'Exit replay' : 'Follow a case'
+  $('trycase').hidden = operating || model !== companies[0] || !$('scenario').hidden
+  $('listen').disabled = !observation
+  $('evidence').hidden = !observation
+  $('evidence').replaceChildren()
+  if (observation) {
+    const { asset, mark, observed, coverage, scope } = observation
+    $('evidence').append(
+      make('strong', asset.plan + ' · ' + asset.state),
+      make('p', asset.note),
+      make('small', observed + ' · ' + mark),
+      make('small', coverage + ' · ' + scope),
+    )
+    if (i === 4) $('evidence').append(make('small', 'Business measure · ' + STUDY.operation.metric))
+    if (i === 4) {
+      const back = make('button', 'Trace to receipt checks')
+      back.onclick = () => {
+        choose(0)
+        $('story').focus()
+      }
+      $('evidence').append(back)
+    }
+  }
   const sim = !$('scenario').hidden
   if (sim && !decision && i > 3) i = 3
   if (sim && i === 3 && !decision) manual = true
@@ -95,7 +189,17 @@ function choose(i, manual = true) {
   const step = model.route[i]
   const assisted = $('approach').value === 'assisted'
   const [role, title, detail] = sim ? replay(STUDY.short, $('receipts').value, assisted, decision)[i] : []
-  const s = sim ? { ...step, role, title, detail } : step
+  const s = operating
+    ? {
+        ...step,
+        title: observation ? observation.title : 'Evidence unavailable',
+        detail: observation
+          ? observation.detail
+          : 'Check the sample date and access. No observation is shown.',
+      }
+    : sim
+      ? { ...step, role, title, detail }
+      : step
   const lens = $('lens').value
   const controls = [
     'Check for duplicate or reversed receipts.',
@@ -125,8 +229,8 @@ function choose(i, manual = true) {
   $('review').hidden = !waiting
   if (announceDecision) $('story').focus()
   $('open').hidden = sim
-  $('dates').hidden = sim || source !== companies[0]
-  $('trace').hidden = sim || !$('timeline').hidden || !source.route.length
+  $('dates').hidden = operating || sim || source !== companies[0]
+  $('trace').hidden = operating || sim || !$('timeline').hidden || !source.route.length
   for (const id of ['stations', 'pins', 'route']) {
     if (model !== companies[0]) break
     const node = $(id).children[2]
@@ -213,6 +317,7 @@ function pause() {
   renderer?.select(index, false)
 }
 $('play').onclick = () => {
+  silence()
   if (timer) return pause()
   if (!$('scenario').hidden && (!started || index === model.route.length - 1)) decision = ''
   const from = started && index < model.route.length - 1 ? index : 0
@@ -225,11 +330,15 @@ $('play').onclick = () => {
   choose(from, false)
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause()
+  if (document.hidden) {
+    silence()
+    pause()
+  }
 })
 $('prev').onclick = () => choose(model.layout ? history.pop() : index - 1)
 $('next').onclick = () => choose(index + 1)
 $('open').onclick = () => {
+  silence()
   pause()
   $('list').replaceChildren()
   $('title').textContent = model.name + ' · Blueprint v' + model.revision
@@ -353,6 +462,8 @@ function load(flat, all = false, selected, past = false) {
   source = next
   decision = ''
   $('scenario').hidden = true
+  $('operations').hidden = true
+  $('asof').selectedIndex = 0
   $('trycase').hidden = source !== companies[0] || all
   history = []
   $('timeline').hidden = !past

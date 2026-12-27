@@ -161,6 +161,27 @@ button[data-change] {
 button[data-change='Added'] {
   border-inline-start-color: var(--accent);
 }
+#operations label,
+#operations select,
+#operations small {
+  display: block;
+  margin-block: 8px;
+}
+#operate {
+  margin-top: 8px;
+}
+#evidence {
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+  margin-block: 10px;
+  overflow-wrap: anywhere;
+}
+#evidence small {
+  display: block;
+}
+#evidence button {
+  margin-top: 6px;
+}
 #comparison {
   padding: 10px 0;
 }

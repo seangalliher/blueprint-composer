@@ -4,6 +4,24 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Follow an operating case
+
+In North Manufacturing choose **Follow a case**. Read the evidence at each
+stop or select **Narrate from here**. Speech requires a local English browser
+voice. Changing the date, moving to another step or leaving the page stops
+speech. No voice or audio is bundled.
+
+The six records and repeated receipt check come from Composer's synthetic
+invoice trace and its reconciliation code. The connection states, company
+and sandbox are illustrative. The example marks the January 2 case stale
+after seven days. **Access revoked** simulates hiding evidence, with no
+real permission check or service access. Never put real records into this
+standalone HTML. It includes all of its sample data.
+
+The process owner sees an incomplete sample and a missing reporting link.
+Use **Trace to receipt checks** to inspect the repeated step. This prototype
+does not save an improvement proposal or open the installed editor.
+
 ## Inspect a design over time
 
 Choose **Design history** in North Manufacturing. Move the slider with the
@@ -48,7 +66,8 @@ Open dist/Tour.html in Edge. This single file works offline.
 
 The Company tour study workflow checks changes to this study and its invoice
 sample independently of the Windows installer. It runs offline browser checks
-after installing the pinned dependencies.
+after installing the pinned dependencies. Hosted tests use the pinned Playwright
+Chromium headless shell with SwiftShader. Locally Edge is the default.
 
 Run `npm test` for the headless Edge walkthrough. Set PBC_A11Y and
 PBC_A11Y_MATRIX to 1 for accessibility checks across five layouts.

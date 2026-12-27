@@ -4,6 +4,9 @@ import { initialProcessCatalog } from '../../app/src/domain/process-catalog'
 import { assess } from '../../app/src/domain/company-design'
 import { decodeProcessPack } from '../../app/src/domain/process-packs'
 import { collectionKey } from '../../app/src/domain/collections'
+import { traceExample } from '../../app/src/domain/invoice-trace'
+import { measure } from '../../app/src/domain/improvements'
+import { exampleRates } from '../../app/src/domain/invoice-cost'
 import { requireValidBlueprint } from '../../app/src/domain/blueprint'
 import { project } from './model.mjs'
 
@@ -182,7 +185,54 @@ const snapshots = revisions.map(({ date, version, members, insert }) => {
     members: members.map((j) => companies[j].id),
   }
 })
+function operation() {
+  const { current, blueprint, process, stops } = fixtures[0]
+  const sample = traceExample(current.company.id, process, blueprint, collection)
+  const { trace, summary } = measure(
+    sample,
+    current.company.id,
+    process,
+    blueprint,
+    exampleRates(),
+    collection,
+  )
+  const record = trace.records.find((r) => r.scenario === 'Short receipt')!
+  const events = record.events
+  const review = events.find((e) => e.step === stops[3].id)
+  if (!review || events.at(-1)?.step !== 'invoice-stop' || trace.source !== 'synthetic')
+    throw Error('Review sample route')
+  return {
+    scope: project(current, blueprint, process.id, stops).scope,
+    environment: 'Training sandbox',
+    source: 'Synthetic invoice replay',
+    recorded: events.at(-1)!.at,
+    count: summary.count,
+    population: trace.population,
+    goal: collection.assets.process.objective,
+    metric: collection.assets.process.metric,
+    assets: stops.map((s, i) => ({
+      id: s.id,
+      plan: [
+        'Receipt lookup',
+        'Duplicate check',
+        'Advisory agent',
+        'AP review workflow',
+        'Outcome reporting',
+      ][i],
+      state: ['Connected', 'Connected', 'Partial deployment', 'Connected', 'Missing binding'][i],
+      note: [
+        'Purchase order and receipt lookup ready.',
+        'Rule is available.',
+        'Advice is available. The optional escalation integration is missing.',
+        'An independent reviewer is required.',
+        'No reporting connection.',
+      ][i],
+      events: events.filter((e) => e.step === s.id).map((e) => e.at),
+    })),
+  }
+}
 export const study = {
+  operation: operation(),
   snapshots,
   short: collection.cases.find((c) => c.name === 'Short delivery')!,
   shared,

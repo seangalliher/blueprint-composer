@@ -36,6 +36,19 @@
         <p id="rev"></p>
         <nav id="stations" aria-label="Tour stops"></nav>
         <button id="trycase">What if…</button>
+        <button id="operate">Follow a case</button>
+        <div id="operations" hidden>
+          <h2>Operating replay</h2>
+          <label
+            >Sample evidence<select id="asof">
+              <option value="2026-01-07T12:00:00Z">January 7, 2026</option>
+              <option value="2026-02-07T12:00:00Z">February 7, 2026</option>
+              <option value="">Access revoked</option>
+            </select></label
+          >
+          <button id="listen">Narrate from here</button>
+          <small id="voiceState" role="status"></small>
+        </div>
         <div id="scenario" hidden>
           <h2>Simulated case</h2>
           <label
@@ -84,6 +97,7 @@
         </div>
         <article>
           <div id="story" tabindex="-1" aria-live="polite" aria-atomic="true"></div>
+          <div id="evidence" hidden></div>
           <div id="comparison" hidden>
             <strong id="estimate" role="status"></strong>
             <details>
