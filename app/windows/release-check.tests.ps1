@@ -15,6 +15,24 @@ foreach ($commit in 'b025f2e8a12e8df02c3fc2dacd8a9a9c81d2a133',(git rev-parse HE
 }
 $folder = [IO.Directory]::CreateTempSubdirectory('composer-check-').FullName
 try {
+  . "$PSScriptRoot/verify-notices.ps1"
+  Assert-Refused { Confirm-ComposerNotices HEAD $folder $folder } 'Invalid notice source commit'
+  $expectedNotice = Join-Path $folder 'expected.txt'
+  $actualNotice = Join-Path $folder 'actual.txt'
+  try {
+    $checkNotice = { Assert-ComposerNotice $expectedNotice $actualNotice }
+    $heading = "Package tauri 2.0.0 · MIT"
+    [IO.File]::WriteAllText($expectedNotice, "$heading`nFull notice")
+    Assert-Refused $checkNotice 'Missing or changed notice*'
+    [IO.File]::WriteAllText($actualNotice, $heading)
+    Assert-Refused $checkNotice 'Missing or changed notice*'
+    [IO.File]::WriteAllText($actualNotice, "$heading`nFull notice")
+    & $checkNotice
+    [IO.File]::WriteAllText($actualNotice, "$heading`nFull notice`nExtra text")
+    Assert-Refused $checkNotice 'Missing or changed notice*'
+  } finally {
+    Remove-Item -LiteralPath $expectedNotice,$actualNotice -ErrorAction SilentlyContinue
+  }
   $version = '0.1.0-alpha.34'
   $name = "ProcessBlueprintComposer-$version-win-x64.exe"
   $repo = 'seangalliher/blueprint-composer'

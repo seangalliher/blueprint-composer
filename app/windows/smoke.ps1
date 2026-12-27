@@ -80,7 +80,11 @@ if ($checkBundle) {
     if ($LASTEXITCODE) {throw 'Installed runtime differs from the application lock'}
   } finally { Pop-Location }
 }
-if ($checkBundle) { Write-Output 'Verified installed dependency inventory and local setup' }
+if ($checkBundle) {
+  . "$PSScriptRoot/verify-notices.ps1"
+  Confirm-ComposerNotices $ExpectedCommit "$root/current" $env:RUNNER_TEMP
+  Write-Output 'Verified installed dependency inventory and local setup'
+}
 else { Write-Output 'Legacy setup verified dependency notices only' }
 if (Test-Path "$root/current/tools/studio-bridge/node_modules") {throw 'Unexpected connector in local setup'}
 foreach($attempt in 1..2) {

@@ -1301,7 +1301,14 @@ They check the installer name, local walkthrough images and linked Alpha
 guide sections. Rehearsal requires all generated review, build, source
 and guide links. Public verification checks those inline Markdown links
 when present. Keep the original labels and targets together when editing.
-A maintainer still needs to review the prose and any other links.
+For bundled installations the clean Windows check compares LICENSE and
+NOTICE against the reviewed commit. It regenerates the application and
+native dependency notices from that commit's locked dependencies on the
+disposable runner, then compares both complete files with the installation.
+The runner needs registry access for this check. Local design stays offline.
+Matching text establishes packaging consistency only. Maintainers still
+review distribution rights, the separate Studio connector, the prose
+and any other links.
 
 If you include the generated PowerShell check, paste that block once
 without editing it. Public verification compares the instructions as text
