@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { Blueprint } from './contracts'
 import type { Collection } from './collections'
-import { modes, roles, type Mode } from './invoice-redesign'
+import { modes, replayRoles, type Mode } from './invoice-redesign'
 import { cases, replay, defaults } from './invoice-replay'
 
 const amount = z.number().finite().min(0).max(1e8)
@@ -50,7 +50,7 @@ export const exampleRates = (): Rates => ({
 
 export function invoiceCosts(b: Blueprint, input: Rates, c?: Collection) {
   const a = rateSchema.parse(input)
-  const r = roles(b, c)
+  const r = replayRoles(b, c)
   if (!r) throw Error('Unsupported invoice structure')
   const agentId = r.agent.id
   const count = a.volumes.reduce((x, y) => x + y, 0)

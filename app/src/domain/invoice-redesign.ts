@@ -22,8 +22,34 @@ export function roles(b: Blueprint, c?: Collection) {
   return { read, check, agent, approval, trigger, stop, start, route }
 }
 
+// The simulator models a fixed receipt and approval path. A role match
+// alone cannot establish that an edited graph still takes those routes.
+export function replayRoles(b: Blueprint, c?: Collection) {
+  const r = roles(b, c)
+  if (!r || b.nodes.length !== 10 || b.edges.length !== 10) return
+  const { trigger, read, check, agent, approval, stop } = r
+  const targets = (node: ProcessNode, label = '') =>
+    b.edges.filter(e => e.from === node.id && (e.label ?? '') === label)
+  const next = (node: ProcessNode, kind: ProcessNode['kind'], label = '') => {
+    const edges = targets(node, label)
+    if (edges.length === 1) return b.nodes.find(n => n.id === edges[0].to && n.kind === kind)
+  }
+  const evidence = next(check, 'decision')
+  const routing = next(agent, 'rule')
+  const draft = next(approval, 'action', 'Approved')
+  const end = draft && next(draft, 'end')
+  if (!evidence || !routing || !draft || !end ||
+      next(trigger, 'read') !== read || next(read, 'rule') !== check ||
+      next(evidence, 'agent', 'Complete and supported') !== agent ||
+      next(evidence, 'end', 'Otherwise') !== stop || next(routing, 'approval') !== approval ||
+      next(approval, 'end', 'Rejected or timed out') !== stop) return
+  const steps = [trigger, read, check, evidence, agent, routing, approval, draft, end, stop]
+  if (new Set(steps.map(n => n.id)).size !== steps.length) return
+  return { ...r, draft }
+}
+
 export function fork(base: Blueprint, mode: Mode, c?: Collection): Blueprint {
-  const r = roles(base, c)
+  const r = replayRoles(base, c)
   if (!r) throw Error('Requires the invoice review pattern.')
   const { agent, read, trigger, start, stop, route } = r
   const b = structuredClone(base)

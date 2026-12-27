@@ -4,7 +4,7 @@ import { GitCompare, Pause, Play, RotateCcw } from 'lucide-react'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Collection } from '../domain/collections'
-import { modes, roles, delta, controlLoss, fork, type Mode } from '../domain/invoice-redesign'
+import { modes, roles, replayRoles, delta, controlLoss, fork, type Mode } from '../domain/invoice-redesign'
 import { replay, cases, defaults, type Scenario } from '../domain/invoice-replay'
 import { requestJson } from '../ui/workbench'
 import { Modal } from '../ui/Controls'
@@ -32,7 +32,10 @@ export function InvoiceLab(props: Props) {
   const { b, c } = props
   const [open, show] = useState(false)
   const reference = useMemo(() => receiptReference(b, c), [b, c])
-  if (!reference && !roles(b, c) && !b.nodes.some((n) => n.id === 'early-gate')) return null
+  if (!reference && !replayRoles(b, c) && !b.nodes.some((n) => n.id === 'early-gate')) {
+    if (!roles(b, c)) return null
+    return <small>Invoice simulation unavailable. This design uses different steps or routes. Review the process map before comparing outcomes.</small>
+  }
   return (
     <>
       <button onClick={() => show(true)}>
@@ -67,7 +70,7 @@ function Lab({ company, b, c, p, sample, shared, reference, onSaved, close }: Pr
   const [busy, lock] = useState(false)
   const [reviewed, review] = useState(false)
   const [owner, sign] = useState('')
-  const [base, pin] = useState<Blueprint | undefined>(() => reference ?? (roles(b, c) ? b : undefined))
+  const [base, pin] = useState<Blueprint | undefined>(() => reference ?? (replayRoles(b, c) ? b : undefined))
   useEffect(() => {
     if (base) return
     let active = true
@@ -79,7 +82,7 @@ function Lab({ company, b, c, p, sample, shared, reference, onSaved, close }: Pr
         const prior = await requestJson<{ snapshot: Blueprint }>(
           '/api/blueprints/' + encodeURIComponent(b.id) + '/revisions/' + (b.version - 1),
         )
-        if (!roles(prior.snapshot, c)) throw Error()
+        if (!replayRoles(prior.snapshot, c)) throw Error()
         if (active) pin(prior.snapshot)
       })
       .catch(() => {

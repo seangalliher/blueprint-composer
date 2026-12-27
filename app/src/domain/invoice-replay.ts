@@ -1,6 +1,6 @@
 import type { Blueprint } from './contracts'
 import type { Collection } from './collections'
-import { roles, type Mode } from './invoice-redesign'
+import { replayRoles, type Mode } from './invoice-redesign'
 export const cases = [
   'Matched',
   'Short receipt',
@@ -12,7 +12,7 @@ export const cases = [
 export type Scenario = (typeof cases)[number]
 export const defaults = { staff: 2, ahead: 4, hourly: 60, agentCost: 0.5, preventMinutes: 2 }
 export function replay(base: Blueprint, mode: Mode, scenario: Scenario, options = defaults, c?: Collection, quantities = { ordered:10, received:8 }) {
-  const r = roles(base, c)
+  const r = replayRoles(base, c)
   if (!r) throw Error('Requires invoice steps')
   const { staff, ahead, hourly, agentCost, preventMinutes } = options
   if (
@@ -106,7 +106,7 @@ export function replay(base: Blueprint, mode: Mode, scenario: Scenario, options 
     )
   else
     stage(
-      base.edges.find((e) => e.from === r.approval.id && e.to !== r.stop.id)?.to ?? r.approval.id,
+      r.draft.id,
       'Approved for a draft only',
     )
   return frames

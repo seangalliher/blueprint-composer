@@ -276,6 +276,11 @@ Play **Assisted** to follow the review, then **Prevention** to see how an earlie
 receipt check changes the handoff. Switch **Case** to try a missing receipt,
 a previous note, a rejection, a timeout or a match.
 
+The simulation follows the sample’s fixed evidence, approval and rejection
+routes. You can change the reviewer. Changing a branch label, inserting a
+step or rerouting a check can make the comparison unavailable. Review the
+edited map directly in that case. A simulated match never approves an invoice.
+
 The starter defaults match its purchasing scenario. You can still use Construction
 and Retail items or reopen an earlier pack. Changing sample items changes the
 records for rehearsal. It leaves the purchasing design intact.

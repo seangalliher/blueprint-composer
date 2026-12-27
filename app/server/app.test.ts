@@ -361,6 +361,22 @@ describe('local Express API', () => {
       expect(JSON.stringify(impact.data)).not.toContain('Report A')
     })
 
+    it('keeps an edited evidence route and refuses a mismatched invoice simulation design', async () => {
+      const { send } = await startTestBackend()
+      const b = getSeedBlueprints().find(item => item.id === 'invoice-exception-triage')!
+      const p = initialProcessCatalog([b])[0]
+      const edges = b.edges.map(edge => edge.label === 'Otherwise' ? {...edge, label:'Escalate to buyer'} : edge)
+      const edit = await send('/api/blueprints', 'POST', {...b, edges})
+      expect(edit.data).toMatchObject({ version:2, edges })
+      const promote = await send('/api/invoice-design', 'POST', {
+        processId:p.id, processVersion:p.version, blueprintId:b.id, version:2,
+        owner:p.ownerRole, reviewed:true, choice:'Prevention',
+      })
+      expect(promote.status).toBe(422)
+      expect((await send('/api/blueprints/'+b.id+'/revisions/2')).data).toMatchObject({snapshot:{edges}})
+      expect((await send('/api/blueprints/'+b.id+'/revisions/3')).status).toBe(404)
+    })
+
     it('requires current owner review and preserves the invoice source on promotion and restoration', async () => {
       const { send }=await startTestBackend()
       const p=initialProcessCatalog(getSeedBlueprints()).find(item=>item.blueprintId==='invoice-exception-triage')!

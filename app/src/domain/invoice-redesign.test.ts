@@ -4,6 +4,37 @@ import { invoiceCollection } from './collections'
 import { controlLoss, delta, fork, modes } from './invoice-redesign'
 import { cases, defaults, replay } from './invoice-replay'
 const b = getSeedBlueprints().find((x) => x.id === 'invoice-exception-triage')!
+it('refuses to simulate or promote a routing change the invoice model cannot represent', () => {
+  for (const patch of ['approval', 'evidence', 'additional path', 'skipped check']) {
+    const edited = structuredClone(b)
+    if (patch === 'approval') {
+      for (const edge of edited.edges.filter(e => e.from === 'invoice-approval'))
+        edge.label = edge.label === 'Approved' ? 'Rejected or timed out' : 'Approved'
+    } else if (patch === 'evidence') {
+      edited.edges.find(e => e.label === 'Otherwise')!.label = 'Evidence verified'
+    } else if (patch === 'additional path') {
+      edited.edges.push({id:'extra', from:'invoice-explain', to:'invoice-stop'})
+    } else {
+      edited.edges.find(e => e.from === 'invoice-evidence')!.to = 'invoice-ready'
+    }
+    for (const mode of modes) {
+      expect(() => replay(edited, mode, 'Matched')).toThrow(/invoice/i)
+      expect(() => fork(edited, mode)).toThrow(/invoice/i)
+    }
+  }
+})
+
+it('follows the approval and hold routes independently of node order and reviewer names', () => {
+  const edited = structuredClone(b)
+  edited.edges.reverse()
+  edited.nodes.reverse()
+  edited.nodes.find(n => n.kind === 'approval')!.lane = 'Regional controller'
+  for (const mode of modes) {
+    expect(replay(edited, mode, 'Matched').at(-1)?.id).toBe('invoice-draft')
+    expect(replay(edited, mode, 'Rejected').at(-1)?.id).toBe('invoice-stop')
+  }
+})
+
 it('preserves the pinned invoice and rejects missing controls or broken collection references', () => {
   const before = structuredClone(b)
   const manual = fork(b, 'Manual'),
