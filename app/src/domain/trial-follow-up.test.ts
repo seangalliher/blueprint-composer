@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { firstReviewTimes, inspectSuggestion, portableTrial, readTrial, shareQuestions, shareRequest, trialInput, openTrials, trialCase, trialSummary, type Trial } from './invoice-trial'
+import { firstReviewTimes, inspectSuggestion, portableTrial, readTrial, shareQuestions, shareRequest, trialInput, openTrials, trialCase, trialSummary, trialPolicy, type Trial } from './invoice-trial'
 
 const initial:Trial={
   id:'first',company:'A',process:'p',version:1,processVersion:1,revision:1,blueprint:'design',
@@ -55,6 +55,18 @@ it('shares only reviewed topics and the fixed route with old expectation compati
   expect(()=>inspectSuggestion(text.padEnd(1025))).toThrow()
   expect(()=>trialInput.shape.topics.parse(['notes'])).toThrow()
   expect(trialInput.shape.topics.parse(undefined)).toBeUndefined()
+})
+
+it('distinguishes a matching expectation from alignment with the company rule',()=>{
+  const reviewed={...initial,companyPercent:2,expected:'Buyer - verify price' as const,action:'Accept local result' as const}
+  const summary=trialSummary([reviewed])
+  expect(summary.followUps).toEqual([])
+  expect(trialPolicy(summary)).toEqual({target:'AP - routine review',matches:false})
+  expect(trialPolicy({...reviewed,companyPercent:1})).toEqual({target:'Buyer - verify price',matches:true})
+  expect(trialPolicy({...reviewed,companyPercent:1,result:'AP - routine review'}).matches).toBe(false)
+  expect(trialPolicy({...reviewed,percent:2,result:'AP - routine review'}).matches).toBe(true)
+  expect(summary.result).toBe('Buyer - verify price')
+  expect(JSON.stringify(summary)).not.toMatch(/Private|Controller/)
 })
 
 it('keeps independent failures visible without sending comments or owner names',()=>{

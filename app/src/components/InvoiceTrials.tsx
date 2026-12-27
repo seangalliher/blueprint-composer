@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { checkPriceRule, currentStep, type CompanyView } from '../domain/company-design'
-import { firstReviewTimes, openTrials, trialSummary, type TrialSummary, portableTrial, inspectSuggestion, questions, shareQuestions, shareRequest, type ReviewRequest, topics, type Topic, type TrialSuggestion, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
+import { firstReviewTimes, openTrials, trialSummary, trialPolicy, type TrialSummary, portableTrial, inspectSuggestion, questions, shareQuestions, shareRequest, type ReviewRequest, topics, type Topic, type TrialSuggestion, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
 import { downloadText, requestJson } from '../ui/workbench'
 import './InvoiceTrials.css'
 
@@ -31,7 +31,17 @@ export function InvoiceTrials(scope:Scope) {
   </details>
 }
 
+function PolicyComparison({companyPercent,percent,result}:Pick<Trial,'companyPercent'|'percent'|'result'>) {
+  const {target,matches}=trialPolicy({companyPercent,percent,result})
+  return <div className="trial-policy">
+    <strong>{matches?'Workflow matches company policy':'Workflow differs from company policy'}</strong>
+    <p>Company target · {companyPercent}% · {target}</p>
+    {!matches && <p>Workflow simulation · {percent}% · {result}</p>}
+  </div>
+}
+
 function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items:Trial[])=>void}) {
+  const heading=useRef<HTMLParagraphElement>(null)
   const [expected,choose]=useState('')
   const [retry,retest]=useState<Trial>()
   const [owner,assign]=useState('')
@@ -92,8 +102,8 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
     <p>Local simulation · Order and receive one unit at $100. The supplier bills $101.50. Nothing was posted. Who should check the price?</p>
     {ready && result ? <fieldset disabled={busy}>
       <legend>{p.owner} · {links[0].label}</legend>
-      <p>Saved company design v{latest.version} · Target {price.points===100?1:2}% · Adopted blueprint v{p.revision} · {p.priceRule}%</p>
-      {retry ? <p>Retesting blueprint v{retry.revision} · {retry.percent}% · {retry.result}. Keep the original expectation.
+      <p ref={heading} tabIndex={-1}>Saved company design v{latest.version} · Target {price.points===100?1:2}% · Adopted blueprint v{p.revision} · {p.priceRule}%</p>
+      {retry ? <p>Retesting trial {history.length-history.indexOf(retry)} · Design v{retry.version} · Blueprint v{retry.revision} · {retry.percent}% · {retry.result}. Keep the original expectation.
         <button type="button" onClick={()=>reset('')}>Cancel retest</button></p> : <>
         <label>Import expectation<input type="file" accept=".json" onChange={e=>{
           const file=e.target.files?.[0]
@@ -125,6 +135,10 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
       </select></label>
       {expected && <>
         <p role="status"><strong>{expected===result.route?'Matches expectation':'Different route'} · {result.route}</strong><br/>{result.reason}</p>
+        {p.priceRule!==price.points!/100 && <>
+          <PolicyComparison companyPercent={price.points!/100} percent={p.priceRule!} result={result.route}/>
+          <p>Accepting a simulated route leaves the policy difference in place. Review the invoice rule in Business Core before deployment.</p>
+        </>}
         <details>
           <summary>Review questions · {selected.length} selected</summary>
           <p>Optional. You can share these questions and the expected route separately from your private notes.</p>
@@ -154,6 +168,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
         <p>Design v{item.version} · Process v{item.processVersion} · Blueprint v{item.revision} · {item.step} · {new Date(item.time).toLocaleString()}</p>
         {elapsed.has(item.id) && <p>First local review of this process since saving design v{item.version} · {elapsed.get(item.id)}</p>}
         <p>Expected · {item.expected}<br/>Simulated · {item.result}</p>
+        <PolicyComparison companyPercent={item.companyPercent} percent={item.percent} result={item.result}/>
         {item.reference && <details>
           <summary>Imported feedback · {item.reference.request}</summary>
           <p>Original expectation · {item.reference.expected}<br/>Shared simulation · {item.reference.simulated}</p>
@@ -171,7 +186,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
             <button type="button" onClick={()=>downloadText('invoice-feedback.json',shareRequest(item))}>Export feedback request</button>
           </details>}
         </>}
-        {ready && <button type="button" disabled={busy || unsaved} onClick={()=>reset(item.expected,item)}>Retest this case</button>}
+        {ready && <button type="button" disabled={busy || unsaved} onClick={()=>{reset(item.expected,item);heading.current?.focus()}}>Retest this case</button>}
         <button type="button" onClick={()=>downloadText('invoice-expectation.json',portableTrial(item))}>Export expectation only</button>
       </details>
     })}

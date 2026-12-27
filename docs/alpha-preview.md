@@ -1486,6 +1486,13 @@ company setting alone leaves the workflow unchanged.
    The same expectation now matches. Record the decision. The original
    feedback stays with the original revision.
 
+Compare the company target and the simulated workflow route in the saved
+trial. A 1% workflow sends a $1.50 difference on $100 to the buyer even
+when a 2% company policy would send it to Accounts payable. A reviewer
+can correctly predict that buyer route. Accepting the result records the
+reviewer's decision and leaves both rules unchanged. Check **Business Core**
+before deployment. Each trial keeps the target in effect when you ran it.
+
 Check **Progress** → **Local rehearsals** for open follow-ups by process.
 An investigation or revision request stays visible even if a separate trial
 passes. Retest the listed trial with its original expectation. Choosing

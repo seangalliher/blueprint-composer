@@ -85,11 +85,11 @@ export function openTrials(history: Trial[]) {
 }
 
 export function trialSummary(history:Trial[]) {
-  const {process,version,revision,fingerprint,percent,result,expected,action,time}=history[0]
+  const {process,version,revision,fingerprint,percent,companyPercent,result,expected,action,time}=history[0]
   const followUps = openTrials(history).map(({number,trial})=>({
     number, revision:trial.revision, action:trial.action, expected:trial.expected, result:trial.result,
   }))
-  return {process,version,revision,fingerprint,percent,result,expected,action,time,followUps}
+  return {process,version,revision,fingerprint,percent,companyPercent,result,expected,action,time,followUps}
 }
 
 export type TrialSummary = ReturnType<typeof trialSummary>
@@ -98,6 +98,14 @@ export function trialResult(percent:number) {
   const line = rehearseInvoice(exampleLine)
   if (!line.input || (percent!==1 && percent!==2)) throw Error('Unsupported invoice example')
   return percent===1 ? line.strict : line.standard
+}
+
+// Never replace the recorded simulation with a rerun of the current workflow.
+// Only the hypothetical company route is calculated from the versioned example.
+export function trialPolicy({companyPercent,percent,result}:Pick<Trial,'companyPercent'|'percent'|'result'>) {
+  const target = trialResult(companyPercent).route
+  const matches = companyPercent===percent && result===target
+  return {target,matches}
 }
 
 export function portableTrial(trial:Trial) {

@@ -1,3 +1,4 @@
+import { trialPolicy } from '../domain/invoice-trial'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Layers, FlaskConical, ArrowRight, Building2, Database, GitBranch, ClipboardCheck, History } from 'lucide-react'
 import type { CompanyView, Design } from '../domain/company-design'
@@ -219,7 +220,8 @@ export function ImplementationProgress({view,draft,dirty,go,inspect,selectedSett
             const stale=dirty || t.fingerprint!==view.fingerprint || t.version!==p.latest?.version || source?.revision!==t.revision
             return <div className="ip-process" key={t.process}>
               <strong>{source?.name ?? 'Previous process'} · v{t.revision} · {t.percent}%</strong>
-              <p>Expected {t.expected}. Observed {t.result}.</p>
+              <p>Expected {t.expected}. Simulated {t.result}.</p>
+              {!trialPolicy(t).matches && <p>Company target at this trial · {t.companyPercent}% · {trialPolicy(t).target}. Review the difference in Business Core.</p>}
               <p>{new Date(t.time).toLocaleDateString()} · {t.action}{stale && ' · Design changed. Repeat the check.'}</p>
                 {t.followUps.length>0 && <details>
                   <summary>Open follow-ups · {t.followUps.length}</summary>
