@@ -17,6 +17,16 @@ assert.deepEqual(
   campus([...study.companies].reverse(), study.shared, [...study.capabilities].reverse()),
   group,
 )
+assert.deepEqual(
+  group[0].extra,
+  campus([{ ...first, nodes: [...first.nodes].reverse() }], study.shared, [study.capabilities[0]])[0].extra,
+)
+for (const unmapped of [[], [...first.unmapped, first.unmapped[0]], [...first.unmapped, first.route[0].id]]) {
+  assert.throws(() => campus([{ ...first, unmapped }], study.shared, [study.capabilities[0]]), /coverage/)
+}
+const wrongKey = structuredClone(first)
+wrongKey.nodes.find((n) => n.id === first.unmapped[0]).key = group[1].extra[0].key
+assert.throws(() => campus([wrongKey], study.shared, [study.capabilities[0]]), /coverage/)
 assert.equal(group[0].review, first.route[3].key)
 assert.notEqual(group[0].review, group[1].review)
 assert.equal(group[2].review, undefined)
@@ -107,6 +117,23 @@ try {
     }
     await checkAccess(page, 'Enterprise')
     assert.ok(await at('campus').evaluate((e) => e.scrollWidth <= e.clientWidth + 1))
+    for (const [i, entry] of group.entries()) {
+      const details = at('group-list').locator('details').nth(i)
+      await details.locator('summary').press('Enter')
+      await expect(details.locator('button')).toHaveCount(entry.outside)
+      const step = entry.extra.at(-1)
+      await expect(details.locator('button').last()).toContainText(step.title)
+      await checkAccess(page, 'Find a step')
+      await details.locator('button').last().press('Enter')
+      await expect(at('company')).toHaveValue(entry.id)
+      await expect(at('rev')).toContainText('Blueprint v' + entry.revision)
+      await expect(at('story')).toBeFocused()
+      await expect(at('story')).toContainText(step.title)
+      await at('open').click()
+      await expect(page.locator('li.active')).toContainText(step.title)
+      await page.keyboard.press('Escape')
+      await at('enterprise').click()
+    }
     await page.getByRole('button', { name: 'Visit shared review · West Advisory' }).click()
     await expect(at('story')).toContainText('Independent manager')
     await at('enterprise').click()

@@ -1,3 +1,5 @@
+import { trace } from './layout.mjs'
+
 // One tile per company adoption in this study. Coordinates describe the
 // relationship diagram, never geography or a physical shared office.
 export function campus(companies, shared, capabilities) {
@@ -28,8 +30,20 @@ export function campus(companies, shared, capabilities) {
         reviews.some((s) => !c.nodes.some((n) => n.key === s.key && n.kind === 'approval'))
       )
         throw Error('Check shared review mapping')
+      const outside = new Set(c.unmapped)
+      const guided = new Set(c.route.map((s) => s.id))
+      const extra = trace(c).route.filter((s) => outside.has(s.id))
+      if (
+        outside.size !== c.unmapped.length ||
+        outside.size !== extra.length ||
+        guided.size !== c.route.length ||
+        c.nodes.some((s) => outside.has(s.id) === guided.has(s.id)) ||
+        extra.some((s) => s.key !== JSON.stringify([...c.scope, s.id]))
+      )
+        throw Error('Check step coverage')
       return {
         id,
+        extra: extra.map(({ key, title }) => ({ key, title })),
         key: JSON.stringify([...c.scope, cap.id]),
         company: c.company,
         capability: cap.name,

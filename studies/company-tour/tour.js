@@ -488,6 +488,9 @@ function load(flat, all = false, selected, past = false) {
   const previousPose = past && !$('timeline').hidden ? renderer?.pose() : undefined
   const next = companies[$('company').selectedIndex]
   pause()
+  // Detach before the new selection can index a different set of 3D stations.
+  renderer?.dispose()
+  renderer = undefined
   source = next
   decision = ''
   $('scenario').hidden = true
@@ -599,7 +602,7 @@ if (!TRIAL) {
             r.total + ' steps · ' + (r.outside === r.total ? 'Self-guided' : r.outside + ' outside tour'),
           ),
         )
-        const drill = (name, all, key) => {
+        const drill = (name, all, key, container = panel) => {
           const b = make('button', name)
           b.setAttribute('aria-label', name + ' · ' + r.company)
           b.onclick = () => {
@@ -608,7 +611,13 @@ if (!TRIAL) {
             load(!renderer, all, key)
             $('story').focus()
           }
-          panel.append(b)
+          container.append(b)
+        }
+        if (r.extra.length) {
+          const details = make('details', '')
+          details.append(make('summary', r.outside === r.total ? 'Find a step' : 'Steps outside the tour'))
+          for (const step of r.extra) drill(step.title, true, step.key, details)
+          panel.append(details)
         }
         if (r.review) drill('Visit shared review', false, r.review)
         drill('Trace all steps', true)

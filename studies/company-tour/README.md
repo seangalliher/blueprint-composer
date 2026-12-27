@@ -19,7 +19,10 @@ Choose **Enterprise** to see the three baseline designs. The line joins
 North Manufacturing and West Advisory because they use a shared review
 team. Choose **Visit shared review** to compare the two approval steps.
 Peak Supply has no guided stops. **Trace all steps** opens its quality
-process. The same controls work without the 3D illustration.
+process. Expand **Steps outside the tour** for either guided company or
+**Find a step** for Peak Supply. Pick a step to jump straight to its place
+in the full process. **Open blueprint** highlights the selected step in
+the baseline revision. The same controls work without the 3D illustration.
 
 The sample assigns one capability to each company process by company,
 process and blueprint revision. These are fictional assignments. The

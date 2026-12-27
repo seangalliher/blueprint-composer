@@ -349,7 +349,19 @@ dialog {
 #group-list strong {
   color: var(--accent);
 }
-#group-list button:first-of-type {
+#group-list summary {
+  cursor: pointer;
+  padding: 9px 0;
+  font-weight: 600;
+}
+#group-list details button {
+  width: 100%;
+  text-align: left;
+  margin-block: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#group-list > div > button:first-of-type {
   margin-top: auto;
   background: var(--accent);
   color: white;
