@@ -1,5 +1,5 @@
 import type { Design } from './company-design'
-import { ancestry, exclusions, contract, contractFor, type Profile } from './finance-contract'
+import { ancestry, exclusions, contract, contractFor, type ParentPolicy, type Profile } from './finance-contract'
 import { z } from 'zod'
 import { parseBoundedJson } from './process-packs'
 import { settings, type SettingKey } from './company-snapshot'
@@ -74,6 +74,16 @@ export function forkVariant(parent: Variant | undefined, rules: Rules, retained:
 
 type Note = NonNullable<Design['variantSource']>
 
+type Scoped = Extract<Variant,{contract:unknown}>
+function parentDecisions(parent: Scoped): ParentPolicy {
+  const simple = (key:SettingKey) => parent.exclusions[key] ??
+    (parent.rules[key] === 'owner' ? 'Owner decision' as const : 'Local question' as const)
+  const reference = (key:'calendar'|'ledger') => parent.rules[key] === 'shared' || parent.rules[key] === 'keep'
+    ? 'Shared reference' as const : simple(key)
+  return {profile:parent.contract.profile, country:simple('country'), currency:simple('currency'),
+    calendar:reference('calendar'), ledger:reference('ledger')}
+}
+
 // Record the resolved decisions only. No target answers travel with the branch.
 export function sourceNote(parent: Variant, rules: Rules, choices: Exclusions,
   patch: Values, draft: Values): Note | undefined {
@@ -90,7 +100,7 @@ export function sourceNote(parent: Variant, rules: Rules, choices: Exclusions,
     (rules[key] === 'exclude') !== !!choices[key] || (rules[key] === 'exclude') === bound.includes(key) ||
     rules[key] === 'owner')) return
   return {...note, profile:parent.contract.profile, fields:bound, reuse:{
-    lineage:[...parent.lineage],
+    lineage:[...parent.lineage], parent:parentDecisions(parent),
     matched: bound.filter(key => draft[key] === patch[key]),
     shared: (['calendar','ledger'] as const).filter(key => rules[key] === 'shared' || rules[key] === 'keep'),
     exclusions: Object.fromEntries(settings.filter(([key]) => choices[key]).map(([key]) => [key,choices[key]])),
@@ -108,6 +118,43 @@ export function branchFromNote(note: Note) {
   const parent = file.safeParse({schema:'composer.finance.rules.v2', rules, lineage:plan.lineage,
     exclusions:plan.exclusions, contract:contractFor(note.profile)}).data
   return parent && forkVariant(parent, rules, {}, true)
+}
+
+export type UpdateChoices = Partial<Record<SettingKey, 'local' | 'incoming'>>
+
+export function reviewUpdate(note: Note, incoming: Variant, draft: Values, choices: UpdateChoices) {
+  const plan = note.reuse
+  if (!plan || !note.profile || incoming.schema !== 'composer.finance.rules.v2' ||
+      incoming.lineage.length <= plan.lineage.length ||
+      !plan.lineage.every((id,i) => id === incoming.lineage[i])) return
+
+  const next = parentDecisions(incoming)
+  const rules: Rules = {...initialRules}
+  const why: Exclusions = {}
+  const rows = settings.map(([key,label]) => {
+    const before = plan.parent?.[key]
+    const local = plan.exclusions[key] ?? ((key === 'calendar' || key === 'ledger') &&
+      plan.shared.includes(key) ? 'Shared reference' : 'Local question')
+    const proposed = next[key]
+    const edited = note.edited.includes(key)
+    const required = before !== proposed
+    const choice = required ? choices[key] : 'local'
+    const selected = choice === 'incoming' ? proposed : local
+    if (selected === 'Local question') rules[key] = 'parameter'
+    else if (selected === 'Shared reference') rules[key] = 'shared'
+    else if (selected !== 'Owner decision') {
+      rules[key] = 'exclude'
+      why[key] = selected
+    }
+    return {key,label,before,local,proposed,required,edited,
+      overlap:required && (edited || (before !== undefined && before !== local)),
+      resolved:!!choice && selected !== 'Owner decision'}
+  })
+  const profile = note.profile === 'Invoice review' ? note.profile : next.profile
+  const {patch,missing} = variantPatch(rules,{},draft)
+  const merged = rows.every(row => row.resolved) && patch && sourceNote(incoming,rules,why,patch,draft)
+  const result = merged ? {...merged,profile,edited:note.edited.filter(key => merged.fields.includes(key))} : undefined
+  return {rows,profile,missing,result}
 }
 
 // Only emit a patch for explicitly bound fields. A missing excluded field

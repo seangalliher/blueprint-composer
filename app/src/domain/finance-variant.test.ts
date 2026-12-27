@@ -1,7 +1,7 @@
 import { issues, updateDesign, variantSource, packs, type Design } from './company-design'
 import { contractFor, missingSetup } from './finance-contract'
 import { expect, it } from 'vitest'
-import { sourceNote, branchFromNote, forkVariant, readVariant, variantPatch, initialRules, type Rules } from './finance-variant'
+import { reviewUpdate, sourceNote, branchFromNote, forkVariant, readVariant, variantPatch, initialRules, type Rules } from './finance-variant'
 it('tracks a local file reference through edits and drops it when switching systems', () => {
   const note = variantSource.parse({ kind:'Portable rules', token:'a'.repeat(24), generation:2,
     fields:['calendar','currency'], edited:[] })
@@ -143,4 +143,42 @@ it('links matching answers and resumes a portable branch without keeping private
     {shared:['calendar','calendar']},{calendar:'private'},{kept:source}]) {
     expect(variantSource.safeParse({...note,reuse:{...note.reuse,...changes}}).success).toBe(false)
   }
+})
+
+it('reviews the same update independently without replacing local answers or reducing scope', () => {
+  const why = {ledger:'Managed locally'} as const
+  const parent = forkVariant(undefined,rules,source,true,'Invoice review',why)!
+  const current = {...parent.rules,calendar:'parameter'} as const
+  const patch = variantPatch(current,{},source).patch!
+  const note = variantSource.parse({...sourceNote(parent,current,why,patch,source),edited:['currency']})
+  const incoming = forkVariant(parent,{...parent.rules,ledger:'shared',calendar:'parameter',currency:'exclude'},
+    source,true,'Company ledger',{currency:'Set up separately'})!
+  const review = reviewUpdate(note,incoming,source,{})!
+  expect(review.profile).toBe('Invoice review')
+  expect(review.rows.filter(r=>r.overlap).map(r=>r.key)).toEqual(['currency','calendar'])
+  expect(review.result).toBeUndefined()
+  const a = reviewUpdate(note,incoming,source,{currency:'local',calendar:'local',ledger:'incoming'})!.result!
+  const b = reviewUpdate(note,incoming,source,{currency:'incoming',calendar:'incoming',ledger:'local'})!.result!
+  expect(variantSource.parse(a).edited).toEqual(['currency'])
+  expect(variantSource.parse(b).edited).toEqual([])
+  expect(branchFromNote(a)).toMatchObject({rules:{ledger:'shared',calendar:'parameter',currency:'parameter'},
+    contract:{profile:'Invoice review'},exclusions:{}})
+  expect(branchFromNote(b)).toMatchObject({exclusions:{ledger:'Managed locally',currency:'Set up separately'}})
+  expect(a.reuse?.lineage).toEqual(incoming.lineage)
+  expect(note.reuse?.lineage).toEqual(parent.lineage)
+  expect(reviewUpdate(a,incoming,source,{})).toBeUndefined()
+  expect(reviewUpdate(a,parent,source,{})).toBeUndefined()
+  expect(reviewUpdate(a,branchFromNote(note)!,source,{})).toBeUndefined()
+  expect(reviewUpdate(note,forkVariant(parent,rules,source,false)!,source,{})).toBeUndefined()
+  const later = branchFromNote(b)!
+  const repeat = reviewUpdate(b,later,source,{})!
+  expect(repeat.rows.find(r=>r.key==='ledger')?.required).toBe(true)
+  const same = forkVariant(incoming,incoming.rules,{},true)!
+  expect(reviewUpdate(a,same,source,{})!.result?.reuse?.exclusions).toEqual({})
+  const unknown = variantSource.parse({...note,reuse:{...note.reuse,parent:undefined}})
+  expect(reviewUpdate(unknown,incoming,source,{})!.rows.every(row=>row.required)).toBe(true)
+  expect(reviewUpdate(note,incoming,{...source,ledger:''},{ledger:'incoming',calendar:'local',currency:'local'})!.result).toBeUndefined()
+  const owner = forkVariant(parent,{...parent.rules,country:'owner'},source,true)!
+  expect(reviewUpdate(note,owner,source,{country:'incoming'})!.result).toBeUndefined()
+  expect(reviewUpdate(note,owner,source,{country:'local'})!.result).toBeDefined()
 })

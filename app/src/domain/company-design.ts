@@ -4,7 +4,7 @@ import { invoicePolicy, tolerancePoints } from './invoice-price.js'
 import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
 import { identityGaps } from './entity-intent.js'
 import { requirementSource } from './requirement-template.js'
-import { ancestry, exclusions, profile, missingSetup, revisionToken } from './finance-contract.js'
+import { ancestry, exclusions, parentPolicy, profile, missingSetup, revisionToken } from './finance-contract.js'
 import { z } from 'zod'
 import type { Directory } from './companies'
 import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
@@ -83,6 +83,7 @@ export const variantSource = z.strictObject({
   token: revisionToken,
   reuse: z.strictObject({
     lineage: ancestry,
+    parent: parentPolicy.optional(),
     matched: financeKeys,
     shared: z.array(z.enum(['calendar','ledger'])).max(2).refine(keys => new Set(keys).size === keys.length),
     exclusions,
@@ -94,6 +95,7 @@ export const variantSource = z.strictObject({
   if (!note.edited.every(key => note.fields.includes(key))) return false
   const plan = note.reuse
   if (!plan) return true
+  if (plan.parent?.profile === 'Invoice review' && note.profile !== 'Invoice review') return false
   return !!note.profile && plan.lineage.length === note.generation && plan.lineage.at(-1) === note.token &&
     [...plan.matched,...plan.shared].every(key => note.fields.includes(key)) &&
     (['country','currency','calendar','ledger'] as const).every(key => note.fields.includes(key) !== !!plan.exclusions[key])

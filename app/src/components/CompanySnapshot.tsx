@@ -2,6 +2,7 @@ import type { CompanyView, Design } from '../domain/company-design'
 import { readVariant, type Variant } from '../domain/finance-variant'
 import { financeImpact } from '../domain/setup-plan'
 import { FinanceImpact } from './FinanceImpact'
+import { FinanceUpdate } from './FinanceUpdate'
 import { FinanceVariant } from './FinanceVariant'
 import { useRef, useState } from 'react'
 import { proposalQueries } from '../domain/proposal-comparison'
@@ -56,7 +57,7 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
     const id = serial.current
     lock(true)
     try {
-      if (mode === 'variant') {
+      if (mode === 'variant' || mode === 'update') {
         const value = readVariant(await read(file))
         if (id !== serial.current) return
         if (!value) return say('Choose a private Finance variant or portable rules file. No fields changed.')
@@ -107,9 +108,20 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
         <option value="exports">Finance exports</option>
         <option value="snapshot">Private snapshot</option>
         <option value="variant">Finance variant or portable rules</option>
+        {draft.variantSource?.reuse && <option value="update">Review a parent update</option>}
       </select>
     </label>
-    {mode === 'variant' ? <>
+    {mode === 'update' ? <>
+      <label>Newer portable rules<input key="update" type="file" accept=".json" onChange={e => void inspect(e.target.files?.[0])} /></label>
+      {variant && <FinanceUpdate key={JSON.stringify([draft,variant])} draft={draft} view={view} file={variant}
+        apply={change => {
+          apply(change)
+          clear()
+          setMode('variant')
+          say('Reviewed rules linked to the draft. Save the company design to keep them.')
+        }} />}
+    </> : mode === 'variant' ? <>
+      {draft.variantSource?.reuse && <p>Applying another file replaces the current link. Choose Review a parent update to compare changes first.</p>}
       <label>Open Finance variant<input type="file" accept=".json" onChange={e => void inspect(e.target.files?.[0])} /></label>
       {variant && <FinanceVariant view={view} draft={draft} apply={apply} parent={variant}
         retained={'kept' in variant ? variant.kept : {}} />}

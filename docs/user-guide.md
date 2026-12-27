@@ -100,6 +100,23 @@ and kept names become shared references. The recipient supplies all local
 values. Downloading leaves the design unchanged. For older notes, reopen
 the original file to continue its history.
 
+### Review a newer Finance blueprint
+
+In **Configuration**, open **Start from an existing Dynamics 365 company**.
+Select **Review a parent update** under **Source**. Choose a portable file
+that continues the linked file’s full revision history. Confirm its origin
+separately. Private files, sibling branches and older versions cannot update
+this link. Older links without saved parent rules require all four decisions.
+
+Compare each earlier rule with your local choice and the incoming rule.
+For example, a parent can request a shared chart while one subsidiary
+keeps its local exclusion. Choose separately for each company. An owner
+question needs a local decision. The stronger setup checklist stays in force.
+Review affected processes and missing setup, then select **Apply reviewed
+rules to draft**. This changes the linked decisions only. Your current
+values remain in place. Save the draft to retain the update or discard it
+to keep the previous link. No ERP changes are made.
+
 **Copy variant to draft** affects only the current unsaved
 design. Run **Check dependencies** before saving. Linking the target and
 reviewing its prerequisites remain separate.

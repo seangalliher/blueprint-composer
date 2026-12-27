@@ -10,7 +10,7 @@ export function FinanceImpact({ report }: { report: ReturnType<typeof financeImp
         </p>
       )}
       <details>
-        <summary>
+        <summary style={{paddingBlock:12}}>
           Process impact · {count} {count === 1 ? 'process' : 'processes'} to check
           {missing.length > 0 && ' · Missing setup'}
         </summary>

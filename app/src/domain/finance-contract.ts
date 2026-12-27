@@ -63,6 +63,16 @@ export const exclusions = z.strictObject({
 })
 
 export const profile = z.enum(['Company ledger', 'Invoice review'])
+const inputDecision = z.enum(['Local question', 'Owner decision', ...reasons])
+const referenceDecision = z.enum([...inputDecision.options, 'Shared reference'])
+export const parentPolicy = z.strictObject({
+  profile,
+  country: inputDecision,
+  currency: inputDecision,
+  calendar: referenceDecision,
+  ledger: referenceDecision,
+})
+export type ParentPolicy = z.infer<typeof parentPolicy>
 export type Profile = z.infer<typeof profile>
 
 export function dependencies(scope: Profile) {
