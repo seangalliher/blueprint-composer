@@ -26,6 +26,9 @@ try {
   Set-Content "$folder/$name" 'fixture'
   $digest = (Get-FileHash "$folder/$name").Hash.ToLowerInvariant()
   Set-Content "$folder/SHA256SUMS.txt" "$digest  $name"
+  Confirm-ComposerGuide '7463847bb2174024ff6c7566d180567e2f778c15' $version
+  Assert-Refused { Confirm-ComposerGuide '7463847bb2174024ff6c7566d180567e2f778c15' '0.1.0-alpha.33' } 'Guide installer*'
+  Assert-Refused { Confirm-ComposerGuide 'HEAD' $version } 'Invalid guide*'
   $candidate = { Confirm-ComposerCandidate $run '123' $digest $version $folder }
   & $candidate
   $notes = { Get-ComposerReleaseNotes $run '123' $digest $version $folder }
@@ -48,10 +51,22 @@ try {
     @{name=$file;state='uploaded';browser_download_url="https://github.com/$repo/releases/download/v$version/$file"}
   }
   $release = @{tag_name="v$version";draft=$false;published_at='2026-01-01';body='Unsigned preview';assets=$assets}
-  $public = { Confirm-ComposerRelease $release $version $sha $sha $digest }
+  $public = { Confirm-ComposerRelease $release $version $sha $sha $digest $run }
   & $public
+  Confirm-ComposerReferences $draft $sha $run -Complete
+  Assert-Refused { Confirm-ComposerReferences ($draft.Replace('[invoice example]', '[guide]')) $sha $run -Complete } 'Release reference missing*'
   $release.body = $draft
   & $public
+  $release.body = $draft.Replace("/blob/$sha/",'/blob/main/')
+  Assert-Refused $public 'Release reference*'
+  $release.body = $draft.Replace("/commit/$sha","/commit/$('b' * 40)")
+  Assert-Refused $public 'Release reference*'
+  $release.body = $draft.Replace('/runs/123/attempts/1','/runs/123/attempts/2')
+  Assert-Refused $public 'Release reference*'
+  $release.body = $draft.Replace('Build 123, attempt 1','Build 124, attempt 1')
+  Assert-Refused $public 'Release reference*'
+  $release.body = $draft.Replace('docs/first-blueprint.md','docs/missing.md')
+  Assert-Refused $public 'Release reference*'
   $release.body = "$draft`n$draft"
   Assert-Refused $public 'Installer instructions*'
   $release.body = "$draft`nInstaller SHA-256 $other"
@@ -72,7 +87,7 @@ try {
   $assets[0].digest = "sha256:$other"
   Assert-Refused $public 'Installer asset*'
   $assets[0].Remove('digest')
-  Assert-Refused { Confirm-ComposerRelease $release $version $sha ('b' * 40) $digest } 'Check published*'
+  Assert-Refused { Confirm-ComposerRelease $release $version $sha ('b' * 40) $digest $run } 'Check published*'
   $release.draft = $true
   Assert-Refused $public 'Check published*'
   $release.draft = $false

@@ -90,8 +90,62 @@ connector downloads separately. A local design never activates a workflow.
   $copy -f $Version,$tree,$name,$instructions,$repo,$Run.head_sha,$RunId,$attempt
 }
 
+# Check the generated references even if maintainers edit the surrounding prose.
+# Never open a URL from public release text.
+function Confirm-ComposerReferences([string]$Body, [string]$Commit, $Run, [switch]$Complete) {
+  $seen = @{}
+  $repo = 'https://github.com/seangalliher/blueprint-composer'
+  $tree = "$repo/blob/$Commit"
+  $build = "Build $($Run.id), attempt $($Run.run_attempt)"
+  $expected = @{
+    'invoice example' = "$tree/docs/first-blueprint.md"
+    'setup requirements' = "$tree/app/windows/README.md"
+    'supported workflows' = "$tree/docs/alpha-preview.md"
+    'Source commit' = "$repo/commit/$Commit"
+    'release review' = "$repo/issues/21"
+    $build = "$repo/actions/runs/$($Run.id)/attempts/$($Run.run_attempt)"
+  }
+  foreach ($link in [regex]::Matches($Body,'\[([^\]\r\n]+)\]\(([^)\r\n]*)\)')) {
+    $label = $link.Groups[1].Value
+    $target = $link.Groups[2].Value
+    if ($expected.ContainsKey($label)) {
+      if ($target -cne $expected[$label]) { throw 'Release reference differs from the reviewed build' }
+      $seen[$label] = $true
+    } elseif ($label -match '^Build [0-9]+, attempt ') {
+      throw 'Release reference lists a different build or attempt'
+    }
+  }
+  if ($Complete -and $seen.Count -ne $expected.Count) { throw 'Release reference missing in generated notes' }
+}
+
+# Check the exact Git objects used by release readers, even when main has moved on.
+function Confirm-ComposerGuide([string]$Commit, [string]$Version) {
+  if ($Commit -cnotmatch '^[0-9a-f]{40}\z') { throw 'Invalid guide commit' }
+  $setup = git show "${Commit}:app/windows/README.md"
+  if ($LASTEXITCODE -or !($setup -join "`n").Contains("ProcessBlueprintComposer-$Version-win-x64.exe")) {
+    throw 'Guide installer name differs from the reviewed version'
+  }
+  $guide = git show "${Commit}:docs/first-blueprint.md"
+  if ($LASTEXITCODE -or !$guide) { throw 'Missing first blueprint walkthrough' }
+  $preview = git show "${Commit}:docs/alpha-preview.md"
+  if ($LASTEXITCODE -or !$preview) { throw 'Missing Alpha guide' }
+  $anchors = foreach ($line in $preview) {
+    if ($line -match '^#{1,6} +(.+)$') { ($Matches[1].Trim().ToLowerInvariant() -replace '[^a-z0-9 -]','').Replace(' ','-') }
+  }
+  foreach ($link in [regex]::Matches(($guide -join "`n"),'\]\(([^)]+)\)')) {
+    $path = $link.Groups[1].Value
+    if ($path -cmatch '^https://') { continue }
+    if ($path -cmatch '^alpha-preview\.md#([a-z0-9-]+)$') {
+      if ($anchors -cnotcontains $Matches[1]) { throw 'Missing Alpha guide section' }
+    } elseif ($path -cmatch '^images/[a-zA-Z0-9_-]+\.png$') {
+      $kind = git cat-file -t "${Commit}:docs/$path"
+      if ($LASTEXITCODE -or $kind -cne 'blob') { throw 'Missing walkthrough image' }
+    } else { throw 'Review new walkthrough link before release' }
+  }
+}
+
 function Confirm-ComposerRelease {
-  param($Release, [string]$Version, [string]$Commit, [string]$TagCommit, [string]$Digest)
+  param($Release, [string]$Version, [string]$Commit, [string]$TagCommit, [string]$Digest, $Run)
   $tag = "v$Version"
   if ($Release.tag_name -cne $tag -or $Release.draft -ne $false -or !$Release.published_at -or
       $TagCommit -cne $Commit -or $Release.body -notmatch '\bunsigned\b') {
@@ -114,6 +168,7 @@ function Confirm-ComposerRelease {
       if ($hash.Value -ne $Digest) {throw 'Installer instructions list a different checksum'}
     }
   }
+  Confirm-ComposerReferences $body $Commit $Run
   if (@($Release.assets).Count -ne $names.Count) {throw 'Unexpected public assets'}
   foreach ($name in $names) {
     $url = "https://github.com/seangalliher/blueprint-composer/releases/download/$tag/$name"

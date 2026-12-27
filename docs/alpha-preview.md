@@ -1296,6 +1296,13 @@ release notes with an installer check for that exact build. Review the
 setup directions and links against the candidate. Confirm the digest
 independently in #21. The draft does not create a release.
 
+Both checks read the setup guide and walkthrough at the reviewed commit.
+They check the installer name, local walkthrough images and linked Alpha
+guide sections. Rehearsal requires all generated review, build, source
+and guide links. Public verification checks those inline Markdown links
+when present. Keep the original labels and targets together when editing.
+A maintainer still needs to review the prose and any other links.
+
 If you include the generated PowerShell check, paste that block once
 without editing it. Public verification compares the instructions as text
 with the reviewed version and digest. It never runs commands from a release
