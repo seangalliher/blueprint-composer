@@ -39,7 +39,7 @@ export function mount(canvas, virtual, choose, map) {
   const box = (x, y, z, w, h, d, c, r) =>
       part(
         site && Math.min(w, h, d) > 0.08
-          ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.045, w * 0.1, h * 0.15, d * 0.1))
+          ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.016, w * 0.1, h * 0.15, d * 0.1))
           : new T.BoxGeometry(w, h, d),
         c,
         x,
@@ -119,6 +119,39 @@ export function mount(canvas, virtual, choose, map) {
       texture.colorSpace = T.SRGBColorSpace
       materials.set(id, new T.MeshStandardMaterial({ map: texture, roughness }))
     }
+    // Seeded multi-scale grain keeps surfaces stable while orbiting.
+    function surface(id, colour, strength, tiles, roughness) {
+      finish(
+        id,
+        (ctx) => {
+          ctx.fillStyle = colour
+          ctx.fillRect(0, 0, 256, 256)
+          let seed = id
+          for (let size = 64; size >= 1; size /= 2) {
+            for (let y = 0; y < 256; y += size)
+              for (let x = 0; x < 256; x += size) {
+                seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+                ctx.fillStyle = seed & 0x80000000 ? '#fff' : '#000'
+                ctx.globalAlpha = (strength * ((seed / 2147483648) % 1)) / Math.sqrt(size)
+                ctx.fillRect(x, y, size, size)
+              }
+          }
+        },
+        roughness,
+      )
+      const material = materials.get(id)
+      const texture = material.map
+      texture.wrapS = texture.wrapT = T.RepeatWrapping
+      texture.repeat.set(...tiles)
+      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+      material.bumpMap = texture
+      material.bumpScale = 0.002
+    }
+    surface(0xf5f6f2, '#a8aca9', 0.17, [5, 3], 0.55)
+    surface(0xd3a26e, '#bb8550', 0.11, [1, 1], 0.93)
+    surface(wall, '#dadad3', 0.08, [3, 2], 0.88)
+    surface(0xb9c9d2, '#9aaab3', 0.06, [1, 3], 0.43)
+    materials.set(steel, new T.MeshStandardMaterial({ color: 0x435765, metalness: 0.32, roughness: 0.39 }))
     finish(
       wood,
       (ctx) => {
@@ -150,8 +183,8 @@ export function mount(canvas, virtual, choose, map) {
     )
     box(0, -0.34, 0, 17.3, 0.33, 10.3, ink)
     box(0, -0.09, 0, 17.5, 0.2, 10.5, 0xf5f6f2)
-    for (let i = -8; i <= 8; i++) box(i, 0.011, 0, 0.013, 0.005, 10.45, 0xc3cfcf)
-    for (let i = -5; i <= 5; i++) box(0, 0.011, i, 17.4, 0.005, 0.014, 0xc3cfcf)
+    for (let i = -8; i <= 8; i++) box(i, 0.011, 0, 0.006, 0.005, 10.45, 0x6b716d)
+    for (let i = -5; i <= 5; i++) box(0, 0.011, i, 17.4, 0.005, 0.006, 0x6b716d)
     for (const x of [-8.55, 8.55]) {
       box(x, 0.62, -0.5, 0.19, 1.23, 9, wall)
       box(x, 1.25, -0.5, 0.21, 0.05, 9, steel)
@@ -232,7 +265,13 @@ export function mount(canvas, virtual, choose, map) {
       box(x, y + 0.245, z, w, 0.49, 0.58, 0xd3a26e)
       box(x, y + 0.494, z, 0.11, 0.012, 0.59, 0xe6c496)
       box(x - 0.09, y + 0.27, z + 0.293, 0.21, 0.13, 0.01, 0xaccaca)
-      box(x + 0.13, y + 0.27, z + 0.294, 0.083, 0.13, 0.011, steel)
+      box(x, y + 0.432, z + 0.293, 0.11, 0.112, 0.006, 0xdfba87)
+      box(x, y + 0.501, z, 0.005, 0.003, 0.565, 0x98643b)
+      box(x + w / 2 + 0.002, y + 0.24, z, 0.005, 0.108, 0.18, 0xaccaca)
+      for (const dx of [0.14, 0.19]) {
+        box(x + dx, y + 0.26, z + 0.292, 0.009, 0.079, 0.005, ink)
+        box(x + dx, y + 0.299, z + 0.292, 0.029, 0.014, 0.005, ink)
+      }
     }
     zone()
     for (const x of [-8.44, -6.75, -5.06, -3.48]) {
@@ -249,7 +288,11 @@ export function mount(canvas, virtual, choose, map) {
       }
     }
     for (let x of [-7, -5.35]) {
-      for (let i = 0; i < 5; i++) box(x, 0.09, 0.15 + i * 0.27, 1.53, 0.16, 0.17, wood)
+      for (const dx of [-0.68, 0, 0.68]) {
+        box(x + dx, 0.039, 0.75, 0.14, 0.04, 1.31, wood)
+        for (const dz of [-0.58, 0, 0.58]) box(x + dx, 0.101, 0.75 + dz, 0.14, 0.087, 0.14, wood)
+      }
+      for (let i = 0; i < 7; i++) box(x, 0.16, 0.18 + i * 0.19, 1.53, 0.035, 0.166, wood)
       for (let i of [-0.355, 0.355]) for (let j of [0.42, 1.08]) carton(x + i, 0.18, j)
     }
     // Corrugated shutter with paired vision panels.
@@ -264,6 +307,19 @@ export function mount(canvas, virtual, choose, map) {
       box(-8.28, 1.65, z, 0.19, 3.3, 0.17, steel)
       cyl(-8.02, 0.46, z, 0.09, 0.92, orange)
       cyl(-8.02, 0.78, z, 0.093, 0.095, ink)
+    }
+    // A recessed lift handle, dock controls, and shelf location labels.
+    box(-8.275, 0.33, 0.5, 0.038, 0.155, 0.48, ink)
+    box(-8.246, 0.34, 0.5, 0.04, 0.032, 0.35, steel)
+    box(-8.12, 1.25, -1.55, 0.15, 0.38, 0.2, orange)
+    for (const [j, c] of [pine, ink, 0xbd3224].entries())
+      cyl(-8.025, 1.35 - j * 0.1, -1.55, 0.032, 0.045, c).rotation.z = Math.PI / 2
+    for (const x of [-7.65, -5.96, -4.27]) {
+      for (let j = 0; j < 3; j++) {
+        const y = 0.22 + j * 0.93
+        box(x, y, -2.763, 0.19, 0.07, 0.009, 0xaccaca)
+        for (const side of [-1, 1]) box(x + side * 0.72, y, -2.761, 0.065, 0.114, 0.012, steel)
+      }
     }
     // Receiving bay sign and aisle guards.
     finish(
@@ -434,16 +490,16 @@ export function mount(canvas, virtual, choose, map) {
     shadow(3.22, 2.92, 1.26, 1.14, 0.08)
     shadow(-4.15, 1.1, 1.09, 1.16)
   }
-  const sun = new T.DirectionalLight(0xfff5e5, 1.95)
-  sun.position.set(-6, 16, 9)
+  const sun = new T.DirectionalLight(0xfff1d6, site ? 2.55 : 1.95)
+  sun.position.set(-6, 16, site ? 5 : 9)
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 13, bottom: -13, near: 0.5, far: 50 })
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.bias = -0.00025
   sun.shadow.normalBias = 0.025
-  sun.shadow.radius = site ? 7 : 3
+  sun.shadow.radius = site ? 3.5 : 3
   if (site) {
-    const rim = new T.DirectionalLight(0xc6e6ff, 1.15)
+    const rim = new T.DirectionalLight(0xc6e6ff, 0.91)
     rim.position.set(1, 2, -5)
     scene.add(rim)
     const haze = new T.FogExp2(0xeef4f7, 0.031)
@@ -451,7 +507,7 @@ export function mount(canvas, virtual, choose, map) {
       scene.fog = camera === detail ? haze : null
     }
   }
-  scene.add(sun, new T.HemisphereLight(0xf6fbff, 0xdde2ec, 1.47))
+  scene.add(sun, new T.HemisphereLight(0xf6fbff, 0xdde2ec, site ? 1.05 : 1.47))
   const deck = new T.Mesh(new T.PlaneGeometry(160, 160), new T.ShadowMaterial({ opacity: 0.18 }))
   deck.rotation.x = -Math.PI / 2
   deck.position.y = -0.55
