@@ -1,0 +1,47 @@
+---
+title: Project the company model into an optional spatial view
+status: Proposed
+---
+
+# AD-0084 · Explore one company model across views
+
+- Human decision owner: Project maintainer
+- Delivery status: Proposed for #143, outside the initial Alpha
+- Dependencies: #25, #117, #118, #124 and #141
+
+## Decision proposed
+
+Use the same versioned business objects for Explorer, Blueprint and 3D.
+A separate editable 3D model could drift from the process graph. Manually
+drawing facilities would also exclude companies without a physical site.
+Derive places from capabilities and shared services by default. Treat
+physical locations as optional, explicitly sourced information.
+
+The renderer consumes a scoped read-only projection. Each visible item
+points back to a company, object and revision. Relationships carry an
+explicit business meaning. A spatial path never establishes a process
+dependency. Keep layout preferences separate from shared blueprints.
+Leave authoritative edits, review and deployment in existing workflows.
+
+Keep design intent, simulation, deployment receipts and observed evidence
+separate. Unknown evidence stays unknown. Scope cached projections by
+workspace, company, revision, scenario and environment. Discard them when
+scope or authorization changes. The tour receives no connector credentials
+or raw transaction payloads.
+
+## First Implementation Slice
+
+Build a local study with synthetic receiving and invoice records. Create
+a deterministic scene and an equivalent accessible list from the same
+projection. Make both link to an exact process step. Load the renderer
+only on request. Prototype Three.js using bundled assets behind a small
+view adapter and compare its cost and accessibility with the 2D map.
+
+## Validation
+
+Test cross-company separation, missing mappings, stale data, context loss,
+reduced motion, keyboard navigation and the absence of side effects.
+Verify the same object, revision and evidence in all views. Use the
+[study](../../implementation/impact-study.md) and a separate guided trial
+to decide whether to include a spatial view. Keep it experimental until
+the [roadmap criteria](../../implementation/spatial-company.md) are met.

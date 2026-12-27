@@ -1,0 +1,111 @@
+# Take a tour of the company you are designing
+
+**Proposed for later releases** · [Roadmap #143](https://github.com/seangalliher/blueprint-composer/issues/143) · [Architecture proposal AD-0084](../architecture/decisions/AD-0084-company-view.md)
+
+Can a finance leader walk through an unfamiliar company and explain where
+a supplier invoice stopped, who can release it and which outcome is at risk?
+That is the first job for the optional 3D view. Keep the Alpha focused
+on turning a procedure or catalog process into a reviewed Studio workflow.
+
+## The first minute
+
+| Stop | What a visitor sees | What they can do |
+| --- | --- | --- |
+| 0–10 seconds | An enterprise campus opens on a selected manufacturer. A transparent extension marks a proposed change. | Choose a company or take the guided tour. |
+| 10–25 seconds | A delivery arrives. The supplier billed ten units. The warehouse recorded eight. | Follow the highlighted handoff from Receiving to Accounts Payable. Inspect the synthetic receipt. |
+| 25–40 seconds | An agent flags the difference. The controller owns the decision. | Pause, inspect the evidence and open the exact review step in Blueprint. Return to the same stop. |
+| 40–50 seconds | Leadership sees the objective of reducing exception time while preserving independent review. | Check whether a measured outcome exists. With no observations, show the target and missing baseline. |
+| 50–60 seconds | A second receipt for two units arrives. | Compare a proposal that checks both receipts with the original rule. Ask what happens when the second receipt is reversed. |
+
+The first tour is scripted, local and labeled **Sample data**. Show the
+source for each statement. A complete receipt resolves the quantity
+difference only. It never grants permission to post or pay. A missing or
+reversed receipt keeps the exception open. A rejected review stops the action.
+
+## The same model throughout its life
+
+1. **Conceptual design.** Begin with the company objective and capabilities.
+   Show the twin immediately as an outline. A starter blueprint supplies a
+   baseline. A team may also start from an SOP or the process catalog.
+2. **Detailed design.** Tailor roles, policies and process steps in Blueprint.
+   Reveal the business core, people, apps, workflows, agents and skills as
+   linked layers. Dynamics 365 can provide the foundation. An independent
+   company needs no ERP mapping.
+3. **Simulate.** Keep the camera fixed between Current, Proposed and Compare.
+   Try a second receipt and a rejection against identical assumptions.
+   Explain route differences, cost estimates and preserved controls.
+4. **Build and go live.** Show a solid component only with verified deployment
+   evidence for the selected target. Show manual dependencies, pending steps
+   and failed deployments individually. A draft in Studio proves no operation.
+5. **Operate.** Offer a tour of permitted observations. Use an explicit
+   replay clock and coverage window. Mark unknown, delayed and stale sources.
+   A person can inspect the exact run evidence permitted for their role.
+6. **Improve.** Compare a baseline and a later snapshot, inspect other changes
+   that might explain the difference, then open a local proposal. Preserve
+   the operating version. A separate human review controls adoption or sharing.
+
+## Dimensions a business user can select
+
+The numbers are a proposed analogy to construction BIM. Use the plain
+names in the interface. Each view answers a question about the selection.
+
+| Lens | Business question | Inputs and limits |
+| --- | --- | --- |
+| 3D · Structure | Where does this work happen? | Enterprise, legal entities, shared services and capabilities. Distinguish conceptual rooms from known physical sites. |
+| 4D · Time | What changed since go-live? | Dated revisions and snapshots from [model history](model-history.md). Identify gaps and distinguish proposal dates from observed events. |
+| 5D · Cost | What would a resolved exception cost? | Labor minutes × hourly rate ÷ 60, plus allocated software and usage costs, divided by resolved cases for the same period. Show assumptions, currency and missing rates. No ratio for zero cases. |
+| 6D · Intelligence | Who does the work and who decides? | Show people, agent objectives, workflow calls, skills, apps and approvals together. Support an agent invoking a workflow and a workflow invoking an agent. |
+| 7D · Operations | Where is work waiting? | Case volumes, queues, elapsed time and evidence coverage. Keep a sample replay distinct from observed operations. |
+| 8D · Risk | Which controls could fail? | Highlight role conflicts, missing review, unresolved bindings and configuration drift. Link to evidence for each warning. |
+| 9D · Strategy | Which business result depends on this step? | Traverse goals, OKRs, capabilities, processes and measures both ways. Separate target, baseline and observation. |
+| 10D · Simulation | What if we changed the rule? | Replay explicit scenarios against pinned revisions. Show changed decisions, assumptions and uncertainty. Keep predicted effects separate from measured results. |
+
+Start with one lens. Allow a second when scope, units and dates are compatible.
+Combine Cost with Intelligence for cost per reviewed case, Time with Operations
+for before and after, or Risk with Intelligence to inspect approval boundaries.
+Do not infer savings or causation from an animation.
+
+## Navigation and visual language
+
+- Leave Explorer and the editable Blueprint available. Switch views with
+  company, revision, selected object and scenario intact. Restore the last
+  camera when returning. Put the tour and fit controls within one action.
+- Use an architectural cutaway with warm materials and a quiet background.
+  Keep the route and the selected exception prominent. Show one inspector.
+  Pair wireframe, translucent and solid treatments with text. Pair amber
+  with an alert icon. Never use motion or color as the only signal.
+- Zoom from enterprise to company to capability to process step. Give shared
+  services one identity with multiple links. Use distinct relationships for
+  ownership, joint ventures and work shared between legal entities. A team
+  working remotely can use capability spaces without invented facilities.
+- Offer play, pause, back, skip, transcript and free exploration. Later
+  narration must follow the same evidence as the inspector. Respect reduced
+  motion and provide direct jumps. Keep every task possible without a pointer,
+  audio or WebGL. Never run an external action from a tour stop.
+
+## Delivery and decision gates
+
+| Phase | Deliverable | Evidence to proceed |
+| --- | --- | --- |
+| [Explore #144](https://github.com/seangalliher/blueprint-composer/issues/144) | A local, optional prototype with a synthetic manufacturer and a service company. A derived scene, accessible list, linked blueprint and one guided path. | Check identity across all views, narrow layouts, keyboard, reduced motion, WebGL failure and absence of network calls. Run the independent comparison below. |
+| [Simulate #145](https://github.com/seangalliher/blueprint-composer/issues/145) | Time, cost, intelligence and risk comparisons using saved scenarios. | Replay split receipts, reversals and rejections. Verify unchanged controls, repeatable results and explicitly unknown missing costs. |
+| [Operate #146](https://github.com/seangalliher/blueprint-composer/issues/146) | Scoped observations, goals, narrated stops and a path back to a new design revision. | Demonstrate partial deployment, revoked access, stale evidence and cross-company isolation. Rehearse with synthetic evidence first. |
+
+### How we will decide if 3D helps
+
+Retain the existing [dependency comparison](impact-study.md) for #25.
+It tests a layered map. Its results cannot establish that a 3D company
+tour works. Run a separate counterbalanced 2D and 3D trial on equivalent
+cases, alternating the order and case. Recruit functional consultants,
+process owners and operations leaders, including keyboard and screen reader
+users. Record unaided answers, elapsed time, hints, fallbacks and comfort.
+
+Ask what stopped the invoice, who can decide, which objective is affected
+and whether the displayed outcome was measured. Record the moment people
+understand the handoff and whether they would choose another tour.
+Compare correctness first and time for correct answers second. Agree on
+sample size and thresholds before testing. Require improved understanding
+or faster correct tracing with no reduction in accuracy, no new approval
+misunderstandings and equivalent task completion in the accessible path.
+If results are inconclusive, keep the prototype outside the installer.
+Record the decision and findings in #25 and #143.

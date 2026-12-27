@@ -97,6 +97,16 @@ the change, verify it, recover from partial failure and detect a stale target.
 Identify every manual step. Mark unsupported operations explicitly. Include a
 test for a user changing the selected company before confirming a change.
 
+## How would a tour of a company work?
+
+Follow one short delivery from the receiving dock to the person who
+decides what happens to the invoice. Trace the decision to a business
+goal, then compare a proposed change with the current process.
+The [3D company tour roadmap](implementation/spatial-company.md) describes
+an optional view of the same company model. It is a design proposal for
+a later release. The initial Alpha stays focused on creating a blueprint
+from a procedure or catalog process and reviewing a Studio workflow.
+
 ## Implementation direction
 
 The following is the intended experience. See the [Alpha matrix](alpha-preview.md)
