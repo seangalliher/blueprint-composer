@@ -15,7 +15,8 @@ import {
   ArrowLeft,
   ChevronRight,
 } from 'lucide-react'
-import { indexObjects, matchingObjects, modelGroups, workflowAlignment, type WorkflowAlignment, type ModelGroup, type TreeEntry } from '../domain/object-tree'
+import { AssignmentEvidence } from './ProcessComponents'
+import { componentKey, indexObjects, matchingObjects, modelGroups, workflowAlignment, type WorkflowAlignment, type ModelGroup, type TreeEntry } from '../domain/object-tree'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { GoalTrace as Trace } from '../domain/goal-trace'
 import { ProcessPurpose } from './ProcessPurpose'
@@ -82,9 +83,10 @@ function symbol(kind: string) {
   return UserRound
 }
 type Scope = 'All workflows' | 'Needs review' | 'Current target'
-export type TreePlace = { group:ModelGroup; scope?:Scope; coverage?:Coverage; workflowUrl?:string; object:string; process:string; branch:string }
+export type TreePlace = { activityDate?:string; step?:string; assignmentId?:string; group:ModelGroup; scope?:Scope; coverage?:Coverage; workflowUrl?:string; object:string; process:string; branch:string }
 
 type Props = {
+  local?:boolean
   companyVersion?:number
   goalsState?: 'loading' | 'failed' | 'ready'
   restore?: TreePlace
@@ -160,7 +162,7 @@ export function ObjectTree(props: Props) {
 }
 
 function ModelBranches({
-  group, scope, goalsState, index, coverage, companyVersion,
+  group, scope, goalsState, index, coverage, companyVersion, local,
   restore,
   traces,
   entries,
@@ -204,16 +206,26 @@ function ModelBranches({
     }
     return labels
   },[objects,index,company,companyVersion])
-  const [origin] = useState(() => restore?.group===group && matches.some(e=>e.p.id===restore.branch) &&
-    [restore.branch,restore.process].every(id=>processes.get(id)?.some(o=>o.id===restore.object)) ? restore : undefined)
+  const [origin] = useState(() => {
+    if (restore?.group!==group || !matches.some(e=>e.p.id===restore.branch) ||
+      !processes.get(restore.branch)?.some(o=>o.id===restore.object)) return
+    const uses=objects.get(restore.object)?.uses.filter(u=>u.entry.p.id===restore.process &&
+      u.assignmentId===restore.assignmentId && (!('step' in restore) || u.step===restore.step))
+    if (uses?.length===1) return {...restore,step:uses[0].step}
+  })
   const branch = useRef(origin?.branch ?? '')
+  const activity=useRef(new Map<string,string>())
+  function activityKey(process:string,step?:string,assignmentId?:string){
+    return JSON.stringify([selected,process,step,assignmentId])
+  }
   const [selected, pick] = useState(origin?.object ?? '')
   const active = objects.get(selected)
   const processCount=new Set(active?.uses.map(u=>u.entry.p.id)).size
   const previous = useRef<HTMLButtonElement | null>(null)
   const back = useRef<HTMLButtonElement | null>(null)
+  const restoredUse=useRef<HTMLDivElement | null>(null)
   useLayoutEffect(() => {
-    if (selected) back.current?.focus()
+    if (selected) (restoredUse.current ?? back.current)?.focus()
     else previous.current?.focus()
   }, [selected])
   const filtered = new Map<string, ReturnType<typeof matchingObjects>>()
@@ -315,12 +327,16 @@ function ModelBranches({
             {active.kind} · Used by {processCount}{' '}
             {processCount === 1 ? 'process' : 'processes'}
           </small>
-          {active.uses.map(({ entry, detail, workflow, step, missing, priorRevision, source }) => (
-            <div className="object-use" key={JSON.stringify([entry.p.id,step])}>
+          {active.uses.map(({ entry, detail, workflow, step, missing, priorRevision, source, assignmentId }) => (
+            <div className="object-use" key={JSON.stringify([entry.p.id,step])}
+              ref={origin?.object===active.id && origin.process===entry.p.id && origin.step===step &&
+                origin.assignmentId===assignmentId ? restoredUse : undefined}
+              tabIndex={-1} role="group" aria-label={entry.name+' · '+entry.p.name+' · '+(entry.b?.nodes.find(n=>n.id===step)?.label ?? 'Whole process')}>
               <small>
                 {entry.name} · {entry.p.businessArea}
               </small>
               <strong>{entry.p.name}</strong>
+              <small>Process v{entry.p.version} · {entry.b?'Blueprint v'+entry.b.version:'Blueprint unavailable'}</small>
               <p>{detail}</p>
               {alignment.has(active.id) && <small>{alignment.get(active.id)?.get(entry.p.id)} · Process owner · {entry.p.ownerRole}</small>}
               {summaries.get(active.id)?.has(entry.p.id) && <small>{summaries.get(active.id)?.get(entry.p.id)?.description}</small>}
@@ -333,20 +349,34 @@ function ModelBranches({
                   )}
                   <GoalTrace trace={traces.get(entry.p.id)} />
                   <ProcessPurpose p={entry.p} b={entry.b} plan={entry.s} />
+                  {local && entry.companyId!=='shared' && entry.b && <AssignmentEvidence
+                    key={JSON.stringify([entry.p.version,entry.b.id,entry.b.version,assignmentId])}
+                    scope={{company:entry.companyId,source:entry.p.id,version:entry.p.version,
+                      blueprint:entry.b.id,revision:entry.b.version}}
+                    initial={origin?.object===active.id && origin.process===entry.p.id && origin.step===step &&
+                      origin.assignmentId===assignmentId ? origin.activityDate : undefined}
+                    remember={date=>{
+                      const key=activityKey(entry.p.id,step,assignmentId)
+                      if(date===undefined) activity.current.delete(key)
+                      else activity.current.set(key,date)
+                    }}
+                    id={componentKey(entry.companyId,active.id,assignmentId)} step={step}/>}
                 </>
               )}
               <button onClick={() => select(entry.p)}>
                 Show process details
               </button>
               {workflow && step && !missing && !priorRevision && <button onClick={() => inspect(entry.p,step,{
-                group, scope, coverage, object:active.id, process:entry.p.id, branch:branch.current,
+                activityDate:activity.current.get(activityKey(entry.p.id,step,assignmentId)),
+                group, scope, coverage, step, assignmentId, object:active.id, process:entry.p.id, branch:branch.current,
               })}>Show workflow step on map<ChevronRight /></button>}
               {missing ? (
                 <p>Referenced step unavailable</p>
               ) : (
                 <button
                   onClick={() => {
-                    const place:TreePlace = {group, scope, coverage, object:active.id, process:entry.p.id, branch:branch.current}
+                    const place:TreePlace = {activityDate:activity.current.get(activityKey(entry.p.id,step,assignmentId)),
+                      group, scope, coverage, step, assignmentId, object:active.id, process:entry.p.id, branch:branch.current}
                     if (workflow) workflows(entry.p, source && active.kind!=='Linked workflow' ? {...place,workflowUrl:source.url} : place)
                     else inspect(entry.p, step, place)
                   }}

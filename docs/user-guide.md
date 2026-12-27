@@ -51,9 +51,11 @@ in the heading. The model views use the same records.
   capabilities. Select a linked process to inspect its design. Recheck stale
   links after a revision.
 - **People and tools** shows the roles, agents, workflows, apps and skills
-  used in the selected company. Choose an item to inspect its uses and open
-  the related step. **Back to model** returns to that item when its revision
-  is unchanged. **Full model** includes enterprise comparisons and asset management.
+  used in the selected company. Choose an item, then **Review activity and plans**
+  for a specific assignment. Check the date and compare recorded work with proposed
+  responsibilities. When the same agent supports two steps, each has its own
+  evidence. Open the step and use **Back to model** to return to that assignment
+  when the design and link are unchanged. **Full model** includes enterprise comparisons and asset management.
 
 The lifecycle controls describe what you want to do with a process. Switching
 between them does not change the process status.

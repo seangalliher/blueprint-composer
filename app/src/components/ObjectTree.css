@@ -63,6 +63,18 @@
   border-top: 1px solid var(--pbc-border);
   padding: 12px 0;
 }
+.company-objects .object-use:focus {
+  outline: 2px solid var(--pbc-link);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.company-objects .object-use { padding-inline: 8px; overflow-wrap:anywhere; container-type:inline-size; }
+.company-objects .cp-components h3 { margin:0 0 8px; font-size:1rem; }
+.company-objects .cp-components input { max-width:100%; min-width:0; display:block; margin-block:6px; }
+@container (max-width: 520px) {
+  .company-objects .cp-components .cp-row { grid-template-columns:minmax(0,1fr); }
+}
+.company-objects .object-use > :is(strong,small) { display:block; }
 .pf .company-objects p {
   margin: 6px 0;
   font-size: 14px;

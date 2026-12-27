@@ -30,7 +30,7 @@ export type TreeEntry = {
   collection?: Collection
   links: { type: string; asset: { name: string }; step: string }[]
 }
-type LocalLink={id:string;title:string;kind:string;mode:string;step?:string;detail:string}
+type LocalLink={id:string;assignmentId:string;title:string;kind:string;mode:string;step?:string;detail:string}
 export function indexLocalAssets(list?:AssetList) {
   const index=new Map<string,{asset:AssetList['items'][number];use:AssetList['items'][number]['uses'][number]}[]>()
   for(const asset of list?.items ?? [])for(const use of asset.uses) {
@@ -43,7 +43,7 @@ export function indexLocalAssets(list?:AssetList) {
     for(const {asset,use} of index.get(p.id) ?? []){
       if(!validUse(use,company,p,b))continue
       const mode=asset.kind==='Agent'?'AI agents':asset.kind==='App'?'Apps':asset.kind==='Cowork task'?'Workflows':'Skills'
-      rows.push({id:asset.id,title:asset.name,kind:'Existing '+asset.kind.toLowerCase(),mode,step:use.step,
+      rows.push({id:asset.id,assignmentId:use.id,title:asset.name,kind:'Existing '+asset.kind.toLowerCase(),mode,step:use.step,
         detail:['Owner description',asset.provider,asset.environment,asset.id.slice(0,8),
           use.step?b?.nodes.find(n=>n.id===use.step)?.label:'Whole process',use.owner,use.responsibility,
           'Expected · '+use.goal,handoffDescription(use,p.workflows)].filter(Boolean).join(' · ')})
@@ -67,9 +67,15 @@ type Usage = {
   detail: string
   missing: boolean
   workflow?: boolean
+  assignmentId?:string
   source?:WorkflowLink
   priorRevision?: boolean
 }
+export function componentKey(company:string, object:string, assignment?:string) {
+  const assetId=JSON.stringify([company,object])
+  return assignment ? JSON.stringify([assetId,assignment]) : assetId
+}
+
 export type CompanyObject = {
   id: string
   title: string
@@ -204,7 +210,7 @@ export function indexObjects(entries: TreeEntry[], company: string) {
         )
       }
     for(const ref of entry.existing ?? [])
-      add(['existing',ref.id],ref.kind,ref.title,{detail:ref.detail,step:ref.step})
+      add(['existing',ref.id],ref.kind,ref.title,{detail:ref.detail,step:ref.step,assignmentId:ref.assignmentId})
     for (const w of p.workflows) {
       const ref = studioWorkflowIdentity(w.url)
       if(ref)for(const item of ownerReferences(w,b))

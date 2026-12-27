@@ -262,8 +262,12 @@ export function CompanyModel({
             onChange={(e) => change({ term: e.target.value, processId: '' })}
           />
         </label>
-        {workspace || tree ? (
+        {(workspace || tree) && restore && 'object' in restore && !sample &&
+          !assets.items && !assets.failed && restore.assignmentId ?
+          <p role="status">Restoring the selected assignment…</p> :
+          workspace || tree ? (
           <ObjectTree
+            local={!sample}
             key={company}
             restore={restore && 'object' in restore ? restore : undefined}
             entries={workspace?entries.filter(e=>e.companyId===company):entries}

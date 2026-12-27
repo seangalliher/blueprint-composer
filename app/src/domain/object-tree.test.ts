@@ -198,12 +198,15 @@ it('shows the human owner of each agent use within the right company and revisio
 it('restores a shared agent from its searched branch only within the same scoped design', () => {
   const entries = [entry('from','a'), entry('use','a'), entry('outside','b')]
   const object = indexObjects(entries,'a').processes.get('from')!.find(o=>o.kind==='Agent')!.id
-  const render = (process:string, matches:TreeEntry[]) => renderToStaticMarkup(createElement(ObjectTree, {
+  const render = (process:string, matches:TreeEntry[],place:{step?:string;assignmentId?:string}={}) => renderToStaticMarkup(createElement(ObjectTree, {
     traces:new Map(), company:'a', entries, matches, term:'Invoice',
-    restore:{group:'Agents',object,process,branch:'from'},
+    restore:{group:'Agents',object,process,branch:'from',...place},
     select:()=>{}, inspect:()=>{}, workflows:()=>{},
   }))
   expect(render('use',[entries[0]])).toContain('Back to model')
+  expect(render('use',[entries[0]],{step:collection.assets.agent.agentStep})).toContain('Back to model')
+  expect(render('use',[entries[0]],{step:'removed'})).not.toContain('Back to model')
+  expect(render('use',[entries[0]],{assignmentId:'removed'})).not.toContain('Back to model')
   expect(render('outside',[entries[0]])).not.toContain('Back to model')
   expect(render('use',[entries[1]])).not.toContain('Back to model')
   entries[1]=entry('use','a',{...b,version:b.version+1})

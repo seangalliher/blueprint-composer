@@ -417,6 +417,19 @@ it('requires exact workflow activity on the chosen day, even for a published pro
       new Map(),
       (company,process)=>company==='one' && process.id===p.id ? journal.studioChecks??[] : [],
     )
+  const withAgent = {...entry,existing:b.nodes.slice(0,2).map((n,i)=>({
+    id:'agent', assignmentId:'link-'+i, title:'Supplier review',kind:'Existing agent',
+    mode:'AI agents',detail:'Role '+i,step:n.id,
+  }))}
+  const coverage=groupCoverage(directory,[withAgent],new Map(),[],[],[],fixture().history,'2026-01-01')
+  const uses=coverage.rows[0].components.filter(c=>c.kind==='Existing agent')
+  expect(uses).toHaveLength(2)
+  expect(uses[0].assetId).toBe(uses[1].assetId)
+  expect(uses[0].id).not.toBe(uses[1].id)
+  expect(coverageFor(coverage,'one',false,'','',uses[1].assetId).total).toBe(1)
+  const onlySecond={...coverage.rows[0],cases:coverage.rows[0].cases.map(c=>({...c,visits:[{step:b.nodes[1].id,cases:1}]}))}
+  expect(componentView(onlySecond,uses[0].id)?.reports).toEqual([])
+  expect(componentView(onlySecond,uses[1].id)?.reports).toMatchObject([{workflow:false,count:1}])
   const data = snapshot(fixture())
   const row = data.rows[0]
   expect(phases.Build(row)).toBe(true)

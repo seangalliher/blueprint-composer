@@ -17,7 +17,11 @@ export function ComponentComparison({
   id,
   mode,
   embedded = false,
+  inTree = false,
+  related = true,
 }: {
+  inTree?: boolean
+  related?: boolean
   embedded?: boolean
   row: Coverage['rows'][number]
   id: string
@@ -28,11 +32,11 @@ export function ComponentComparison({
   const { selected, people, reports, plans, build } = view
   return (
     <section className="cp-table" aria-label="Component comparison">
-      {!embedded && <h4>{selected.name}</h4>}
+      {inTree ? <h3>{selected.name}</h3> : !embedded && <h4>{selected.name}</h4>}
       {selected.stepName && (!embedded || !selected.name.endsWith(' · '+selected.stepName)) && <p>Linked step · {selected.stepName}</p>}
       {selected.role && <p>Designed responsibility · {selected.role}</p>}
       {selected.task && <p>Designed task · {selected.task}</p>}
-      {selected.workflow && <p>{selected.detail}</p>}
+      {!inTree && (selected.workflow || selected.kind.startsWith('Existing ')) && <p>{selected.detail}</p>}
       {mode !== 'To-be' && build && <p>
         Last saved Studio check · {build.lifecycle} · Service revision {build.service} · Blueprint v{build.revision}
         <br />{build.conflict?.discrepancy ?? (build.current ? 'Matches this design' : 'Different design revision')}. Check live state separately.
@@ -94,7 +98,7 @@ export function ComponentComparison({
           </section>
         )}
       </div>
-      {!embedded && <h4>Related process evidence</h4>}
+      {!embedded && related && <h4>Related process evidence</h4>}
     </section>
   )
 }
@@ -161,7 +165,7 @@ function Filters({
   )
   const components = new Map(
     scope.rows.flatMap((r) =>
-      r.components.filter((c) => !c.missing).map((c) => [c.id, r.label + ' · ' + c.name] as const),
+      r.components.filter((c) => !c.missing).map((c) => [c.assetId, r.label + ' · ' + c.name] as const),
     ),
   )
   function clear() {
@@ -330,7 +334,9 @@ function Filters({
             Current design · Process {r.version ? 'v' + r.version : 'missing'} · Blueprint{' '}
             {r.revision ? 'v' + r.revision : 'missing'}
           </small>
-          {component && <ComponentComparison row={r} id={component} mode={mode} />}
+          {component && r.components.filter(c=>c.assetId===component && !c.missing).map(c=>
+            <ComponentComparison key={c.id} row={r} id={c.id} mode={mode} related={false}/>)}
+          {component && <h4>Related process evidence</h4>}
           {(r.caps.some((c) => !c.current) || r.components.some((c) => c.missing)) && (
             <p>Check outdated capability or component links.</p>
           )}

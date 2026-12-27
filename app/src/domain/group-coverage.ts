@@ -10,7 +10,7 @@ import type { TreeEntry } from './object-tree.js'
 import type { Holding } from './ownership.js'
 import { fieldValue } from './operating-history.js'
 import { activeReports, type Report } from './operating-history.js'
-import { indexObjects } from './object-tree.js'
+import { componentKey, indexObjects } from './object-tree.js'
 import { companyLabel } from './companies.js'
 import { studioWorkflowIdentity } from './process-catalog.js'
 
@@ -58,8 +58,11 @@ export function groupCoverage(
               l.processVersion === p?.version,
           })),
       ) ?? []
-    const components = (objects.get(id) ?? []).map((o) => {
-      const use = o.uses.find((u) => u.entry.p.id === id && !u.missing && !u.priorRevision)
+    // The company filter groups by asset. Preserve each individual assignment
+    // within a process so a report for one step never stands in for another.
+    const components = (objects.get(id) ?? []).flatMap(o =>
+      o.uses.filter(u => u.entry.p.id === id).map(use => {
+      const assetId = componentKey(a.companyId, o.id)
       const node = b?.nodes.find((n) => n.id === use?.step)
       const assignment = entry?.valid
         ? entry.s?.assignments.find((x) => x.stepId === node?.id)
@@ -77,10 +80,11 @@ export function groupCoverage(
       const owner = o.kind === 'Process owner'
       const agent = o.kind === 'Agent step' || o.kind === 'Agent'
       return {
-        id: JSON.stringify([a.companyId, o.id]),
+        id: componentKey(a.companyId,o.id,use.assignmentId),
+        assetId,
         name: o.kind + ' · ' + (link?.name ?? o.title),
         kind: o.kind,
-        missing: !use || entry?.companyId !== a.companyId || b?.id !== a.blueprintId,
+        missing: use.missing || !!use.priorRevision || entry?.companyId !== a.companyId || b?.id !== a.blueprintId,
         detail: use?.detail,
         step: node?.id,
         stepName: node?.label,
@@ -88,7 +92,7 @@ export function groupCoverage(
         task: agent ? assignment?.contribution : undefined,
         workflow: use?.workflow ? o.id : undefined,
       }
-    })
+    }))
     const observations = active
       .filter((r) => r.company === a.companyId && r.process === id)
       .map((r) => ({
@@ -327,7 +331,7 @@ export function coverageFor(
       group.has(r.company) &&
       (!source || r.source === source) &&
       (!cap || r.caps.some((c) => c.id === cap && c.current)) &&
-      (!component || r.components.some((c) => c.id === component && !c.missing)),
+      (!component || r.components.some((c) => (c.assetId === component || c.id === component) && !c.missing)),
   )
   const count = (items: Row[]) => new Set(items.map((r) => r.source)).size
   return {
