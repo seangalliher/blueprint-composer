@@ -473,6 +473,8 @@ Agent Host Protocol 1.0.0 and exited with code 0. No GitHub credential,
 model session or document was used. This checks attachment only.
 
 To repeat, run **Standalone host compatibility** in GitHub Actions.
+Select **arm64** for Apple silicon or **intel** for x64. Both choices
+also run Linux. Report macOS results for the tested architecture only.
 Each job starts a standalone host in an isolated home under the platform’s
 standard Code profile. The first probe specifies that profile. The second
 uses default discovery. Both must select the same standalone instance,

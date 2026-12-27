@@ -1,6 +1,13 @@
 name: Standalone host compatibility
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: macOS architecture to check alongside Linux
+        type: choice
+        required: true
+        default: arm64
+        options: [arm64, intel]
 permissions:
   contents: read
 jobs:
@@ -9,7 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os:
+          - ubuntu-latest
+          - ${{ inputs.mac == 'intel' && 'macos-26-intel' || 'macos-latest' }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -32,6 +41,7 @@ jobs:
           esac
           node --version
           uname -sm
+          if [ "$(uname -s)" = Darwin ]; then sw_vers -productVersion; fi
           dir=$(mktemp -d)
           curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 "https://update.code.visualstudio.com/latest/$platform/stable" -o "$dir/cli.tar.gz"
           tar -xzf "$dir/cli.tar.gz" -C "$dir" code
