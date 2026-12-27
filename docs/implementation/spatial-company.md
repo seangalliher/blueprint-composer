@@ -12,7 +12,11 @@ on turning a procedure or catalog process into a reviewed Studio workflow.
 [Try the optional company tour](../../studies/company-tour/README.md).
 It includes three synthetic company adoptions. Two have guided stops. All
 three support tracing the full graph in 2D or 3D, including alternate
-outcomes and steps omitted from the guided path. The lifecycle and comparison views below are proposed.
+outcomes and steps omitted from the guided path. North Manufacturing also supports the **What if…** rehearsal,
+editable cost assumptions, and **Design history** across three saved sample
+revisions with separate enterprise membership. The history and rehearsal
+use fictional data. Connecting a user's workspace and operating evidence
+remains future work.
 
 ## The first minute
 

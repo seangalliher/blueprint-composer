@@ -61,10 +61,11 @@ export function mount(canvas, virtual, choose, map) {
     zone()
     for (const {
       kind,
+      change,
       point: [x, , z],
     } of map.route) {
       zone()
-      cyl(x, 0, z, 1.28, 0.16, steel)
+      cyl(x, 0, z, 1.28, 0.16, change ? (change === 'Added' ? pine : orange) : steel)
       cyl(x, 0.1, z, 1.23, 0.07, white)
       if (kind === 'agent') part(new T.OctahedronGeometry(0.69), pine, x, 0.96, z)
       else if (kind === 'decision') box(x, 0.69, z, 1, 0.91, 1, orange, Math.PI / 4)
@@ -771,6 +772,16 @@ export function mount(canvas, virtual, choose, map) {
   }
   frame = requestAnimationFrame(draw)
   return {
+    pose() {
+      return { position: cam.position.clone(), zoom: cam.zoom }
+    },
+    restore(pose) {
+      if (!pose || !map) return
+      cam.position.copy(pose.position)
+      cam.zoom = pose.zoom
+      controls.update()
+      size()
+    },
     scenario(manual, second) {
       if (!site || (analyst.visible === manual && extraReceipt.visible === second)) return
       analyst.visible = manual

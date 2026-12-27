@@ -1,8 +1,10 @@
 import { addMoney, money, multiplyMoney, subtractMoney, MONEY_SCALE } from '../../app/src/domain/economics'
 import { replay } from './replay.mjs'
+import { timeline } from './history.mjs'
 import { trace } from './layout.mjs'
 import { mount } from './render.js'
-const { companies, shared } = STUDY
+const { companies, shared, snapshots } = STUDY
+const revisions = timeline(snapshots.map((s) => s.model))
 const $ = (id) => document.getElementById(id)
 const dialog = document.querySelector('dialog'),
   canvas = document.querySelector('canvas')
@@ -66,7 +68,12 @@ $('trycase').onclick = () => {
   restartCase()
   $('receipts').focus()
 }
-$('receipts').onchange = $('approach').onchange = restartCase
+$('receipts').onchange = restartCase
+$('approach').onchange = () => {
+  decision = ''
+  started = false
+  choose(index)
+}
 $('original').onclick = () => {
   $('scenario').hidden = true
   $('trycase').hidden = false
@@ -100,14 +107,26 @@ function choose(i, manual = true) {
   $('comparison').hidden = !sim || !['cost', 'combined'].includes(lens)
   if (!$('comparison').hidden) estimate()
   if (sim && lens === 'risk') s.detail = controls[index]
-  if (sim && lens === 'both') s.detail += ' ' + controls[index]
+  if (sim && ['people', 'both', 'combined'].includes(lens) && (i === 1 || i === 2)) {
+    const other = replay(STUDY.short, $('receipts').value, !assisted, '')[i]
+    s.detail +=
+      '\n' +
+      (assisted ? 'Current' : 'Proposed') +
+      ' · ' +
+      other[0] +
+      ' · ' +
+      (i === 1 ? other[2].split('.')[0] : other[1]) +
+      '.'
+  }
+  if (sim && lens === 'both') s.detail += '\nControl · ' + controls[index]
   if (sim && lens === 'cost') s.detail = 'Illustrative USD costs for the entire review. No measured savings.'
   const waiting = sim && !decision && i === 3
   const announceDecision = waiting && $('review').hidden
   $('review').hidden = !waiting
   if (announceDecision) $('story').focus()
   $('open').hidden = sim
-  $('trace').hidden = sim || !source.route.length
+  $('dates').hidden = sim || source !== companies[0]
+  $('trace').hidden = sim || !$('timeline').hidden || !source.route.length
   for (const id of ['stations', 'pins', 'route']) {
     if (model !== companies[0]) break
     const node = $(id).children[2]
@@ -121,7 +140,7 @@ function choose(i, manual = true) {
   }
   for (const id of ['stations', 'pins', 'route']) {
     Array.from($(id).children).forEach((button, k) =>
-      button.setAttribute('aria-current', String(k === index)),
+      button.setAttribute('aria-current', String(Number(button.dataset.index ?? k) === index)),
     )
   }
   $('story').replaceChildren(
@@ -137,7 +156,10 @@ function choose(i, manual = true) {
         s.role +
         (s.shared ? ' · ' + shared.name : ''),
     ),
-    make('strong', (sim ? (assisted ? 'Proposed · ' : 'Current · ') : '') + s.title),
+    make(
+      'strong',
+      (sim ? (assisted ? 'Proposed · ' : 'Current · ') : s.change ? s.change + ' · ' : '') + s.title,
+    ),
     make('p', s.detail),
   )
   if (model.layout) {
@@ -275,7 +297,57 @@ function jump(i) {
   choose(i)
 }
 $('trace').onclick = () => load(!renderer, !model.layout, model.route[index].key)
-function load(flat, all = false, selected) {
+$('when').max = snapshots.length - 1
+function summarize() {
+  const position = $('when').valueAsNumber
+  const current = snapshots[position],
+    prior = snapshots[position - 1]
+  const enterprise = $('scope').value === 'Enterprise'
+  const title = current.date + ' · ' + model.company + ' · v' + model.revision
+  $('when').setAttribute('aria-valuetext', title)
+  const changes = model.route.filter((s) => s.change)
+  const info = prior
+    ? 'Compared with v' +
+      prior.model.revision +
+      ' · ' +
+      changes.filter((s) => s.change === 'Added').length +
+      ' added · ' +
+      model.removed.length +
+      ' removed · ' +
+      changes.filter((s) => s.change === 'Links changed').length +
+      ' steps with changed links'
+    : 'Initial sample design'
+  const text = enterprise
+    ? current.members.length +
+      ' companies · ' +
+      current.members
+        .map(
+          (id) =>
+            companies.find((c) => c.scope[0] === id).company +
+            (prior && !prior.members.includes(id) ? ' (added)' : ''),
+        )
+        .join(', ')
+    : [
+        ...changes.filter((s) => s.change === 'Added').map((s) => 'Added ' + s.title),
+        ...model.removed.map((label) => 'Removed ' + label),
+      ].join(' · ')
+  $('summary').replaceChildren(
+    make('strong', title),
+    make('small', info),
+    make('small', text || 'Sample dates describe designs only. No deployment evidence.'),
+  )
+}
+$('scope').onchange = summarize
+$('dates').onclick = () => {
+  const open = $('timeline').hidden
+  $('scope').selectedIndex = 0
+  $('when').value = '0'
+  load(!renderer, open, model.route[index].id, open)
+  if (open) $('when').focus()
+}
+$('when').oninput = () => load(!renderer, true, model.route[index].id, true)
+function load(flat, all = false, selected, past = false) {
+  const previousPose = past && !$('timeline').hidden ? renderer?.pose() : undefined
   const next = companies[$('company').selectedIndex]
   pause()
   source = next
@@ -283,10 +355,13 @@ function load(flat, all = false, selected) {
   $('scenario').hidden = true
   $('trycase').hidden = source !== companies[0] || all
   history = []
-  model = all || !next.route.length ? trace(next) : next
+  $('timeline').hidden = !past
+  $('dates').textContent = past ? 'Return to baseline' : 'Design history'
+  model = past ? revisions[$('when').valueAsNumber] : all || !next.route.length ? trace(next) : next
+  if (past) summarize()
   index = Math.max(
     0,
-    model.route.findIndex((s) => s.key === selected),
+    model.route.findIndex((s) => s.key === selected || s.id === selected),
   )
   $('trace').hidden = !source.route.length
   $('trace').textContent = model.layout ? 'Guided overview' : 'Trace all steps'
@@ -314,6 +389,15 @@ function load(flat, all = false, selected) {
               ? s.name
               : i + 1 + '. ' + s.name,
         )
+        if (s.change) {
+          button.dataset.change = s.change
+          button.textContent =
+            (id === 'pins' ? (s.change === 'Added' ? '+ ' : 'Δ ') : s.change + ' · ') + button.textContent
+        }
+        if (past && id === 'route') {
+          button.dataset.slot = s.slot
+          button.dataset.index = i
+        }
         if (id === 'pins') button.tabIndex = -1
         if (id === 'route') button.append(make('span', s.role))
         button.onclick = () => jump(i)
@@ -321,7 +405,23 @@ function load(flat, all = false, selected) {
       }),
     )
   }
+  $('route').classList.toggle('fixed', past)
+  if (past) {
+    const slots = Array.from($('route').children).sort((a, b) => a.dataset.slot - b.dataset.slot)
+    const cells = []
+    for (const button of slots) {
+      while (cells.length < Number(button.dataset.slot)) {
+        const space = make('div', '')
+        space.setAttribute('aria-hidden', 'true')
+        space.dataset.index = -1
+        cells.push(space)
+      }
+      cells.push(button)
+    }
+    $('route').replaceChildren(...cells)
+  }
   mode(flat)
+  renderer?.restore(previousPose)
 }
 companies.forEach((c) => $('company').add(new Option(c.company, c.scope[0])))
 $('company').onchange = () => load(!renderer)

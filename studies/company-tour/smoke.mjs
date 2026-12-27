@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { createRequire } from 'node:module'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
+import { timeline } from './history.mjs'
 import { trace } from './layout.mjs'
 import { project } from './model.mjs'
 import { fixtures, study } from './dist/fixtures.mjs'
@@ -9,6 +10,22 @@ const { chromium, expect } = createRequire(new URL('../../app/package.json', imp
 )
 const { current, blueprint, process: p, stops } = fixtures[0]
 const first = study.companies[0]
+const models = study.snapshots.map((s) => s.model)
+const versions = timeline(models)
+assert.throws(() => timeline([models[0], study.companies[1]]), /company/)
+assert.throws(() => timeline([models[1], models[0]]), /order/)
+assert.deepEqual(versions[2].removed, ['Check the second receipt'])
+assert.equal(versions[2].route.filter((s) => s.change === 'Added').length, 1)
+assert.equal(versions[2].route.filter((s) => s.change === 'Links changed').length, 3)
+for (const version of versions) {
+  for (const step of versions[0].route) {
+    const current = version.route.find((n) => n.id === step.id)
+    assert.deepEqual(current.point, step.point)
+    assert.equal(JSON.parse(current.key)[5], version.revision)
+  }
+  assert.equal(new Set(version.route.map((n) => JSON.stringify(n.point))).size, version.route.length)
+  assert.ok(version.route.some((s) => s.kind === 'approval'))
+}
 assert.equal(first.route[3].shared, study.companies[1].route[3].shared)
 assert.equal(first.route[3].key === study.companies[1].route[3].key, false)
 assert.ok(first.unmapped.includes('invoice-stop'))
@@ -77,6 +94,41 @@ try {
     await checkAccess(page, 'Exact step')
     await page.keyboard.press('Escape')
     await expect(at('open')).toBeFocused()
+    await at('dates').click()
+    await expect(at('when')).toBeFocused()
+    if (!small) await at('rotate').click()
+    const spot = () =>
+      at(small ? 'route' : 'pins')
+        .locator('button')
+        .filter({ hasText: small ? 'AP owner reviews' : 'Approval' })
+        .evaluate((el) => [el.offsetLeft, el.offsetTop])
+    await page.waitForTimeout(240)
+    const initialSpot = await spot()
+    await at('when').press('ArrowRight')
+    await expect(at('summary')).toContainText('Added Check the second receipt')
+    await expect(at('story')).toContainText('Links changed')
+    await at('when').press('ArrowRight')
+    await expect(at('summary')).toContainText('Removed Check the second receipt')
+    await expect(at('story')).toContainText('Check for reversed receipts')
+    await page.waitForTimeout(240)
+    const finalSpot = await spot()
+    assert.ok(
+      finalSpot.every((p, i) => Math.abs(p - initialSpot[i]) < 6),
+      JSON.stringify({ initialSpot, finalSpot }),
+    )
+    await at('scope').selectOption('Enterprise')
+    await expect(at('summary')).toContainText('Peak Supply (added)')
+    await at('open').click()
+    await expect(at('title')).toContainText('Blueprint v3')
+    await expect(page.locator('li.active')).toContainText('Check matching facts')
+    await at('close').click()
+    await checkAccess(page, 'Revision comparison')
+    if (!small) await page.screenshot({ path: 'dist/history.png', fullPage: true })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await at('scope').selectOption('Company')
+    await expect(at('summary')).not.toContainText('Peak Supply')
+    await at('dates').click()
+    await expect(at('story')).toContainText('10 billed · 8 received')
     await at('trycase').click()
     await expect(at('story')).toContainText('8 + 2 units received')
     await at('next').click()
@@ -85,7 +137,16 @@ try {
     await expect(at('story')).toContainText('8 + 2 − 2')
     for (const variant of ['manual', 'assisted']) {
       await at('approach').selectOption(variant)
-      for (let step = 0; step < 2; step++) await at('next').click()
+      if (variant === 'manual') {
+        for (let step = 0; step < 2; step++) await at('next').click()
+        await at('approach').selectOption('assisted')
+        await expect(at('story')).toContainText('Proposed · Agent drafts')
+        await expect(at('story')).toContainText('Current · AP analyst')
+        await at('approach').selectOption('manual')
+      } else {
+        await expect(at('story')).toContainText('Waiting for independent review')
+        await at('prev').click()
+      }
       await expect(at('story')).toContainText(variant === 'manual' ? 'Analyst prepares' : 'Agent drafts')
       if (!small && variant === 'assisted') await page.screenshot({ path: 'dist/rehearsal.png' })
       await at(small ? 'route' : 'stations')
@@ -127,6 +188,19 @@ try {
     await checkAccess(page, 'Sample invoice costs')
     await at('lens').selectOption('both')
     await expect(at('story')).toContainText('Check the recorded decision')
+    for (const receipt of ['short', 'split', 'reversal']) {
+      await at('receipts').selectOption(receipt)
+      for (const method of ['assisted', 'manual']) {
+        await at('approach').selectOption(method)
+        await at(small ? 'route' : 'stations')
+          .locator('button')
+          .last()
+          .click()
+        await expect(at('story')).toContainText('Waiting for independent review')
+        await at('reject').click()
+        await expect(at('story')).toContainText('Sent back')
+      }
+    }
     await at('original').click()
     await at('next').click()
     await expect(at('story')).toContainText('10 billed · 8 received')

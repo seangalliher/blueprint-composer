@@ -4,6 +4,7 @@ import { initialProcessCatalog } from '../../app/src/domain/process-catalog'
 import { assess } from '../../app/src/domain/company-design'
 import { decodeProcessPack } from '../../app/src/domain/process-packs'
 import { collectionKey } from '../../app/src/domain/collections'
+import { requireValidBlueprint } from '../../app/src/domain/blueprint'
 import { project } from './model.mjs'
 
 const pack = decodeProcessPack(
@@ -142,9 +143,47 @@ export const fixtures = originals.map((source, i) => {
               detail: a.process.objective + ' No measured results yet.',
             },
           ]
-  return { current, blueprint, process, stops }
+  return { current, blueprint, process, stops, adoption }
+})
+const revisions: {
+  date: string
+  version: number
+  members: number[]
+  insert?: { id: string; label: string; description: string; after: string; before: string }
+}[] = JSON.parse(readFileSync('revisions.json', 'utf8'))
+const snapshots = revisions.map(({ date, version, members, insert }) => {
+  const { blueprint, process, adoption, stops } = fixtures[0]
+  const graph = structuredClone(blueprint)
+  graph.version = version
+  if (insert) {
+    const { after, before, ...node } = insert
+    const rule = graph.nodes.find((n) => n.id === 'invoice-check')!
+    graph.nodes.push({ ...rule, ...node })
+    const link = graph.edges.findIndex((e) => e.from === after && e.to === before)
+    if (link < 0) throw Error('Invalid sample dependency')
+    graph.edges.splice(
+      link,
+      1,
+      { id: after + '-to-' + node.id, from: after, to: node.id },
+      { id: node.id + '-to-' + before, from: node.id, to: before },
+    )
+  }
+  requireValidBlueprint(graph)
+  const current = assess(
+    companies[0].id,
+    { pack: 'Acquisition', environment: 'Independent' },
+    { companies: members.map((j) => companies[j]), adoptions: [adoption] },
+    [...catalog, process],
+    [...originals, graph],
+  )
+  return {
+    date,
+    model: project(current, graph, process.id, stops),
+    members: members.map((j) => companies[j].id),
+  }
 })
 export const study = {
+  snapshots,
   short: collection.cases.find((c) => c.name === 'Short delivery')!,
   shared,
   companies: fixtures.map(({ current, blueprint, process, stops }) =>

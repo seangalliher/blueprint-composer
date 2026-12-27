@@ -1,0 +1,27 @@
+[
+  { "date": "2026-01-12", "version": 1, "members": [0, 1] },
+  {
+    "date": "2026-02-16",
+    "version": 2,
+    "members": [0, 1],
+    "insert": {
+      "id": "invoice-count",
+      "label": "Check the second receipt",
+      "description": "Confirm that a second receipt belongs to the billed order line.",
+      "after": "invoice-evidence",
+      "before": "invoice-check"
+    }
+  },
+  {
+    "date": "2026-03-23",
+    "version": 3,
+    "members": [0, 1, 2],
+    "insert": {
+      "id": "invoice-reversal",
+      "label": "Check for reversed receipts",
+      "description": "Verify net posted receipt units after reversals before continuing to the evidence decision.",
+      "after": "invoice-check",
+      "before": "invoice-ready"
+    }
+  }
+]

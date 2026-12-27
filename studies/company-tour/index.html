@@ -15,9 +15,20 @@
       <label
         >Company
         <select id="company"></select></label
-      ><small>Sample data</small><button id="trace">Trace all steps</button
-      ><button id="change">Show 2D</button>
+      ><small>Sample data</small><button id="dates">Design history</button
+      ><button id="trace">Trace all steps</button><button id="change">Show 2D</button>
     </header>
+    <div id="timeline" role="region" aria-label="Sample design history" hidden>
+      <label>Saved design <input type="range" id="when" min="0" step="1" value="0" /></label>
+      <label
+        >Scope
+        <select id="scope">
+          <option>Company</option>
+          <option>Enterprise</option>
+        </select></label
+      >
+      <div id="summary" role="status"></div>
+    </div>
     <main>
       <aside>
         <h2 id="area"></h2>

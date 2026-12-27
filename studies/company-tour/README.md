@@ -4,6 +4,21 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Inspect a design over time
+
+Choose **Design history** in North Manufacturing. Move the slider with the
+arrow keys. The three dated drafts in revisions.json use the supplier invoice
+sample as their common base. February adds a second receipt check. March
+replaces it with a reversal check at a different point in the process. Select
+a changed step to see its old and new dependencies. The signs + and Δ mark
+new steps and changed links. The corresponding 2D buttons spell out the
+changes. Open the blueprint to inspect that exact version.
+
+Company scope lists edits to the selected process. Enterprise scope also
+shows which sample companies existed at that date. The graph remains scoped
+to North Manufacturing. Dates represent saved design examples only. This
+offline study cannot access workspaces, environments or deployment history.
+
 ## Rehearse a decision
 
 In North Manufacturing, choose **What if…**. Use the same invoice for Current
@@ -11,7 +26,8 @@ and Proposed. Change the receipt history to see the two extra cartons appear
 or disappear. Compare who prepares the brief and try to skip straight to
 Leadership. The rehearsal waits for an independent human choice even when
 the quantity now matches. Retain the draft or send the brief back. Changing
-the approach or receipt history starts a fresh rehearsal.
+the approach preserves your place and clears the decision. Changing the
+receipt history resets the rehearsal to the warehouse.
 
 Select **Roles + cost** to edit the January 2026 synthetic assumptions.
 At 500 reviews, 12 manual minutes versus 7 assisted minutes at $48 per hour,
@@ -29,6 +45,10 @@ a Studio workflow, rewrite the blueprint or represent saved company revisions.
 Use Node 24 with the development dependencies installed in app. From
 studies/company-tour run `npm ci --ignore-scripts`, then `npm run build`.
 Open dist/Tour.html in Edge. This single file works offline.
+
+The Company tour study workflow checks changes to this study and its invoice
+sample independently of the Windows installer. It runs offline browser checks
+after installing the pinned dependencies.
 
 Run `npm test` for the headless Edge walkthrough. Set PBC_A11Y and
 PBC_A11Y_MATRIX to 1 for accessibility checks across five layouts.

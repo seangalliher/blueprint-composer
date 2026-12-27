@@ -1,0 +1,46 @@
+name: Company tour study
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - studies/company-tour/**
+      - samples/collections/vendor-invoice-exceptions.blueprint.json
+      - .github/workflows/company-tour.yml
+  pull_request:
+    paths:
+      - studies/company-tour/**
+      - samples/collections/vendor-invoice-exceptions.blueprint.json
+      - .github/workflows/company-tour.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: company-tour-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: studies/company-tour
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: app
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Check offline tour, timeline and human review in Edge
+        run: npm test
+        env:
+          PBC_A11Y: '1'
+          PBC_A11Y_MATRIX: '1'
