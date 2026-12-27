@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { proposalQueries } from '../domain/proposal-comparison'
-import { capture, compareFiles, reopen, settings, type SettingKey, type Snapshot } from '../domain/company-snapshot'
+import { financeCoverage, importWarning, reviewPair } from '../domain/finance-coverage'
+import { compareFiles, reopen, settings, type SettingKey, type Snapshot } from '../domain/company-snapshot'
 import { downloadText } from '../ui/workbench'
 
 async function read(file?: File) {
@@ -23,6 +24,7 @@ function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
   const [source, setSource] = useState('')
   const [entity, setEntity] = useState('')
   const [saved, setSaved] = useState(false)
+  const [minimum, setMinimum] = useState('')
   const [snapshot, show] = useState<Snapshot>()
   const [other, compare] = useState<Snapshot>()
   const [message, say] = useState('')
@@ -45,12 +47,20 @@ function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
     const id = serial.current
     lock(true)
     try {
-      const value = saved ? reopen(await read(file)) : capture(source, entity,
-        await read(company.current?.files?.[0]), await read(ledger.current?.files?.[0]))
+      if (saved) {
+        const value = reopen(await read(file))
+        if (id !== serial.current) return
+        if (!value) return say('Choose a private Finance snapshot from Composer.')
+        const warning = importWarning(value, minimum)
+        if (warning) return say(warning)
+        return show(value)
+      }
+      const files = [company.current?.files?.[0], ledger.current?.files?.[0]]
+      const [first, second] = await Promise.all(files.map(f => f ? read(f) : ''))
       if (id !== serial.current) return
-      if (!value) return say(saved ? 'Choose a private Finance snapshot from Composer.' :
-        'Expected one legal entity and one ledger for this company and host. Check both queries and files. Missing data is unknown.')
-      show(value)
+      const review = reviewPair(source, entity, first, second)
+      if (!review.snapshot) return say('Expected one legal entity and one ledger. ' + review.message)
+      show(review.snapshot)
     } catch {
       if (id === serial.current) say('Choose a valid UTF-8 JSON file for each input, up to 16 KiB each.')
     } finally {
@@ -65,6 +75,8 @@ function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
     const value = await read(file).then(reopen).catch(() => undefined)
     if (id !== serial.current) return
     if (!value || !compareFiles(snapshot, value)) return say('Select a snapshot from the same host and company.')
+    const warning = importWarning(value, saved ? minimum : '')
+    if (warning) return say(warning)
     compare(value)
   }
   const changes = snapshot && other && compareFiles(snapshot, other)
@@ -76,8 +88,13 @@ function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
         <option value="snapshot">Private snapshot</option>
       </select>
     </label>
-    {saved ? <label>Open private snapshot<input type="file" accept=".json"
-      onChange={e => void inspect(e.target.files?.[0])} /></label> : <>
+    {saved ? <>
+      <label>Earliest import date (UTC, optional)<input type="date" value={minimum}
+        onChange={e => { clear(); setMinimum(e.target.value) }} /></label>
+      <small>Applies to both files. Import dates cannot establish when Finance was read.</small>
+      <label>Open private snapshot<input key={minimum} type="file" accept=".json"
+        onChange={e => void inspect(e.target.files?.[0])} /></label>
+    </> : <>
       <label>Source Finance address<input value={source} placeholder="example.operations.dynamics.com"
         onChange={e => { clear(); setSource(e.target.value) }} /></label>
       <label>Source legal entity<input value={entity} maxLength={4} placeholder="USMF"
@@ -96,6 +113,13 @@ function Review({ draft, apply }: Parameters<typeof CompanySnapshot>[0]) {
     {snapshot && <>
       <h3>{snapshot.entity} · <bdi>{snapshot.host}</bdi></h3>
       <p>Imported {snapshot.importedAt}. File origin and export time are unverified. Dimensions, structures and the definitions behind these names still need review.</p>
+      <details>
+        <summary>Where the four settings come from</summary>
+        {financeCoverage.projections.map(item => <p key={item.set}>
+          {item.name} · {item.covers.join(', ')}
+        </p>)}
+        <small>Coverage profile · {financeCoverage.version}. File contents are unverified.</small>
+      </details>
       <button type="button" onClick={() => downloadText('private-finance-snapshot.json', JSON.stringify(snapshot, null, 2))}>
         Download private snapshot
       </button>

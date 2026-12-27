@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { compareProposal, proposalQueries, type Proposal } from './proposal-comparison'
+import { financeCoverage, importWarning, reviewPair } from './finance-coverage'
 import { capture, compareFiles, reopen } from './company-snapshot'
 import { emptyProfile } from './entity-intent'
 
@@ -73,6 +74,43 @@ it('blocks incomplete and mixed observations before any settings can be reused',
     JSON.stringify({...ledger,'@odata.nextLink':'more'}),
   ]) expect(capture(host, 'ABC', first, invalid)).toBeUndefined()
   expect(capture(host,'ABC',first.replace('abc','def'),second)).toBeUndefined()
+})
+
+it('attributes coverage gaps without disclosing the response or permitting partial reuse', () => {
+  const left = JSON.stringify(company)
+  const right = JSON.stringify(ledger)
+  const inspect = (raw:string) => reviewPair(host, 'ABC', left, raw)
+  const row = ledger.value[0]
+  const cases = [
+    ['', 'Choose a file'],
+    ['{','Invalid JSON'],
+    [right.replace('"ABC"', '"DEF","LegalEntityId":"ABC"'), 'Duplicate or unsafe'],
+    [right.replace(host,'other.operations.dynamics.com'), 'Source address differs'],
+    [right.replace('ABC','DEF'), 'Company code differs'],
+    [JSON.stringify({...ledger,value:[]}), 'Check filters and access'],
+    [JSON.stringify({...ledger,value:[row,row]}), 'Duplicate company rows'],
+    [JSON.stringify({...ledger,'@odata.nextLink':'sensitive'}), 'Partial response'],
+    [JSON.stringify({...ledger,value:[{...row,Name:null}]}), 'Incomplete response'],
+    [JSON.stringify({...ledger,value:[{...row,Phone:'sensitive'}]}), 'Unsupported fields'],
+    [JSON.stringify({error:{code:'Forbidden',message:'sensitive'}}), 'permission denied'],
+    [JSON.stringify({error:{code:'Other',message:'sensitive'}}), 'reports an error'],
+  ]
+  for (const [raw, detail] of cases) {
+    const result = inspect(raw)
+    expect(result.snapshot).toBeUndefined()
+    expect(result.message).toContain('Ledger ·')
+    expect(result.message).toContain(detail)
+    expect(result.message).not.toMatch(/sensitive|Internal|private/)
+  }
+  expect(inspect(right.replace('USD','bad')).snapshot).toBeUndefined()
+  expect(reviewPair(host,'ABC',right,left).message).toMatch(/Legal entity .*Ledger /)
+  expect(financeCoverage.projections.flatMap(p=>p.covers)).toHaveLength(4)
+  const snapshot = inspect(right).snapshot!
+  expect(snapshot.values).toEqual(inspect(right).snapshot?.values)
+  const now = Date.parse(snapshot.importedAt)
+  expect(importWarning(snapshot,snapshot.importedAt.slice(0,10),now)).toBeUndefined()
+  expect(importWarning(snapshot,'',now-1)).toMatch(/future/)
+  expect(importWarning(snapshot,new Date(now+86400000).toISOString().slice(0,10),now)).toMatch(/Stale/)
 })
 
 it('limits both addresses to the proposed company and fields',()=>{

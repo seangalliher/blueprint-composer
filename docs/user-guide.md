@@ -22,9 +22,15 @@ the target to an environment or proposing a new legal entity.
    in an authorized browser. Save each JSON response locally (16 KiB maximum).
 2. Choose the two files and select **Review Finance settings**. Both responses
    must identify the same source host and company with exactly one row each.
+   If either fails, check the named file. An empty result can mean a filter
+   or restricted access. Only explicit access errors are identified as such.
+   Expand **Where the four settings come from** to review coverage.
 3. Optionally download a private snapshot. Keep this file local. It contains
    the source host, company code, import time and four settings. It is separate
    from a shareable blueprint. To reopen it, select **Private snapshot**.
+   Optionally set the earliest acceptable import date in UTC before choosing
+   files. This checks both saved imports, including the comparison. Changing
+   the date clears the review. Export age and authenticity remain unknown.
 4. **Compare another snapshot** checks two files for that same host and code.
    Names alone cannot verify calendar periods or account definitions. The
    import time does not identify when a setting changed.

@@ -4,7 +4,7 @@ import { parseBoundedJson } from './process-packs'
 import type { discoveryFile } from './entity-intent'
 
 export type Proposal = NonNullable<ReturnType<typeof discoveryFile>>
-const fields = 'LegalEntityId,AddressCountryRegionISOCode'
+export const companyFields = 'LegalEntityId,AddressCountryRegionISOCode'
 const companyResponse = z.strictObject({
   '@odata.context': z.string(),
   value: z.array(z.strictObject({
@@ -20,7 +20,7 @@ export function proposalQueries(origin: string, entity: string) {
   const filter = '?$filter=LegalEntityId%20eq%20%27' + entity + '%27&$select='
   return {
     host: ledger.host,
-    company: 'https://' + ledger.host + '/data/LegalEntities' + filter + fields + '&$top=2&cross-company=true',
+    company: 'https://' + ledger.host + '/data/LegalEntities' + filter + companyFields + '&$top=2&cross-company=true',
     ledger: ledger.url + '&cross-company=true',
   }
 }
@@ -31,7 +31,7 @@ export function financeValues(origin: string, entity: string, companyJson: strin
   try {
     const company = companyResponse.parse(parseBoundedJson(companyJson))
     const record = company.value[0]
-    if (company['@odata.context'] !== 'https://' + queries.host + '/data/$metadata#LegalEntities(' + fields + ')' ||
+    if (company['@odata.context'] !== 'https://' + queries.host + '/data/$metadata#LegalEntities(' + companyFields + ')' ||
       record.LegalEntityId.toUpperCase() !== entity.toUpperCase()) return
     // Reject duplicate keys before the shared ledger reader decodes the response.
     parseBoundedJson(ledgerJson)

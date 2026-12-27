@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const fields = 'LegalEntityId,Name,AccountingCurrency,FiscalCalendar,ChartOfAccounts'
+export const ledgerFields = 'LegalEntityId,Name,AccountingCurrency,FiscalCalendar,ChartOfAccounts'
 const host = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.operations\.dynamics\.com$/)
 const code = z.string().regex(/^[a-zA-Z0-9_-]{1,24}$/)
 const text = z.string().trim().min(1).max(160)
@@ -27,7 +27,7 @@ export function ledgerQuery(origin: string, entity: string) {
   return {
     host: name,
     url: 'https://' + name + '/data/Ledgers?$filter=LegalEntityId%20eq%20%27' + entity +
-      '%27&$select=' + fields + '&$top=2',
+      '%27&$select=' + ledgerFields + '&$top=2',
   }
 }
 
@@ -37,7 +37,7 @@ export function ledgerRow(raw: string, origin: string, entity: string) {
   try {
     const body = response.parse(JSON.parse(raw))
     const row = body.value[0]
-    if (body['@odata.context'] !== 'https://' + query.host + '/data/$metadata#Ledgers(' + fields + ')' ||
+    if (body['@odata.context'] !== 'https://' + query.host + '/data/$metadata#Ledgers(' + ledgerFields + ')' ||
         row.LegalEntityId.toLowerCase() !== entity.toLowerCase()) return
     return row
   } catch {
