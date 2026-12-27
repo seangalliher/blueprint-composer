@@ -21,9 +21,9 @@ export async function returnJourney(page, base, reader) {
       await wait(180)
       if (!(await target.evaluate((el) => el === document.activeElement))) {
         // Browse mode may already start at the first link. Only permit a return
-        // from the immediately following Portfolio control, never a focus jump.
+        // from the immediately following Home control, never a focus jump.
         assert(
-          await button('Portfolio').evaluate((el) => el === document.activeElement),
+          await button('Home').evaluate((el) => el === document.activeElement),
           'Unexpected first control',
         )
         await reader.clearSpokenPhraseLog()
@@ -33,7 +33,7 @@ export async function returnJourney(page, base, reader) {
           await target.evaluate((el) => el === document.activeElement),
           'Reverse Tab missed the skip link',
         )
-        console.log('NVDA reached first link by reverse Tab from Portfolio')
+        console.log('NVDA reached first link by reverse Tab from Home')
       }
     }
     while (!(await target.evaluate((el) => el === document.activeElement && document.hasFocus()))) {
