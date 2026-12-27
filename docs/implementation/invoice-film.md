@@ -36,6 +36,25 @@ Inspect every shot at phone size, especially the first frame after trimming.
 Record any unexpected UI, timing, sensitive details or cropped text.
 Do not distribute unreviewed captures.
 
+## Optional second take · Hand the design to another team
+
+Use the built-in complete invoice collection. Set the process name to
+Regional supplier review, the reviewer to Regional controller and the
+measure to Minutes to resolution. Update the preview. Ask for one
+correction on camera, changing the measure to Minutes to decision.
+Walk through Short delivery to the human checkpoint and save locally.
+
+Reopen the draft. From My library, choose Customize & export. Explain the
+reviewer and measurement change in **What changed?** Inspect the file and
+license before confirming and downloading. Import it in an empty demo
+workspace with a local owner. Show the reviewer on the map and the
+corrected measure. Verify that no live workflow link followed the draft.
+
+The installed collection test exercises this handoff. If an external
+assistant operates the interface for a recording, retain the actual
+interaction and label cuts. Test automation alone cannot establish
+assistant behavior or usability for an independent team.
+
 ## Evidence boundaries
 
 On build 8165b32 the public file SHA-256 was
