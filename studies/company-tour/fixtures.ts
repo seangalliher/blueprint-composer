@@ -145,6 +145,7 @@ export const fixtures = originals.map((source, i) => {
   return { current, blueprint, process, stops }
 })
 export const study = {
+  short: collection.cases.find((c) => c.name === 'Short delivery')!,
   shared,
   companies: fixtures.map(({ current, blueprint, process, stops }) =>
     project(current, blueprint, process.id, stops),

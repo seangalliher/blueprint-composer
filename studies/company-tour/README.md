@@ -4,6 +4,26 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Rehearse a decision
+
+In North Manufacturing, choose **What if…**. Use the same invoice for Current
+and Proposed. Change the receipt history to see the two extra cartons appear
+or disappear. Compare who prepares the brief and try to skip straight to
+Leadership. The rehearsal waits for an independent human choice even when
+the quantity now matches. Retain the draft or send the brief back. Changing
+the approach or receipt history starts a fresh rehearsal.
+
+Select **Roles + cost** to edit the January 2026 synthetic assumptions.
+At 500 reviews, 12 manual minutes versus 7 assisted minutes at $48 per hour,
+$500 monthly additional software and $0.50 usage per assisted review, the
+example costs $9.60 versus $7.10 per review. At 100 reviews, the latter
+becomes $11.10. All amounts are USD. These model first review only, without
+rework, implementation, production telemetry or claims of realized savings.
+Choose **Return to baseline** to resume exploring the actual sample blueprint.
+
+The alternatives are in-memory illustrations for #145. They do not execute
+a Studio workflow, rewrite the blueprint or represent saved company revisions.
+
 ## Run
 
 Use Node 24 with the development dependencies installed in app. From

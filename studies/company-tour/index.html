@@ -24,6 +24,33 @@
         <strong id="process"></strong>
         <p id="rev"></p>
         <nav id="stations" aria-label="Tour stops"></nav>
+        <button id="trycase">What if…</button>
+        <div id="scenario" hidden>
+          <h2>Simulated case</h2>
+          <label
+            >Receipt history<select id="receipts">
+              <option value="split">Second receipt</option>
+              <option value="reversal">Reversed receipt</option>
+              <option value="short">Short delivery</option>
+            </select></label
+          >
+          <label
+            >Approach<select id="approach">
+              <option value="manual">Current · Manual</option>
+              <option value="assisted">Proposed · Assisted</option>
+            </select></label
+          >
+          <label
+            >View<select id="lens">
+              <option value="people">Who does the work</option>
+              <option value="risk">Controls</option>
+              <option value="both">Roles + controls</option>
+              <option value="cost">Cost</option>
+              <option value="combined">Roles + cost</option>
+            </select></label
+          >
+          <button id="original">Return to baseline</button>
+        </div>
         <div id="team">
           <h2>Shared services</h2>
           <button id="shared"></button>
@@ -46,6 +73,57 @@
         </div>
         <article>
           <div id="story" tabindex="-1" aria-live="polite" aria-atomic="true"></div>
+          <div id="comparison" hidden>
+            <strong id="estimate" role="status"></strong>
+            <details>
+              <summary>Adjust model assumptions</summary>
+              <p>
+                Sample month · January 2026 · USD. Estimate per review through the first human decision.
+                Excludes later rework and implementation. No measured savings.
+              </p>
+              <div id="rates">
+                <label
+                  >Reviews per month<input type="number" id="volume" min="1" max="100000" value="500"
+                /></label>
+                <label
+                  >Labor per hour ($)<input
+                    type="number"
+                    id="hourly"
+                    min="0"
+                    max="1000"
+                    step="0.01"
+                    value="48"
+                /></label>
+                <label>Manual minutes<input type="number" id="before" min="1" max="600" value="12" /></label>
+                <label>Assisted minutes<input type="number" id="after" min="1" max="600" value="7" /></label>
+                <label
+                  >Extra software per month ($)<input
+                    type="number"
+                    id="software"
+                    min="0"
+                    max="100000"
+                    step="0.01"
+                    value="500"
+                /></label>
+                <label
+                  >Usage per assisted review ($)<input
+                    type="number"
+                    id="usage"
+                    min="0"
+                    max="1000"
+                    step="0.01"
+                    value="0.50"
+                /></label>
+              </div>
+              <p>
+                Both routes include human review. Multiply labor minutes by the hourly rate and divide by 60.
+                For assisted work, add usage and the monthly software allocation divided by volume.
+              </p>
+            </details>
+          </div>
+          <div id="review" hidden>
+            <button id="retain">Retain draft</button> <button id="reject">Send back</button>
+          </div>
           <div id="branches" aria-label="Paths from selected step" role="group"></div>
           <footer>
             <button id="prev">Back</button><button id="next">Next</button><button id="play">Play tour</button

@@ -19,7 +19,7 @@ export function mount(canvas, virtual, choose, map) {
   controls.maxZoom = 2.8
   const materials = new Map(),
     groups = []
-  let g
+  let g, analyst, advisor, extraReceipt
   function zone() {
     g = new T.Group()
     scene.add(g)
@@ -295,6 +295,13 @@ export function mount(canvas, virtual, choose, map) {
       for (let i = 0; i < 7; i++) box(x, 0.16, 0.18 + i * 0.19, 1.53, 0.035, 0.166, wood)
       for (let i of [-0.355, 0.355]) for (let j of [0.42, 1.08]) carton(x + i, 0.18, j)
     }
+    const receiving = g
+    extraReceipt = new T.Group()
+    receiving.add(extraReceipt)
+    g = extraReceipt
+    for (const dx of [-0.355, 0.355]) carton(-7 + dx, 0.682, 0.42)
+    extraReceipt.visible = false
+    g = receiving
     // Corrugated shutter with paired vision panels.
     box(-8.55, 2.35, 0, 0.18, 2.18, 8.05, wall)
     box(-8.41, 1.55, 0.5, 0.13, 3.1, 3.98, steel)
@@ -387,6 +394,14 @@ export function mount(canvas, virtual, choose, map) {
       cyl(-1.85, 0.88 + j * 0.22, 0.4, 0.48, 0.166, j === 2 ? sky : white)
     }
     zone()
+    const reviewStation = g
+    advisor = new T.Group()
+    analyst = new T.Group()
+    g.add(advisor, analyst)
+    g = analyst
+    analyst.visible = false
+    person(1.16, 1, sky)
+    g = advisor
     cyl(1.16, 0.15, 1, 0.96, 0.3, steel)
     cyl(1.16, 0.33, 1, 0.87, 0.07, pine)
     cyl(1.16, 0.43, 1, 0.72, 0.13, white)
@@ -396,6 +411,7 @@ export function mount(canvas, virtual, choose, map) {
       ring.rotation.x = i * 1.13
       ring.rotation.y = 0.3
     }
+    g = reviewStation
     function desk(x, z, y = 0) {
       for (let a of [-0.8, 0.8]) box(x + a, y + 0.45, z, 0.09, 0.88, 0.76, steel)
       box(x, y + 0.92, z, 1.96, 0.11, 0.9, wood)
@@ -755,6 +771,14 @@ export function mount(canvas, virtual, choose, map) {
   }
   frame = requestAnimationFrame(draw)
   return {
+    scenario(manual, second) {
+      if (!site || (analyst.visible === manual && extraReceipt.visible === second)) return
+      analyst.visible = manual
+      advisor.visible = !manual
+      extraReceipt.visible = second
+      renderer.shadowMap.needsUpdate = true
+      dirty = true
+    },
     select(i, play) {
       for (const [material, { step, link, head }] of branches) {
         const active = step === map.route[i]

@@ -1,3 +1,5 @@
+import { addMoney, money, multiplyMoney, subtractMoney, MONEY_SCALE } from '../../app/src/domain/economics'
+import { replay } from './replay.mjs'
 import { trace } from './layout.mjs'
 import { mount } from './render.js'
 const { companies, shared } = STUDY
@@ -22,10 +24,101 @@ const members = companies.filter((c) => c.route.some((s) => s.shared === shared.
 $('members').textContent = members.map((c) => c.company).join(' · ')
 $('shared').textContent = shared.name
 $('shared').onclick = () => choose(model.route.findIndex((s) => s.shared === shared.id))
+function estimate() {
+  const fields = Array.from($('rates').querySelectorAll('input'))
+  if (fields.some((f) => !Number.isFinite(f.valueAsNumber) || !f.validity.valid)) {
+    $('estimate').textContent = 'Estimate unavailable. Fill in all rates and use a positive review volume.'
+    return
+  }
+  const [volume, hourly, before, after, software, usage] = fields.map((f) => f.valueAsNumber)
+  const current = multiplyMoney(money(hourly), [before], [60])
+  const proposed = addMoney(
+    [
+      multiplyMoney(money(hourly), [after], [60]),
+      multiplyMoney(money(software), [1], [volume]),
+      money(usage),
+    ],
+    'USD',
+  )
+  const difference = subtractMoney(proposed, current)
+  const usd = (value) =>
+    new Intl.NumberFormat('en-US', { currency: 'USD', style: 'currency' }).format(
+      Math.abs(value.micros) / MONEY_SCALE,
+    )
+  const change =
+    Math.abs(difference.micros) < 5000
+      ? 'Within one cent'
+      : usd(difference) + (difference.micros > 0 ? ' more' : ' less')
+  $('estimate').textContent =
+    'Model per review · Current ' + usd(current) + ' · Proposed ' + usd(proposed) + ' · ' + change
+}
+$('rates').oninput = estimate
+$('lens').onchange = () => choose(index)
+let decision = ''
+function restartCase() {
+  decision = ''
+  started = false
+  choose(0)
+}
+$('trycase').onclick = () => {
+  $('scenario').hidden = false
+  $('trycase').hidden = true
+  restartCase()
+  $('receipts').focus()
+}
+$('receipts').onchange = $('approach').onchange = restartCase
+$('original').onclick = () => {
+  $('scenario').hidden = true
+  $('trycase').hidden = false
+  restartCase()
+  $('trycase').focus()
+}
+for (const action of ['retain', 'reject'])
+  $(action).onclick = () => {
+    decision = action
+    choose(4)
+    $('story').focus()
+  }
 function choose(i, manual = true) {
-  if (manual) pause()
+  const sim = !$('scenario').hidden
+  if (sim && !decision && i > 3) i = 3
+  if (sim && i === 3 && !decision) manual = true
   index = i
-  const s = model.route[i]
+  if (manual) pause()
+  const step = model.route[i]
+  const assisted = $('approach').value === 'assisted'
+  const [role, title, detail] = sim ? replay(STUDY.short, $('receipts').value, assisted, decision)[i] : []
+  const s = sim ? { ...step, role, title, detail } : step
+  const lens = $('lens').value
+  const controls = [
+    'Check for duplicate or reversed receipts.',
+    'A matching quantity alone cannot authorize payment.',
+    'A recommendation gives no authority to post.',
+    'Keep the preparer separate from the reviewer.',
+    'Check the recorded decision before counting an outcome.',
+  ]
+  $('comparison').hidden = !sim || !['cost', 'combined'].includes(lens)
+  if (!$('comparison').hidden) estimate()
+  if (sim && lens === 'risk') s.detail = controls[index]
+  if (sim && lens === 'both') s.detail += ' ' + controls[index]
+  if (sim && lens === 'cost') s.detail = 'Illustrative USD costs for the entire review. No measured savings.'
+  const waiting = sim && !decision && i === 3
+  const announceDecision = waiting && $('review').hidden
+  $('review').hidden = !waiting
+  if (announceDecision) $('story').focus()
+  $('open').hidden = sim
+  $('trace').hidden = sim || !source.route.length
+  for (const id of ['stations', 'pins', 'route']) {
+    if (model !== companies[0]) break
+    const node = $(id).children[2]
+    const label = sim && !assisted ? 'Analyst review' : 'Agent review'
+    node.firstChild.textContent = (id === 'pins' ? '' : '3. ') + label
+    if (id === 'route')
+      $(id).children[1].querySelector('span').textContent =
+        sim && !assisted ? 'AP analyst' : model.route[1].role
+    if (id === 'route')
+      node.querySelector('span').textContent = sim && !assisted ? 'AP analyst' : model.route[2].role
+  }
   for (const id of ['stations', 'pins', 'route']) {
     Array.from($(id).children).forEach((button, k) =>
       button.setAttribute('aria-current', String(k === index)),
@@ -39,12 +132,12 @@ function choose(i, manual = true) {
         ' of ' +
         model.route.length +
         ' · ' +
-        s.name +
+        (sim && !assisted && index === 2 ? 'Analyst review' : s.name) +
         ' / ' +
         s.role +
         (s.shared ? ' · ' + shared.name : ''),
     ),
-    make('strong', s.title),
+    make('strong', (sim ? (assisted ? 'Proposed · ' : 'Current · ') : '') + s.title),
     make('p', s.detail),
   )
   if (model.layout) {
@@ -61,7 +154,7 @@ function choose(i, manual = true) {
     }
   }
   $('branches').replaceChildren()
-  $('play').hidden = $('next').hidden = !!model.layout
+  $('play').hidden = $('next').hidden = !!model.layout || waiting
   $('prev').disabled = model.layout ? !history.length : i === 0
   if (model.layout) {
     for (const [branch, link] of s.links.entries()) {
@@ -87,6 +180,7 @@ function choose(i, manual = true) {
     }
   }
   $('next').disabled = i === model.route.length - 1
+  renderer?.scenario(sim && !assisted, sim && $('receipts').value === 'split')
   renderer?.select(index, Boolean(timer))
 }
 function pause() {
@@ -98,6 +192,7 @@ function pause() {
 }
 $('play').onclick = () => {
   if (timer) return pause()
+  if (!$('scenario').hidden && (!started || index === model.route.length - 1)) decision = ''
   const from = started && index < model.route.length - 1 ? index : 0
   started = true
   timer = setInterval(() => {
@@ -184,6 +279,9 @@ function load(flat, all = false, selected) {
   const next = companies[$('company').selectedIndex]
   pause()
   source = next
+  decision = ''
+  $('scenario').hidden = true
+  $('trycase').hidden = source !== companies[0] || all
   history = []
   model = all || !next.route.length ? trace(next) : next
   index = Math.max(

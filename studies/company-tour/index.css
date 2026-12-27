@@ -99,6 +99,51 @@ section {
   background: radial-gradient(#fff, #edf1f2);
   overflow: hidden;
 }
+#scenario label,
+#scenario select {
+  display: block;
+  margin-bottom: 8px;
+}
+#scenario select {
+  width: 100%;
+  padding-inline: 5px;
+}
+#scenario {
+  max-width: 260px;
+}
+#comparison {
+  padding: 10px 0;
+}
+#comparison strong {
+  color: var(--accent);
+}
+#comparison summary {
+  cursor: pointer;
+  margin-top: 6px;
+}
+#rates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+}
+#rates label {
+  display: grid;
+  align-content: end;
+  gap: 4px;
+  min-width: 0;
+}
+#rates input {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  padding: 7px;
+  border: 1px solid #657a84;
+  border-radius: 6px;
+}
+#review {
+  margin-top: 8px;
+}
 canvas,
 #pins,
 #flat {
