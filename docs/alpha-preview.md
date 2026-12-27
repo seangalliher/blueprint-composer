@@ -1129,6 +1129,11 @@ for the same team supersedes only the overlapping days. **All owner reports**
 keeps the earlier record. An owner report is a local statement without
 independent verification.
 
+In **Timeline**, choose a report date and **Inspect saved design**.
+Compare two operating days to see which roles, paths and workflow links
+changed between the designs referenced by the reports. If a day has no
+report, its design remains unknown. See the [timeline guide](implementation/model-history.md#inspect-a-reported-design).
+
 For example, record a March review with a 2% tolerance at the west office.
 Create a plan to try 1% in April. In **Compare**, choose March 15 to see
 the reported practice beside the proposed change. April remains unknown

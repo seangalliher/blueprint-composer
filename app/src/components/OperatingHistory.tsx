@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ReportDesign } from './ReportedDesign'
 import { reportTimeline } from '../domain/report-timeline'
 import type { ChangeView } from '../domain/company-change'
 import { asOf, fieldValue, type Report } from '../domain/operating-history'
@@ -106,6 +107,7 @@ function Timeline({
           {!invalid &&
             entries.map(({ key, before, after, change }) => {
               const r = (after ?? before)!
+              const body = JSON.stringify({date,cutoff,compare,before:before?.previous,after:after?.previous})
               return (
                 <article key={key} className="operating-process">
                   <h4>
@@ -131,6 +133,7 @@ function Timeline({
                       {after ? <Observation report={after} /> : <p>Unknown</p>}
                     </div>
                   </div>
+                  <ReportDesign key={company+body} company={company} body={body} date={date} compare={compare}/>
                 </article>
               )
             })}

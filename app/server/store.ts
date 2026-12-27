@@ -27,6 +27,8 @@ import {controlLoss, fork, replayRoles as invoiceRoles} from '../src/domain/invo
 import { stepMapInput, validLinks, type MapView } from '../src/domain/step-map.js'
 import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks } from '../src/domain/object-tree.js'
+import { reportTimeline } from '../src/domain/report-timeline.js'
+import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
@@ -2463,6 +2465,30 @@ export class BlueprintStore {
     const reports=this.database.prepare('SELECT record FROM operating_reports WHERE company=? ORDER BY id').all(company)
       .map(r=>JSON.parse(String(r.record)) as Report)
     return {...baseline,plans,reports}
+  }
+
+  reportedDesign(company:string,value:unknown) {
+    const parsed=reportedDesignRequest.safeParse(value)
+    if(!parsed.success || parsed.data.cutoff>new Date().toISOString().slice(0,10))throw new ProcessCatalogError('invalid')
+    const {date,cutoff,compare,before,after}=parsed.data
+    const reports=this.companyChanges(company).reports
+    const entry=reportTimeline(company,reports,date,cutoff,compare).entries.find(row=>
+      row.before?.previous===before && row.after?.previous===after)
+    if(!entry)throw new ProcessCatalogError('conflict')
+    const read=(r?:Report)=>{
+      if(!r)return
+      const p=this.getProcessRevision(r.process,r.version)
+      const b=this.getBlueprintRevision(r.blueprint,r.revision)
+      const hash=(v:unknown)=>createHash('sha256').update(canonicalJson(v as JsonValue)).digest('hex')
+      if(r.company!==company || !p || !b || p.id!==r.process || b.id!==r.blueprint ||
+        p.version!==r.version || b.version!==r.revision || p.snapshot.id!==p.id || b.snapshot.id!==b.id ||
+        p.snapshot.version!==p.version || b.snapshot.version!==b.version || p.snapshot.blueprintId!==b.id ||
+        p.snapshot.name!==r.name || p.snapshot.ownerRole.trim()!==r.owner ||
+        !(Date.parse(p.recordedAt)<=Date.parse(r.recorded) && Date.parse(b.recordedAt)<=Date.parse(r.recorded)) ||
+        hash(p.snapshot)!==p.contentHash || hash(b.snapshot)!==b.contentHash)throw new ProcessCatalogError('conflict')
+      return {process:p.snapshot,blueprint:b.snapshot,processSaved:p.recordedAt,blueprintSaved:b.recordedAt}
+    }
+    return reportedDesign(read(entry.before),read(entry.after))
   }
 
   confirmManualWork(company: string, value: unknown) {

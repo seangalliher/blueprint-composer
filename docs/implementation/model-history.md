@@ -29,6 +29,29 @@ This projection uses existing local records as described in
 [AD-0086](../architecture/decisions/AD-0086-owner-timeline.md). It does
 not establish ERP deployment, workflow execution or business impact.
 
+## Inspect a reported design
+
+In **Timeline**, choose **Inspect saved design** under a reported site.
+The process owner, goal, measure, blueprint review status, step roles,
+outgoing routes and linked workflow names come from the versions the
+report references. The operating date describes the reported work. Save
+dates show when Composer recorded the design. They may be later.
+
+Choose an earlier operating day and **Inspect saved designs**. For two
+revisions of one blueprint, the view starts with changes. Choose **Show
+all steps** for the unchanged context. A renamed step keeps its identity.
+A different workflow with the same name appears as one removed link and
+one added link. Step details can change without exposing instructions.
+
+If one day has no owner report, only the documented side appears. Two
+different blueprints stay separate. A correction or missing revision can
+require reopening history. Composer never substitutes the newest design.
+Changing the date or evidence cutoff closes the detail view.
+
+This is a comparison of saved designs, including draft links. It cannot
+establish deployment, transaction history, approval authority, or impact.
+See [AD-0092](../architecture/decisions/AD-0092-reported-designs.md).
+
 ## What changed since the acquisition?
 
 A group leader chooses **History** on the existing enterprise map. The map stays in place. A date control opens below it. The leader picks the acquisition date and today. One company joined, two plants gained production scheduling and three companies moved to a new invoice review workflow. Select the acquired company to see what it inherited, what it changed and what remains unverified.
