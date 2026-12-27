@@ -1,4 +1,6 @@
 import { addMoney, money, multiplyMoney, subtractMoney, MONEY_SCALE } from '../../app/src/domain/economics'
+import { campus } from './enterprise.mjs'
+import { drawCampus } from './campus.js'
 import { trial } from './trial.js'
 import { replay } from './replay.mjs'
 import { operatingStop } from './operating.mjs'
@@ -563,5 +565,72 @@ function load(flat, all = false, selected, past = false) {
 }
 companies.forEach((c) => $('company').add(new Option(c.company, c.scope[0])))
 $('company').onchange = () => load(!renderer)
+if (!TRIAL) {
+  const group = $('campus')
+  const rows = campus(companies, shared, STUDY.capabilities)
+  const scene = $('group-scene')
+  let dispose
+  $('enterprise').hidden = false
+  $('back-company').onclick = () => group.close()
+  group.onclose = () => {
+    dispose?.()
+    dispose = undefined
+    scene.replaceChildren()
+    scene.hidden = true
+  }
+  $('enterprise').onclick = () => {
+    silence()
+    pause()
+    $('group-description').textContent =
+      'Baseline designs · ' +
+      members.map((m) => m.company).join(' and ') +
+      ' share a review team. Approval stays with each company.'
+    $('group-list').replaceChildren(
+      ...rows.map((r) => {
+        const panel = make('div', '')
+        if (source.scope[0] === r.id) panel.setAttribute('aria-current', 'true')
+        panel.append(
+          make('h3', r.company),
+          make('small', r.area + ' · v' + r.revision),
+          make('strong', r.capability),
+          make('span', r.process),
+          make(
+            'small',
+            r.total + ' steps · ' + (r.outside === r.total ? 'Self-guided' : r.outside + ' outside tour'),
+          ),
+        )
+        const drill = (name, all, key) => {
+          const b = make('button', name)
+          b.setAttribute('aria-label', name + ' · ' + r.company)
+          b.onclick = () => {
+            group.close()
+            $('company').value = r.id
+            load(!renderer, all, key)
+            $('story').focus()
+          }
+          panel.append(b)
+        }
+        if (r.review) drill('Visit shared review', false, r.review)
+        drill('Trace all steps', true)
+        return panel
+      }),
+    )
+    if (renderer && innerWidth > 740) {
+      const image = document.createElement('canvas')
+      image.setAttribute('aria-hidden', 'true')
+      image.onwebglcontextlost = () => {
+        scene.hidden = true
+      }
+      scene.replaceChildren(image)
+      try {
+        dispose = drawCampus(image, rows, source.scope[0])
+        scene.hidden = false
+      } catch {
+        scene.hidden = true
+      }
+    }
+    group.showModal()
+  }
+}
 if (TRIAL) trial({ model: companies[0], load, flat: () => !renderer, pause })
 else load(reduce.matches || innerWidth < 680)

@@ -13,6 +13,19 @@ illustrate the case. They do not represent surveyed facilities or staffing.
 The study uses local WebGL geometry with contact shading on devices supporting
 four samples. The 2D view retains the same selection.
 
+## Explore the enterprise
+
+Choose **Enterprise** to see the three baseline designs. The line joins
+North Manufacturing and West Advisory because they use a shared review
+team. Choose **Visit shared review** to compare the two approval steps.
+Peak Supply has no guided stops. **Trace all steps** opens its quality
+process. The same controls work without the 3D illustration.
+
+The sample assigns one capability to each company process by company,
+process and blueprint revision. These are fictional assignments. The
+enterprise view always opens baseline designs, even from Design history.
+Close it without choosing a process to keep the active design and step.
+
 ## Follow an operating case
 
 In North Manufacturing choose **Follow a case**. Read the evidence at each

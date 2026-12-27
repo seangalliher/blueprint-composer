@@ -306,6 +306,72 @@ dialog {
   width: min(730px, 94%);
   max-height: 88dvh;
 }
+#campus {
+  width: min(1030px, 96%);
+  padding: 22px;
+}
+#campus h2 {
+  margin: 0 0 8px;
+}
+#back-company {
+  float: right;
+}
+#group-scene {
+  background: radial-gradient(#fff, #edf2f5);
+  border-radius: 12px;
+  clear: both;
+  position: relative;
+  aspect-ratio: 3.4;
+}
+#group-scene canvas {
+  position: static;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#group-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+#group-list > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 12px;
+}
+#group-list h3 {
+  margin: 0;
+}
+#group-list strong {
+  color: var(--accent);
+}
+#group-list button:first-of-type {
+  margin-top: auto;
+  background: var(--accent);
+  color: white;
+}
+#group-list [aria-current] {
+  box-shadow: inset 0 3px var(--accent);
+}
+@media (max-width: 740px) {
+  #group-list {
+    grid-template-columns: 1fr;
+  }
+  #campus {
+    padding: 12px;
+  }
+  #back-company {
+    float: none;
+    margin-bottom: 10px;
+  }
+  #group-scene {
+    display: none;
+  }
+}
 dialog::backdrop {
   background: #19283766;
 }

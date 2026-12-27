@@ -15,8 +15,9 @@
       <label
         >Company
         <select id="company"></select></label
-      ><small>Sample data</small><button id="dates">Design history</button
-      ><button id="trace">Trace all steps</button><button id="change">Show 2D</button>
+      ><small>Sample data</small><button id="enterprise" hidden>Enterprise</button
+      ><button id="dates">Design history</button><button id="trace">Trace all steps</button
+      ><button id="change">Show 2D</button>
     </header>
     <div id="timeline" role="region" aria-label="Sample design history" hidden>
       <label>Saved design <input type="range" id="when" min="0" step="1" value="0" /></label>
@@ -162,6 +163,17 @@
       <h2 id="title"></h2>
       <p id="context"></p>
       <ol id="list"></ol>
+    </dialog>
+    <dialog id="campus" aria-labelledby="group-title">
+      <button id="back-company">Return to tour</button>
+      <h2 id="group-title">Across the enterprise</h2>
+      <p id="group-description"></p>
+      <div id="group-scene" hidden></div>
+      <div id="group-list"></div>
+      <small
+        >Sample designs only. Locations are illustrative. Steps outside a guided tour are still in the
+        blueprint.</small
+      >
     </dialog>
   </body>
 </html>

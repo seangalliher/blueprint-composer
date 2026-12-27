@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
 import { operatingStop } from './operating.mjs'
 import { timeline } from './history.mjs'
+import { campus } from './enterprise.mjs'
 import { trace } from './layout.mjs'
 import { project } from './model.mjs'
 import { fixtures, study } from './dist/fixtures.mjs'
@@ -11,6 +12,23 @@ const { chromium, expect } = createRequire(new URL('../../app/package.json', imp
 )
 const { current, blueprint, process: p, stops } = fixtures[0]
 const first = study.companies[0]
+const group = campus(study.companies, study.shared, study.capabilities)
+assert.deepEqual(
+  campus([...study.companies].reverse(), study.shared, [...study.capabilities].reverse()),
+  group,
+)
+assert.equal(group[0].review, first.route[3].key)
+assert.notEqual(group[0].review, group[1].review)
+assert.equal(group[2].review, undefined)
+assert.equal(group[2].outside, group[2].total)
+assert.throws(() => campus(study.companies, study.shared, study.capabilities.slice(1)))
+assert.throws(() => campus([first, first], study.shared, study.capabilities.slice(0, 2)))
+assert.throws(() => campus(study.companies, study.shared, [...study.capabilities, study.capabilities[0]]))
+for (const field of ['companyVersion', 'processVersion', 'revision']) {
+  const stale = structuredClone(study.capabilities)
+  stale[0][field]++
+  assert.throws(() => campus(study.companies, study.shared, stale))
+}
 const models = study.snapshots.map((s) => s.model)
 const versions = timeline(models)
 assert.throws(() => timeline([models[0], study.companies[1]]), /company/)
@@ -80,6 +98,21 @@ try {
     await expect(at('change')).toHaveText(small ? 'Show 3D' : 'Show 2D')
     if (!small) await expect(page.locator('#pins button:visible')).toHaveCount(5)
     await checkAccess(page, 'Tour overview')
+    await at('enterprise').click()
+    await expect(at('group-list').locator('h3')).toHaveCount(3)
+    await expect(at('group-list').getByText('Visit shared review')).toHaveCount(2)
+    if (!small) {
+      await expect(at('group-scene')).toBeVisible()
+      await page.screenshot({ path: 'dist/enterprise.png' })
+    }
+    await checkAccess(page, 'Enterprise')
+    assert.ok(await at('campus').evaluate((e) => e.scrollWidth <= e.clientWidth + 1))
+    await page.getByRole('button', { name: 'Visit shared review · West Advisory' }).click()
+    await expect(at('story')).toContainText('Independent manager')
+    await at('enterprise').click()
+    await page.getByRole('button', { name: 'Trace all steps · Peak Supply' }).click()
+    await expect(at('area')).toHaveText('Plan to produce')
+    await at('company').selectOption({ index: 0 })
     if (!small) {
       await at('visit').click()
       await expect(page.locator('#pins button:visible')).toHaveCount(0)

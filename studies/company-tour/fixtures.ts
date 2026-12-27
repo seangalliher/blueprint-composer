@@ -265,6 +265,20 @@ export const study = {
   snapshots,
   short: collection.cases.find((c) => c.name === 'Short delivery')!,
   shared,
+  // Synthetic owner assignments, independent of the rendering order.
+  capabilities: fixtures.map(({ current, process, blueprint }, i) => ({
+    company: current.company.id,
+    companyVersion: current.company.version,
+    process: process.id,
+    processVersion: process.version,
+    blueprint: blueprint.id,
+    revision: blueprint.version,
+    ...[
+      { id: 'invoice-control', name: 'Invoice control', style: 'factory' },
+      { id: 'workplace-services', name: 'Workplace services', style: 'virtual' },
+      { id: 'quality-management', name: 'Quality management', style: 'distribution' },
+    ][i],
+  })),
   companies: fixtures.map(({ current, blueprint, process, stops }) =>
     project(current, blueprint, process.id, stops),
   ),
