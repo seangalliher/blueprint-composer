@@ -100,7 +100,27 @@ try {
   const stage=label=>cycle.getByRole('button',{name:label,exact:true}).press('Enter')
   await button('Company structure').click()
   await expect(page.getByRole('dialog',{name:'Company structure'})).toBeVisible()
-  await button('Close dialog').click()
+  const directory=page.getByRole('group',{name:'Company directory'})
+  await expect(directory).toContainText('West Advisory')
+  await expect(directory).toContainText('North Manufacturing')
+  await directory.getByRole('button',{name:/^North Manufacturing/}).press('Enter')
+  await button('Close dialog').press('Enter')
+  await button('Review core setup').press('Enter')
+  const core=page.getByRole('dialog',{name:'Company design · North Manufacturing'})
+  await expect(core).toBeVisible()
+  for (const name of ['Capabilities','Configuration','Business Core','Progress']){
+    const action=core.getByRole('button',{name,exact:true})
+    await action.press('Enter')
+    await expect(action).toHaveAttribute('aria-pressed','true')
+    if(name==='Business Core') {
+      await expect(core).toContainText('Source to pay')
+      await expect(core).not.toContainText('West Advisory')
+      await checkAccess(page,'Business core via Home')
+    }
+  }
+  await button('Close dialog').press('Enter')
+  await expect(page.getByRole('region',{name:'Selected design'})).toContainText('North Manufacturing finance')
+  console.log('Company hierarchy, capabilities, configuration, Business Core, implementation progress and return to North passed')
   await button('Strategy and OKRs').click()
   await button('Set company goals').click()
   await field('Company strategy').fill('Keep suppliers paid reliably')

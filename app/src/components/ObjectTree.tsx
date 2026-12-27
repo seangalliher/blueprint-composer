@@ -329,7 +329,8 @@ function ModelBranches({
           </small>
           {active.uses.map(({ entry, detail, workflow, step, missing, priorRevision, source, assignmentId }) => (
             <div className="object-use" key={JSON.stringify([entry.p.id,step])}
-              ref={origin?.object===active.id && origin.process===entry.p.id && origin.step===step &&
+              ref={origin?.object===active.id && (origin.assignmentId || origin.activityDate!==undefined) &&
+                origin.process===entry.p.id && origin.step===step &&
                 origin.assignmentId===assignmentId ? restoredUse : undefined}
               tabIndex={-1} role="group" aria-label={entry.name+' · '+entry.p.name+' · '+(entry.b?.nodes.find(n=>n.id===step)?.label ?? 'Whole process')}>
               <small>
