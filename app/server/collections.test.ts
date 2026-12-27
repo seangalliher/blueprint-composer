@@ -2,6 +2,7 @@ import { it, expect } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { collectionFit } from '../src/domain/collection-fit.js'
 import { BlueprintStore } from './store.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { adaptInvoiceStarter, invoiceStarter, libraryPack, creditExport, customizePack } from '../src/domain/library-pack.js'
@@ -86,6 +87,16 @@ it('imports the complete sample, forks it, reopens and adopts it without an ERP'
       changes: 'Compare receipts',
     })
     expect(s.blueprintOrigins()[local.blueprintId].collection).toEqual(c)
+    const fit=(destination:string,designs=s.listBlueprints())=>
+      collectionFit(destination,b,s.directory(),s.listProcesses(),designs,s.blueprintOrigins())
+    expect(fit(company.id)).toMatchObject({uses:[{id:local.id,revision:2,comparison:{
+      identical:false,changed:['app','skill','workflow'],review:['agent','process'],
+    }}]})
+    expect(fit(company.id,[])).toMatchObject({uses:[{comparison:undefined}]})
+    const other=s.saveCompany({name:'West',entity:'',version:1})
+    expect(fit(other.id)).toMatchObject({uses:[]})
+    expect(collectionFit(company.id,{...b,nodes:[]},s.directory(),s.listProcesses(),s.listBlueprints(),s.blueprintOrigins()))
+      .toEqual({invalid:true})
     await expect(
       libraryPack(s.getBlueprint(local.blueprintId)!, false, s.blueprintOrigins()[local.blueprintId]),
     ).rejects.toThrow()

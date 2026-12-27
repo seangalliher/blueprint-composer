@@ -4,7 +4,8 @@ import { useState, type ReactNode } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { templateLayers } from '../domain/template-layers'
-import { CollectionRequirements } from './LayerReview'
+import { collectionFit } from '../domain/collection-fit'
+import { CompanyFit, CollectionRequirements } from './LayerReview'
 import { ProcessLifecycle, type Stage } from './ProcessLifecycle'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
@@ -131,7 +132,7 @@ export function StudioHome({layer,stage,structure,workspace,showLayer,phase,simu
   const trace=org && current && traceGoals(org,goals.model,[{p:current,b:design,companyId:org.id}]).get(current.id)
   const requirements=current && design ? templateLayers([{ name:current.name, blueprint:design, collection:origins?.[design.id]?.collection }]) : undefined
   const bundle=requirements?.groups[0]
-  const linked=bundle ? local.filter(p=>p.id!==current?.id && origins?.[p.blueprintId]?.collection?.id===bundle.collection.id) : []
+  const fit=org && design && bundle ? collectionFit(company,design,directory,records,blueprints,origins) : undefined
   const existing=current && org && adoptions.find(a=>a.companyId===company && a.sourceId===current.id)
   const groups=[...new Set(pool.map(p=>p.businessArea))].sort()
   const visible=pool.filter(p=>matches(p.name+' '+p.businessArea+' '+p.ownerRole))
@@ -195,7 +196,7 @@ export function StudioHome({layer,stage,structure,workspace,showLayer,phase,simu
             <p>Approvals · {requirements.designs[0].reviews.join(', ') || 'No approvals specified'}</p>
             {bundle ? <>
               <CollectionRequirements {...bundle}/>
-              {linked.length>0 && <p>Other processes in {companyName} using this collection · {linked.map(p=>p.name+' (v'+origins?.[p.blueprintId]?.collection?.revision+')').join(', ')}. Compare their settings before reusing a component.</p>}
+              <CompanyFit fit={fit}/>
               <p>These are design references. Confirm connections and permissions separately before deployment.</p>
             </> : !requirements.problems.length && <p>No collection attached. Review the steps for required tools and data access.</p>}
           </details>}

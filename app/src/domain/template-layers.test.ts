@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { getSeedBlueprints } from './seeds'
 import { invoiceCollection, rebaseCollection } from './collections'
-import { templateLayers, dependentLayers } from './template-layers'
+import { templateLayers, dependentLayers, compareDefinitions } from './template-layers'
 
 const blueprint = getSeedBlueprints().find(b => b.id === 'invoice-exception-triage')!
 const east = { name: 'East', blueprint, collection: invoiceCollection() }
@@ -14,6 +14,7 @@ it('shows one shared definition while retaining both process links and manual de
   expect(result.problems).toEqual([])
   expect(result.groups).toHaveLength(1)
   expect(result.groups[0].processes).toEqual(['East', 'West'])
+  expect(compareDefinitions(east.collection,west.collection)?.identical).toBe(true)
   expect(result.designs[0].agents.length).toBeGreaterThan(0)
   expect(result.designs[0].reviews.length).toBeGreaterThan(0)
   expect(result.designs[2].linked).toBe(false)
@@ -39,6 +40,25 @@ it('shows downstream dependencies once and preserves the separate app and agent 
   other.assets.app.requires.push('agent')
   expect(dependentLayers(other,'agent')).toEqual(['app','workflow','process'])
   expect(dependentLayers(east.collection,'agent')).toEqual(['workflow','process'])
+})
+
+it('compares definitions by identity, catches same-version differences and traces consumers',()=>{
+  const local=invoiceCollection()
+  const incoming=invoiceCollection()
+  incoming.assets.skill.prompt+=' Follow the new rule.'
+  expect(compareDefinitions(incoming,local)).toMatchObject({
+    differences:[{layer:'skill',field:'prompt',local:local.assets.skill.prompt,incoming:incoming.assets.skill.prompt}],
+    identical:false,changed:['skill'],review:['agent','workflow','process'],
+    same:['company','app','businessSkill'],examplesChanged:false,titleChanged:false,
+  })
+  incoming.id='unrelated'
+  expect(compareDefinitions(incoming,local)).toBeUndefined()
+  const next=invoiceCollection()
+  next.revision++
+  next.assets.workflow.requires.reverse()
+  expect(compareDefinitions(next,local)).toMatchObject({identical:false,changed:[],review:[]})
+  next.cases[0].name='Another case'
+  expect(compareDefinitions(next,local)?.examplesChanged).toBe(true)
 })
 
 it('refuses conflicting versions, content, missing links, and circular dependencies', () => {

@@ -905,6 +905,9 @@ export class BlueprintStore {
         ...(template || current?.template ? { template: template ?? current?.template } : {}),
       }
       if (!current) {
+        const collection=this.blueprintOrigins()[b.id]?.collection
+        if (collection && templateLayers([{name:p.name,blueprint:b,collection}]).problems.length)
+          throw new ProcessCatalogError('conflict')
         const copy = localBlueprint(b, blueprintId, new Date().toISOString())
         if (!validateBlueprint(copy).valid) throw new ProcessCatalogError('blueprint')
         this.database.prepare('INSERT INTO blueprints VALUES (?,?)').run(copy.id,JSON.stringify(copy))

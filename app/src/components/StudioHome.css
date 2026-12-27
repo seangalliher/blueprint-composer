@@ -38,6 +38,10 @@
 .studio-split dt{font-weight:600}
 .studio-split dd{margin:0;color:var(--pbc-text-muted)}
 .studio-review{background:var(--pbc-accent-soft);padding:16px;border-radius:12px}
+.company-fit{background:var(--pbc-surface-soft);border-radius:10px;padding:12px;overflow-wrap:anywhere;min-width:0}
+.company-fit summary{cursor:pointer;padding-block:6px}
+.company-fit .fit-change{padding:8px 12px;border-inline-start:3px solid var(--pbc-accent);margin:8px 0}
+.company-fit details p{margin:6px 0}
 .studio-review button{margin:3px}
 .studio-destination{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px}
 .studio-switch{display:flex;gap:4px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--pbc-border);padding-bottom:8px}

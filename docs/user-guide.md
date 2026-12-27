@@ -66,6 +66,8 @@ between them does not change the process status.
 | Operate | See which links are marked published for the current blueprint. Verify live state separately and review outcomes. |
 | Improve | Review outcomes, then use **Change plans** to compare proposed changes and operating history. |
 
+Before creating a company draft from a collection, check **Review differences**. Expand an existing process to see which definitions match and which depend on a change. A matching name or revision alone cannot establish a match. The comparison covers the collection specifications, not local diagram edits or live connections. A new draft leaves the existing processes untouched.
+
 In **Operate** or **Improve**, choose **Compare with operations** to see dated owner reports alongside proposed changes for the selected company and process. Check the revision before comparing results. **Open current blueprint** returns to the design without applying the proposal. Use **Edit diagram** and **Save revision** to record your changes.
 
 Expand **Compare roles and tools** to inspect a process owner, agent, workflow or other linked component. Select a date to check owner reports and recorded cases. The selected proposal shows planned responsibilities. Use **Show step on blueprint** to go directly to the linked step. A step visit alone cannot identify the person or tool that performed the work. A saved Studio check describes the last check, even when you select an earlier date.

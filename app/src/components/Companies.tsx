@@ -1,3 +1,5 @@
+import { collectionFit } from '../domain/collection-fit'
+import { CompanyFit } from './LayerReview'
 import { CompanyDifferences } from './CompanyDifferences'
 import { InvoiceTrials } from './InvoiceTrials'
 import { invoicePolicy } from '../domain/invoice-price'
@@ -39,6 +41,8 @@ export function Companies({intent,origins, directory, companyId, select, records
   const current = focus ?? available.find(p=>p.id===source)
   const blueprint = designs.find(b=>b.id===current?.blueprintId)
   const selected = companies.find(c=>c.id===target)
+  const fit=panel==='adopt' && !link && selected && blueprint ?
+    collectionFit(selected.id,blueprint,directory,records,designs,origins) : undefined
   function change(next:string) { show(next);warn('') }
   function manage(c?:Company) { edit(c);change('profile') }
   function customize() {
@@ -57,7 +61,7 @@ export function Companies({intent,origins, directory, companyId, select, records
         if (focus && !link && !editing) { pick(c.id);change('adopt');return }
         select(c.id)
       } else {
-        if (!current || !blueprint || !selected) return
+        if (!current || !blueprint || !selected || fit?.invalid) return
         const saved = await requestJson<ManagedProcess>('/api/companies/adopt',{method:'POST',body:JSON.stringify({
           ...values,processId:current.id,processVersion:current.version,blueprintVersion:blueprint.version,
           companyId:selected.id,companyVersion:selected.version,
@@ -141,6 +145,7 @@ export function Companies({intent,origins, directory, companyId, select, records
           {!focus && <label>Shared process<select value={source} onChange={e=>choose(e.target.value)}>{available.map(p=><option key={p.id} value={p.id}>{p.name} · {p.businessArea}</option>)}</select></label>}
           {intent==='attach' && <p>Local draft · {current?.name} · Blueprint v{blueprint?.version}</p>}
           {focus && !link && intent!=='attach' ? <label>Company<select value={target} onChange={e=>pick(e.target.value)}>{options.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}</option>)}</select></label> : <strong>{selected&&companyLabel(selected)}</strong>}
+          <CompanyFit fit={fit}/>
           {current && <div className="company-fields" key={current.id}>
             <label>Process owner<input name="owner" required defaultValue={current.ownerRole} maxLength={500}/></label>
             <label>Reviewer role<input name="reviewer" defaultValue={link?.reviewer} maxLength={160}/></label>
@@ -153,7 +158,7 @@ export function Companies({intent,origins, directory, companyId, select, records
           <small>{link?'Reviewer roles are planning notes. Edit steps on the Blueprint tab.':'Creates a separate draft without workflow links or approvals. Review step text and instructions for local requirements.'}</small>
         </>}
         {error && <p role="alert">{error}</p>}
-        <button className="pf-primary" disabled={busy || (panel==='adopt' && (!selected || !current))}>{panel==='profile'?'Save company':link?'Save changes':'Create company draft'}</button>
+        <button className="pf-primary" disabled={busy || (panel==='adopt' && (!selected || !current || fit?.invalid))}>{panel==='profile'?'Save company':link?'Save changes':'Create company draft'}</button>
       </form>}
     </Modal>}
   </>

@@ -1,5 +1,42 @@
 import { useState } from 'react'
+import type { collectionFit } from '../domain/collection-fit'
 import { dependentLayers, layerLabels, type templateLayers } from '../domain/template-layers'
+
+function value(input:unknown) {
+  if (input===undefined) return 'Unassigned'
+  if (Array.isArray(input)) return input.join(', ') || 'None'
+  return input==='dynamics365'?'Dynamics 365':String(input)
+}
+
+export function CompanyFit({fit}: {fit:ReturnType<typeof collectionFit>}) {
+  if (!fit) return null
+  if (fit.invalid) return <p role="alert">A required step is missing or incompatible. Repair the shared blueprint before adding it.</p>
+  const {collection,uses}=fit
+  const review=uses.filter(u=>!u.comparison?.identical)
+  const labels=(keys:(keyof typeof layerLabels)[])=>keys.map(k=>layerLabels[k]).join(', ')
+  return <div className="company-fit">
+    <strong>Collection v{collection.revision} · {uses.length===0 ? 'New to this company' :
+      review.length ? 'Review differences' : 'Matching definitions'}</strong>
+    {!uses.length ? <p>No other process here references this collection.</p> :
+      uses.map(({id,name,owner,revision,comparison:c})=><details key={id}>
+        <summary>{name} · v{revision} · {!c?'Check step links':c.identical?'Matches':'Differs'}</summary>
+        <p>Process owner · {owner || 'Unassigned'}</p>
+        {!c ? <p>Local steps or requirements are missing or incompatible. Check this process before reusing a component.</p> : <>
+          {c.titleChanged && <p>The collection name differs.</p>}
+          {c.examplesChanged && <p>Test examples differ.</p>}
+          {!!c.changed.length && <p>Different definitions · {labels(c.changed)}</p>}
+          {c.differences.map(d=><div className="fit-change" key={d.layer+'.'+d.field}>
+            <b>{layerLabels[d.layer]} {d.field.replace(/([A-Z])/g,' $1').toLowerCase()}</b>
+            <div>Here · {value(d.local)}</div>
+            <div>Incoming · {value(d.incoming)}</div>
+          </div>)}
+          {!!c.review.length && <p>Depends on a change · {labels(c.review)}</p>}
+          {!!c.same.length && <p>Matching definitions · {labels(c.same)}</p>}
+        </>}
+      </details>)}
+    {!!uses.length && <small>Comparing design definitions only. Local changes and live connections stay separate.</small>}
+  </div>
+}
 
 type Bundle=ReturnType<typeof templateLayers>['groups'][number]
 function LayerReview({collection,processes}:Bundle) {
