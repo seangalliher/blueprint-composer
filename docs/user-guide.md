@@ -66,6 +66,8 @@ between them does not change the process status.
 | Operate | See which links are marked published for the current blueprint. Verify live state separately and review outcomes. |
 | Improve | Review outcomes, then use **Change plans** to compare proposed changes and operating history. |
 
+In **Operate** or **Improve**, choose **Compare with operations** to see dated owner reports alongside proposed changes for the selected company and process. Check the revision before comparing results. **Open current blueprint** returns to the design without applying the proposal. Use **Edit diagram** and **Save revision** to record your changes.
+
 A saved publication label is not proof of execution. Simulation estimates
 and measured outcomes have different sources. Returning after an edit
 opens Design for review when the process or blueprint revision changed.

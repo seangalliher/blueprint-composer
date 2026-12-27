@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Baseline, CompanyChange } from './company-change.js'
+import type { Baseline, CompanyChange, ChangeView } from './company-change.js'
 
 const text = z.string().trim().min(1).max(160)
 export const operatingInput = z
@@ -26,6 +26,23 @@ export type Report = z.infer<typeof operatingInput> & {
   reviewer: string
 }
 type Process = Baseline['processes'][number]
+export type ProcessScope = Pick<Process, 'source'|'version'|'blueprint'|'revision'> & {company:string}
+
+// Scope the comparison, never the stored plan or the sequence used for new reports.
+export function processComparison(data:ChangeView, scope:ProcessScope) {
+  const current=data.source.processes.find(p=>p.source===scope.source)
+  if (data.source.source!==scope.company || !current || current.version!==scope.version ||
+      current.blueprint!==scope.blueprint || current.revision!==scope.revision) return undefined
+  const plans=data.plans.filter(plan=>plan.baseline.source===scope.company &&
+    plan.baseline.processes.some(p=>p.source===scope.source))
+  return {
+    source:{...data.source,processes:[current]},
+    reports:data.reports.filter(r=>r.company===scope.company && r.process===scope.source),
+    plans:plans.map(plan=>({...plan,baseline:{...plan.baseline,
+      processes:plan.baseline.processes.filter(p=>p.source===scope.source)}})),
+  }
+}
+
 export function fieldValue(p: Process, id: string, plan?: CompanyChange) {
   const key = JSON.stringify([p.source, p.blueprint, id])
   return (

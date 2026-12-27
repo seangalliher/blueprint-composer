@@ -23,6 +23,15 @@
 .cp-body .adoption-checks > details { border-top: 1px solid var(--pbc-border); }
 .operating-process { border-top: 1px solid var(--pbc-border); margin-block: 12px; }
 .operating-process .cp-row { align-items: start; }
+.operating-process .cp-row > div:last-child { display:block; }
+.operating-process .cp-row > div { background:var(--pbc-surface-soft); border-radius:10px; padding:14px; }
+.operating-process .cp-row p { margin-block:8px; }
+.operating-process .cp-row ul { padding-inline-start:18px; }
+.cp-body .cp-scope { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-block:12px; }
+.cp-body .cp-scope h3 { margin:0; }
+.cp-body .cp-scope .cp-actions { margin:0; }
+.cp-body .cp-scope label { margin:0; min-width:0; max-width:100%; }
+.cp-body .cp-scope label input { max-width:100%; }
 .timeline-dates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr)); gap:12px; }
 .timeline-dates > * { min-width:0; }
 .cp-body .timeline-dates input { max-width:100%; }

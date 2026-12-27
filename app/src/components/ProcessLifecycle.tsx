@@ -18,6 +18,9 @@ export function ProcessLifecycle({stage,change,process:p,design,company,blocked,
   simulate:ReactNode
   build:()=>void
 }) {
+  const comparison=<ChangePlans company={company} scope={{
+    company,source:p.id,version:p.version,blueprint:design.id,revision:design.version,
+  }} edit={!blocked && design.nodes.length?()=>open(p,'Blueprint'):undefined}/>
   const current=p.workflows.filter(w=>w.blueprintVersion===design.version)
   const earlier=p.workflows.filter(w=>w.blueprintVersion!==design.version)
   const published=current.filter(w=>w.lifecycle==='published')
@@ -49,13 +52,14 @@ export function ProcessLifecycle({stage,change,process:p,design,company,blocked,
       <div className="pf-actions">
         <button onClick={()=>open(p,'Workflows')}>Workflows</button>
         <button onClick={()=>open(p,'Outcomes')}>Outcomes</button>
+        {comparison}
       </div>
     </>}
     {stage==='Improve' && <>
       <p>Review {p.outcome.metric} against the business goal. Use a company change plan to compare a proposal with its baseline.</p>
       <div className="pf-actions">
         <button onClick={()=>open(p,'Outcomes')}>Review outcomes</button>
-        <ChangePlans company={company}/>
+        {comparison}
       </div>
     </>}
   </div>

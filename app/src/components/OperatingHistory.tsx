@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ReportDesign } from './ReportedDesign'
 import { reportTimeline } from '../domain/report-timeline'
 import type { ChangeView } from '../domain/company-change'
-import { asOf, fieldValue, type Report } from '../domain/operating-history'
+import { asOf, fieldValue, type Report, processComparison, type ProcessScope } from '../domain/operating-history'
 import { requestJson } from '../ui/workbench'
 
 function Observation({ report: r }: { report: Report }) {
@@ -168,6 +168,8 @@ function Timeline({
 }
 
 export function OperatingHistory({
+  scope,
+  edit,
   data,
   saved,
   mark,
@@ -175,6 +177,8 @@ export function OperatingHistory({
   busy,
   back,
 }: {
+  scope?: ProcessScope
+  edit?: ()=>void
   data: ChangeView
   saved: (v: ChangeView) => void
   mark: (v: boolean) => void
@@ -182,10 +186,11 @@ export function OperatingHistory({
   busy: boolean
   back: () => void
 }) {
-  const { source, plans, reports } = data
+  const comparison=scope ? processComparison(data,scope) : data
+  const { source, plans, reports } = comparison ?? data
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const [date, when] = useState(today)
-  const [mode, show] = useState('As-is')
+  const [mode, show] = useState(scope?'Compare':'As-is')
   const [planId, select] = useState(plans[0]?.id)
   const [processId, pick] = useState(source.processes[0]?.source)
   const [status, say] = useState('')
@@ -198,16 +203,21 @@ export function OperatingHistory({
     [...source.processes, ...(plan?.baseline.processes ?? [])].map((p) => [p.source, p.name]),
   )
   for (const r of view.active) if (!ids.has(r.process)) ids.set(r.process, r.name)
+  if(!comparison) return <p role="alert">The selected revision changed. Refresh the company before comparing.</p>
   const header = (
     <>
-      <button type="button" className="button button-secondary" onClick={back}>
-        Back to plans
-      </button>
-      <h3>What’s running?</h3>
-      <p>
+      <div className={scope?'cp-scope':undefined}>
+        <button type="button" className="button button-secondary" onClick={back}>
+          Back to plans
+        </button>
+        <h3>{scope?process?.name:'What’s running?'}</h3>
+        {scope && <small>Current design · Process v{scope.version} · Blueprint v{scope.revision}</small>}
+      </div>
+      {scope?<p>Owner reports cover manual work at the named sites only. Proposals show planned changes.</p>:<p>
         Owner reports cover manual work at named sites or teams. Coverage elsewhere is unknown. Plans show
         saved proposals, including undated drafts.
-      </p>
+      </p>}
+      <div className={scope?'cp-scope':undefined}>
       <div className="cp-actions">
         {['As-is', 'To-be', 'Compare', 'Timeline'].map((m) => (
           <button
@@ -225,6 +235,7 @@ export function OperatingHistory({
         Operating date (UTC)
         <input type="date" value={date} onChange={(e) => when(e.target.value)} />
       </label>
+      </div>
     </>
   )
   if (mode === 'Timeline')
@@ -235,7 +246,7 @@ export function OperatingHistory({
   return (
     <>
       {header}
-      {date && (
+      {date && !scope && (
         <p role="status">
           {view.total} distinct {view.total === 1 ? 'process' : 'processes'} · {view.operating} with
           reports · {view.unknown} unknown · {view.proposed} across all plans
@@ -244,6 +255,7 @@ export function OperatingHistory({
       {mode !== 'As-is' &&
         (plan ? (
           <>
+            <div className={scope?'cp-scope':undefined}>
             <label>
               Compare with plan
               <select value={plan.id} onChange={(e) => select(e.target.value)}>
@@ -254,6 +266,8 @@ export function OperatingHistory({
                 ))}
               </select>
             </label>
+            {scope && <small>{plan.reviewedBy?'Review recorded by '+plan.reviewedBy:'Draft proposal'} · Deployment unverified</small>}
+            </div>
             {plan.schedule ? (
               <p>
                 {plan.schedule.owner} · Planned {plan.schedule.start} to {plan.schedule.end} ·{' '}
@@ -262,17 +276,17 @@ export function OperatingHistory({
                   : 'Outside planned period'}
               </p>
             ) : (
-              <p>No planned dates</p>
+              !scope && <p>No planned dates</p>
             )}
             {plan.fingerprint !== data.fingerprint && (
               <p>Source changed. Showing the saved proposal before any update.</p>
             )}
-            <p>
+            {!scope && <p>
               Proposed invoice tolerance ·{' '}
               {plan.edits.find((e) => e.key === 'tolerance')?.value ||
                 plan.baseline.fields.find((f) => f.key === 'tolerance')?.value ||
                 'Unknown'}
-            </p>
+            </p>}
           </>
         ) : (
           <p>Create a change plan to compare proposed work.</p>
@@ -284,7 +298,7 @@ export function OperatingHistory({
           const current = source.processes.find((p) => p.source === id)
           return (
             <article key={id} className="operating-process">
-              <h4>{name}</h4>
+              {!scope && <h4>{name}</h4>}
               <div className={mode === 'Compare' ? 'cp-row' : ''}>
                 {mode !== 'To-be' && (
                   <div>
@@ -293,6 +307,8 @@ export function OperatingHistory({
                     {records.map((r) => (
                       <div key={r.previous}>
                         <Observation report={r} />
+                        {scope && p && mode==='Compare' && <p>{r.version===p.version && r.blueprint===p.blueprint && r.revision===p.revision
+                          ? 'Same revision as the proposal baseline.' : 'Different revision from the proposal baseline. Review the design before applying changes.'}</p>}
                         {(!current ||
                           current.version !== r.version ||
                           current.blueprint !== r.blueprint ||
@@ -323,6 +339,14 @@ export function OperatingHistory({
                         <p>
                           {fieldValue(p, 'owner', plan)} · Reviewer {fieldValue(p, 'reviewer', plan)}
                         </p>
+                        {scope && plan && <details><summary>Proposed changes to this process</summary>
+                          {p.fields.some(f=>plan.edits.some(e=>e.key===f.key && e.value!==f.value)) ?
+                            <ul>{p.fields.map(f=>{
+                              const change=plan.edits.find(e=>e.key===f.key)
+                              return change && change.value!==f.value && <li key={f.key}>{f.label} · {f.value || 'Not set'} → {change.value}</li>
+                            })}</ul> : <p>No process overrides.</p>}
+                          <small>Compared with the saved design. These values are not operating measurements.</small>
+                        </details>}
                         <p>
                           Estimated per case · {fieldValue(p, 'minutes', plan)} human minutes ·{' '}
                           {fieldValue(p, 'credits', plan)} credits
@@ -337,6 +361,10 @@ export function OperatingHistory({
             </article>
           )
         })}
+      {edit && !adding && <div className="cp-actions">
+        <button type="button" className="button button-secondary" onClick={edit}>Open current blueprint</button>
+        <small>Review and edit the current design. Plan changes stay separate.</small>
+      </div>}
       <details>
         <summary>All owner reports · {reports.length}</summary>
         {reports
@@ -390,7 +418,7 @@ export function OperatingHistory({
                     process: process.source,
                     confirmed: true,
                     fingerprint: data.fingerprint,
-                    previous: reports.length,
+                    previous: data.reports.length,
                   }),
                 },
               )

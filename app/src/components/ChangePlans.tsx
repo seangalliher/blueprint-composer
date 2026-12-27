@@ -1,5 +1,6 @@
 import { InvoiceSimulation } from './InvoiceSimulation'
 import { useState } from 'react'
+import { processComparison, type ProcessScope } from '../domain/operating-history'
 import { OperatingHistory } from './OperatingHistory'
 import { CopyPlus } from 'lucide-react'
 import { DEFAULT_CREDIT_SIMULATION_ASSUMPTIONS as rates } from '../domain/credit-simulation'
@@ -13,13 +14,22 @@ type Send = (input: PlanCommand) => void
 
 type Origin = {process:string; review:ReviewSource}
 
-export function ChangePlans({ company, origin }: { company:string; origin?:Origin }) {
+export function ChangePlans({ company, origin, scope, edit }: {
+  company:string
+  origin?:Origin
+  scope?:ProcessScope
+  edit?:()=>void
+}) {
   const [state, set] = useState<State>()
   const [open, show] = useState(false)
   const [busy, wait] = useState(false)
   const [error, warn] = useState('')
   const [history, browse] = useState(false)
   const [dirty, mark] = useState(false)
+  function startComparison() {
+    browse(true)
+    void load()
+  }
   async function load(input?: PlanCommand) {
     if (busy) return
     show(true)
@@ -28,6 +38,11 @@ export function ChangePlans({ company, origin }: { company:string; origin?:Origi
     try {
       const data=await requestJson<ChangeView>('/api/company-changes/'+company,
         input ? {method:'POST',body:JSON.stringify(input)} : undefined)
+      if(scope && !processComparison(data,scope)) {
+        set(undefined)
+        warn('This process changed. Refresh the company and select its current revision.')
+        return
+      }
       const existing=origin && data.plans.find(p=>p.origin?.reference===origin.review.reference &&
         p.origin.previous===origin.review.previous)
       const plan = !input ? existing : input.action==='copy' ? existing ?? data.plans[0] :
@@ -48,6 +63,7 @@ export function ChangePlans({ company, origin }: { company:string; origin?:Origi
     else if(state) set({data:state.data})
   }
   return <>
+    {scope && <button type="button" onClick={startComparison}>Compare with operations</button>}
     <button type="button" onClick={()=>load()}><CopyPlus/>{origin?'Plan this change':'Change plans'}</button>
     {open && <Modal title="Change plans" titleId="change-plans" className="change-plans" onClose={()=>leave(true)}>
       <div className="cp-body">
@@ -56,47 +72,51 @@ export function ChangePlans({ company, origin }: { company:string; origin?:Origi
         {state && <fieldset disabled={busy || !!error}>
           <legend>{state.data.source.name} · Local design only</legend>
           {!origin && !state.plan && !history && <button className="button button-secondary" onClick={()=>browse(true)}>Operating history</button>}
-          {history ? <OperatingHistory data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
+          {history ? <OperatingHistory scope={scope} edit={edit && !busy ? ()=>{leave(true);edit()} : undefined} data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
           state.plan ? <Compare key={state.plan.id+':'+state.plan.version} data={state.data} plan={state.plan}
             back={()=>leave(!!origin)} fromReview={!!origin} mark={mark} send={load}/> :
-            <Choose origin={origin} data={state.data} send={load} select={plan=>set({...state,plan})}/>}
+            <Choose scope={scope} origin={origin} data={state.data} send={load} select={plan=>set({...state,plan})}/>}
         </fieldset>}
       </div>
     </Modal>}
   </>
 }
 
-function Choose({data,send,select,origin}:{data:ChangeView;send:Send;select:(plan:CompanyChange)=>void;origin?:Origin}) {
-  const selected=data.source.processes.find(p=>p.source===origin?.process)
+function Choose({data,send,select,origin,scope}:{scope?:ProcessScope;data:ChangeView;send:Send;select:(plan:CompanyChange)=>void;origin?:Origin}) {
+  const focus=scope?.source ?? origin?.process
+  const selected=data.source.processes.find(p=>p.source===focus)
+  const plans=scope?data.plans.filter(plan=>plan.baseline.source===scope.company && plan.baseline.processes.some(p=>p.source===focus)):data.plans
   const [name,rename]=useState(selected?('Improve '+selected.name).slice(0,160):'')
-  const [ids,pick]=useState<string[]>(origin?[origin.process]:[])
+  const [ids,pick]=useState<string[]>(focus?[focus]:[])
   const [owner,assign]=useState('')
   const [start,from]=useState('')
   const [end,until]=useState('')
   const schedule=owner || start || end ? {owner,start,end} : undefined
   const [policy,choose]=useState<'local'|'inherit'>()
   return <>
-    {!origin && data.plans.length>0 && <div className="cp-list">
+    {!origin && plans.length>0 && <div className="cp-list">
       <h3>Saved plans</h3>
-      {data.plans.map(p=><button className="button button-secondary" key={p.id} onClick={()=>select(p)}>
-        {p.name} · v{p.version} · {p.fingerprint!==data.fingerprint?'Source changed':p.reviewedBy?'Reviewed':'Draft'}
+      {plans.map(p=><button className="button button-secondary" key={p.id} onClick={()=>select(p)}>
+        {p.name} · v{p.version}{scope && p.baseline.processes.length>1 && ' · Opens all '+p.baseline.processes.length+' processes'} · {p.fingerprint!==data.fingerprint?'Source changed':p.reviewedBy?'Reviewed':'Draft'}
       </button>)}
     </div>}
-    <h3>{origin?'Plan a process improvement':'Try a different company design'}</h3>
-    {origin?<p>Compare a proposed change to {selected?.name} with the current design. This local plan links to your decision. Cases and review notes stay in the journal.</p>:
+    <h3>{focus?'Plan a process improvement':'Try a different company design'}</h3>
+    {scope?<p>Compare a proposal for {selected?.name} with the saved design. The current company and its workflows stay unchanged.</p>:
+      origin?<p>Compare a proposed change to {selected?.name} with the current design. This local plan links to your decision. Cases and review notes stay in the journal.</p>:
       <p>Compare a venture or acquisition without changing the original company. Copies include selected design fields and estimates. Connections, access and operating records stay behind.</p>}
-    {origin && !selected ? <p role="alert">The selected process is no longer available. Reopen the company model.</p> :
+    {focus && !selected ? <p role="alert">The selected process is no longer available. Reopen the company model.</p> :
       !data.source.processes.length ? <p>Assign a process to this company first.</p> :
       data.plans.length>=30 ? <p>Discard an unused plan to make room for another.</p> : <>
-      <label>{origin?'Change plan name':'Proposed company name'}<input maxLength={160} value={name} onChange={e=>rename(e.target.value)}/></label>
+      <label>{focus?'Change plan name':'Proposed company name'}<input maxLength={160} value={name} onChange={e=>rename(e.target.value)}/></label>
       <details><summary>Plan owner and dates (optional)</summary>
         <label>Plan owner role<input value={owner} maxLength={160} onChange={e=>assign(e.target.value)}/></label>
         <label>Planned start<input type="date" value={start} onChange={e=>from(e.target.value)}/></label>
         <label>Planned end<input type="date" min={start} value={end} onChange={e=>until(e.target.value)}/></label>
         {schedule && (!owner.trim() || !start || !end || end<start) && <p>Enter the owner and both dates in order, or leave all three blank.</p>}
       </details>
-      {origin?<p>Blueprint v{selected?.revision} · Company goals v{origin.review.revision}</p>:<h4>Processes to copy</h4>}
-      {!origin && data.source.processes.map(p=><label key={p.source} className="cp-check">
+      {scope?<p>Process v{selected?.version} · Blueprint v{selected?.revision}</p>:
+        origin?<p>Blueprint v{selected?.revision} · Company goals v{origin.review.revision}</p>:<h4>Processes to copy</h4>}
+      {!focus && data.source.processes.map(p=><label key={p.source} className="cp-check">
         <input type="checkbox" checked={ids.includes(p.source)}
           onChange={e=>pick(e.target.checked?[...ids,p.source]:ids.filter(id=>id!==p.source))}/>
         {p.name} · Blueprint v{p.revision}
