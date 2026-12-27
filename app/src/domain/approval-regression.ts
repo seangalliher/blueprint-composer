@@ -48,24 +48,57 @@ export function controlGraph(b: Blueprint) {
   const approvals=new Set(b.nodes.filter(n=>n.kind==='approval').map(n=>n.id))
   const unreviewed=pathsAvoiding(approvals)
   // Attribute alternatives only to the last possible reviewer on each route.
+  const last = new Map<string,Set<string>>()
+  for (const reviewer of approvals) {
+    if (!all.has(reviewer)) continue
+    const blocked = new Set(approvals)
+    blocked.delete(reviewer)
+    for (const id of pathsAvoiding(blocked,reviewer).keys()) {
+      const kind = nodes.get(id)!.kind
+      if (kind!=='action' && kind!=='end') continue
+      const reviewers = last.get(id) ?? new Set<string>()
+      reviewers.add(reviewer)
+      last.set(id,reviewers)
+    }
+  }
   function alternativeTargets(id:string, optional:Set<string>) {
     const targets=new Set<string>()
     if (!approvals.has(id) || !all.has(id) || approvals.size<2) return targets
-    const blocked=new Set(approvals)
-    blocked.delete(id)
-    for (const key of pathsAvoiding(blocked,id).keys()) {
-      const kind=nodes.get(key)!.kind
-      if ((kind==='action' || kind==='end') && optional.has(key) && !unreviewed.has(key)) targets.add(key)
+    for (const [key,reviewers] of last) {
+      if (reviewers.has(id) && optional.has(key) && !unreviewed.has(key)) targets.add(key)
     }
     return targets
   }
-  return { nodes, reachable, all, routes, pathsAvoiding, branches, unreviewed, alternativeTargets }
+  return { nodes, reachable, all, routes, pathsAvoiding, branches, unreviewed, alternativeTargets, approvals, last }
+}
+
+type Graph = NonNullable<ReturnType<typeof controlGraph>>
+
+// An earlier sign-off can survive a shortcut around a later pair of reviewers.
+// For each action, block the last possible reviewers on the original routes.
+// A new or unmapped approval requires separate review and is never assumed bypassed.
+export function finalReviewPaths(a:Graph,b:Graph,links:{from:string,to:string}[]) {
+  const mapped = links.filter(l=>a.approvals.has(l.from) && a.all.has(l.from) && b.approvals.has(l.to))
+  const retained = new Set(mapped.map(l=>l.to))
+  const added = [...b.approvals].filter(id=>!retained.has(id))
+  const cache = new Map<string,ReturnType<Graph['pathsAvoiding']>>()
+  return (target:string) => {
+    const reviewers = a.last.get(target)
+    if (!reviewers || reviewers.size<2 || reviewers.size===a.approvals.size) return
+    if (!cache.has(target)) {
+      const blocked = new Set(added)
+      for (const link of mapped) if (reviewers.has(link.from)) blocked.add(link.to)
+      cache.set(target,b.pathsAvoiding(blocked))
+    }
+    return cache.get(target)
+  }
 }
 
 export function checkApprovals(source: Blueprint, local: Blueprint) {
   const a = controlGraph(source)
   const b = controlGraph(local)
   if (!a || !b) return
+  const finalPaths = finalReviewPaths(a,b,source.nodes.map(n=>({from:n.id,to:n.id})))
   return source.nodes.filter(n=>n.kind==='approval').map(step=>{
     const id = step.id
     const label = step.label
@@ -108,8 +141,9 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
     const after = b.reachable(id)
     for (const key of a.alternativeTargets(id,before)) {
       const target=b.nodes.get(key)
-      if (target && target.kind===a.nodes.get(key)?.kind && b.unreviewed.has(key))
-        issues.push('Can reach '+target.label+' without any approval.')
+      if (!target || target.kind!==a.nodes.get(key)?.kind) continue
+      if (b.unreviewed.has(key)) issues.push('Can reach '+target.label+' without any approval.')
+      else if (finalPaths(key)?.has(key)) issues.push('Can reach '+target.label+' without the previous final reviewers.')
     }
     for (const n of source.nodes) {
       if (n.id===id || !a.all.has(n.id) || before.has(n.id)) continue

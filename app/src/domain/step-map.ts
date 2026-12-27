@@ -1,5 +1,5 @@
 import { sameEvidence } from './control-changes.js'
-import { controlGraph } from './approval-regression.js'
+import { controlGraph, finalReviewPaths } from './approval-regression.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts.js'
 
@@ -49,6 +49,7 @@ export function validLinks(before: Blueprint, after: Blueprint, links: Links) {
 function routeReview(before: Blueprint, after: Blueprint, links: Links) {
   const earlier = controlGraph(before)
   const later = controlGraph(after)
+  const finalPaths = earlier && later && finalReviewPaths(earlier,later,links)
   return (id: string, checks: Blueprint['nodes'], concerns: string[]) => {
     if (!earlier || !later) {
       concerns.push('Cannot compare routes · check triggers, references and outcomes')
@@ -80,6 +81,13 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
     const alternatives=earlier.alternativeTargets(id,optional)
     const uncovered=new Set(links.filter(l=>alternatives.has(l.from) &&
       earlier.nodes.get(l.from)?.kind===later.nodes.get(l.to)?.kind && later.unreviewed.has(l.to)).map(l=>l.to))
+    const finalBypasses = new Map<string,ReturnType<typeof later.pathsAvoiding>>()
+    for (const link of links) {
+      if (!alternatives.has(link.from) || uncovered.has(link.to) ||
+          earlier.nodes.get(link.from)?.kind!==later.nodes.get(link.to)?.kind) continue
+      const paths = finalPaths?.(link.from)
+      if (paths?.has(link.to)) finalBypasses.set(link.to,paths)
+    }
     const protectedTargets = new Set<string>()
     for (const link of links) {
       if (link.from === id || optional.has(link.from) || !earlier.all.has(link.from)) continue
@@ -92,9 +100,11 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
     const individual = [...skipped.keys()].filter(key => protectedTargets.has(key))
     if (individual.length) concerns.push('Route skips this control')
     if (uncovered.size) concerns.push('Route skips all alternative approvals')
-    if (!individual.length && !uncovered.size) return
-    const paths = uncovered.size ? later.unreviewed : skipped
-    const exposed = uncovered.size ? [...paths.keys()].filter(key=>uncovered.has(key)) : individual
+    if (finalBypasses.size) concerns.push('Route skips the previous final reviewers')
+    if (!individual.length && !uncovered.size && !finalBypasses.size) return
+    const example = finalBypasses.entries().next().value
+    const paths = uncovered.size ? later.unreviewed : example ? example[1] : skipped
+    const exposed = uncovered.size ? [...paths.keys()].filter(key=>uncovered.has(key)) : example ? [example[0]] : individual
     const steps = []
     let key = exposed[0]
     for (;;) {
@@ -103,7 +113,7 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
       if (!edge) break
       key = edge.from
     }
-    return { steps: steps.reverse(), count: new Set([...individual,...uncovered]).size }
+    return { steps: steps.reverse(), count: new Set([...individual,...uncovered,...finalBypasses.keys()]).size }
   }
 }
 

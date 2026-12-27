@@ -203,3 +203,29 @@ it('does not require a shared approval on an existing alternate branch',()=>{
   const original = {...shared,edges:[...shared.edges,edge('start','stop')]}
   expect(checkApprovals(original,original)).toMatchObject([{issues:[],review:[]}])
 })
+
+it('traces a bypass of the final review pair even when intake approval remains',()=>{
+  const original=structuredClone(shared)
+  original.nodes.push(node('intake','approval'),node('delegate','approval'),node('split','rule'))
+  original.edges=original.edges.filter(e=>e.from!=='start')
+  original.edges.push(edge('start','intake'),edge('intake','split'),edge('split','review'),edge('split','delegate'),edge('delegate','save'))
+  const draft=structuredClone(original)
+  draft.version++
+  draft.edges.push(edge('split','save'))
+  const findings=draftApprovalChecks(original,draft)!.findings
+  const warning='Can reach save without the previous final reviewers.'
+  expect(findings.filter(c=>c.issues.includes(warning)).map(c=>c.id)).toEqual(['review','delegate'])
+  expect(findings.some(c=>c.id==='intake')).toBe(false)
+  expect(checkApprovals(original,original)?.every(c=>!c.issues.length)).toBe(true)
+  expect(checkApprovals(draft,draft)?.every(c=>!c.issues.length)).toBe(true)
+  const links=original.nodes.map(n=>({from:n.id,to:'next-'+n.id}))
+  draft.nodes.forEach(n=>n.id='next-'+n.id)
+  draft.edges.forEach(e=>{e.from='next-'+e.from;e.to='next-'+e.to})
+  const trace=inspectLinks(original,draft,links).forward.find(r=>r.step.id==='delegate')!
+  expect(trace.concerns).toContain('Route skips the previous final reviewers')
+  expect(trace.bypass?.steps.map(s=>s.id)).toEqual(['next-start','next-intake','next-split','next-save'])
+  draft.nodes.push(node('replacement','approval'))
+  draft.edges.pop()
+  draft.edges.push(edge('next-split','replacement'),edge('replacement','next-save'))
+  expect(inspectLinks(original,draft,links).forward.some(r=>r.bypass)).toBe(false)
+})
