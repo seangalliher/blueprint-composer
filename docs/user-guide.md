@@ -71,6 +71,30 @@ file to extend its history, up to 64 revisions. Anonymous revision tokens
 show claimed ancestry only. The file history stays separate from the
 company's own saved revisions. Closing this review clears unsaved choices.
 
+### Investigate a possible change in Finance
+
+For an existing Dynamics 365 company, open **Company design → Review →
+Compare with a reviewed design**. Choose a local owner review from the
+last 30 versions for this company, legal entity and environment. Review
+the recorded values and dates against that version and the current design.
+
+- **Design change only** means the recorded setting still matches the
+  reviewed design.
+- **Possible drift** means the recorded value differs while the design
+  stayed the same. Verify it in Finance before acting.
+- **Matches changed design** means a newer proposal agrees with the
+  recorded value. The earlier difference is still visible.
+- **Competing changes** means the new design and reported value differ
+  from each other and from the review.
+
+Expand a setting for sources and potential downstream owners, including
+indirect dependencies. Use **Show all settings** to inspect matches too.
+Missing, conflicting or older evidence stays outside the comparable count.
+An entry dated on the review day has no time of day. An import date records
+when the file was read. Neither proves the sequence of changes in Finance.
+Switching tabs clears the baseline choice. Comparing never records an
+approval, changes a saved version or writes to Finance.
+
 To rename a step in an editable design, double-click it or focus it and press
 **F2**. **Enter** accepts the change and **Escape** cancels it. Both return
 keyboard focus to the step. Review the change before saving a revision.

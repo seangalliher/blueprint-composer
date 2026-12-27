@@ -545,7 +545,7 @@ try {
   await button('Link a core setting').click()
   await select('Required setting','Invoice tolerance policy')
   await button('Review').click()
-  const changes=dialog.locator('.setup-changes')
+  const changes=dialog.locator('.setup-changes').filter({hasText:'Setup changes since'})
   await changes.locator('summary').click()
   await expect(changes).toContainText('Manual entry · CAD → GBP')
   await expect(changes).toContainText('Planned · 2% → 1%')
@@ -1399,6 +1399,50 @@ try {
   await expect(button('Add reviewed links')).toBeDisabled()
   await expect(dialog).toContainText('Already linked')
   console.log('Bundled setup links reviewed against local steps and duplicate addition blocked.')
+  // Build a real local review, then save a changed design without review.
+  const baselineCompany = await create('Calendar review','CR01')
+  const original = (await read('process-catalog')).find(p=>p.blueprintId==='invoice-exception-triage')
+  for (const [i,businessArea] of ['Source to pay','Record to report'].entries()) {
+    const process = await write('process-catalog',{...original,id:'baseline-source-'+i,version:1,
+      businessArea, name:'Calendar dependencies '+i,workflows:[]})
+    const bp = await read('blueprints/'+process.blueprintId)
+    await write('companies/adopt',{companyId:baselineCompany.id, companyVersion:1,processId:process.id,
+      processVersion:process.version,blueprintVersion:bp.version,owner:'Local finance',reviewer:'Director',
+      metric:'Days',direction:'reduce',goal:'Shorten review',today:'Manual',changes:'Investigate'})
+  }
+  const state = await read('company-design/'+baselineCompany.id)
+  const localProcess = state.current.processes[0]
+  const reference = {company:baselineCompany.id,previous:0,reviewed:true,fingerprint:state.fingerprint,
+    draft:{...source,pack:'Acquisition',owner:'Local controller',environment:'Dynamics 365',calendar:'Annual',
+      requirements:[{process:localProcess.id,blueprint:localProcess.blueprint,revision:localProcess.revision,step:localProcess.steps[0].id,
+        label:localProcess.steps[0].label,setting:'payables',reason:'Confirm calendar period'}],
+      core:{entity:'CR01',environmentId:envId,mode:'Existing company',structures:'',dimensions:'',matching:'',tolerance:''}}}
+  const reviewed = await write('company-design',reference)
+  const changedDraft = {...reference.draft,calendar:'Quarterly',core:{...reference.draft.core,
+    observation:{environmentId:envId,entity:'CR01',date:reviewed.history[0].date.slice(0,10),source:'Owner check',values:{calendar:'Retail'}}}}
+  const withEdit = await write('company-design',{...reference,previous:1,reviewed:false,
+    fingerprint:reviewed.fingerprint,draft:changedDraft})
+  await page.goto(api.replace('/api/','/?view=portfolio'))
+  await field('Company').selectOption({label:'Calendar review · CR01'})
+  await button('Company design').click()
+  await button('Review').click()
+  await dialog.getByText('Compare with a reviewed design').click()
+  const selector = dialog.getByRole('combobox',{name:'Comparison baseline'})
+  await expect(selector.locator('option')).toHaveCount(2)
+  await selector.selectOption('1')
+  await expect(dialog).toContainText('1 of 13 settings comparable')
+  const calendar = dialog.getByText('Fiscal calendar · Competing changes',{exact:true})
+  await calendar.click()
+  const detail = calendar.locator('..')
+  for (const phrase of ['Annual','Quarterly','Retail','Local finance','Fiscal calendar → Company ledger → Payables controls'])
+    await expect(detail).toContainText(phrase)
+  await checkAccess(page,'Compare reviewed Finance setup')
+  await button('Check recorded evidence').click()
+  await button('Review').click()
+  await dialog.getByText('Compare with a reviewed design').click()
+  await expect(selector).toHaveValue('')
+  expect((await read('company-design/'+baselineCompany.id)).history).toEqual(withEdit.history)
+  console.log('Reviewed baseline, competing calendar changes and indirect owners passed without a write during comparison.')
   console.log(
     'Company designs, isolated drafts, ERP gaps and owner-reviewed exceptions after restart passed',
   )

@@ -19,6 +19,7 @@ import { FinanceDefinitions } from './FinanceTemplate'
 import { ErpCheck } from './ErpCheck'
 import { LedgerCheck } from './LedgerCheck'
 import { DiscoveryHandoff } from './NewEntity'
+import { SetupBaseline } from './SetupBaseline'
 import { SetupChanges } from './SetupChanges'
 import { CoreSetup } from './CoreSetup'
 import { Modal } from '../ui/Controls'
@@ -434,6 +435,7 @@ export function CompanyDesign({
                   {draft.core?.environmentId || 'No environment specified'}
                 </p>
               )}
+              <SetupBaseline key={JSON.stringify([id,latest?.version,draft.core?.entity,draft.core?.environmentId])} view={view} draft={draft} go={show} />
               <SetupChanges view={view} draft={draft} dirty={dirty} go={show}/>
               {stale && <p>Review changed step links in Business Core before saving.</p>}
               {draft.requirements?.some(r => !r.reason.trim()) && (
