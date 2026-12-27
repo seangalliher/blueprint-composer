@@ -62,6 +62,7 @@ export function CorePlan({
           {draft.variantSource && (
             <details>
               <summary>Last Finance file · {draft.variantSource.kind} · v{draft.variantSource.generation}</summary>
+              <p>Target setup · {draft.variantSource.profile ?? 'Legacy file without a setup checklist'}</p>
               <p>Reported revision · <bdi>{draft.variantSource.token}</bdi></p>
               <ul>
                 {draft.variantSource.fields.map(key => (

@@ -4,6 +4,7 @@ import { invoicePolicy, tolerancePoints } from './invoice-price.js'
 import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
 import { identityGaps } from './entity-intent.js'
 import { requirementSource } from './requirement-template.js'
+import { profile, missingSetup } from './finance-contract.js'
 import { z } from 'zod'
 import type { Directory } from './companies'
 import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
@@ -77,6 +78,7 @@ export function currentStep(
 const financeKeys = z.array(z.enum(['country','currency','calendar','ledger']))
   .max(4).refine(keys => new Set(keys).size === keys.length)
 export const variantSource = z.strictObject({
+  profile: profile.optional(),
   kind: z.enum(['Private variant','Portable rules']),
   token: z.string().regex(/^[a-f0-9]{24}$/),
   generation: z.int().min(1).max(64),
@@ -270,6 +272,10 @@ export function issues(
     if (!p.priceRule) continue
     const rule = checkPriceRule(p,d)
     if(rule?.blocked) gaps.push('Invoice tolerance · '+rule.message)
+  }
+  if (d.variantSource?.profile) {
+    const missing = missingSetup(d.variantSource.profile, d, company.entity)
+    if (missing.length) gaps.push(d.variantSource.profile + ' needs target setup · ' + missing.join(', '))
   }
   if (d.environment === 'Dynamics 365' && !company.entity)
     gaps.push('Add the intended legal entity code before ERP setup.')

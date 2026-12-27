@@ -1,3 +1,4 @@
+import { contract, contractFor, type Profile } from './finance-contract'
 import { z } from 'zod'
 import { parseBoundedJson } from './process-packs'
 import { settings, type SettingKey } from './company-snapshot'
@@ -30,9 +31,19 @@ const base = z.strictObject({
 })
 const portable = base.extend({ schema: z.literal('composer.finance.rules.v1') })
 const privateFile = base.extend({ schema: z.literal('composer.private.variant.v1'), kept: values.partial() })
-const file = z.discriminatedUnion('schema', [portable, privateFile]).refine((row) =>
+export const reasons = ['Managed locally', 'Different local policy', 'Set up separately'] as const
+const exclusions = z.strictObject({
+  country: z.enum(reasons).optional(), currency: z.enum(reasons).optional(),
+  calendar: z.enum(reasons).optional(), ledger: z.enum(reasons).optional(),
+})
+export type Exclusions = z.infer<typeof exclusions>
+const file = z.discriminatedUnion('schema', [portable, privateFile,
+  base.extend({schema:z.literal('composer.finance.rules.v2'), contract, exclusions}),
+  base.extend({schema:z.literal('composer.private.variant.v2'), contract, exclusions, kept:values.partial()}),
+]).refine((row) =>
   settings.every(([k]) => {
-    const retained = row.schema === 'composer.private.variant.v1' && row.kept[k] !== undefined
+    if ('contract' in row && (row.rules[k] === 'exclude') !== !!row.exclusions[k]) return false
+    const retained = 'kept' in row && row.kept[k] !== undefined
     return (row.rules[k] === 'keep') === retained
   }),
 )
@@ -47,7 +58,12 @@ export function readVariant(raw: string) {
   }
 }
 
-export function forkVariant(parent: Variant | undefined, rules: Rules, retained: Values, share: boolean) {
+export function forkVariant(parent: Variant | undefined, rules: Rules, retained: Values, share: boolean,
+  profile: Profile = parent && 'contract' in parent ? parent.contract.profile : 'Company ledger',
+  choices: Exclusions = parent && 'exclusions' in parent ? parent.exclusions : {}) {
+  const exclusions = Object.fromEntries(settings.filter(([key]) => rules[key] === 'exclude' && choices[key])
+    .map(([key]) => [key,choices[key]]))
+  const scope = {contract: contractFor(profile), exclusions}
   const lineage = [...(parent?.lineage ?? []), crypto.randomUUID().replaceAll('-', '').slice(0, 24)]
   const kept: Values = {}
   const next = { ...rules }
@@ -58,8 +74,8 @@ export function forkVariant(parent: Variant | undefined, rules: Rules, retained:
   }
   return file.safeParse(
     share
-      ? { schema: 'composer.finance.rules.v1', lineage, rules: next }
-      : { schema: 'composer.private.variant.v1', lineage, rules: next, kept },
+      ? { schema: 'composer.finance.rules.v2', ...scope, lineage, rules: next }
+      : { schema: 'composer.private.variant.v2', ...scope, lineage, rules: next, kept },
   ).data
 }
 

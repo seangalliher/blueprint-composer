@@ -1,4 +1,5 @@
-import { updateDesign, variantSource, packs, type Design } from './company-design'
+import { issues, updateDesign, variantSource, packs, type Design } from './company-design'
+import { contractFor, missingSetup } from './finance-contract'
 import { expect, it } from 'vitest'
 import { forkVariant, readVariant, variantPatch, initialRules, type Rules } from './finance-variant'
 it('tracks a local file reference through edits and drops it when switching systems', () => {
@@ -20,7 +21,7 @@ it('tracks a local file reference through edits and drops it when switching syst
 const source = { country: 'US', currency: 'USD', ledger: 'Private ledger', calendar: 'Private calendar' }
 const rules: Rules = { country: 'keep', currency: 'parameter', calendar: 'shared', ledger: 'exclude' }
 it('keeps only deliberate local values and forks with anonymous ancestry', () => {
-  const first = forkVariant(undefined, rules, source, false)!
+  const first = forkVariant(undefined, rules, source, false, 'Invoice review', {ledger:'Managed locally'})!
   expect(first).toMatchObject({ kept: { country: 'US' }, rules })
   const local = readVariant(JSON.stringify(first))!
   const portable = forkVariant(local, { ...rules, ledger: 'keep' }, source, true)!
@@ -51,7 +52,7 @@ it('requires fresh answers and blocks partial changes', () => {
   expect(forkVariant(undefined, rules, {}, false)).toBeUndefined()
 })
 it('refuses hidden values, identifiers, invalid rules, approvals and forged history shapes', () => {
-  const first = forkVariant(undefined, rules, source, false)!
+  const first = forkVariant(undefined, rules, source, false, 'Invoice review', {ledger:'Managed locally'})!
   const portable = forkVariant(first, rules, source, true)!
   for (const extra of [
     { kept: source },
@@ -76,4 +77,39 @@ it('refuses hidden values, identifiers, invalid rules, approvals and forged hist
   expect(readVariant(JSON.stringify({ ...first, kept: source }))).toBeUndefined()
   expect(readVariant(JSON.stringify(portable).replace('"rules":', '"rules":{},"rules":'))).toBeUndefined()
   expect(readVariant(' '.repeat(16385))).toBeUndefined()
+})
+
+it('validates the full scope and exclusion reasons while preserving version one imports', () => {
+  expect(forkVariant(undefined, rules, source, true)).toBeUndefined()
+  const v = forkVariant(undefined, rules, source, true, 'Invoice review', {ledger:'Managed locally'})!
+  if (!('contract' in v)) throw Error('Missing contract')
+  const {steps} = v.contract
+  expect(steps).toHaveLength(13)
+  expect(contractFor('Company ledger').steps).toHaveLength(8)
+  for (const extra of [
+    {exclusions:{}}, {exclusions:{ledger:'other'}}, {exclusions:{...v.exclusions,country:'Managed locally'}},
+    {contract:{...v.contract,profile:'Company ledger'}},
+    ...[steps.slice(1),[...steps].reverse(),[...steps,steps[0]],
+      [{key:'entity',requires:['entity']},...steps.slice(1)]].map(rows=>({contract:{...v.contract,steps:rows}})),
+  ]) expect(readVariant(JSON.stringify({...v,...extra}))).toBeUndefined()
+  const old = {schema:'composer.finance.rules.v1',lineage:v.lineage,rules:v.rules}
+  expect(readVariant(JSON.stringify(old))).toEqual(old)
+  expect(readVariant(JSON.stringify({...v,schema:old.schema}))).toBeUndefined()
+})
+it('checks each destination independently even when a setting is excluded', () => {
+  const core = {entity:'ABC',environmentId:String(crypto.randomUUID()),mode:'New company' as const,
+    companyLedger:'Local',dimensions:'Team',structures:'Main',matching:'Three way',tolerance:'2%'}
+  const d = {...source,environment:'Dynamics 365' as const,core}
+  expect(missingSetup('Company ledger',d,'ABC')).toEqual([])
+  expect(missingSetup('Invoice review',d,'ABC')).toHaveLength(3)
+  expect(missingSetup('Company ledger',{...d,ledger:''},'XYZ')).toHaveLength(2)
+  const complete = {...core,organization:'Local',procurement:'Order',payables:'AP'}
+  const current = {company:{id:'a', name:'A',entity:'ABC',version:1},processes:[],issues:[]}
+  const note = variantSource.parse({kind:'Portable rules', profile:'Invoice review',
+    token:'a'.repeat(24), generation:2,fields:['calendar'],edited:[]})
+  const gaps = (target: typeof core) => issues(current, {...d,core:target,pack:'Acquisition',variantSource:note},false)
+    .filter(gap=>gap.includes('needs target setup'))
+  expect(gaps(core)).toHaveLength(1)
+  expect(gaps(complete)).toEqual([])
+  expect(gaps({...complete,environmentId:''})).toHaveLength(1)
 })

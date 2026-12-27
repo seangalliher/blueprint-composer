@@ -52,7 +52,13 @@ Decide what to do with each of the four settings.
 - **Leave for owner** defers a decision and prevents copying the variant.
 
 Under **Save as a new variant**, download the private file to continue
-later or choose **Download portable rules** to remove all values. Kept codes
+later. Choose **Company ledger** for basic finance setup or **Invoice review**
+to include procurement, payables and matching. Explain exclusions. They keep
+the destination setting in place. The owner still needs to complete the
+required setup before review. Earlier files have no setup checklist.
+
+Choose **Preview portable rules**, check the file and select **Download
+portable rules** to share without source values. Kept codes
 become local questions and kept names become shared reference requests.
 Review before sharing. Neither file includes your local answers, mapped
 names, environment, legal entity binding, approval or connection. A private

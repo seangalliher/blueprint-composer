@@ -112,7 +112,7 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
     {mode === 'variant' ? <>
       <label>Open Finance variant<input type="file" accept=".json" onChange={e => void inspect(e.target.files?.[0])} /></label>
       {variant && <FinanceVariant view={view} draft={draft} apply={apply} parent={variant}
-        retained={variant.schema === 'composer.private.variant.v1' ? variant.kept : {}} />}
+        retained={'kept' in variant ? variant.kept : {}} />}
     </> : saved ? <>
       <label>Earliest import date (UTC, optional)<input type="date" value={minimum}
         onChange={e => { clear(); setMinimum(e.target.value) }} /></label>

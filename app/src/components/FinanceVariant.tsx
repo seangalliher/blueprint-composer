@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { dependencies, profile, missingSetup, type Profile } from '../domain/finance-contract'
 import { financeImpact } from '../domain/setup-plan'
 import { FinanceImpact } from './FinanceImpact'
 import type { CompanyView, Design } from '../domain/company-design'
 import { settings } from '../domain/company-snapshot'
 import {
-  forkVariant,
+  forkVariant, reasons, type Exclusions,
   initialRules,
   variantPatch,
   type Values,
@@ -75,6 +76,11 @@ export function FinanceVariant({
   retained: Values
 }) {
   const [rules, setRules] = useState(parent?.rules ?? initialRules)
+  const imported = parent && 'contract' in parent ? parent : undefined
+  const [scope, select] = useState<Profile>(imported?.contract.profile ?? 'Company ledger')
+  const [why, explain] = useState<Exclusions>(imported?.exclusions ?? {})
+  const [prepared, prepare] = useState<Variant>()
+  const incomplete = settings.some(([key]) => rules[key] === 'exclude' && !why[key])
   const [bindings, bind] = useState<Values>({})
   const [notice, say] = useState('')
   const { company, processes } = view.current
@@ -97,7 +103,7 @@ export function FinanceVariant({
   const body = preview && JSON.stringify(preview)
   const generation = (parent?.lineage.length ?? 0) + 1
   function save(portable: boolean) {
-    const file = forkVariant(parent, rules, retained, portable)
+    const file = portable ? prepared : forkVariant(parent, rules, retained, false, scope, why)
     if (!file) return say('Check your choices and the revision limit.')
     downloadText(
       (portable ? 'finance-rules' : 'private-finance-variant') + '-v' + generation + '.json',
@@ -114,11 +120,15 @@ export function FinanceVariant({
       </p>
       {parent && (
         <p>
-          {parent.schema === 'composer.finance.rules.v1' ? 'Portable rules' : 'Private variant'} · v
+          {!('kept' in parent) ? 'Portable rules' : 'Private variant'} · v
           {generation - 1} · {parent.lineage.map((x) => x.slice(0, 8)).join(' → ')}. File history is
           unverified.
         </p>
       )}
+      {imported && <p>Required setup · {imported.contract.profile}. Still needed in this draft · {
+        missingSetup(imported.contract.profile, {...draft,...patch}, company.entity).join(', ') || 'None'
+      }. Exclusions leave local settings unchanged.</p>}
+      {parent && !imported && <p>Legacy file without a setup checklist.</p>}
       {settings.map(([key, label]) => {
         const rule = rules[key]
         return (
@@ -128,6 +138,8 @@ export function FinanceVariant({
               <select
                 value={rule}
                 onChange={(e) => {
+                  prepare(undefined)
+                  explain({...why, [key]:undefined})
                   setRules({ ...rules, [key]: e.target.value as Rule })
                   bind({ ...bindings, [key]: '' })
                   say('')
@@ -151,6 +163,17 @@ export function FinanceVariant({
                 </>
               )}
             </small>
+            {rule === 'exclude' && <label>
+              {label} exclusion reason
+              <select value={why[key] ?? ''} onChange={e => {
+                prepare(undefined)
+                explain({...why, [key]:e.target.value})
+                say('')
+              }}>
+                <option value="">Choose a reason</option>
+                {reasons.map(reason => <option key={reason}>{reason}</option>)}
+              </select>
+            </label>}
             {(rule === 'parameter' || rule === 'shared') && (
               <label>
                 {rule === 'shared' ? 'Shared' : 'Local'} {label.toLowerCase()}
@@ -194,13 +217,14 @@ export function FinanceVariant({
       )}
       <button
         type="button"
-        disabled={!changes.length || stale}
+        disabled={!changes.length || stale || (!!imported && incomplete)}
         onClick={() => {
           if (!patch || !changes.length || stale) return
           apply(parent ? {
             ...patch,
             variantSource: {
-              kind: parent.schema === 'composer.finance.rules.v1' ? 'Portable rules' : 'Private variant',
+              kind: !('kept' in parent) ? 'Portable rules' : 'Private variant',
+              profile: imported?.contract.profile,
               token: parent.lineage[parent.lineage.length-1],
               generation: parent.lineage.length,
               fields: changes.map(([key]) => key),
@@ -217,20 +241,44 @@ export function FinanceVariant({
           <p>Revision limit reached. Start again from a snapshot.</p>
         ) : (
           <>
+            <label>Required target setup
+              <select value={scope} onChange={e => {
+                select(e.target.value as Profile)
+                prepare(undefined)
+                say('')
+              }}>
+                {profile.options.map(name => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+            <p>{dependencies(scope).map(row => row.label).join(' · ')}</p>
+            {incomplete && <p>Choose a reason for every exclusion before saving.</p>}
             <p>
               Private files include values marked Keep. Local answers and shared mappings must be supplied
               again.
             </p>
-            <button type="button" onClick={() => save(false)}>
+            <button type="button" disabled={incomplete} onClick={() => save(false)}>
               Download private variant
             </button>
             <p>
               Portable rules replace kept codes with local questions and kept names with shared reference
-              requests. Only rules and anonymous revision history travel. Review before sharing.
+              requests. Review the rules, reasons, setup requirements and anonymous revision history before sharing.
             </p>
-            <button type="button" onClick={() => save(true)}>
-              Download portable rules
-            </button>
+            <button type="button" disabled={incomplete} onClick={() => {
+              prepare(forkVariant(parent, rules, retained, true, scope, why))
+              say('')
+            }}>Preview portable rules</button>
+            {prepared && <>
+              <p>Portable file · {scope} · {prepared.lineage.length} revisions</p>
+              <ul>{settings.map(([key,label]) => <li key={key}>{label} · {{
+                owner:'Owner decision', parameter:'Local question', shared:'Shared reference',
+                exclude:'Excluded · ' + why[key], keep:'Private value',
+              }[prepared.rules[key]]}</li>)}</ul>
+              <details>
+                <summary>Inspect file contents</summary>
+                <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(prepared,null,2)}</pre>
+              </details>
+              <button type="button" onClick={() => save(true)}>Download portable rules</button>
+            </>}
           </>
         )}
         <p role="status">{notice}</p>

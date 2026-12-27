@@ -1,63 +1,14 @@
 import { currentStep, entityConflicts, type CompanyView, type Design } from './company-design'
 import {
   compareSetup,
-  setup,
   coreFoundation,
   emptyFoundation,
   type CoreFoundation,
   type Setting,
 } from './core-foundation'
 
-const checklist: { key: Setting; requires: Setting[]; shared?: boolean }[] = [
-  { key: 'entity', requires: [] },
-  { key: 'country', requires: [] },
-  { key: 'organization', requires: ['entity', 'country'] },
-  { key: 'currency', requires: ['country'] },
-  { key: 'calendar', requires: [], shared: true },
-  { key: 'ledger', requires: [], shared: true },
-  { key: 'dimensions', requires: ['ledger'], shared: true },
-  { key: 'structures', requires: ['dimensions', 'ledger'], shared: true },
-  { key: 'companyLedger', requires: ['entity', 'currency', 'calendar', 'ledger', 'structures'] },
-  { key: 'procurement', requires: ['organization', 'structures'] },
-  { key: 'payables', requires: ['companyLedger'] },
-  { key: 'matching', requires: ['payables', 'procurement'] },
-  { key: 'tolerance', requires: ['matching'] },
-]
-type Check = (typeof checklist)[number]
-
-// The setup checklist is maintained in code. Reject omissions, duplicate edges,
-// cycles and out-of-order dependencies before constructing a partial plan.
-export function validateChecklist(rows: readonly Check[]) {
-  const remaining = new Set<Setting>(setup.map(([key]) => key))
-  const ready = new Set<Setting>()
-  for (const { key, requires } of rows) {
-    if (!remaining.delete(key) || new Set(requires).size !== requires.length ||
-        requires.some(parent => !ready.has(parent))) return false
-    ready.add(key)
-  }
-  return !remaining.size
-}
-
-export function settingGraph() {
-  if (!validateChecklist(checklist)) throw Error('Check the Finance setup dependencies.')
-  const byKey=new Map(setup.map(([key,label])=>[key,{label}]))
-  // The checklist is in prerequisite order. Keep one shortest explanation
-  // per ancestor, including shared dependencies reached down two branches.
-  const paths = new Map<Setting, Map<Setting, string[]>>()
-  return checklist.map(({ key, requires, shared }) => {
-    const row = byKey.get(key)!
-    const ancestors = new Map<Setting, string[]>()
-    for (const parent of requires) {
-      ancestors.set(parent, [byKey.get(parent)!.label, row.label])
-      for (const [ancestor, chain] of paths.get(parent)!) {
-        if ((ancestors.get(ancestor)?.length ?? Infinity) > chain.length + 1)
-          ancestors.set(ancestor, [...chain, row.label])
-      }
-    }
-    paths.set(key, ancestors)
-    return {key,requires,shared,ancestors,label:row.label}
-  })
-}
+import { settingGraph } from './finance-contract'
+export { settingGraph, validateChecklist } from './finance-contract'
 
 // The checklist is a projection of the current company. Never attach an
 // earlier revision's link to a similar-looking step by name.
@@ -95,7 +46,7 @@ function stepReasons(process:FocusProcess,
     const assigned = current.filter(link=>link.step===step.id)
     const suggestions = process.foundation.filter(item=>item.stepId===step.id)
     if (!assigned.length) unmapped.push(step.label)
-    for (const {key} of checklist) {
+    for (const {key} of settingGraph()) {
       const linked = assigned.find(link=>link.setting===key)
       const suggestion = suggestions.find(item=>item.requires.includes(key))
       const proposed=pending.find(item=>item.step===step.id && item.setting===key)

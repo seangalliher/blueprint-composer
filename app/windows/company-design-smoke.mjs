@@ -223,6 +223,9 @@ try {
       await decision('Chart of accounts decision').selectOption('exclude')
       await expect(button('Copy variant to draft')).toBeDisabled()
       await dialog.getByText('Save as a new variant').click()
+      await expect(button('Download private variant')).toBeDisabled()
+      await decision('Chart of accounts exclusion reason').selectOption('Managed locally')
+      await decision('Required target setup').selectOption('Invoice review')
       const local = await variantDownload('Download private variant')
       expect(local.kept).toEqual({country:'US',calendar:'January'})
       await chooseVariant()
@@ -230,7 +233,11 @@ try {
       await field('Local accounting currency').fill('cad')
       await expect(button('Copy variant to draft')).toBeEnabled()
       await dialog.getByText('Save as a new variant').click()
+      await button('Preview portable rules').click()
+      await expect(dialog.locator('pre').filter({hasText:'composer.finance.rules.v2'})).toContainText('Managed locally')
       portableRules = await variantDownload('Download portable rules')
+      expect(portableRules.contract.profile).toBe('Invoice review')
+      expect(portableRules.contract.steps).toHaveLength(13)
       expect(portableRules.lineage.slice(0,-1)).toEqual(local.lineage)
       expect(JSON.stringify(portableRules)).not.toMatch(/January|Private name|ABC|Example|CAD|operations.dynamics|kept/)
       await expect(field('Accounting currency (3 letters)')).toHaveValue('')
@@ -442,6 +449,7 @@ try {
   const verifyVariant = async () => {
     const note=dialog.getByText('Last Finance file · Portable rules · v2',{exact:true})
     await note.click()
+    await expect(dialog).toContainText('Target setup · Invoice review')
     await expect(dialog).toContainText(portableRules.lineage.at(-1))
     await expect(dialog).toContainText('Fiscal calendar · Edited after copying')
     await note.click()
@@ -1484,6 +1492,12 @@ try {
       requirements:[{process:localProcess.id,blueprint:localProcess.blueprint,revision:localProcess.revision,step:localProcess.steps[0].id,
         label:localProcess.steps[0].label,setting:'payables',reason:'Confirm calendar period'}],
       core:{entity:'CR01',environmentId:envId,mode:'Existing company',structures:'',dimensions:'',matching:'',tolerance:''}}}
+  expect(reference.draft.variantSource.profile).toBe('Invoice review')
+  const blocked = await page.request.post(api+'company-design',{data:reference})
+  expect(blocked.status()).toBe(409)
+  expect((await read('company-design/'+baselineCompany.id)).history).toHaveLength(0)
+  Object.assign(reference.draft.core,{structures:'Standard',dimensions:'Department',matching:'Three way',
+    tolerance:'2%',companyLedger:'Company ledger',procurement:'Orders',organization:'Local',payables:'AP'})
   const reviewed = await write('company-design',reference)
   const changedDraft = {...reference.draft,calendar:'Quarterly',core:{...reference.draft.core,
     observation:{environmentId:envId,entity:'CR01',date:reviewed.history[0].date.slice(0,10),source:'Owner check',values:{calendar:'Retail',ledger:'Pilot chart'}}}}
