@@ -1,4 +1,5 @@
 import { addMoney, money, multiplyMoney, subtractMoney, MONEY_SCALE } from '../../app/src/domain/economics'
+import { trial } from './trial.js'
 import { replay } from './replay.mjs'
 import { operatingStop } from './operating.mjs'
 import { timeline } from './history.mjs'
@@ -536,4 +537,5 @@ function load(flat, all = false, selected, past = false) {
 }
 companies.forEach((c) => $('company').add(new Option(c.company, c.scope[0])))
 $('company').onchange = () => load(!renderer)
-load(reduce.matches || innerWidth < 680)
+if (TRIAL) trial({ model: companies[0], load, flat: () => !renderer, pause })
+else load(reduce.matches || innerWidth < 680)

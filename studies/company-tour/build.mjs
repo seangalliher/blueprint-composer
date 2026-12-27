@@ -10,24 +10,27 @@ await build({
   outfile: 'dist/fixtures.mjs',
 })
 const { study } = await import('./dist/fixtures.mjs')
-const output = await build({
-  entryPoints: ['tour.js'],
-  bundle: true,
-  minify: true,
-  write: false,
-  define: { STUDY: JSON.stringify(study) },
-})
-writeFileSync(
-  'dist/Tour.html',
-  read('index.html')
-    .replace('/* THEME */', () => read('index.css'))
-    .replace(
-      '</body>',
-      () =>
-        '<script>' +
-        output.outputFiles[0].text.replaceAll('</script', '<\\/script') +
-        '</script><!--' +
-        read('node_modules/three/LICENSE') +
-        '--></body>',
-    ),
-)
+for (const trial of [false, true]) {
+  const output = await build({
+    entryPoints: ['tour.js'],
+    bundle: true,
+    minify: true,
+    write: false,
+    define: { STUDY: JSON.stringify(study), TRIAL: String(trial) },
+  })
+  writeFileSync(
+    trial ? 'dist/Trial.html' : 'dist/Tour.html',
+    read('index.html')
+      .replace('/* THEME */', () => read('index.css') + (trial ? read('trial.css') : ''))
+      .replace('</body>', () => (trial ? read('trial.html') : '') + '</body>')
+      .replace(
+        '</body>',
+        () =>
+          '<script>' +
+          output.outputFiles[0].text.replaceAll('</script', '<\\/script') +
+          '</script><!--' +
+          read('node_modules/three/LICENSE') +
+          '--></body>',
+      ),
+  )
+}

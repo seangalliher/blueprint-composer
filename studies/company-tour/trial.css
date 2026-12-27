@@ -1,0 +1,67 @@
+#trial label,
+#trial summary,
+#trial legend {
+  display: block;
+  margin: 12px 0;
+  font-weight: 600;
+}
+#trial select,
+#trial input[type='file'] {
+  display: block;
+  max-width: 100%;
+  margin: 5px 0;
+  font-weight: 400;
+}
+#trial button {
+  margin: 6px 6px 6px 0;
+}
+#trial fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+#trial summary {
+  cursor: pointer;
+}
+#trial h2 {
+  font-size: 18px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+#trial form button,
+#answerNow,
+#save,
+#second {
+  color: white;
+  background: var(--accent);
+}
+#trialBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+#trialBar span {
+  font-weight: 600;
+}
+#report p {
+  padding: 8px;
+  background: #eff6f6;
+}
+body.comparison header label,
+body.comparison #dates,
+body.comparison #trace,
+body.comparison #trycase,
+body.comparison #operate,
+body.comparison #team {
+  display: none;
+}
+body.comparison #trialBar {
+  flex: 1;
+}
+body.comparison header {
+  padding: 10px;
+}
+body.comparison main {
+  min-width: 0;
+}

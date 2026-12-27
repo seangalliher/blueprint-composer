@@ -105,6 +105,8 @@ Do not infer savings or causation from an animation.
 
 ### How we will decide if 3D helps
 
+Use the [offline trial and facilitator guide](../../studies/company-tour/TRIAL.md) for the invoice comparison.
+
 Retain the existing [dependency comparison](impact-study.md) for #25.
 It tests a layered map. Its results cannot establish that a 3D company
 tour works. Run a separate counterbalanced 2D and 3D trial on equivalent

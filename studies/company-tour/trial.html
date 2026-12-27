@@ -1,0 +1,52 @@
+<dialog id="trial" aria-labelledby="trialTitle">
+  <h2 id="trialTitle">Trace an invoice</h2>
+  <div id="prepare">
+    <p>
+      Explore two fictional invoices. For each one, find what went wrong, who can act, what the team wants to
+      improve and whether it worked.
+    </p>
+    <p>
+      When you understand the handoff, mark it. Then answer four questions without looking back. Time runs
+      from Start until you submit your answers. You can stop at any point.
+    </p>
+    <p>
+      Everything stays in this tab. The optional download includes scores, timing, access method, help,
+      fallback and feedback for both rounds. It excludes names and raw answers. Reload to discard.
+    </p>
+    <form id="assign">
+      <label>Sequence from facilitator<select id="sequence"></select></label>
+      <label>Primary access method<select id="access"></select></label>
+      <button>Start round 1</button>
+    </form>
+    <details>
+      <summary>Facilitator · review completed sessions</summary>
+      <label>Choose local JSON exports<input id="files" type="file" accept=".json" multiple /></label>
+      <div id="report" role="status"></div>
+    </details>
+  </div>
+  <div id="transition" hidden>
+    <p>
+      The next round uses a different invoice. Your first answers are recorded. You will see results after
+      both rounds.
+    </p>
+    <button id="second">Start round 2</button>
+  </div>
+  <form id="answers" hidden>
+    <fieldset>
+      <legend>What held up the invoice?</legend>
+      <div id="questions"></div>
+    </fieldset>
+    <button>Submit answers</button>
+  </form>
+  <form id="feedback" hidden>
+    <label>How did the view feel?<select id="comfort"></select></label>
+    <label>Would you choose another tour in this view?<select id="again"></select></label>
+    <label><input type="checkbox" id="hint" /> I received help during the task</label>
+    <button>Save round</button>
+  </form>
+  <div id="complete" hidden>
+    <p id="score"></p>
+    <button id="save">Download anonymous results</button>
+  </div>
+  <button id="discard">Discard session</button>
+</dialog>

@@ -29,6 +29,8 @@ no animation or graphics hardware requirement. Both views share the same
 reading order and controls. The narrow layout automatically goes flat.
 The switch remains available at desktop width.
 
+For the separate 2D and 3D invoice tour, use the [tour trial](../../studies/company-tour/TRIAL.md). Keep its results separate from this study.
+
 ## Review a session locally
 
 Keep the original CSVs outside the checkout. Use a single study version,
