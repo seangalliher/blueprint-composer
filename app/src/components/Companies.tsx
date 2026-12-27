@@ -3,6 +3,7 @@ import { InvoiceTrials } from './InvoiceTrials'
 import { invoicePolicy } from '../domain/invoice-price'
 import { companyLabel } from '../domain/companies'
 import { CompanyTemplates } from './CompanyTemplates'
+import { CompanyRollout } from './CompanyRollout'
 import {CompanyDesign} from './CompanyDesign'
 import { useState, type FormEvent } from 'react'
 import { Building2, Plus } from 'lucide-react'
@@ -18,6 +19,9 @@ export function Companies({origins, directory, companyId, select, records, desig
   designs:Blueprint[]; focus?:ManagedProcess; open:(p:ManagedProcess,company?:string)=>void; refresh:()=>void; disabled:boolean
 }) {
   const {companies,adoptions} = directory
+  const [filter,narrow] = useState({query:'',state:'All'})
+  const [reviewId,inspect] = useState('')
+  const reviewing = companies.find(c=>c.id===reviewId)
   const [panel,show] = useState('')
   const [error,warn] = useState('')
   const [busy,lock] = useState(false)
@@ -107,8 +111,13 @@ export function Companies({origins, directory, companyId, select, records, desig
             {a.changes && <small>{a.changes}</small>}</span><em>{p.workflows.length} linked · {a.baseVersion===latest?.version && a.sourceVersion===base?.version && a.baseId===latest?.id ? 'Current base':'Review update'}</em></button>
         })}</details>}
     </section>}
-    {panel==='design'&&company&&<CompanyDesign refresh={refresh} key={company.id} id={company.id} close={()=>change('')} open={id=>{const p=records.find(r=>r.id===id);if(p){change('');open(p,company.id)}}}/>}
-    {panel && panel!=='design' && <Modal title={panel==='templates'?'Company templates':panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
+    {panel==='rollout' && !reviewing && <CompanyRollout companies={companies} filter={filter} change={narrow}
+      close={()=>change('')} inspect={inspect}/>}
+    {panel==='rollout' && reviewing && <CompanyDesign progress refresh={refresh} key={reviewing.id} id={reviewing.id}
+      compare={()=>inspect('')} close={()=>inspect('')}
+      open={id=>{const p=records.find(r=>r.id===id);if(p){inspect('');change('');open(p,reviewing.id)}}}/>}
+    {panel==='design'&&company&&<CompanyDesign compare={companies.length>1?()=>{inspect('');change('rollout')}:undefined} refresh={refresh} key={company.id} id={company.id} close={()=>change('')} open={id=>{const p=records.find(r=>r.id===id);if(p){change('');open(p,company.id)}}}/>}
+    {panel && panel!=='rollout' && panel!=='design' && <Modal title={panel==='templates'?'Company templates':panel==='manage'?'Companies':panel==='profile'?editing?'Edit company':'Add company':link?'Customize for company':'Use shared process'} titleId="company-dialog" onClose={()=>{if(!busy)change('')}}>
       {panel==='templates' ? <CompanyTemplates refresh={refresh} origins={origins} directory={directory} shared={shared} designs={designs} initial={companyId}
         busy={busy} lock={lock} finish={id => { refresh(); select(id); change('') }}/>
       : panel==='manage' ? <div className="pf-form"><p>Companies organize this local workspace. Each company can tailor a shared process independently.</p>

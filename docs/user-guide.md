@@ -71,6 +71,17 @@ file to extend its history, up to 64 revisions. Anonymous revision tokens
 show claimed ancestry only. The file history stays separate from the
 company's own saved revisions. Closing this review clears unsaved choices.
 
+### Compare two companies’ recorded setup
+
+Open **Company design → Progress → Compare companies → Compare recorded setup**.
+Choose two existing Dynamics 365 companies and check their environment IDs
+and saved revisions. Expand a setting to see its evidence dates and the
+processes and owners linked to it. A matching calendar name alone tells
+you nothing about its periods. Review the definitions, then mark the pair
+equivalent, different or excluded. Filter to unmapped references to continue.
+These interpretations expire when you change the pair, refresh or exit.
+To investigate drift, compare each company with its own reviewed design.
+
 ### Investigate a possible change in Finance
 
 For an existing Dynamics 365 company, open **Company design → Review →

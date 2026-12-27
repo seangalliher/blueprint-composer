@@ -91,4 +91,13 @@ Example acceptance test
 4. Preview an amended calendar in the twin, run selected regression cases through #128 and obtain separate authorization for any sandbox operation. Recapture after correction. Verify the rule, retain history and record the functional scheduling result separately.
 5. A second consultant repeats the import without the source environment. Verify all references resolve or block explicitly. Confirm zero sensitive fields in the portable file and zero writes on capture or compare.
 
+The local comparison in AD-0090 uses the latest saved designs. It treats
+the entity as scope and counts pairs with usable evidence across the other
+12 settings. A missing field, reported absence, source conflict or future
+import reduces coverage. Dates show when someone recorded a value or
+imported a file. They cannot establish when the ERP last changed. A shared
+name does not prove both companies use the same definition. Production
+calendars, site overrides and transitive ERP dependencies still require
+separate capture and validation.
+
 Track time to first reviewed blueprint, required fields verified versus required total, unresolved references, false alarms, manual corrections and time to detect and resolve drift. Report results against a manual setup review. Before implementation, record the storage, migration, permission and adapter decisions in an ADR and qualify each connected path in a sandbox.

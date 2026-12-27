@@ -122,6 +122,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0078](AD-0078-existing-assets.md) | Map existing assets to processes | P2 | Proposed |
 | [AD-0079](AD-0079-review-selection.md) | Carry collection review priorities | P2 | Proposed |
 | [AD-0080](AD-0080-proposal-comparison.md) | Compare the proposal with Finance exports | P2 | Proposed |
+| [AD-0090](AD-0090-peer-setup.md) | Compare recorded company setup | P2 | Proposed |
 | [AD-0089](AD-0089-setup-follow-up.md) | Record local follow-up without changing a baseline | P2 | Proposed |
 | [AD-0088](AD-0088-setup-baseline.md) | Investigate possible configuration drift | P2 | Proposed |
 | [AD-0087](AD-0087-finance-variants.md) | Separate private Finance variants from reusable rules | P2 | Proposed |
@@ -272,6 +273,7 @@ future live phases.
 | AD-0078 | Proposed | Reuse a local owner reference across companies without claiming a service identity. |
 | AD-0079 | Proposed | Keep review selections separate from the imported collection. |
 | AD-0080 | Proposed | Compare the proposed company without changing its implementation path. |
+| AD-0090 | Proposed | Keep temporary comparisons separate from approved baselines. |
 | AD-0089 | Proposed | Preserve scoped decisions and derive expiration separately from observations. |
 | AD-0088 | Proposed | Compare company settings with a selected owner review. |
 | AD-0087 | Proposed | Separate private Finance values from portable decisions for a new target. |

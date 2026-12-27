@@ -7,16 +7,18 @@ import { readSavedFinance } from '../ui/finance-results'
 import { ledgerSelection } from '../domain/ledger-check'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
+import { peerSetup } from '../domain/peer-setup'
+import { PeerComparison } from './PeerComparison'
 import './CompanyRollout.css'
 
-type Row = ReturnType<typeof companyProgress>
+type Row = ReturnType<typeof companyProgress> & {record:ReturnType<typeof peerSetup>}
 type Filter = {query:string; state:string}
 
 async function read(id:string,signal:AbortSignal) {
   const view = await requestJson<CompanyView>('/api/company-design/'+id,{signal})
   if(view.current.company.id!==id) throw new Error('Company changed')
   const scope = ledgerSelection(view)
-  return companyProgress(view,scope && await readSavedFinance(scope,signal))
+  return {...companyProgress(view,scope && await readSavedFinance(scope,signal)),record:peerSetup(view)}
 }
 
 export function CompanyRollout({companies,filter,change,close,inspect}:{
@@ -51,6 +53,7 @@ export function CompanyRollout({companies,filter,change,close,inspect}:{
   return <Modal title="Implementation by company" className="company-design" titleId="company-rollout" onClose={close}>
     <div className="rollout-grid">
       <p>Compare saved plans and workflow status at the last check. Setup checks alone don’t confirm creation.</p>
+      <PeerComparison key={generation} options={entries.flatMap(({c,row})=>row?.record && c.entity===row.record.entity ? [{label:companyLabel(c)+' · '+c.entity,record:row.record}]:[])}/>
       <div className="rollout-controls">
         <label>Find companies<input type="search" placeholder="Company, owner or environment" value={filter.query}
           onChange={e=>change({...filter,query:e.target.value})}/></label>

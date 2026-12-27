@@ -1,3 +1,9 @@
+.peer-review {min-width:0}
+.peer-review summary {cursor:pointer;font-weight:600;padding:10px 0}
+.peer-review details {border-top:1px solid var(--pbc-border)}
+.peer-review small {display:block;color:var(--pbc-text-muted)}
+.peer-review .rollout-controls {align-items:start;margin:10px 0}
+.peer-values {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;padding-bottom:10px}
 .rollout-grid {
   align-content: start;
   display: grid;
