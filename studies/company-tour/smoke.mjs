@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { createRequire } from 'node:module'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
+import { trace } from './layout.mjs'
 import { project } from './model.mjs'
 import { fixtures, study } from './dist/fixtures.mjs'
 const { chromium, expect } = createRequire(new URL('../../app/package.json', import.meta.url))(
@@ -18,6 +19,23 @@ assert.deepEqual(
   project(current, { ...blueprint, nodes: [...blueprint.nodes].reverse() }, p.id, stops).route,
   first.route,
 )
+for (const company of study.companies) {
+  const generated = trace(company)
+  const reversed = trace({
+    ...company,
+    nodes: [...company.nodes].reverse(),
+    edges: [...company.edges].reverse(),
+  })
+  assert.deepEqual(
+    generated.route.map((s) => [s.key, s.point]),
+    reversed.route.map((s) => [s.key, s.point]),
+  )
+  assert.equal(new Set(generated.route.map((s) => s.point.join())).size, company.nodes.length)
+  assert.equal(
+    generated.route.reduce((n, s) => n + s.links.length, 0),
+    company.edges.length,
+  )
+}
 const browser = await chromium.launch({ channel: 'msedge', args: ['--enable-unsafe-swiftshader'] })
 const errors = []
 try {
@@ -45,6 +63,35 @@ try {
     await checkAccess(page, 'Exact step')
     await page.keyboard.press('Escape')
     await expect(at('open')).toBeFocused()
+    await at('trace').click()
+    await expect(at('story')).toContainText('Check matching facts')
+    await at('branches').locator('button').click()
+    await expect(at('story')).toContainText('Evidence complete')
+    await at('branches').getByText('Otherwise').click()
+    await expect(at('story')).toContainText('Escalate unresolved')
+    await at('prev').click()
+    await expect(at('story')).toContainText('Evidence complete')
+    await at('company').selectOption({ index: 2 })
+    await expect(at('rev')).toContainText('14 steps')
+    await expect(at('trace')).toBeHidden()
+    const selector = small ? 'route' : 'stations'
+    await at(selector).getByText('Quality and finance approval').click()
+    await expect(at('story')).toContainText('Quality and finance approval')
+    if (!small) {
+      await expect(at('change')).toHaveText('Show 2D')
+      await page.waitForTimeout(250)
+      await page.screenshot({ path: 'dist/trace.png' })
+    }
+    await checkAccess(page, 'Generated approval paths')
+    await expect(at('branches')).toContainText('Rejected or timed out → 14')
+    await at('branches').getByText('Rejected or timed out').click()
+    await expect(at('story')).toContainText('Stop and escalate')
+    await at('prev').click()
+    await at('branches').getByText('Approved').click()
+    await expect(at('story')).toContainText('Proposed draft transfer request')
+    await at('open').click()
+    await expect(page.locator('li.active')).toContainText('Proposed draft transfer request')
+    await at('close').click()
     await at('company').selectOption({ index: 1 })
     await expect(at('story')).toContainText('remote hire')
     await expect(page.locator('body')).not.toContainText('10 billed')
@@ -89,7 +136,7 @@ try {
   }
   assert.deepEqual(errors, [])
   console.log(
-    'Both companies, revision checks, keyboard, tour, 2D fallback, narrow screen and offline checks passed',
+    'Three companies, branch tracing, revision checks, keyboard, tour, 2D fallback, narrow screen and offline checks passed',
   )
 } finally {
   await browser.close()

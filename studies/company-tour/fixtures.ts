@@ -11,14 +11,16 @@ const pack = decodeProcessPack(
 )
 const collection = pack.extensions[collectionKey]!
 const invoice = pack.blueprints[0]
-const service = getSeedBlueprints().find((b) => b.id === 'employee-equipment-request')!
-const companies = ['North Manufacturing', 'West Advisory'].map((name, i) => ({
+const seeds = getSeedBlueprints()
+const service = seeds.find((b) => b.id === 'employee-equipment-request')!
+const quality = seeds.find((b) => b.id === 'quality-hold-recovery')!
+const companies = ['North Manufacturing', 'West Advisory', 'Peak Supply'].map((name, i) => ({
   id: '018a023d-3bb0-42a1-8911-00000000000' + i,
   name,
   version: 1,
   entity: '',
 }))
-const originals = [invoice, service]
+const originals = [invoice, service, quality]
 const catalog = initialProcessCatalog(originals)
 const shared = { id: 'independent-review', name: 'Shared review team' }
 export const fixtures = originals.map((source, i) => {
@@ -34,13 +36,14 @@ export const fixtures = originals.map((source, i) => {
     sourceVersion: base.version,
     baseId: source.id,
     baseVersion: source.version,
-    reviewer: i ? 'Independent manager' : collection.assets.workflow.reviewer,
+    reviewer:
+      i === 2 ? 'Quality and finance' : i ? 'Independent manager' : collection.assets.workflow.reviewer,
     today: 'Manual',
     changes: 'Sample',
   }
   const current = assess(
     company.id,
-    { pack: i ? 'Professional services' : 'Acquisition', environment: 'Independent' },
+    { pack: i === 1 ? 'Professional services' : 'Acquisition', environment: 'Independent' },
     { companies, adoptions: [adoption] },
     [...catalog, process],
     [...originals, blueprint],
@@ -48,94 +51,97 @@ export const fixtures = originals.map((source, i) => {
   const p = current.processes[0]
   const { invoiced, received, ordered } = collection.cases.find((c) => c.name === 'Short delivery')!
   const a = collection.assets
-  const stops = i
-    ? [
-        {
-          id: 'equipment-event',
-          kind: 'trigger',
-          name: 'Request',
-          role: 'Employee',
-          title: 'A remote hire needs a laptop',
-          detail: 'An employee explains what they need and when. No equipment has been ordered.',
-        },
-        {
-          id: 'equipment-clarify',
-          kind: 'agent',
-          name: 'Clarification',
-          role: 'AI agent',
-          title: 'Check what is missing',
-          detail: 'The agent summarizes the request. It cannot infer eligibility or approve spending.',
-        },
-        {
-          id: 'equipment-policy',
-          kind: 'rule',
-          name: 'Policy',
-          role: 'Policy rule',
-          title: 'Check catalog and funding',
-          detail: 'Missing facts or an unsupported request send the case back for human review.',
-        },
-        {
-          id: 'equipment-approval',
-          kind: 'approval',
-          name: 'Review',
-          role: p.reviewer,
-          title: 'The manager decides',
-          detail:
-            'A manager other than the requester reviews the item and cost. Rejection stops fulfillment.',
-          shared: shared.id,
-        },
-        {
-          id: 'equipment-end',
-          kind: 'end',
-          name: 'Outcome',
-          role: p.owner,
-          title: p.metric,
-          detail: p.goal + ' A retained proposal does not mean the equipment shipped.',
-        },
-      ]
-    : [
-        {
-          id: a.businessSkill.readStep,
-          kind: 'read',
-          name: 'Receiving',
-          role: 'Warehouse team',
-          title: received + ' units received',
-          detail: 'The supplier billed ' + invoiced + ' units against an order for ' + ordered + '.',
-        },
-        {
-          id: a.skill.ruleStep,
-          kind: 'rule',
-          name: 'Matching',
-          role: 'Matching rule',
-          title: invoiced + ' billed · ' + received + ' received',
-          detail: 'The difference is ' + (invoiced - received) + ' units. Check for another receipt.',
-        },
-        {
-          id: a.agent.agentStep,
-          kind: 'agent',
-          name: 'Agent review',
-          role: 'AI agent',
-          title: 'Explain the shortage',
-          detail: 'The agent summarizes the evidence. It cannot authorize payment.',
-        },
-        {
-          id: a.workflow.reviewStep,
-          kind: 'approval',
-          name: 'Accounts payable',
-          role: p.reviewer,
-          title: 'The reviewer decides',
-          detail: 'The ' + p.reviewer + ' can retain a draft or escalate. No posting or payment.',
-          shared: shared.id,
-        },
-        {
-          id: 'invoice-end',
-          kind: 'end',
-          name: 'Leadership',
-          role: p.owner,
-          title: a.process.metric,
-          detail: a.process.objective + ' No measured results yet.',
-        },
-      ]
+  const stops =
+    i === 2
+      ? []
+      : i
+        ? [
+            {
+              id: 'equipment-event',
+              kind: 'trigger',
+              name: 'Request',
+              role: 'Employee',
+              title: 'A remote hire needs a laptop',
+              detail: 'An employee explains what they need and when. No equipment has been ordered.',
+            },
+            {
+              id: 'equipment-clarify',
+              kind: 'agent',
+              name: 'Clarification',
+              role: 'AI agent',
+              title: 'Check what is missing',
+              detail: 'The agent summarizes the request. It cannot infer eligibility or approve spending.',
+            },
+            {
+              id: 'equipment-policy',
+              kind: 'rule',
+              name: 'Policy',
+              role: 'Policy rule',
+              title: 'Check catalog and funding',
+              detail: 'Missing facts or an unsupported request send the case back for human review.',
+            },
+            {
+              id: 'equipment-approval',
+              kind: 'approval',
+              name: 'Review',
+              role: p.reviewer,
+              title: 'The manager decides',
+              detail:
+                'A manager other than the requester reviews the item and cost. Rejection stops fulfillment.',
+              shared: shared.id,
+            },
+            {
+              id: 'equipment-end',
+              kind: 'end',
+              name: 'Outcome',
+              role: p.owner,
+              title: p.metric,
+              detail: p.goal + ' A retained proposal does not mean the equipment shipped.',
+            },
+          ]
+        : [
+            {
+              id: a.businessSkill.readStep,
+              kind: 'read',
+              name: 'Receiving',
+              role: 'Warehouse team',
+              title: received + ' units received',
+              detail: 'The supplier billed ' + invoiced + ' units against an order for ' + ordered + '.',
+            },
+            {
+              id: a.skill.ruleStep,
+              kind: 'rule',
+              name: 'Matching',
+              role: 'Matching rule',
+              title: invoiced + ' billed · ' + received + ' received',
+              detail: 'The difference is ' + (invoiced - received) + ' units. Check for another receipt.',
+            },
+            {
+              id: a.agent.agentStep,
+              kind: 'agent',
+              name: 'Agent review',
+              role: 'AI agent',
+              title: 'Explain the shortage',
+              detail: 'The agent summarizes the evidence. It cannot authorize payment.',
+            },
+            {
+              id: a.workflow.reviewStep,
+              kind: 'approval',
+              name: 'Accounts payable',
+              role: p.reviewer,
+              title: 'The reviewer decides',
+              detail: 'The ' + p.reviewer + ' can retain a draft or escalate. No posting or payment.',
+              shared: shared.id,
+            },
+            {
+              id: 'invoice-end',
+              kind: 'end',
+              name: 'Leadership',
+              role: p.owner,
+              title: a.process.metric,
+              detail: a.process.objective + ' No measured results yet.',
+            },
+          ]
   return { current, blueprint, process, stops }
 })
 export const study = {

@@ -133,6 +133,30 @@ article {
 footer {
   padding: 10px 0 0;
 }
+#branches {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#branches button[data-branch='1'] {
+  background: #fff4d7;
+  color: #7a4100;
+}
+#branches button {
+  color: var(--accent);
+  font-weight: 600;
+  background: #eef9f6;
+}
+#stations:has(button:nth-child(7)) {
+  max-height: 46vh;
+  overflow: auto;
+  padding: 5px;
+}
+#stations:has(button:nth-child(7)) button {
+  text-align: left;
+  font-size: 13px;
+  padding: 6px;
+}
 #open {
   margin-left: auto;
 }

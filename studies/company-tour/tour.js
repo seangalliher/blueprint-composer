@@ -1,3 +1,4 @@
+import { trace } from './layout.mjs'
 import { mount } from './render.js'
 const { companies, shared } = STUDY
 const $ = (id) => document.getElementById(id)
@@ -8,7 +9,9 @@ const make = (tag, text) => {
   el.textContent = text
   return el
 }
-let model,
+let history = [],
+  source,
+  model,
   index = 0,
   renderer,
   timer,
@@ -44,7 +47,45 @@ function choose(i, manual = true) {
     make('strong', s.title),
     make('p', s.detail),
   )
-  $('prev').disabled = i === 0
+  if (model.layout) {
+    $('trace').textContent = source.route.some((t) => t.key === s.key)
+      ? 'Guided overview'
+      : 'Restart overview'
+    const container = renderer ? $('stations') : $('flat')
+    const active = container.querySelector('[aria-current=true]')
+    if (active) {
+      const box = container.getBoundingClientRect(),
+        row = active.getBoundingClientRect()
+      if (row.bottom > box.bottom || row.top < box.top)
+        container.scrollTop += row.top - box.top - (box.height - row.height) / 2
+    }
+  }
+  $('branches').replaceChildren()
+  $('play').hidden = $('next').hidden = !!model.layout
+  $('prev').disabled = model.layout ? !history.length : i === 0
+  if (model.layout) {
+    for (const [branch, link] of s.links.entries()) {
+      const destination = model.route.findIndex((t) => t.id === link.to)
+      const b = make('button', link.label + ' → ' + (destination + 1))
+      b.title = model.route[destination].title
+      b.dataset.branch = branch
+      b.onclick = () => {
+        history.push(index)
+        choose(destination)
+        $('story').focus()
+      }
+      $('branches').append(b)
+    }
+    if (!s.links.length) {
+      const b = make('button', 'Start again')
+      b.onclick = () => {
+        history = []
+        choose(0)
+        $('story').focus()
+      }
+      $('branches').append(b)
+    }
+  }
   $('next').disabled = i === model.route.length - 1
   renderer?.select(index, Boolean(timer))
 }
@@ -69,7 +110,7 @@ $('play').onclick = () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
-$('prev').onclick = () => choose(index - 1)
+$('prev').onclick = () => choose(model.layout ? history.pop() : index - 1)
 $('next').onclick = () => choose(index + 1)
 $('open').onclick = () => {
   pause()
@@ -99,7 +140,7 @@ function mode(flat) {
   renderer = undefined
   if (!flat && !failed) {
     try {
-      renderer = mount(canvas, model === companies[1], choose)
+      renderer = mount(canvas, source === companies[1], jump, model.layout ? model : null)
     } catch {
       failed = true
     }
@@ -111,7 +152,9 @@ function mode(flat) {
   $('change').textContent = renderer ? 'Show 2D' : failed ? '2D active' : 'Show 3D'
   $('notice').textContent = failed
     ? '3D unavailable. Your place in the tour is preserved.'
-    : 'Same five stops as the 3D view. Use Next to follow the example.'
+    : model.layout
+      ? 'Choose a step to explore its paths.'
+      : 'Same five stops as the 3D view. Use Next to follow the example.'
   choose(index)
 }
 canvas.addEventListener('webglcontextlost', (e) => {
@@ -122,23 +165,50 @@ canvas.addEventListener('webglcontextlost', (e) => {
 $('change').onclick = () => mode(Boolean(renderer))
 $('reset').onclick = () => renderer?.reset()
 $('rotate').onclick = () => renderer?.rotate()
-function load(flat) {
+function jump(i) {
+  if (model.layout && i !== index) history.push(index)
+  choose(i)
+}
+$('trace').onclick = () => load(!renderer, !model.layout, model.route[index].key)
+function load(flat, all = false, selected) {
   const next = companies[$('company').selectedIndex]
   pause()
-  model = next
-  index = 0
+  source = next
+  history = []
+  model = all || !next.route.length ? trace(next) : next
+  index = Math.max(
+    0,
+    model.route.findIndex((s) => s.key === selected),
+  )
+  $('trace').hidden = !source.route.length
+  $('trace').textContent = model.layout ? 'Guided overview' : 'Trace all steps'
+  $('team').hidden = !!model.layout
   started = false
   $('area').textContent = model.area
   $('process').textContent = model.name
   $('rev').textContent =
-    'Blueprint v' + model.revision + ' · ' + (model === companies[0] ? 'Illustrative site' : 'Virtual team')
+    'Blueprint v' +
+    model.revision +
+    ' · ' +
+    (model.layout
+      ? model.route.length + ' steps'
+      : model === companies[0]
+        ? 'Illustrative site'
+        : 'Virtual team')
   for (const id of ['stations', 'pins', 'route']) {
     $(id).replaceChildren(
       ...model.route.map((s, i) => {
-        const button = make('button', id === 'pins' ? s.name : i + 1 + '. ' + s.name)
+        const button = make(
+          'button',
+          model.layout
+            ? i + 1 + '. ' + (id === 'pins' ? s.name : s.title)
+            : id === 'pins'
+              ? s.name
+              : i + 1 + '. ' + s.name,
+        )
         if (id === 'pins') button.tabIndex = -1
         if (id === 'route') button.append(make('span', s.role))
-        button.onclick = () => choose(i)
+        button.onclick = () => jump(i)
         return button
       }),
     )

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
-export function mount(canvas, virtual, choose) {
+export function mount(canvas, virtual, choose, map) {
   const stage = canvas.parentElement
   const scene = new T.Scene(),
     cam = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 120)
@@ -43,7 +43,28 @@ export function mount(canvas, virtual, choose) {
     sky = 0x5190bb,
     orange = 0xf1a731
 
-  if (virtual) {
+  if (map) {
+    zone()
+    for (const {
+      kind,
+      point: [x, , z],
+    } of map.route) {
+      zone()
+      cyl(x, 0, z, 1.28, 0.16, steel)
+      cyl(x, 0.1, z, 1.23, 0.07, white)
+      if (kind === 'agent') part(new T.OctahedronGeometry(0.69), pine, x, 0.96, z)
+      else if (kind === 'decision') box(x, 0.69, z, 1, 0.91, 1, orange, Math.PI / 4)
+      else if (kind === 'approval') {
+        for (const d of [-0.38, 0.38]) {
+          cyl(x + d, 0.52, z, 0.28, 0.76, d < 0 ? ink : pine)
+          part(new T.SphereGeometry(0.26), wood, x + d, 1.2, z)
+        }
+      } else if (kind === 'end' || kind === 'trigger') {
+        cyl(x, 0.4, z, 0.68, 0.45, kind === 'end' ? ink : pine)
+        cyl(x, 0.67, z, 0.48, 0.12, white)
+      } else for (let j = 0; j < 3; j++) box(x, 0.31 + j * 0.24, z, 1.26, 0.19, 0.9, j === 2 ? sky : white)
+    }
+  } else if (virtual) {
     // Logical capabilities on independent platforms. No implied offices or sites.
     zone()
     for (const [i, [x, z]] of [
@@ -273,7 +294,7 @@ export function mount(canvas, virtual, choose) {
     m.rotation.x = -Math.PI / 2
     scene.add(m)
   }
-  if (!virtual) {
+  if (!virtual && !map) {
     shadow(-6.5, 4.18, 6, 2.6)
     shadow(-6, -3.26, 8, 2.5)
     shadow(-1.4, -2.8, 5, 2.6)
@@ -310,28 +331,30 @@ export function mount(canvas, virtual, choose) {
   scene.add(grid)
 
   const path = new T.CurvePath()
-  const points = virtual
-    ? [
-        [-6, 1.35],
-        [-4, 1.35],
-        [-1.85, 0.4],
-        [1.16, 1],
-        [4.32, 3.91],
-        [4.54, -3.43],
-      ]
-    : [
-        [-4.05, 1.35],
-        [-4.05, 2.4],
-        [-3, 2.4],
-        [-3.01, 0.4],
-        [-1.85, 0.4],
-        [-1.85, 2.51],
-        [1.16, 2.51],
-        [1.16, 1],
-        [2.77, 1],
-        [2.77, 3.91],
-        [4.32, 3.91],
-      ]
+  const points = map
+    ? []
+    : virtual
+      ? [
+          [-6, 1.35],
+          [-4, 1.35],
+          [-1.85, 0.4],
+          [1.16, 1],
+          [4.32, 3.91],
+          [4.54, -3.43],
+        ]
+      : [
+          [-4.05, 1.35],
+          [-4.05, 2.4],
+          [-3, 2.4],
+          [-3.01, 0.4],
+          [-1.85, 0.4],
+          [-1.85, 2.51],
+          [1.16, 2.51],
+          [1.16, 1],
+          [2.77, 1],
+          [2.77, 3.91],
+          [4.32, 3.91],
+        ]
   const vec = (x, z) => new T.Vector3(x, 0.109, z)
   for (let i = 1; i < points.length; i++)
     path.add(new T.LineCurve3(vec(...points[i - 1]), vec(...points[i])))
@@ -346,7 +369,7 @@ export function mount(canvas, virtual, choose) {
     p.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v2.clone().sub(v1).normalize())
     lines.add(p)
   }
-  const beads = Array.from({ length: 6 }, () => {
+  const beads = Array.from({ length: map ? 0 : 6 }, () => {
     const b = new T.Mesh(new T.SphereGeometry(0.106, 16, 10), new T.MeshBasicMaterial({ color: 0x12d5c3 }))
     lines.add(b)
     return b
@@ -358,30 +381,62 @@ export function mount(canvas, virtual, choose) {
   focus.rotation.x = -Math.PI / 2
   scene.add(focus)
 
-  const targets = virtual
-    ? [
-        [-6, 0.2, 1.35],
-        [-1.85, 0.2, 0.4],
-        [1.16, 0.2, 1],
-        [4.32, 0.2, 3.91],
-        [4.54, 0.2, -3.43],
-      ]
-    : [
-        [-5.29, 0.04, 0.75],
-        [-1.85, 0.81, 0.4],
-        [1.16, 0.54, 1],
-        [4.32, 0.14, 2.68],
-        [4.5, 1.62, -3.16],
-      ]
-  const anchors = virtual
-    ? targets.map(([x, , z]) => [x, 2.12, z])
-    : [
-        [-6, 0.91, 0.7],
-        [-1.85, 1.66, 0.4],
-        [1.16, 2.25, 1],
-        [5.64, 2.48, 1.88],
-        [4.54, 2.81, -3.43],
-      ]
+  const targets = map
+    ? map.route.map((s) => s.point)
+    : virtual
+      ? [
+          [-6, 0.2, 1.35],
+          [-1.85, 0.2, 0.4],
+          [1.16, 0.2, 1],
+          [4.32, 0.2, 3.91],
+          [4.54, 0.2, -3.43],
+        ]
+      : [
+          [-5.29, 0.04, 0.75],
+          [-1.85, 0.81, 0.4],
+          [1.16, 0.54, 1],
+          [4.32, 0.14, 2.68],
+          [4.5, 1.62, -3.16],
+        ]
+  const anchors =
+    virtual || map
+      ? targets.map(([x, , z]) => [x, 2.12, z])
+      : [
+          [-6, 0.91, 0.7],
+          [-1.85, 1.66, 0.4],
+          [1.16, 2.25, 1],
+          [5.64, 2.48, 1.88],
+          [4.54, 2.81, -3.43],
+        ]
+  // A muted path shows the whole graph. Only the current step's branches
+  // are emphasized and accompanied by labeled navigation buttons.
+  const branches = new Map()
+  if (map) {
+    const lookup = new Map(map.route.map((s) => [s.id, s.point]))
+    for (const step of map.route) {
+      for (const link of step.links) {
+        const a = new T.Vector3(...step.point),
+          b = new T.Vector3(...lookup.get(link.to))
+        const mid = a.clone().lerp(b, 0.5)
+        mid.y += a.distanceTo(b) * 0.28
+        const curve = a.equals(b)
+          ? new T.CubicBezierCurve3(
+              a,
+              a.clone().add(new T.Vector3(-2, 3, 1)),
+              b.clone().add(new T.Vector3(2, 3, 1)),
+              b,
+            )
+          : new T.QuadraticBezierCurve3(a, mid, b)
+        const material = new T.MeshBasicMaterial()
+        const tube = new T.Mesh(new T.TubeGeometry(curve, 36, 0.046, 8, false), material)
+        const head = new T.Mesh(new T.ConeGeometry(0.21, 0.53, 10), material)
+        head.position.copy(curve.getPoint(0.59))
+        head.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), curve.getTangent(0.59))
+        scene.add(tube, head)
+        branches.set(material, { step, link, head })
+      }
+    }
+  }
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const ray = new T.Raycaster()
   let start,
@@ -411,7 +466,10 @@ export function mount(canvas, virtual, choose) {
   function size() {
     const w = stage.clientWidth,
       h = stage.clientHeight,
-      u = Math.max(1, Math.min(w / 21, (h - 35) / 13))
+      u = Math.max(
+        1,
+        Math.min(w / (map ? map.layout.width + 3 : 21), (h - 35) / (map ? map.layout.depth + 3 : 13)),
+      )
     renderer.setSize(w, h, false)
     cam.left = -w / 2 / u
     cam.right = -cam.left
@@ -421,7 +479,7 @@ export function mount(canvas, virtual, choose) {
     dirty = true
   }
   function reset() {
-    cam.position.set(9, 21, 26)
+    cam.position.set(map ? 2 : 9, map ? 29 : 21, 26)
     cam.zoom = 1
     controls.target.set(0, 0.9, 0)
     controls.update()
@@ -468,6 +526,11 @@ export function mount(canvas, virtual, choose) {
   frame = requestAnimationFrame(draw)
   return {
     select(i, play) {
+      for (const [material, { step, link, head }] of branches) {
+        const active = step === map.route[i]
+        material.color.setHex(active ? (step.links.indexOf(link) === 1 ? 0xb36c0c : 0x007971) : 0x93a8af)
+        head.scale.setScalar(active ? 1.2 : 0.68)
+      }
       selected = i
       dirty = true
       focus.position.set(...targets[i])

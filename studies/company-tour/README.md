@@ -13,7 +13,7 @@ Open dist/Tour.html in Edge. This single file works offline.
 Run `npm test` for the headless Edge walkthrough. Set PBC_A11Y and
 PBC_A11Y_MATRIX to 1 for accessibility checks across five layouts.
 
-## Try both companies
+## Try both guided companies
 
 1. In North Manufacturing, choose Matching. Compare eight received with
    ten billed. Open the blueprint and follow the rule to its decision.
@@ -27,15 +27,30 @@ PBC_A11Y_MATRIX to 1 for accessibility checks across five layouts.
    in 2D. Tab and Enter reach each stop. Missing graphics support or
    context loss preserves the selected step in 2D.
 
+## Trace every step
+
+Choose **Trace all steps** from either guided company, or switch to Peak
+Supply to open a generated map of the quality hold recovery process.
+Select step 11, Quality and finance approval. Follow the rejection branch
+to step 14. Go back and follow approval to a proposed transfer at step 12.
+The number on each path identifies its destination. These links navigate
+a blueprint. They cannot record a real approval or run an action.
+
+The generated map visits each node once in a stable order, placing alternate
+outcomes and unmapped steps on the same grid. Arrows follow actual edges.
+The active step shows labeled paths. Back follows your navigation history.
+Reordering input arrays preserves station identity and position. A topology
+change can move steps or change their displayed numbers.
+
 ## Limits
 
-The app's company assessment builds two synthetic adoptions from the
-invoice collection and equipment seed. The projection keys each step by
-company, process, blueprint and revision. Steps outside the tour remain
-visible in the blueprint. The layouts, shared team and story are authored
-examples. Lines show tour order. Inspect the blueprint for actual branches.
+The app's company assessment builds three synthetic adoptions from the
+invoice collection, equipment seed and quality recovery seed. The projection keys each step by
+company, process, blueprint and revision. Steps outside a guided tour remain
+visible in the blueprint. The two guided layouts, shared team and story are authored
+examples. Guided lines show tour order. Trace mode uses the full graph.
 No case is executed and no operating metrics are asserted.
 
-This prototype does not generate arbitrary layouts or read a workspace.
+The experiment does not infer a physical floor plan or read a workspace.
 Follow the [comparison plan](../../docs/implementation/spatial-company.md)
 before making a shipping decision.

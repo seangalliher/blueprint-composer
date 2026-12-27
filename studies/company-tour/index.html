@@ -15,7 +15,8 @@
       <label
         >Company
         <select id="company"></select></label
-      ><small>Sample data</small><button id="change">Show 2D</button>
+      ><small>Sample data</small><button id="trace">Trace all steps</button
+      ><button id="change">Show 2D</button>
     </header>
     <main>
       <aside>
@@ -23,9 +24,11 @@
         <strong id="process"></strong>
         <p id="rev"></p>
         <nav id="stations" aria-label="Tour stops"></nav>
-        <h2>Shared services</h2>
-        <button id="shared"></button>
-        <p id="members"></p>
+        <div id="team">
+          <h2>Shared services</h2>
+          <button id="shared"></button>
+          <p id="members"></p>
+        </div>
       </aside>
       <section>
         <div id="view">
@@ -39,7 +42,8 @@
           <div id="tools"><button id="reset">Fit model</button><button id="rotate">Rotate</button></div>
         </div>
         <article>
-          <div id="story" aria-live="polite" aria-atomic="true"></div>
+          <div id="story" tabindex="-1" aria-live="polite" aria-atomic="true"></div>
+          <div id="branches" aria-label="Paths from selected step" role="group"></div>
           <footer>
             <button id="prev">Back</button><button id="next">Next</button
             ><button id="play">Play tour</button><button id="open">Open blueprint</button>
