@@ -7,6 +7,13 @@ a supplier invoice stopped, who can release it and which outcome is at risk?
 That is the first job for the optional 3D view. Keep the Alpha focused
 on turning a procedure or catalog process into a reviewed Studio workflow.
 
+## Local prototype
+
+[Try the optional company tour](../../studies/company-tour/README.md).
+It includes two synthetic company adoptions, a manufacturer and a virtual
+team. Its fixed stops demonstrate navigation between a scene and the linked
+blueprint. The lifecycle and comparison views below are proposed.
+
 ## The first minute
 
 | Stop | What a visitor sees | What they can do |

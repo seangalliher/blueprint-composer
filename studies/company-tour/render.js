@@ -1,0 +1,504 @@
+import * as T from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+
+export function mount(canvas, virtual, choose) {
+  const stage = canvas.parentElement
+  const scene = new T.Scene(),
+    cam = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 120)
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+  renderer.shadowMap.enabled = true
+  const controls = new OrbitControls(cam, canvas)
+  controls.enablePan = false
+  controls.minPolarAngle = 0.2
+  controls.maxPolarAngle = 1.43
+  controls.minZoom = 0.65
+  controls.maxZoom = 2.8
+  const materials = new Map(),
+    groups = []
+  let g
+  function zone() {
+    g = new T.Group()
+    scene.add(g)
+    groups.push(g)
+  }
+  function part(geom, c, x, y, z, rot = 0) {
+    if (!materials.has(c)) materials.set(c, new T.MeshStandardMaterial({ color: c, roughness: 0.78 }))
+    const m = new T.Mesh(geom, materials.get(c))
+    m.position.set(x, y, z)
+    m.rotation.y = rot
+    m.castShadow = true
+    m.receiveShadow = true
+    g.add(m)
+    return m
+  }
+  const box = (x, y, z, w, h, d, c, r) => part(new T.BoxGeometry(w, h, d), c, x, y, z, r),
+    cyl = (x, y, z, r, h, c, top = r) => part(new T.CylinderGeometry(top, r, h, 16), c, x, y, z)
+  const white = 0xfaf9f4,
+    wall = 0xe6eae8,
+    steel = 0x4f6977,
+    ink = 0x243d4c,
+    wood = 0xc99862,
+    pine = 0x007a71,
+    sky = 0x5190bb,
+    orange = 0xf1a731
+
+  if (virtual) {
+    // Logical capabilities on independent platforms. No implied offices or sites.
+    zone()
+    for (const [i, [x, z]] of [
+      [-6, 1.35],
+      [-1.85, 0.4],
+      [1.16, 1],
+      [4.32, 3.91],
+      [4.54, -3.43],
+    ].entries()) {
+      zone()
+      cyl(x, 0, z, 1.35, 0.16, steel)
+      cyl(x, 0.1, z, 1.29, 0.07, white)
+      if (i === 0) {
+        for (let j = 0; j < 3; j++) box(x, 0.22 + j * 0.16, z, 1.3, 0.12, 1, j === 2 ? sky : white)
+      }
+      if (i === 1) part(new T.OctahedronGeometry(0.75), pine, x, 1, z)
+      if (i === 2) {
+        for (let j = 0; j < 3; j++) cyl(x, 0.32 + j * 0.33, z, 0.65, 0.25, j === 2 ? sky : white)
+      }
+      if (i === 3) {
+        for (const d of [-0.45, 0.45]) {
+          cyl(x + d, 0.61, z, 0.33, 0.93, d < 0 ? ink : pine)
+          part(new T.SphereGeometry(0.3), wood, x + d, 1.44, z)
+        }
+      }
+      if (i === 4)
+        for (let j = 0; j < 4; j++)
+          box(x - 0.76 + j * 0.5, 0.39 + 0.2 * j, z, 0.39, 0.5 + j * 0.4, 0.45, j === 3 ? orange : pine)
+    }
+  } else {
+    zone()
+    box(0, -0.34, 0, 17.3, 0.33, 10.3, ink)
+    box(0, -0.09, 0, 17.5, 0.2, 10.5, 0xf5f6f2)
+    for (let i = -8; i <= 8; i++) box(i, 0.011, 0, 0.013, 0.005, 10.45, 0xc3cfcf)
+    for (let i = -5; i <= 5; i++) box(0, 0.011, i, 17.4, 0.005, 0.014, 0xc3cfcf)
+    for (const x of [-8.55, 8.55]) {
+      box(x, 0.62, -0.5, 0.19, 1.23, 9, wall)
+      box(x, 1.25, -0.5, 0.21, 0.05, 9, steel)
+    }
+    box(0, 1.1, -5, 17.3, 2.2, 0.2, wall)
+    for (let x = -8; x <= 8; x += 2) {
+      box(x, 1.14, -4.86, 0.095, 2.3, 0.15, steel)
+      if (x < 8) box(x + 0.85, 1.52, -4.86, 1.5, 0.94, 0.04, 0xa4c9d3)
+    }
+    function plant(x, z, y = 0) {
+      cyl(x, y + 0.2, z, 0.19, 0.36, white, 0.25)
+      cyl(x, y + 0.39, z, 0.215, 0.03, ink)
+      for (let j = 0; j < 7; j++) {
+        let a = j * 2.4
+        let leaf = part(
+          new T.IcosahedronGeometry(1, 0),
+          j % 2 ? 0x408c67 : 0x86b869,
+          x + 0.13 * Math.cos(a),
+          y + 0.64 + j * 0.035,
+          z + 0.13 * Math.sin(a),
+        )
+        leaf.scale.set(0.14, 0.36, 0.12)
+        leaf.rotation.z = Math.cos(a) * 0.53
+      }
+    }
+    function person(x, z, c, y = 0, r = 0) {
+      const a = new T.Group()
+      g.add(a)
+      let old = g
+      g = a
+      a.position.set(x, y, z)
+      a.rotation.y = r
+      for (let s of [-1, 1]) {
+        box(s * 0.113, 0.26, 0, 0.155, 0.49, 0.2, ink)
+        box(s * 0.113, 0.055, 0.045, 0.17, 0.1, 0.28, 0x172c36)
+        cyl(s * 0.25, 0.735, 0.016, 0.072, 0.38, c)
+        cyl(s * 0.25, 0.53, 0.016, 0.065, 0.105, 0xc78761)
+      }
+      cyl(0, 0.72, 0, 0.22, 0.56, c, 0.238)
+      cyl(0, 1.04, 0, 0.077, 0.15, 0xbc7953)
+      cyl(0, 1.211, 0, 0.163, 0.273, 0xd69771)
+      cyl(0, 1.36, -0.01, 0.176, 0.114, 0x3a302d)
+      if (c === orange) {
+        cyl(0, 1.425, 0, 0.197, 0.126, orange, 0.15)
+        cyl(0, 1.38, 0.03, 0.204, 0.033, orange)
+        cyl(0, 0.68, 0, 0.225, 0.06, white)
+      }
+      g = old
+    }
+    function carton(x, y, z, w = 0.68) {
+      box(x, y + 0.245, z, w, 0.49, 0.58, 0xd3a26e)
+      box(x, y + 0.494, z, 0.11, 0.012, 0.59, 0xe6c496)
+      box(x - 0.09, y + 0.27, z + 0.293, 0.21, 0.13, 0.01, white)
+      box(x + 0.13, y + 0.27, z + 0.294, 0.083, 0.13, 0.011, steel)
+    }
+    zone()
+    for (let x of [-7.65, -5.96, -4.27]) {
+      for (let s of [-0.79, 0.79])
+        for (let t of [-0.44, 0.44]) box(x + s, 1.53, -3.27 + t, 0.064, 3.06, 0.064, steel)
+      for (let j = 0; j < 3; j++) {
+        let y = j * 0.93 + 0.22
+        box(x, y, -3.27, 1.64, 0.095, 1, orange)
+        for (let k of [-0.37, 0.37]) if (j !== 2 || k < 0 || x < -6) carton(x + k, y + 0.06, -3.24)
+      }
+    }
+    for (let x of [-7, -5.35]) {
+      for (let i = 0; i < 5; i++) box(x, 0.09, 0.15 + i * 0.27, 1.53, 0.16, 0.17, wood)
+      for (let i of [-0.355, 0.355]) for (let j of [0.42, 1.08]) carton(x + i, 0.18, j)
+    }
+    person(-4.15, 1.1, orange, 0, -0.8)
+    for (let i = 0; i < 9; i++) box(-7.8 + i * 0.52, 0.025, 2.22, 0.33, 0.018, 0.11, orange)
+    const dock = g
+    g = new T.Group()
+    dock.add(g)
+    g.position.set(-1.5, 0, 1.1)
+    g.scale.set(0.89, 0.86, 0.83)
+    box(-6.12, 0.52, 3.77, 2.9, 0.8, 1.29, 0x466378)
+    box(-6.12, 1.28, 3.77, 2.92, 1.36, 1.32, white)
+    box(-6.12, 1.15, 4.44, 2.91, 0.17, 0.035, pine)
+    box(-4.19, 0.72, 3.77, 1.02, 0.84, 1.24, pine)
+    box(-4.25, 1.31, 3.77, 0.84, 0.54, 1.17, ink)
+    box(-4.24, 1.63, 3.77, 0.96, 0.11, 1.28, pine)
+    for (let x of [-7.1, -5.01, -4.12])
+      for (let z of [3.14, 4.4]) {
+        cyl(x, 0.36, z, 0.34, 0.22, ink).rotation.x = Math.PI / 2
+        cyl(x, 0.36, z, 0.17, 0.24, wall).rotation.x = Math.PI / 2
+      }
+    for (let z of [3.31, 4.22]) box(-3.666, 0.76, z, 0.04, 0.19, 0.23, 0xffe8aa)
+    box(-3.666, 0.43, 3.77, 0.13, 0.15, 1.32, steel)
+    for (let i = 0; i < 3; i++) box(-3.66, 0.65 + i * 0.088, 3.77, 0.05, 0.043, 0.57, ink)
+    for (let i = 0; i < 8; i++) box(-7.42 + i * 0.34, 1.32, 4.437, 0.024, 1.17, 0.015, 0xd5dbd5)
+    g = dock
+    for (let i = 0; i < 3; i++) {
+      const z = -1.52 + i * 0.45
+      box(-6.6, 0.028, z, 3.34, 0.01, 0.085, white)
+    }
+    zone()
+    for (let i = 0; i < 3; i++) {
+      let x = -2.38 + i * 0.95
+      box(x, 0.9, -2.94, 0.81, 1.8, 0.96, steel)
+      box(x, 0.93, -2.45, 0.7, 1.62, 0.03, ink)
+      for (let j = 0; j < 7; j++) {
+        box(x, 0.32 + j * 0.2, -2.424, 0.57, 0.098, 0.025, 0x5b7883)
+        box(x + 0.18, 0.32 + j * 0.2, -2.399, 0.08, 0.04, 0.03, 0x87fff4)
+      }
+    }
+    box(-1.85, 0.35, 0.4, 1.47, 0.68, 1.49, ink)
+    box(-1.85, 0.72, 0.4, 1.57, 0.09, 1.6, sky)
+    for (let j = 0; j < 3; j++) {
+      cyl(-1.85, 0.88 + j * 0.22, 0.4, 0.48, 0.166, j === 2 ? sky : white)
+    }
+    zone()
+    cyl(1.16, 0.15, 1, 0.96, 0.3, steel)
+    cyl(1.16, 0.33, 1, 0.87, 0.07, pine)
+    cyl(1.16, 0.43, 1, 0.72, 0.13, white)
+    part(new T.OctahedronGeometry(0.56), pine, 1.16, 1.31, 1)
+    for (let i of [-1, 1]) {
+      let ring = part(new T.TorusGeometry(0.68, 0.025, 8, 48), 0x28bdb3, 1.16, 1.31, 1)
+      ring.rotation.x = i * 1.13
+      ring.rotation.y = 0.3
+    }
+    function desk(x, z, y = 0) {
+      for (let a of [-0.8, 0.8]) box(x + a, y + 0.45, z, 0.09, 0.88, 0.76, steel)
+      box(x, y + 0.92, z, 1.96, 0.11, 0.9, wood)
+      box(x, y + 1.13, z - 0.13, 0.09, 0.35, 0.08, ink)
+      box(x, y + 1.45, z - 0.16, 0.98, 0.57, 0.07, ink)
+      box(x, y + 1.45, z - 0.12, 0.87, 0.47, 0.03, 0x9fd7db)
+      for (let i = 0; i < 3; i++)
+        box(x - 0.08, y + 1.56 - i * 0.1, z - 0.097, 0.61 - i * 0.1, 0.054, 0.016, 0x438e96)
+      box(x, 1 + y, z + 0.24, 0.62, 0.04, 0.21, steel)
+      box(x + 0.67, 1 + y, z + 0.17, 0.34, 0.04, 0.42, white)
+      cyl(x, y + 0.33, z + 0.89, 0.064, 0.56, steel)
+      cyl(x, y + 0.09, z + 0.89, 0.29, 0.066, steel)
+      box(x, y + 0.6, z + 0.89, 0.57, 0.14, 0.52, ink)
+      box(x, y + 0.92, z + 1.15, 0.57, 0.67, 0.12, ink)
+    }
+    zone()
+    box(5.67, 0.04, 1.23, 5.48, 0.055, 5.23, 0xdce6e6)
+    for (let z of [-0.6, 1.88]) for (let x of [4.32, 6.93]) desk(x, z, 0.08)
+    box(5.64, 0.67, 1.18, 5.52, 1.28, 0.105, white)
+    box(5.64, 1.35, 1.18, 5.52, 0.09, 0.13, pine)
+    person(3.22, 2.92, pine, 0.08, 1.8)
+    person(7.89, 0.48, steel, 0.08, -1.5)
+    plant(7.95, 3.36, 0.09)
+    zone()
+    box(4.47, 0.45, -3.2, 7.83, 0.9, 3.26, 0xb1c2c5)
+    box(4.47, 0.929, -3.2, 7.91, 0.098, 3.35, 0xe3c6a3)
+    box(4.48, 1.46, -3.16, 3.95, 0.14, 1.18, wood)
+    for (let x of [3.18, 5.83]) box(x, 1.2, -3.16, 0.21, 0.52, 1, ink)
+    for (let x of [3.15, 4.5, 5.85])
+      for (let z of [-4.13, -2.18]) {
+        box(x, 1.27, z, 0.59, 0.58, 0.57, steel)
+        box(x, 1.56, z + (z < -3 ? -0.23 : 0.23), 0.59, 0.62, 0.11, ink)
+      }
+    for (let i = 0; i < 5; i++)
+      box(1.71, 0.097 * (i + 1), -0.23 - i * 0.31, 1.18, 0.191 * (i + 1), 0.33, wall)
+    person(7.14, -3, 0x284c76, 1, -1.04)
+    plant(1.37, -4.04, 1)
+    box(4.44, 2.27, -4.735, 3.43, 1.39, 0.1, ink)
+    for (let i = 0; i < 8; i++) {
+      let h = 0.24 + 0.09 * i + 0.12 * Math.sin(i * 3)
+      box(3.2 + i * 0.35, 1.74 + h / 2, -4.664, 0.21, h, 0.056, i === 7 ? orange : 0x64cabc)
+    }
+    for (let x of [2.52, 5.47, 8.34]) box(x, 1.36, -1.56, 0.043, 0.83, 0.042, steel)
+    box(5.41, 1.79, -1.56, 5.89, 0.058, 0.05, steel)
+  }
+  const surfaces = []
+  for (const root of groups.slice(1))
+    root.traverse((m) => {
+      if (m.isMesh) {
+        surfaces.push(m)
+        m.userData.station = groups.indexOf(root) - 1
+      }
+    })
+  const shadeMap = document.createElement('canvas')
+  shadeMap.width = shadeMap.height = 128
+  const ctx = shadeMap.getContext('2d')
+  let grad = ctx.createRadialGradient(64, 64, 1, 64, 64, 64)
+  grad.addColorStop(0, 'rgba(18,30,46,.48)')
+  grad.addColorStop(0.54, 'rgba(18,30,46,.23)')
+  grad.addColorStop(1, 'rgba(18,30,46,0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 128, 128)
+  const mat = new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(shadeMap),
+    transparent: true,
+    depthWrite: false,
+  })
+  function shadow(x, z, w, d, y = 0.034) {
+    const m = new T.Mesh(new T.PlaneGeometry(w, d), mat)
+    m.position.set(x, y, z)
+    m.rotation.x = -Math.PI / 2
+    scene.add(m)
+  }
+  if (!virtual) {
+    shadow(-6.5, 4.18, 6, 2.6)
+    shadow(-6, -3.26, 8, 2.5)
+    shadow(-1.4, -2.8, 5, 2.6)
+    shadow(1.16, 1, 3.38, 3.22)
+    shadow(-1.85, 0.4, 3.34, 3.26)
+    for (let x of [-7, -5.35]) shadow(x, 0.7, 2.95, 2.52)
+    for (let x of [4.32, 6.93])
+      for (let z of [-0.6, 1.88]) {
+        shadow(x, z, 3.8, 2.51, 0.08)
+        shadow(x, z + 0.97, 1.73, 1.75, 0.08)
+      }
+    shadow(4.5, -3.13, 6.82, 3.2, 0.99)
+    shadow(3.22, 2.92, 1.26, 1.14, 0.08)
+    shadow(-4.15, 1.1, 1.09, 1.16)
+  }
+  const sun = new T.DirectionalLight(0xfff5e5, 1.95)
+  sun.position.set(-6, 16, 9)
+  sun.castShadow = true
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 13, bottom: -13, near: 0.5, far: 50 })
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.bias = -0.00025
+  sun.shadow.normalBias = 0.025
+  sun.shadow.radius = 3
+  scene.add(sun, new T.HemisphereLight(0xf6fbff, 0xdde2ec, 1.47))
+  const deck = new T.Mesh(new T.PlaneGeometry(160, 160), new T.ShadowMaterial({ opacity: 0.18 }))
+  deck.rotation.x = -Math.PI / 2
+  deck.position.y = -0.55
+  deck.receiveShadow = true
+  scene.add(deck)
+  const grid = new T.GridHelper(100, 100, 0xcdd7db, 0xcdd7db)
+  grid.position.y = -0.56
+  grid.material.transparent = true
+  grid.material.opacity = 0.48
+  scene.add(grid)
+
+  const path = new T.CurvePath()
+  const points = virtual
+    ? [
+        [-6, 1.35],
+        [-4, 1.35],
+        [-1.85, 0.4],
+        [1.16, 1],
+        [4.32, 3.91],
+        [4.54, -3.43],
+      ]
+    : [
+        [-4.05, 1.35],
+        [-4.05, 2.4],
+        [-3, 2.4],
+        [-3.01, 0.4],
+        [-1.85, 0.4],
+        [-1.85, 2.51],
+        [1.16, 2.51],
+        [1.16, 1],
+        [2.77, 1],
+        [2.77, 3.91],
+        [4.32, 3.91],
+      ]
+  const vec = (x, z) => new T.Vector3(x, 0.109, z)
+  for (let i = 1; i < points.length; i++)
+    path.add(new T.LineCurve3(vec(...points[i - 1]), vec(...points[i])))
+  const lines = new T.Group()
+  scene.add(lines)
+  for (const { v1, v2 } of path.curves) {
+    const p = new T.Mesh(
+      new T.CylinderGeometry(0.061, 0.061, v1.distanceTo(v2) + 0.05, 10),
+      new T.MeshBasicMaterial({ color: 0x00938c }),
+    )
+    p.position.lerpVectors(v1, v2, 0.5)
+    p.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v2.clone().sub(v1).normalize())
+    lines.add(p)
+  }
+  const beads = Array.from({ length: 6 }, () => {
+    const b = new T.Mesh(new T.SphereGeometry(0.106, 16, 10), new T.MeshBasicMaterial({ color: 0x12d5c3 }))
+    lines.add(b)
+    return b
+  })
+  const focus = new T.Mesh(
+    new T.TorusGeometry(0.72, 0.055, 10, 48),
+    new T.MeshBasicMaterial({ color: 0xe8980b }),
+  )
+  focus.rotation.x = -Math.PI / 2
+  scene.add(focus)
+
+  const targets = virtual
+    ? [
+        [-6, 0.2, 1.35],
+        [-1.85, 0.2, 0.4],
+        [1.16, 0.2, 1],
+        [4.32, 0.2, 3.91],
+        [4.54, 0.2, -3.43],
+      ]
+    : [
+        [-5.29, 0.04, 0.75],
+        [-1.85, 0.81, 0.4],
+        [1.16, 0.54, 1],
+        [4.32, 0.14, 2.68],
+        [4.5, 1.62, -3.16],
+      ]
+  const anchors = virtual
+    ? targets.map(([x, , z]) => [x, 2.12, z])
+    : [
+        [-6, 0.91, 0.7],
+        [-1.85, 1.66, 0.4],
+        [1.16, 2.25, 1],
+        [5.64, 2.48, 1.88],
+        [4.54, 2.81, -3.43],
+      ]
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const ray = new T.Raycaster()
+  let start,
+    selected = 0,
+    last = -100,
+    frame,
+    dirty = true,
+    playing = false,
+    paused = 0,
+    elapsed = 0
+  const pins = Array.from(stage.querySelectorAll('#pins button'))
+  function down(e) {
+    start = [e.clientX, e.clientY]
+  }
+  function up(e) {
+    if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 5) return
+    const r = canvas.getBoundingClientRect()
+    ray.setFromCamera(
+      new T.Vector2((2 * (e.clientX - r.left)) / r.width - 1, 1 - (2 * (e.clientY - r.top)) / r.height),
+      cam,
+    )
+    const hit = ray.intersectObjects(surfaces, false)[0]
+    if (hit) choose(hit.object.userData.station)
+  }
+  canvas.addEventListener('pointerdown', down)
+  canvas.addEventListener('pointerup', up)
+  function size() {
+    const w = stage.clientWidth,
+      h = stage.clientHeight,
+      u = Math.max(1, Math.min(w / 21, (h - 35) / 13))
+    renderer.setSize(w, h, false)
+    cam.left = -w / 2 / u
+    cam.right = -cam.left
+    cam.top = h / 2 / u
+    cam.bottom = -cam.top
+    cam.updateProjectionMatrix()
+    dirty = true
+  }
+  function reset() {
+    cam.position.set(9, 21, 26)
+    cam.zoom = 1
+    controls.target.set(0, 0.9, 0)
+    controls.update()
+    size()
+  }
+  const observer = new ResizeObserver(size)
+  observer.observe(stage)
+  controls.addEventListener('change', () => (dirty = true))
+  reset()
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  function draw(t) {
+    frame = requestAnimationFrame(draw)
+    if (document.hidden || (!dirty && (!playing || motion.matches || t - last < 42))) return
+    last = t
+    cam.updateMatrixWorld()
+    if (dirty) {
+      const used = []
+      for (const i of [selected, ...pins.map((_, i) => i).filter((i) => i !== selected)]) {
+        const b = pins[i],
+          v = new T.Vector3(...anchors[i]).project(cam)
+        b.hidden = false
+        b.style.left = (v.x + 1) * 50 + '%'
+        b.style.top = (1 - v.y) * 50 + '%'
+        const r = b.getBoundingClientRect(),
+          s = stage.getBoundingClientRect()
+        b.hidden =
+          r.left < s.left ||
+          r.right > s.right ||
+          r.top < s.top + 53 ||
+          r.bottom > s.bottom ||
+          used.some(
+            (a) =>
+              a.left < r.right + 2 && a.right > r.left - 2 && a.top < r.bottom + 3 && a.bottom > r.top - 3,
+          )
+        if (!b.hidden) used.push(r)
+      }
+    }
+    const seconds = elapsed + (playing && !motion.matches ? t - paused : 0)
+    beads.forEach((b, i) => b.position.copy(path.getPoint((seconds / 9500 + i / 6) % 1)))
+    renderer.render(scene, cam)
+    dirty = false
+  }
+  frame = requestAnimationFrame(draw)
+  return {
+    select(i, play) {
+      selected = i
+      dirty = true
+      focus.position.set(...targets[i])
+      if (playing !== play) {
+        const now = performance.now()
+        if (playing) elapsed += now - paused
+        paused = now
+        playing = play
+      }
+    },
+    reset,
+    rotate() {
+      cam.position
+        .sub(controls.target)
+        .applyAxisAngle(new T.Vector3(0, 1, 0), Math.PI / 6)
+        .add(controls.target)
+      controls.update()
+    },
+    dispose() {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      controls.dispose()
+      canvas.removeEventListener('pointerdown', down)
+      canvas.removeEventListener('pointerup', up)
+      scene.traverse((m) => {
+        m.geometry?.dispose()
+        m.material?.dispose?.()
+      })
+      mat.map.dispose()
+      sun.shadow.dispose()
+      renderer.dispose()
+    },
+  }
+}

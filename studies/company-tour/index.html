@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'"
+  />
+  <title>Company model · Guided study</title
+  ><style>
+    /* THEME */
+  </style>
+  <body>
+    <header>
+      <h1>Blueprint Composer</h1>
+      <label
+        >Company
+        <select id="company"></select></label
+      ><small>Sample data</small><button id="change">Show 2D</button>
+    </header>
+    <main>
+      <aside>
+        <h2 id="area"></h2>
+        <strong id="process"></strong>
+        <p id="rev"></p>
+        <nav id="stations" aria-label="Tour stops"></nav>
+        <h2>Shared services</h2>
+        <button id="shared"></button>
+        <p id="members"></p>
+      </aside>
+      <section>
+        <div id="view">
+          <canvas aria-hidden="true"></canvas>
+          <div id="pins" aria-hidden="true"></div>
+          <div id="flat" hidden>
+            <h2>Process map</h2>
+            <div id="route"></div>
+            <p id="notice" role="status"></p>
+          </div>
+          <div id="tools"><button id="reset">Fit model</button><button id="rotate">Rotate</button></div>
+        </div>
+        <article>
+          <div id="story" aria-live="polite" aria-atomic="true"></div>
+          <footer>
+            <button id="prev">Back</button><button id="next">Next</button
+            ><button id="play">Play tour</button><button id="open">Open blueprint</button>
+          </footer>
+        </article>
+      </section>
+    </main>
+    <dialog aria-labelledby="title">
+      <button id="close">Return to tour</button>
+      <h2 id="title"></h2>
+      <p id="context"></p>
+      <ol id="list"></ol>
+    </dialog>
+  </body>
+</html>

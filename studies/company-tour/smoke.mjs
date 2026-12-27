@@ -1,0 +1,96 @@
+import { strict as assert } from 'node:assert'
+import { createRequire } from 'node:module'
+import { checkAccess } from '../../app/windows/accessibility-check.mjs'
+import { project } from './model.mjs'
+import { fixtures, study } from './dist/fixtures.mjs'
+const { chromium, expect } = createRequire(new URL('../../app/package.json', import.meta.url))(
+  '@playwright/test',
+)
+const { current, blueprint, process: p, stops } = fixtures[0]
+const first = study.companies[0]
+assert.equal(first.route[3].shared, study.companies[1].route[3].shared)
+assert.equal(first.route[3].key === study.companies[1].route[3].key, false)
+assert.ok(first.unmapped.includes('invoice-stop'))
+assert.throws(() => project(current, { ...blueprint, version: 22 }, p.id, stops), /revision/)
+assert.throws(() => project(fixtures[1].current, blueprint, p.id, stops), /revision/)
+assert.throws(() => project(current, blueprint, p.id, [...stops, stops[0]]), /mapping/)
+assert.deepEqual(
+  project(current, { ...blueprint, nodes: [...blueprint.nodes].reverse() }, p.id, stops).route,
+  first.route,
+)
+const browser = await chromium.launch({ channel: 'msedge', args: ['--enable-unsafe-swiftshader'] })
+const errors = []
+try {
+  for (const small of [false, true]) {
+    const page = await browser.newPage({
+      viewport: small ? { width: 360, height: 740 } : { width: 1440, height: 900 },
+      reducedMotion: small ? 'reduce' : 'no-preference',
+    })
+    page.setDefaultTimeout(4000)
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('request', (r) => {
+      if (!r.url().startsWith('file:')) errors.push(r.url())
+    })
+    await page.goto(new URL('dist/Tour.html', import.meta.url).href)
+    const at = (s) => page.locator('#' + s)
+    await expect(at('change')).toHaveText(small ? 'Show 3D' : 'Show 2D')
+    if (!small) await expect(page.locator('#pins button:visible')).toHaveCount(5)
+    await checkAccess(page, 'Tour overview')
+    await at('next').focus()
+    await page.keyboard.press('Enter')
+    await expect(at('story')).toContainText('10 billed · 8 received')
+    if (!small) await page.screenshot({ path: 'dist/receiving.png' })
+    await at('open').click()
+    await expect(page.locator('li.active')).toContainText('Check matching facts')
+    await checkAccess(page, 'Exact step')
+    await page.keyboard.press('Escape')
+    await expect(at('open')).toBeFocused()
+    await at('company').selectOption({ index: 1 })
+    await expect(at('story')).toContainText('remote hire')
+    await expect(page.locator('body')).not.toContainText('10 billed')
+    await at('next').click()
+    await expect(at('story')).toContainText('AI agent')
+    if (!small) {
+      await expect(page.locator('#pins button:visible')).toHaveCount(5)
+      await page.screenshot({ path: 'dist/service.png' })
+      await at('shared').click()
+    } else {
+      await at('next').click()
+      await at('next').click()
+    }
+    await expect(at('story')).toContainText('Independent manager')
+    await at('open').click()
+    await expect(page.locator('li.active')).toContainText('Independent manager approval')
+    await at('close').click()
+    if (!small) {
+      await at('rotate').click()
+      await at('reset').click()
+      await page.evaluate(() =>
+        document
+          .querySelector('canvas')
+          .getContext('webgl2')
+          .getExtension('WEBGL_lose_context')
+          .loseContext(),
+      )
+      await expect(at('notice')).toContainText('preserved')
+      await expect(at('story')).toContainText('Independent manager')
+    } else {
+      await page.screenshot({ path: 'dist/phone.png' })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+    await checkAccess(page, 'Service company in 2D')
+    await at('play').click()
+    await at('play').click()
+    await expect(at('play')).toHaveText('Resume tour')
+    await at('play').click()
+    await expect(at('story')).toContainText('AI agent', { timeout: 9000 })
+    await at('play').click()
+    await page.close()
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'Both companies, revision checks, keyboard, tour, 2D fallback, narrow screen and offline checks passed',
+  )
+} finally {
+  await browser.close()
+}

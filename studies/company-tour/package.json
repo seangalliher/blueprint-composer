@@ -1,0 +1,14 @@
+{
+  "name": "company-tour-study",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "prettier": "3.8.1",
+    "three": "0.188.0"
+  }
+}
