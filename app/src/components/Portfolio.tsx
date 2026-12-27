@@ -3,7 +3,7 @@ import { StepSetup } from './StepSetup'
 import { WorkflowGoals } from './WorkflowGoals'
 import { WorkflowPurpose } from './WorkflowContext'
 import { InspectWorkflowLink, MapExistingWorkflow } from './WorkflowPicker'
-import type { DirectoryPlace } from './CompanyStructure'
+import { CompanyStructure, type DirectoryPlace } from './CompanyStructure'
 import { companyLabel } from '../domain/companies'
 import { Fragment, lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Bot, BookOpen, Boxes, Building2, ChevronRight, Compass, FileText, LayoutGrid, List, Network, Plus, Search, Target, Workflow, X } from 'lucide-react'
@@ -19,7 +19,8 @@ import { invoiceRehearsal, organizationRecords, sampleLink, sampleOrganization, 
 import { requestJson } from '../ui/workbench'
 import { navigationSearch, type NavigationContext } from '../ui/navigation'
 import { InstalledVersion } from './InstalledVersion'
-import { StudioHome } from './StudioHome'
+import { StudioHome, type CompanyLayer } from './StudioHome'
+import type { Stage } from './ProcessLifecycle'
 import { Appearance } from './Appearance'
 import { portfolioMenu, menuLabel, type PortfolioPage as Page } from '../ui/portfolio-navigation'
 import type { readCompanyFile } from '../domain/company-file'
@@ -72,7 +73,7 @@ const workbench = (context: NavigationContext) => navigationSearch(context, loca
 const invoiceId = 'process-invoice-exception-triage'
 const example = 'invoice-exception-triage'
 const qty = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : word === 'process' ? 'es' : 's')
-const start = { homeOrigin:false, homeTarget:'', homeLibrary:false, homeProcess:'', invoiceExample:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
+const start = { layer:'Processes' as CompanyLayer, stage:'Design' as Stage, homeRevision:'', homeOrigin:false, homeTarget:'', homeLibrary:false, homeProcess:'', invoiceExample:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
 type View = typeof start
 function initial(): View {
   const url = new URLSearchParams(location.search)
@@ -168,9 +169,16 @@ export function Portfolio() {
       open(p,'Workflows')
     }}
   }
+  function revisionKey(p:ManagedProcess){
+    return JSON.stringify([companyOf(p),p.id,p.version,p.blueprintId,blueprints.find(b=>b.id===p.blueprintId)?.version])
+  }
   function returnMap(p:ManagedProcess){
     if (view.homeOrigin) {
-      go({page:'Home',company:companyOf(p)==='shared'?view.homeTarget:companyOf(p),homeLibrary:companyOf(p)==='shared',homeProcess:p.id})
+      const unchanged=view.homeRevision===revisionKey(p)
+      if(!unchanged) focus(old=>({...old,[p.id]:{}}))
+      go({page:'Home',company:companyOf(p)==='shared'?view.homeTarget:companyOf(p),homeLibrary:companyOf(p)==='shared',homeProcess:p.id,
+        stage:unchanged?view.stage:'Design',layer:unchanged?view.layer:'Processes'},unchanged && modelVisit?'return':undefined)
+      if(!unchanged) feedback('This design changed. Review the current revision before continuing.')
       return
     }
     preview(p.id)
@@ -252,7 +260,11 @@ export function Portfolio() {
     document.querySelector('.pf-main')?.scrollTo(0, 0)
   }
   function open(p: ManagedProcess, t: Tab = 'Overview', w?: WorkflowLink, source?: ModelPlace) {
-    go({ homeTarget:page==='Home'?view.company:view.homeTarget, homeOrigin:(page==='Home' || (view.homeOrigin && p.id===id)) && !sample, company:sample?'':companyOf(p), page: 'Processes', area: p.businessArea, id: p.id, drawing: t==='Blueprint', tab: t, workflow: w?.url ?? '' }, source)
+    const resume=view.homeOrigin && p.id===id
+    go({homeTarget:page==='Home'?view.company:view.homeTarget,homeOrigin:(page==='Home'||resume) && !sample,
+      layer:view.layer,stage:view.stage,homeRevision:resume?view.homeRevision:revisionKey(p),
+      company:sample?'':companyOf(p), page:'Processes',area:p.businessArea,id:p.id,drawing:t==='Blueprint',tab:t,workflow:w?.url ?? ''},
+      source ?? (resume && modelVisit?'return':undefined))
   }
   function choose(name: string) { go(sample?{page:'Processes',area:name,mode:'List'}:{page:'Portfolio',area:name,search,gap,mode:'Map'}) }
   function trial() { report(invoiceRehearsal(prior, 10, received === '' ? NaN : Number(received))) }
@@ -402,7 +414,7 @@ export function Portfolio() {
   const sameDesign=modelVisit && visited && companyOf(visited)===modelVisit.assigned &&
     visited.version===modelVisit.revision && visited.blueprintId===modelVisit.blueprint &&
     blueprints.some(b=>b.id===modelVisit.blueprint && b.version===modelVisit.version)
-  const modelBack = modelVisit && visited && (process ?? current)?.id===visited.id &&
+  const modelBack = !view.homeOrigin && modelVisit && visited && (process ?? current)?.id===visited.id &&
     (sample || view.company===modelVisit.assigned) &&
     <button className="pf-link" disabled={busy} onClick={()=>{
       const company=modelVisit.company
@@ -608,15 +620,40 @@ export function Portfolio() {
                 <a href={workbench({ ...scope, view:'decision-lab' })}>Estimate costs and value <ArrowRight/></a></>}</>}
           </article>
         </> : id ? <p>Process unavailable. Return to the portfolio and refresh.</p> : <>
+          {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && (ready ? <StudioHome key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
+            layer={view.layer} stage={view.stage} simulate={compare}
+            build={p=>{open(p,'Workflows');setDraft(1)}}
+            phase={stage=>go({...view,stage})}
+            showLayer={layer=>{
+              setModelSelection({term:'',processId:view.homeProcess})
+              go({...view,layer})
+            }}
+            structure={<CompanyStructure place={place} rememberPlace={rememberPlace} companies={directory.companies}
+              company={view.company} open={company=>go({page:'Home',company})}/>}
+            workspace={view.layer!=='Processes' && <CompanyModel key={view.layer} workspace={view.layer}
+              chooseProcess={homeProcess=>go({page:'Home',company:view.company,homeProcess})}
+              restore={sameDesign && modelVisit?.company===view.company ? modelVisit.place : undefined}
+              refresh={()=>reload(x=>x+1)} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={false}
+              records={records} blueprints={blueprints} origins={data.origins} plans={plans} strategy={strategyLink}
+              selection={modelSelection} change={setModelSelection}
+              follow={(p,tab,source)=>open(p,tab,source?.workflowUrl?p.workflows.find(w=>w.url===source.workflowUrl):undefined,source)}
+              switchCompany={(company,homeProcess)=>go({page:'Home',company,homeProcess})}
+              inspect={(p,step,source)=>{
+                trail(p).update({step,flow:false,lens:undefined})
+                open(p,'Blueprint',undefined,source)
+              }}/>}
             navigate={(company,homeLibrary=false,homeProcess='')=>go({page:'Home',company,homeLibrary,homeProcess})}
             tools={(intent,focus)=><Companies key={[intent,focus?.id,view.company].join('/')} intent={intent} focus={focus}
               directory={directory} records={records} designs={blueprints} origins={data.origins} companyId={view.company}
               disabled={busy || !!error} refresh={()=>reload(x=>x+1)}
               select={company=>go({page:'Home',company,homeLibrary:view.homeLibrary,homeProcess:view.homeProcess})}
               open={(p,company)=>go({page:'Home',company:company ?? view.company,homeProcess:p.id})}/>}
-            guide={guide} visit={visitSample} go={page=>go({page})} open={open} sample={sample}
+            guide={guide} visit={visitSample} go={page=>{
+              if(page==='Company model') setModelSelection({term:'',processId:view.homeProcess})
+              go({page})
+            }} open={open} sample={sample}
             blocked={!!(error || recovery?.pending || localStorage.getItem('composer.activeCheck'))}/>: <p>Loading workspace…</p>)}
           {!mapHome && page!=='Home' && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>
             {['Portfolio','Processes'].includes(page) && actions}</div>}

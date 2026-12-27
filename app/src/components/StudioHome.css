@@ -40,4 +40,12 @@
 .studio-review{background:var(--pbc-accent-soft);padding:16px;border-radius:12px}
 .studio-review button{margin:3px}
 .studio-destination{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px}
+.studio-switch{display:flex;gap:4px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--pbc-border);padding-bottom:8px}
+.studio-home .studio-switch button:not(.modal *){border-color:transparent;background:transparent}
+.studio-home .studio-switch button:is([aria-pressed=true],:hover):not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link)}
+.studio-switch button[aria-pressed=true]{font-weight:650;box-shadow:inset 0 -3px var(--pbc-link)}
+.studio-cycle{margin:16px 0}
+.studio-cycle .studio-switch{margin-bottom:14px}
+.studio-home .studio-layer{display:block;margin:0}
+.studio-layer>details>summary{cursor:pointer;padding:10px 0}
 @media(max-width:910px){.studio-split{grid-template-columns:minmax(0,1fr)}.studio-split dl{display:block}.studio-split dd{margin-bottom:12px}}

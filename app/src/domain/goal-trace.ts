@@ -19,7 +19,7 @@ export type GoalTrace = {
 
 // Group by stable result ID within each process. Several capabilities can
 // support one target, and equal names can represent different objectives.
-export function traceGoals(company: Company | undefined, model: BusinessModel | null | undefined, entries: TreeEntry[]) {
+export function traceGoals(company: Company | undefined, model: BusinessModel | null | undefined, entries: Pick<TreeEntry,'p'|'b'|'companyId'>[]) {
   const traces = new Map<string, GoalTrace>()
   if (!company || !model || model.companyId !== company.id) return traces
   const byProcess = new Map(entries.filter(e => e.companyId === company.id).map(e => [e.p.id, e]))

@@ -39,6 +39,37 @@ the blueprint's declared requirements only. Verify access and availability
 in the environment separately. Standalone designs show **Roles and review
 steps** instead.
 
+### Work inside a company
+
+Use **Company structure** to choose a different organization or **Review core
+setup** to inspect its foundation. The workspace keeps the current company
+in the heading. The model views use the same records.
+
+- **Processes** groups the company's drafts by business area. Select a process
+  to review its owner, measure, requirements and any linked company targets.
+- **Strategy and OKRs** connects objectives to measurable key results through
+  capabilities. Select a linked process to inspect its design. Recheck stale
+  links after a revision.
+- **People and tools** shows the roles, agents, workflows, apps and skills
+  used in the selected company. Choose an item to inspect its uses and open
+  the related step. **Back to model** returns to that item when its revision
+  is unchanged. **Full model** includes enterprise comparisons and asset management.
+
+The lifecycle controls describe what you want to do with a process. Switching
+between them does not change the process status.
+
+| View | What you can do |
+| --- | --- |
+| Design | Inspect the blueprint and assign responsibilities. |
+| Simulate | Use **What if?** to compare estimates under different assumptions. |
+| Build | Prepare a workflow and check existing links before deployment. |
+| Operate | See which links are marked published for the current blueprint. Verify live state separately and review outcomes. |
+| Improve | Review outcomes, then use **Change plans** to compare proposed changes and operating history. |
+
+A saved publication label is not proof of execution. Simulation estimates
+and measured outcomes have different sources. Returning after an edit
+opens Design for review when the process or blueprint revision changed.
+
 For the cross-company map, choose **Portfolio**. Choose the company, then select a process to
 preview its design. **Open blueprint** gives the drawing the full window.
 **Portfolio** takes you back to the map. The surrounding workspace follows the

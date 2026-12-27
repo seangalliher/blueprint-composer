@@ -39,6 +39,8 @@ import './CompanyModel.css'
 export type ModelPlace = TreePlace | IndexPlace
 type Selection = { term: string; processId: string }
 type Props = {
+  workspace?: 'Strategy' | 'People and tools'
+  chooseProcess?: (id:string)=>void
   restore?: ModelPlace
   refresh:()=>void
   place?: DirectoryPlace
@@ -59,6 +61,8 @@ type Props = {
 }
 
 export function CompanyModel({
+  workspace,
+  chooseProcess,
   refresh,
   restore: initialPlace,
   place,
@@ -164,9 +168,7 @@ export function CompanyModel({
   const plan = active?.valid ? active.s : undefined
   const collection = active?.collection
   const methods = active?.b && participation(active.b, collection)
-  return (
-    <div className="company-model">
-      {org && (
+  const goalPanel=org && (
         <CompanyGoals
           key={org.id}
           company={org}
@@ -175,6 +177,7 @@ export function CompanyModel({
           owner={active?.p.ownerRole}
           selected={active?.p.id}
           choose={(id) => {
+            if(chooseProcess) return chooseProcess(id)
             change({ term: '', processId: id })
             showTree(false)
             requestAnimationFrame(() => document.getElementById('process-strategy')?.focus())
@@ -193,11 +196,15 @@ export function CompanyModel({
               : [],
           )}
         />
-      )}
+      )
+  if(workspace==='Strategy') return <div className="company-model studio-layer">{goalPanel}</div>
+  return (
+    <div className={workspace?'company-model studio-layer':'company-model'}>
+      {workspace ? <details><summary>Company goals</summary>{goalPanel}</details> : goalPanel}
       <section aria-label="Find a process"
         onChangeCapture={restore ? () => setRestore(undefined) : undefined}
         onClickCapture={restore ? () => setRestore(undefined) : undefined}>
-        <div className="model-shortcuts">
+        {!workspace && <div className="model-shortcuts">
           <button aria-pressed={tree} onClick={() => showTree(!tree)}>
             <ListTree />
             Browse model
@@ -224,7 +231,7 @@ export function CompanyModel({
           {!sample && directory.companies.length>0 && <button onClick={()=>{ startProgress(true); if(org) showCore(org.id); else compare(true) }}>
             <ListChecks/>Implementation
           </button>}
-        </div>
+        </div>}
         {!sample && group && !foundation && <CompanyRollout companies={directory.companies}
           filter={filter} change={narrow} close={()=>compare(false)}
           inspect={id=>{startProgress(true); showCore(id)}}/>}
@@ -255,11 +262,11 @@ export function CompanyModel({
             onChange={(e) => change({ term: e.target.value, processId: '' })}
           />
         </label>
-        {tree ? (
+        {workspace || tree ? (
           <ObjectTree
             key={company}
             restore={restore && 'object' in restore ? restore : undefined}
-            entries={entries}
+            entries={workspace?entries.filter(e=>e.companyId===company):entries}
             traces={traces}
             companyVersion={org?.version}
             goalsState={org ? goals.failed ? 'failed' : goals.model === undefined ? 'loading' : 'ready' : undefined}
@@ -269,6 +276,7 @@ export function CompanyModel({
             inspect={inspect}
             workflows={(p,origin) => follow(p, 'Workflows',origin)}
             select={(p) => {
+              if(chooseProcess) return chooseProcess(p.id)
               change({ term: '', processId: p.id })
               showTree(false)
             }}
@@ -285,7 +293,7 @@ export function CompanyModel({
           />
         )}
       </section>
-      {!active ? (
+      {workspace ? null : !active ? (
         <section>
           <h2>
             {term ? 'No matching processes' : 'No processes in this selection'}

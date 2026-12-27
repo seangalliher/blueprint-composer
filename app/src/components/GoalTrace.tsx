@@ -3,8 +3,11 @@ import type { GoalTrace as Trace } from '../domain/goal-trace'
 function focusResult(id: string) {
   const target = document.getElementById('company-result-' + id)
   if (!target) return
-  const group = target.closest('details')
-  if (group) group.open = true
+  let group = target.closest('details')
+  while(group) {
+    group.open = true
+    group = group.parentElement?.closest('details') ?? null
+  }
   target.focus()
   target.scrollIntoView({ block: 'center' })
 }

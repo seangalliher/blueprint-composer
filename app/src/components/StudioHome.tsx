@@ -5,7 +5,13 @@ import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { templateLayers } from '../domain/template-layers'
 import { CollectionRequirements } from './LayerReview'
+import { ProcessLifecycle, type Stage } from './ProcessLifecycle'
+import { useCompanyGoals } from './useCompanyGoals'
+import { traceGoals } from '../domain/goal-trace'
 import './StudioHome.css'
+
+const layers=['Processes','Strategy','People and tools'] as const
+export type CompanyLayer=typeof layers[number]
 
 function Building() {
   return <svg className="studio-building" viewBox="0 0 390 232" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round">
@@ -34,7 +40,15 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open,visit,sample,blocked}:{
+export function StudioHome({layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open,visit,sample,blocked}:{
+  layer:CompanyLayer
+  stage:Stage
+  structure:ReactNode
+  workspace:ReactNode
+  showLayer:(next:CompanyLayer)=>void
+  phase:(next:Stage)=>void
+  simulate:(p:ManagedProcess,b:Blueprint)=>ReactNode
+  build:(p:ManagedProcess)=>void
   directory: Directory
   origins: BootstrapData['origins']
   records: ManagedProcess[]
@@ -54,6 +68,7 @@ export function StudioHome({directory,origins,records,blueprints,company,library
   const [term,search]=useState('')
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
+  const goals=useCompanyGoals(!library && layer==='Processes' && selection?org?.id:undefined)
   const adopted=(p:ManagedProcess)=>adoptions.find(a=>a.processId===p.id)
   const shared=records.filter(p=>!adopted(p))
   const local=org ? records.filter(p=>adopted(p)?.companyId===org.id) : []
@@ -113,6 +128,7 @@ export function StudioHome({directory,origins,records,blueprints,company,library
   const pool=library?shared:local
   const current=pool.find(p=>p.id===selection)
   const design=current && blueprints.find(b=>b.id===current.blueprintId)
+  const trace=org && current && traceGoals(org,goals.model,[{p:current,b:design,companyId:org.id}]).get(current.id)
   const requirements=current && design ? templateLayers([{ name:current.name, blueprint:design, collection:origins?.[design.id]?.collection }]) : undefined
   const bundle=requirements?.groups[0]
   const linked=bundle ? local.filter(p=>p.id!==current?.id && origins?.[p.blueprintId]?.collection?.id===bundle.collection.id) : []
@@ -124,7 +140,7 @@ export function StudioHome({directory,origins,records,blueprints,company,library
     <section>{crumb}
       <div className="pf-between"><h1>{stepTitle}</h1>
         <div className="pf-actions">{library ? <>{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button>{browse}</> : <>
-          <button onClick={()=>go('Company model')}>Full model</button>
+          {structure}
           {tools('core')}
           <button className="pf-primary" onClick={()=>navigate(company,true)}><Plus/>Add from library</button>
         </>}</div>
@@ -136,7 +152,11 @@ export function StudioHome({directory,origins,records,blueprints,company,library
         </select>
       </label>:<p>{org?.entity ? 'Legal entity · '+org.entity : 'Local model'} · {groups.length} {groups.length===1?'business area':'business areas'} · {local.length} {local.length===1?'process':'processes'}</p>}
     </section>
-    <div className="studio-split">
+    {!library && <div className="studio-switch" role="group" aria-label="Company model views">
+      {layers.map(item=><button key={item} aria-pressed={item===layer} onClick={()=>showLayer(item)}>{item==='Strategy'?'Strategy and OKRs':item}</button>)}
+      <button onClick={()=>go('Company model')}>Full model <ArrowRight/></button>
+    </div>}
+    {!library && layer!=='Processes' ? workspace : <div className="studio-split">
       <section aria-label="Model explorer">
         <h2>{library?'Shared processes':'Business processes'}</h2>
         {pool.length>0 && <input type="search" aria-label="Find a process in this model" placeholder="Search by name or owner" value={term} onChange={e=>search(e.target.value)}/>}
@@ -159,6 +179,16 @@ export function StudioHome({directory,origins,records,blueprints,company,library
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           <h2>{current.name}</h2>
           <p>{current.outcome.description}</p>
+          {goals.failed && <p role="status">Company targets unavailable. <button onClick={goals.retry}>Retry</button></p>}
+          {trace?.outdated && <p role="status">Check company goals for this revision.</p>}
+          {trace && trace.paths.length>0 && <details className="studio-targets" key={current.id}>
+            <summary>Company targets · {trace.paths.length}</summary>
+            {trace.paths.map(({objective,result,capabilities})=><div key={result.id}>
+              <strong>{objective.name} · {objective.owner}</strong>
+              <p>{capabilities.map(c=>c.name).join(', ')} · {result.metric} · {result.baseline} → {result.target} · {result.period}</p>
+            </div>)}
+            <button onClick={()=>showLayer('Strategy')}>View company strategy <ArrowRight/></button>
+          </details>}
           {requirements && <details key={design.id} className="studio-requirements">
             <summary>{bundle?'Required designs · '+bundle.collection.name+' · v'+bundle.collection.revision:'Roles and review steps'}</summary>
             <p>Roles · {requirements.designs[0].roles.join(', ') || 'No roles specified'}</p>
@@ -177,21 +207,16 @@ export function StudioHome({directory,origins,records,blueprints,company,library
               org ? <><p>Review the owner, target and local exceptions for {companyName}. Workflow links and approvals stay behind.</p>
               {tools('attach',current)}</> : <><p>Choose a destination above or create a company before adding this process.</p>{tools('create')}</>}
             <button onClick={()=>open(current,'Overview')}>View shared process</button>
-          </div> : <div className="pf-actions">
-            <button className="pf-primary" disabled={blocked || !design.nodes.length} onClick={()=>open(current,'Blueprint')}>Open blueprint <ArrowRight/></button>
-            <button onClick={()=>open(current,'Overview')}>Process details</button>
-          </div>}
+          </div> : <ProcessLifecycle key={current.id} stage={stage} change={phase} process={current} design={design}
+            company={company} blocked={blocked} open={open} build={()=>build(current)}
+            simulate={stage==='Simulate' && simulate(current,design)}/>}
           <dl>
             <dt>Business owner</dt><dd>{current.ownerRole}</dd>
             <dt>Success measure</dt><dd>{current.outcome.metric}</dd>
             <dt>Agent steps</dt><dd>{design.nodes.filter(n=>n.kind==='agent').map(n=>n.label).join(' · ') || 'None specified'}</dd>
             <dt>Workflow links</dt><dd>{current.workflows.length ? current.workflows.length+' recorded · Deployment unverified' : 'No linked workflows'}</dd>
           </dl>
-          {!library && <div className="pf-actions">
-            <button onClick={()=>open(current,'Agents')}>Responsibilities</button>
-            <button onClick={()=>open(current,'Workflows')}>Workflows</button>
-            <button onClick={()=>open(current,'Outcomes')}>Outcomes</button>
-          </div>}
+
           <details><summary>Review {design.nodes.length} blueprint steps</summary>
             <ol>{design.nodes.map(n=><li key={n.id}>{n.label}</li>)}</ol>
           </details>
@@ -204,6 +229,6 @@ export function StudioHome({directory,origins,records,blueprints,company,library
           {library && !pool.length && <button onClick={()=>go('Blueprint library')}>Find starter designs</button>}
         </>}
       </section>
-    </div>
+    </div>}
   </div>
 }
