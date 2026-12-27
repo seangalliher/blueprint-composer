@@ -586,6 +586,14 @@ selection. To drop the handoff while keeping the asset assigned, choose
 **Review link**, select the step again and choose **Remove handoff and
 keep process link**.
 
+Choose **Compare with saved definition** to check the last locally saved
+Studio map for this company and workflow. For example, a manual start
+conflicts with a claim that an agent starts the workflow. An agent trigger
+alone cannot identify the caller. The comparison counts inline steps
+separately. It cannot verify an external agent or Cowork task by name.
+Check the snapshot date. An earlier revision needs a fresh definition
+before comparison. Opening the comparison never contacts Studio.
+
 Use **Show assets** to find unassigned references, explicit placeholders
 like TBD, outdated links, missing process targets or reuse across companies.
 Each reference counts once per filter. Earlier revisions stay visible for

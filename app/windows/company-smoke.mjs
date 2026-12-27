@@ -233,6 +233,29 @@ try {
   await assets.getByRole('button',{name:/Agent starts workflow.*Supplier follow-up/}).click()
   await expect(assets.getByRole('button',{name:/Workflow starts Cowork task.*Prepare summary/})).toBeVisible()
   await page.setViewportSize({width:320,height:680})
+  await button('Compare with saved definition').click()
+  await expect(assets).toContainText('No definition saved for this link')
+  await expect(assets).toContainText('Workflow · 00000000-0000-4000-8000-000000000002')
+  await checkAccess(page,'Narrow workflow comparison')
+  expect(await assets.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true)
+  await button('Hide comparison').click()
+  // Simulate a saved Studio map and a later failed read. The old result must disappear.
+  const endpoint='**/api/workflow-baselines/history'
+  await page.route(endpoint,route=>{
+    const target=route.request().postDataJSON()
+    const {workflowId,environmentId,linkedAt}=target
+    return route.fulfill({json:[{id:'10000000-0000-4000-8000-000000000002',savedAt:linkedAt,target,
+      map:{workflowId,environmentId,start:{kind:'manual',checkedAt:linkedAt,agents:1,financeReads:0,erpMcp:0},
+        steps:[{id:1,role:'Inline agent',after:[],label:'Review'}]}}]})
+  },{times:1})
+  await button('Compare with saved definition').click()
+  await expect(assets).toContainText('saved trigger differs')
+  await expect(assets).toContainText('1 inline agent')
+  await button('Hide comparison').click()
+  await page.route(endpoint,route=>route.abort('accessdenied'),{times:1})
+  await button('Compare with saved definition').click()
+  await expect(assets).toContainText('Could not check this link')
+  await expect(assets).not.toContainText('saved trigger differs')
   await button('Review link').click()
   await expect(handoff).toHaveValue('')
   await checkAccess(page,'Review workflow handoff')

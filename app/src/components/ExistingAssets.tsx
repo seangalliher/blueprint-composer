@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { HandoffEvidence } from './HandoffEvidence'
 import { Blocks } from 'lucide-react'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
@@ -171,6 +172,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
             {u.handoff && (stale || !e ? <small>Review the earlier workflow handoff.</small> : <>
               <strong>{handoffDescription(u,e.p.workflows)}</strong>
               <small>Owner description only. The definition and actual use are unverified.</small>
+              <HandoffEvidence use={u} link={e.p.workflows[u.handoff.index]}/>
               {relatedHandoffs(list!,u).map(peer=><button type="button" key={peer.use}
                 onClick={()=>{select(peer.id);start()}}>{peer.role} · {peer.name} · {peer.id.slice(0,8)}</button>)}
             </>)}
