@@ -172,6 +172,32 @@ function choose(i, manual = true) {
       make('small', observed + ' · ' + mark),
       make('small', coverage + ' · ' + scope),
     )
+    if (!TRIAL && observation.canPropose) {
+      const section = make('details', '')
+      const download = make('button', 'Download proposed blueprint')
+      download.onclick = () => {
+        if (!download.isConnected || !$('asof').value || $('operations').hidden) return
+        const url = URL.createObjectURL(new Blob([STUDY.proposal], { type: 'application/json' }))
+        const link = make('a', '')
+        link.href = url
+        link.download = 'review-receipt-checks.blueprint.json'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 30000)
+      }
+      section.append(
+        make('summary', 'Try a design change'),
+        make(
+          'p',
+          'Show the last lookup time and receipt references. Keep the fresh check and AP approval. Compare review time before adopting this idea.',
+        ),
+        download,
+        make(
+          'p',
+          'In Composer, choose Blueprint library → Import JSON. Review this modified sample, add it as a new local copy, then choose Edit diagram and select the receipt step. The source stays unchanged.',
+        ),
+      )
+      $('evidence').append(section)
+    }
     if (i === 4) $('evidence').append(make('small', 'Business measure · ' + STUDY.operation.metric))
     if (i === 4) {
       const back = make('button', 'Trace to receipt checks')

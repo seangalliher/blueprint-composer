@@ -41,9 +41,15 @@ jobs:
       - run: npx --no-install playwright install --with-deps chromium --only-shell
         working-directory: app
       - run: npm run build
+        working-directory: app
+      - run: npm run build
       - name: Check offline tour, timeline and human review in Chromium
         run: npm test
         env:
           TOUR_CHROMIUM: '1'
           PBC_A11Y: '1'
           PBC_A11Y_MATRIX: '1'
+      - name: Import the tour proposal, edit and verify after restart
+        run: node proposal-smoke.mjs
+        env:
+          TOUR_CHROMIUM: '1'

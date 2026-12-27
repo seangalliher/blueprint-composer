@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { getSeedBlueprints } from '../../app/src/domain/seeds'
 import { initialProcessCatalog } from '../../app/src/domain/process-catalog'
 import { assess } from '../../app/src/domain/company-design'
-import { decodeProcessPack } from '../../app/src/domain/process-packs'
+import { decodeProcessPack, encodeProcessPack, importProcessPack } from '../../app/src/domain/process-packs'
 import { collectionKey } from '../../app/src/domain/collections'
 import { traceExample } from '../../app/src/domain/invoice-trace'
 import { measure } from '../../app/src/domain/improvements'
@@ -231,7 +231,36 @@ function operation() {
     })),
   }
 }
+// Derive a portable local variant without any workspace or replay payload.
+async function receiptProposal() {
+  const { pack: variant, lineage } = await importProcessPack(encodeProcessPack(pack), {
+    namespace: 'sample-receipt-review',
+    importedAt: pack.createdAt,
+    existingIds: [],
+    localOwner: 'Accounts payable',
+  })
+  const b = variant.blueprints[0]
+  const read = b.nodes[invoice.nodes.findIndex((n) => n.id === 'invoice-evidence')]
+  if (read?.kind !== 'read') throw Error('Missing receipt lookup')
+  b.name = variant.processes[0].process.name = 'Review repeated receipt checks'
+  b.summary =
+    'Synthetic proposal for invoice triage. Test whether showing prior lookup details reduces repeat work. No benefit has been measured.'
+  b.assumptions.unshift(
+    'Adapted from ' +
+      lineage.packId +
+      ' revision ' +
+      lineage.revision +
+      ' (' +
+      lineage.hash +
+      '). Only the read step guidance changes. Keep all checks and human approval.',
+  )
+  read.label = 'Review prior lookup and refresh receipts'
+  read.description +=
+    ' Show the prior lookup time and receipt references to the reviewer. Always refresh the source before deciding. Hold incomplete or changed evidence for human review.'
+  return encodeProcessPack(variant)
+}
 export const study = {
+  proposal: await receiptProposal(),
   operation: operation(),
   snapshots,
   short: collection.cases.find((c) => c.name === 'Short delivery')!,

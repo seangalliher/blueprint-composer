@@ -19,8 +19,18 @@ real permission check or service access. Never put real records into this
 standalone HTML. It includes all of its sample data.
 
 The process owner sees an incomplete sample and a missing reporting link.
-Use **Trace to receipt checks** to inspect the repeated step. This prototype
-does not save an improvement proposal or open the installed editor.
+Use **Trace to receipt checks** to inspect the repeated step. The second visit could be a necessary control. Test the idea before adopting it.
+
+## Try a design change
+
+1. In **Follow a case**, choose January 7 and Receiving. Expand **Try a design change** and download the proposed blueprint. The stale and revoked views hide this action.
+2. In Composer choose **Blueprint library → Import JSON**. The modified draft correctly shows **Source unverified**. Review the changes and attribution. The underlying sample is the [invoice collection](../../samples/collections/vendor-invoice-exceptions.blueprint.json).
+3. Enter the local owner role, acknowledge the preview and add the copy. Choose **Edit diagram** and select **Review prior lookup and refresh receipts**. Edit the description to match your review procedure. Save the revision and reopen it.
+4. Compare review minutes and missed shortages with the original before considering a rollout. The proposal retains fresh reads and human approval. Its wording is design guidance. It does not implement a lookup cache, publish a workflow or claim a measured saving.
+
+The transfer is manual. The download includes a modified synthetic collection with its source reference and change note. It excludes operating observations and workspace data. Previously downloaded copies remain on disk when you switch views.
+
+After building the app and running `npm test` here, run `node proposal-smoke.mjs` to import both designs, edit the proposal and check both after a local server restart. On Windows, add `--installed` to use the installed runtime with a disposable workspace.
 
 ## Inspect a design over time
 

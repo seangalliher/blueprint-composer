@@ -17,7 +17,10 @@ editable cost assumptions, and **Design history** across three saved sample
 revisions with separate enterprise membership. The history and rehearsal
 use fictional data. **Follow a case** uses the synthetic invoice trace to rehearse a hold,
 partial deployment, stale evidence and a missing reporting connection.
-Real workspace observations and the proposal handoff remain future work.
+On January 7, select **Receiving → Try a design change** to download an
+editable proposal. [Review and import the draft](../../studies/company-tour/README.md#try-a-design-change)
+in Composer. The handoff uses a file and synthetic data. A direct editor
+link and permission checks on real observations remain future work.
 
 ## The first minute
 

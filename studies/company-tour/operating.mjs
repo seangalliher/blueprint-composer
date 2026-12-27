@@ -52,6 +52,7 @@ export function operatingStop(model, sample, context, index) {
   return {
     title,
     detail,
+    canPropose: !stale && index === 0 && asset.events.length > 1,
     asset,
     mark: stale ? 'Stale · older than seven days' : 'Within seven-day example window',
     observed: asset.events.length
