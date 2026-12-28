@@ -98,7 +98,8 @@ try {
       viewport: small ? { width: 360, height: 740 } : { width: 1440, height: 900 },
       reducedMotion: small ? 'reduce' : 'no-preference',
     })
-    page.setDefaultTimeout(4000)
+    // Software-rendered frames can delay both screenshots and click completion on CI.
+    page.setDefaultTimeout(process.env.TOUR_CHROMIUM === '1' ? 30000 : 4000)
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('request', (r) => {
       if (!r.url().startsWith('file:')) errors.push(r.url())
