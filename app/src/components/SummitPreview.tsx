@@ -1,34 +1,43 @@
 import {useEffect,useRef,useState} from 'react'
 import {ChevronRight,Layers,Building2} from 'lucide-react'
 import SummitRehearsal from './SummitRehearsal'
-import scenario from '../../../samples/company-models/summit-scenario.json?raw'
-import {readScenario,type Example} from '../domain/summit-scenario'
-import manifest from '../../../samples/company-models/summit-pumps.json?raw'
-import collection from '../../../samples/company-models/invoice-collection-r2.json?raw'
-import {modelInputs,openManifest,type OpenModel} from '../domain/company-manifest'
+import {checkVariant,encodeExample,type CompanyExample,type Variant} from '../domain/company-example'
+import {canonicalJson,portableHash} from '../domain/process-packs'
+import {downloadText} from '../ui/workbench'
 import './SummitPreview.css'
 
 const description={
   uses:'Uses',requires:'Requires',optional:'Optional',approves:'Decides',guards:'Guards',measures:'Measures',
 }
-type Props={selected:string;pick:(id:string)=>void;back:()=>void;busy:boolean;status:string;review:(file:File,context:string)=>void}
+type Props={example:CompanyExample & {fileHash?:string;tour?:boolean};customize:(values:Variant)=>void;pick:(id:string)=>void;back:()=>void;busy:boolean;status:string;review:(file:File,context:string)=>void}
 
-export default function SummitPreview({selected,pick,back,busy,status,review}:Props){
-  const [example,set]=useState<{source:OpenModel;data:Example}>()
-  const [error,fail]=useState(false)
+export default function SummitPreview({example,customize,pick,back,busy,status,review}:Props){
+  const {source,selected,values,defaults}=example
+  const [notice,tell]=useState('')
+  const [dirty,edit]=useState(false)
+  const [reset,restart]=useState(0)
+  const [saving,save]=useState(false)
+  const modified=canonicalJson(values)!==canonicalJson(defaults)
+  const {company,...monthly}=values
+  const data={...example.data,monthly:{...example.data.monthly,...monthly}}
+  const collection=canonicalJson(example.original.collection)
+  async function exportFile(){
+    save(true)
+    try{
+      const text=await encodeExample(example.original,modified?values:null,selected)
+      const hash=await portableHash(text)
+      downloadText('summit-pumps.blueprint.json',text)
+      tell('Download requested · SHA-256 '+hash.slice(7))
+    }catch{tell('Could not verify the file. Check your example settings.')}
+    finally{save(false)}
+  }
   const [search,find]=useState('')
   const heading=useRef<HTMLHeadingElement>(null)
-  useEffect(()=>{
-    let live=true
-    void openManifest(manifest,modelInputs(collection)).then(m=>{if(live)set({source:m,data:readScenario(m,scenario)})}).catch(()=>{if(live)fail(true)})
-    return ()=>{live=false}
-  },[])
-  useEffect(()=>{heading.current?.focus()},[selected,example])
-  const close=<button type="button" disabled={busy} onClick={back}>← Back to library</button>
-  if(!example)return <article>{close}<p role="status">{error?'Could not validate the company example.':'Checking the model…'}</p></article>
-  const {source,data}=example
+  useEffect(()=>{if(!example.tour)heading.current?.focus()},[selected,example.tour])
+  const close=<button type="button" disabled={busy||saving} onClick={back}>← Back to library</button>
   const {model}=source
-  const {objects,relations,routes}=model
+  const {relations,routes}=model
+  const objects=model.objects.map(o=>o.id==='summit'?{...o,name:company}:o)
   const get=(key:string)=>objects.find(o=>o.id===key)!
   const code=(key:string)=>routes.find(r=>r.object===key)?.code
   const item=get(selected)
@@ -42,13 +51,42 @@ export default function SummitPreview({selected,pick,back,busy,status,review}:Pr
   const slot=Object.entries(model.collections[0].slots).find(([,key])=>key===selected)?.[0]
   const visible=search.trim()?objects.filter(o=>(o.name+' '+(code(o.id)??'')).toLowerCase().includes(search.trim().toLowerCase())):objects.filter(o=>o.kind==='area')
   const navigate=(key:string)=>{find('');pick(key)}
-  const context='Summit Pumps · Model v'+model.revision+' · '+(code(selected)??selected)+' · '+item.name
+  const context=company+' · Model v'+model.revision+' · '+(code(selected)??selected)+' · '+item.name
   return <article className="summit-preview" aria-label="Summit Pumps model">
     {close}
     <p>Company model · Revision {model.revision} · Illustrative data · {model.evidence.asOf}</p>
-    <h2>Summit Pumps</h2>
+    <h2>{company}</h2>
+    {modified && <p>Customized Summit Pumps example · Review the assumptions before sharing.</p>}
     <p>Ten pumps billed. Eight recorded. Who can resolve the hold?</p>
-    <SummitRehearsal data={data} name={id=>get(id).name} select={id=>{
+    <details className="summit-custom">
+      <summary>Customize and download this company example</summary>
+      <p>This preview lasts until you leave. Use a fictional name. The file includes the model, collection, rehearsal, selected object and applied assumptions. Decisions and workspace data stay out.</p>
+      <form key={reset} onSubmit={e=>{
+        e.preventDefault()
+        const form=new FormData(e.currentTarget)
+        try{
+          customize(checkVariant({company:String(form.get('company')).trim(),current:Number(form.get('current')),
+            earlierCheck:Number(form.get('earlierCheck')),manual:Number(form.get('manual')),assisted:Number(form.get('assisted'))}))
+          edit(false)
+          restart(reset+1)
+          tell('Applied to this preview. Download to keep a copy.')
+        }catch{tell('Use a fictional name with letters, spaces or numbers and whole numbers from 1 to 100,000.')}
+      }} onChange={()=>{edit(true);tell('Apply your edits before downloading.')}}>
+        <label>Example company<input name="company" required maxLength={80} defaultValue={company}/></label>
+        {([['current','Current exceptions'],['earlierCheck','Exceptions with earlier checks'],
+          ['manual','Manual review capacity'],['assisted','Assisted review capacity']] as const).map(([key,label])=>
+          <label key={key}>{label} per month<input name={key} type="number" required min="1" max="100000" defaultValue={monthly[key]}/></label>)}
+        <button disabled={saving||busy}>Apply to preview</button>
+      </form>
+      <div className="summit-trail">
+        <button disabled={saving||busy||dirty} onClick={()=>void exportFile()}>Download company example</button>
+        <button disabled={saving||busy} onClick={()=>{customize(defaults);edit(false);restart(reset+1);tell('Original assumptions restored.')}}>Restore Summit Pumps</button>
+      </div>
+      <p role="status">{notice}</p>
+      {example.fileHash && <p>Opened file · {example.fileHash} · Compare with the sender’s digest. The sender is unverified.</p>}
+      <p>Original design by {model.author} · CC BY 4.0 · Model revision {model.revision}</p>
+    </details>
+    <SummitRehearsal tour={example.tour} data={data} name={id=>get(id).name} select={id=>{
       navigate(id)
       if(id===selected)heading.current?.focus()
     }}/>
@@ -80,7 +118,7 @@ export default function SummitPreview({selected,pick,back,busy,status,review}:Pr
           {selected!=='invoice-approval' && <button onClick={()=>navigate('invoice-approval')}>Who decides?</button>}
         </div>
         <p>{asset.workflow.policy}</p>
-        <button className="pf-primary" disabled={busy} onClick={()=>review(new File([collection],'invoice-collection-r2.json'),context)}>Review invoice collection</button>
+        <button className="pf-primary" disabled={busy||saving||dirty} onClick={()=>review(new File([collection],'invoice-collection-r2.json'),context)}>Review invoice collection</button>
         {status && <p role="status">{status}</p>}
       </section>
     </div>

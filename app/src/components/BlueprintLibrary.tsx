@@ -16,6 +16,8 @@ import { companyFormat, readCompanyFile } from '../domain/company-file'
 import { parseBoundedJson, decodeProcessPack, PACK_LIMITS, type ProcessPack } from '../domain/process-packs'
 import { downloadText, requestJson } from '../ui/workbench'
 
+import {exampleFormat,readExample,type CompanyExample} from '../domain/company-example'
+
 const SummitPreview=lazy(()=>import('./SummitPreview'))
 
 export function Attribution({origin}:{origin:Origin}) {
@@ -40,7 +42,8 @@ function linkedDesigns(collection:Collection) {
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 
 type Preview = { context?:string; selected?: ReviewSelection; starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
-export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+export function BlueprintLibrary({initialSummit,initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+  initialSummit?: boolean
   initialInvoice?: boolean
   openTemplate: (file:ReturnType<typeof readCompanyFile>)=>void
   companyDesigns: (community:boolean, matches:(value:string)=>boolean, busy:boolean)=>ReactNode
@@ -59,8 +62,17 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
   const [changes,describe] = useState('')
   const [defaults] = useState(getSeedBlueprints)
   const personal = blueprints.filter(b=>sample || b.version>1 || !defaults.some(d=>d.id===b.id) || processes.some(p=>p.blueprintId===b.id))
-  const [community, browse] = useState(!sample && (!!initialInvoice || !personal.length))
-  const [summit,explore]=useState('')
+  const [community, browse] = useState(!sample && (!!initialInvoice || !!initialSummit || !personal.length))
+  const [summit,explore]=useState<(CompanyExample & {fileHash?:string;tour?:boolean})>()
+  async function openSummit(tour=false){
+    lock(true)
+    say('')
+    try{
+      const {default:text}=await import('../../../samples/company-models/summit-pumps.blueprint.json?raw')
+      explore({...await readExample(text),tour})
+    }catch{say('Could not validate the Summit Pumps company example.')}
+    finally{lock(false)}
+  }
   const [preview, show] = useState<Preview>()
   const previewHeading = useRef<HTMLHeadingElement>(null)
   const filePicker = useRef<HTMLInputElement>(null)
@@ -139,6 +151,11 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
           return
         }
       }
+      if(file && format===exampleFormat){
+        try{explore({...await readExample(content),fileHash:file.digest})}
+        catch{say('Could not verify this company example. Check the revision and download a fresh copy.')}
+        return
+      }
       if (file && format===companyFormat) {
         openTemplate(readCompanyFile(content))
         return
@@ -153,8 +170,14 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
   }
   // Consume the welcome shortcut once. Back to library must leave the
   // preview closed, even when React repeats an effect in development.
-  const requested = useRef(initialInvoice && !sample)
+  const startTour=useRef(initialSummit && !sample)
+  const requested = useRef(initialInvoice && !sample && !initialSummit)
   useLayoutEffect(() => {
+    if(startTour.current){
+      startTour.current=false
+      void openSummit(true)
+      return
+    }
     if (!requested.current || !starter) return
     requested.current = false
     void review(starter,false,true)
@@ -173,8 +196,9 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
     finally { lock(false) }
   }
   if(summit && !preview)return <Suspense fallback={<p role="status">Opening Summit Pumps…</p>}>
-    <SummitPreview selected={summit} pick={explore} busy={busy} status={status}
-      back={()=>{returnKey.current='summit';explore('');say('')}}
+    <SummitPreview example={summit} pick={selected=>explore({...summit,selected,tour:false})}
+      customize={values=>explore({...summit,values})} busy={busy} status={status}
+      back={()=>{returnKey.current=summit.fileHash?'file':'summit';explore(undefined);say('')}}
       review={(file,context)=>void review(file,false,true,context)}/>
   </Suspense>
   if (preview) {
@@ -289,7 +313,7 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
           <input hidden ref={filePicker} aria-label="Import a blueprint, collection or company template (.json)" disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/>
         </>}
       </div>
-      {showSummit && <button data-library-entry="summit" className="pf-row" disabled={busy} onClick={()=>{say('');explore('summit')}}>
+      {showSummit && <button data-library-entry="summit" className="pf-row" disabled={busy} onClick={()=>void openSummit()}>
         <BookOpen/><span>Summit Pumps<small>Explore Finance, Receiving and the people and agents behind an invoice hold.</small></span>Explore company
       </button>}
       {starter && <button data-library-entry="starter" className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>10 billed, 8 received. Decide who should review the mismatch.</small><small>Complete collection · 7 designs including the Invoice Exception Workbench app</small>{matchedAsset(invoice)}</span>Preview</button>}

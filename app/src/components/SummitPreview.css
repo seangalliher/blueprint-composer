@@ -17,6 +17,10 @@
 .summit-preview .summit-panels section {gap:4px}
 .summit-preview h2 {margin:10px 0 0}
 .summit-preview > p {margin:4px 0}
+.summit-custom {margin:12px 0}
+.summit-custom form {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:12px;align-items:end;margin-bottom:12px}
+.summit-custom input {box-sizing:border-box;display:block;max-width:100%;width:100%;padding:8px}
+.summit-custom button {white-space:normal}
 .summit-lab {margin-top:12px;border-block:1px solid var(--pbc-border)}
 .summit-lab summary {font-weight:600;padding:10px 4px}
 .summit-case {background:var(--pbc-accent-soft);padding:16px;border-radius:10px;margin-bottom:12px}

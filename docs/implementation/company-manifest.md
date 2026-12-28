@@ -10,7 +10,10 @@ govern the [offline example](../../samples/company-models/README.md).
 In Blueprint Library, open Community and explore Summit Pumps. Search for
 AG-104 to follow the analyst to the human decision. Review carries the
 selected code into the invoice preview. It does not install a company or
-persist a company mapping. The developer command validates a design and imports copies into memory.
+persist a company mapping. [AD-0115](../architecture/decisions/AD-0115-company-example.md)
+specifies the single-file example used in Help & tours. It carries the
+same sources and selected object into the library preview. The developer
+command validates a design and imports copies into memory.
 This is the shared data contract for #150. Desktop adoption and the public
 Explorer consuming this format are separate work under #154 and #153.
 

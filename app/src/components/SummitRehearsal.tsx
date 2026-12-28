@@ -1,12 +1,19 @@
-import {useRef,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {advance,capacity,snapshot,stages,type Example,type Stage} from '../domain/summit-scenario'
 
-type Props={data:Example;select:(key:string)=>void;name:(key:string)=>string}
+type Props={tour?:boolean;data:Example;select:(key:string)=>void;name:(key:string)=>string}
 
-export default function SummitRehearsal({data,select,name}:Props){
+export default function SummitRehearsal({tour,data,select,name}:Props){
   const [stage,setStage]=useState<Stage>('hold')
   const [demand,setDemand]=useState(100)
   const [outage,setOutage]=useState(false)
+  const walk=useRef<HTMLDetailsElement>(null)
+  useEffect(()=>{
+    if(tour && walk.current){
+      walk.current.open=true
+      walk.current.querySelector('summary')?.focus()
+    }
+  },[tour])
   const title=useRef<HTMLHeadingElement>(null)
   const now=snapshot(data,stage)
   const change=(next:Stage)=>{
@@ -15,7 +22,7 @@ export default function SummitRehearsal({data,select,name}:Props){
   }
   const projection=capacity(data,demand,outage)
   return <div className="summit-lab">
-    <details>
+    <details ref={walk}>
       <summary>Walk through the invoice hold</summary>
       <div className="summit-case">
         <small>Simulation · {data.asOf} · No ERP changes or payments</small>
@@ -41,7 +48,7 @@ export default function SummitRehearsal({data,select,name}:Props){
       <summary>What if Receiving checked slips earlier?</summary>
       <div className="summit-case">
         <small>Illustrative monthly capacity · {data.asOf} · No observed results</small>
-        <p>Assume earlier checks reduce monthly exceptions from {data.monthly.current} to {data.monthly.earlierCheck} at normal demand.
+        <p>At normal demand, assume {data.monthly.current} monthly exceptions today and {data.monthly.earlierCheck} with earlier checks.
           The team can review {data.monthly.assisted} with the analyst or {data.monthly.manual} manually.</p>
         <label>Demand · {demand}% <input type="range" min="50" max="200" step="5" value={demand}
           aria-label="Monthly demand" aria-valuetext={demand+' percent'} onChange={e=>setDemand(e.target.valueAsNumber)}/></label>

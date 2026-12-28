@@ -73,7 +73,7 @@ const workbench = (context: NavigationContext) => navigationSearch(context, loca
 const invoiceId = 'process-invoice-exception-triage'
 const example = 'invoice-exception-triage'
 const qty = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : word === 'process' ? 'es' : 's')
-const start = { layer:'Processes' as CompanyLayer, stage:'Design' as Stage, homeRevision:'', homeOrigin:false, homeTarget:'', homeLibrary:false, homeProcess:'', invoiceExample:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
+const start = { layer:'Processes' as CompanyLayer, stage:'Design' as Stage, homeRevision:'', homeOrigin:false, homeTarget:'', homeLibrary:false, homeProcess:'', invoiceExample:false, summitTour:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
 type View = typeof start
 function initial(): View {
   const url = new URLSearchParams(location.search)
@@ -717,7 +717,7 @@ export function Portfolio() {
           </>}
           {!sample && page==='Business Process Catalog' && <p>{destination ? 'Save a shared design, then review it for '+companyLabel(destination)+'.' : 'These designs are shared across the workspace. Open a process overview to customize it for a company.'}</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={reviewShared} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={savedShared}/>}
-          {page === 'Blueprint library' && <>{!sample && <button onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true})}>Add a shared process to a company</button>}<BlueprintLibrary initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
+          {page === 'Blueprint library' && <>{!sample && <button onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true})}>Add a shared process to a company</button>}<BlueprintLibrary initialSummit={view.summitTour} initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
             ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
               <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
                 <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
@@ -748,7 +748,9 @@ export function Portfolio() {
           {page === 'Connections' && <article><h2>Connections</h2><p>Copilot Studio</p>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode}/></Suspense>}</article>}
           {page === 'Diagnostics' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
           {page === 'Help & tours' && <article><h2>Explore Northwind</h2><p>Follow an invoice exception through a sample company. No sign-in required.</p><button className="pf-primary" onClick={visitSample}>Start tour</button>
-            {!sample && <><h3>Test your Studio connection</h3><p>Use the reviewed invoice procedure to rehearse a duplicate check in your sandbox.</p>{guide}</>}</article>}
+            {!sample && <><h3>Tour Summit Pumps</h3><p>Trace a split delivery from the dock to Finance, make the review decision and try a different staffing plan. No connection or workspace changes required.</p>
+              <button onClick={()=>go({page:'Blueprint library',summitTour:true})}>Start Summit Pumps tour</button>
+              <h3>Test your Studio connection</h3><p>Use the reviewed invoice procedure to rehearse a duplicate check in your sandbox.</p>{guide}</>}</article>}
         </>}
       </div>
     </main>
