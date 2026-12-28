@@ -1277,6 +1277,42 @@ try {
   const api='http://127.0.0.1:48966/api/'
   const read=async path=>(await page.request.get(api+path,{failOnStatusCode:true})).json()
   const write=async (path,data)=>(await page.request.post(api+path,{data,failOnStatusCode:true})).json()
+  {
+    const orgPath='company-changes/'+nw.id
+    const org=await read(orgPath)
+    const eastSeq=org.reports.length
+    const {process,start,end,owner,control}=savedReport
+    await write(orgPath+'/manual',{process,start,end,owner,control,previous:eastSeq,fingerprint:org.fingerprint,
+      reference:'East register',target:'East office',confirmed:true})
+    const cutoff=new Date().toISOString().slice(0,10)
+    const priorReviews=await read(orgPath+'/impact?'+new URLSearchParams({process,cutoff}))
+    const {selection,baseline,after}=priorReviews[0]
+    const {goal:_ignoredGoal,...eastBaseline}=baseline
+    await write(orgPath+'/impact',{selection:{...selection,before:eastSeq,after:eastSeq},process,previous:priorReviews.length,
+      baseline:{...eastBaseline,before:{...baseline.before,source:'East A'}},after:{...after,minutes:17000,reopened:20,source:'East B'},
+      comparable:true,decision:'Keep',reason:'Unchanged team',revisit:'2099-01-01',confirmed:true})
+    await page.goto(api.replace('/api/','/?view=portfolio'))
+    await field('Company').selectOption({label:'Northwind · NW01'})
+    await button('Company model').click()
+    await button('Change plans').click()
+    await button('Operating history').click()
+    await field('Operating date (UTC)').fill('2025-03-15')
+    await button('Timeline').click()
+    await measure.first().press('Enter')
+    await historyPanel.getByText('2025-03-02 → 2025-03-15 · Mixed · Investigate').first().click()
+    await button('Compare sites across companies').press('Enter')
+    const otherSite=historyPanel.getByLabel('Use Northwind · East office')
+    await otherSite.selectOption('reference')
+    const agreeSites=historyPanel.getByLabel(/I checked the process, case mix/)
+    await agreeSites.check()
+    await expect(historyPanel).toContainText('Beyond the change at East office · 3 min less per case')
+    await otherSite.selectOption('group')
+    await expect(agreeSites).not.toBeChecked()
+    await agreeSites.check()
+    await expect(historyPanel).toContainText('Combined · 2,000 → 2,000 cases · 20 → 15.5 min per case')
+    await expect(historyPanel).toContainText('Check Northwind · West office · Reopening ceiling exceeded')
+    await checkAccess(page,'Operating site totals')
+  }
   const parent=(await read('companies')).companies.find(c=>c.entity==='NW01')
   const source=(await read('company-design/'+parent.id)).history[0].draft
   const create=async (name,entity)=>write('companies',{name,entity,version:1})

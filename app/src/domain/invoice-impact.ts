@@ -114,7 +114,7 @@ function review(plan: Plan, row: Site, reference = false) {
   return { row, gaps, volumeChanged, result: a && b && !gaps.length ? changes(plan, a, b) : null }
 }
 
-function pool(rows: Totals[]) {
+export function pool(rows: Totals[]) {
   return rows.reduce(
     (sum, r) => ({
       cases: sum.cases + r.cases,

@@ -116,13 +116,13 @@ export function matchesReview(source:ImpactSource|undefined,row:SavedImpact){
     source.previous===row.previous && source.recorded===row.recorded
 }
 
-export function impactWarning(row:SavedImpact,rows:SavedImpact[],reports:Report[]){
+export function impactWarning(row:SavedImpact,rows:SavedImpact[],reports:Report[],checkDecision=true){
   if(rows.some(other=>other.previous>row.previous && sameSeries(other,row.selection) &&
     other.selection.date===row.selection.date)) return 'A newer review replaces this reading.'
   if(!covers(row.beforeReport,row.selection.compare,row.baseline.days,reports) ||
      !covers(row.afterReport,row.selection.date,row.baseline.days,reports))
     return 'A later operating report changes coverage for this comparison.'
-  if(row.decision==='Keep')return 'The decision was to keep the current process.'
+  if(checkDecision && row.decision==='Keep')return 'The decision was to keep the current process.'
 }
 
 export function sameSeries(row:SavedImpact, selection:ImpactInput['selection']){

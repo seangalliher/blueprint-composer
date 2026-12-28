@@ -133,6 +133,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0101](AD-0101-enterprise-history.md) | Enterprise structure history | P1 | Proposed |
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | Proposed |
 | [AD-0108](AD-0108-prospective-impact.md) | Prospective operating baselines | P2 | Proposed |
+| [AD-0111](AD-0111-operating-peers.md) | Site comparisons for operating reviews | P2 | Proposed |
 | [AD-0110](AD-0110-spending-reviews.md) | Cash evidence for operating reviews | P2 | Proposed |
 | [AD-0109](AD-0109-summit-pumps.md) | Summit Pumps as the shared reference company | P2 | Proposed |
 | [AD-0107](AD-0107-impact-targets.md) | Strategic context for impact reviews | P2 | Proposed |
@@ -304,6 +305,7 @@ future live phases.
 | AD-0101 | Proposed | Preserve labels and recording times alongside effective dates. |
 | AD-0102 | Proposed | Trace changes through verified process and blueprint revisions. |
 | AD-0108 | Proposed | Pin measurement assumptions before reported adoption. |
+| AD-0111 | Proposed | Compare like periods across sites while preserving local control breaches. |
 | AD-0110 | Proposed | Preserve late spending evidence separately from capacity estimates. |
 | AD-0109 | Planned | Reconcile the public Explorer, library fixture and Composer through one versioned company model (#150–#155). |
 | AD-0107 | Proposed | Keep the original target and require explicit measurement scope. |

@@ -269,3 +269,27 @@ An older workspace can show its last saved check. Overwritten observations canno
 The history stays in the local workspace and requires a current verified link to view.
 
 Build in order. First replay saved process revisions, approved baselines and captures for one company. Then add enterprise ownership and shared dependencies. Finally add rollout playback and draft creation. Validate reload, out-of-order imports, identical timestamps, timezone boundaries, missing scans and comparison after a schema upgrade. Require the same results from replay and a checkpoint. Record the history storage and migration decision before implementation.
+
+### Compare sites across companies
+
+Open a saved impact review and select **Compare sites across companies**.
+Composer reads local operating reviews through the selected UTC cutoff.
+It matches the process ID or normalized process name, the exact population
+description, baseline and follow-up end dates, and reporting length.
+It excludes superseded readings and interrupted windows. Company names
+come from the current directory. Review the site evidence before including
+a match. An identical process name alone cannot establish equivalence.
+
+Select **Include in totals** for each additional site with distinct cases.
+A site can only appear once per company. The combined and company readings
+divide total minutes and reopenings by actual case counts in each period.
+Check local regressions and control breaches even when the combined result
+improves. Incomplete readings remain visible but cannot enter the totals.
+
+Choose **Unchanged reference** for one site outside those totals. This
+requires a single continuous owner report with no intervening revision
+or declared rollout. Confirm comparable populations and that the reference
+was unaffected. If time falls from 20 to 14 minutes here and from 20 to 17
+at the reference site, the additional reduction is three minutes per case.
+The comparison assumes similar underlying trends and cannot establish
+causation. Site choices are temporary. Close and reopen to refresh.

@@ -1,0 +1,97 @@
+import {useEffect,useState} from 'react'
+import {comparison,type Peer,type Role} from '../domain/operating-peers'
+import {start,type SavedImpact} from '../domain/operating-impact'
+import {requestJson} from '../ui/workbench'
+
+type Props={row:SavedImpact;cutoff:string}
+type Options={selected:Peer;options:Peer[]}
+const n=(v:number)=>v.toLocaleString('en-US',{maximumFractionDigits:3})
+
+function Site({site:s}:{site:Peer}){
+  const r=s.result
+  return <div>
+    <strong>{s.company} · {s.target} · {s.process}</strong>
+    <p>{r?r.status+' · '+n(r.from)+' → '+n(r.to)+' min per case · Reopened '+n(r.prior)+'% → '+n(r.rate)+'%'+
+      (r.breach?' · Reopening ceiling exceeded':''):s.gaps.join(' · ')}</p>
+    {r && <p>{r.before.cases} → {r.after.cases} cases{r.before.cases!==r.after.cases?' · Volume changed':''}</p>}
+    <details>
+      <summary>Review evidence · {s.recorded.slice(0,10)} UTC</summary>
+      {s.sources.map((source,i)=><p key={i}>{i?'Follow-up':'Baseline'} · {source} · {s.revisions[i]} · {s.controls[i]}</p>)}
+      <p>{s.adopted?'Adopted '+s.adopted:'Retrospective baseline'} · {s.stable?'Same report throughout':'Unsuitable as a reference'}</p>
+    </details>
+  </div>
+}
+
+function Choose({selected,options}:Options){
+  const [roles,set]=useState<Role[]>(()=>options.map(()=>'skip'))
+  const [confirmed,confirm]=useState(false)
+  const group=[selected,...options.filter((_,i)=>roles[i]==='group')]
+  const reference=options[roles.indexOf('reference')]
+  const {overall,companies,offset,gap}=comparison(group,reference)
+  return <>
+    <Site site={selected}/>
+    {!options.length?<p>No other current reviews match these periods, process and population.</p>:<>
+      <p>Combine distinct sites or choose one unchanged site as a reference. The reference stays outside the totals.</p>
+      {options.map((s,i)=><fieldset key={i}>
+        <legend>Site {i+1}</legend>
+        <Site site={s}/>
+        <label>Use {s.company} · {s.target}
+          <select value={roles[i]} disabled={!s.result} onChange={e=>{
+            const value=e.target.value as Role
+            confirm(false)
+            set(roles.map((role,j)=>j===i?value:value==='reference' && role==='reference'?'skip':role))
+          }}>
+            <option value="skip">Exclude</option>
+            <option value="group">Include in totals</option>
+            {s.stable && <option value="reference">Unchanged reference</option>}
+          </select>
+        </label>
+      </fieldset>)}
+      {gap?<p role="status">{gap}</p>:<>
+        <label><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/>
+          I checked the process, case mix, definitions, seasonal effects and overlapping changes.
+          Cases do not overlap across sites.{reference?' The reference was unaffected throughout both periods.':''}
+        </label>
+        {confirmed && overall && <div role="status">
+          <strong>Selected sites · {group.length} · Reference excluded</strong>
+          {[...companies.map(c=>({...c,label:c.name})),{...overall,label:'Combined'}].map((c,i)=>
+            <p key={i}>{c.label} · {n(c.before.cases)} → {n(c.after.cases)} cases · {n(c.before.mean)} → {n(c.after.mean)} min per case ·
+              Reopened {n(c.before.rate)}% → {n(c.after.rate)}%{c.points>0 || c.change>0?' · Check regression':''}</p>)}
+          {group.filter(s=>s.result!.breach || s.result!.delta>0 || s.result!.percentagePoints>0).map((s,i)=>
+            <p key={i}>Check {s.company} · {s.target} · {s.result!.breach?'Reopening ceiling exceeded':'Local regression'}</p>)}
+          {offset && <p>Beyond the change at {reference.target} · {n(Math.abs(offset.minutes))} min {offset.minutes<=0?'less':'more'} per case ·
+            Reopening difference {n(offset.points)} percentage points.</p>}
+          <small>Totals use case counts. A shift in volume between sites can change the trend.
+            This assumes similar underlying trends. These differences do not establish cause.</small>
+        </div>}
+      </>}
+    </>}
+  </>
+}
+
+function Read({row,cutoff}:Props){
+  const [data,set]=useState<Options>()
+  const [failed,fail]=useState(false)
+  const url='/api/company-changes/'+encodeURIComponent(row.afterReport.company)+'/impact-peers'
+  const body=JSON.stringify({process:row.process,review:row.previous,recorded:row.recorded,cutoff})
+  useEffect(()=>{
+    const controller=new AbortController()
+    requestJson<Options>(url,{method:'POST',body,signal:controller.signal}).then(set)
+      .catch(()=>{if(!controller.signal.aborted)fail(true)})
+    return ()=>controller.abort()
+  },[url,body])
+  const {selection:s,baseline:b}=row
+  return <div>
+    <p>{start(s.compare,b.days)} – {s.compare} vs {start(s.date,b.days)} – {s.date} · {b.population}</p>
+    <p>Local snapshot through {cutoff} UTC. Company names are current. Reopen to refresh. Selections are temporary.</p>
+    {data?<Choose {...data}/>:<p role="status">{failed?'Review unavailable or superseded. Reopen operating history.':'Checking site reviews…'}</p>}
+  </div>
+}
+export function OperatingPeers(props:Props){
+  const [open,toggle]=useState(false)
+  return <div>
+    <button type="button" className="button button-secondary" aria-expanded={open}
+      onClick={()=>toggle(v=>!v)}>Compare sites across companies</button>
+    {open && <Read {...props}/>}
+  </div>
+}

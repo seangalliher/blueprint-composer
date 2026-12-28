@@ -219,6 +219,9 @@ it('separates site coverage from parallel plans and preserves reports without ER
       reported:prior.reported,version:2,edits:[{key:ownerKey,value:'Regional AP'}]})
     const decision=db.operatingImpacts(company.id,p.id,req.cutoff)[1]
     const expenseScope={process:p.id,review:decision.previous,recorded:decision.recorded,cutoff:req.cutoff}
+    expect(db.operatingPeers(company.id,expenseScope)).toMatchObject({selected:{result:{delta:-6}},options:[]})
+    expect(()=>db.operatingPeers(other.id,expenseScope)).toThrow()
+    expect(()=>db.operatingPeers(company.id,{...expenseScope,cutoff:'2000-01-01'})).toThrow()
     const expense={currency:'USD',labor:'12000',credits:'0',licenses:'200',operations:'300',implementation:'0',
       source:'Expense register',basis:'AP only',allocation:'AP-A',reviewed:true}
     const spending={...expenseScope,previous:0,before:expense,after:{...expense,allocation:'AP-B',implementation:'500'},reason:'First statement'}

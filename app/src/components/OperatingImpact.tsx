@@ -1,3 +1,4 @@
+import {OperatingPeers} from './OperatingPeers'
 import {OperatingSpending} from './OperatingSpending'
 import {useEffect,useState} from 'react'
 import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change'
@@ -195,6 +196,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
         <Totals name="Baseline" reading={m.before}/><Totals name="Follow-up" reading={r.after}/>
         <Result data={r}/>
         <OperatingSpending row={r} cutoff={cutoff} editable={cutoff===today && !older}/>
+        {!older && <OperatingPeers key={cutoff} row={r} cutoff={cutoff}/>}
         {r.goalSnapshot && <Goal target={r.goalSnapshot} data={r} model={model} version={data.source.version}/>}
         <p>Recorded decision for {b.owner} · {r.reason} · Review again {r.revisit}</p>
         {cutoff===today && <>

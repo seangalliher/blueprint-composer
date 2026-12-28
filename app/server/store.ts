@@ -29,6 +29,7 @@ import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
+import {aligned,grouped,peer,type Peer} from '../src/domain/operating-peers.js'
 import {spendingInput,spendingScope,type Statement} from '../src/domain/operating-spending.js'
 import { covers, performanceInput,validPlan,type PerformancePlan, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
@@ -2569,6 +2570,37 @@ export class BlueprintStore {
     const reports=this.database.prepare('SELECT record FROM operating_reports WHERE company=? ORDER BY id').all(company)
       .map(r=>JSON.parse(String(r.record)) as Report)
     return {...baseline,plans,reports}
+  }
+
+  operatingPeers(company:string,value:unknown){
+    const parsed=spendingScope.safeParse(value)
+    if(!parsed.success || parsed.data.cutoff>new Date().toISOString().slice(0,10))
+      throw new ProcessCatalogError('invalid')
+    const {process,review,recorded,cutoff}=parsed.data
+    const end=cutoff+'T24'
+    const rows=this.database.prepare('SELECT record FROM operating_impacts WHERE recorded<? ORDER BY rowid DESC')
+      .all(end).map(r=>JSON.parse(String(r.record)) as SavedImpact)
+    const anchor=rows.find(r=>r.afterReport.company===company && r.process===process &&
+      r.previous===review && r.recorded===recorded)
+    if(!anchor)throw new ProcessCatalogError('conflict')
+    const reports=this.database.prepare('SELECT record FROM operating_reports ORDER BY id').all()
+      .map(r=>JSON.parse(String(r.record)) as Report).filter(r=>r.recorded<end)
+    const names=new Map(this.directory().companies.map(c=>[c.id,c.name]))
+    const key=(r:SavedImpact)=>JSON.stringify([r.afterReport.company,r.process])
+    const series=grouped(rows,key)
+    const sites=grouped(reports,r=>JSON.stringify([r.company,r.process]))
+    const read=(r:SavedImpact)=>peer(r,names.get(r.afterReport.company)??'Unknown company',
+      series.get(key(r))!,sites.get(key(r))??[])
+    const selected=read(anchor)
+    if(!selected)throw new ProcessCatalogError('conflict')
+    const options:Peer[]=[]
+    for(const r of rows){
+      if(!aligned(anchor,r) || (r.afterReport.company===company &&
+        r.afterReport.target.normalize('NFKC').toLowerCase()===selected.target.normalize('NFKC').toLowerCase()))continue
+      const option=read(r)
+      if(option)options.push(option)
+    }
+    return {selected,options}
   }
 
   operatingSpending(company:string,value:unknown){
