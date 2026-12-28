@@ -104,7 +104,7 @@ export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: Wo
       </details>}
       {plan.kind === 'schedule' && <ScheduleTrial key={JSON.stringify([plan.frequency,plan.zone,plan.daylight,plan.batch])} plan={plan}/>}
       {plan.kind === 'schedule' && <ScheduleCheck key={JSON.stringify(plan)} plan={plan}/>}
-      {plan.kind === 'finance' && <PayablesEvents/>}
+      {plan.kind === 'finance' && <PayablesEvents plan={plan}/>}
       {plan.kind === 'finance' && <details className="start-advice finance-replay">
         <summary>No suitable event?</summary>
         <p>Check qualifying records every hour in UTC. This replaces the event draft and keeps the company, filter and case key. Adjust the timing and checkpoint before saving. Undo restores the draft.</p>

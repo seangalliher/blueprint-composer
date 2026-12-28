@@ -365,9 +365,10 @@ try {
   const statusUrl = '**/api/studio/connection'
   const eventsUrl = '**/api/finance/payables-events'
   let account = 'owner@example.org'
+  let catalogConflict=true
   const requests = []
   const mockSandbox = ()=>page.route(statusUrl,r=>r.fulfill({json:{transport:'mcp',bridgeVersion:'test',ring:'test',
-    signedIn:true,signingIn:false,account,signInKey:'a'.repeat(32),environment:{id:'test',name:'West',type:'Sandbox'},
+    signedIn:true,signingIn:false,account,signInKey:'a'.repeat(32),environment:{id:'test',name:'West',type:'Sandbox',typeConflict:catalogConflict||undefined},
     environmentAllowed:true,onlineToolCount:12,ready:true,contractVerified:true,checkedAt:new Date().toISOString()}}))
   await mockSandbox()
   await page.route(eventsUrl,r=>{
@@ -378,6 +379,11 @@ try {
   })
   await catalogPanel.locator('summary').click()
   await button('Check selected sandbox').click()
+  await expect(catalogPanel.getByRole('alert')).toBeVisible()
+  await expect(button('Read event list')).toHaveCount(0)
+  expect(requests).toHaveLength(0)
+  catalogConflict=false
+  await button('Check selected sandbox').click()
   await expect(catalogPanel).toContainText('Sandbox · West')
   expect(requests).toHaveLength(0)
   await button('Read event list').click()
@@ -385,11 +391,36 @@ try {
   await catalogPanel.getByRole('combobox',{name:'Available business events'}).selectOption('Matched')
   await button('Check legal entities').click()
   await expect(catalogPanel).toContainText('Returned company codes · Demo')
+  const comparisonPanel=catalogPanel.getByRole('region',{name:'Finance start comparison'})
+  await expect(comparisonPanel).toContainText('Proposed event not listed')
+  await expect(comparisonPanel).toContainText('All proposed codes returned for this selection · DEMO')
+  await expect(comparisonPanel).toContainText('Payload version v2 unverified')
+  await field('Event name').fill('Matched')
+  await expect(comparisonPanel).toContainText('Selected ID matches')
+  await field('Company scope').selectOption('Named legal entities')
+  await field('Legal entity').fill('Demo, NORTH')
+  await expect(comparisonPanel).toContainText('Not returned for this selection · NORTH')
   await checkAccess(page,'Payables event catalog')
+  const findEvent=catalogPanel.getByRole('searchbox',{name:'Find an event by name or ID'})
+  await findEvent.fill('not in this list')
+  await expect(catalogPanel).toContainText('No matching events')
+  await expect(comparisonPanel).toContainText('Event ID listed')
+  await expect(comparisonPanel).not.toContainText('NORTH')
+  await expect(button('Check legal entities')).toBeDisabled()
+  await findEvent.fill('invoice')
+  await expect(catalogPanel.locator('option')).toHaveCount(2)
+  await findEvent.press('Enter')
+  await catalogPanel.getByRole('combobox',{name:'Available business events'}).selectOption('Matched')
+  await expect(comparisonPanel).toContainText('Choose Check legal entities')
+  await expect(catalogPanel).not.toContainText('Returned company codes')
+  await field('Event name').fill('Synthetic exception')
+  await field('Legal entity').fill('Demo')
+  await field('Company scope').selectOption('One legal entity')
   expect(requests).toEqual([undefined,'Matched'].map(event=>({environment:'test',account,signInKey:'a'.repeat(32),...(event?{event}:{})})))
   account = 'another@example.org'
   await button('Read event list').click()
   await expect(catalogPanel.getByRole('alert')).toBeVisible()
+  await expect(comparisonPanel).toHaveCount(0)
   expect(requests).toHaveLength(2)
   await expect(field('Event name')).toHaveValue('Synthetic exception')
   await catalogPanel.locator('summary').click()

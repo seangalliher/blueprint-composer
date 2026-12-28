@@ -352,8 +352,15 @@ For an invoice process in a guided sandbox, open **Check Accounts payable
 events in Finance**. Choose **Check selected sandbox**, review its name,
 then choose **Read event list**. This reads metadata from one owned Finance
 connection whose instance matches the environment name. Select a returned
-event and choose **Check legal entities** to see its company codes. Closing
-the panel clears the results. The lookup leaves your draft unchanged.
+event and choose **Check legal entities** to see its company codes.
+Search by ID or display name. **Compare with your draft** uses the full
+list even while searching. A friendly name can refer to more than one
+event. Compare the ID and check every proposed company against the
+selected event. A missing code could reflect limited visibility. A
+returned code does not grant subscription rights. The last catalog read
+stays local and your search and draft fields never drive a lookup.
+Changing the search or event clears the company check.
+Closing the panel clears the results. The lookup leaves your draft unchanged.
 Confirm when the event fires and inspect the actual payload before relying
 on it. A posting event can arrive too late to investigate a pending hold.
 Use a scheduled review or supervised lookup if the right event is missing.

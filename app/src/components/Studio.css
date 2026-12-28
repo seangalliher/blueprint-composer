@@ -246,6 +246,15 @@
 .studio-more .start-advice { min-width: 0; overflow-wrap: anywhere; }
 .studio-more .start-advice summary { cursor: pointer; padding-block: 8px; min-height: 32px; }
 .studio-more .start-advice small { display: block; margin-bottom: 6px; }
+.studio-more .event-comparison { background:var(--pbc-surface-soft); color:var(--pbc-text); padding:12px; margin-block:12px; border-radius:8px; }
+.studio-more .event-comparison dl { margin:0; }
+.studio-more .event-comparison dl > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr); gap:10px; padding-block:8px; border-top:1px solid var(--pbc-border); }
+.studio-more .event-comparison dt { font-weight:600; }
+.studio-more .event-comparison dd { margin:0; }
+.studio-more .finance-replay :is(input,select) { min-width:0; max-width:100%; }
+@media (max-width:640px) {
+  .studio-more .event-comparison dl > div { grid-template-columns:1fr; gap:4px; }
+}
 .studio-more .finance-replay[open],
 .studio-more .start-options[open] { grid-column: 1/-1; }
 .studio-more .start-options[open] label { display: inline-grid; gap: 4px; width: min(100%, 300px); padding: 6px 12px 6px 0; vertical-align: top; }

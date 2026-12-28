@@ -91,6 +91,22 @@ transient and out of exports. No event name proves eligibility, permission
 to subscribe or payload compatibility. Require separate verification before
 delivery. Offer a scheduled check or supervised lookup when no event fits.
 
+## Compare a Finance start with the sandbox list
+
+Compare the editable proposal locally to the transient catalog. The instance
+label can be a friendly name. Only a matching host establishes a literal
+match. Match the category and event ID exactly. Report a matching display
+name separately because two events can have the same label. Never select a
+candidate or send a draft field to the connector. The user chooses an ID
+from the returned list and separately requests company codes. Compare all
+explicitly named companies against that one event. Clear the company
+comparison on selection changes. Do not expand scope to every code returned.
+
+An identity conflict blocks a sandbox check. A catalog match cannot confirm
+the payload version, filtering behavior, delivery timing or permissions.
+Keep these checks open even when all proposed codes appear. No new API,
+grant, subscription, automatic draft edit or portable field.
+
 ## Scheduled reconciliation
 
 An owner may replace an event proposal with a scheduled check in one
