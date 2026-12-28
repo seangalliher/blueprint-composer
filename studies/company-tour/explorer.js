@@ -80,6 +80,7 @@ function select(id, manual) {
     (active.kind === 'businessSkill' ? 'Business skill' : active.kind) +
     (active.code ? ' · ' + active.code : '')
   el('name').textContent = active.name
+  el('details').textContent = 'Inspect ' + active.name + ' ↓'
   el('path').textContent =
     active.path
       .slice(0, -1)
@@ -337,6 +338,15 @@ find.onkeydown = (e) => {
     hit?.click()
     hit?.focus()
   }
+}
+el('details').onclick = () => {
+  pause()
+  el('name').focus()
+  el('back').scrollIntoView({ block: 'start' })
+}
+el('back').onclick = () => {
+  el('details').focus()
+  scene.hidden ? plan.scrollIntoView({ block: 'center' }) : scene.scrollIntoView({ block: 'center' })
 }
 el('plan').onclick = () => view(false)
 el('space').onclick = () => view(true)

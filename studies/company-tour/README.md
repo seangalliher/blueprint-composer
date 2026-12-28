@@ -4,6 +4,35 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Compare the same task across surfaces
+
+Start with the [published sample](https://github.com/seangalliher/process-blueprints/blob/main/company-models/summit-pumps.blueprint.json).
+Record the source digest, company revision and case date before comparing
+results. Run the task again from the public article once it links to the
+same source. A preview hosted on a test origin cannot establish that the
+public link works.
+
+| Reader task | Explorer | Composer |
+| --- | --- | --- |
+| Find the investigation | Search AG-104 in the hierarchy | Search the library and explore Summit Pumps |
+| Check context | Read the selected object's path and connections | Verify Finance, Accounts payable and the invoice process |
+| Check authority | Follow the recommendation to AP review | Find the AP owner and explain who can retain the note |
+| Trace the reversal | Compare moments 6 and 7 and locate the earlier step | Keep the draft, reverse the receipt and compare snapshots |
+| Return to the model | Use Back to model on small displays or switch views | Back out of collection review to the selected object |
+| Decide what to adopt | Download for review with the object selected | Check the revision and review before adding a local copy |
+
+Only Composer can save a local design. The selected company model, process
+and object identify where to resume. A simulation, camera position or
+comparison is never evidence that the company is operating.
+
+Run **node explorer-layout.mjs** after building. It checks 44 CSS pixel
+controls, label bounds after zoom and orbit, actual system theme colors,
+touch input and keyboard return paths. It includes a 320 × 568 case with
+all seven moments. Also test on physical phones and with a screen reader.
+Record wrong turns, time, help and whether the person understood the
+simulation using the [comparison plan](../../docs/implementation/spatial-company.md).
+Keep 3D optional and outside Setup pending that review.
+
 ## Review a selection in Composer
 
 Open **dist/Explorer.html** and choose **Review in Composer** on Summit Pumps.

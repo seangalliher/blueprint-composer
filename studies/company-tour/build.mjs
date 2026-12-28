@@ -25,7 +25,10 @@ const explorer = await build({
   write: false,
   define: { EXAMPLES: JSON.stringify(examples), REVIEW: JSON.stringify(review) },
 })
-const tokens = read('../../app/src/index.css').split('html[data-theme=')[0]
+const css = read('../../app/src/index.css')
+const dark = css.match(/html\[data-theme="dark"\]\s*(\{[^}]+\})/)
+if (!dark) throw Error('Missing Composer dark theme')
+const tokens = css.slice(0, dark.index) + '@media (prefers-color-scheme: dark) { :root ' + dark[1] + ' }'
 const markup = read('explorer.html').replace('/* THEME */', () => tokens + read('explorer.css'))
 writeFileSync(
   'dist/Explorer.web.html',

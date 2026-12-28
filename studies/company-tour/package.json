@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test trial.test.mjs && node smoke.mjs && node trial-smoke.mjs && node explorer-smoke.mjs"
+    "test": "node --test trial.test.mjs && node smoke.mjs && node trial-smoke.mjs && node explorer-smoke.mjs && node explorer-layout.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

@@ -15,9 +15,9 @@ export function createScene(canvas, pins, pick) {
   const css = getComputedStyle(document.body)
   const ink = (name) => css.getPropertyValue('--pbc-' + name).trim()
   const paint = (name) => new T.MeshStandardMaterial({ color: ink(name), roughness: 0.72 })
-  const lit = new T.DirectionalLight(ink('surface'), 2.3)
+  const lit = new T.DirectionalLight(ink('rail-ink'), 2.3)
   lit.position.set(-5, 10, 7)
-  scene.add(lit, new T.HemisphereLight(ink('surface'), ink('wire'), 1.65))
+  scene.add(lit, new T.HemisphereLight(ink('rail-ink'), ink('wire'), 1.65))
   const geometry = new T.Group()
   scene.add(geometry)
   const cube = new T.BoxGeometry(),
@@ -70,14 +70,25 @@ export function createScene(canvas, pins, pick) {
   function render() {
     if (!model || !canvas.clientWidth) return
     renderer.render(scene, camera)
-    for (const { at, node } of labels) {
-      const p = at.clone().project(camera)
+    // Keep floor labels in vertical order even when the camera looks down or zooms in.
+    const placed = labels
+      .map(({ at, node }) => ({ node, p: at.clone().project(camera), height: node.offsetHeight }))
+      .sort((a, b) => b.p.y - a.p.y)
+    let top = 4
+    let remaining = placed.reduce((total, item) => total + item.height + 4, 0)
+    for (const { node, p, height: h } of placed) {
       node.style.left =
         Math.max(
           node.offsetWidth / 2 + 3,
           Math.min(canvas.clientWidth - node.offsetWidth / 2 - 3, ((1 + p.x) * canvas.clientWidth) / 2),
         ) + 'px'
-      node.style.top = ((1 - p.y) * canvas.clientHeight) / 2 + 'px'
+      const y = Math.max(
+        top,
+        Math.min(canvas.clientHeight - remaining, ((1 - p.y) * canvas.clientHeight) / 2 - h / 2),
+      )
+      node.style.top = y + h / 2 + 'px'
+      top = y + h + 4
+      remaining -= h + 4
     }
   }
   controls.addEventListener('change', render)

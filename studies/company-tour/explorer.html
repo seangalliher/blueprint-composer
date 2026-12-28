@@ -17,6 +17,7 @@
     <div id="design"><div><small id="stamp"></small><h2 id="process"></h2></div><button id="fit">Fit model</button></div>
     <div id="drawing" aria-label="Company plan" role="group"></div>
     <div id="scene" hidden><canvas aria-hidden="true"></canvas><div id="pins"></div><div id="tip"></div></div>
+    <button id="details" class="jump"></button>
     <div id="notice" role="status"></div>
     <section id="timeline" aria-label="Illustrative case">
       <div class="line"><small id="clock"></small><strong id="metric"></strong></div>
@@ -25,7 +26,8 @@
     </section>
   </section>
   <aside aria-label="Selected object">
-    <small id="kind"></small><h2 aria-live="polite" id="name"></h2><p id="path"></p>
+    <button class="jump" id="back">↑ Back to model</button>
+    <small id="kind"></small><h2 tabindex="-1" aria-live="polite" id="name"></h2><p id="path"></p>
     <section id="package">
       <details id="snapshots">
         <summary>Compare snapshots</summary>
