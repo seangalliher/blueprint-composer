@@ -1,3 +1,4 @@
+import {OperatingSpending} from './OperatingSpending'
 import {useEffect,useState} from 'react'
 import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change'
 import type {BusinessModel} from '../domain/business-model'
@@ -61,17 +62,17 @@ function Fields({prefix}:{prefix:string}){
 export function ImpactOrigin({source,data}:{source:ImpactSource;data:ChangeView}){
   const [rows,set]=useState<SavedImpact[]>()
   const [failed,fail]=useState(false)
+  const [cutoff]=useState(()=>new Date().toISOString().slice(0,10))
   const {company,process}=source
   const model=useGoals(company,company===data.source.source)
   useEffect(()=>{
     if(company!==data.source.source)return
     const controller=new AbortController()
-    const cutoff=new Date().toISOString().slice(0,10)
     requestJson<SavedImpact[]>('/api/company-changes/'+encodeURIComponent(company)+'/impact?'+
       new URLSearchParams({process,cutoff}),{signal:controller.signal})
       .then(set).catch(()=>{if(!controller.signal.aborted)fail(true)})
     return ()=>controller.abort()
-  },[company,process,data])
+  },[company,process,data,cutoff])
   const row=rows?.find(r=>matchesReview(source,r))
   if(!row)return <p role="status">{failed || rows || company!==data.source.source
     ? 'Original impact review unavailable. Check operating history.' : 'Opening original impact review…'}</p>
@@ -88,6 +89,7 @@ export function ImpactOrigin({source,data}:{source:ImpactSource;data:ChangeView}
       <Totals name="Baseline" reading={row.baseline.before}/><Totals name="Follow-up" reading={row.after}/>
       {row.performancePlan && <PlanSummary plan={row.performancePlan} adopted={row.plan?.adopted}/>}
       <Result data={row}/>
+      <OperatingSpending row={row} cutoff={cutoff}/>
       {row.goalSnapshot && <Goal target={row.goalSnapshot} data={row} model={model} version={data.source.version}/>}
       <small>Retrospective reports. Editing this plan does not change the decision or deploy a revision.</small>
     </details>
@@ -192,6 +194,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
         {[a,b].map((v,j)=><p key={j}>{j?'Follow-up':'Baseline'} · {start(j?s.date:s.compare,m.days)} – {j?s.date:s.compare} · {v.name} · Process v{v.version} · Blueprint v{v.revision} · {v.owner} · {v.control} · {v.reference}</p>)}
         <Totals name="Baseline" reading={m.before}/><Totals name="Follow-up" reading={r.after}/>
         <Result data={r}/>
+        <OperatingSpending row={r} cutoff={cutoff} editable={cutoff===today && !older}/>
         {r.goalSnapshot && <Goal target={r.goalSnapshot} data={r} model={model} version={data.source.version}/>}
         <p>Recorded decision for {b.owner} · {r.reason} · Review again {r.revisit}</p>
         {cutoff===today && <>

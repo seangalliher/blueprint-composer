@@ -29,6 +29,7 @@ import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
+import {spendingInput,spendingScope,type Statement} from '../src/domain/operating-spending.js'
 import { covers, performanceInput,validPlan,type PerformancePlan, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
@@ -260,6 +261,10 @@ export class BlueprintStore {
         );
         CREATE INDEX IF NOT EXISTS trial_history ON invoice_trials(company,process);
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS impact_spending(
+          company TEXT NOT NULL REFERENCES company_profiles(id), process TEXT NOT NULL,
+          review INTEGER NOT NULL, sequence INTEGER NOT NULL, recorded TEXT NOT NULL, record TEXT NOT NULL,
+          PRIMARY KEY(company,process,review,sequence));
         CREATE TABLE IF NOT EXISTS performance_plans(
           company TEXT NOT NULL REFERENCES company_profiles(id), process TEXT NOT NULL,
           report INTEGER NOT NULL, day TEXT NOT NULL, recorded TEXT NOT NULL, record TEXT NOT NULL,
@@ -2564,6 +2569,45 @@ export class BlueprintStore {
     const reports=this.database.prepare('SELECT record FROM operating_reports WHERE company=? ORDER BY id').all(company)
       .map(r=>JSON.parse(String(r.record)) as Report)
     return {...baseline,plans,reports}
+  }
+
+  operatingSpending(company:string,value:unknown){
+    const parsed=spendingScope.safeParse(value)
+    if(!parsed.success || parsed.data.cutoff>new Date().toISOString().slice(0,10))
+      throw new ProcessCatalogError('invalid')
+    const {process,review,recorded,cutoff}=parsed.data
+    const reviews=this.operatingImpacts(company,process,cutoff)
+    const row=reviews.find(r=>r.previous===review && r.recorded===recorded)
+    if(!row || row.beforeReport.company!==company || row.afterReport.company!==company ||
+       row.process!==process) throw new ProcessCatalogError('conflict')
+    const reports=this.companyChanges(company).reports.filter(r=>r.recorded.slice(0,10)<=cutoff)
+    const superseded=reviews.some(r=>r.previous>review && sameSeries(r,row.selection) && r.selection.date===row.selection.date) ||
+      !covers(row.beforeReport,row.selection.compare,row.baseline.days,reports) ||
+      !covers(row.afterReport,row.selection.date,row.baseline.days,reports)
+    const entries=this.database.prepare(`SELECT record FROM impact_spending WHERE company=? AND process=?
+      AND review=? AND recorded<? ORDER BY sequence DESC`).all(company,process,review,cutoff+'T24')
+      .map(r=>JSON.parse(String(r.record)) as Statement)
+    return {entries,superseded,currency:row.performancePlan?.currency}
+  }
+
+  saveOperatingSpending(company:string,value:unknown){
+    const parsed=spendingInput.safeParse(value)
+    const saved=new Date().toISOString()
+    if(!parsed.success || parsed.data.cutoff!==saved.slice(0,10))throw new ProcessCatalogError('invalid')
+    const {process,review,recorded,cutoff,previous,before,after}=parsed.data
+    return this.transaction(()=>{
+      const scope={process,review,recorded,cutoff}
+      const state=this.operatingSpending(company,scope)
+      if(state.superseded || previous!==state.entries.length)throw new ProcessCatalogError('conflict')
+      if((state.currency && before.currency!==state.currency) || before.currency!==after.currency ||
+        (before.implementation!=null && Number(before.implementation)!==0) ||
+        before.allocation.normalize('NFKC').toLowerCase()===after.allocation.normalize('NFKC').toLowerCase())
+        throw new ProcessCatalogError('invalid')
+      const entry:Statement={...parsed.data,saved}
+      this.database.prepare('INSERT INTO impact_spending VALUES (?,?,?,?,?,?)')
+        .run(company,process,review,previous,saved,JSON.stringify(entry))
+      return {...state,entries:[entry,...state.entries]}
+    })
   }
 
   performancePlans(company:string,process:string,cutoff:string):PerformancePlan[]{

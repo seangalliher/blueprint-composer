@@ -218,6 +218,21 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(view().plans.find(plan=>plan.id===prior.id)).toMatchObject({
       reported:prior.reported,version:2,edits:[{key:ownerKey,value:'Regional AP'}]})
     const decision=db.operatingImpacts(company.id,p.id,req.cutoff)[1]
+    const expenseScope={process:p.id,review:decision.previous,recorded:decision.recorded,cutoff:req.cutoff}
+    const expense={currency:'USD',labor:'12000',credits:'0',licenses:'200',operations:'300',implementation:'0',
+      source:'Expense register',basis:'AP only',allocation:'AP-A',reviewed:true}
+    const spending={...expenseScope,previous:0,before:expense,after:{...expense,allocation:'AP-B',implementation:'500'},reason:'First statement'}
+    const spend=(patch:object={})=>db.saveOperatingSpending(company.id,{...spending,...patch})
+    expect(()=>db.saveOperatingSpending(other.id,spending)).toThrow()
+    expect(()=>db.operatingSpending(company.id,{...expenseScope,cutoff:'2001-01-01'})).toThrow()
+    for(const patch of [{process:shared.id},{recorded:'2025-01-01T00:00:00Z'},{previous:1},
+      {before:{...expense,implementation:'45'}},{after:{...spending.after,currency:'CAD'}},
+      {after:{...spending.after,allocation:'ap-a'}},{before:{...expense,reviewed:false}},{roi:100}])
+      expect(()=>spend(patch)).toThrow()
+    expect(spend().entries).toHaveLength(1)
+    expect(()=>spend()).toThrow()
+    expect(spend({previous:1,reason:'Reconcile licenses',after:{...spending.after,licenses:null}}).entries)
+      .toMatchObject([{after:{licenses:null}},{after:{licenses:'200'}}])
     const link={company:company.id,process:p.id,previous:decision.previous,recorded:decision.recorded}
     const create=(patch:object={})=>db.changeCompanyPlan(company.id,{...copy,name:'Revisit invoice policy',impact:link,
       fingerprint:saved.fingerprint,...patch})
@@ -229,13 +244,18 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(proposal.impact).toEqual(link)
     expect(proposal.edits).toEqual([])
     expect(JSON.stringify(proposal)).not.toContain('Corrected count')
+    expect(JSON.stringify(proposal)).not.toContain('Expense register')
     expect(()=>create()).toThrow()
     db.changeCompanyPlan(company.id,{action:'save',version:1,id:proposal.id,name:'New owner',
       fingerprint:saved.fingerprint,edits:[{key:ownerKey,value:'Regional AP'}]})
     db.close()
     db=new BlueprintStore(path,seeds)
     expect(view().plans.find(plan=>plan.id===proposal.id)).toMatchObject({version:2,impact:link})
+    expect(db.operatingSpending(company.id,expenseScope).entries).toHaveLength(2)
     const [keep]=submit({previous:3,decision:'Keep'})
+    expect(db.operatingSpending(company.id,expenseScope).superseded).toBe(true)
+    expect(()=>spend({previous:2})).toThrow()
+    expect(db.operatingSpending(company.id,{...expenseScope,review:keep.previous,recorded:keep.recorded}).entries).toEqual([])
     db.changeCompanyPlan(company.id,{action:'discard',id:proposal.id,version:2})
     expect(()=>create()).toThrow()
     expect(()=>create({impact:{...link,previous:keep.previous,recorded:keep.recorded}})).toThrow()

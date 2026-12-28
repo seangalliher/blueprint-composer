@@ -227,6 +227,23 @@ handling target and rework ceiling remain independent. A good time result can
 still breach a quality control. The proposal's evidence shows the original
 objective, target and owner. This does not update the company's key result.
 
+### Attach reported spending
+
+Open a saved impact review and select **Reported cash spending → Add spending**.
+Enter actual labor, credit, licensing and operating outlays for each period.
+Record incremental implementation spending in the follow-up. Use distinct
+allocation references and a common currency. Explain how the expenses were
+assigned. Enter zero only for confirmed zeroes. A missing charge, unequal case
+volumes or incomplete comparison prevents calculating the return. At zero
+investment, the net spending change can still be shown without an ROI.
+
+Preview and save. A correction supplies both statements again and keeps earlier
+versions available. The reporting cutoff limits which statements appear.
+A corrected operating review needs its own spending evidence. A linked plan
+can read the original review's spending. Figures are local, self-reported and
+limited to one comparison. Do not add returns across follow-ups or assume
+that released hours reduced payroll.
+
 ### Propose a change from a review
 
 Expand a saved impact review with today's reporting cutoff. Choose **Create

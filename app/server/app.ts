@@ -536,6 +536,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     response.json(data)
   })
 
+  app.post('/api/company-changes/:id/impact-spending/read',(req,res)=>
+    res.set('Cache-Control','no-store').json(store.operatingSpending(req.params.id,req.body)))
+  app.post('/api/company-changes/:id/impact-spending',(req,res)=>
+    res.set('Cache-Control','no-store').json(store.saveOperatingSpending(req.params.id,req.body)))
   app.get('/api/company-changes/:id/performance-plans',(req,res)=>{
     const query=z.strictObject({process:z.string().min(1).max(1500),cutoff:z.iso.date()}).safeParse(req.query)
     if(!query.success || query.data.cutoff>new Date().toISOString().slice(0,10))
