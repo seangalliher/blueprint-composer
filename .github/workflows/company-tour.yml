@@ -5,11 +5,19 @@ on:
     branches: [main]
     paths:
       - studies/company-tour/**
+      - samples/company-models/**
+      - app/src/domain/company-example.ts
+      - app/src/domain/company-manifest.ts
+      - app/src/domain/summit-scenario.ts
       - samples/collections/vendor-invoice-exceptions.blueprint.json
       - .github/workflows/company-tour.yml
   pull_request:
     paths:
       - studies/company-tour/**
+      - samples/company-models/**
+      - app/src/domain/company-example.ts
+      - app/src/domain/company-manifest.ts
+      - app/src/domain/summit-scenario.ts
       - samples/collections/vendor-invoice-exceptions.blueprint.json
       - .github/workflows/company-tour.yml
   workflow_dispatch:

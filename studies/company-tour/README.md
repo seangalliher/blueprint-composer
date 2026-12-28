@@ -4,6 +4,35 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Trace one object in three views
+
+Open **dist/Explorer.html** locally. The web build uses **Explorer.web.html**
+and **Explorer.js** together. Both are read-only studies. No company data
+is loaded from your workspace. The source is the validated
+[Summit Pumps example](../../samples/company-models/README.md) plus the
+existing West Advisory synthetic equipment process. The diagrams show
+responsibility and shared dependencies. They do not represent physical
+buildings or actual staffing.
+
+1. Choose Summit Pumps. Play the case or move the slider forward one moment.
+   At Receiving, follow the link to Finance. Find the AP decision and its owner.
+2. Search AG-104. Use the evidence link to inspect the recommendation.
+   Switch between **2D plan** and **3D model**. Orbit by dragging or choose a
+   level by name. In 2D, numbers identify steps and arrows list their successors.
+   The hierarchy and the connections panel work with the keyboard in both views.
+3. Replay the reversal. Notice the receipt count changes and the original
+   suggestion no longer holds. No event authorizes payment.
+4. Try West Advisory. Which team independently reviews an equipment request?
+   The same inspector works without WebGL. The fragment in the address stores
+   company, revision, process, selected object, moment and view.
+
+The projection accepts display fields only. Areas determine levels, rooms
+group objects, shared services sit at the company level and relationships
+supply edges. Props and positions are illustrative. The renderer receives
+no app services or credentials. The offline study does not add Three.js to
+the installer. Run `node explorer-smoke.mjs` after building to compare both
+tasks in both renderers. Human comparison remains under #25 and #155.
+
 ## Explore the rendered site
 
 Open `dist/Tour.html` on desktop after building. Choose **North Manufacturing**,

@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { createRequire } from 'node:module'
+import { checkAccess } from '../../app/windows/accessibility-check.mjs'
+import { projection } from './projection.mjs'
+import { examples } from './dist/projection-fixtures.mjs'
+const { chromium, expect } = createRequire(new URL('../../app/package.json', import.meta.url))(
+  '@playwright/test',
+)
+const [first, second] = examples
+assert.equal(first.rows.length, 29)
+assert.equal(first.floors.length, 4)
+assert.equal(second.floors.length, 3)
+assert.ok(first.links.some((l) => l.cross && l.type === 'uses'))
+assert.ok(second.links.some((l) => l.cross && l.type === 'approves'))
+assert.ok(!JSON.stringify(first).includes('agentStep'))
+const partial = {
+  source: 'test',
+  revision: 1,
+  process: 'p',
+  objects: [
+    { id: 'c', kind: 'company', name: 'Example' },
+    { id: 'p', kind: 'process', parent: 'c', name: 'Remote requests', private: 'omit' },
+  ],
+  relations: [],
+  events: [{ id: 'p', text: 'Example', metric: 'Unobserved' }],
+}
+assert.equal(projection(partial).floors.length, 1)
+assert.ok(!JSON.stringify(projection(partial)).includes('omit'))
+assert.throws(() => projection({ ...partial, relations: [{ from: 'unknown', to: 'p' }] }))
+assert.throws(() => projection({ ...partial, objects: [...partial.objects, partial.objects[1]] }))
+const browser = await chromium.launch({
+  channel: process.env.TOUR_CHROMIUM === '1' ? undefined : 'msedge',
+  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+})
+try {
+  for (const web of [false, true]) {
+    const page = await browser.newPage({ viewport: { width: 1370, height: 840 }, reducedMotion: 'reduce' })
+    page.setDefaultTimeout(10000)
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    const url = web ? 'https://example.test/Explorer.web.html' : pathToFileURL('dist/Explorer.html').href
+    await page.route('**/*', (route) => {
+      const key = route.request().url().split('/').pop().split('#')[0]
+      if (web && ['Explorer.web.html', 'Explorer.js'].includes(key))
+        return route.fulfill({
+          body: readFileSync('dist/' + key),
+          contentType: key.endsWith('js') ? 'text/javascript' : 'text/html',
+        })
+      if (!web && route.request().url().startsWith('file:')) return route.continue()
+      errors.push('External request')
+      return route.abort()
+    })
+    const loc = (id) => page.locator('#' + id)
+    await page.goto(url)
+    await expect(loc('metric')).toHaveText('8 of 10 pumps recorded')
+    await loc('next').press('Enter')
+    await expect(loc('name')).toHaveText('Dock supervisor')
+    await loc('previous').press('Enter')
+    await expect(loc('metric')).toHaveText('8 of 10 pumps recorded')
+    await loc('find').fill('AG-104')
+    await expect(loc('tree').locator('button:visible')).toHaveCount(1)
+    await loc('find').press('Enter')
+    await expect(loc('name')).toHaveText('Discrepancy analyst')
+    await loc('evidence').locator('button').click()
+    await expect(loc('time')).toHaveValue('3')
+    await loc('space').press('Enter')
+    await expect(loc('space')).toHaveAttribute('aria-pressed', 'true')
+    await expect(loc('pins').locator('button')).toHaveCount(4)
+    await expect(loc('find')).toHaveValue('AG-104')
+    if (!web) await checkAccess(page, 'Company model 3D')
+    await page.reload()
+    await expect(loc('name')).toHaveText('Discrepancy analyst')
+    await expect(loc('time')).toHaveValue('3')
+    for (const view of ['plan', 'space']) {
+      await loc(view).press('Enter')
+      await loc('time').press('Home')
+      await loc('time').press('ArrowRight')
+      await expect(loc('name')).toHaveText('Dock supervisor')
+      await loc('links')
+        .getByRole('button', { name: /Read invoice/ })
+        .press('Enter')
+      await expect(loc('path')).toContainText('Finance')
+      await loc('time').press('ArrowRight')
+      await loc('time').press('ArrowRight')
+      await loc('time').press('ArrowRight')
+      await loc('links')
+        .getByRole('button', { name: /AP owner/ })
+        .first()
+        .press('Enter')
+      await expect(loc('name')).toHaveText('AP owner')
+      await loc('time').press('End')
+      await expect(loc('story')).toContainText('reversed')
+      await expect(loc('metric')).toHaveText('8 of 10 pumps recorded')
+    }
+    await loc('play').click()
+    await expect(loc('play')).toHaveText('Pause case')
+    await loc('play').click()
+    await expect(loc('play')).toHaveText('Play case')
+    await loc('play').click()
+    await expect(loc('time')).toHaveValue('1', { timeout: 9000 })
+    await loc('plan').press('Enter')
+    await expect(loc('plan')).toBeFocused()
+    await expect(loc('play')).toHaveText('Play case')
+    await expect(loc('name')).toHaveText('Dock supervisor')
+    await loc('company').selectOption({ index: 1 })
+    for (const view of ['plan', 'space']) {
+      await loc(view).press('Enter')
+      await loc('time').press('End')
+      await loc('time').press('ArrowLeft')
+      await loc('links')
+        .getByRole('button', { name: /Independent manager/ })
+        .press('Enter')
+      await expect(loc('name')).toHaveText('Independent manager')
+    }
+    await loc('plan').click()
+    if (!web) await checkAccess(page, 'Remote company plan')
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null
+    })
+    await page.reload()
+    await loc('space').click()
+    await expect(loc('plan')).toBeFocused()
+    await expect(loc('notice')).toContainText('3D unavailable')
+    await expect(loc('name')).toHaveText('Independent manager')
+    await page.goto(url + '#source=wrong&revision=5')
+    await page.reload()
+    await expect(loc('notice')).toContainText('Unknown model link')
+    assert.deepEqual(errors, [])
+    await page.close()
+    console.log(web ? 'Web adapter passed' : 'Offline adapter passed')
+  }
+} finally {
+  await browser.close()
+}

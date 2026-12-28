@@ -1,0 +1,271 @@
+import { createScene } from './explorer-scene.js'
+
+const models = EXAMPLES
+const el = (id) => document.getElementById(id)
+const company = el('company'),
+  find = el('find'),
+  tree = el('tree'),
+  plan = el('drawing'),
+  scene = el('scene'),
+  time = el('time')
+let model,
+  rows,
+  active,
+  index,
+  timer,
+  renderer,
+  spatial = false
+function add(parent, tag, text) {
+  const node = document.createElement(tag)
+  if (text) node.textContent = text
+  parent.append(node)
+  return node
+}
+function button(parent, item, label) {
+  const b = add(parent, 'button')
+  b.dataset.object = item.id
+  if (label) add(b, 'small', label)
+  b.append([item.name, item.code].filter(Boolean).join(' · '))
+  b.onclick = () => select(item.id, true)
+  return b
+}
+function pause() {
+  clearInterval(timer)
+  timer = undefined
+  el('play').textContent = index === model.frames.length - 1 ? 'Replay case' : 'Play case'
+}
+function tick(n, manual) {
+  index = n
+  time.value = String(index)
+  const frame = model.frames[index]
+  el('clock').textContent = 'Sample · ' + (n + 1) + ' / ' + model.frames.length
+  time.setAttribute('aria-valuetext', 'Moment ' + (n + 1) + ' · ' + frame.metric)
+  el('previous').disabled = n === 0
+  el('next').disabled = n === model.frames.length - 1
+  el('metric').textContent = frame.metric
+  el('story').textContent = frame.text
+  select(frame.id, manual)
+  if (n === model.frames.length - 1) pause()
+}
+function filter() {
+  const query = find.value.trim().toLowerCase()
+  for (const b of tree.querySelectorAll('button')) b.hidden = !b.textContent.toLowerCase().includes(query)
+  el('empty').hidden = !!tree.querySelector('button:not([hidden])')
+}
+function select(id, manual) {
+  if (manual) pause()
+  const previous = document.activeElement
+  const move =
+    el('links').contains(previous) || el('evidence').contains(previous) || el('pins').contains(previous)
+  active = rows.get(id)
+  const related = model.links.filter((edge) => edge.from === id || edge.to === id)
+  const joined = new Set(related.flatMap((l) => [l.from, l.to]))
+  for (const b of document.querySelectorAll('[data-object]')) {
+    const key = b.dataset.object
+    b.setAttribute('aria-pressed', String(key === id))
+    b.dataset.linked = String(joined.has(key))
+    b.dataset.current = String(active.path.includes(key))
+  }
+  el('kind').textContent =
+    (active.kind === 'businessSkill' ? 'Business skill' : active.kind) +
+    (active.code ? ' · ' + active.code : '')
+  el('name').textContent = active.name
+  el('path').textContent =
+    active.path
+      .slice(0, -1)
+      .map((k) => rows.get(k).name)
+      .join(' › ') || model.company
+  el('links').replaceChildren()
+  for (const edge of related) {
+    const forward = edge.from === id
+    const key = forward ? edge.to : edge.from
+    const labels = {
+      uses: ['Uses', 'Used by'],
+      requires: ['Requires', 'Required by'],
+      approves: ['Decides', 'Decision by'],
+      next: ['Next', 'Previous'],
+      optional: ['Optional', 'Optional for'],
+      measures: ['Measures', 'Measured by'],
+      guards: ['Controls', 'Controlled by'],
+      includes: ['Includes', 'Part of'],
+    }
+    const label =
+      labels[edge.type][forward ? 0 : 1] + (edge.label ? ' · ' + edge.label : '') + (edge.cross ? ' ↗' : '')
+    button(el('links'), rows.get(key), label)
+  }
+  if (!related.length) {
+    for (const child of model.rows.filter((row) => row.parent === id)) button(el('links'), child, 'Includes')
+    if (!el('links').children.length) el('links').textContent = 'No links supplied for this object.'
+  }
+  const evidence = el('evidence')
+  evidence.replaceChildren()
+  model.frames.forEach((frame, i) => {
+    if (frame.id !== id) return
+    const b = add(evidence, 'button', 'Moment ' + (i + 1) + ' · ' + frame.metric)
+    b.onclick = () => tick(i, true)
+  })
+  if (!evidence.children.length) evidence.textContent = 'Design only. No case evidence for this object.'
+  if (spatial) renderer.draw(model, id)
+  else locate()
+  if (move) {
+    el('name').tabIndex = -1
+    el('name').focus({ preventScroll: true })
+  }
+  el('go').hidden = model.frames[index].id === active.id
+  const hash = new URLSearchParams({
+    source: model.source,
+    revision: model.revision,
+    process: model.process,
+    object: active.code || id,
+    moment: index + 1,
+    view: spatial ? '3d' : '2d',
+  })
+  history.replaceState(null, '', '#' + hash)
+}
+function locate() {
+  const selected = plan.querySelector('[aria-pressed=true]')
+  if (active.kind === 'company') plan.scrollTop = 0
+  if (!selected) return
+  const a = selected.getBoundingClientRect(),
+    b = plan.getBoundingClientRect()
+  if (a.top < b.top || a.bottom > b.bottom) plan.scrollTop += a.top - b.top - 24
+}
+function view(want3d, focus = true) {
+  if (focus) pause()
+  spatial = want3d && !el('space').disabled
+  if (spatial && !renderer) {
+    try {
+      renderer = createScene(scene.querySelector('canvas'), el('pins'), (id) => select(id, true))
+    } catch {
+      unavailable()
+      return
+    }
+  }
+  scene.hidden = !spatial
+  plan.hidden = spatial
+  el('plan').setAttribute('aria-pressed', String(!spatial))
+  el('space').setAttribute('aria-pressed', String(spatial))
+  el('fit').hidden = !spatial
+  el('notice').textContent = spatial
+    ? 'Drag to orbit · Scroll to zoom · Select a marker to trace connections.'
+    : 'Gold shows selection and connections. ↗ crosses business areas.'
+  select(active.id, false)
+  if (focus) el(spatial ? 'space' : 'plan').focus()
+}
+function unavailable() {
+  el('space').disabled = true
+  view(false)
+  el('notice').textContent = '3D unavailable. Continue with the same selection in the 2D plan.'
+}
+scene.querySelector('canvas').addEventListener('webglcontextlost', unavailable)
+function load(next, params = new URLSearchParams()) {
+  model = next
+  company.value = model.source
+  rows = new Map(model.rows.map((o) => [o.id, o]))
+  index = 0
+  pause()
+  tree.replaceChildren()
+  plan.replaceChildren()
+  find.value = ''
+  const drawBranch = (item) => {
+    const b = button(tree, item)
+    b.style.setProperty('--depth', item.path.length - 1)
+    b.dataset.head = String(['area', 'company', 'room'].includes(item.kind))
+    for (const child of model.rows.filter((o) => o.parent === item.id)) drawBranch(child)
+  }
+  drawBranch(model.rows.find((o) => o.kind === 'company'))
+  filter()
+  for (const floor of model.floors) {
+    const level = add(plan, 'article')
+    const title = add(level, 'h3')
+    if (rows.get(floor.id).kind === 'company') title.textContent = floor.name
+    else button(title, rows.get(floor.id))
+    for (const space of floor.spaces) {
+      const host = add(level, 'section')
+      const steps = []
+      for (const key of space.items) {
+        const item = rows.get(key)
+        if (item.kind === 'step') steps.push(item)
+        else button(host, item)
+      }
+      if (steps.length) {
+        const flow = add(level, 'section')
+        flow.dataset.steps = 'true'
+        for (const item of steps) {
+          const next = model.links.filter((e) => e.type === 'next' && e.from === item.id)
+          const b = button(flow, item)
+          const number = (key) =>
+            String(
+              model.rows
+                .filter(
+                  (o) => o.kind === 'step' || model.links.some((e) => e.type === 'next' && e.from === o.id),
+                )
+                .findIndex((o) => o.id === key) + 1,
+            ).padStart(2, '0')
+          b.dataset.index =
+            number(item.id) + (next.length ? ' → ' + next.map((e) => number(e.to)).join(' / ') : '  •  End')
+        }
+      }
+    }
+    if (!floor.spaces.length) add(level, 'p', 'No detail supplied.')
+  }
+  time.max = String(model.frames.length - 1)
+  el('process').textContent = rows.get(model.process).name
+  el('stamp').textContent = model.company + ' · revision ' + model.revision
+  el('credit').textContent = [model.credit, model.asOf, 'Illustrative only. No live activity.', model.digest]
+    .filter(Boolean)
+    .join(' · ')
+  const requested = params.get('object')
+  const row = model.rows.find((o) => o.id === requested || o.code === requested)
+  const moment = Number(params.get('moment') || 1) - 1
+  const valid =
+    !params.size ||
+    (params.get('source') === model.source &&
+      params.get('revision') === String(model.revision) &&
+      params.get('process') === model.process &&
+      row &&
+      Number.isInteger(moment) &&
+      moment >= 0 &&
+      moment < model.frames.length)
+  tick(valid ? moment : 0, false)
+  if (row && valid) select(row.id, false)
+  view(params.get('view') === '3d' || spatial, false)
+  if (!valid) el('notice').textContent = 'Unknown model link. Showing the first sample moment.'
+}
+for (const entry of models) add(company, 'option', entry.company).value = entry.source
+company.onchange = () => load(models.find((m) => m.source === company.value))
+find.oninput = () => {
+  pause()
+  filter()
+}
+find.onkeydown = (e) => {
+  if (e.key === 'Enter') {
+    const hit = tree.querySelector('button:not([hidden])')
+    hit?.click()
+    hit?.focus()
+  }
+}
+el('plan').onclick = () => view(false)
+el('space').onclick = () => view(true)
+el('fit').onclick = () => renderer?.fit()
+el('previous').onclick = () => tick(index - 1, true)
+el('next').onclick = () => tick(index + 1, true)
+el('go').onclick = () => {
+  tick(index, true)
+  time.focus()
+}
+time.oninput = () => tick(time.valueAsNumber, true)
+el('play').onclick = () => {
+  if (timer) {
+    pause()
+    return
+  }
+  if (index === model.frames.length - 1) tick(0, false)
+  el('play').textContent = 'Pause case'
+  timer = setInterval(() => tick(index + 1, false), 5200)
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause()
+})
+const params = new URLSearchParams(location.hash.slice(1))
+load(models.find((m) => m.source === params.get('source')) || models[0], params)

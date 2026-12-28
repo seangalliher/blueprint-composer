@@ -10,6 +10,43 @@ await build({
   outfile: 'dist/fixtures.mjs',
 })
 const { study } = await import('./dist/fixtures.mjs')
+await build({
+  entryPoints: ['projection-fixtures.ts'],
+  platform: 'node',
+  bundle: true,
+  format: 'esm',
+  outfile: 'dist/projection-fixtures.mjs',
+})
+const { examples } = await import('./dist/projection-fixtures.mjs')
+const explorer = await build({
+  entryPoints: ['explorer.js'],
+  bundle: true,
+  minify: true,
+  write: false,
+  define: { EXAMPLES: JSON.stringify(examples) },
+})
+const tokens = read('../../app/src/index.css').split('html[data-theme=')[0]
+const markup = read('explorer.html').replace('/* THEME */', () => tokens + read('explorer.css'))
+writeFileSync(
+  'dist/Explorer.web.html',
+  markup.replace('</body>', '<script src="./Explorer.js"></script></body>'),
+)
+writeFileSync(
+  'dist/Explorer.js',
+  explorer.outputFiles[0].text + '\n/*' + read('node_modules/three/LICENSE') + '*/',
+)
+writeFileSync(
+  'dist/Explorer.html',
+  markup.replace(
+    '</body>',
+    () =>
+      '<script>' +
+      explorer.outputFiles[0].text.replaceAll('</script', '<\\/script') +
+      '</script><!--' +
+      read('node_modules/three/LICENSE') +
+      '--></body>',
+  ),
+)
 for (const trial of [false, true]) {
   const output = await build({
     entryPoints: ['tour.js'],

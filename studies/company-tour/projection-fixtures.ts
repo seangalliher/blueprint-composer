@@ -1,0 +1,76 @@
+import { readFileSync } from 'node:fs'
+import { readExample } from '../../app/src/domain/company-example'
+import { snapshot, advance, type Stage } from '../../app/src/domain/summit-scenario'
+import { fixtures } from './fixtures'
+import { projection } from './projection.mjs'
+
+const raw = readFileSync('../../samples/company-models/summit-pumps.blueprint.json', 'utf8')
+const { source, data } = await readExample(raw)
+const { model } = source
+const pin = model.collections[0]
+const steps = new Map(pin.steps.map((item) => [item.node, item.object]))
+const graph = source.sources[0].pack.blueprints[0]
+const path: Stage[] = ['hold']
+for (const action of ['find', 'confirm', 'check', 'review', 'accept', 'reverse'])
+  path.push(advance(path.at(-1)!, action))
+
+const summit = projection({
+  source: model.source,
+  revision: model.revision,
+  digest: source.digest,
+  process: pin.slots.process,
+  credit: model.author + ' · CC BY 4.0',
+  asOf: data.asOf,
+  objects: model.objects.map((o) => ({ ...o, code: model.routes.find((r) => r.object === o.id)?.code })),
+  relations: [
+    ...model.relations,
+    ...graph.edges.map((e) => ({
+      from: steps.get(e.from),
+      to: steps.get(e.to),
+      type: 'next',
+      label: e.label,
+    })),
+  ],
+  events: path.map((stage) => {
+    const s = snapshot(data, stage)
+    return { id: s.step, text: s.explanation, metric: s.received + ' of ' + data.billed + ' pumps recorded' }
+  }),
+})
+
+// A remote service has no physical rooms. Shared review serves more than one function.
+const { current, process, blueprint, stops } = fixtures[1]
+const team = (lane: string) => (['Employee', 'Employee services'].includes(lane) ? 'workplace' : 'operations')
+const west = projection({
+  source: current.company.id,
+  revision: current.company.version,
+  process: process.id,
+  asOf: 'Synthetic baseline',
+  credit: 'Composer study · West Advisory',
+  objects: [
+    { id: current.company.id, name: current.company.name, kind: 'company' },
+    { id: 'workplace', kind: 'area', name: 'Workplace services', parent: current.company.id },
+    { id: 'operations', kind: 'area', name: 'Business operations', parent: current.company.id },
+    { id: process.id, kind: 'process', name: process.name, parent: 'workplace' },
+    {
+      id: 'shared-review',
+      kind: 'role',
+      name: stops.find((s) => s.kind === 'approval')!.role,
+      parent: current.company.id,
+    },
+    ...blueprint.nodes.map((n) => ({
+      id: n.id,
+      kind: n.kind === 'agent' ? 'agent' : 'step',
+      name: n.label,
+      parent: team(n.lane),
+    })),
+  ],
+  relations: [
+    ...blueprint.edges.map((e) => ({ from: e.from, to: e.to, type: 'next', label: e.label })),
+    ...blueprint.nodes
+      .filter((n) => n.kind === 'approval')
+      .map((n) => ({ from: 'shared-review', type: 'approves', to: n.id })),
+    ...blueprint.nodes.map((n) => ({ from: process.id, type: 'includes', to: n.id })),
+  ],
+  events: stops.map((s) => ({ id: s.id, text: s.detail, metric: s.title })),
+})
+export const examples = [summit, west]

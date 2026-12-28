@@ -1,0 +1,359 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+#tree button[data-head='true'] {
+  margin-top: 6px;
+}
+#drawing button small {
+  display: block;
+}
+#drawing section[data-steps='true'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+  gap: 9px;
+}
+#drawing section[data-steps='true'] button {
+  min-height: 76px;
+  position: relative;
+}
+#drawing button:hover small,
+#drawing button[aria-pressed='true'] small {
+  color: inherit;
+}
+#drawing section[data-steps='true'] button::before {
+  content: attr(data-index);
+  font: 700 12px monospace;
+  display: block;
+  opacity: 0.85;
+  margin-bottom: 4px;
+}
+#drawing h3 button {
+  font-weight: 700;
+}
+#tip {
+  position: absolute;
+  pointer-events: none;
+  bottom: 8px;
+  left: 10px;
+  right: 10px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  padding: 7px;
+  background: var(--pbc-rail);
+  color: var(--pbc-rail-ink);
+  border-radius: 7px;
+}
+#tip:empty {
+  display: none;
+}
+body {
+  margin: 0;
+  background: var(--pbc-bg);
+  color: var(--pbc-text);
+  font:
+    15px/1.45 'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+  border: 1px solid var(--pbc-border);
+  background: var(--pbc-surface);
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-height: 40px;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--pbc-mark);
+  outline-offset: -4px;
+  box-shadow: 0 0 0 2px var(--pbc-link);
+}
+button:hover {
+  border-color: var(--pbc-link);
+}
+button[aria-pressed='true'],
+#play {
+  color: var(--pbc-accent-fg);
+  background: var(--pbc-link);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+header,
+main,
+nav,
+aside,
+#center {
+  min-width: 0;
+}
+header,
+.line,
+#design {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header {
+  padding: 12px 22px;
+  background: var(--pbc-surface);
+  border-bottom: 1px solid var(--pbc-border);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 19px;
+  margin-right: auto;
+}
+h1 span,
+#path,
+#credit {
+  color: var(--pbc-text-muted);
+  font-weight: 400;
+}
+h2 {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.4px;
+}
+h3,
+small,
+nav label {
+  font:
+    700 12px/1.5 ui-monospace,
+    monospace;
+  letter-spacing: 1px;
+  color: var(--pbc-link);
+  text-transform: uppercase;
+}
+h3 {
+  margin-top: 24px;
+  padding-bottom: 6px;
+}
+main {
+  display: grid;
+  grid-template-columns: clamp(220px, 20vw, 320px) minmax(0, 1fr) clamp(250px, 23vw, 360px);
+  height: calc(100dvh - 68px);
+  min-height: 680px;
+}
+nav,
+aside {
+  overflow: auto;
+  padding: 20px 16px;
+  background: var(--pbc-surface);
+  overflow-wrap: anywhere;
+}
+nav input {
+  width: 100%;
+  margin: 8px 0 12px;
+  cursor: text;
+}
+#tree button,
+#links button,
+#evidence button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 8px;
+  margin-bottom: 3px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+#tree button {
+  padding-left: calc(8px + 10px * var(--depth));
+}
+#tree button:hover,
+#links button:hover,
+#evidence button:hover {
+  box-shadow: inset 0 0 0 1px var(--pbc-link);
+}
+#tree button[data-head='true'] {
+  font-weight: 650;
+}
+#tree button[data-current='true']:not([aria-pressed='true']) {
+  background: var(--pbc-accent-soft);
+}
+#links button,
+#evidence button {
+  background: var(--pbc-bg-elevated);
+  border: 1px solid var(--pbc-border);
+}
+#links small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+#path,
+#credit {
+  margin-top: 10px;
+  font-size: 14px;
+}
+#name {
+  margin-top: 7px;
+  font-size: 24px;
+}
+summary {
+  padding: 14px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+#center {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--pbc-drawing);
+  color: var(--pbc-rail-ink);
+}
+#design,
+#timeline {
+  padding: 16px 20px;
+  background: var(--pbc-rail);
+}
+#design {
+  justify-content: space-between;
+}
+#center small {
+  color: var(--pbc-wire);
+}
+#center button:not(#play) {
+  background: var(--pbc-paper);
+  border-color: var(--pbc-wire);
+  color: var(--pbc-rail-ink);
+}
+#center button:hover,
+#center button[aria-pressed='true'] {
+  color: var(--pbc-drawing) !important;
+  background: var(--pbc-mark) !important;
+}
+#drawing,
+#scene {
+  position: relative;
+  flex: 1;
+  min-height: 340px;
+  overflow: auto;
+  background-image:
+    linear-gradient(var(--pbc-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pbc-line) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+#drawing {
+  padding: 12px 18px;
+}
+#drawing article {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px dashed var(--pbc-wire);
+  border-radius: 10px;
+}
+#drawing h3 {
+  margin: 0;
+  color: var(--pbc-rail-ink);
+  font-size: 15px;
+}
+#drawing section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 5px 0;
+}
+#drawing button {
+  font-size: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#drawing button[data-linked='true'] {
+  border: 2px solid var(--pbc-mark) !important;
+}
+#drawing b {
+  width: 100%;
+  color: var(--pbc-wire);
+}
+#scene {
+  overflow: hidden;
+  min-height: 400px;
+}
+canvas,
+#pins {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#pins {
+  pointer-events: none;
+}
+#pins button {
+  position: absolute;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  box-shadow: var(--pbc-shadow);
+  max-width: 48%;
+  padding: 5px 9px;
+  min-height: 32px;
+  font-size: 13px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+#notice {
+  padding: 8px 18px;
+  font-size: 13px;
+}
+#timeline p {
+  margin: 7px 0 12px;
+  min-height: 45px;
+}
+#metric {
+  margin-left: auto;
+  color: var(--pbc-mark);
+}
+#time {
+  flex: 1;
+  min-width: 76px;
+  accent-color: var(--pbc-mark);
+  padding: 0;
+}
+@media (max-width: 980px) {
+  main {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  #center {
+    grid-row: 1;
+  }
+  #drawing,
+  #scene {
+    flex: auto;
+    height: 55vh;
+  }
+  nav,
+  aside {
+    overflow: visible;
+  }
+  #tree {
+    max-height: 35vh;
+    overflow: auto;
+  }
+  header {
+    padding: 12px;
+  }
+  #design,
+  #timeline {
+    padding: 14px;
+  }
+}
