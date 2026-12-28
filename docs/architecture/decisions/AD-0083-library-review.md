@@ -41,6 +41,17 @@ inherited credit. The original folder can advance independently. The
 validator cannot recognize an uncredited rewrite with entirely new IDs.
 Review meaning, rights and omissions separately.
 
+## Demonstrate a proposed change
+
+Use fixed synthetic deliveries in the preview and the exported review
+brief. Compare a first-receipt assumption with a total of distinct,
+confirmed receipts for the same order line. Unknown, duplicate or reversed
+evidence requires investigation. Pass that result through the existing
+prevention replay using the pinned public starter. Show what happens if
+Accounts payable rejects a complete delivery. Keep the example separate
+from the owner's actual evidence. The proposal expects a verified total
+and does not implement an ERP aggregation or verify a live control.
+
 ## Validation
 
 Exercise a real public pack and synthetic mutations. Check duplicate

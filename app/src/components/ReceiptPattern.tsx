@@ -5,6 +5,8 @@ import { downloadText } from '../ui/workbench'
 export function ReceiptPattern() {
   const [file, show] = useState('')
   const [proposal,preview]=useState<Awaited<ReturnType<typeof receiptProposal>>>()
+  const [trial, selectTrial] = useState(0)
+  const example = proposal?.rehearsal.trials[trial]
   const [destination,choose]=useState('private')
   const [approved,confirmRights]=useState(false)
   const [error, fail] = useState(false)
@@ -36,6 +38,17 @@ export function ReceiptPattern() {
             Compare the order and receipt before invoice review. Hold missing or mismatched receipts.
             Review local controls after importing in Blueprint Library.
           </p>
+          {example && <details>
+            <summary>Try a split delivery</summary>
+            <p>Local simulation with fictional receipts. {proposal?.rehearsal.first} What happens on Tuesday?</p>
+            <label>Tuesday’s delivery
+              <select value={trial} onChange={event => selectTrial(Number(event.target.value))}>
+                {proposal?.rehearsal.trials.map((item, i) => <option key={item.name} value={i}>{item.name}</option>)}
+              </select>
+            </label>
+            <p role="status"><strong>{example.finding}</strong> {example.route}</p>
+            <p>The proposed check needs a verified total for one order line. This example simulates the review without reading Dynamics 365 or posting an invoice.</p>
+          </details>}
           <label>Sharing preference<select value={destination} onChange={e=>{choose(e.target.value);confirmRights(false)}}>
             <option value="private">Keep private</option>
             <option value="team">Propose in a private repository</option>
@@ -61,7 +74,7 @@ export function ReceiptPattern() {
             <button type="button" disabled={!approved} onClick={()=>downloadText('receipt-review.md',proposal.brief,'text/markdown')}>Save review brief</button>
             <p>Create a branch in {destination==='team'?'your private repository':'your fork of the process-blueprints library'}. Put blueprint.json and collection.json together in a new early-receipt-check folder. Use the brief as your pull request description. Ask a maintainer to review the sample and its permissions.</p>
           </>}
-          <button type="button" onClick={() => {show('');choose('private');confirmRights(false)}}>
+          <button type="button" onClick={() => {show('');selectTrial(0);choose('private');confirmRights(false)}}>
             Close preview
           </button>
         </>

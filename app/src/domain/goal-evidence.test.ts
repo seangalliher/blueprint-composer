@@ -65,7 +65,14 @@ it('requires service verification for a current operating revision', () => {
 
 it('pins a proposal to the actual public collection and excludes local context',async()=>{
   const {default:raw}=await import('../../../samples/company-models/invoice-collection-r2.json?raw')
-  const {file,brief}=await receiptProposal(raw)
+  const {file,brief,rehearsal}=await receiptProposal(raw)
+  expect(rehearsal.first).toContain('8 of 10 units, a shortage of 2')
+  expect(rehearsal.trials.map(t => t.total)).toEqual([10, 10, 9, null, null, null, null])
+  expect(rehearsal.trials.map(t => t.reviewed)).toEqual([true, true, false, false, false, false, false])
+  expect(rehearsal.trials[0].route).toContain('approves a draft only')
+  expect(rehearsal.trials[1].route).toContain('rejects')
+  for (const trial of rehearsal.trials.slice(1)) expect(trial.route).toContain('No draft')
+  for (const trial of rehearsal.trials) expect(brief).toContain(trial.name + ' → ' + trial.finding + ' ' + trial.route)
   const pack=decodeProcessPack(file)
   const hash=await portableHash(raw)
   expect(pack.references[0].locator).toBe('parents/'+hash.slice(7))

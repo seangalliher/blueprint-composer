@@ -78,6 +78,14 @@ community contribution. Both paths rebuild a synthetic proposal from
 [revision 2](https://github.com/seangalliher/process-blueprints/blob/5f6e1200d6e0cc65f1ec61f04db807c5da58d00a/vendor-invoice-exceptions/collection.json).
 No local case, metric, owner or comment is an input.
 
+Open **Try a split delivery** in the preview. Monday accounts for eight of
+ten units. Change Tuesday’s delivery to see why a confirmed second receipt
+can resolve a shortage while a slip, a reversal or an unrelated line
+cannot. Try a rejection with all ten units present. Accounts payable
+still controls the draft. The brief includes all seven simulated outcomes
+regardless of the option selected. These examples cannot establish the
+effect of the change in your environment.
+
 Check both JSON previews, the brief, credits and distribution rights.
 Save blueprint.json and collection.json together in a new early-receipt-check
 folder. Keep receipt-review.md outside the library. Changing the destination resets this confirmation.
