@@ -16,7 +16,7 @@ try {
   await expect(page.locator('#followup')).toBeHidden()
   await page.clock.fastForward(action==='timeout'?601000:32000)
   if(action!=='timeout')await page.locator('#'+action).click()
-  await page.locator('#followup summary').click()
+  await page.locator('#followup > summary').click()
   expect(await page.locator('#followup blockquote').first().getAttribute('id')).toBe(action==='success'?'catalogTask':'sopTask')
   await expect(page.locator('#extra h4').first()).toHaveText(action==='success'?'Catalog':'Procedure')
   await expect(page.locator('#sandboxNote blockquote')).toContainText('Stop before creating or running')
@@ -29,6 +29,15 @@ try {
     if(/^(Catalog|SOP) · /.test(name))await select.selectOption(name==='Catalog · added the invoice reference check'?'Assisted':'Independent')
    }
    await page.getByLabel('Task order').selectOption('Catalog first')
+   const company=page.getByText('Two companies · local follow-up',{exact:true})
+   await company.focus()
+   await page.keyboard.press('Enter')
+   const usual=page.getByRole('group',{name:'Usual controls'})
+   const zoom=page.getByRole('group',{name:'Keyboard at 200%'})
+   for(const select of await usual.getByRole('combobox').all())await select.selectOption({index:1})
+   await usual.getByLabel('Wrong company').selectOption('Yes')
+   await zoom.getByLabel('Thought the draft was live').selectOption('Yes')
+   await zoom.getByLabel('Wrong company').selectOption('Unclear')
   }
   if(action==='timeout'){
    for(const [name,value] of Object.entries({'Setup guide':'Stayed closed','Sandbox readiness':'Blocked',
@@ -106,7 +115,34 @@ const revised=(k,v)=>({...b,additional:{...b.additional,[k]:v}})
 await check([revised('SOP · traced the rejection path','Incomplete')],'| SOP | 0 | 0 | 1 | 0 | 0 |',true)
 await check([revised('SOP · traced the rejection path','Untested')],'| SOP | 0 | 0 | 0 | 1 | 0 |',true)
 await check([revised('SOP · traced the rejection path','Ready without help')],'Check the observation')
+expect(report).toContain('1 of 6 attempts fully recorded')
+expect(report).toContain('B | Usual controls | Recorded | Create company | None | None | Yes | No')
+expect(report).toContain('B | Keyboard at 200% | Partial')
+expect(report).toContain('Release blockers observed')
+expect(report.indexOf('Release blockers observed')).toBeLessThan(report.indexOf('| Participant | Seconds |'))
+expect(report).toContain('B · Usual controls · Wrong company')
+expect(report).toContain('B · Keyboard at 200% · Thought the draft was live')
+await check([revised('Usual controls · Wrong company','Maybe')],'Check the observation')
+await check([a,c],'0 of 6 attempts fully recorded',true)
+await expect(page.locator('#review')).not.toContainText('Release blockers observed')
+await expect(page.locator('#review')).toContainText('Company evidence incomplete')
+const completeCompany=structuredClone(b)
+for(const name of Object.keys(completeCompany.additional)){
+ if(name.startsWith('Keyboard at 200% · '))completeCompany.additional[name]=b.additional[name.replace('Keyboard at 200%','Usual controls')]
+ if(name.endsWith(' · Wrong company'))completeCompany.additional[name]='No'
+}
+await check(['C','A','B'].map(participant=>({...completeCompany,participant})),'6 of 6 attempts fully recorded',true)
+await expect(page.locator('#review')).toContainText('No company or deployment mistakes reported')
 const previous=structuredClone(ready)
+const companyKeys=Object.keys(previous.additional).filter(k=>/^(Usual controls|Keyboard at 200%) · /.test(k))
+expect(companyKeys).toHaveLength(20)
+for(const key of companyKeys){
+ delete previous.additional[key]
+ if(key===companyKeys[0])await check([previous],'Check the observation')
+}
+await check([previous],'0 of 6 attempts fully recorded',true)
+await expect(page.locator('#review')).toContainText('B | Usual controls | Untested')
+await expect(page.locator('#review')).not.toContainText('Release blockers observed')
 for(const key of ['SOP · identified the source of the approval','SOP · added advice before the human decision',
  'SOP · traced the rejection path','SOP · explained whether the draft waits for approval',
  'Catalog · assigned the regional controller','Catalog · added the invoice reference check']){

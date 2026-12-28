@@ -88,6 +88,33 @@ high contrast. Record the screen reader version, focus order, announced names,
 any clipping and lost focus. Report reproducible findings under #3. Keep the
 [optional impact comparison](impact-study.md) separate from first-use timing.
 
+## Company context across two copies
+
+After timing, expand **Two companies** in the recorder. Keep this exercise
+independent of the procedure, catalog and sandbox tasks. Use a fresh local
+workspace with no ERP or Studio connection. Read the two prompts without
+suggesting controls. Repeat in another fresh workspace with keyboard alone
+at 200% zoom. Keep the two attempts separate. The second is a repeat,
+so do not count it as another first-time participant.
+
+1. Ask the participant to create North Manufacturing and give it a local
+   version of the invoice review. Ask who owns it, how they would measure
+   success and where an agent helps.
+2. Starting from the library, ask them to consider West Advisory. Have them
+   cancel once and verify that no copy was added. Then have them use a
+   different reviewer at West and check that North kept its own reviewer.
+3. Ask them to open the diagram, return to the same process and explain the
+   current company, deployment status and next step.
+
+Record the first action, first detour and hints. Rate each task independently.
+For **Wrong company**, record Yes if they choose or change the wrong
+destination. For **Thought the draft was live**, record Yes if they mistake
+a local copy for a deployment. Keep Yes even after recovery. Either error
+blocks promotion pending a fix and retest. Use Unclear for ambiguous answers
+and Untested for skipped checks. A fully recorded attempt can still fail.
+Older exports without these observations provide no company evidence.
+Keep the original report and compare against a separate report after fixes.
+
 ## Separate sandbox readiness exercise
 
 Keep this exercise outside the local ten-minute task. Only use an explicitly
