@@ -612,6 +612,14 @@ the library checkout. Commit test edits on a local branch first. The
 command reads committed files, ignoring worktree edits. It does not
 publish, sign in, run a workflow or execute code in the library.
 
+When a baseline is supplied, the review prints the two Git commit IDs and
+SHA-256 checksums for changed downloads. Compare against the last successful
+publication before using a base as a recovery point. For library versions
+with CHANGELOG.md, append a separate level-two heading naming each affected
+folder, followed by a short explanation of what a user should check. Use
+the heading licenses for licensing changes. Earlier entries stay intact.
+The report excludes changelog text and design contents.
+
 The check covers the standalone public process and its optional linked
 invoice collection. It imports both through Composer, checks author and
 license fields, compares the linked files, tests expected quantities and

@@ -52,6 +52,23 @@ Accounts payable rejects a complete delivery. Keep the example separate
 from the owner's actual evidence. The proposal expects a verified total
 and does not implement an ERP aggregation or verify a live control.
 
+## Keep release history reviewable
+
+Store an append-only CHANGELOG.md in the library. A new entry names the
+design folder and explains the effect on users. Include companion files
+in change detection so replacing a skill or removing an app plan cannot
+bypass review by leaving the process revision alone. Use the validated
+tree and full Git commit IDs to produce the review summary. Print only
+approved relative paths, content hashes and fixed messages. Never copy
+contributor prose, JSON values or unvalidated Git paths into Actions.
+
+The base commit identifies the reviewed starting point. A green check
+alone cannot establish that a deployment worked. Before recovery, match
+the revision to successful publication evidence and check the complete
+design folder with its companion files. Restoration must go through
+review. Never rewrite main, roll back deployments automatically or infer
+a release from the temporary pull request merge commit.
+
 ## Validation
 
 Exercise a real public pack and synthetic mutations. Check duplicate

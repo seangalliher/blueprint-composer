@@ -9,6 +9,8 @@ const summit='company-models/summit-pumps.blueprint.json'
 const summitDigest='e3305a82eeb33c75562c3ebdbd08ee5364cb4bc4d86a91668ba30b984e3e6572'
 export function reviewTree(tree: Buffer, blob: (oid: string) => Buffer) {
   const companies=new Set<string>()
+  const downloads = new Map<string, string>()
+  let history: string | undefined
   const groups = new Map<string,Partial<LibraryFiles>>()
   const decoder = new TextDecoder('utf-8', {fatal:true})
   const licenses = new Set(['LICENSE', 'LICENSE-CODE'])
@@ -20,15 +22,17 @@ export function reviewTree(tree: Buffer, blob: (oid: string) => Buffer) {
     if (path.startsWith('.github/') || ['README.md','CONTRIBUTING.md'].includes(path)) continue
     if (path.startsWith('company-models/') && path!==summit)
       throw new ReviewError('Unreviewed company file. Check the company contribution policy.')
-    if (path!==summit && !licenses.has(path) && !/^[a-z0-9-]+\/(?:blueprint\.json|collection\.json|listing\.json|inline-agent\.json|studio-review-plan\.json|cowork\.md|[a-z0-9-]+\/SKILL\.md)$/.test(path))
+    if (path!==summit && path!=='CHANGELOG.md' && !licenses.has(path) && !/^[a-z0-9-]+\/(?:blueprint\.json|collection\.json|listing\.json|inline-agent\.json|studio-review-plan\.json|cowork\.md|[a-z0-9-]+\/SKILL\.md)$/.test(path))
       throw new ReviewError('Unsupported file. Check the contribution guide.')
     const [slug, file] = path.split('/')
     const bytes = blob(header.slice(-40))
     total += bytes.length
     if (total > 128 * 1024 * 1024 || !bytes.length || bytes.length >= PACK_LIMITS.bytes)
       throw new ReviewError('Check file size and library limits.')
+    const digest = createHash('sha256').update(bytes).digest('hex')
+    if (path !== 'CHANGELOG.md') downloads.set(path, digest)
     if(path===summit){
-      if(createHash('sha256').update(bytes).digest('hex')!==summitDigest)
+      if(digest!==summitDigest)
         throw new ReviewError('Keep the reviewed Summit Pumps package unchanged. Remove local customizations.')
       companies.add(path)
       continue
@@ -46,6 +50,12 @@ export function reviewTree(tree: Buffer, blob: (oid: string) => Buffer) {
       throw new ReviewError('Save JSON as UTF-8 without a byte order mark.')
     const text = decoder.decode(bytes)
     if (portableTextIssue(text) || /[\w.+-]+@[\w.-]+\.[a-z]{2,}|\.operations\.dynamics\.com\b|\.crm\d*\.dynamics\.com\b/i.test(text)) throw new ReviewError('Review private values before sharing.')
+    if (path === 'CHANGELOG.md') {
+      if (!bytes.equals(Buffer.from(text)) || !text.startsWith('# Blueprint library history\n') ||
+          !text.endsWith('\n') || text.includes('\r')) throw new ReviewError('Use the changelog heading and UTF-8 with LF line endings.')
+      history = text
+      continue
+    }
     const group = groups.get(slug) ?? {}
     if (file === 'blueprint.json') group.blueprint = text
     else if (file === 'collection.json') group.collection = text
@@ -69,7 +79,7 @@ export function reviewTree(tree: Buffer, blob: (oid: string) => Buffer) {
     result.set(slug,{blueprint:files.blueprint, collection:files.collection})
   }
   if (!result.size) throw new ReviewError('Missing library designs.')
-  return {designs:result,companies}
+  return {designs:result,companies,downloads,history}
 }
 
 export function preserveCompanies(previous:ReadonlySet<string>,current:ReadonlySet<string>){

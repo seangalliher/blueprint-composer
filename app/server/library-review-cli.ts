@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { PACK_LIMITS } from '../src/domain/process-packs.js'
+import { reviewHistory } from './library-history.js'
 import { preserveCompanies, reviewTree } from './library-review-tree.js'
 import { ReviewError, libraryReviewer, type LibraryFiles } from './library-review.js'
 
@@ -8,13 +9,15 @@ function inspect(dir: string, revision: string) {
   const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], {
     maxBuffer: PACK_LIMITS.bytes, stdio:['ignore','pipe','pipe'],
   })
-  return reviewTree(git('ls-tree','-rz',revision), oid => git('cat-file','blob',oid))
+  const commit = git('rev-parse','--verify',revision+'^{commit}').toString().trim()
+  return { commit, ...reviewTree(git('ls-tree','-rz',commit), oid => git('cat-file','blob',oid)) }
 }
 
 function main() {
   const [dir, baseline] = process.argv.slice(2)
   if (!dir) throw new ReviewError('Specify the library checkout and optionally a base commit.')
-  const {designs:current,companies} = inspect(dir,'HEAD')
+  const proposed = inspect(dir,'HEAD')
+  const {designs:current,companies} = proposed
   const prior = baseline ? inspect(dir,baseline) : undefined
   const previous = prior?.designs ?? new Map<string,LibraryFiles>()
   if(prior)preserveCompanies(prior.companies,companies)
@@ -32,7 +35,10 @@ function main() {
     }
   }
   if (failed) process.exitCode = 1
-  else console.log('Checked designs · ' + current.size + '. Company packages · ' + companies.size + '. Review meaning, sensitive information and rights manually.')
+  else {
+    if (prior) console.log(reviewHistory(prior, proposed, prior.commit, proposed.commit))
+    console.log('Checked designs · ' + current.size + '. Company packages · ' + companies.size + '. Review meaning, sensitive information and rights manually.')
+  }
 }
 
 try { main() }
