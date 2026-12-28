@@ -164,4 +164,14 @@ The model should answer both “How was the business operating then?” and “W
 | Workflow upgraded while B retains a local exception | Version bindings, approval and expiry | Compare shows the local exception and the date drift review becomes necessary. |
 | Company renamed, late correction received, access narrowed | Stable identity, correction event and access policy | No duplicate company, both historical questions reproducible, no hidden objects disclosed. |
 
+### Studio check history
+
+In Business Core, expand a process and choose **Studio check history** beside a verified workflow.
+The history is local to the company, process, sandbox and workflow. Filter by the UTC date
+of the check. Earlier links are labeled separately. A check records what Studio reported
+at that instant, not when someone deployed the workflow or whether it ran. Missing access
+can look like a missing workflow. Only the latest matching check informs readiness.
+An older workspace can show its last saved check. Overwritten observations cannot be recovered.
+The history stays in the local workspace and requires a current verified link to view.
+
 Build in order. First replay saved process revisions, approved baselines and captures for one company. Then add enterprise ownership and shared dependencies. Finally add rollout playback and draft creation. Validate reload, out-of-order imports, identical timestamps, timezone boundaries, missing scans and comparison after a schema upgrade. Require the same results from replay and a checkpoint. Record the history storage and migration decision before implementation.

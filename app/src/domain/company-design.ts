@@ -356,6 +356,15 @@ export type StudioComparison = {
   revision: 'same' | 'changed' | 'unknown'
 }
 
+export type StudioObservation = Pick<StudioComparison,'checkedAt'|'status'|'lifecycle'|'revision'> & {
+  sequence:number
+  recorded:string|null
+  bindingCurrent:boolean
+  processVersion:number|null
+  blueprintVersion:number|null
+  serviceVersion:string|null
+}
+
 export function studioComparison(process:string, saved:string|undefined, result:{
   environmentId:string; workflowId:string; checkedAt:string; revision?:string
   status:StudioComparison['status']; lifecycle?:StudioComparison['lifecycle']

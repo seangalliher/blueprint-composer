@@ -132,6 +132,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0100](AD-0100-reported-plan.md) | Propose responsibilities from history | P1 | Proposed |
 | [AD-0101](AD-0101-enterprise-history.md) | Enterprise structure history | P1 | Proposed |
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | Proposed |
+| [AD-0103](AD-0103-studio-check-history.md) | Studio comparison history | P1 | Proposed |
 | [AD-0097](AD-0097-finance-updates.md) | Review parent Finance changes by company | P2 | Proposed |
 | [AD-0096](AD-0096-finance-reuse.md) | Continue Finance decisions from a local design | P2 | Proposed |
 | [AD-0095](AD-0095-finance-contract.md) | Carry Finance prerequisites between designs | P2 | Proposed |
@@ -295,6 +296,7 @@ future live phases.
 | AD-0100 | Proposed | Revalidate pinned reports before drafting local responsibilities. |
 | AD-0101 | Proposed | Preserve labels and recording times alongside effective dates. |
 | AD-0102 | Proposed | Trace changes through verified process and blueprint revisions. |
+| AD-0103 | Proposed | Keep local check history separate from deployment and execution evidence. |
 | AD-0097 | Proposed | Compare upstream changes without replacing local values. |
 | AD-0096 | Proposed | Preserve matched Finance decisions and fork without private values. |
 | AD-0095 | Proposed | Validate portable Finance checklists against the target design. |

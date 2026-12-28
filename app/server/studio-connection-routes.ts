@@ -564,7 +564,7 @@ export function registerStudioConnectionRoutes(
     if (company && account) {
       if (report.environmentId !== targetEnvironmentId || report.workflowId !== targetWorkflowId ||
           link.verification !== 'service-verified') throw new ApiError('VERSION_CONFLICT')
-      store.recordStudioComparison(company,process,link,studioComparison(process.id,link.serviceRevision,report))
+      store.recordStudioComparison(company,process,link,studioComparison(process.id,link.serviceRevision,report),report.revision)
     }
     response.json(report)
   })

@@ -877,6 +877,27 @@ try {
   await expect(dialog).toContainText('State differs from saved link')
   await expect(dialog).toContainText('Definition changed in Studio')
   await checkAccess(page,'Studio version comparison')
+  await page.route(/\/api\/company-changes\/[^/]+\/studio-history\?/,route=>{
+    const params=new URL(route.request().url()).searchParams
+    expect(params.get('workflow')).toBe(workflowId)
+    expect(params.get('environment')).toBe(envId)
+    expect(params.get('process')).toBeTruthy()
+    return route.fulfill({json:[
+      {sequence:2,status:'drifted',lifecycle:'published',serviceVersion:'fixture-2',revision:'changed',
+        processVersion:3,blueprintVersion:1,bindingCurrent:true,checkedAt:'2026-02-01T00:00:00Z',recorded:'2026-02-01T00:00:01Z'},
+      {sequence:1,status:'aligned',lifecycle:'draft',bindingCurrent:false,checkedAt:'2026-01-31T23:59:59Z'},
+    ]})
+  })
+  await button('Studio check history').press('Enter')
+  await expect(dialog).toContainText('Studio revision fixture-2')
+  await checkAccess(page,'Studio check history')
+  await dialog.getByLabel('Checked through (UTC)').fill('2026-01-31')
+  await expect(dialog).not.toContainText('Studio revision fixture-2')
+  await expect(dialog).toContainText('Earlier link')
+  await button('Show all dates').press('Enter')
+  await expect(dialog).toContainText('Studio revision fixture-2')
+  await button('Studio check history').press('Enter')
+  expect(driftReads).toBe(1)
   selected=crypto.randomUUID()
   await button('Check Studio version').click()
   await expect(dialog).toContainText('Select the linked sandbox')

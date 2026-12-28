@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite'
 import { REPO_ROOT } from '../paths.js'
 import { invoicePilot } from './invoice-pilot.js'
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
@@ -803,7 +804,46 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(await coverage()).toContainEqual(expect.objectContaining({id:p.id,builds:[
         expect.objectContaining({current:false,conflict:expect.objectContaining({discrepancy:'Studio revision changed'})})]}))
       expect((await api.getJson('/api/company-design/'+company.id)).json.fingerprint).toBe(view.fingerprint)
+      const history='/api/company-changes/'+company.id+'/studio-history?process='+encodeURIComponent(p.id)+
+        '&environment='+SANDBOX_ENV_ID+'&workflow='+CREATED_FLOW_ID
+      const calls=h.calls.length
+      const observations=await api.getJson(history)
+      expect(observations.status).toBe(200)
+      expect(observations.json).toMatchObject([
+        {serviceVersion:'rev-2',bindingCurrent:true,revision:'changed',blueprintVersion:1,processVersion:data.processVersion},
+        {serviceVersion:'rev-1',lifecycle:'draft'},{serviceVersion:'rev-1',status:'aligned'},
+      ])
+      expect(JSON.stringify(observations.json)).not.toContain(target.signInKey!)
+      for (const wrong of [history.replace(company.id,'other'),history.replace(SANDBOX_ENV_ID,CREATED_FLOW_ID),
+        history.replace(encodeURIComponent(p.id),'other'),history.replace('workflow='+CREATED_FLOW_ID,'workflow='+SANDBOX_ENV_ID)])
+        expect((await api.getJson(wrong)).status).toBe(404)
+      expect((await api.getJson(history+'&process=other')).status).toBe(400)
+      expect(h.calls).toHaveLength(calls)
     } finally { await api.close() }
+    const scope=[company.id,p.id,SANDBOX_ENV_ID,CREATED_FLOW_ID] as const
+    const reopened=new BlueprintStore(dir,[blueprint])
+    try { expect(reopened.studioHistory(...scope)).toHaveLength(3) } finally { await reopened.close() }
+    // Simulate an older workspace with only the previous binding's latest comparison.
+    const legacy=new DatabaseSync(join(dir,'blueprints.sqlite'))
+    try { legacy.exec("DROP TABLE studio_comparison_history; UPDATE studio_comparisons SET binding='previous'") }
+    finally { legacy.close() }
+    const upgraded=new BlueprintStore(dir,[blueprint])
+    try {
+      const current=upgraded.getProcess(p.id)!
+      const link=current.workflows[0]
+      const [old]=upgraded.studioHistory(...scope)
+      expect(old).toMatchObject({bindingCurrent:false,recorded:null,processVersion:null,serviceVersion:null})
+      const check={process:p.id,environment:SANDBOX_ENV_ID,workflow:CREATED_FLOW_ID,
+        checkedAt:old.checkedAt,status:'aligned',lifecycle:'published',revision:'same'} as const
+      expect(()=>upgraded.recordStudioComparison(company.id,p,link,check)).toThrow()
+      expect(()=>upgraded.recordStudioComparison(company.id,current,{...link,serviceRevision:'wrong'},check)).toThrow()
+      expect(upgraded.studioHistory(...scope)).toEqual([old])
+      upgraded.recordStudioComparison(company.id,current,link,check,'rev-1')
+      expect(upgraded.studioHistory(...scope)).toMatchObject([
+        {bindingCurrent:true,lifecycle:'published',recorded:expect.any(String)},
+        {bindingCurrent:false,recorded:null,lifecycle:'draft'},
+      ])
+    } finally { await upgraded.close() }
   })
 
   it('compares an interrupted attempt without adopting, resolving or retrying it', async () => {

@@ -607,6 +607,12 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     if (!date.success) return res.status(400).json({ message:'Choose a valid operating date.' })
     res.set('Cache-Control','no-store').json(store.groupCoverage(date.data))
   })
+  app.get('/api/company-changes/:id/studio-history', (req,res) => {
+    const input=z.strictObject({process:z.string().min(1).max(1500),environment:z.guid(),workflow:z.guid()}).safeParse(req.query)
+    if (!input.success) return res.status(400).json({message:'Choose a linked Studio workflow.'})
+    const {process,environment,workflow}=input.data
+    res.set('Cache-Control','no-store').json(store.studioHistory(req.params.id,process,environment,workflow))
+  })
   app.get('/api/company-changes/:id/coverage', (req,res) => {
     const input = z.strictObject({date:z.iso.date(),process:z.string().min(1).max(1500)}).safeParse(req.query)
     if (!input.success) return res.status(400).json({message:'Select a process and operating date.'})

@@ -10,7 +10,7 @@ import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } 
 import {definitions, financeValues, referencePreview, type ReferenceMatches} from '../src/domain/finance-template.js'
 import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
 import {baselineReport} from '../src/domain/setup-baseline.js'
-import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type CompanyView} from '../src/domain/company-design.js'
+import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { compareSamples, type SampleReceipt, type SampleReview } from '../src/domain/company-examples.js'
@@ -227,6 +227,11 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS studio_comparisons(
           company TEXT NOT NULL, process TEXT NOT NULL, environment TEXT NOT NULL, workflow TEXT NOT NULL,
           binding TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,process,environment,workflow));
+        CREATE TABLE IF NOT EXISTS studio_comparison_history(
+          sequence INTEGER PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL,
+          environment TEXT NOT NULL, workflow TEXT NOT NULL, binding TEXT NOT NULL,
+          data TEXT NOT NULL, recorded TEXT, process_version INTEGER, blueprint_version INTEGER, service_version TEXT);
+        CREATE INDEX IF NOT EXISTS studio_history_scope ON studio_comparison_history(company,process,environment,workflow,sequence);
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
         CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
         CREATE TABLE IF NOT EXISTS setup_follow_ups (
@@ -2699,9 +2704,50 @@ export class BlueprintStore {
     return createHash('sha256').update(JSON.stringify([process.blueprintId,link.url,link.blueprintVersion,
       link.serviceRevision,link.linkedAt,link.lifecycle,link.verification])).digest('hex')
   }
-  recordStudioComparison(company:string, process:ManagedProcess, link:ManagedProcess['workflows'][number], check:StudioComparison) {
-    this.database.prepare('INSERT OR REPLACE INTO studio_comparisons VALUES (?,?,?,?,?,?)').run(
-      company,process.id,check.environment,check.workflow,this.comparisonKey(process,link),JSON.stringify(check))
+  private studioBinding(company:string, id:string, environment:string, workflow:string) {
+    const process=this.getProcess(id)
+    if (!process || !this.directory().adoptions.some(a=>a.companyId===company && a.processId===id && a.blueprintId===process.blueprintId)) return
+    const link=process.workflows.find(w=>{
+      const target=studioWorkflowIdentity(w.url)
+      return w.verification==='service-verified' && target?.environmentId===environment && target.workflowId===workflow
+    })
+    if (link) return {version:process.version,key:this.comparisonKey(process,link)}
+  }
+
+  recordStudioComparison(company:string, process:ManagedProcess, link:ManagedProcess['workflows'][number], check:StudioComparison, revision?:string) {
+    this.transaction(()=>{
+      const scope=[company,process.id,check.environment,check.workflow] as const
+      const binding=this.studioBinding(...scope)
+      if (!binding || process.id!==check.process || binding.version!==process.version ||
+          binding.key!==this.comparisonKey(process,link)) throw new ApiError('VERSION_CONFLICT')
+      // Preserve the one pre-history observation without inventing a save date or version.
+      this.database.prepare(`INSERT INTO studio_comparison_history(company,process,environment,workflow,binding,data)
+        SELECT company,process,environment,workflow,binding,data FROM studio_comparisons
+        WHERE company=? AND process=? AND environment=? AND workflow=?
+        AND NOT EXISTS(SELECT 1 FROM studio_comparison_history WHERE company=? AND process=? AND environment=? AND workflow=?)`)
+        .run(...scope,...scope)
+      const values=[...scope,binding.key,JSON.stringify(check)] as const
+      this.database.prepare(`INSERT INTO studio_comparison_history(company,process,environment,workflow,binding,data,
+        recorded,process_version,blueprint_version,service_version) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .run(...values,new Date().toISOString(),process.version,link.blueprintVersion,
+          revision && revision.length<=160 && check.status!=='missing' ? revision : null)
+      this.database.prepare('INSERT OR REPLACE INTO studio_comparisons VALUES (?,?,?,?,?,?)').run(...values)
+    })
+  }
+
+  studioHistory(company:string, id:string, environment:string, workflow:string):StudioObservation[] {
+    const scope=[company,id,environment,workflow] as const
+    const binding=this.studioBinding(...scope)
+    if (!binding) throw new ApiError('NOT_FOUND')
+    const filter='WHERE company=? AND process=? AND environment=? AND workflow=?'
+    const rows=this.database.prepare('SELECT * FROM studio_comparison_history '+filter+' ORDER BY sequence DESC').all(...scope)
+    if (!rows.length) rows.push(...this.database.prepare('SELECT 0 AS sequence,binding,data FROM studio_comparisons '+filter).all(...scope))
+    return rows.map(row=>{
+      const {checkedAt,status,lifecycle,revision}=JSON.parse(String(row.data)) as StudioComparison
+      return {checkedAt,status,lifecycle,revision,sequence:Number(row.sequence),bindingCurrent:row.binding===binding.key,
+        recorded:row.recorded ? String(row.recorded) : null,processVersion:Number(row.process_version)||null,
+        blueprintVersion:Number(row.blueprint_version)||null,serviceVersion:row.service_version ? String(row.service_version) : null}
+    })
   }
   private studioChecks(company:string, process:ManagedProcess):StudioComparison[] {
     if (!process.workflows.length) return []
