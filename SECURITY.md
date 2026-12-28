@@ -1,11 +1,11 @@
 ---
 title: Security Policy
-description: How to report vulnerabilities in Process Blueprint Composer.
+description: How to report vulnerabilities in Blueprint Composer.
 ---
 
 ## Supported versions
 
-Process Blueprint Composer is pre-release. Only the `main` branch receives
+Blueprint Composer is pre-release. Only the `main` branch receives
 security fixes.
 
 ## Reporting a vulnerability

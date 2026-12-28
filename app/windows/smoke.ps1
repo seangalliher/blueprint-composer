@@ -10,6 +10,7 @@ $ErrorActionPreference='Stop'
 $root=Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer'
 if ($env:GITHUB_ACTIONS -ne 'true' -or (Test-Path $root)) {throw 'Requires a clean Windows Actions worker'}
 $installer=(Resolve-Path 'build/ProcessBlueprintComposer-*-win-x64.exe').Path
+if ([Diagnostics.FileVersionInfo]::GetVersionInfo($installer).ProductName -cne 'Blueprint Composer') {throw 'Installer name mismatch'}
 $release=[Diagnostics.FileVersionInfo]::GetVersionInfo($installer).ProductVersion
 if ($release -cnotmatch '^\d+\.\d+\.\d+-alpha\.\d+$') {throw 'Invalid installer product version'}
 $name="ProcessBlueprintComposer-$release-win-x64.exe"
@@ -28,10 +29,11 @@ try {
 }
 Get-Content "$env:RUNNER_TEMP/setup-out.log","$env:RUNNER_TEMP/setup-err.log"
 if ($run.ExitCode) {throw "Setup failed with exit $($run.ExitCode)"}
-$link=Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk'
+$link=Join-Path ([Environment]::GetFolderPath('Programs')) 'Blueprint Composer.lnk'
 $exe=(New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
 if ($exe -ne (Join-Path $root 'current\Composer.exe')) {throw 'Start menu target mismatch'}
 
+if (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk')) { throw 'Duplicate Start entry' }
 $studioLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'Composer Studio sign-in.lnk'
 $settings = (New-Object -ComObject WScript.Shell).CreateShortcut($studioLink)
 if (!(Test-Path $studioLink) -or $settings.TargetPath -ne $exe -or $settings.Arguments -cne '/studio') {throw 'Studio preference shortcut mismatch'}

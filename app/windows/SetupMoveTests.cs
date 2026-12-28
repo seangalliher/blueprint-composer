@@ -24,6 +24,37 @@ class SetupMoveTests {
         string current = Path.Combine(root,"current");
         Directory.CreateDirectory(stage);
         try {
+            string link=Path.Combine(root,"fixture.lnk");
+            string target=System.Reflection.Assembly.GetExecutingAssembly().Location;
+            if (Composer.CheckLink(link,target,"",false)) throw new Exception("Unexpected existing shortcut");
+            Composer.CreateLink(link,target,"");
+            if (!Composer.CheckLink(link,target,"",true)) throw new Exception("Owned shortcut missing");
+            foreach (var mismatch in new [] { "fresh", "arguments", "target" }) {
+                string exe=mismatch=="target" ? Path.Combine(root,"other.exe") : target;
+                string args=mismatch=="arguments" ? "/studio" : "";
+                try {
+                    Composer.CheckLink(link,exe,args,mismatch!="fresh");
+                    throw new Exception("Unrelated shortcut accepted");
+                } catch(IOException) {}
+                if (mismatch!="fresh") Composer.RemoveLink(link,exe,args);
+                if (!File.Exists(link)) throw new Exception("Unrelated shortcut removed");
+            }
+            Composer.RemoveLink(link,target,"");
+            if (File.Exists(link)) throw new Exception("Managed shortcut retained");
+            string runtime=Path.Combine(root,"runtime");
+            Directory.CreateDirectory(runtime);
+            string launcher=Path.Combine(runtime,"Composer.exe");
+            File.WriteAllText(launcher,"fixture");
+            string studio=Path.Combine(root,"studio.lnk"), legacy=Path.Combine(root,"legacy.lnk");
+            Composer.CreateLink(link,launcher,"");
+            Composer.CreateLink(studio,launcher,"/studio");
+            Composer.CreateLink(legacy,target,"");
+            Composer.RemoveFiles(runtime,link,legacy,studio);
+            if (!File.Exists(link) || !File.Exists(launcher)) throw new Exception("Missing marker ignored");
+            File.WriteAllText(Path.Combine(runtime,"composer.install"),"fixture");
+            Composer.RemoveFiles(runtime,link,legacy,studio);
+            if (Directory.Exists(runtime) || File.Exists(link) || File.Exists(studio) || !File.Exists(legacy))
+                throw new Exception("Incorrect uninstall scope");
             string local=Path.Combine(root,"local");
             int downloads=0;
             Action<string,string> fetch=(folder,cwd)=>{

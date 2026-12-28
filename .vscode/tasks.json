@@ -2,7 +2,7 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"label": "Process Blueprint Composer: Start App",
+			"label": "Blueprint Composer: Start App",
 			"type": "npm",
 			"script": "dev",
 			"path": "app",

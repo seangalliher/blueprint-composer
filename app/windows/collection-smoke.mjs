@@ -63,7 +63,7 @@ try {
     expect(result).toMatchObject({persisted:true,replayed:false,externalCalls:0})
     const process = result.pack.processes[0].process
     // The earlier study build has a document title but no diagram heading.
-    await expect(page).toHaveTitle(process.name+' · Composer',{timeout:15000})
+    await expect(page).toHaveTitle(process.name+' · Blueprint Composer',{timeout:15000})
     await expect(page.locator('main.drawing-room')).toBeVisible({timeout:15000})
     const matches = (await catalog()).filter(row=>row.id===process.id)
     expect(matches).toHaveLength(1)

@@ -55,6 +55,7 @@ try {
   }
   await page.goto('http://127.0.0.1:48995/?view=portfolio&section=Home')
   await expect(button('Create company')).toBeVisible()
+  await expect(page).toHaveTitle('Home · Blueprint Composer')
   await shot('Home-new')
   for(const name of ['North Manufacturing','West Advisory']){
     await button('Create company').press('Enter')

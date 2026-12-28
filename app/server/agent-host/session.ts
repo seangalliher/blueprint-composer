@@ -59,7 +59,7 @@ export const DENY_ALL_SESSION_CONFIG: Readonly<Record<string, unknown>> = {
 
 export const denyAllToolPermissions: ToolPermissionHandler = (action) => ({
   approved: false,
-  reasonMessage: `Tool call "${cleanText(action.toolCallId, 60)}" denied by Process Blueprint Composer deny-by-default containment policy.`,
+  reasonMessage: `Tool call "${cleanText(action.toolCallId, 60)}" denied by Blueprint Composer deny-by-default containment policy.`,
 })
 
 export interface AgentHostTurnOptions {

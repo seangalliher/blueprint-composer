@@ -9,19 +9,20 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using System.IO.Compression;
 
-[assembly: AssemblyTitle("Process Blueprint Composer")]
-[assembly: AssemblyProduct("Process Blueprint Composer")]
+[assembly: AssemblyTitle("Blueprint Composer")]
+[assembly: AssemblyProduct("Blueprint Composer")]
 [assembly: AssemblyCompany("Sean Galliher")]
 [assembly: AssemblyVersion("0.1.0.5")]
 [assembly: AssemblyInformationalVersion(Composer.ReleaseVersion)]
 
 partial class Composer {
-    const string Title = "Process Blueprint Composer";
+    const string Title = "Blueprint Composer";
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer";
     const string Url = "http://127.0.0.1:48173/?view=portfolio&section=Home";
     static string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProcessBlueprintComposer");
     static string Current = Path.Combine(Root, "current");
     static string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Title+".lnk");
+    static string LegacyShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Process Blueprint Composer.lnk");
     static string StudioShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Composer Studio sign-in.lnk");
     static string Work = Path.Combine(Root, "workspace");
     static string Exe = Path.Combine(Current, "Composer.exe");
@@ -113,15 +114,54 @@ partial class Composer {
             }
         }
     }
+    internal static bool ManagedLink(string path, string target, string args) {
+        try {
+            if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0) return false;
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            dynamic link = shell.CreateShortcut(path);
+            return String.Equals((string)link.TargetPath,target,StringComparison.OrdinalIgnoreCase)
+                && String.Equals((string)link.WorkingDirectory,Path.GetDirectoryName(target),StringComparison.OrdinalIgnoreCase)
+                && (string)link.Arguments == args;
+        } catch (IOException) { return false; }
+          catch (UnauthorizedAccessException) { return false; }
+          catch (System.Runtime.InteropServices.COMException) { return false; }
+    }
+    internal static void RemoveLink(string path, string target, string args) {
+        if (ManagedLink(path,target,args)) File.Delete(path);
+    }
     static void Remove() {
         if (!File.Exists(Path.Combine(Current, "composer.install"))) return;
         if (MessageBox.Show("Remove Composer? Your processes will stay in "+Work, Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        File.Delete(Shortcut);
-        File.Delete(StudioShortcut);
-        Directory.Delete(Current, true);
+        RemoveFiles(Current,Shortcut,LegacyShortcut,StudioShortcut);
         Registry.CurrentUser.DeleteSubKeyTree(Key, false);
     }
+    internal static void RemoveFiles(string folder, string shortcut, string legacy, string studio) {
+        if (!File.Exists(Path.Combine(folder,"composer.install"))) return;
+        string target = Path.Combine(folder,"Composer.exe");
+        RemoveLink(shortcut,target,"");
+        RemoveLink(legacy,target,"");
+        RemoveLink(studio,target,"/studio");
+        Directory.Delete(folder, true);
+    }
 #if SETUP
+    internal static bool CheckLink(string path, string target, string args, bool upgrading) {
+        try { File.GetAttributes(path); }
+        catch (FileNotFoundException) { return false; }
+        if (upgrading && ManagedLink(path,target,args)) return true;
+        throw new IOException("Setup cannot replace an unrelated Start shortcut. Check its target and rename it before retrying: "+path);
+    }
+    internal static void CreateLink(string path, string target, string args) {
+        string temporary = Path.Combine(Path.GetDirectoryName(path),Guid.NewGuid().ToString("N")+".lnk");
+        try {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            dynamic link = shell.CreateShortcut(temporary);
+            link.TargetPath = target;
+            link.WorkingDirectory = Path.GetDirectoryName(target);
+            link.Arguments = args;
+            link.Save();
+            File.Move(temporary,path);
+        } finally { File.Delete(temporary); }
+    }
     internal static bool StudioInstalled(string folder) {
         return File.Exists(Path.Combine(folder,@"tools\studio-bridge\node_modules\@microsoft\copilot-studio-mcp\package.json"));
     }
@@ -180,6 +220,11 @@ partial class Composer {
         }
     }
     static void Install(bool bridge, Action<string> update) {
+        bool upgrading = File.Exists(Path.Combine(Current,"composer.install"));
+        bool existing = CheckLink(Shortcut,Exe,"",upgrading);
+        bool studio = CheckLink(StudioShortcut,Exe,"/studio",upgrading);
+        bool migrate = upgrading && ManagedLink(LegacyShortcut,Exe,"");
+        bool created = false, createdStudio = false;
         Directory.CreateDirectory(Root);
         // npm's content-addressed cache includes a 124-character leaf. Keep the
         // temporary root short enough for .NET Framework even on longer profiles.
@@ -204,16 +249,8 @@ partial class Composer {
                 installed = true;
                 update("Creating your Start menu shortcut…");
                 File.Copy(Exe,Path.Combine(Root,"Remove.exe"),true);
-                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-                dynamic shortcut = shell.CreateShortcut(Shortcut);
-                shortcut.TargetPath = Exe;
-                shortcut.WorkingDirectory = Current;
-                shortcut.Save();
-                dynamic settings = shell.CreateShortcut(StudioShortcut);
-                settings.TargetPath = Exe;
-                settings.WorkingDirectory = Current;
-                settings.Arguments = "/studio";
-                settings.Save();
+                if (!existing) { CreateLink(Shortcut,Exe,""); created = true; }
+                if (!studio) { CreateLink(StudioShortcut,Exe,"/studio"); createdStudio = true; }
                 using (var key = Registry.CurrentUser.CreateSubKey(Key)) {
                     key.SetValue("DisplayName", Title+" Alpha");
                     key.SetValue("DisplayVersion",ReleaseVersion);
@@ -224,8 +261,11 @@ partial class Composer {
             } catch {
                 if(installed) MoveInstallation(Current,stage);
                 if(replaced) MoveInstallation(old,Current);
+                if(created) RemoveLink(Shortcut,Exe,"");
+                if(createdStudio) RemoveLink(StudioShortcut,Exe,"/studio");
                 throw;
             }
+            if(migrate) RemoveLink(LegacyShortcut,Exe,"");
             if(Directory.Exists(old)) Directory.Delete(old,true);
         } finally {
             if(Directory.Exists(stage)) Directory.Delete(stage,true);
@@ -234,7 +274,7 @@ partial class Composer {
     static bool Setup() {
         bool launch=false, open=false;
         var form=new Form {Text=Title+" Setup",ClientSize=new Size(540,330),Font=new Font("Segoe UI",10),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,AutoScaleMode=AutoScaleMode.Dpi};
-        form.Controls.Add(new Label {Text="Process Blueprint Composer",Bounds=new Rectangle(26,22,490,46),Font=new Font("Segoe UI",21,FontStyle.Bold)});
+        form.Controls.Add(new Label {Text="Blueprint Composer",Bounds=new Rectangle(26,22,490,46),Font=new Font("Segoe UI",21,FontStyle.Bold)});
         var message=new Label {Text="Windows Alpha  /  Install for your account\r\n\r\nStart offline with a sample or your own procedure. Design business processes and review workflows on this PC. You can add the Studio connector later by running Setup again.",Bounds=new Rectangle(30,78,476,112)};
         var bridge=new CheckBox {Text="Include Copilot Studio for sandbox testing",Bounds=new Rectangle(30,190,475,30),Checked=StudioInstalled(Current)};
         var note=new Label {Text="Optional download from npm. Leave unchecked to install offline.",Bounds=new Rectangle(30,222,475,26)};

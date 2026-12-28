@@ -233,7 +233,7 @@ export function Portfolio() {
     return () => observer.disconnect()
   }, [page, ready, view.drawing])
   useEffect(() => {
-    if (ready) document.title = (process?.name ?? (page === 'Portfolio' ? 'Process portfolio' : page)) + ' · Composer'
+    if (ready) document.title = (process?.name ?? (page === 'Portfolio' ? 'Process portfolio' : page)) + ' · Blueprint Composer'
   }, [ready, page, process])
 
   useEffect(() => {

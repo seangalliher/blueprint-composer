@@ -128,6 +128,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0093](AD-0093-cash-impact.md) | Compare reported cash spending with invoice outcomes | P2 | Proposed |
 | [AD-0094](AD-0094-variant-source.md) | Trace Finance variants in the local plan | P2 | Proposed |
 | [AD-0098](AD-0098-company-home.md) | Start with a company and preserve context | P1 | Proposed |
+| [AD-0099](AD-0099-product-name.md) | Blueprint Composer product name | P1 | Proposed |
 | [AD-0097](AD-0097-finance-updates.md) | Review parent Finance changes by company | P2 | Proposed |
 | [AD-0096](AD-0096-finance-reuse.md) | Continue Finance decisions from a local design | P2 | Proposed |
 | [AD-0095](AD-0095-finance-contract.md) | Carry Finance prerequisites between designs | P2 | Proposed |
@@ -287,6 +288,7 @@ future live phases.
 | AD-0093 | Proposed | Separate recorded spending changes from modeled capacity and verified benefits. |
 | AD-0094 | Proposed | Keep the last applied Finance file revision and mark later field edits locally. |
 | AD-0098 | Proposed | Keep company selection through shared process review and adoption. |
+| AD-0099 | Proposed | Retain installation identity through the product rename. |
 | AD-0097 | Proposed | Compare upstream changes without replacing local values. |
 | AD-0096 | Proposed | Preserve matched Finance decisions and fork without private values. |
 | AD-0095 | Proposed | Validate portable Finance checklists against the target design. |

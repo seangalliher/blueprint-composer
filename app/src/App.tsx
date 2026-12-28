@@ -980,7 +980,7 @@ function App({ renderDecisionLab }: AppProps = {}) {
               <aside className="sister-tool-banner" aria-label="Cowork Cookbook companion catalog">
                 <div>
                   <strong>Companion tool: Cowork Cookbook</strong>
-                  <p>Use <a href={COWORK_COOKBOOK_URL} target="_blank" rel="noopener noreferrer">Cowork Cookbook</a> for interactive Copilot Cowork prompts and skills aligned to the same Dynamics 365 Business Process Catalog; use Process Blueprint Composer when a process needs governed, repeatable Copilot Studio workflows. Independent community projects, not affiliated with or endorsed by Microsoft.</p>
+                  <p>Use <a href={COWORK_COOKBOOK_URL} target="_blank" rel="noopener noreferrer">Cowork Cookbook</a> for interactive Copilot Cowork prompts and skills aligned to the same Dynamics 365 Business Process Catalog; use Blueprint Composer when a process needs governed, repeatable Copilot Studio workflows. Independent community projects, not affiliated with or endorsed by Microsoft.</p>
                 </div>
                 <a className="button button-secondary" href={COWORK_COOKBOOK_URL} target="_blank" rel="noopener noreferrer">Open Cowork Cookbook<ArrowUpRight size={14} /></a>
               </aside>

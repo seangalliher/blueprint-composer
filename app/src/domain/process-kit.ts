@@ -179,7 +179,7 @@ function kitYaml(blueprint: Blueprint, skillName: string, hash: string, options:
   const nodes = orderedNodes(blueprint)
   const process = options.process
   return [
-    '# A process kit made by Process Blueprint Composer. Status: draft. Nothing in it is approved, published or run.',
+    '# A process kit made by Blueprint Composer. Status: draft. Nothing in it is approved, published or run.',
     'kit: 1',
     `name: ${quoted(displayName(blueprint))}`,
     'status: draft',

@@ -14,6 +14,6 @@ export async function importReviewedProcess(page, ownerRole) {
   expect(result.pack.processes).toHaveLength(1)
   const { process } = result.pack.processes[0]
   expect(process.ownerRole).toBe(ownerRole)
-  await expect(page).toHaveTitle(process.name + ' · Composer', { timeout: 15000 })
+  await expect(page).toHaveTitle(process.name + ' · Blueprint Composer', { timeout: 15000 })
   await expect(page.locator('.drawing-room .lane-board')).toBeVisible({ timeout: 15000 })
 }

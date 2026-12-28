@@ -1,6 +1,6 @@
 ---
-title: Process Blueprint Composer app
-description: React workbench and Node.js API package for Process Blueprint Composer.
+title: Blueprint Composer app
+description: React workbench and Node.js API package for Blueprint Composer.
 ---
 
 This directory contains the React workbench (`src/`) and the Node.js API

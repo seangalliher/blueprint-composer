@@ -43,7 +43,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('keeps the notes of the workf
       configureServer(server) {
         server.middlewares.use((request, response, next) => {
           if (request.url?.split('?')[0] !== '/__workflow-observation.html') { next(); return }
-          void server.transformIndexHtml('/__workflow-observation.html', '<!doctype html><html lang="en" data-theme="light"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Isolated workflow observation</title></head><body><main><h1>Process Blueprint Composer</h1><h2>Workflow</h2><div id="root" style="max-width: 992px; margin: 0 auto; padding: 0 16px"></div></main><script type="module" src="/@id/virtual:workflow-observation-harness"></script></body></html>')
+          void server.transformIndexHtml('/__workflow-observation.html', '<!doctype html><html lang="en" data-theme="light"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Isolated workflow observation</title></head><body><main><h1>Blueprint Composer</h1><h2>Workflow</h2><div id="root" style="max-width: 992px; margin: 0 auto; padding: 0 16px"></div></main><script type="module" src="/@id/virtual:workflow-observation-harness"></script></body></html>')
             .then(html => { response.setHeader('Content-Type', 'text/html'); response.end(html) })
             .catch(next)
         })

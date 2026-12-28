@@ -58,7 +58,7 @@ export function createDenyAllPermissionHandler(): {
     deniedCallIds.push(action.toolCallId)
     return {
       approved: false,
-      reasonMessage: `Denied tool call "${cleanText(action.toolCallId, 60)}": Process Blueprint Composer helper-agent first slice allows zero tools.`,
+      reasonMessage: `Denied tool call "${cleanText(action.toolCallId, 60)}": Blueprint Composer helper-agent first slice allows zero tools.`,
     }
   }
   return { handler, deniedCallIds }

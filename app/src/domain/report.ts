@@ -137,7 +137,7 @@ export function buildBlueprintReport(blueprint: Blueprint, options: BlueprintRep
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<meta name="generator" content="Process Blueprint Composer">
+<meta name="generator" content="Blueprint Composer">
 <title>${e(blueprint.name)} - process blueprint report</title>
 <style>
 ${styles}
@@ -201,7 +201,7 @@ ${list(blueprint.assumptions.map(assumption => e(assumption)), 'No assumptions a
 </section>
 <footer>
 <h2>About this report</h2>
-<p class="note">Generated ${e(options.generatedAt)} by Process Blueprint Composer from blueprint ${e(blueprint.id)} version ${blueprint.version}. It describes what the blueprint says and the sources linked to each step. It does not verify the sources, and it is not an approval, an audit or a record that any step ran.</p>
+<p class="note">Generated ${e(options.generatedAt)} by Blueprint Composer from blueprint ${e(blueprint.id)} version ${blueprint.version}. It describes what the blueprint says and the sources linked to each step. It does not verify the sources, and it is not an approval, an audit or a record that any step ran.</p>
 </footer>
 </main>
 </body>

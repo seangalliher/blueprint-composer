@@ -220,7 +220,7 @@ function Walkthrough({ destination, close, refresh, demo, blueprint, areas }: Na
       {step === 0 && <>
         {previous && <div className="guide-callout" role="status">{previous}
           {!previous.includes('still running') && <button className="button button-secondary" onClick={() => { localStorage.removeItem(recovery); setPrevious('') }}>Dismiss</button>}</div>}
-        <small>Process Blueprint Composer · Alpha</small><h3>What process are you improving?</h3>
+        <small>Blueprint Composer · Alpha</small><h3>What process are you improving?</h3>
         <p>Choose an example or bring your own steps. You can explore locally without signing in.</p>
         <button className="guide-choice" disabled={!!busy} onClick={() => load()}><FileText/><span><strong>Try vendor invoice exceptions</strong>
           Source to pay · Accounts payable · Optional sandbox test</span><ArrowRight/></button>

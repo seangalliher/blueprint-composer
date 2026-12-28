@@ -102,7 +102,7 @@ async function noPageOverflow(label: string) {
 
 try {
   await page.goto(`${base}/?theme=light`, { waitUntil: 'networkidle' })
-  await expect(page.getByRole('heading', { name: 'Process Blueprint Composer', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Blueprint Composer', exact: true })).toBeVisible()
   await expect(page.locator('.library-model')).toHaveCount(3)
   await expect(page.locator('.react-flow__node')).toHaveCount(6)
   await expect(page.locator('.react-flow__edge-path')).toHaveCount(7)
@@ -265,7 +265,7 @@ try {
   for (const viewport of [{ width: 1920, height: 1080 }, { width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
     await page.goto(`${base}/?theme=light`, { waitUntil: 'networkidle' })
-    await expect(page.getByRole('heading', { name: 'Process Blueprint Composer', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Blueprint Composer', exact: true })).toBeVisible()
     await expect(page.locator('.react-flow__node')).toHaveCount(6)
     await expect(page.locator('.blueprint-canvas')).toHaveAttribute('data-viewport-ready', 'true')
     await expect(page.getByRole('button', { name: 'Stage overview', exact: true })).toHaveAttribute('aria-pressed', 'true')

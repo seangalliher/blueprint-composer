@@ -1,6 +1,6 @@
 ---
 title: Changelog
-description: Notable changes to Process Blueprint Composer, by release.
+description: Notable changes to Blueprint Composer, by release.
 ---
 
 All notable changes to this project are recorded here. The format follows
@@ -11,6 +11,10 @@ settings and stored data can change between minor versions.
 ## [Unreleased]
 
 ### Windows Alpha 34 preview
+
+Process Blueprint Composer is now **Blueprint Composer**. Windows Setup
+updates the Start entry in place and keeps the existing workspace. The
+installer filename still begins with `ProcessBlueprintComposer`.
 
 The [Alpha walkthrough](docs/alpha-preview.md) describes the current desktop
 build. The installer is unsigned. Public installer promotion is pending.

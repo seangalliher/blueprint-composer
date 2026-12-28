@@ -1,5 +1,5 @@
 ---
-title: Process Blueprint Composer
+title: Blueprint Composer
 description: Turn enterprise process documentation into evidence-linked blueprints and reviewed agentic workflows.
 ---
 
@@ -64,7 +64,7 @@ the original workflow.
 
 ## Overview
 
-Process Blueprint Composer is a local React workbench and Node.js API that helps
+Blueprint Composer is a local React workbench and Node.js API that helps
 teams turn existing workflows into agentic workflows. It converts business
 requirements, process documentation, catalogs, and automation definitions into
 evidence-linked process models, Mermaid diagrams, printable HTML reports, and JSON
@@ -74,11 +74,11 @@ Source passages, business rules, workflow steps, assumptions, and captured
 evidence remain distinguishable in the versioned model. A generated blueprint
 or authoring pack is not a deployed workflow or proof of ERP execution.
 
-Process Blueprint Composer is designed as a sister tool to
+Blueprint Composer is designed as a sister tool to
 [Cowork Cookbook](https://coworkcookbook.com/), which catalogs interactive
 prompts and skills for Microsoft 365 Copilot Cowork aligned to the **Dynamics
 365 Business Process Catalog (BPC)**. Use Cowork Cookbook for interactive,
-one-off Dynamics 365 tasks; use Process Blueprint Composer when a business
+one-off Dynamics 365 tasks; use Blueprint Composer when a business
 process needs a governed, repeatable Copilot Studio workflow with explicit
 approvals, modeled Copilot Credit and Dynamics 365 ERP MCP Server spend, and
 read-only execution observation. Both are independent community projects and are
@@ -259,7 +259,7 @@ described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Process Blueprint Composer is licensed under the [Apache License 2.0](LICENSE).
+Blueprint Composer is licensed under the [Apache License 2.0](LICENSE).
 See [NOTICE](NOTICE) for attribution.
 
 The license covers the source code in this repository. Product documentation,

@@ -3,9 +3,10 @@ $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer'
 $workspace = Join-Path $root 'workspace'
 $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer'
-$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Blueprint Composer.lnk'
+$legacy = Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk'
 if (!$IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
-    (Test-Path $root) -or (Test-Path $registration) -or (Test-Path $shortcut)) {
+    (Test-Path $root) -or (Test-Path $registration) -or (Test-Path $shortcut) -or (Test-Path $legacy)) {
   throw 'Requires an empty profile on a hosted Windows runner'
 }
 . "$PSScriptRoot/release-check.ps1"
@@ -54,7 +55,8 @@ function Install-Candidate($item) {
   Write-Output "Verified installed $($item.version) at $($item.commit)"
 }
 function Test-DesktopLaunch {
-  $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+  $entry = if (Test-Path $shortcut) { $shortcut } else { $legacy }
+  $target = (New-Object -ComObject WScript.Shell).CreateShortcut($entry).TargetPath
   if ($target -ne (Join-Path $root 'current\Composer.exe')) { throw 'Shortcut mismatch' }
   $app = Start-Process -FilePath $target -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
   if (!$app.WaitForExit(90000) -or $app.ExitCode -or !(Test-Path "$workspace/blueprints.sqlite")) {
@@ -88,6 +90,10 @@ if (!$before.Contains('blueprints.sqlite ')) { throw 'Workspace missing database
 Copy-Item -LiteralPath $workspace -Destination "$test/backup" -Recurse -Force
 if ((Get-WorkspaceManifest "$test/backup") -cne $before) { throw 'Backup mismatch' }
 Install-Candidate $next
+if (!(Test-Path $shortcut) -or (Test-Path $legacy) -or
+    (Get-ItemPropertyValue $registration DisplayName) -cne 'Blueprint Composer Alpha') {
+  throw 'Start menu or installed name migration failed'
+}
 if ((Get-WorkspaceManifest $workspace) -cne $before) { throw 'Setup changed workspace files' }
 Write-Output 'Verified byte-identical backup and workspace across Setup'
 Test-DesktopLaunch

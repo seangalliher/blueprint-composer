@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a defect in Process Blueprint Composer
+description: Report a defect in Blueprint Composer
 labels:
   - bug
 body:

@@ -1,6 +1,6 @@
 # Composer Propose-Only MCP Server Contract (#44)
 
-Process Blueprint Composer exposes a strictly bounded, propose-only Model Context Protocol (MCP) JSON-RPC 2.0 server for external agents (such as GitHub Copilot CLI or VS Code).
+Blueprint Composer exposes a strictly bounded, propose-only Model Context Protocol (MCP) JSON-RPC 2.0 server for external agents (such as GitHub Copilot CLI or VS Code).
 
 ## Transports
 
