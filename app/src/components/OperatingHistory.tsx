@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { OperatingImpact } from './OperatingImpact'
 import { ProcessComponents } from './ProcessComponents'
 import { ReportDesign } from './ReportedDesign'
 import { reportScale, reportTimeline } from '../domain/report-timeline'
@@ -212,6 +213,7 @@ function Timeline({
                       {after ? <Observation report={after} /> : <p>Unknown</p>}
                     </div>
                   </div>
+                  <OperatingImpact key={'impact'+company+body} selection={selection} report={r} today={today}/>
                   <ReportDesign key={company+body} company={company} body={body} date={date} compare={compare}>
                     <details>
                       <summary>Use earlier responsibilities</summary>

@@ -29,6 +29,7 @@ import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
+import { covers, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
@@ -259,6 +260,10 @@ export class BlueprintStore {
         );
         CREATE INDEX IF NOT EXISTS trial_history ON invoice_trials(company,process);
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS operating_impacts(
+          company TEXT NOT NULL REFERENCES company_profiles(id), process TEXT NOT NULL,
+          sequence INTEGER NOT NULL, recorded TEXT NOT NULL, record TEXT NOT NULL,
+          PRIMARY KEY(company,process,sequence));
         CREATE TABLE IF NOT EXISTS operating_reports (id INTEGER PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_changes (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_name_history (
@@ -2555,6 +2560,43 @@ export class BlueprintStore {
     const reports=this.database.prepare('SELECT record FROM operating_reports WHERE company=? ORDER BY id').all(company)
       .map(r=>JSON.parse(String(r.record)) as Report)
     return {...baseline,plans,reports}
+  }
+
+  operatingImpacts(company:string,process:string,cutoff:string):SavedImpact[] {
+    if(!this.companyChanges(company).reports.some(r=>r.process===process)) throw new ApiError('NOT_FOUND')
+    return this.database.prepare(`SELECT record FROM operating_impacts WHERE company=? AND process=?
+      AND recorded<? ORDER BY sequence DESC`).all(company,process,cutoff+'T24')
+      .map(r=>JSON.parse(String(r.record)) as SavedImpact)
+  }
+
+  saveOperatingImpact(company:string,value:unknown) {
+    const parsed=impactInput.safeParse(value)
+    if(!parsed.success) throw new ProcessCatalogError('invalid')
+    const input=parsed.data
+    const {selection,process,previous,baseline}=input
+    const {compare,date,cutoff}=selection
+    const recorded=new Date().toISOString()
+    if(cutoff!==recorded.slice(0,10) || input.revisit<=cutoff || !compare ||
+        periodStart(date,baseline.days)<=compare) throw new ProcessCatalogError('invalid')
+    return this.transaction(()=>{
+      const {entry}=this.reportedRevisions(company,selection)
+      const {before,after}=entry
+      const {reports}=this.companyChanges(company)
+      if(!before || !after || before.process!==process || after.process!==process ||
+          !covers(before,compare,baseline.days,reports) || !covers(after,date,baseline.days,reports))
+        throw new ProcessCatalogError('conflict')
+      const rows=this.operatingImpacts(company,process,cutoff)
+      if(previous!==rows.length) throw new ProcessCatalogError('conflict')
+      for(const row of rows.filter(r=>sameSeries(r,selection))){
+        if(canonicalJson(row.baseline)!==canonicalJson(baseline) ||
+            (row.selection.date!==date && Math.abs(Date.parse(row.selection.date)-Date.parse(date))<baseline.days*86400000))
+          throw new ProcessCatalogError('conflict')
+      }
+      const saved:SavedImpact={...input,beforeReport:before,afterReport:after,recorded}
+      this.database.prepare('INSERT INTO operating_impacts VALUES (?,?,?,?,?)')
+        .run(company,process,previous,recorded,JSON.stringify(saved))
+      return [saved,...rows]
+    })
   }
 
   reportedDesign(company:string,value:unknown) {

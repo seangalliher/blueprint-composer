@@ -132,6 +132,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0100](AD-0100-reported-plan.md) | Propose responsibilities from history | P1 | Proposed |
 | [AD-0101](AD-0101-enterprise-history.md) | Enterprise structure history | P1 | Proposed |
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | Proposed |
+| [AD-0105](AD-0105-operating-impact.md) | Reported operating impact | P2 | Proposed |
 | [AD-0104](AD-0104-impact-followups.md) | Invoice follow-up periods | P2 | Proposed |
 | [AD-0103](AD-0103-studio-check-history.md) | Studio comparison history | P1 | Proposed |
 | [AD-0097](AD-0097-finance-updates.md) | Review parent Finance changes by company | P2 | Proposed |
@@ -297,6 +298,7 @@ future live phases.
 | AD-0100 | Proposed | Revalidate pinned reports before drafting local responsibilities. |
 | AD-0101 | Proposed | Preserve labels and recording times alongside effective dates. |
 | AD-0102 | Proposed | Trace changes through verified process and blueprint revisions. |
+| AD-0105 | Proposed | Pin performance evidence and decisions to reported work. |
 | AD-0104 | Proposed | Compare follow-up periods against one fixed baseline. |
 | AD-0103 | Proposed | Keep local check history separate from deployment and execution evidence. |
 | AD-0097 | Proposed | Compare upstream changes without replacing local values. |

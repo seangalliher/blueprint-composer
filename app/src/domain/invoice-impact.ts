@@ -70,7 +70,7 @@ function read(p: Period, minimum: number, gaps: string[]): Totals | undefined {
   return { cases, minutes, reopened }
 }
 
-function changes(plan: Plan, before: Totals, after: Totals) {
+export function changes(plan: Pick<Plan,'ceilingPercent'|'minimumMinutes'|'targetMinutes'>, before: Totals, after: Totals) {
   const from = before.minutes / before.cases
   const to = after.minutes / after.cases
   const delta = to - from

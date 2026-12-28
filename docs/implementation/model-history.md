@@ -164,6 +164,24 @@ The model should answer both “How was the business operating then?” and “W
 | Workflow upgraded while B retains a local exception | Version bindings, approval and expiry | Compare shows the local exception and the date drift review becomes necessary. |
 | Company renamed, late correction received, access narrowed | Stable identity, correction event and access policy | No duplicate company, both historical questions reproducible, no hidden objects disclosed. |
 
+### Measure impact from the timeline
+
+Open **Change plans → Operating history → Timeline**. Select a day and an earlier day
+covered by reports for the same team and process. Expand **Measure impact · Time and rework**.
+Each day ends a reporting window of equal length. Enter de-identified totals, the
+population, reopening rule and sources. Preview the result before recording the
+owner's decision and next review date. This is a retrospective assessment of reported
+work. It cannot confirm a rollout or establish why the numbers changed.
+
+To add a follow-up, retain the earlier day and select a later window under the same
+two reports. The first saved review fixes the baseline and rules for this series.
+Revisiting the same pair of days appends a correction. Older decisions stay visible.
+A different pair of reports starts a separate series. The process and blueprint
+versions are the versions linked when work was reported. A window spanning a gap
+or superseding report cannot be saved. Historical cutoffs show only reviews saved
+by then. Only today's cutoff permits a new review. Blank measurements are unknown.
+Reviews stay in the local workspace. They do not update targets or shared designs.
+
 ### Studio check history
 
 In Business Core, expand a process and choose **Studio check history** beside a verified workflow.

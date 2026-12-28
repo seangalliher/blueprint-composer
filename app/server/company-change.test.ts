@@ -152,6 +152,29 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(result.rows.length).toBe(b.nodes.length)
     expect(result.rows.every(r=>!r.changes.length)).toBe(true)
     expect(view()).toEqual(saved)
+    const totals={source:'Register',eligible:1000,cases:1000,minutes:20000,reopened:20}
+    const impact={selection:{...req,after:4},process:p.id,previous:0,
+      baseline:{population:'All cases including manual and failed',days:1,minimumCases:100,
+        ceilingPercent:3,targetMinutes:15,minimumMinutes:1,before:totals},
+      after:{...totals,minutes:14000,reopened:50},comparable:true,decision:'Tune',
+      reason:'Review reopening',revisit:'2099-01-01',confirmed:true}
+    const submit=(change:object={})=>db.saveOperatingImpact(company.id,{...impact,...change})
+    expect(()=>db.saveOperatingImpact(other.id,impact)).toThrow()
+    for(const patch of [{selection:req},{confirmed:false},{process:shared.id},{revisit:'2001-01-01'},
+      {selection:{...impact.selection,cutoff:'2020-01-01'}},{baseline:{...impact.baseline,days:2}}])
+      expect(()=>submit(patch)).toThrow()
+    expect(submit()).toMatchObject([{beforeReport:{version:p.version},afterReport:{version:p.version+1}}])
+    expect(()=>submit()).toThrow()
+    expect(()=>submit({previous:1,baseline:{...impact.baseline,targetMinutes:80}})).toThrow()
+    expect(submit({previous:1,after:{...impact.after,reopened:10},reason:'Corrected count'})).toHaveLength(2)
+    expect(submit({previous:2,selection:{...impact.selection,date:'2025-01-15'}})).toHaveLength(3)
+    db.close()
+    db=new BlueprintStore(path,seeds)
+    expect(db.operatingImpacts(company.id,p.id,'2000-01-01')).toEqual([])
+    expect(db.operatingImpacts(company.id,p.id,req.cutoff)).toMatchObject([
+      {selection:{date:'2025-01-15'}},{after:{reopened:10}},{after:{reopened:50}},
+    ])
+    expect(view()).toEqual(saved)
     const historical={action:'history',fingerprint:saved.fingerprint,process:p.id,name:'Previous team',
       reports:saved.reports.length,side:'before',selection:{...req,after:4}}
     const derive=(change:object={})=>db.changeCompanyPlan(company.id,{...historical,...change})
