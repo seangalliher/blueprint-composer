@@ -670,7 +670,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     store.forgetWorkflowBaselines(input.data.target,input.data.latest,input.data.revision)
     res.json({removed:true})
   })
-  app.get('/api/company-model/:id', (req,res) => res.json(store.companyModel(req.params.id)))
+  app.get('/api/company-model/:id', (req,res) => res.set('Cache-Control','no-store').json(store.companyModel(req.params.id)))
   app.get('/api/company-model/:id/history/:version',(req,res)=>{
     const revision=z.coerce.number().int().positive().safeParse(req.params.version)
     if(!revision.success) return res.status(400).json({message:'Choose a saved goal revision.'})

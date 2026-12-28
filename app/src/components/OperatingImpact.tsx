@@ -16,7 +16,7 @@ function useGoals(company:string,active:boolean){
   useEffect(()=>{
     if(!active)return
     const controller=new AbortController()
-    requestJson<BusinessModel|null>('/api/company-model/'+encodeURIComponent(company),{signal:controller.signal})
+    requestJson<BusinessModel|null>('/api/company-model/'+encodeURIComponent(company),{cache:'no-store',signal:controller.signal})
       .then(set).catch(()=>{if(!controller.signal.aborted)set(null)})
     return ()=>controller.abort()
   },[company,active])
@@ -260,8 +260,9 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
 
 export function OperatingImpact(props:Props){
   const [open,toggle]=useState(false)
-  return <details onToggle={e=>toggle(e.currentTarget.open)}>
-    <summary>Measure impact · Time and rework</summary>
+  return <div>
+    <button type="button" className="button button-secondary" aria-expanded={open}
+      onClick={()=>toggle(value=>!value)}>Measure impact · Time and rework</button>
     {open&&<Review {...props}/>}
-  </details>
+  </div>
 }
