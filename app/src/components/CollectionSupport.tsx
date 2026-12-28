@@ -1,5 +1,7 @@
 import { createContext, useContext, type ReactNode, useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
+import type { Blueprint } from '../domain/contracts'
+import { draftStart } from '../domain/studio-draft'
 import type { Collection } from '../domain/collections'
 
 const status = z.enum(['matched', 'absent', 'unverified'])
@@ -26,8 +28,15 @@ const messages = {
 const Report = createContext<z.infer<typeof support> | undefined>(undefined)
 type Target = { environmentId:string; signInKey:string }
 
-export function CollectionSupport({ assets }: { assets: Collection['assets'] }) {
-  return <SupportCheck><CollectionDependencies assets={assets} /></SupportCheck>
+type Design = { assets: Collection['assets']; blueprint?: Blueprint }
+const ReviewHold = createContext(false)
+
+export function WorkflowReview({ children }: { children: ReactNode }) {
+  return useContext(ReviewHold) ? null : children
+}
+
+export function CollectionSupport(props: Design) {
+  return <SupportCheck><CollectionDependencies {...props} /></SupportCheck>
 }
 
 export function DeploymentSupport({ target, disabled, children }: {
@@ -75,6 +84,7 @@ function SupportCheck({target,disabled,children}:{target?:Target; disabled?:bool
     }
   }
   return (
+    <ReviewHold.Provider value={busy || !!error || (!!report && report.workflow !== 'matched')}>
     <Report.Provider value={report}>
     <section aria-label="Studio support">
       {!target && <h4>What can I use in Studio?</h4>}
@@ -94,20 +104,33 @@ function SupportCheck({target,disabled,children}:{target?:Target; disabled?:bool
           App, runtime and skill checks use tool and action names only. Composer cannot deploy these designs.
         </p>
       )}
+      {target && (error || (report && report.workflow !== 'matched')) && (
+        <p>New workflow reviews paused. Verify workflow creation in Connections and check Studio support again.</p>
+      )}
       {!target && children}
     </section>
     {target && children}
     </Report.Provider>
+    </ReviewHold.Provider>
   )
 }
 
-export function CollectionDependencies({assets}:{assets:Collection['assets']}) {
+export function CollectionDependencies({assets,blueprint}:Design) {
   const report = useContext(Report)
+  const start = blueprint && draftStart(blueprint)
+  const step = (id:string, kind:string) =>
+    blueprint?.nodes.find(n => n.id === id && n.kind === kind)?.label || 'Review missing step binding'
+  const next = !start ? 'Blueprint unavailable.'
+    : start.reason ? start.label + ' · Design only. ' + start.reason
+    : report?.workflow === 'absent' ? 'This sandbox does not offer workflow creation.'
+    : report?.workflow === 'unverified' ? 'Verify the workflow contract in Connections.'
+    : 'Manual draft only. Validate the blueprint and connections before creation.'
   return (
       <dl>
         <dt>Workflow · {assets.workflow.name}</dt>
         <dd>
-          {report ? messages[report.workflow] : 'Unchecked'} · Validate this blueprint and its connections before deployment.
+          {report ? messages[report.workflow] : 'Unchecked'} · {next}
+          <div>Approval · {step(assets.workflow.reviewStep,'approval')}</div>
         </dd>
         <dt>Process · {assets.process.name}</dt>
         <dd>
@@ -118,19 +141,23 @@ export function CollectionDependencies({assets}:{assets:Collection['assets']}) {
         <dd>
           Standalone agent · {report ? messages[report.agent] : 'Unchecked'}. This design uses an inline agent
           within the workflow.
+          <div>Inline review · {step(assets.agent.agentStep,'agent')}</div>
         </dd>
         <dt>App · {assets.app.name}</dt>
         <dd>
           Design only. {report && hint[report.evidence.app]}
+          <div>Review screen · {step(assets.app.reviewStep,'approval')}</div>
         </dd>
         <dt>Managed runtime</dt>
         <dd>
-          Design only. {report && hint[report.evidence.runtime]}
+          Design only. Arrange hosting separately. {report && hint[report.evidence.runtime]}
         </dd>
         <dt>Skill · {assets.skill.name}</dt>
-        <dd>Exportable instructions. {report && hint[report.evidence.skill]}</dd>
+        <dd>Exportable instructions. {report && hint[report.evidence.skill]}
+          <div>Rule · {step(assets.skill.ruleStep,'rule')}</div></dd>
         <dt>Business skill · {assets.businessSkill.name}</dt>
-        <dd>Exportable procedure. {report && hint[report.evidence.businessSkill]}</dd>
+        <dd>Exportable procedure. {report && hint[report.evidence.businessSkill]}
+          <div>Read · {step(assets.businessSkill.readStep,'read')}</div></dd>
         <dt>Company · {assets.company.name}</dt>
         <dd>Local configuration. Importing this design does not create a legal entity.</dd>
       </dl>

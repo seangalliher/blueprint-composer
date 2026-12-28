@@ -111,7 +111,7 @@ export function CollectionPanel({
           saved process and choose Agents → Business skill → Use collection skill. Review the draft before
           downloading SKILL.md for manual upload.
         </p>
-        {checkStudio && expanded && <CollectionSupport assets={c.assets} />}
+        {checkStudio && expanded && <CollectionSupport assets={c.assets} blueprint={blueprint} />}
       </details>
       {apply && (
         <form

@@ -688,6 +688,9 @@ export class StudioMcpObserver {
       const baseline = await this.loadContractBaseline()
       if (!baseline) throw new DetailedApiError('STUDIO_CONTRACT_CHANGED', 'Verify the service contract first.')
       const tools = await this.connection.onlineToolDescriptors(signal)
+      if ([baseline.onlineTools, tools].some(list => new Set(list.map(t => t.name)).size !== list.length)) {
+        throw new DetailedApiError('STUDIO_CONTRACT_CHANGED', 'Review duplicate Studio tool names in Connections.')
+      }
       const diff = compareContracts(baseline.onlineTools, tools)
       if (diff.changed.length || diff.added.length || diff.removed.length ||
         tools.filter(t => t.name === 'discover_resources').length !== 1) {

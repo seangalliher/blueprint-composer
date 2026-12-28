@@ -124,7 +124,7 @@ try {
     const reply=json=>route.fulfill({json})
     if(path.endsWith('/collection-support')){
       support.push(req.postDataJSON())
-      return reply({environment:env.name,checkedAt:now,workflow:'matched',agent:'unverified',process:'absent',
+      return reply({environment:env.name,checkedAt:now,workflow:support.length===1?'absent':'matched',agent:'unverified',process:'absent',
         evidence:{app:'candidate',runtime:'management',skill:'unseen',businessSkill:'unseen'}})
     }
     if(path.endsWith('/connection'))return reply(status())
@@ -250,11 +250,19 @@ try {
   await expect(dependencies.first()).toContainText('Exportable procedure')
   await expect(dependencies.first()).toContainText('Design only')
   expect(support).toEqual([])
+  await expect(button('Review in Studio').first()).toBeVisible()
   await button('Check Studio support').click()
+  await expect(plan).toContainText('New workflow reviews paused')
+  await expect(dependencies.first()).toContainText('This sandbox does not offer workflow creation')
+  await expect(button('Review in Studio')).toHaveCount(0)
+  await plan.getByRole('region',{name:'Studio support'}).getByRole('button',{name:'Check again'}).click()
+  await expect(button('Review in Studio').first()).toBeVisible()
+  await expect(dependencies.first()).toContainText('Inline review ·')
+  await expect(dependencies.first()).not.toContainText('Review missing step binding')
   await expect(dependencies.first()).toContainText('Creation schema matches')
   await expect(dependencies.first()).toContainText('Possible delivery action found')
   await expect(dependencies.first()).toContainText('Creation schema unverified')
-  expect(support).toEqual([{target:{environmentId:env.id,signInKey}}])
+  expect(support).toEqual(Array(2).fill({target:{environmentId:env.id,signInKey}}))
   await checkAccess(page,'Selected collection support')
   await dependencies.first().locator('summary').first().click()
   const files=plan.getByText('Save or resume a selection',{exact:true})

@@ -111,3 +111,17 @@ A deferral or decline is a preference on this device. Key it to the local
 design, relevant preview content and offered revision. Keep company data
 out of the preference. Only an explicit import can create a separate local
 copy. The operating process and connections are never updated here.
+
+### Review support in the selected sandbox (#102, #115)
+
+Keep the collection checklist tied to the current blueprint's step IDs and
+kinds. A missing binding needs review. Never infer a replacement by title.
+Show separate delivery limits for the workflow, inline review, reusable agent,
+app, runtime, instructions and local setup. A service match cannot override a
+design-only start or certify permissions.
+
+The optional sandbox check uses unique tool descriptors only. Once requested,
+pause new planner reviews while checking, on failure or when workflow creation
+is missing or unverified. Allow a new check after correcting the connection.
+Other asset checks do not decide workflow eligibility. Keep existing receipt
+inspection available. Full validation still runs separately before creation.

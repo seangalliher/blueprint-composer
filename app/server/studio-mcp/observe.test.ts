@@ -96,6 +96,10 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       expect(calls).toEqual(['manage_workflows', 'manage_agents'].map(tool => ({
         action: 'describe_actions', parameters: { tool, actions: ['create'] },
       })))
+      contract.onlineTools.push({...contract.onlineTools[1]})
+      await expect(observer.collectionSupport()).rejects.toMatchObject({code:'STUDIO_CONTRACT_CHANGED'})
+      expect(calls).toHaveLength(2)
+      contract.onlineTools.pop()
       contract.calls = []
       expect(await observer.collectionSupport()).toMatchObject({ workflow: 'unverified', agent: 'unverified' })
       contract.onlineTools.pop()

@@ -10,7 +10,7 @@ import { linkCheck } from '../ui/linked-checks'
 import { WorkflowReadback } from './WorkflowReadback'
 import { requestJson } from '../ui/workbench'
 import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
-import { CollectionDependencies, DeploymentSupport } from './CollectionSupport'
+import { CollectionDependencies, DeploymentSupport, WorkflowReview } from './CollectionSupport'
 import { DeploymentSetup } from './DeploymentSetup'
 import { DeploymentSelection } from './DeploymentSelection'
 import type { Choice } from '../ui/deployment-selection'
@@ -143,7 +143,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
         card?.scrollIntoView({ block: 'start' })
       }}
       rows={links} scope={scope} disabled={disabled}/>}
-    <DeploymentSupport disabled={disabled} target={enabled && env?.type?.toLowerCase()==='sandbox' && status?.signInKey &&
+    <DeploymentSupport disabled={disabled || !!active} target={enabled && env?.type?.toLowerCase()==='sandbox' && status?.signInKey &&
       items.some(({d})=>d?.origin?.collection)
       ? {environmentId:env.id,signInKey:status.signInKey} : undefined}>
     {items.map(({c,d,review}) => {
@@ -171,13 +171,13 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
         {b && !blocked && !receipts.length && companyDraftReference(p.id) && <p>Proposed Studio name · {reviewDraftName(p, b.version)}</p>}
         <details>
           <summary>{agents.length} agent {agents.length===1?'step':'steps'} · {controls.length} {controls.length===1?'control':'controls'} to review{collection && ' · '+collection.name+' v'+collection.revision}</summary>
-          {!blocked && <p>Studio can propose an advisory workflow. Check what each step will do during validation.</p>}
+          {!blocked && <p>Check each proposed advisory step during workflow validation.</p>}
           <ul>{[...agents,...controls].map(n => <li key={n.id}>{n.lane} · {n.label} ({n.kind})</li>)}</ul>
           {collection && <>
             <strong>Dependencies to arrange separately</strong>
             <p>Independent reviewer · {collection.assets.workflow.reviewer}</p>
             <p>App owner · {collection.assets.app.ownerRole || 'Unassigned'}</p>
-            <CollectionDependencies assets={collection.assets}/>
+            <CollectionDependencies assets={collection.assets} blueprint={b}/>
             <p>Company setup, standalone agents, apps and skills require separate review. This action installs none of them.</p>
           </>}
         </details>
@@ -206,8 +206,8 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
             <button className="button button-secondary" type="button" disabled={disabled}
               onClick={()=>reselect(d)}>Select current revision</button>
           </div>}
-        {canOpen && <button className="button button-primary" type="button" disabled={disabled} aria-expanded={active===p.id}
-          onClick={() => select(active===p.id ? '' : p.id)}>{active===p.id?'Close review':'Review in Studio'}</button>}
+        {canOpen && <WorkflowReview><button className="button button-primary" type="button" disabled={disabled} aria-expanded={active===p.id}
+          onClick={() => select(active===p.id ? '' : p.id)}>{active===p.id?'Close review':'Review in Studio'}</button></WorkflowReview>}
         {blocked && <button className="button button-secondary" type="button" disabled={disabled} onClick={() => visit(d)}>Open process</button>}
         {canOpen && b && active===p.id && <CheckHistory design={{...d,blueprint:b}} author={author} environment={env!.id} savedLink={savedLink}/>}
       </section>
