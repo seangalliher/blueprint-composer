@@ -262,3 +262,25 @@ gap means slower than target. A zero baseline suppresses relative change.
 The command returns 1 for invalid input or 2 for incomplete comparisons.
 A complete report can still show a breach. Report output contains the
 input observations and should stay private.
+
+## Follow the same rollout over time
+
+Expand **Compare handling time and rework** in the invoice journal and
+choose **Try example**. Select a period to see its comparison with January.
+In the example, March gains capacity but exceeds the reopening ceiling.
+May and July improve on January without that breach. The figures do not
+show what caused the change.
+
+Download the example or use `samples/invoice-trend.json`. The original
+two-period file remains valid. Add up to 24 ordered `followUps` after the
+first comparison. Include each original company, site and environment once,
+the same operating revision, a new `after` period and fresh comparability
+and concurrent-change flags. Use non-overlapping periods of the baseline
+length. Supply null readings where unknown. Use the period's versions for
+corrections. The latest version determines its reading. Include an unchanged
+reference only when measured for that period. Cash figures are per period,
+never cumulative. The CLI returns later comparisons in `followUps` and exits
+with 2 if any period has incomplete pooled or supplied reference evidence.
+
+This preview does not save a performance baseline in the company model.
+Keep the source file for later review.

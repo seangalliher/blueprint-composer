@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { invoiceImpact } from './invoice-impact'
+import trend from '../../../samples/invoice-trend.json'
 import sample from '../../../samples/invoice-impact.json'
 
 it('keeps a breached guardrail alongside gross capacity and a separate reference trend', () => {
@@ -110,4 +111,41 @@ it('suppresses zero-base changes and excludes an affected reference', () => {
   expect(report.pooled?.relativePercent).toBeNull()
   expect(report.additionalMinutesReduced).toBeNull()
   expect(report.reference?.gaps).toHaveLength(1)
+})
+
+it('retains the original baseline, quality breach and independent follow-up readings',()=>{
+  const report=invoiceImpact(trend)
+  expect(report.pooled).toMatchObject({breach:true,status:'Mixed'})
+  expect(report.followUps.map(r=>[r.pooled?.from,r.pooled?.to,r.pooled?.rate,r.status])).toEqual([
+    [20,13,2,'Improved'],[20,12,1,'Improved'],
+  ])
+  expect(report.followUps[0]).toMatchObject({reference:null,additionalMinutesReduced:null})
+  expect(invoiceImpact(sample).followUps).toEqual([])
+})
+
+it('keeps an incomplete period visible without substituting another reading',()=>{
+  const data=structuredClone(trend)
+  Object.assign(data.followUps[0].sites[0].after.versions[0],{eligible:null})
+  const last=data.followUps[1].sites[0].after.versions
+  last.push({...last[0],version:2,recorded:'2026-09-01T00:00:00Z',reason:'Late correction',reopened:60})
+  const [first,second]=invoiceImpact(data).followUps
+  expect(first).toMatchObject({pooled:null,status:'Insufficient evidence'})
+  expect(second.pooled).toMatchObject({rate:6,status:'Mixed'})
+  expect(second.sites[0].row.after.versions).toHaveLength(2)
+})
+
+it('does not accept a changed rollout, overlapping window or missing site',()=>{
+  for(const patch of [{environment:'other'},{site:'other'},{company:'other'},{after:{...trend.followUps[0].sites[0].after,revision:'v3'}},
+    {after:{...trend.followUps[0].sites[0].after,start:'2026-03-31'}}]){
+    const data=structuredClone(trend)
+    Object.assign(data.followUps[0].sites[0],patch)
+    expect(()=>invoiceImpact(data)).toThrow()
+  }
+  const data=structuredClone(trend)
+  data.sites.push({...data.sites[0],site:'West'})
+  expect(()=>invoiceImpact(data)).toThrow()
+  for(const period of data.followUps) period.sites.unshift({...period.sites[0],site:'West'})
+  expect(invoiceImpact(data).followUps[0].sites.map(s=>s.row.site)).toEqual(['Main','West'])
+  data.followUps[0].sites.push(data.followUps[0].sites[0])
+  expect(()=>invoiceImpact(data)).toThrow()
 })

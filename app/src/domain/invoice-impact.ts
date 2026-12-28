@@ -125,8 +125,7 @@ function pool(rows: Totals[]) {
   )
 }
 
-export function invoiceImpact(raw: unknown) {
-  const plan = input.parse(raw)
+function compare(plan: Plan) {
   const { process, population, definition, ceilingPercent, targetMinutes, minimumMinutes, minimumCases } =
     plan
   const sites = plan.sites.map((row) => review(plan, row))
@@ -195,4 +194,41 @@ export function invoiceImpact(raw: unknown) {
     caution:
       'Supplied aggregates only. A change in gross capacity does not establish cash savings or causation.',
   }
+}
+
+const reading = site.omit({ before:true, adopted:true })
+const series = input.extend({
+  followUps:z.array(z.strictObject({
+    sites:z.array(reading).min(1).max(1000),
+    reference:reading.optional(),
+  })).max(24).optional(),
+})
+const scope=(s:Pick<Site,'company'|'site'|'environment'>)=>JSON.stringify([s.company,s.site,s.environment])
+
+export function invoiceImpact(raw:unknown) {
+  const {followUps=[],...plan}=series.parse(raw)
+  let lastEnd=plan.sites.reduce((end,s)=>s.after.end>end?s.after.end:end,plan.reference?.after.end??'')
+  const baseline=compare(plan)
+  const later=followUps.map(period=>{
+    const rows=new Map(period.sites.map(s=>[scope(s),s]))
+    const window=period.sites[0].after
+    if(window.start<=lastEnd || window.end<window.start || rows.size!==period.sites.length)
+      throw Error('Check follow-up dates and duplicate sites.')
+    function bind(original:Site, next?:z.infer<typeof reading>):Site {
+      if(!next || scope(original)!==scope(next) || original.after.revision!==next.after.revision ||
+          next.after.start!==window.start || next.after.end!==window.end)
+        throw Error('Check the follow-up cohort, operating revisions and dates.')
+      return {...original,...next}
+    }
+    const sites=plan.sites.map(original=>{
+      const row=bind(original,rows.get(scope(original)))
+      rows.delete(scope(original))
+      return row
+    })
+    if(rows.size || (period.reference && !plan.reference)) throw Error('Unknown follow-up site.')
+    const reference=period.reference && plan.reference ? bind(plan.reference,period.reference) : undefined
+    lastEnd=window.end
+    return compare({...plan,sites,reference})
+  })
+  return {...baseline,followUps:later}
 }

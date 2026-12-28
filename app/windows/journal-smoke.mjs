@@ -173,6 +173,15 @@ try {
   await impact.getByText('Compare cash spending',{exact:true}).click()
   await expect(impact.getByText('Operating cost reduction · 0.00',{exact:true})).toBeVisible()
   await expect(impact.getByText('Single-period ROI · -100%',{exact:true})).toBeVisible()
+  const periods=impact.getByRole('region',{name:'Performance over time'})
+  await periods.getByRole('button',{name:/2026-05-01/}).press('Enter')
+  await expect(impact).toContainText('Improved · Period 2 of 3')
+  await expect(impact).toContainText('20 → 13 min')
+  await expect(periods).toContainText('Reopening ceiling exceeded')
+  await expect(impact).not.toContainText('3 minutes better')
+  await periods.getByRole('button',{name:/2026-07-01/}).click()
+  await expect(impact).toContainText('20 → 12 min')
+  await expect(impact).not.toContainText('Single-period ROI · -100%')
   const exampleDownload = page.waitForEvent('download')
   await impact.getByRole('link',{name:'Download example JSON'}).click()
   const totals = JSON.parse(readFileSync(await (await exampleDownload).path(),'utf8'))
@@ -192,7 +201,10 @@ try {
     await checkAccess(page,'Invoice effort and rework '+width)
     expect(await impact.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
   }
+  await periods.getByRole('button',{name:/2026-07-01/}).click()
+  await expect(impact).toContainText('Period 3 of 3')
   const multi = structuredClone(totals)
+  delete multi.followUps
   for (const [site, before, after, minutes] of [['Fast',400,100,5], ['Slow',100,400,20]]) {
     const row = structuredClone(multi.sites[0])
     row.company = 'South'

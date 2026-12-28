@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { invoiceImpact } from '../domain/invoice-impact'
-import example from '../../../samples/invoice-impact.json'
+import example from '../../../samples/invoice-trend.json'
 
-type Report = ReturnType<typeof invoiceImpact>
+type Series = ReturnType<typeof invoiceImpact>
+type Report = Series['followUps'][number]
 type Site = Report['sites'][number]
 type Change = NonNullable<Report['pooled']>
 const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
@@ -188,8 +189,37 @@ function Comparison({ report: r }: { report: Report }) {
   )
 }
 
+function Periods({series,label}:{series:Series;label:string}) {
+  const [index,select]=useState(0)
+  const periods=[series,...series.followUps]
+  const report=periods[index]
+  const before=series.sites[0].row.before
+  const aligned=series.sites.every(({row})=>row.before.start===before.start && row.before.end===before.end)
+  return <>
+    {periods.length>1 && <section aria-label="Performance over time">
+      <strong>Did the improvement last?</strong>
+      <p>{aligned?'Baseline · '+before.start+' – '+before.end:'Baseline dates differ by site.'} Each period compares with the original baseline. Select a period to inspect its evidence.</p>
+      <div className="impact-periods">
+        {periods.map((item,i)=>{
+          const {after}=item.sites[0].row
+          const same=item.sites.every(({row})=>row.after.start===after.start && row.after.end===after.end)
+          const breach=item.sites.some(s=>s.result?.breach)
+          return <button type="button" key={i} aria-pressed={i===index} onClick={()=>select(i)}>
+            <strong>{same?after.start+' – '+after.end:'Different site dates'}</strong>
+            <span>{item.status}</span>
+            {item.pooled && <span>{amount(item.pooled.to)} min per case · {amount(item.pooled.rate)}% reopened</span>}
+            {breach && <strong>Reopening ceiling exceeded</strong>}
+          </button>
+        })}
+      </div>
+    </section>}
+    <div role="status">{label} · {report.status}{periods.length>1 && ' · Period '+(index+1)+' of '+periods.length}</div>
+    <Comparison key={index} report={report} />
+  </>
+}
+
 function Preview() {
-  const [data, set] = useState<{ label: string; report: Report }>()
+  const [data, set] = useState<{ id:number; label: string; report: Series }>()
   const [error, warn] = useState('')
   const serial = useRef(0)
   function clear() {
@@ -207,10 +237,10 @@ function Preview() {
     try {
       const raw = await file.text()
       if (id === serial.current)
-        set({ label: 'Local file · Unverified', report: invoiceImpact(JSON.parse(raw)) })
+        set({ id, label: 'Local file · Unverified', report: invoiceImpact(JSON.parse(raw)) })
     } catch {
       if (id === serial.current)
-        warn('Could not read these totals. Check the dates, counts and fields against the example JSON.')
+        warn('Could not read these totals. Check the dates, counts and fields against the example JSON. Follow-ups need the same sites and revisions in later, non-overlapping periods.')
     }
   }
   return (
@@ -224,7 +254,7 @@ function Preview() {
         type="button"
         onClick={() => {
           clear()
-          set({ label: 'Synthetic example', report: invoiceImpact(example) })
+          set({ id:serial.current, label: 'Synthetic example', report: invoiceImpact(example) })
         }}
       >
         Try example
@@ -245,10 +275,10 @@ function Preview() {
         />
       </label>
       {error && <p role="alert">{error}</p>}
-      <div role="status">{data && data.label + ' · ' + data.report.status}</div>
+      {!data && <div role="status" />}
       {data && (
         <>
-          <Comparison report={data.report} />
+          <Periods key={data.id} series={data.report} label={data.label} />
           <button type="button" className="button button-secondary" onClick={clear}>
             Clear comparison
           </button>

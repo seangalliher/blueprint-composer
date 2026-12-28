@@ -152,6 +152,10 @@
 .journal button {margin:6px}
 .invoice-impact { min-width: 0; overflow-wrap: anywhere; padding-block: 8px; }
 .invoice-impact :is(label,input,[role="status"]) { display:block; max-width:100%; min-width:0; margin-block:10px; }
+.impact-periods { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:8px; }
+.impact-periods button { display:grid; align-content:start; text-align:start; gap:5px; padding:12px; border-radius:10px; font:inherit; cursor:pointer; color:var(--pbc-text); background:var(--pbc-surface); border:1px solid var(--pbc-border-strong); }
+.impact-periods button:is(:hover,[aria-pressed=true]) { background:var(--pbc-surface-soft); border-color:var(--pbc-link); }
+.impact-periods button[aria-pressed=true] { box-shadow:inset 0 -4px var(--pbc-link); }
 .invoice-impact summary { padding-block:8px; cursor:pointer; }
 .invoice-impact [role="status"] { font-weight:700; color:var(--pbc-link); }
 .impact-measures { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:10px; }

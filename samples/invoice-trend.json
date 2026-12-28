@@ -1,0 +1,177 @@
+{
+  "process": "Supplier invoice exceptions",
+  "population": "All exceptions including failed and manual cases",
+  "definition": "Total human handling minutes and unique cases reopened within 14 days, grouped by opened date",
+  "ceilingPercent": 3,
+  "targetMinutes": 15,
+  "minimumMinutes": 1,
+  "minimumCases": 100,
+  "sites": [
+    {
+      "company": "North",
+      "site": "Main",
+      "environment": "Synthetic",
+      "adopted": "2026-02-10",
+      "comparable": true,
+      "overlappingChanges": false,
+      "before": {
+        "start": "2026-01-01",
+        "end": "2026-01-31",
+        "revision": "v1",
+        "source": "Synthetic invoice register",
+        "versions": [
+          {
+            "version": 1,
+            "recorded": "2026-02-20T10:00:00Z",
+            "reason": "Initial count",
+            "eligible": 1000,
+            "cases": 1000,
+            "cash": {
+              "currency": "USD",
+              "source": "Synthetic expense register",
+              "allocation": "North-Jan",
+              "basis": "Dedicated invoice desk payroll and allocated invoices for this site only",
+              "reviewed": true,
+              "labor": "12000",
+              "credits": "0",
+              "licenses": "200",
+              "operations": "300",
+              "implementation": "0"
+            },
+            "minutes": 20000,
+            "reopened": 20
+          }
+        ]
+      },
+      "after": {
+        "start": "2026-03-01",
+        "end": "2026-03-31",
+        "revision": "v2",
+        "source": "Synthetic invoice register",
+        "versions": [
+          {
+            "version": 1,
+            "recorded": "2026-04-20T10:00:00Z",
+            "reason": "Initial count",
+            "eligible": 1000,
+            "cases": 1000,
+            "cash": {
+              "currency": "USD",
+              "source": "Synthetic expense register",
+              "allocation": "North-Mar",
+              "basis": "Same payroll and allocation. Staff used released time on other work.",
+              "reviewed": true,
+              "labor": "12000",
+              "credits": "75",
+              "licenses": "225",
+              "operations": "200",
+              "implementation": "500"
+            },
+            "minutes": 14000,
+            "reopened": 50
+          }
+        ]
+      }
+    }
+  ],
+  "reference": {
+    "company": "West",
+    "site": "Main",
+    "environment": "Synthetic",
+    "adopted": null,
+    "comparable": true,
+    "overlappingChanges": false,
+    "before": {
+      "start": "2026-01-01",
+      "end": "2026-01-31",
+      "revision": "v1",
+      "source": "Synthetic invoice register",
+      "versions": [
+        {
+          "version": 1,
+          "recorded": "2026-02-20T10:00:00Z",
+          "reason": "Initial count",
+          "eligible": 1000,
+          "cases": 1000,
+          "minutes": 20000,
+          "reopened": 20
+        }
+      ]
+    },
+    "after": {
+      "start": "2026-03-01",
+      "end": "2026-03-31",
+      "revision": "v1",
+      "source": "Synthetic invoice register",
+      "versions": [
+        {
+          "version": 1,
+          "recorded": "2026-04-20T10:00:00Z",
+          "reason": "Initial count",
+          "eligible": 1000,
+          "cases": 1000,
+          "minutes": 17000,
+          "reopened": 20
+        }
+      ]
+    }
+  },
+  "followUps": [
+    {
+      "sites": [
+        {
+          "company": "North",
+          "site": "Main",
+          "environment": "Synthetic",
+          "comparable": true,
+          "overlappingChanges": false,
+          "after": {
+            "start": "2026-05-01",
+            "end": "2026-05-31",
+            "source": "Synthetic invoice register",
+            "revision": "v2",
+            "versions": [
+              {
+                "version": 1,
+                "recorded": "2026-06-20T10:00:00Z",
+                "reason": "Initial count",
+                "eligible": 1000,
+                "cases": 1000,
+                "minutes": 13000,
+                "reopened": 20
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "sites": [
+        {
+          "company": "North",
+          "site": "Main",
+          "environment": "Synthetic",
+          "comparable": true,
+          "overlappingChanges": false,
+          "after": {
+            "start": "2026-07-01",
+            "end": "2026-07-31",
+            "source": "Synthetic invoice register",
+            "revision": "v2",
+            "versions": [
+              {
+                "version": 1,
+                "recorded": "2026-08-20T10:00:00Z",
+                "reason": "Initial count",
+                "eligible": 1000,
+                "cases": 1000,
+                "minutes": 12000,
+                "reopened": 10
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
