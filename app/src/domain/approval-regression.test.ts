@@ -229,3 +229,43 @@ it('traces a bypass of the final review pair even when intake approval remains',
   draft.edges.push(edge('next-split','replacement'),edge('replacement','next-save'))
   expect(inspectLinks(original,draft,links).forward.some(r=>r.bypass)).toBe(false)
 })
+
+it('traces unlabeled decisions across explicit ID mappings and catches lost actions even when outcomes stay the same', () => {
+  const before = structuredClone(shared)
+  before.nodes.push(node('accept','rule'),node('revise','rule'))
+  before.edges = [edge('start','review'), edge('review','accept'), edge('review','revise'),
+    edge('revise','stop'), edge('revise','review'), edge('accept','save'), edge('save','finish')]
+  const after = structuredClone(before)
+  after.version++
+  const links = before.nodes.map(n => ({from:n.id,to:'next-'+n.id}))
+  after.nodes.forEach(n => n.id = 'next-'+n.id)
+  after.edges.forEach(e => {e.from = 'next-'+e.from; e.to = 'next-'+e.to})
+  const review = () => inspectLinks(before,after,links).forward.find(r => r.step.id === 'review')!.concerns
+  expect(review()).toEqual([])
+  after.edges.push(edge('next-revise','next-save'))
+  expect(review()).toContain('revise can now reach save without another approval here')
+  after.edges[5] = edge('next-accept','next-finish')
+  expect(review()).toContain('accept no longer reaches action · save')
+  after.edges[1].label = 'Decision'
+  after.edges[2].label = 'Decision'
+  expect(review()).toContain('Multiple exits named Decision. Review each path.')
+})
+
+it('requests a review for a replacement route even when neither original alternative is mandatory', () => {
+  const before = structuredClone(shared)
+  before.nodes.push(node('delegate','approval'))
+  before.edges.push(edge('start','delegate'),edge('delegate','save'))
+  const after = structuredClone(before)
+  after.version++
+  after.nodes.push(node('backup','approval'))
+  after.edges.push(edge('start','backup'),edge('backup','save'))
+  const checks = draftApprovalChecks(before,after)!.findings
+  expect(checks.map(row => row.id)).toEqual(['review','delegate'])
+  expect(checks.every(row => !row.issues.length && row.review.includes('Verify new reviewer backup for save.'))).toBe(true)
+  const review = inspectLinks(before,after,initialLinks(before,after)).forward.find(r=>r.step.id==='delegate')!
+  expect(review.bypass).toBeUndefined()
+  expect(review.concerns).toContain('Verify new reviewer backup for save.')
+  after.edges.pop()
+  after.edges.push(edge('backup','delegate'))
+  expect(draftApprovalChecks(before,after)!.findings).toEqual([])
+})

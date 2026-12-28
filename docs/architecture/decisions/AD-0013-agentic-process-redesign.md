@@ -273,3 +273,17 @@ future evidence option. [ADAS](https://github.com/ShengranHu/ADAS) contributes
 candidate-archive ideas, not permission for untrusted code execution. The
 [2026 survey](https://arxiv.org/abs/2603.22386v1) informs the separation of static
 design, per-run planning and runtime adaptation. None is an approved dependency.
+
+## Compare approval outcomes across revisions
+
+Match named decisions by their unique label. For an unlabeled exit use
+only a one-to-one link between destination steps. Flag ambiguous branches
+for human review. Trace mapped actions as well as final outcomes until
+the next visit to the same approval. Check for lost required work even
+when both routes reach the same end.
+
+A new reviewer on a route around the previous alternatives warrants a
+responsibility check. Report that separately from a route with no reviewer.
+An additional sign-off that still requires an original reviewer is not
+a replacement. These are local reachability checks and cannot establish
+that a person has permission to approve a transaction.

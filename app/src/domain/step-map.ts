@@ -50,6 +50,21 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
   const earlier = controlGraph(before)
   const later = controlGraph(after)
   const finalPaths = earlier && later && finalReviewPaths(earlier,later,links)
+  const sources = new Map<string, string[]>()
+  const destinations = new Map<string, string[]>()
+  for (const { from, to } of links) {
+    if (!sources.has(to)) sources.set(to, [])
+    if (!destinations.has(from)) destinations.set(from, [])
+    sources.get(to)!.push(from)
+    destinations.get(from)!.push(to)
+  }
+  // IDs are revision-specific. An unlabeled exit has a counterpart only
+  // when its destination is linked in both directions without a split.
+  function priorExit(key: string) {
+    if (key.startsWith('label:')) return key
+    const ids = sources.get(key.slice('step:'.length))
+    if (ids?.length === 1 && destinations.get(ids[0])?.length === 1) return 'step:' + ids[0]
+  }
   return (id: string, checks: Blueprint['nodes'], concerns: string[]) => {
     if (!earlier || !later) {
       concerns.push('Cannot compare routes · check triggers, references and outcomes')
@@ -66,15 +81,28 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
         const kind = earlier.nodes.get(l.from)?.kind
         return (kind==='action' || kind==='end') && later.nodes.get(l.to)?.kind===kind && earlier.all.has(l.from)
       })
+      const mapped = new Set(targets.map(link => link.to))
       for (const [key, outcome] of later.branches(checks[0].id)) {
-        const original = prior.get(key)
-        if (!original || original.ambiguous || outcome.ambiguous) continue
+        const previous = priorExit(key)
+        const original = previous && prior.get(previous)
+        if (outcome.ambiguous || (original && original.ambiguous)) {
+          concerns.push('Multiple exits named ' + outcome.name + '. Review each path.')
+          continue
+        }
+        if (!original) continue
         const exposed = new Set(targets.filter(l => outcome.steps.has(l.to) && !original.steps.has(l.from)).map(l => l.to))
         for (const target of exposed)
           concerns.push(outcome.name+' can now reach '+later.nodes.get(target)!.label+' without another approval here')
-        for (const target of new Set(targets.filter(l=>original.steps.has(l.from) && !outcome.steps.has(l.to) &&
-          later.nodes.get(l.to)?.kind==='end').map(l=>l.to)))
-          concerns.push(outcome.name+' no longer reaches outcome · '+later.nodes.get(target)!.label)
+        const lost = targets.filter(l => original.steps.has(l.from) && !outcome.steps.has(l.to))
+        for (const target of new Set(lost.map(l => l.to))) {
+          const node = later.nodes.get(target)!
+          concerns.push(outcome.name + ' no longer reaches ' + (node.kind === 'end' ? 'outcome' : 'action') + ' · ' + node.label)
+        }
+        for (const target of outcome.steps) {
+          const node = later.nodes.get(target)!
+          if ((node.kind === 'action' || node.kind === 'end') && !mapped.has(target))
+            concerns.push('New or unmapped ' + (node.kind === 'end' ? 'outcome' : 'action') + ' on ' + outcome.name + ' · ' + node.label)
+        }
       }
     }
     const optional = earlier.reachable(id)
@@ -85,7 +113,8 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
     for (const link of links) {
       if (!alternatives.has(link.from) || uncovered.has(link.to) ||
           earlier.nodes.get(link.from)?.kind!==later.nodes.get(link.to)?.kind) continue
-      const paths = finalPaths?.(link.from)
+      if (finalPaths) concerns.push(...finalPaths.replacements(link.from,link.to))
+      const paths = finalPaths?.bypass(link.from)
       if (paths?.has(link.to)) finalBypasses.set(link.to,paths)
     }
     const protectedTargets = new Set<string>()

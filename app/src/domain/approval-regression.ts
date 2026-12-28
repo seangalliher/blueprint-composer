@@ -82,7 +82,19 @@ export function finalReviewPaths(a:Graph,b:Graph,links:{from:string,to:string}[]
   const retained = new Set(mapped.map(l=>l.to))
   const added = [...b.approvals].filter(id=>!retained.has(id))
   const cache = new Map<string,ReturnType<Graph['pathsAvoiding']>>()
-  return (target:string) => {
+  const replacementCache = new Map<string,Set<string>>()
+  function replacements(target:string, later:string) {
+    const reviewers = a.last.get(target)
+    if (!added.length || !reviewers || reviewers.size < 2) return []
+    if (!replacementCache.has(target)) {
+      const blocked = new Set(mapped.filter(l => reviewers.has(l.from)).map(l => l.to))
+      replacementCache.set(target, new Set(b.pathsAvoiding(blocked).keys()))
+    }
+    const paths = replacementCache.get(target)!
+    return added.filter(id => paths.has(id) && b.last.get(later)?.has(id))
+      .map(id => 'Verify new reviewer ' + b.nodes.get(id)!.label + ' for ' + b.nodes.get(later)!.label + '.')
+  }
+  function bypass(target:string) {
     const reviewers = a.last.get(target)
     if (!reviewers || reviewers.size<2 || reviewers.size===a.approvals.size) return
     if (!cache.has(target)) {
@@ -92,6 +104,7 @@ export function finalReviewPaths(a:Graph,b:Graph,links:{from:string,to:string}[]
     }
     return cache.get(target)
   }
+  return { bypass, replacements }
 }
 
 export function checkApprovals(source: Blueprint, local: Blueprint) {
@@ -143,7 +156,8 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
       const target=b.nodes.get(key)
       if (!target || target.kind!==a.nodes.get(key)?.kind) continue
       if (b.unreviewed.has(key)) issues.push('Can reach '+target.label+' without any approval.')
-      else if (finalPaths(key)?.has(key)) issues.push('Can reach '+target.label+' without the previous final reviewers.')
+      else if (finalPaths.bypass(key)?.has(key)) issues.push('Can reach '+target.label+' without the previous final reviewers.')
+      review.push(...finalPaths.replacements(key, key))
     }
     for (const n of source.nodes) {
       if (n.id===id || !a.all.has(n.id) || before.has(n.id)) continue
