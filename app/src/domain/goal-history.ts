@@ -60,6 +60,28 @@ function items({model,designs}:GoalSnapshot) {
   return rows
 }
 
+// Expand just the requested path. Related work does not inflate the change count.
+export function traceGoal(snapshot:GoalSnapshot,key:string) {
+  const {model}=snapshot
+  const index=items(snapshot)
+  const row=index.get(key)
+  if(!row || (row.kind!=='Process' && row.kind!=='Key result')) return null
+  const objectives=model.objectives.flatMap(o=>o.results.map(result=>({objective:o,result})))
+  const target=objectives.find(({result})=>'result:'+result.id===key)
+  const groups=model.capabilities.flatMap(capability=>{
+    const processKey=(p:ProcessLink)=>JSON.stringify([capability.id,p.processId])
+    if(target) {
+      if(!target.result.capabilities.includes(capability.id)) return []
+      return [{name:capability.name,links:capability.processes.map(p=>index.get(processKey(p))!)}]
+    }
+    if(!capability.processes.some(p=>processKey(p)===key)) return []
+    const links=objectives.filter(({result})=>result.capabilities.includes(capability.id))
+      .map(({result})=>index.get('result:'+result.id)!)
+    return [{name:capability.name,links}]
+  })
+  return {strategy:model.strategy,groups}
+}
+
 export function compareGoals(before:GoalSnapshot,after:GoalSnapshot) {
   if(before.model.companyId!==after.model.companyId || before.model.version>=after.model.version)
     throw Error('Choose two revisions of the same company in chronological order.')

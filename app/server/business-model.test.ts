@@ -1,7 +1,7 @@
 import { it, expect, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { compareGoals, designKey } from '../src/domain/goal-history.js'
+import { compareGoals, traceGoal, designKey } from '../src/domain/goal-history.js'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -122,11 +122,22 @@ it('keeps historical company goals distinct and checks every link against its co
     expect(changes.filter(r=>r.left?.kind==='Objective').map(r=>r.status)).toEqual(['Changed','Unchanged'])
     const process=changes.find(r=>r.right?.kind==='Process')!
     expect(process.status).toBe('Changed')
+    const resultKey='result:'+two.objectives[0].results[0].id
+    const oldTrace=traceGoal(next,resultKey)!
+    expect(oldTrace.groups[0].name).toBe('Payables')
+    expect(oldTrace.groups[0].links[0].details).toContain('Owner · AP')
+    expect(traceGoal(last,resultKey)?.groups[0].links[0].details).toContain('Owner · Regional controller')
+    expect(traceGoal(last,process.key)?.groups[0].links.map(item=>item.details[1]))
+      .toEqual(['Pay on time · New owner','Pay on time · Buyer'])
+    expect(traceGoal(s.goalSnapshot(b.id,1),process.key)).toBeNull()
+    expect(traceGoal(s.goalSnapshot(b.id,1),resultKey)).toBeNull()
     expect(process.left?.details).toContain('Owner · AP')
     expect(process.right?.details).toContain('Owner · Regional controller')
     expect(changes.find(r=>r.right?.kind==='Capability')?.status).toBe('Changed')
     const fourth=s.saveCompanyModel({...third,capabilities:[{...cap,processes:[]}]})
     expect(compareGoals(last,s.goalSnapshot(a.id,fourth.version)).find(r=>r.left?.kind==='Process')?.status).toBe('Removed')
+    expect(traceGoal(s.goalSnapshot(a.id,fourth.version),process.key)).toBeNull()
+    expect(traceGoal(s.goalSnapshot(a.id,fourth.version),resultKey)?.groups[0].links).toEqual([])
     expect(s.companyModel(a.id)).toEqual(fourth)
     s.close()
     const sql=new DatabaseSync(join(path,'blueprints.sqlite'))
@@ -139,6 +150,7 @@ it('keeps historical company goals distinct and checks every link against its co
     const partial=s.goalSnapshot(a.id,1)
     expect(partial.recorded).toBeNull()
     expect(partial.company).toBeNull()
+    expect(traceGoal(partial,resultKey)?.groups[0].links[0].unavailable).toBe(true)
     expect(partial.designs[designKey(first)]).toBeNull()
     expect(compareGoals(partial,last).find(r=>r.left?.kind==='Process')?.status).toBe('Unknown')
   } finally {

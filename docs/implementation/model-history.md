@@ -38,6 +38,15 @@ of company goals. Choose the earlier and later revisions. **Earlier** and
 when, for example, a payment target changed while its supporting process
 and agent stayed the same.
 
+Choose **Trace supporting work** below a key result to see the processes,
+owners, agent steps and workflow links behind each revision of the target.
+For example, raising the on-time payment target from 98% to 99% can leave
+the invoice process unchanged. Its design still appears in the trace.
+Choose **Include unchanged**, then **Trace business targets** under the
+process to see which objectives and owners depend on that capability.
+Switching revisions closes the trace. The comparison counts changes to the
+saved design only. It cannot show whether invoices were paid faster.
+
 Each side shows the recorded strategy, objectives, owners, key results,
 capabilities and process links. The process view uses the exact linked
 process and blueprint revisions. It lists the owner, agent step labels

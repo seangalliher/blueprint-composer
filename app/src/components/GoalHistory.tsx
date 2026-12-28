@@ -1,12 +1,36 @@
 import { useEffect, useState } from 'react'
 import type { BusinessModel } from '../domain/business-model'
-import { compareGoals, type GoalSnapshot } from '../domain/goal-history'
+import { compareGoals, traceGoal, type GoalSnapshot } from '../domain/goal-history'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
+
+function GoalTrace({data,id,process}:{data:[GoalSnapshot,GoalSnapshot];id:string;process:boolean}) {
+  return <div className="goal-row">
+    {data.map(snapshot=>{
+      const path=traceGoal(snapshot,id)
+      return <div key={snapshot.model.version}>
+        <small>Revision {snapshot.model.version}</small>
+        {!path?<p>Absent from this design</p>:<>
+          <p>Strategy · {path.strategy}</p>
+          {!path.groups.length && <p>No linked capabilities in this revision.</p>}
+          {path.groups.map((group,i)=><div key={i}>
+            <strong>Through {group.name}</strong>
+            {!group.links.length && <p>{process?'No linked targets':'No linked processes'} in this revision.</p>}
+            {group.links.map((link,n)=><div className="goal-link" key={n}>
+              <strong>{link.unavailable?'Process name unknown':link.label}</strong>
+              {link.details.map((detail,j)=><p key={j}>{detail}</p>)}
+            </div>)}
+          </div>)}
+        </>}
+      </div>
+    })}
+  </div>
+}
 
 function GoalComparison({company,earlier,later}:{company:string;earlier:number;later:number}) {
   const [data,set]=useState<[GoalSnapshot,GoalSnapshot]|'error'>()
   const [all,show]=useState(false)
+  const [trace,expand]=useState<string>()
   useEffect(()=>{
     const controller=new AbortController()
     async function read(version:number) {
@@ -54,6 +78,13 @@ function GoalComparison({company,earlier,later}:{company:string;earlier:number;l
             </>}
           </div>)}
         </div>
+        {(row.kind==='Key result' || row.kind==='Process') && <>
+          <button type="button" aria-expanded={trace===key} onClick={()=>expand(trace===key?undefined:key)}>
+            {row.kind==='Process'?'Trace business targets':'Trace supporting work'}
+            <span className="sr-only"> · {row.label}</span>
+          </button>
+          {trace===key && <GoalTrace data={data} id={key} process={row.kind==='Process'}/>}
+        </>}
       </div>
     })}
   </>

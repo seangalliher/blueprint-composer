@@ -165,6 +165,8 @@
 .goal-history .goal-row :is(strong,select) { display:block; margin-block:6px; }
 .goal-history .goal-row p { margin-block:6px; }
 .goal-history .goal-difference { padding:12px 0; }
+.goal-history .goal-difference button { margin-block:8px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.goal-history .goal-link { border-inline-start:3px solid var(--pbc-border); padding-inline-start:12px; margin-block:12px; }
 .goal-history .goal-difference h3 { margin:0 0 8px; font-size:1rem; }
 .goal-history .goal-difference .goal-row { background:var(--pbc-surface-soft); padding:12px; border-radius:8px; }
 .company-goals {
