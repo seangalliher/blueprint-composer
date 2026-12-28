@@ -69,4 +69,25 @@ per 100 fully delivered split invoices and median review time before and
 after. Also check for missed shortages and skipped approvals. A faster
 review that loses either control is a reason to revisit the design.
 
+## Prepare an improvement for review
+
+After a follow-up outcome review that keeps the current design, choose
+**Preview reusable design**. **Keep private** opens the starter-based local
+copy. To propose the early receipt check, select a private repository or
+community contribution. Both paths rebuild a synthetic proposal from
+[revision 2](https://github.com/seangalliher/process-blueprints/blob/5f6e1200d6e0cc65f1ec61f04db807c5da58d00a/vendor-invoice-exceptions/collection.json).
+No local case, metric, owner or comment is an input.
+
+Read the blueprint and review brief, check credits and distribution rights,
+then download both. Changing the destination resets this confirmation.
+The brief lists the source and proposed file hashes, expected behavior and
+open tests. The gate expects a verified receipt total. The separate Python
+exercise above tests aggregation. Importing a blueprint does not install
+that code.
+
+Use the brief as a pull request description in your chosen repository. Your
+GitHub identity and any extra text you enter there will be visible to the
+repository audience. Ask a second owner to reproduce the cases before
+recommending adoption. Composer sends nothing to GitHub.
+
 [Return to the company model](../company-factory.md)

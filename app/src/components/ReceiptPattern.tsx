@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { receiptPattern } from '../domain/receipt-pattern'
+import { receiptPattern, receiptProposal } from '../domain/receipt-pattern'
 import { downloadText } from '../ui/workbench'
 
 export function ReceiptPattern() {
   const [file, show] = useState('')
+  const [proposal,preview]=useState<Awaited<ReturnType<typeof receiptProposal>>>()
+  const [destination,choose]=useState('private')
+  const [approved,confirmRights]=useState(false)
   const [error, fail] = useState(false)
   return (
     <section aria-label="Reusable receipt check">
@@ -16,6 +19,8 @@ export function ReceiptPattern() {
           type="button"
           onClick={async () => {
             try {
+              const {default:published}=await import('../../../samples/company-models/invoice-collection-r2.json?raw')
+              preview(await receiptProposal(published))
               show(await receiptPattern())
               fail(false)
             } catch {
@@ -31,11 +36,26 @@ export function ReceiptPattern() {
             Compare the order and receipt before invoice review. Hold missing or mismatched receipts.
             Review local controls after importing in Blueprint Library.
           </p>
+          <label>Sharing preference<select value={destination} onChange={e=>{choose(e.target.value);confirmRights(false)}}>
+            <option value="private">Keep private</option>
+            <option value="team">Propose in a private repository</option>
+            <option value="community">Prepare community contribution</option>
+          </select></label>
+          {destination==='private' ? <>
           <textarea readOnly aria-label="Exact blueprint file" rows={6} value={file} />
           <button type="button" onClick={() => downloadText('early-receipt-check.json', file)}>
             Download receipt blueprint
           </button>
-          <button type="button" onClick={() => show('')}>
+          </> : proposal && <>
+            <p>{destination==='team'?'Use your organization’s private GitHub repository. Check who can read it first.':'Anyone could see a public pull request, including your GitHub identity.'} This preview starts from the published invoice collection, revision 2. Nothing is uploaded.</p>
+            <textarea readOnly aria-label="Proposed review brief" rows={9} value={proposal.brief}/>
+            <textarea readOnly aria-label="Proposed blueprint file" rows={5} value={proposal.file}/>
+            <label><input type="checkbox" checked={approved} onChange={e=>confirmRights(e.target.checked)}/> I reviewed both files, credits and sharing rights for this destination.</label>
+            <button type="button" disabled={!approved} onClick={()=>downloadText('early-receipt-check.json',proposal.file)}>Save proposed blueprint</button>
+            <button type="button" disabled={!approved} onClick={()=>downloadText('receipt-review.md',proposal.brief,'text/markdown')}>Save review brief</button>
+            <p>Create a branch in {destination==='team'?'your private repository':'your fork of the process-blueprints library'}. Add the blueprint and use the brief as your pull request description. Ask a maintainer to review the sample and its permissions.</p>
+          </>}
+          <button type="button" onClick={() => {show('');choose('private');confirmRights(false)}}>
             Close preview
           </button>
         </>

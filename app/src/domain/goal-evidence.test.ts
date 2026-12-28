@@ -1,6 +1,6 @@
 import { effortCheck, effortGap, priorEstimate } from './effort-check'
 import { illustrative, levers } from './process-comparison'
-import { receiptPattern, receiptReference } from './receipt-pattern'
+import { receiptPattern, receiptProposal, receiptReference } from './receipt-pattern'
 import { collectionKey } from './collections'
 import { importProcessPack, decodeProcessPack, encodeProcessPack, portableHash } from './process-packs'
 import { invoiceStarter } from './library-pack'
@@ -61,6 +61,22 @@ it('requires service verification for a current operating revision', () => {
   copy.p.workflows[0].verification='service-verified'
   copy.p.workflows[0].serviceRevision='unversioned'
   expect(goalEvidence(copy,old,now)[0].revisionCurrent).toBe(false)
+})
+
+it('pins a proposal to the actual public collection and excludes local context',async()=>{
+  const {default:raw}=await import('../../../samples/company-models/invoice-collection-r2.json?raw')
+  const {file,brief}=await receiptProposal(raw)
+  const pack=decodeProcessPack(file)
+  const hash=await portableHash(raw)
+  expect(pack.references[0].locator).toBe('parents/'+hash.slice(7))
+  expect(pack.revision).toBe(3)
+  expect(brief).toContain(hash)
+  expect(brief).toContain(await portableHash(file))
+  expect(brief).toContain('AP review')
+  expect(brief).toContain('independent reproduction pending')
+  expect(pack.blueprints[0].nodes.some(n=>n.kind==='approval')).toBe(true)
+  expect(pack.processes[0].process.workflows).toEqual([])
+  await expect(receiptProposal(raw+' ')).rejects.toThrow('Unknown public starter')
 })
 
 it('round trips the generalized receipt design with the public parent only', async () => {

@@ -2,8 +2,9 @@ import { collectionKey, invoiceCollection, rebaseCollection, type Collection } f
 import type { Blueprint } from './contracts'
 import { fork } from './invoice-redesign'
 import { invoiceStarter, libraryPack } from './library-pack'
-import { originFor } from './lineage'
-import { canonicalJson, encodeProcessPack, portableHash, validateProcessPack } from './process-packs'
+import { publicCollection } from './review-selection'
+import { originFor, libraryUrl } from './lineage'
+import { canonicalJson, decodeProcessPack, encodeProcessPack, portableHash, validateProcessPack } from './process-packs'
 import { getSeedBlueprints } from './seeds'
 
 const title = 'Supplier invoice review with an early receipt check'
@@ -36,10 +37,13 @@ export function receiptReference(b: Blueprint, collection?: Collection) {
 }
 
 // Reconstruct the general method. No local blueprint, sample or review is an input.
-export async function receiptPattern() {
-  const seed = getSeedBlueprints().find((b) => b.id === 'invoice-exception-triage')!
-  const original = await invoiceStarter(seed)
-  const parent = originFor(original, await portableHash(encodeProcessPack(original)))
+export async function receiptPattern(published?:string) {
+  if(published!==undefined && await portableHash(published)!==publicCollection)throw Error('Unknown public starter')
+  const original = published===undefined
+    ? await invoiceStarter(getSeedBlueprints().find((b) => b.id === 'invoice-exception-triage')!)
+    : decodeProcessPack(published)
+  const seed=original.blueprints[0]
+  const parent = originFor(original, await portableHash(published??encodeProcessPack(original)))
   const design = fork(seed, 'Prevention')
   design.name = title
   design.summary =
@@ -54,4 +58,30 @@ export async function receiptPattern() {
   next.sources[0].revision = String(next.revision)
   next.references[0].revision = 'Added a receiving check and hold before invoice review'
   return encodeProcessPack(validateProcessPack(next))
+}
+
+export async function receiptProposal(published:string){
+  const file=await receiptPattern(published)
+  const digest=await portableHash(file)
+  const pack=decodeProcessPack(file)
+  const upstream=libraryUrl+'/blob/5f6e1200d6e0cc65f1ec61f04db807c5da58d00a/vendor-invoice-exceptions/collection.json'
+  const brief=[
+    '# Review delivery evidence before the invoice arrives',
+    'Proposed revision '+pack.revision+' · synthetic design for review only',
+    'Source · '+upstream,
+    'Parent revision 2 · '+publicCollection,
+    'Proposed file · '+digest,
+    ...pack.sources.map(s=>s.owner+' · '+s.rights.basis),
+    '## Change and rationale',
+    'Check the order against confirmed receipts at Receiving. Hold a mismatch for investigation before AP review. An early check could prevent a false shortage flag when deliveries arrive separately.',
+    '## Synthetic checks for the reviewer',
+    '- Ten ordered, eight confirmed. Keep the hold. A slip for two more units is insufficient.',
+    '- Eight confirmed Monday and two confirmed Tuesday on the same line. Reading only Monday gives a false shortage. With ten confirmed, continue invoice review.',
+    '- A duplicate or reversed receipt cannot close the gap. Reconcile it manually. Even a full quantity match requires AP review. No automatic approval, posting or payment.',
+    '## Limits and evaluation',
+    'Assume one order line and the same unit of measure. The design needs a verified total. It does not implement receipt aggregation or ERP status checks.',
+    'Compare false shortage flags per 100 fully delivered split invoices and time spent by both Receiving and AP. Also check missed shortages and skipped reviews.',
+    'Illustrative expectations only. Sandbox testing and independent reproduction pending. Obtain process owner and repository maintainer review before adoption.',
+  ].join('\n\n')
+  return {file,brief}
 }
