@@ -26,6 +26,24 @@
   </section>
   <aside aria-label="Selected object">
     <small id="kind"></small><h2 aria-live="polite" id="name"></h2><p id="path"></p>
+    <section id="package">
+      <details id="compare">
+        <summary>Simulate capacity</summary>
+        <label for="demand">Monthly invoice volume</label>
+        <select id="demand"><option value="100">Baseline</option><option value="150">50% higher</option><option value="200">Double</option></select>
+        <label><input id="outage" type="checkbox"> Agent unavailable</label>
+        <p role="status" id="projection"></p>
+        <p>Illustrative estimates. These settings stay in the preview.</p>
+      </details>
+      <details id="review">
+        <summary>Review in Composer</summary>
+        <p id="scope"></p>
+        <p>Includes the invoice process, roles, workflow, agent, app and skill designs. The Finance and Operations connector is optional. Live use needs your environment, permissions and connections.</p>
+        <p id="terms"></p>
+        <button id="save">Download for review</button>
+        <p>Choose this file in the Blueprint Library to inspect it before adding anything. No automatic deployment.</p>
+      </details>
+    </section>
     <h3>Connections</h3><div id="links"></div>
     <h3>Evidence</h3><div id="evidence"></div>
     <details><summary>Source and scope</summary><p id="credit"></p></details>

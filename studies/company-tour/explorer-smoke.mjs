@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
 import { projection } from './projection.mjs'
-import { examples } from './dist/projection-fixtures.mjs'
+import { examples, readExample } from './dist/projection-fixtures.mjs'
 const { chromium, expect } = createRequire(new URL('../../app/package.json', import.meta.url))(
   '@playwright/test',
 )
@@ -55,6 +55,22 @@ try {
     const loc = (id) => page.locator('#' + id)
     await page.goto(url)
     await expect(loc('metric')).toHaveText('8 of 10 pumps recorded')
+    await expect(loc('name')).toHaveText('Summit Pumps')
+    await loc('review').locator('summary').press('Enter')
+    const original = page.waitForEvent('download')
+    await loc('save').press('Enter')
+    assert.deepEqual(
+      readFileSync(await (await original).path()),
+      readFileSync('../../samples/company-models/summit-pumps.blueprint.json'),
+    )
+    await loc('review').locator('summary').press('Enter')
+    await loc('compare').locator('summary').press('Enter')
+    await loc('demand').selectOption('150')
+    await expect(loc('projection')).toContainText('60 of 360')
+    await expect(loc('projection')).toContainText('15 of 315')
+    await loc('outage').check()
+    await expect(loc('projection')).toContainText('240 of 360')
+    await loc('compare').locator('summary').press('Enter')
     await loc('next').press('Enter')
     await expect(loc('name')).toHaveText('Dock supervisor')
     await loc('previous').press('Enter')
@@ -63,6 +79,17 @@ try {
     await expect(loc('tree').locator('button:visible')).toHaveCount(1)
     await loc('find').press('Enter')
     await expect(loc('name')).toHaveText('Discrepancy analyst')
+    await loc('review').locator('summary').press('Enter')
+    await expect(loc('scope')).toContainText('AG-104')
+    const pending = page.waitForEvent('download')
+    await loc('save').press('Enter')
+    const download = await pending
+    const copy = await readExample(readFileSync(await download.path(), 'utf8'))
+    assert.equal(copy.selected, 'discrepancy-analyst')
+    assert.equal(copy.source.model.revision, first.revision)
+    assert.equal(copy.source.digest, first.digest)
+    assert.equal(copy.values.current, 240)
+    await loc('review').locator('summary').press('Enter')
     await loc('evidence').locator('button').click()
     await expect(loc('time')).toHaveValue('3')
     await loc('space').press('Enter')
@@ -105,6 +132,7 @@ try {
     await expect(loc('play')).toHaveText('Play case')
     await expect(loc('name')).toHaveText('Dock supervisor')
     await loc('company').selectOption({ index: 1 })
+    await expect(loc('package')).toBeHidden()
     for (const view of ['plan', 'space']) {
       await loc(view).press('Enter')
       await loc('time').press('End')

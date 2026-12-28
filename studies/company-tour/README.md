@@ -4,6 +4,20 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Review a selection in Composer
+
+Open **dist/Explorer.html** and choose **Review in Composer** on Summit Pumps.
+**Download original** saves the published file byte for byte. Find **AG-104**
+and choose **Download with selection** to open directly on the discrepancy
+analyst. This copy gets a new file digest and retains the source revision.
+In Composer, open the file in the Blueprint Library and check the selection
+before deciding whether to customize anything. The file carries no workspace
+or connection settings. West Advisory has no downloadable package.
+
+Under **Simulate capacity**, increase volume by 50%. Compare today's process
+with earlier checks, then turn off agent availability. The monthly queue
+estimates are hypothetical and do not alter the saved blueprint.
+
 ## Trace one object in three views
 
 Open **dist/Explorer.html** locally. The web build uses **Explorer.web.html**

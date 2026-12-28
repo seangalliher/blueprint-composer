@@ -88,6 +88,34 @@ try {
     await expect(page.locator('main.drawing-room')).toBeVisible()
     return result.pack.blueprints[0].id
   }
+  // Exercise the actual file picker with the selection downloaded by a visitor.
+  const visitor = await browser.newPage()
+  await visitor.goto(new URL('dist/Explorer.html', import.meta.url).href)
+  await visitor.locator('#find').fill('AG-104')
+  await visitor.locator('#find').press('Enter')
+  await visitor.locator('#review summary').click()
+  const download = visitor.waitForEvent('download')
+  await visitor.locator('#save').click()
+  await page.goto(base + '/?view=portfolio')
+  await button('Blueprint library').click()
+  const writes = []
+  const track = (r) => {
+    if (r.method() !== 'GET' && r.url().includes('/api/')) writes.push(r.url())
+  }
+  page.on('request', track)
+  const pending = page.waitForEvent('filechooser')
+  await button('Import JSON').click()
+  await (await pending).setFiles(await (await download).path())
+  await expect(page.getByRole('heading', { name: 'Discrepancy analyst AG-104' })).toBeFocused()
+  await expect(page.getByText(/Company model · Revision 1 · Illustrative data/)).toBeVisible()
+  await button('Review invoice collection').click()
+  await expect(page.getByText('Summit Pumps · Model v1 · AG-104 · Discrepancy analyst')).toBeVisible()
+  await button('← Back to company preview').click()
+  await expect(page.getByRole('heading', { name: 'Discrepancy analyst AG-104' })).toBeVisible()
+  page.off('request', track)
+  expect(writes).toEqual([])
+  await visitor.close()
+  console.log('Company review preserved revision and selection without saving')
   const originalId = await add(baseline)
   const before = await read(originalId)
   const draftId = await add(proposal)

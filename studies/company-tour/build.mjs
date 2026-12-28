@@ -17,13 +17,13 @@ await build({
   format: 'esm',
   outfile: 'dist/projection-fixtures.mjs',
 })
-const { examples } = await import('./dist/projection-fixtures.mjs')
+const { examples, review } = await import('./dist/projection-fixtures.mjs')
 const explorer = await build({
   entryPoints: ['explorer.js'],
   bundle: true,
   minify: true,
   write: false,
-  define: { EXAMPLES: JSON.stringify(examples) },
+  define: { EXAMPLES: JSON.stringify(examples), REVIEW: JSON.stringify(review) },
 })
 const tokens = read('../../app/src/index.css').split('html[data-theme=')[0]
 const markup = read('explorer.html').replace('/* THEME */', () => tokens + read('explorer.css'))

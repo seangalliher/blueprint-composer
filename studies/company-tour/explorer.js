@@ -1,6 +1,7 @@
 import { createScene } from './explorer-scene.js'
 
 const models = EXAMPLES
+const review = REVIEW
 const el = (id) => document.getElementById(id)
 const company = el('company'),
   find = el('find'),
@@ -75,6 +76,10 @@ function select(id, manual) {
       .slice(0, -1)
       .map((k) => rows.get(k).name)
       .join(' › ') || model.company
+  el('scope').textContent = [model.company, 'revision ' + model.revision, active.name, active.code]
+    .filter(Boolean)
+    .join(' · ')
+  el('save').textContent = active.kind === 'company' ? 'Download original' : 'Download with selection'
   el('links').replaceChildren()
   for (const edge of related) {
     const forward = edge.from === id
@@ -161,6 +166,16 @@ scene.querySelector('canvas').addEventListener('webglcontextlost', unavailable)
 function load(next, params = new URLSearchParams()) {
   model = next
   company.value = model.source
+  el('package').hidden = model !== models[0]
+  el('review').open = el('compare').open = false
+  el('demand').value = '100'
+  el('outage').checked = false
+  compare()
+  el('terms').textContent =
+    model.credit +
+    ' · Credit the author and indicate changes. File format ' +
+    review.format +
+    ' (.blueprint.json).'
   rows = new Map(model.rows.map((o) => [o.id, o]))
   index = 0
   pause()
@@ -229,8 +244,52 @@ function load(next, params = new URLSearchParams()) {
       moment < model.frames.length)
   tick(valid ? moment : 0, false)
   if (row && valid) select(row.id, false)
+  else select(model.rows.find((item) => item.kind === 'company').id, false)
   view(params.get('view') === '3d' || spatial, false)
-  if (!valid) el('notice').textContent = 'Unknown model link. Showing the first sample moment.'
+  if (!valid) el('notice').textContent = 'Unknown model link. Showing the company overview.'
+}
+function compare() {
+  const s = review.scenarios.find(
+    (row) => row.demand === Number(el('demand').value) && row.outage === el('outage').checked,
+  )
+  el('projection').textContent =
+    'Monthly capacity ' +
+    s.limit +
+    ' cases. Current process leaves ' +
+    s.current.queued +
+    ' of ' +
+    s.current.cases +
+    ' waiting. Checking receipts earlier leaves ' +
+    s.earlier.queued +
+    ' of ' +
+    s.earlier.cases +
+    ' waiting.'
+}
+el('demand').onchange = el('outage').onchange = compare
+for (const key of ['review', 'compare'])
+  el(key).ontoggle = () => {
+    if (el(key).open) pause()
+  }
+el('save').onclick = () => {
+  pause()
+  if (model !== models[0]) return
+  const record = review.digests.find((item) => item.id === active.id)
+  if (!record) return
+  const source = JSON.parse(review.raw)
+  const text =
+    record.id === source.payload.selected
+      ? review.raw
+      : JSON.stringify({
+          digest: record.digest,
+          format: review.format,
+          payload: { ...source.payload, selected: record.id },
+        })
+  const file = new Blob([text], { type: 'application/json' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(file)
+  link.download = 'summit-pumps-r' + model.revision + '.blueprint.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 for (const entry of models) add(company, 'option', entry.company).value = entry.source
 company.onchange = () => load(models.find((m) => m.source === company.value))

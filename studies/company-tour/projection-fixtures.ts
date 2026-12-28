@@ -1,12 +1,31 @@
 import { readFileSync } from 'node:fs'
-import { readExample } from '../../app/src/domain/company-example'
-import { snapshot, advance, type Stage } from '../../app/src/domain/summit-scenario'
+import { readExample, encodeExample, exampleFormat } from '../../app/src/domain/company-example'
+import { capacity, snapshot, advance, type Stage } from '../../app/src/domain/summit-scenario'
 import { fixtures } from './fixtures'
 import { projection } from './projection.mjs'
 
 const raw = readFileSync('../../samples/company-models/summit-pumps.blueprint.json', 'utf8')
-const { source, data } = await readExample(raw)
+const { source, data, original } = await readExample(raw)
 const { model } = source
+// Only approved synthetic selections can leave this read-only study.
+export { readExample }
+const digests = []
+for (const { id } of model.objects) {
+  const { digest } = JSON.parse(await encodeExample(original, null, id))
+  digests.push({ id, digest })
+}
+export const review = {
+  raw,
+  digests,
+  format: exampleFormat,
+  scenarios: [100, 150, 200].flatMap((demand) =>
+    [false, true].map((outage) => ({
+      demand,
+      outage,
+      ...capacity(data, demand, outage),
+    })),
+  ),
+}
 const pin = model.collections[0]
 const steps = new Map(pin.steps.map((item) => [item.node, item.object]))
 const graph = source.sources[0].pack.blueprints[0]
