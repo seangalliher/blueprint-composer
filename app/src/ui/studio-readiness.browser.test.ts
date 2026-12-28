@@ -222,11 +222,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       expect(await checks()).toEqual([
         `Ready: Signed in. Signed in as ${account}.`,
         'Ready: Environment selected. Finance Demo (Sandbox).',
-        'Ready: Environment type allowed. Maker access unverified. Ask your administrator to confirm the maker role before creating a draft.',
+        'Ready: Environment type allowed. This environment type is allowed for drafts.',
         'Ready: Copilot Studio tools online. 12 Copilot Studio tools are online.',
         'Ready: Service contract verified. Verified against the contract captured on 2026-12-16.',
         'Ready: Copilot Credit capacity. 539,624.28 credits available (entitlement 375.42; used 0).',
         'Not checked yet: Workflows can be read. The workflows of this environment have not been read, so the Composer has not seen it answer. Next: Select Check environment workflows (read-only).',
+        'Not checked yet: Maker access. Maker access unverified. Next: Ask your administrator to confirm the maker role before creating a draft.',
       ])
       await noOverflow('ready')
       // A long account does not squeeze the button beside it until its word is broken: the button goes to a line of its own.

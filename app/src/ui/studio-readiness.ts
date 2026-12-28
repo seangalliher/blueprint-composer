@@ -7,6 +7,18 @@ const DEFAULT_ALLOWED_TYPES: readonly string[] = ['sandbox', 'developer', 'trial
 const SUGGESTED_TYPES: readonly string[] = ['developer', 'sandbox', 'trial']
 
 const lower = (value: string | undefined): string | undefined => value?.trim().toLowerCase() || undefined
+/** Reconcile only the connected target. Neither read can erase a restriction from the other. */
+export function reconcileEnvironment(active?: StudioEnvironment, listed?: StudioEnvironment): StudioEnvironment | undefined {
+  if (!active || !listed || !lower(active.id) || lower(active.id) !== lower(listed.id)) return active
+  const a = lower(active.type)
+  const b = lower(listed.type)
+  const merged = { ...active }
+  if (listed.typeConflict || (a && b && a !== b)) merged.typeConflict = true
+  if (listed.isDefault || a === 'default' || b === 'default') merged.isDefault = true
+  if (listed.canAuthor !== undefined && active.canAuthor !== false) merged.canAuthor = listed.canAuthor
+  return merged
+}
+
 const compareText = (first: string, second: string): number => (first < second ? -1 : first > second ? 1 : 0)
 const numberText = (value: number): string => value.toLocaleString('en-US')
 
@@ -92,7 +104,7 @@ export function adviseEnvironments(environments: readonly StudioEnvironment[], a
 export type CheckState = 'pass' | 'fail' | 'unknown'
 
 export interface ReadinessCheck {
-  readonly id: 'signed-in' | 'environment' | 'allowed' | 'tools' | 'contract' | 'capacity' | 'workflows'
+  readonly id: 'signed-in' | 'environment' | 'allowed' | 'tools' | 'contract' | 'capacity' | 'workflows' | 'maker'
   readonly label: string
   readonly state: CheckState
   readonly detail: string
@@ -155,9 +167,7 @@ export function evaluateReadiness(status: StudioConnectionStatus | null, capacit
   else if (environment.canAuthor===false) checks.push({id:'allowed',label:'Author access',state:'fail',detail:'Maker access is unavailable.',next:'Ask an administrator to check the maker role. After access is restored, select Use environment again or choose another environment.'})
   else if (status?.environmentAllowed === true) checks.push({
     id: 'allowed', label: 'Environment type allowed', state: 'pass',
-    detail: environment.canAuthor === true
-      ? 'Maker access reported. Studio checks permissions again when you create a draft.'
-      : 'Maker access unverified. Ask your administrator to confirm the maker role before creating a draft.',
+    detail: 'This environment type is allowed for drafts.',
   })
   else if (status?.environmentAllowed === false) checks.push({ id: 'allowed', label: 'Environment type allowed', state: 'fail', detail: `A ${environment.type ?? 'unknown'} environment is not allowed for authoring.`, next: `Choose ${allowedTypes.includes('any') ? 'another' : `a ${orList(allowedTypes)}`} environment.` })
   else checks.push(unknown('allowed', 'Environment type allowed', 'The API has not said whether this type is allowed.', 'Select Refresh.'))
@@ -194,7 +204,12 @@ export function evaluateReadiness(status: StudioConnectionStatus | null, capacit
   } else checks.push(unknown('workflows', 'Workflows can be read', 'The workflows of this environment have not been read, so the Composer has not seen it answer.', 'Select Check environment workflows (read-only).'))
 
   // What has not been read does not block: the service decides.
-  const unreadIsFine = (check: ReadinessCheck) => check.id === 'capacity' || check.id === 'workflows'
+  if (checks.some(check => check.id === 'allowed' && check.state === 'pass')) {
+    checks.push(environment?.canAuthor === true
+      ? { id: 'maker', label: 'Maker access', state: 'pass', detail: 'Maker access reported. Studio checks permissions again when you create a draft.' }
+      : unknown('maker', 'Maker access', 'Maker access unverified.', 'Ask your administrator to confirm the maker role before creating a draft.'))
+  }
+  const unreadIsFine = (check: ReadinessCheck) => check.id === 'maker' || check.id === 'capacity' || check.id === 'workflows'
   const blocking = checks.find(check => check.state === 'fail' || (check.state === 'unknown' && !unreadIsFine(check)))
   const capacityCheck = checks.find(check => check.id === 'capacity')!
   const summary = blocking

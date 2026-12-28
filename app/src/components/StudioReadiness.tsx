@@ -9,7 +9,7 @@ export function StudioReadiness({ readiness, heading: Heading = 'h5' }: { readin
   return (
     <section className="studio-readiness" aria-labelledby="studio-readiness-title">
       <Heading id="studio-readiness-title">Readiness</Heading>
-      <p className={`studio-readiness-summary${readiness.ready ? ' is-ready' : ''}`} role="status">{readiness.summary}</p>
+      <p className={`studio-readiness-summary${readiness.ready && readiness.checks.every(check => check.state === 'pass') ? ' is-ready' : ''}`} role="status">{readiness.summary}</p>
       <ul className="studio-readiness-checks">
         {readiness.checks.map(check => {
           const Icon = STATE_ICON[check.state]

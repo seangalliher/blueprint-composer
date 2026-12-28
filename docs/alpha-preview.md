@@ -765,8 +765,10 @@ Expand **Change environment or check readiness** to see the connected
 target. Choose **Check environment workflows (read-only)** to check access
 without importing anything. A partial inventory cannot establish that the
 environment is empty. A failed read blocks draft review until resolved.
-A successful read does not establish maker access. If Studio does not
-report the role, confirm it with your administrator.
+Readiness shows maker access separately from connection and environment type.
+If Studio leaves the role unverified, confirm it with your administrator.
+A reported denial, shared default or conflicting type from either the directory
+or the connection blocks draft changes. Refresh after correcting the target.
 
 For a collection, expand its step count to see the reviewer, the owner of the app,
 and which dependencies require separate setup. In a connected sandbox, choose

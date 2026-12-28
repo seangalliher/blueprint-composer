@@ -95,6 +95,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       let publishAnswer: Answer | undefined
       let session = 'a'.repeat(32)
       let denied = false
+      let conflict = false
       let waitForList: Promise<void> | undefined
       let missingCoverage = true
       const reverifyBodies: unknown[] = []
@@ -110,7 +111,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
         if (!url.pathname.startsWith('/api/')) { await route.continue(); return }
         if (request.method() === 'GET' && url.pathname === '/api/studio/connection') { await route.fulfill({ json: { ...status, signInKey: session } }); return }
         if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await waitForList; await route.fulfill({ json: { environments: [
-          { ...status.environment, canAuthor: !denied },
+          { ...status.environment, canAuthor: !denied, typeConflict: conflict || undefined },
           { id: 'second', name: 'Contoso Sandbox B', type: 'Sandbox' },
         ] } }); return }
         if (request.method() === 'GET' && url.pathname === '/api/studio/mcp/publish/unresolved') { await route.fulfill({ json: { attempts: [] } }); return }
@@ -189,6 +190,11 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       await uiExpect(publish).toBeDisabled()
       await uiExpect(verifyAgain).toBeEnabled()
       denied = false
+      conflict = true
+      await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+      await uiExpect(page.locator('.studio-readiness-summary')).toContainText('Confirm the environment type')
+      await uiExpect(publish).toBeDisabled()
+      conflict = false
       await page.getByRole('button', { name: 'Refresh', exact: true }).click()
       await uiExpect(page.locator('.studio-readiness-summary')).toContainText('Connected to')
       await uiExpect(confirm).not.toBeChecked()

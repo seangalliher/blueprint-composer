@@ -52,7 +52,7 @@ import {
   type StudioMcpValidation,
   type StudioWorkflowImportResult,
 } from '../ui/studio-mcp-client'
-import { environmentDirectory, adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from '../ui/studio-readiness'
+import { reconcileEnvironment, environmentDirectory, adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from '../ui/studio-readiness'
 import { EnvironmentProvisioningPanel } from './EnvironmentProvisioningPanel'
 import { ProcessInspection } from './ProcessInspection'
 import { StudioReadiness } from './StudioReadiness'
@@ -1005,23 +1005,18 @@ export function StudioMcpPanel({
   const scopeOfConnection = connectionScope(status)
   const workflowsRead: WorkflowsRead | null = workflowsOutcome && workflowsOutcome.scope === scopeOfConnection ? workflowsOutcome.read : null
   const activeListed = environments.find(e => e.id === activeEnvironmentId)
-  const active = status?.environment
-  // A reported restriction from either read wins, even if the other read omitted it.
-  const conflict = active?.typeConflict || (active?.type && activeListed?.type &&
-    active.type.toLowerCase() !== activeListed.type.toLowerCase())
-  const restricted = active && activeListed && (conflict || activeListed.canAuthor === false || activeListed.isDefault)
-  const readiness = evaluateReadiness(status && restricted ? {
-    ...status, environment: { ...active, ...(conflict ? {typeConflict:true as const} : {}), canAuthor: activeListed.canAuthor === false ? false : active.canAuthor,
-      isDefault: activeListed.isDefault || active.isDefault },
-  } : status, capacityForEnvironment, workflowsRead)
+  const active = reconcileEnvironment(status?.environment, activeListed)
+  const conflict = active?.typeConflict
+  const candidates = environments.map(row => active && row === activeListed ? { ...row, ...active, name: row.name } : row)
+  const readiness = evaluateReadiness(status && active ? { ...status, environment: active } : status, capacityForEnvironment, workflowsRead)
   const failed=readiness.checks.find(c=>c.state==='fail')
   const blocks=new Map<string,string>()
   if(failed && status?.environment)blocks.set(status.environment.id,failed.next??failed.detail)
-  const advice = adviseEnvironments(environments, status?.allowedEnvironmentTypes, selectedEnvId,blocks)
-  const directory = environmentDirectory(environments, environmentQuery)
-  const listedTarget = environments.find(e => e.id === selectedEnvId)
+  const advice = adviseEnvironments(candidates, status?.allowedEnvironmentTypes, selectedEnvId,blocks)
+  const directory = environmentDirectory(candidates, environmentQuery)
+  const listedTarget = candidates.find(e => e.id === selectedEnvId)
   const pendingTarget = !!active && !!listedTarget && active.id !== listedTarget.id
-  const denied = !!conflict || !activeListed || !!restricted || active?.canAuthor === false || !!active?.isDefault || active?.type?.toLowerCase() === 'default'
+  const denied = !!conflict || !activeListed || !status?.ready || active?.canAuthor === false || !!active?.isDefault || active?.type?.toLowerCase() === 'default'
 
   return (
     <section className="studio-mcp-panel" aria-labelledby="studio-mcp-title">
@@ -1140,8 +1135,8 @@ export function StudioMcpPanel({
                 <p role="status">{directory.matches.length ? directory.matches.length+' of '+environments.length+' shown' : 'No matches. Clear the search to see all environments.'}</p>
                 {directory.matches.map(e=>{
                   const active=status?.signedIn&&status.environment?.id===e.id
-                  const access=active && e.canAuthor !== false ? status?.environment?.canAuthor ?? e.canAuthor : e.canAuthor
-                  const isDefault=e.type?.toLowerCase()==='default'||e.isDefault===true||(active && status?.environment?.isDefault)
+                  const access=e.canAuthor
+                  const isDefault=e.type?.toLowerCase()==='default'||e.isDefault===true
                   const finding=(id:'capacity'|'workflows')=>active?readiness.checks.find(c=>c.id===id)?.detail:'Not checked'
                   return <section key={e.id}>
                     <b>{e.name} · {e.type??'Type unknown'}{active?' · Connected':''}</b>
@@ -1225,7 +1220,7 @@ export function StudioMcpPanel({
 
       </TargetSettings>
       {deployment && <DeploymentReview {...deployment} status={status} selected={selectedEnvId}
-        ready={!pendingTarget && readiness.ready && canMutate && !!listedTarget && !listedTarget.isDefault && listedTarget.canAuthor !== false && !error} disabled={anythingBusy || inventoryBusy}
+        ready={!denied && !pendingTarget && readiness.ready && canMutate && !!listedTarget && !listedTarget.isDefault && listedTarget.canAuthor !== false && !error} disabled={anythingBusy || inventoryBusy}
         author={({process:p,blueprint:b,companyId,companyVersion},lost) => status?.signInKey && status.environment && <StudioMcpAuthoringSection
           onUnconfirmed={lost}
           target={{signInKey:status.signInKey, environmentId:status.environment.id, blueprintId:b.id,

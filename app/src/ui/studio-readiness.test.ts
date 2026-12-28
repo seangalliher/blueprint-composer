@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { StudioReadiness } from '../components/StudioReadiness'
 import type { StudioConnectionStatus, StudioCreditCapacity, StudioEnvironment } from './studio-mcp-client'
-import { environmentDirectory, adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from './studio-readiness'
+import { reconcileEnvironment, environmentDirectory, adviseEnvironments, connectionScope, evaluateReadiness, type WorkflowsRead } from './studio-readiness'
 
 const environment = (id: string, name: string, type?: string, location = 'unitedstates'): StudioEnvironment => ({ id, name, ...(type ? { type } : {}), location })
 
@@ -77,6 +77,23 @@ describe('environment advice', () => {
   })
 })
 
+describe('connected environment evidence', () => {
+  const active = { ...sandbox, canAuthor: true }
+  it('uses maker reports only from the same environment, even with duplicate names', () => {
+    expect(reconcileEnvironment(sandbox, { ...active, id: active.id.toUpperCase() })?.canAuthor).toBe(true)
+    expect(reconcileEnvironment(sandbox, { ...active, id: 'other' })).toBe(sandbox)
+    expect(reconcileEnvironment(undefined, active)).toBeUndefined()
+  })
+  it('keeps restrictions from either source', () => {
+    for (const restriction of [{ canAuthor: false }, { isDefault: true }, { typeConflict: true as const }]) {
+      const restricted = { ...active, ...restriction }
+      expect(reconcileEnvironment(active, restricted)).toMatchObject(restriction)
+      expect(reconcileEnvironment(restricted, active)).toMatchObject(restriction)
+    }
+    expect(reconcileEnvironment(active, { ...active, type: 'Production' })?.typeConflict).toBe(true)
+  })
+})
+
 const ready: StudioConnectionStatus = {
   transport: 'mcp',
   bridgeVersion: '1.0.2',
@@ -123,18 +140,19 @@ describe('readiness', () => {
     expect(adviseEnvironments([environment]).recommended).toBeUndefined()
   })
   it('is ready when everything passes, and says what it read', () => {
-    const readiness = evaluateReadiness(ready, capacity, workflowsRead)
+    const readiness = evaluateReadiness({...ready, environment: {...sandbox, canAuthor:true}}, capacity, workflowsRead)
     expect(readiness.ready).toBe(true)
-    expect(states(readiness)).toBe('signed-in:pass environment:pass allowed:pass tools:pass contract:pass capacity:pass workflows:pass')
+    expect(states(readiness)).toBe('signed-in:pass environment:pass allowed:pass tools:pass contract:pass capacity:pass workflows:pass maker:pass')
     expect(readiness.summary).toBe('Connected to Finance Demo.')
     expect(readiness.checks.map(check => check.detail)).toEqual([
       'Signed in as maker@example.test.',
       'Finance Demo (Sandbox).',
-      'Maker access unverified. Ask your administrator to confirm the maker role before creating a draft.',
+      'This environment type is allowed for drafts.',
       '12 Copilot Studio tools are online.',
       'Verified against the contract captured on 2026-12-16.',
       '539,624.28 credits available (entitlement 375.42; used 0).',
       '16 workflows are in Finance Demo. The list was read, which shows that the environment answers. It does not show that you can create workflows there.',
+      'Maker access reported. Studio checks permissions again when you create a draft.',
     ])
     expect(readiness.checks.every(check => check.next === undefined)).toBe(true)
   })
@@ -209,7 +227,7 @@ describe('readiness', () => {
   ])('is not ready with %s, and says what to do first', (_name, status, expected, summary) => {
     const readiness = evaluateReadiness(status, capacity)
     expect(readiness.ready).toBe(false)
-    expect(states(readiness)).toBe(`${expected} workflows:unknown`)
+    expect(states(readiness)).toBe(`${expected} workflows:unknown${expected.includes('allowed:pass') ? ' maker:unknown' : ''}`)
     expect(readiness.summary).toBe(summary)
   })
 
@@ -237,7 +255,7 @@ describe('readiness', () => {
     expect(readiness.checks[5]).toMatchObject({ id: 'capacity', state: 'unknown', detail: 'Select an allowed environment first.' })
     // With several problems, the summary names the first one in the order that they can be fixed.
     const several = evaluateReadiness({ ...ready, onlineToolCount: 0, contractVerified: false }, { ...capacity, status: 'exhausted' })
-    expect(states(several)).toBe('signed-in:pass environment:pass allowed:pass tools:fail contract:fail capacity:fail workflows:unknown')
+    expect(states(several)).toBe('signed-in:pass environment:pass allowed:pass tools:fail contract:fail capacity:fail workflows:unknown maker:unknown')
     expect(several.summary).toBe('Not ready yet: Check that you can make agents in this environment, then select Refresh.')
   })
 
@@ -270,13 +288,14 @@ describe('the readiness checklist', () => {
     expect(markup).toContain('Not ready yet: Check that you can make agents in this environment, then select Refresh.')
     expect(markup.match(/Ready<\/span>: <strong>/g)).toHaveLength(5)
     expect(markup.match(/Needs attention<\/span>: <strong>/g)).toHaveLength(1)
-    expect(markup.match(/Not checked yet<\/span>: <strong>/g)).toHaveLength(1)
-    expect(markup.match(/Next: /g)).toHaveLength(2)
+    expect(markup.match(/Not checked yet<\/span>: <strong>/g)).toHaveLength(2)
+    expect(markup.match(/Next: /g)).toHaveLength(3)
     expect(markup).not.toContain('is-ready')
     const unread = renderToStaticMarkup(createElement(StudioReadiness, { readiness: evaluateReadiness(null) }))
     expect(unread.match(/Not checked yet<\/span>: <strong>/g)).toHaveLength(7)
     expect(unread).toContain('Next: Select Refresh.')
-    expect(renderToStaticMarkup(createElement(StudioReadiness, { readiness: evaluateReadiness(ready, capacity, workflowsRead) }))).toContain('studio-readiness-summary is-ready')
+    expect(renderToStaticMarkup(createElement(StudioReadiness, { readiness: evaluateReadiness(ready, capacity, workflowsRead) }))).not.toContain('studio-readiness-summary is-ready')
+    expect(renderToStaticMarkup(createElement(StudioReadiness, { readiness: evaluateReadiness({...ready, environment: {...sandbox, canAuthor:true}}, capacity, workflowsRead) }))).toContain('studio-readiness-summary is-ready')
   })
 })
 
@@ -288,7 +307,7 @@ it('skips explicit defaults, missing author rights and blocked candidates withou
  expect(result.notes.get(denied.id)).toContain('No author access')
  expect(adviseEnvironments([denied,sandbox,fallback],undefined,undefined,new Map([[sandbox.id,'No credits']])).recommended).toBeUndefined()
  expect(evaluateReadiness({...ready,environment:denied}).ready).toBe(false)
- expect(evaluateReadiness({...ready,environment:{...developer,canAuthor:true}}).checks[2].detail).toContain('Maker access reported')
- expect(evaluateReadiness({...ready,environment:developer},capacity,workflowsRead).checks[2].detail).toContain('Maker access unverified')
+ expect(evaluateReadiness({...ready,environment:{...developer,canAuthor:true}}).checks.find(c=>c.id==='maker')?.detail).toContain('Maker access reported')
+ expect(evaluateReadiness({...ready,environment:developer},capacity,workflowsRead).checks.find(c=>c.id==='maker')?.detail).toContain('Maker access unverified')
  expect(connectionScope({...ready,signInKey:'new-session'})).not.toBe(connectionScope(ready))
 })
