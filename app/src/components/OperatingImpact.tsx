@@ -3,8 +3,9 @@ import {OperatingSpending} from './OperatingSpending'
 import {useEffect,useState} from 'react'
 import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change'
 import type {BusinessModel} from '../domain/business-model'
-import {performanceInput,validPlan,type PerformancePlan,operatingTargets,validMeasure,goalReading,type OperatingTarget,type TargetLink} from '../domain/operating-impact'
-import {decisions,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
+import {performanceInput,validPlan,validTransition,type PerformancePlan,operatingTargets,validMeasure,goalReading,type OperatingTarget,type TargetLink} from '../domain/operating-impact'
+import {timing} from '../domain/operating-peers'
+import {decisions,followUps,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
 import {reportKey,type Report} from '../domain/operating-history'
 import {requestJson} from '../ui/workbench'
 
@@ -37,6 +38,9 @@ function Goal({target,data,model,version}:{target:OperatingTarget;data?:Measurem
       {reading.breach?' Reopening ceiling exceeded.':''} Company results remain unchanged.</p>:
       <p>Context only. No comparable reading confirmed for this target.</p>)}
   </div>
+}
+function Transition({entry}:{entry:ImpactInput['rolloutEvidence']}){
+  return entry?<p>Reported rollout · {entry.began} to {entry.adopted} · Full adoption {entry.adopted} · {entry.source}</p>:null
 }
 function Result({data}:{data:Measurement}){
   const {result:r,gaps}=impactResult(data)
@@ -88,6 +92,7 @@ export function ImpactOrigin({source,data}:{source:ImpactSource;data:ChangeView}
       <p>{s.compare} → {s.date} · {row.baseline.days} days per period · {row.baseline.population}</p>
       <p>Reported process v{a.version} → v{b.version} · Blueprint v{a.revision} → v{b.revision}</p>
       <Totals name="Baseline" reading={row.baseline.before}/><Totals name="Follow-up" reading={row.after}/>
+      <Transition entry={row.rolloutEvidence}/>
       {row.performancePlan && <PlanSummary plan={row.performancePlan} adopted={row.plan?.adopted}/>}
       <Result data={row}/>
       <OperatingSpending row={row} cutoff={cutoff}/>
@@ -137,9 +142,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
   const [measure,map]=useState<TargetLink['measure']>('context')
   const target=pinned?(plan?.goalSnapshot??series?.goalSnapshot):choices.find(t=>t.result===result)
   const link=pinned?pinned.goal:target?{company:target.company,result:target.result,revision:target.revision,measure}:undefined
-  const trend=rows?.filter((r,i)=>sameSeries(r,selection) &&
-    !rows.slice(0,i).some(other=>sameSeries(other,selection)&&other.selection.date===r.selection.date))
-    .sort((a,b)=>a.selection.date.localeCompare(b.selection.date))
+  const trend=rows && followUps(rows,selection,data.reports,plan)
   const history=rows?.filter(r=>reportKey(r.afterReport)===reportKey(report))
   async function save(data:ImpactInput){
     lock(true)
@@ -171,10 +174,11 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
     </details>)}
     <div role="status">{message}</div>
     {trend && trend.length>1 && <>
-      <strong>Follow-ups against {compare}</strong>
+      <strong>Follow-ups against {plan?.selection.date??compare}</strong>
       <ol>{trend.map(r=>{
         const result=impactResult(r).result
-        return <li key={r.previous}>{r.selection.date} · {result
+        const window=timing(r)
+        return <li key={r.previous}>{r.selection.date}{window?' · Day '+window.afterEnd+' after adoption':''} · Process v{r.afterReport.version} · {result
           ? result.status+' · '+n(result.to)+' min · '+n(result.rate)+'% reopened'+(result.breach?' · Above ceiling':'')
           :'Insufficient evidence'}</li>
       })}</ol>
@@ -191,6 +195,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
         <summary>{s.compare} → {s.date} · {impactResult(r).result?.status??'Insufficient evidence'} · {r.decision}{older?' · Earlier review':''}</summary>
         {r.selection.before!==before || r.selection.after!==after ? <p>Different report selection. Review the original dates below.</p> : null}
         {r.performancePlan?<PlanSummary plan={r.performancePlan} adopted={r.plan?.adopted}/>:<p>Retrospective baseline</p>}
+        <Transition entry={r.rolloutEvidence}/>
         <p>As recorded {new Date(r.recorded).toLocaleString()} · {m.population} · Minimum {m.minimumCases} cases · Meaningful change {m.minimumMinutes} min</p>
         {[a,b].map((v,j)=><p key={j}>{j?'Follow-up':'Baseline'} · {start(j?s.date:s.compare,m.days)} – {j?s.date:s.compare} · {v.name} · Process v{v.version} · Blueprint v{v.revision} · {v.owner} · {v.control} · {v.reference}</p>)}
         <Totals name="Baseline" reading={m.before}/><Totals name="Follow-up" reading={r.after}/>
@@ -251,9 +256,20 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
           void savePlan(proposal.data)
           return
         }
-        const parsed=measurement.safeParse({selection,process:report.process,previous:rows.length,baseline,
+        const entered=['began','fullAdoption','rolloutSource'].some(key=>f.get(key))
+        const rolloutEvidence=series?.rolloutEvidence??(entered?
+          {began:f.get('began'),adopted:f.get('fullAdoption'),source:f.get('rolloutSource')}:undefined)
+        const parsed=measurement.safeParse({selection,process:report.process,previous:rows.length,baseline,rolloutEvidence,
           plan:plan?{id:plan.id,adopted:adoption??f.get('adopted')}:undefined,
           after:read('b'),comparable:f.has('comparable'),scopeConfirmed:f.has('scopeConfirmed')})
+        if(entered && (!f.get('began') || !f.get('fullAdoption') || !String(f.get('rolloutSource')??'').trim())){
+          say('Complete both rollout dates and the source, or leave all three blank.')
+          return
+        }
+        if(parsed.success && !validTransition(parsed.data)){
+          say('Start rollout after the baseline. Full adoption must be on or after rollout starts and before the follow-up window.')
+          return
+        }
         if(!parsed.success || start(date,parsed.data.baseline.days)<=compare){
           say('Check all fields and use separate periods.')
           return
@@ -284,6 +300,16 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
           {plan && <><PlanSummary plan={plan} adopted={adoption}/>
             {!adoption && <label>Reported adoption (UTC)<input type="date" name="adopted" required max={date}/></label>}
           </>}
+          {!planning && !plan && (series?<Transition entry={series.rolloutEvidence}/>:<details>
+            <summary>Compare staggered rollouts (optional)</summary>
+            <p>Enter dates from the site record to compare teams at the same point after go-live.
+              Leave all three fields blank if unknown. The first review fixes these dates for this series.</p>
+            <div className="timeline-dates">
+              <label>Rollout started (UTC)<input type="date" name="began" max={date}/></label>
+              <label>Full adoption (UTC)<input type="date" name="fullAdoption" max={date}/></label>
+            </div>
+            <label>Rollout source<input name="rolloutSource" maxLength={160}/></label>
+          </details>)}
           {before===after && <p>Both dates use the same operating report. No model change is established.</p>}
           <p>Count failed, manual and reopened cases. {planning?'Use complete totals. Allow a full reporting period after adoption, excluding the transition day.':'Use equal periods ending on the selected days. Leave missing totals blank.'}</p>
           {!pinned && choices.length>0 && <label>Company key result (optional)
@@ -324,7 +350,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
             <input type="checkbox" name="scopeConfirmed"/> I checked that {link.measure==='minutes'?'minutes per case':'reopening percentage'}, population and reporting period match this company target and lower is better.
           </label>}
           {draft&&<div data-decision="">
-          <Result data={draft}/>
+          <Transition entry={draft.rolloutEvidence}/><Result data={draft}/>
           {target && <Goal target={target} data={draft} model={model} version={data.source.version}/>}
           <label>Decision for {report.owner}<select name="decision">{decisions.map(d=><option key={d}>{d}</option>)}</select></label>
           <label>Reason or proposed action<input name="reason" required maxLength={160}/></label>

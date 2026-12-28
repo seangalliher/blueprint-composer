@@ -308,9 +308,21 @@ it('separates site coverage from parallel plans and preserves reports without ER
       for(const patch of [{plan:undefined},{plan:{...follow.plan,id:randomUUID()}},
         {plan:{...follow.plan,adopted:'2090-01-02'}},{plan:{...follow.plan,adopted:req.cutoff}},
         {baseline:{...forecast.baseline,days:1}}])expect(()=>submit({...follow,...patch})).toThrow()
-      expect(submit(follow)[0].performancePlan).toEqual(fixed)
+      expect(()=>submit({...follow,rolloutEvidence:{began:'2089-12-01',adopted:'2090-01-01',source:'Other'}})).toThrow()
+      const firstReview=submit(follow)[0]
+      expect(firstReview.performancePlan).toEqual(fixed)
+      const peers=db.operatingPeers(company.id,{process:p.id,review:firstReview.previous,recorded:firstReview.recorded,cutoff:follow.selection.cutoff})
+      expect(peers.selected.timing).toMatchObject({adopted:'2090-01-01',afterEnd:2})
       expect(()=>submit({...follow,previous:7,plan:{...follow.plan,adopted:'2089-12-31'}})).toThrow()
       expect(submit({...follow,previous:7,selection:{...follow.selection,date:'2090-01-05'}})[0].performancePlan).toEqual(fixed)
+      const past={...follow,plan:undefined,baseline:impact.baseline,previous:8,
+        selection:{...follow.selection,compare:'2025-01-21',date:'2090-01-06'},
+        rolloutEvidence:{began:'2089-12-01',adopted:'2090-01-04',source:'Site record'}}
+      for(const change of [{adopted:'2090-01-06'},{began:'2025-01-21'},{began:'2090-01-05'},{source:''}])
+        expect(()=>submit({...past,rolloutEvidence:{...past.rolloutEvidence,...change}})).toThrow()
+      expect(submit(past)[0].rolloutEvidence).toEqual(past.rolloutEvidence)
+      for(const evidence of [undefined,{...past.rolloutEvidence,source:'Other'}])
+        expect(()=>submit({...past,previous:9,rolloutEvidence:evidence})).toThrow()
     }finally{vi.useRealTimers()}
     expect(view().reports.slice(0,5)).toEqual(saved.reports)
     expect(db.getProcess(p.id)).toEqual(current)

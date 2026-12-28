@@ -1,5 +1,5 @@
 import {pool} from './invoice-impact.js'
-import {impactResult,impactWarning,type SavedImpact} from './operating-impact.js'
+import {impactResult,impactWarning,start,validTransition,type SavedImpact} from './operating-impact.js'
 import {reportKey,type Report} from './operating-history.js'
 
 export function grouped<T>(rows:T[],key:(row:T)=>string){
@@ -13,20 +13,39 @@ export function grouped<T>(rows:T[],key:(row:T)=>string){
   return groups
 }
 const norm=(value:string)=>value.normalize('NFKC').trim().toLowerCase()
-export function aligned(a:SavedImpact,b:SavedImpact){
-  return a.selection.compare===b.selection.compare && a.selection.date===b.selection.date &&
-    a.baseline.days===b.baseline.days && a.baseline.population===b.baseline.population &&
-    (a.process===b.process || norm(a.afterReport.name)===norm(b.afterReport.name))
+export function timing(row:SavedImpact){
+  const adopted=row.plan?.adopted??row.rolloutEvidence?.adopted
+  if(!adopted || !validTransition(row) || (row.plan && (!row.performancePlan ||
+    row.plan.id!==row.performancePlan.id || adopted<=row.performancePlan.recorded.slice(0,10))))return
+  const {compare,date}=row.selection
+  const days=row.baseline.days
+  if(!compare || adopted<=compare || adopted>=start(date,days))return
+  const offset=(end:string)=>(Date.parse(end)-Date.parse(adopted))/86400000
+  return {adopted,began:row.rolloutEvidence?.began,source:row.rolloutEvidence?.source,
+    beforeEnd:offset(compare),afterEnd:offset(date),days,compare,date}
+}
+export function aligned(a:SavedImpact,b:SavedImpact,relative=false){
+  if(a.baseline.days!==b.baseline.days || a.baseline.population!==b.baseline.population ||
+    (a.process!==b.process && norm(a.afterReport.name)!==norm(b.afterReport.name)))return false
+  if(!relative)return a.selection.compare===b.selection.compare && a.selection.date===b.selection.date
+  const left=timing(a),right=timing(b)
+  return !!left && !!right && left.beforeEnd===right.beforeEnd && left.afterEnd===right.afterEnd
 }
 export function peer(row:SavedImpact,company:string,rows:SavedImpact[],reports:Report[]){
   if(impactWarning(row,rows,reports,false))return
   const {result,gaps}=impactResult(row)
   const {beforeReport:a,afterReport:b}=row
   if(reportKey(a)!==reportKey(b))return
-  const stable=!row.plan && a.previous===b.previous && !reports.some(r=>
+  const transition=rows.some(r=>{
+    if(reportKey(r.afterReport)!==reportKey(b))return false
+    const end=r.plan?.adopted??r.rolloutEvidence?.adopted
+    const began=r.rolloutEvidence?.began??end
+    return end && began && end>=start(row.selection.compare,row.baseline.days) && began<=row.selection.date
+  })
+  const stable=!row.plan && !row.rolloutEvidence && !transition && a.previous===b.previous && !reports.some(r=>
     reportKey(r)===reportKey(a) && r.previous>a.previous && r.end>=row.selection.compare && r.start<=row.selection.date)
   return {company,companyId:b.company,target:b.target,process:b.name,recorded:row.recorded,
-    sources:[row.baseline.before.source,row.after.source],controls:[a.control,b.control],adopted:row.plan?.adopted,
+    sources:[row.baseline.before.source,row.after.source],controls:[a.control,b.control],timing:timing(row),
     revisions:[a,b].map(r=>'Process v'+r.version+' · Blueprint v'+r.revision),
     stable,result,gaps}
 }

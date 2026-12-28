@@ -293,3 +293,23 @@ was unaffected. If time falls from 20 to 14 minutes here and from 20 to 17
 at the reference site, the additional reduction is three minutes per case.
 The comparison assumes similar underlying trends and cannot establish
 causation. Site choices are temporary. Close and reopen to refresh.
+
+### Compare staggered rollouts
+
+For a planned rollout, enter the actual adoption day on the first follow-up.
+For a retrospective review, open **Compare staggered rollouts (optional)**
+and supply the first rollout day, full adoption day and source. Leave all
+three blank when unknown. The baseline must finish before rollout begins.
+Follow-up must start after full adoption. The first save fixes the timing
+for the series. These dates document the owner's report only.
+
+In **Compare sites across companies** choose **Days since full adoption**.
+For example, sites going live March 5 and March 12 can compare March 14–15
+against March 21–22. Both cover days 9–10 after adoption. Baseline offsets,
+population and window lengths must match too. Check seasonal differences
+and confirm the same change was adopted. Changing modes resets site choices.
+An unchanged reference has no adoption date and belongs in calendar mode.
+
+Follow-ups against a planned baseline span changes of operating report.
+The trend respects corrections and reporting cutoffs. Historical reviews
+are retained even when later reports disqualify them from the trend.

@@ -31,7 +31,7 @@ import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
 import {aligned,grouped,peer,type Peer} from '../src/domain/operating-peers.js'
 import {spendingInput,spendingScope,type Statement} from '../src/domain/operating-spending.js'
-import { covers, performanceInput,validPlan,type PerformancePlan, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
+import { covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
@@ -2594,13 +2594,17 @@ export class BlueprintStore {
     const selected=read(anchor)
     if(!selected)throw new ProcessCatalogError('conflict')
     const options:Peer[]=[]
+    const relative:Peer[]=[]
     for(const r of rows){
-      if(!aligned(anchor,r) || (r.afterReport.company===company &&
+      const calendar=aligned(anchor,r)
+      const staggered=aligned(anchor,r,true)
+      if((!calendar && !staggered) || (r.afterReport.company===company &&
         r.afterReport.target.normalize('NFKC').toLowerCase()===selected.target.normalize('NFKC').toLowerCase()))continue
       const option=read(r)
-      if(option)options.push(option)
+      if(option && calendar)options.push(option)
+      if(option && staggered)relative.push(option)
     }
-    return {selected,options}
+    return {selected,options,relative}
   }
 
   operatingSpending(company:string,value:unknown){
@@ -2688,7 +2692,7 @@ export class BlueprintStore {
     const {selection,process,previous,baseline}=input
     const {compare,date,cutoff}=selection
     const recorded=new Date().toISOString()
-    if(cutoff!==recorded.slice(0,10) || input.revisit<=cutoff || !compare ||
+    if(!validTransition(input) || cutoff!==recorded.slice(0,10) || input.revisit<=cutoff || !compare ||
         periodStart(date,baseline.days)<=compare) throw new ProcessCatalogError('invalid')
     return this.transaction(()=>{
       const {entry}=this.reportedRevisions(company,selection)
@@ -2713,7 +2717,8 @@ export class BlueprintStore {
       }
       const series=rows.filter(r=>sameSeries(r,selection))
       for(const row of series){
-        if(canonicalJson(row.baseline)!==canonicalJson(baseline) ||
+        if(canonicalJson(row.rolloutEvidence??null)!==canonicalJson(input.rolloutEvidence??null) ||
+            canonicalJson(row.baseline)!==canonicalJson(baseline) ||
             (row.selection.date!==date && Math.abs(Date.parse(row.selection.date)-Date.parse(date))<baseline.days*86400000))
           throw new ProcessCatalogError('conflict')
       }

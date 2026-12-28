@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
-import {aligned,comparison,peer} from './operating-peers'
-import type {SavedImpact} from './operating-impact'
+import {aligned,comparison,peer,timing} from './operating-peers'
+import {followUps,type SavedImpact,type PerformancePlan} from './operating-impact'
 import type {Report} from './operating-history'
 
 const report={company:'North',target:'West',process:'invoice',name:'Exceptions',previous:0,
@@ -38,4 +38,34 @@ it('excludes corrections, misaligned windows and different populations and check
   expect(peer(row,'North',[],[change])?.stable).toBe(false)
   expect(peer(row,'North',[],[{...change,end:'2025-03-14'}])).toBeUndefined()
   expect(peer({...row,plan:{id:'id',adopted:'2025-03-05'}},'North',[],[])?.stable).toBe(false)
+})
+
+it('aligns equal windows from full adoption and rules out exposed references',()=>{
+  const a={...row,rolloutEvidence:{began:'2025-03-03',adopted:'2025-03-05',source:'Change log'}}
+  const b={...a,selection:{...row.selection,compare:'2025-03-09',date:'2025-03-22'},
+    rolloutEvidence:{...a.rolloutEvidence,began:'2025-03-10',adopted:'2025-03-12'}}
+  expect(aligned(a,b)).toBe(false)
+  expect(aligned(a,b,true)).toBe(true)
+  expect(aligned(a,row,true)).toBe(false)
+  expect(aligned(a,{...b,selection:{...b.selection,date:'2025-03-23'}},true)).toBe(false)
+  expect(aligned(a,{...b,selection:{...b.selection,compare:'2025-03-08'}},true)).toBe(false)
+  expect(timing({...a,rolloutEvidence:{...a.rolloutEvidence,adopted:'2025-03-14'}})).toBeUndefined()
+  expect(peer(row,'North',[a],[report])?.stable).toBe(false)
+  const fixed={id:'p',recorded:'2025-03-02T12:00:00Z',rollout:'2025-03-04'} as PerformancePlan
+  const planned={...row,performancePlan:fixed,plan:{id:'p',adopted:'2025-03-05'}}
+  expect(aligned(planned,b,true)).toBe(true)
+  expect(timing(planned)?.afterEnd).toBe(10)
+})
+it('traces a pinned plan across revisions with corrections visible only after recording',()=>{
+  const fixed={id:'p'} as PerformancePlan
+  const first={...row,recorded:'2025-03-16T00:00:00Z',plan:{id:'p',adopted:'2025-03-05'}}
+  const second={...first,previous:1,recorded:'2025-03-23T00:00:00Z',
+    selection:{...first.selection,date:'2025-03-22',after:1},
+    afterReport:{...report,previous:1,start:'2025-03-20'}}
+  const correction={...second,previous:2,recorded:'2025-03-25T00:00:00Z'}
+  const rows=[correction,second,first]
+  expect(followUps(rows,{...row.selection,cutoff:'2025-03-24'},[],fixed)).toEqual([first,second])
+  expect(followUps(rows,{...row.selection,cutoff:'2025-03-26'},[],fixed)).toEqual([first,correction])
+  const later={...report,previous:2,recorded:'2025-03-27T00:00:00Z',start:'2025-03-21'}
+  expect(followUps(rows,{...row.selection,cutoff:'2025-03-28'},[later],fixed)).toEqual([first])
 })

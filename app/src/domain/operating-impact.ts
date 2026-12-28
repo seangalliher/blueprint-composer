@@ -42,6 +42,7 @@ export const impactInput=z.strictObject({
     ceilingPercent:z.number().min(0).max(100),targetMinutes:z.number().min(0).max(1e9),
     minimumMinutes:z.number().min(0).max(1e9),before:reading,
   }),
+  rolloutEvidence:z.strictObject({began:z.iso.date(),adopted:z.iso.date(),source:text}).optional(),
   plan:z.strictObject({id:z.uuid(),adopted:z.iso.date()}).optional(),
   scopeConfirmed:z.boolean().optional(),after:reading,comparable:z.boolean(),decision:z.enum(decisions),reason:text,
   revisit:z.iso.date(),confirmed:z.literal(true),
@@ -63,6 +64,12 @@ export type PerformancePlan=z.infer<typeof performanceInput> & {
 export type SavedImpact=ImpactInput & {performancePlan?:PerformancePlan;goalSnapshot?:OperatingTarget;beforeReport:Report;afterReport:Report;recorded:string}
 export function start(end:string,days:number){
   return new Date(Date.parse(end)-(days-1)*86400000).toISOString().slice(0,10)
+}
+
+export function validTransition(row:Measurement){
+  const t=row.rolloutEvidence
+  return !t || (!row.plan && !!row.selection.compare && row.selection.compare<t.began &&
+    t.began<=t.adopted && t.adopted<start(row.selection.date,row.baseline.days))
 }
 
 export function validPlan(input:z.infer<typeof performanceInput>,today:string){
@@ -123,6 +130,14 @@ export function impactWarning(row:SavedImpact,rows:SavedImpact[],reports:Report[
      !covers(row.afterReport,row.selection.date,row.baseline.days,reports))
     return 'A later operating report changes coverage for this comparison.'
   if(checkDecision && row.decision==='Keep')return 'The decision was to keep the current process.'
+}
+
+export function followUps(rows:SavedImpact[],selection:Measurement['selection'],reports:Report[],plan?:PerformancePlan){
+  const visible=reports.filter(r=>r.recorded.slice(0,10)<=selection.cutoff)
+  const reviews=rows.filter(r=>r.recorded.slice(0,10)<=selection.cutoff)
+  return reviews.filter(r=>(plan?r.plan?.id===plan.id:sameSeries(r,selection)) &&
+    !impactWarning(r,reviews,visible,false))
+    .sort((a,b)=>a.selection.date.localeCompare(b.selection.date))
 }
 
 export function sameSeries(row:SavedImpact, selection:ImpactInput['selection']){

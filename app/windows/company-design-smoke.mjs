@@ -1029,6 +1029,13 @@ try {
     asource:'Register A',aeligible:1000,acases:1000,aminutes:20000,areopened:20,
     bsource:'Register B',beligible:1000,bcases:1000,bminutes:14000,breopened:50,
   }))await impactForm.locator('[name="'+name+'"]').fill(String(value))
+  await impactForm.getByText('Compare staggered rollouts (optional)').press('Enter')
+  await impactForm.locator('[name="began"]').fill('2025-03-03')
+  await impactForm.locator('[name="fullAdoption"]').fill('2025-03-14')
+  await impactForm.locator('[name="rolloutSource"]').fill('West deployment log')
+  await button('Preview impact').click()
+  await expect(historyPanel).toContainText('before the follow-up window')
+  await impactForm.locator('[name="fullAdoption"]').fill('2025-03-05')
   await impactForm.locator('[name="comparable"]').check()
   await button('Preview impact').press('Enter')
   await expect(impactForm).toContainText('Mixed · 20 → 14 minutes per case')
@@ -1291,6 +1298,13 @@ try {
     await write(orgPath+'/impact',{selection:{...selection,before:eastSeq,after:eastSeq},process,previous:priorReviews.length,
       baseline:{...eastBaseline,before:{...baseline.before,source:'East A'}},after:{...after,minutes:17000,reopened:20,source:'East B'},
       comparable:true,decision:'Keep',reason:'Unchanged team',revisit:'2099-01-01',confirmed:true})
+    const southSeq=eastSeq+1
+    await write(orgPath+'/manual',{process,start,end,owner,control,previous:southSeq,fingerprint:org.fingerprint,
+      reference:'South register',target:'South office',confirmed:true})
+    await write(orgPath+'/impact',{selection:{...selection,compare:'2025-03-09',date:'2025-03-22',before:southSeq,after:southSeq},
+      process,previous:priorReviews.length+1,rolloutEvidence:{began:'2025-03-10',adopted:'2025-03-12',source:'South deployment log'},
+      baseline:{...eastBaseline,before:{...baseline.before,source:'South A'}},after:{...after,minutes:12000,reopened:10,source:'South B'},
+      comparable:true,decision:'Keep',reason:'Second rollout',revisit:'2099-01-01',confirmed:true})
     await page.goto(api.replace('/api/','/?view=portfolio'))
     await field('Company').selectOption({label:'Northwind · NW01'})
     await button('Company model').click()
@@ -1312,6 +1326,21 @@ try {
     await expect(historyPanel).toContainText('Combined · 2,000 → 2,000 cases · 20 → 15.5 min per case')
     await expect(historyPanel).toContainText('Check Northwind · West office · Reopening ceiling exceeded')
     await checkAccess(page,'Operating site totals')
+    const basis=historyPanel.getByRole('combobox',{name:'Compare by',exact:true})
+    const south=historyPanel.getByLabel('Use Northwind · South office')
+    await expect(south).toHaveCount(0)
+    await basis.selectOption('adoption')
+    await expect(historyPanel).toContainText('Follow-ups cover days 9–10')
+    await expect(otherSite).toHaveCount(0)
+    await expect(south.locator('option[value="reference"]')).toHaveCount(0)
+    await south.selectOption('group')
+    await expect(agreeSites).not.toBeChecked()
+    await agreeSites.press('Space')
+    await expect(historyPanel).toContainText('Combined · 2,000 → 2,000 cases · 20 → 13 min per case')
+    await expect(historyPanel).toContainText('South deployment log')
+    await checkAccess(page,'Staggered rollout comparison')
+    await basis.selectOption('calendar')
+    await expect(otherSite).toHaveValue('skip')
   }
   const parent=(await read('companies')).companies.find(c=>c.entity==='NW01')
   const source=(await read('company-design/'+parent.id)).history[0].draft
