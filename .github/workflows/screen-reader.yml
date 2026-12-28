@@ -16,6 +16,8 @@ jobs:
           node-version: 24
       - run: npm ci --prefix app --no-audit --no-fund
       - run: npm run build --prefix app
+      - run: npm ci --prefix studies/company-tour --ignore-scripts --no-audit --no-fund
+      - run: npm run build --prefix studies/company-tour
       - run: npm ci --prefix tools/screen-reader --ignore-scripts --no-audit --no-fund
       - name: Install the NVDA version pinned by Guidepup
         working-directory: tools/screen-reader

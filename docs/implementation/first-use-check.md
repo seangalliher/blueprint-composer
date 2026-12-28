@@ -202,7 +202,8 @@ specific change and repeat that task with a fresh participant after the fix.
 
 ## Automated Returns check
 
-Run the Windows screen reader workflow for NVDA, or build the app and run
+Run the Windows screen reader workflow for NVDA, or build the app and the
+[Company Explorer study](../../studies/company-tour/README.md) and run
 `node tools/screen-reader/check.mjs --rehearse` from the repository root
 with Edge and the dependencies in tools/screen-reader installed. The Returns
 exercise uses the same two sentences as the independent task. It follows the
@@ -213,3 +214,10 @@ rehearsal repeats the final navigation in forced colors at 640 × 425.
 The speech run repeats individual Tab events to capture announcements.
 Counts cover forward navigation only and exclude speech capture repeats.
 Keep the automated result separate from participant observations.
+
+The same job opens the offline Explorer with reduced motion. Check the
+timeline for the AP owner decision, the continuing payment hold and the
+reversed receipt. The quantity alone cannot identify the decision. At the
+last moment the disabled forward arrow must return focus to the slider.
+This verifies the sample in Edge. Independent users still need to compare
+the published article link, library preview and installed app.

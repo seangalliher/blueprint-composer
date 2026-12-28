@@ -1,7 +1,7 @@
 import { returnJourney } from './returns.mjs'
 import { nvda } from '@guidepup/guidepup'
 import { createRequire } from 'node:module'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -131,6 +131,26 @@ try {
     )
   }
   await returnJourney(page, base, started ? nvda : null)
+  // Serve the packaged study from memory. No site, account or WebGL required.
+  const study = 'https://example.test/Explorer.html'
+  await page.route(study, route => route.fulfill({
+    contentType: 'text/html; charset=utf-8',
+    body: readFileSync(new URL('../../studies/company-tour/dist/Explorer.html', import.meta.url)),
+  }))
+  await page.goto(study)
+  await page.bringToFront()
+  await wait(850)
+  const timeline = page.locator('#time')
+  await checkpoint(button('Next moment'), 'next moment')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
+  await checkpoint(timeline, 'ap owner reviews proposed resolution', null)
+  await checkpoint(button('Next moment'), 'next moment')
+  await checkpoint(timeline, 'payment remains on hold', null)
+  await page.keyboard.press('Tab')
+  await button('Next moment').and(page.locator(':focus')).waitFor()
+  await page.keyboard.press('Enter')
+  await timeline.and(page.locator(':focus')).waitFor()
+  await checkpoint(timeline, 'the second receipt was reversed', null)
   if (failures) throw Error(failures + ' expected NVDA announcements missing')
 } finally {
   try {

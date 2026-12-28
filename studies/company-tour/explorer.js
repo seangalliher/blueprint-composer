@@ -49,12 +49,29 @@ function tick(n, manual) {
   }
   const frame = model.frames[index]
   el('clock').textContent = 'Sample · ' + (n + 1) + ' / ' + model.frames.length
-  time.setAttribute('aria-valuetext', 'Moment ' + (n + 1) + ' · ' + frame.metric)
+  time.setAttribute(
+    'aria-valuetext',
+    'Moment ' +
+      (n + 1) +
+      ' of ' +
+      model.frames.length +
+      ' · ' +
+      rows.get(frame.id).name +
+      ' · ' +
+      frame.metric +
+      '. ' +
+      frame.text,
+  )
+  // Keep the keyboard on the timeline when its focused arrow becomes disabled.
+  const focusTime =
+    (n === 0 && document.activeElement === el('previous')) ||
+    (n === model.frames.length - 1 && document.activeElement === el('next'))
   el('previous').disabled = n === 0
   el('next').disabled = n === model.frames.length - 1
   el('metric').textContent = frame.metric
   el('story').textContent = frame.text
   select(frame.id, manual)
+  if (focusTime) time.focus()
   if (n === model.frames.length - 1) pause()
 }
 function filter() {

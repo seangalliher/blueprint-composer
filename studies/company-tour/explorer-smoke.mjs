@@ -56,6 +56,29 @@ try {
     await page.goto(url)
     await expect(loc('metric')).toHaveText('8 of 10 pumps recorded')
     await expect(loc('name')).toHaveText('Summit Pumps')
+    await loc('next').press('Enter')
+    await loc('previous').press('Enter')
+    await expect(loc('time')).toBeFocused({ timeout: 1000 })
+    for (const [i, frame] of first.frames.entries()) {
+      if (i) await loc('next').press('Enter')
+      const step = first.rows.find((row) => row.id === frame.id)
+      await expect(loc('time')).toHaveAttribute(
+        'aria-valuetext',
+        'Moment ' +
+          (i + 1) +
+          ' of ' +
+          first.frames.length +
+          ' · ' +
+          step.name +
+          ' · ' +
+          frame.metric +
+          '. ' +
+          frame.text,
+      )
+    }
+    await expect(loc('time')).toBeFocused()
+    await page.goto('about:blank')
+    await page.goto(url)
     await loc('review').locator('summary').press('Enter')
     const original = page.waitForEvent('download')
     await loc('save').press('Enter')
