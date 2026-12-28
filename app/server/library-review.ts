@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { isDeepStrictEqual as equal } from 'node:util'
 import { collectionKey, matchInvoice } from '../src/domain/collections.js'
 import { cc, originFor } from '../src/domain/lineage.js'
@@ -80,6 +81,8 @@ function checkPair(files: LibraryFiles) {
   requireCheck(collection && collection.revision === base.revision &&
     equal({...full, extensions:base.extensions, references:base.references}, base) &&
     equal(refs(full), refs(base)), 'Keep the process, collection revision and sources aligned.')
+  if(lineage(full))requireCheck(equal(inheritedCredits(full),inheritedCredits(base)),
+    'Keep inherited credits aligned across both files.')
   requireCheck(collection.cases.every(row => row.expected === matchInvoice(row)) &&
     new Set(collection.cases.map(row => row.expected)).size === 2,
   'Include correct synthetic cases for both match and investigate.')
@@ -89,13 +92,80 @@ function checkPair(files: LibraryFiles) {
 
 export function reviewRevision(files: LibraryFiles, previous?: LibraryFiles) {
   const next = checkPair(files)
-  if (!previous) return
-  const prior = checkPair(previous)
+  if (previous) compareRevision(next, checkPair(previous), false)
+}
+
+function lineage(pack:ProcessPack) {
+  const primary=pack.processes[0].sourceIds[0]
+  const links=pack.references.filter(r=>r.kind==='revision' && r.sourceId===primary)
+  requireCheck(links.length<=1,'Keep one revision reference per source.')
+  return links[0]?.locator.startsWith('parents/') ? links[0].locator : undefined
+}
+
+// Index the trusted base once. Hash the published bytes, never a reserialized
+// document. A process-only parent cannot establish collection provenance.
+export function libraryReviewer(previous:ReadonlyMap<string,LibraryFiles>) {
+  const parents=new Map<string,ProcessPack>()
+  const published=new Map<string,ProcessPack>()
+  const ids=new Set<string>()
+  const graphs=new Set<string>()
+  const processes=new Set<string>()
+  for (const [slug,files] of previous) {
+    const pack=checkPair(files)
+    published.set(slug,pack)
+    graphs.add(pack.blueprints[0].id)
+    processes.add(pack.processes[0].process.id)
+    const index=(text:string, source:ProcessPack)=>{
+      parents.set('parents/'+createHash('sha256').update(text).digest('hex'),source)
+    }
+    index(files.blueprint,files.collection ? read(files.blueprint) : pack)
+    if(files.collection)index(files.collection,pack)
+  }
+
+  return (slug:string,files:LibraryFiles)=>{
+    const next=checkPair(files)
+    const prior=published.get(slug)
+    requireCheck(!ids.has(next.id),'Use a distinct pack identity for each design folder.')
+    ids.add(next.id)
+    if(prior)return compareRevision(next,prior,false)
+    const parent=lineage(next)
+    if(!parent){
+      requireCheck(!graphs.has(next.blueprints[0].id) && !processes.has(next.processes[0].process.id) &&
+        !next.references.some(r=>r.locator.startsWith('parents/')),
+      'Identify the published parent of this variant.')
+      return
+    }
+    const original=parents.get(parent)
+    requireCheck(original,'Use the exact parent file from the base commit.')
+    compareRevision(next,original,true)
+  }
+}
+
+function inheritedCredits(pack:ProcessPack) {
+  const credits=originFor(pack).credits
+  const revisions=pack.references.filter(ref=>ref.kind==='revision')
+  requireCheck(credits[0]?.parent && pack.sources[0].id===pack.processes[0].sourceIds[0] &&
+    new Set(revisions.map(ref=>ref.sourceId)).size===revisions.length,
+  'Keep one unambiguous parent and credit history.')
+  return credits.slice(1)
+}
+
+function compareRevision(next:ProcessPack,prior:ProcessPack,variant:boolean) {
   const oldGraph = prior.blueprints[0]
   const graph = next.blueprints[0]
-  requireCheck(next.id === prior.id && graph.id === oldGraph.id &&
+  if(variant){
+    requireCheck(!next.extensions[collectionKey] || prior.extensions[collectionKey],
+      'Use the full collection as the parent of this variant.')
+    requireCheck(equal(inheritedCredits(next),originFor(prior).credits),
+      'Retain the complete parent credits and source history.')
+  }else if(lineage(prior) || lineage(next)){
+    requireCheck(lineage(next)===lineage(prior) &&
+      equal(inheritedCredits(next),inheritedCredits(prior)),
+    'Keep the published parent and inherited credits.')
+  }
+  requireCheck((variant ? next.id !== prior.id : next.id === prior.id) && graph.id === oldGraph.id &&
     next.processes[0].process.id === prior.processes[0].process.id &&
-    (!previous.collection || next.extensions[collectionKey]?.id === prior.extensions[collectionKey]?.id),
+    (!prior.extensions[collectionKey] || next.extensions[collectionKey]?.id === prior.extensions[collectionKey]?.id),
   'Preserve the design identity and any linked collection.')
   requireCheck(equal(next, prior) || next.revision > prior.revision,
     'Increase the revision when changing a published design.')

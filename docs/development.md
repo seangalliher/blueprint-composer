@@ -603,8 +603,11 @@ For a captioned recording of the installed rehearsal, see the
 ### Check community library changes
 
 From app, run `npm run library:check -- ../../process-blueprints` with a
-local Git checkout of the library. Append the full baseline commit ID to
-check a proposed update against that revision. Both trees must exist in
+local Git checkout of the library. For contributions, append the full
+base commit ID to check the proposed update against that revision.
+Without a base, a derived design has no trusted parent and fails review.
+Use HEAD as the baseline only to check the internal consistency of an
+already accepted library. Both trees must exist in
 the library checkout. Commit test edits on a local branch first. The
 command reads committed files, ignoring worktree edits. It does not
 publish, sign in, run a workflow or execute code in the library.

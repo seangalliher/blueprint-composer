@@ -25,6 +25,22 @@ identify every private fact or prove an external workflow runs. Require
 human review of these points. A deliberate breaking change needs a new
 design or explicit maintainer intervention.
 
+## Review a new variant against its actual parent
+
+A new folder is not sufficient evidence of independent authorship. When
+a submission reuses a published blueprint or process identifier, require
+an explicit parent reference. Resolve it against the base commit's exact
+Git blobs. A collection variant must reference the complete collection.
+Keep its pack identity distinct, advance its revision, compare inherited
+attribution including the source hashes and change descriptions, and
+check approval routes against that parent. New folders in the same pull
+request cannot establish one another as trusted sources.
+
+Later edits to an accepted variant retain its parent reference and
+inherited credit. The original folder can advance independently. The
+validator cannot recognize an uncredited rewrite with entirely new IDs.
+Review meaning, rights and omissions separately.
+
 ## Validation
 
 Exercise a real public pack and synthetic mutations. Check duplicate

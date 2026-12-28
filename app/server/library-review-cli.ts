@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { PACK_LIMITS } from '../src/domain/process-packs.js'
 import { preserveCompanies, reviewTree } from './library-review-tree.js'
-import { ReviewError, reviewRevision, type LibraryFiles } from './library-review.js'
+import { ReviewError, libraryReviewer, type LibraryFiles } from './library-review.js'
 
 function inspect(dir: string, revision: string) {
   if (!/^(?:HEAD|[a-f0-9]{40})$/.test(revision)) throw new ReviewError('Expected HEAD or a full commit ID.')
@@ -19,11 +19,12 @@ function main() {
   const previous = prior?.designs ?? new Map<string,LibraryFiles>()
   if(prior)preserveCompanies(prior.companies,companies)
   for (const id of previous.keys()) if (!current.has(id)) throw new ReviewError('Preserve existing design folders.')
+  const review = libraryReviewer(previous)
   let failed = false
   let index = 0
   for (const [slug, files] of current) {
     index++
-    try { reviewRevision(files,previous.get(slug)) }
+    try { review(slug, files) }
     catch (error) {
       // Only fixed diagnostic text from the reviewer, never a parser error or submitted content.
       console.error('Design ' + index + ' · ' + (error instanceof ReviewError ? error.message : 'Check design and linked assets.'))

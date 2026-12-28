@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { receiptProposal } from '../src/domain/receipt-pattern'
 import { preserveCompanies, reviewTree } from './library-review-tree'
-import { reviewRevision } from './library-review'
+import { libraryReviewer, reviewRevision } from './library-review'
 
 function example() {
   const pack = JSON.parse(readFileSync(new URL('../../samples/collections/vendor-invoice-exceptions.blueprint.json', import.meta.url),'utf8'))
@@ -26,6 +27,58 @@ it('accepts the Composer receipt proposal as a new design and blocks an approval
   const action=graph.nodes.find((n:{kind:string})=>n.kind==='action')
   graph.edges.push({id:'skip-review',from:'early-gate',to:action.id,label:'Skip'})
   expect(()=>reviewRevision(pair())).toThrow()
+})
+
+it('checks new receipt variants against the published bytes and inherited approvals',async()=>{
+  const raw=readFileSync(new URL('../../samples/company-models/invoice-collection-r2.json',import.meta.url),'utf8')
+  const original=JSON.parse(raw)
+  const base={blueprint:JSON.stringify({...original,extensions:{}}),collection:raw}
+  const previous=new Map([['invoice',base]])
+  const {file,blueprint}=await receiptProposal(raw)
+  const variant={blueprint,collection:file}
+  const review=libraryReviewer(previous)
+  review('invoice',base)
+  review('early',variant)
+  expect(()=>review('another',variant)).toThrow(/distinct pack/)
+  expect(()=>libraryReviewer(new Map())('early',variant)).toThrow(/exact parent/)
+  expect(()=>libraryReviewer(new Map([['invoice',{...base,collection:raw+' '}]]))('early',variant)).toThrow(/exact parent/)
+
+  const pack=JSON.parse(file)
+  const pair=()=>({blueprint:JSON.stringify({...pack,extensions:{}}),collection:JSON.stringify(pack)})
+  const check=()=>libraryReviewer(previous)('early',pair())
+  const locator=pack.references[0].locator
+  pack.references[0].locator='blueprint.json'
+  expect(check).toThrow(/published parent/)
+  pack.references[0].locator='parents/'+createHash('sha256').update(base.blueprint).digest('hex')
+  expect(check).toThrow(/full collection/)
+  pack.references[0].locator=locator
+  pack.sources[1].contentHash='sha256:'+'1'.repeat(64)
+  expect(check).toThrow(/credits/)
+  pack.sources[1].contentHash=original.sources[0].contentHash
+  pack.references[1].revision='Unverified edit'
+  expect(check).toThrow(/credits/)
+  expect(()=>libraryReviewer(previous)('early',{...pair(),collection:file})).toThrow(/credits aligned/)
+  pack.references[1].revision=original.references[0].revision
+  check()
+  const graph=pack.blueprints[0]
+  const target=graph.edges.find((edge:{label:string})=>edge.label==='Rejected or timed out')
+  const stop=graph.nodes.find((node:{id:string})=>node.id===target.to)
+  graph.nodes.push({...stop,id:'replacement-stop'})
+  target.to='replacement-stop'
+  expect(check).toThrow(/decision routes/)
+})
+
+it('retains the credited parent when its source folder advances separately',async()=>{
+  const raw=readFileSync(new URL('../../samples/company-models/invoice-collection-r2.json',import.meta.url),'utf8')
+  const {file,blueprint}=await receiptProposal(raw)
+  const base={blueprint,collection:file}
+  const previous=new Map([['early',base]])
+  const pack=JSON.parse(file)
+  pack.extensions['x-pbc-collection-v1'].revision=++pack.revision
+  const check=()=>libraryReviewer(previous)('early',{blueprint:JSON.stringify({...pack,extensions:{}}),collection:JSON.stringify(pack)})
+  check()
+  pack.references[0].locator='parents/'+'2'.repeat(64)
+  expect(check).toThrow(/published parent/)
 })
 
 it('imports a public process and matching collection with both outcomes', () => {
