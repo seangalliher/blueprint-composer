@@ -40,6 +40,18 @@ const status:StudioConnectionStatus = {
   environment:env,contractVerified:true,checkedAt:'2026-01-01T00:00:00Z',
 }
 
+it('retains links but blocks a proposed automatic start before connecting',()=>{
+  const scheduled={...blueprint,nodes:blueprint.nodes.map(n=>n.kind==='trigger'
+    ? {...n,startPlan:{kind:'schedule' as const,caseKey:'Invoice',frequency:'Hourly',zone:'UTC',checkpoint:'Last read'}}:n)}
+  const proposed={...design,blueprint:scheduled}
+  expect(inspectDesign(proposed,pin).blocked).toContain('manual rehearsal')
+  const connected=inspectDesign(proposed,pin,env.id)
+  expect(connected.blocked).toContain('manual rehearsal')
+  expect(connected.receipts).toHaveLength(1)
+  expect(inspectDesign(proposed,'old').blocked).toContain('selection changed')
+  expect(inspectDesign(design,pin).blocked).toBeUndefined()
+})
+
 it('separates target links from blueprint versions and other environments',()=>{
   const match = inspectDesign(design,pin,env.id)
   expect(match.receipts).toHaveLength(1)
@@ -57,7 +69,7 @@ it('invalidates changes of scope even with identical display names',()=>{
   expect(current).toBeTruthy()
   for (const change of [{account:'other@example.org'},{signInKey:'another'},{contractCapturedAt:'new'}])
     expect(deploymentScope({...status,...change},env.id,true)).not.toBe(current)
-  for (const environment of [{...env,type:'Production'},{...env,isDefault:true},{...env,canAuthor:false}])
+  for (const environment of [{...env,typeConflict:true as const},{...env,type:'Production'},{...env,isDefault:true},{...env,canAuthor:false}])
     expect(deploymentScope({...status,environment},env.id,true)).toBeUndefined()
   expect(deploymentScope(status,'another',true)).toBeUndefined()
   expect(deploymentScope(status,env.id,false)).toBeUndefined()

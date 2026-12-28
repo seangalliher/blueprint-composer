@@ -1035,6 +1035,17 @@ try {
   await expect(financeReview).toContainText('Finance settings unavailable')
   await expect(financeReview).not.toContainText('Legal entity · Different')
   console.log('Finance comparison distinguished a different legal entity and withheld stale settings')
+  await reviewPage.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
+  await reviewPage.getByRole('button',{name:'Plan deployment'}).click()
+  const offlinePlan=reviewPage.getByRole('region',{name:'Blueprint selection'})
+  await offlinePlan.getByRole('searchbox',{name:'Find a blueprint or company'}).fill('F&O business event')
+  await offlinePlan.getByRole('checkbox',{name:/F&O business event/}).check()
+  await expect(offlinePlan).toContainText('Workflow start · F&O business event · Design only')
+  await expect(offlinePlan).toContainText('Save a separate manual revision to rehearse')
+  await expect(offlinePlan.getByRole('button',{name:'Review in Studio'})).toHaveCount(0)
+  await expect(offlinePlan.getByRole('button',{name:'Open process'})).toBeVisible()
+  await checkAccess(reviewPage,'Proposed start in deployment selection')
+  console.log('Offline selection preserved a Finance start and explained the manual rehearsal limit')
 } finally {
   await browser?.close()
   if (app.exitCode === null) {

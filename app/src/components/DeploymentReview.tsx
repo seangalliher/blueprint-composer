@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
-import { companyDraftReference, reviewDraftName } from '../domain/studio-draft'
+import { companyDraftReference, draftStart, reviewDraftName } from '../domain/studio-draft'
 import type { Blueprint } from '../domain/contracts'
 import { attemptReview, historyPath, deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/deployment-review'
 import type { StudioConnectionStatus } from '../ui/studio-mcp-client'
@@ -56,7 +56,8 @@ export function DeploymentReview(props: Props) {
   }
   const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const shown = designs.filter(({process, company, entity, blueprint, origin}) => {
-    const text=[company, entity, process.name, process.businessArea, blueprint?.name, origin?.collection?.name]
+    const text=[company, entity, process.name, process.businessArea, blueprint?.name, origin?.collection?.name,
+      blueprint && draftStart(blueprint).label]
       .join(' ').toLowerCase()
     return terms.every(term=>text.includes(term))
   })
@@ -79,7 +80,7 @@ export function DeploymentReview(props: Props) {
           onChange={e => e.target.checked
             ? choose(old => [...old, {id:d.process.id, name:d.process.name, pin:revisionKey(d)}])
             : remove(d.process.id)} />
-        <span><strong>{d.process.name}</strong><small>{d.company} · {d.process.businessArea} · {d.origin?.credits.length ? 'Library' : 'Local'}{d.blueprint && ' · v' + d.blueprint.version}</small></span>
+        <span><strong>{d.process.name}</strong><small>{d.company} · {d.process.businessArea} · {d.origin?.credits.length ? 'Library' : 'Local'}{d.blueprint && ' · v' + d.blueprint.version + ' · ' + draftStart(d.blueprint).label}</small></span>
       </label>)}
       {!shown.length && <p>{designs.length ? 'No matching processes.' : 'Save a process first or assign a library design below.'}</p>}
     </div>
@@ -106,6 +107,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
     return { c, d, review:d && inspectDesign(d, c.pin, status?.signedIn ? env?.id : undefined) }
   })
   const recorded = items.filter(item => item.review?.receipts.length).length
+  const proposed = items.filter(item => item.review?.start?.reason).length
   const scope = deploymentScope(status, selected, enabled)
   const links = scope && env?.type?.toLowerCase() === 'sandbox' && status?.signInKey && items.length > 1
     ? items.flatMap(({ d, review }) => d && review ? review.receipts.map(link => ({
@@ -115,6 +117,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
   return <>
     <div className="deploy-summary">
       <strong>{choices.length} selected</strong>
+      {proposed>0 && <span>Design only · {proposed} with automatic starts</span>}
       <span>{status?.signedIn && env ? 'Studio · '+env.name+' · '+(env.type ?? 'Unknown type') : 'Local planning'}</span>
       {status?.signedIn && env && <>
         <span>{recorded} of {items.length} linked here</span>
@@ -147,7 +150,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
       if (!d || !review) return <p key={c.id}>{c.name} is unavailable. <button disabled={disabled} onClick={() => remove(c.id)}>Remove</button></p>
       const { process:p, blueprint:b, origin, company } = d
       const collection = origin?.collection
-      const { receipts, controls, agents, blocked } = review
+      const { receipts, controls, agents, blocked, start } = review
       const canOpen = enabled && !blocked && !!b
       return <section key={p.id} className="deploy-item" aria-label={p.name} tabIndex={-1}
         ref={card => {
@@ -164,10 +167,11 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
             selection={{company:d.companyId,version:d.companyVersion,entity:d.entity ?? '',
               process:p.id,processVersion:p.version,blueprint:b.id,revision:b.version,
               environment:status?.signedIn && env?.id===selected ? selected : undefined}}/>}
-        {b && !receipts.length && companyDraftReference(p.id) && <p>Proposed Studio name · {reviewDraftName(p, b.version)}</p>}
+        {start && <p>Workflow start · {start.label}{start.reason && ' · Design only'}</p>}
+        {b && !blocked && !receipts.length && companyDraftReference(p.id) && <p>Proposed Studio name · {reviewDraftName(p, b.version)}</p>}
         <details>
           <summary>{agents.length} agent {agents.length===1?'step':'steps'} · {controls.length} {controls.length===1?'control':'controls'} to review{collection && ' · '+collection.name+' v'+collection.revision}</summary>
-          <p>Studio can propose an advisory workflow. Check what each step will do during validation.</p>
+          {!blocked && <p>Studio can propose an advisory workflow. Check what each step will do during validation.</p>}
           <ul>{[...agents,...controls].map(n => <li key={n.id}>{n.lane} · {n.label} ({n.kind})</li>)}</ul>
           {collection && <>
             <strong>Dependencies to arrange separately</strong>
@@ -195,7 +199,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
                   blueprintId:b.id, blueprintVersion:b.version}} />}
           </div>
         })}
-        {blocked && (!receipts.length || c.pin !== revisionKey(d)) && <p>{blocked}</p>}
+        {blocked && (start?.reason || !receipts.length || c.pin !== revisionKey(d)) && <p>{blocked}</p>}
         {b && b.id===p.blueprintId && c.pin!==revisionKey(d) && (d.companyId==='shared' || !!d.companyVersion) &&
           <div className="deploy-check">
             <small>Check the company, owner, linked workflows and versions above. Changing the selection closes any open review. No Studio draft is created.</small>

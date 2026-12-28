@@ -4,6 +4,7 @@ import { CheckCircle2, CircleAlert, Cloud, ExternalLink, LoaderCircle, LogIn, Lo
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
 import type { StudioDraftJob } from '../domain/studio-draft'
+import { draftStart } from '../domain/studio-draft'
 import { reviewAgentGuidance } from '../domain/review-agents'
 import { ApprovalRehearsal } from './ApprovalRehearsal'
 import { rehearsalGate } from '../domain/procedure-approvals'
@@ -176,7 +177,10 @@ function StudioMcpAuthoringSection({
     }
   }
 
-  const validation = validationState?.contextKey === contextKey ? validationState.data : null
+  const start = draftStart(blueprint)
+  const agentGuidance = reviewAgentGuidance(blueprint)
+  const draftBlock = start.reason ?? (agentGuidance.usable ? undefined : agentGuidance.reason)
+  const validation = !draftBlock && validationState?.contextKey === contextKey ? validationState.data : null
   const capacity = validationState?.contextKey === contextKey ? validationState.capacity : null
   const envModels = validationState?.contextKey === contextKey ? validationState.models : null
   const capacityBlocked = Boolean(capacity && capacity.status === 'exhausted' && capacity.payAsYouGo !== true)
@@ -185,7 +189,6 @@ function StudioMcpAuthoringSection({
   const matchedValidation = validationMatchesContext(validation, status, process, blueprint) && !capacityBlocked
   const gate = rehearsalGate(blueprint)
   const canAuthor = Boolean(status.ready && !dirty && canMutate && !busyAction && !connectionBusy)
-  const agentGuidance = reviewAgentGuidance(blueprint)
   const verifiableJobs = retainedJobs.filter(job => job.status === 'failed' && Boolean(job.workflowUrl))
   const publishableLinks = publishableDrafts(process.workflows, status.environment?.id, blueprint.version)
   const checkableLinks = checkableDrafts(process.workflows, status.environment?.id)
@@ -278,6 +281,7 @@ function StudioMcpAuthoringSection({
   }
 
   async function handleValidate() {
+    if (draftBlock) return
     const requestContext = contextKey
     setBusyAction('validate')
     onBusyChange?.(true)
@@ -376,12 +380,12 @@ function StudioMcpAuthoringSection({
     <div className="studio-mcp-authoring">
       {error && <div className="inline-alert" role="alert"><CircleAlert size={16} /><span>{error}</span></div>}
       <div className="tool-group">
-        <button type="button" className="button button-secondary" disabled={!canAuthor || !agentGuidance.usable} aria-describedby={agentGuidance.usable ? undefined : 'studio-mcp-agent-steps'} onClick={() => void handleValidate()}>
+        <button type="button" className="button button-secondary" disabled={!canAuthor || !!draftBlock} aria-describedby={draftBlock ? 'studio-mcp-draft-block' : undefined} onClick={() => void handleValidate()}>
           {busyAction === 'validate' ? <LoaderCircle size={15} className="spin" /> : <ShieldCheck size={15} />}
           Validate draft (read-only)
         </button>
         {dirty && <span className="studio-mcp-meta">Save unsaved process and blueprint changes before validating or deploying.</span>}
-        {!agentGuidance.usable && <span id="studio-mcp-agent-steps" className="studio-mcp-meta">{agentGuidance.reason}</span>}
+        {draftBlock && <span id="studio-mcp-draft-block" className="studio-mcp-meta">{start.reason && start.label+' · '}{draftBlock}</span>}
       </div>
 
       {linkedApproval?.id === process.id && linkedApproval.version === process.version &&

@@ -755,7 +755,9 @@ without contacting Studio.
 
 ## Review several blueprints together
 
-Search by company name, legal entity code, business area or process. Combine
+Search by company name, legal entity code, business area, process or start
+type. For example, search for **F&O business event** to find proposals
+that need a different start for rehearsal. Combine
 terms in any order. Filtering keeps every selection. Check the count of
 selected designs outside the results and use **Clear search** to see them again.
 
@@ -763,6 +765,14 @@ Open **Workflows → Plan deployment**. Select processes in the current
 company view or switch to all companies before starting. You can plan
 offline. For a design with no process, assign an owner and save the
 process first. Reopen the planner to include it.
+
+A selection can mix manual and automatic starts. Event, schedule and
+agent-call proposals show **Design only**. You can inspect a linked
+workflow, but Composer cannot create that automatic start. To rehearse,
+save the proposed design first. Choose **Open process**, edit the workflow
+start to **Manual rehearsal** and save a new revision. Review the new
+revision before proceeding. This does not create a subscription, start a
+schedule or grant an agent access.
 
 If the company profile, process, blueprint or workflow links change while
 Studio checks a selection, Composer discards the outdated validation.

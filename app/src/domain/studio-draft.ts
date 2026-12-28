@@ -1,4 +1,4 @@
-import { startBlock } from './workflow-start.js'
+import { startBlock, starts } from './workflow-start.js'
 import { z } from 'zod'
 import { requireValidBlueprint } from './blueprint'
 import { recommendAgentModel } from './agent-models'
@@ -6,6 +6,14 @@ import type { Blueprint } from './contracts'
 import { evaluateEnvironmentModelAvailability, type EnvironmentModelList } from './environment-models'
 import { managedProcessSchema, studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
 import { reviewAgentGuidance } from './review-agents'
+
+/** An operating trigger cannot be substituted with a manual start during delivery. */
+export function draftStart(blueprint: Pick<Blueprint, 'nodes'>) {
+  const plan = blueprint.nodes.find(node => node.startPlan)?.startPlan
+  return plan
+    ? { label: starts[plan.kind], reason: startBlock }
+    : { label: starts.manual, reason: undefined }
+}
 
 export const studioReviewOutputSchema = {
   type: 'object', additionalProperties: false,
@@ -193,7 +201,8 @@ export function buildStudioDraftPlan(
 ): StudioDraftPlan {
   managedProcessSchema.parse(process)
   requireValidBlueprint(blueprint)
-  if (blueprint.nodes.some(node => node.startPlan)) throw new Error(startBlock)
+  const start = draftStart(blueprint)
+  if (start.reason) throw new Error(start.reason)
   if (process.blueprintId !== blueprint.id) throw new Error('The process must reference this blueprint.')
   const remaining = new Map(blueprint.nodes.map(node => [node.id, node]))
   const ordered: Blueprint['nodes'] = []

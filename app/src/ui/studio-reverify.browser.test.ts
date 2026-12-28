@@ -205,6 +205,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       const replaceBlueprint = (next: Blueprint) => page.evaluate(value => (window as unknown as { replaceBlueprint: (blueprint: unknown) => void }).replaceBlueprint(value), next)
       await uiExpect(validate).toBeEnabled()
       await uiExpect(page.getByText(/This blueprint has no agent steps/)).toHaveCount(0)
+      await replaceBlueprint({...blueprint,nodes:blueprint.nodes.map(n=>n.kind==='trigger'
+        ? {...n,startPlan:{kind:'agent',caseKey:'Case',caller:'Reviewer',inputs:'ID',response:'Status'}}:n)})
+      await uiExpect(validate).toBeDisabled()
+      await uiExpect(validate).toHaveAccessibleDescription(/Agent call.*manual rehearsal/)
+      await uiExpect(verifyAgain).toBeEnabled()
+      await noOverflow('design-only start')
       await replaceBlueprint(agentless)
       await uiExpect(validate).toBeDisabled()
       await uiExpect(page.getByText('This blueprint has no agent steps, and a Copilot Studio draft is built from one to four of them. Select a read or rule step on the process map, choose Add a review agent, and save the blueprint.')).toBeVisible()

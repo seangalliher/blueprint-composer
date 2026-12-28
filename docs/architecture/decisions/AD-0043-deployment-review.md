@@ -49,6 +49,16 @@ company label or legal entity code. Preserve shared names and old authoring
 snapshots. Continue to bind and verify by full identities and the compiled
 definition. Never infer ownership from a display name or assume it is unique.
 
+## A proposed start stays a design choice
+
+Use the same manual-start limit in local selection, single-draft review
+and compiler diagnostics. A proposed event, recurrence or agent call is
+never downgraded silently. Show its kind before connection, retain its
+place in a mixed selection, and withhold draft validation and creation
+for that revision. A user may separately save a manual revision. This
+does not disable inspection or recovery of existing links. Neither a
+manual start nor a supported agent count establishes deployability.
+
 ## Check a recorded deployment without leaving the selection
 
 The planner may request the same explicit sandbox read for an existing
