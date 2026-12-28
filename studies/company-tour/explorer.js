@@ -38,6 +38,15 @@ function pause() {
 function tick(n, manual) {
   index = n
   time.value = String(index)
+  if (model === models[0]) {
+    el('earlier').replaceChildren()
+    el('first').hidden = n > 0
+    el('pair').hidden = n === 0
+    review.comparisons[n].forEach(({ before }, i) => {
+      add(el('earlier'), 'option', i + 1 + ' · ' + before.label).value = String(i)
+    })
+    if (n > 0) showComparison(n - 1)
+  }
   const frame = model.frames[index]
   el('clock').textContent = 'Sample · ' + (n + 1) + ' / ' + model.frames.length
   time.setAttribute('aria-valuetext', 'Moment ' + (n + 1) + ' · ' + frame.metric)
@@ -125,6 +134,8 @@ function select(id, manual) {
     moment: index + 1,
     view: spatial ? '3d' : '2d',
   })
+  if (model === models[0] && index > 0 && el('snapshots').open)
+    hash.set('from', Number(el('earlier').value) + 1)
   history.replaceState(null, '', '#' + hash)
 }
 function locate() {
@@ -167,7 +178,7 @@ function load(next, params = new URLSearchParams()) {
   model = next
   company.value = model.source
   el('package').hidden = model !== models[0]
-  el('review').open = el('compare').open = false
+  el('snapshots').open = el('review').open = el('compare').open = false
   el('demand').value = '100'
   el('outage').checked = false
   compare()
@@ -243,11 +254,34 @@ function load(next, params = new URLSearchParams()) {
       moment >= 0 &&
       moment < model.frames.length)
   tick(valid ? moment : 0, false)
+  const earlier = Number(params.get('from')) - 1
+  if (valid && model === models[0] && Number.isInteger(earlier) && earlier >= 0 && earlier < moment) {
+    el('snapshots').open = true
+    showComparison(earlier)
+  }
   if (row && valid) select(row.id, false)
   else select(model.rows.find((item) => item.kind === 'company').id, false)
   view(params.get('view') === '3d' || spatial, false)
   if (!valid) el('notice').textContent = 'Unknown model link. Showing the company overview.'
 }
+function showComparison(from) {
+  const diff = review.comparisons[index][from]
+  el('earlier').value = String(from)
+  el('impact').textContent = diff.impact + ' · Payment on hold'
+  el('counts').textContent =
+    model.asOf + ' · Simulated · ' + diff.before.received + ' → ' + diff.after.received + ' pumps recorded'
+  el('before').textContent = diff.before.label + ' · ' + diff.before.explanation
+  el('after').textContent = diff.after.label + ' · ' + diff.reason
+}
+el('snapshots').ontoggle = () => {
+  if (el('snapshots').open) pause()
+  select(active.id, false)
+}
+el('earlier').onchange = () => {
+  showComparison(Number(el('earlier').value))
+  select(active.id, true)
+}
+el('inspect').onclick = () => select(model.frames[Number(el('earlier').value)].id, true)
 function compare() {
   const s = review.scenarios.find(
     (row) => row.demand === Number(el('demand').value) && row.outage === el('outage').checked,

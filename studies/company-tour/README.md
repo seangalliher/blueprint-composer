@@ -14,6 +14,13 @@ In Composer, open the file in the Blueprint Library and check the selection
 before deciding whether to customize anything. The file carries no workspace
 or connection settings. West Advisory has no downloadable package.
 
+At the last moment, open **Compare snapshots**. The draft relied on ten
+recorded pumps. After a receipt reversal only eight count. Compare the
+original hold with the reversal to see why identical gaps can require
+different follow-up. **Locate earlier step** keeps both moments in view.
+The URL preserves the pair and selection. Downloads carry the selected
+object and source revision only.
+
 Under **Simulate capacity**, increase volume by 50%. Compare today's process
 with earlier checks, then turn off agent availability. The monthly queue
 estimates are hypothetical and do not alter the saved blueprint.

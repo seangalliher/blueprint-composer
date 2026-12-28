@@ -27,6 +27,16 @@
   <aside aria-label="Selected object">
     <small id="kind"></small><h2 aria-live="polite" id="name"></h2><p id="path"></p>
     <section id="package">
+      <details id="snapshots">
+        <summary>Compare snapshots</summary>
+        <p id="first">Move the case forward to compare two moments.</p>
+        <div id="pair">
+          <label for="earlier">Earlier moment</label>
+          <select id="earlier"></select>
+          <div role="status"><strong id="impact"></strong><p id="counts"></p><p id="before"></p><p id="after"></p></div>
+          <button id="inspect">Locate earlier step</button>
+        </div>
+      </details>
       <details id="compare">
         <summary>Simulate capacity</summary>
         <label for="demand">Monthly invoice volume</label>

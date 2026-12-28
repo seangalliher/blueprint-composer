@@ -5,6 +5,13 @@ This example shows how a shared design can point back to the same business
 objects after being copied into different companies. The sample has one
 process. It does not provision a company or post an invoice.
 
+In the Blueprint Library, walk through the invoice hold. After each action,
+**Compare snapshots** shows earlier moments from that rehearsal. A slip
+alone leaves the gap unchanged. Confirming delivery closes it. Reversing a
+receipt after keeping the draft reopens it. Use **Locate earlier step** to
+inspect responsibility without changing the current case. Restarting clears
+the rehearsal history. The simulation records no payment or ERP approval.
+
 From the repository root with the app dependencies installed, run
 
 ```sh

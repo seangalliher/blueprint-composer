@@ -1,13 +1,30 @@
 import {readFileSync} from 'node:fs'
 import {beforeAll,expect,it} from 'vitest'
 import {modelInputs,openManifest,type OpenModel} from './company-manifest.js'
-import {advance,capacity,readScenario,snapshot,stages,type Example,type Stage} from './summit-scenario.js'
+import {advance,capacity,compareMoments,readScenario,snapshot,stages,type Example,type Stage} from './summit-scenario.js'
 
 const read=(file:string)=>readFileSync('../samples/company-models/'+file+'.json','utf8')
 let source:OpenModel,data:Example
 beforeAll(async()=>{
   source=await openManifest(read('summit-pumps'),modelInputs(read('invoice-collection-r2')))
   data=readScenario(source,read('summit-scenario'))
+})
+
+it('keeps quantity changes separate from human review and rejects impossible histories',()=>{
+  const found:Stage[]=['hold','slip','recorded']
+  const reviewed:Stage[]=[...found,'proposed','decision','retained']
+  const reversal=compareMoments(data,[...reviewed,'reversed'],5)
+  expect(reversal.before.received).toBe(10)
+  expect(reversal.after.received).toBe(8)
+  expect(reversal.impact).toBe('Gap increased by 2')
+  expect(reversal.reason).toContain('retained draft')
+  expect(compareMoments(data,reviewed,3).impact).toBe('Same gap')
+  expect(compareMoments(data,found,0).impact).toBe('Gap decreased by 2')
+  expect(compareMoments(data,[...found,'reversed'],2).reason).not.toContain('draft')
+  expect(compareMoments(data,['hold','slip','unresolved'],0).reason).toContain('unverified')
+  expect(()=>compareMoments(data,['hold','retained'],0)).toThrow()
+  expect(()=>compareMoments(data,[...reviewed,'declined'],3)).toThrow()
+  for(const index of [NaN,-1,1.5,2])expect(()=>compareMoments(data,found,index)).toThrow()
 })
 
 it('ties the example to the dated model, known actions and an explicit AP decision',()=>{

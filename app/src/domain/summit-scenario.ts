@@ -66,6 +66,33 @@ export function snapshot(data:Example,stage:Stage){
   return {received,gap,explanation,step:stages[stage].id}
 }
 
+const captions:Record<Stage,string>={
+  hold:'Invoice held',slip:'Slip found',recorded:'Delivery confirmed',proposed:'Agent recommendation',
+  decision:'AP review',retained:'Draft retained',declined:'Investigation requested',
+  unresolved:'Delivery unverified',reversed:'Receipt reversed',
+}
+
+// Only compare two moments on the same ordered rehearsal path.
+export function compareMoments(data:Example,path:readonly Stage[],from:number){
+  if(path[0]!=='hold'||!Number.isInteger(from)||from<0||from>=path.length-1)
+    throw Error('Choose an earlier snapshot')
+  for(let i=1;i<path.length;i++){
+    const prior=path[i-1]
+    if(!Object.keys(stages[prior].actions).some(action=>advance(prior,action)===path[i]))
+      throw Error('Snapshots belong to different paths')
+  }
+  const describe=(stage:Stage)=>({...snapshot(data,stage),label:captions[stage]})
+  const before=describe(path[from]),after=describe(path[path.length-1])
+  const delta=after.gap-before.gap
+  const impact=delta===0?'Same gap':delta>0?'Gap increased by '+delta:'Gap decreased by '+(-delta)
+  const reason=path[path.length-1]==='reversed'
+    ? path.includes('retained')?'The retained draft relied on a reversed receipt. Reopen the discrepancy.'
+      :path.includes('proposed')?'The recommendation relied on a reversed receipt. Recheck the evidence.'
+      :'The second receipt no longer counts. Recheck the delivery.'
+    :after.explanation
+  return {before,after,impact,reason}
+}
+
 export function capacity(data:Example,demand:number,outage:boolean){
   if(!Number.isInteger(demand)||demand<50||demand>200)throw Error('Invalid demand')
   const m=data.monthly

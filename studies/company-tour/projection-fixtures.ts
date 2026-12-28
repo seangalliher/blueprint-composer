@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { readExample, encodeExample, exampleFormat } from '../../app/src/domain/company-example'
-import { capacity, snapshot, advance, type Stage } from '../../app/src/domain/summit-scenario'
+import { capacity, snapshot, compareMoments, advance, type Stage } from '../../app/src/domain/summit-scenario'
 import { fixtures } from './fixtures'
 import { projection } from './projection.mjs'
 
@@ -14,7 +14,13 @@ for (const { id } of model.objects) {
   const { digest } = JSON.parse(await encodeExample(original, null, id))
   digests.push({ id, digest })
 }
+const path: Stage[] = ['hold']
+for (const action of ['find', 'confirm', 'check', 'review', 'accept', 'reverse'])
+  path.push(advance(path.at(-1)!, action))
 export const review = {
+  comparisons: path.map((_, i) =>
+    path.slice(0, i).map((_, j) => compareMoments(data, path.slice(0, i + 1), j)),
+  ),
   raw,
   digests,
   format: exampleFormat,
@@ -29,9 +35,6 @@ export const review = {
 const pin = model.collections[0]
 const steps = new Map(pin.steps.map((item) => [item.node, item.object]))
 const graph = source.sources[0].pack.blueprints[0]
-const path: Stage[] = ['hold']
-for (const action of ['find', 'confirm', 'check', 'review', 'accept', 'reverse'])
-  path.push(advance(path.at(-1)!, action))
 
 const summit = projection({
   source: model.source,

@@ -1,10 +1,14 @@
 import {useEffect,useRef,useState} from 'react'
-import {advance,capacity,snapshot,stages,type Example,type Stage} from '../domain/summit-scenario'
+import {advance,capacity,compareMoments,snapshot,stages,type Example,type Stage} from '../domain/summit-scenario'
 
 type Props={tour?:boolean;data:Example;select:(key:string)=>void;name:(key:string)=>string}
 
 export default function SummitRehearsal({tour,data,select,name}:Props){
-  const [stage,setStage]=useState<Stage>('hold')
+  const [path,setPath]=useState<Stage[]>(['hold'])
+  const [baseline,pick]=useState(0)
+  const stage=path[path.length-1]
+  const history=path.slice(0,-1).map((_,i)=>compareMoments(data,path,i))
+  const diff=history[baseline]
   const [demand,setDemand]=useState(100)
   const [outage,setOutage]=useState(false)
   const walk=useRef<HTMLDetailsElement>(null)
@@ -17,7 +21,8 @@ export default function SummitRehearsal({tour,data,select,name}:Props){
   const title=useRef<HTMLHeadingElement>(null)
   const now=snapshot(data,stage)
   const change=(next:Stage)=>{
-    setStage(next)
+    setPath(next==='hold'?['hold']:[...path,next])
+    pick(next==='hold'?0:path.length-1)
     title.current?.focus()
   }
   const projection=capacity(data,demand,outage)
@@ -42,6 +47,19 @@ export default function SummitRehearsal({tour,data,select,name}:Props){
           <button onClick={()=>select(now.step)}>Locate in model</button>
           {stage!=='hold' && <button onClick={()=>change('hold')}>Restart example</button>}
         </div>
+        {diff && <details>
+          <summary>Compare snapshots</summary>
+          <label>Earlier moment<select value={baseline} onChange={e=>pick(Number(e.target.value))}>
+            {history.map(({before},i)=><option key={i} value={i}>{i+1} · {before.label}</option>)}
+          </select></label>
+          <div role="status">
+            <strong>{diff.impact} · Payment on hold</strong>
+            <p>{diff.before.received} → {diff.after.received} pumps recorded against {data.billed} billed.</p>
+            <p>{diff.before.label} · {diff.before.explanation}</p>
+            <p>{diff.after.label} · {diff.reason}</p>
+          </div>
+          <button onClick={()=>select(diff.before.step)}>Locate earlier step</button>
+        </details>}
       </div>
     </details>
     <details>
