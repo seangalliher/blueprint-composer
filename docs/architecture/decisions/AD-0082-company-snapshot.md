@@ -37,3 +37,15 @@ Exercise the paired projections, mismatched sources, duplicate keys,
 unsupported and incomplete inputs, independent source and target,
 private round trip, selected changes, comparison and discard. Keep
 proposal comparisons and local-only behavior covered.
+
+## Reported source coverage (#137)
+
+Record optional operator-reported UTC read days and query scope for each
+projection separately. Never substitute file modification or import time.
+The original private format still opens with unknown coverage. Only the
+second private format carries this report, with no query text or file names.
+Reject additional filtering, future dates and incompatible profiles. A
+requested read cutoff requires both dates and both displayed query scopes.
+Apply the same cutoff to comparisons. A date or filter declaration is not
+proof of origin or completeness. Clear declarations on file replacement,
+source change or cancellation. Keep them outside drafts and variants.

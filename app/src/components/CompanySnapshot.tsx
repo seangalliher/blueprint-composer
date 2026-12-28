@@ -6,9 +6,20 @@ import { FinanceUpdate } from './FinanceUpdate'
 import { FinanceVariant } from './FinanceVariant'
 import { useRef, useState } from 'react'
 import { proposalQueries } from '../domain/proposal-comparison'
-import { financeCoverage, importWarning, reviewPair } from '../domain/finance-coverage'
+import { financeCoverage, importWarning, reviewPair, sourceWarning, type Readings, type SourceReading } from '../domain/finance-coverage'
 import { compareFiles, reopen, settings, type SettingKey, type Snapshot } from '../domain/company-snapshot'
 import { downloadText } from '../ui/workbench'
+
+const unknown: SourceReading = { day: '', scope: 'unknown' }
+const initial: Readings = { company: unknown, ledger: unknown }
+
+function ReadDates({ file }: { file: Snapshot }) {
+  if (file.schema === 'composer.private.finance.v1') return <p>Source dates and filters unknown.</p>
+  const note = (part: SourceReading) =>
+    (part.day || 'Date unknown') + (part.scope === 'displayed' ? ' · Displayed query' : ' · Filters unknown')
+  return <p>Reported Finance reads (UTC) · Legal entity · {note(file.coverage.company)}
+    <br/>Ledger · {note(file.coverage.ledger)}</p>
+}
 
 async function read(file?: File) {
   if (!file?.size || file.size > 16384) throw Error()
@@ -34,6 +45,12 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
   const saved = mode === 'snapshot'
   const [variant, preview] = useState<Variant>()
   const [minimum, setMinimum] = useState('')
+  const [earliest, setEarliest] = useState('')
+  const [readings, record] = useState(initial)
+  function resetSource() {
+    clear()
+    record(initial)
+  }
   const [snapshot, show] = useState<Snapshot>()
   const [other, compare] = useState<Snapshot>()
   const [message, say] = useState('')
@@ -67,14 +84,14 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
         const value = reopen(await read(file))
         if (id !== serial.current) return
         if (!value) return say('Choose a private Finance snapshot from Composer.')
-        const warning = importWarning(value, minimum)
+        const warning = importWarning(value, minimum) ?? sourceWarning(value, earliest)
         if (warning) return say(warning)
         return show(value)
       }
       const files = [company.current?.files?.[0], ledger.current?.files?.[0]]
       const [first, second] = await Promise.all(files.map(f => f ? read(f) : ''))
       if (id !== serial.current) return
-      const review = reviewPair(source, entity, first, second)
+      const review = reviewPair(source, entity, first, second, readings, earliest)
       if (!review.snapshot) return say('Expected one legal entity and one ledger. ' + review.message)
       show(review.snapshot)
     } catch {
@@ -91,7 +108,7 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
     const value = await read(file).then(reopen).catch(() => undefined)
     if (id !== serial.current) return
     if (!value || !compareFiles(snapshot, value)) return say('Select a snapshot from the same host and company.')
-    const warning = importWarning(value, saved ? minimum : '')
+    const warning = importWarning(value, saved ? minimum : '') ?? sourceWarning(value, earliest)
     if (warning) return say(warning)
     compare(value)
   }
@@ -104,13 +121,20 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
   return <>
     <p>Review four Finance settings locally. Your target company and its connection stay separate.</p>
     <label>Source
-      <select value={mode} onChange={e => { clear(); setMode(e.target.value) }}>
+      <select value={mode} onChange={e => { resetSource(); setMode(e.target.value) }}>
         <option value="exports">Finance exports</option>
         <option value="snapshot">Private snapshot</option>
         <option value="variant">Finance variant or portable rules</option>
         {draft.variantSource?.reuse && <option value="update">Review a parent update</option>}
       </select>
     </label>
+    {(saved || mode === 'exports') && <details>
+      <summary>Require recent Finance reads</summary>
+      <label>Earliest source date (UTC, optional)<input type="date" value={earliest}
+        onChange={e => { clear(); setEarliest(e.target.value) }} /></label>
+      <small>For both snapshots, require each reported read on or after this date using the displayed query. Import time does not count.</small>
+    </details>}
+    {earliest && (saved || mode === 'exports') && <p>Required source date · {earliest} or later (UTC)</p>}
     {mode === 'update' ? <>
       <label>Newer portable rules<input key="update" type="file" accept=".json" onChange={e => void inspect(e.target.files?.[0])} /></label>
       {variant && <FinanceUpdate key={JSON.stringify([draft,variant])} draft={draft} view={view} file={variant}
@@ -129,25 +153,42 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
       <label>Earliest import date (UTC, optional)<input type="date" value={minimum}
         onChange={e => { clear(); setMinimum(e.target.value) }} /></label>
       <small>Applies to both files. Import dates cannot establish when Finance was read.</small>
-      <label>Open private snapshot<input key={minimum} type="file" accept=".json"
+      <label>Open private snapshot<input key={minimum + ':' + earliest} type="file" accept=".json"
         onChange={e => void inspect(e.target.files?.[0])} /></label>
     </> : <>
       <label>Source Finance address<input value={source} placeholder="example.operations.dynamics.com"
-        onChange={e => { clear(); setSource(e.target.value) }} /></label>
+        onChange={e => { resetSource(); setSource(e.target.value) }} /></label>
       <label>Source legal entity<input value={entity} maxLength={4} placeholder="USMF"
-        onChange={e => { clear(); setEntity(e.target.value) }} /></label>
+        onChange={e => { resetSource(); setEntity(e.target.value) }} /></label>
       {source && entity && !query && <p>Enter a Finance host without a path and a company code of up to four letters or digits.</p>}
       {query && <div key={source + ':' + entity}>
         <p>Open each query in your authorized browser. Save both responses as JSON, up to 16 KiB each.</p>
-        {([['Legal entity', query.company, company], ['Ledger', query.ledger, ledger]] as const).map(([name,url,ref]) =>
+        {([['Legal entity', query.company, company, 'company'], ['Ledger', query.ledger, ledger, 'ledger']] as const).map(([name,url,ref,key]) =>
           <div key={name}>
             <label>{name} export query<textarea rows={2} readOnly value={url} onFocus={e => e.target.select()} /></label>
-            <label>{name} export<input type="file" accept=".json" ref={ref} onChange={clear} /></label>
+            <label>{name} export<input type="file" accept=".json" ref={ref} onChange={() => { clear(); record({ ...readings, [key]: unknown }) }} /></label>
+            <details>
+              <summary>Record {name.toLowerCase()} source details</summary>
+              <label>{name} read date (UTC)<input type="date" value={readings[key].day}
+                onChange={e => { clear(); record({ ...readings, [key]: { ...readings[key], day: e.target.value } }) }} /></label>
+              <label>{name} query scope<select value={readings[key].scope}
+                onChange={e => { clear(); record({ ...readings, [key]: { ...readings[key], scope: e.target.value } }) }}>
+                <option value="unknown">Unknown</option>
+                <option value="displayed">I used the displayed query unchanged</option>
+                <option value="filtered">Additional filters applied</option>
+              </select></label>
+            </details>
           </div>)}
         <button type="button" disabled={busy} onClick={() => void inspect()}>Review Finance settings</button>
+        <button type="button" onClick={() => {
+          resetSource()
+          if (company.current) company.current.value = ''
+          if (ledger.current) ledger.current.value = ''
+        }}>Clear Finance exports</button>
       </div>}
     </>}
     {snapshot && <>
+      <ReadDates file={snapshot} />
       <h3>{snapshot.entity} · <bdi>{snapshot.host}</bdi></h3>
       <p>Imported {snapshot.importedAt}. File origin and export time are unverified. Dimensions, structures and the definitions behind these names still need review.</p>
       <details>
@@ -160,10 +201,11 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
       <button type="button" onClick={() => downloadText('private-finance-snapshot.json', JSON.stringify(snapshot, null, 2))}>
         Download private snapshot
       </button>
-      <small>Contains the Finance host, company code and four settings. Keep it private.</small>
+      <small>Contains the Finance host, company code, four settings and any reported source details. Keep it private.</small>
       <label>Compare another snapshot<input type="file" accept=".json"
         onChange={e => void check(e.target.files?.[0])} /></label>
       {other && changes && <p role="status">{changes.length} of 4 values differ from the file imported {other.importedAt}. This compares observations only.</p>}
+      {other && <div>Other snapshot<ReadDates file={other} /></div>}
       <p>Choose settings to copy into your unsaved design.</p>
       {settings.map(([key,label]) => <label key={key}>
         <input type="checkbox" checked={selected.includes(key)} disabled={snapshot.values[key] === draft[key]}

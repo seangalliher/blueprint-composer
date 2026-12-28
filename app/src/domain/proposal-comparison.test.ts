@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { compareProposal, proposalQueries, type Proposal } from './proposal-comparison'
-import { financeCoverage, importWarning, reviewPair } from './finance-coverage'
+import { financeCoverage, importWarning, reviewPair, sourceWarning, type SourceReading } from './finance-coverage'
 import { capture, compareFiles, reopen } from './company-snapshot'
 import { emptyProfile } from './entity-intent'
 
@@ -20,6 +20,31 @@ const ledger = {
   value:[{LegalEntityId:'ABC',Name:'Internal',AccountingCurrency:'USD',FiscalCalendar:'Fiscal',ChartOfAccounts:'Main'}],
 }
 const check=(a:unknown,b:unknown)=>compareProposal(proposal,host,JSON.stringify(a),JSON.stringify(b))
+
+it('separates reported Finance read days from import time and rejects extra filters', () => {
+  const part: SourceReading = { day: '2024-02-29', scope: 'displayed' }
+  const read = (item: SourceReading, minimum = '2024-02-28') =>
+    reviewPair(host, 'ABC', JSON.stringify(company), JSON.stringify(ledger), { company: part, ledger: item }, minimum)
+  const file = read(part).snapshot!
+  expect(file.schema).toBe('composer.private.finance.v2')
+  expect(reopen(JSON.stringify(file))).toEqual(file)
+  expect(read({ ...part, scope: 'filtered' }, '').message).toMatch(/Ledger · Additional filters/)
+  expect(read({ ...part, scope: 'unknown' }).message).toMatch(/Ledger · Unknown filters/)
+  expect(read({ ...part, day: '' }).message).toMatch(/Ledger · Unknown source/)
+  expect(read({ ...part, day: '2024-02-27' }).message).toMatch(/Ledger · Stale source/)
+  expect(read({ ...part, day: '2024-02-30' }, '').snapshot).toBeUndefined()
+  expect(read({ ...part, day: '2999-02-01' }).message).toMatch(/future/)
+  expect(sourceWarning(file, '2024-03-01')).toMatch(/Legal entity · Stale source/)
+  const legacy = capture(host, 'ABC', JSON.stringify(company), JSON.stringify(ledger))!
+  expect(sourceWarning(legacy, '2024-01-01')).toMatch(/Unknown source/)
+  expect(sourceWarning(legacy, '')).toBeUndefined()
+  expect(compareFiles(legacy, file)).toEqual([])
+  for (const patch of [{ schema: legacy.schema }, { importedAt: '2024-02-27T00:00:00Z' },
+    { coverage: undefined }, { extra: true }])
+    expect(reopen(JSON.stringify({ ...file, ...patch }))).toBeUndefined()
+  for (const [from, to] of [['coverage.v1','coverage.v2'], ['displayed','filtered'], ['displayed','private']])
+    expect(reopen(JSON.stringify(file).replace(from, to))).toBeUndefined()
+})
 
 it('projects only the four compared values and identifies an observed difference',()=>{
   const rows=check(company,ledger)

@@ -1,7 +1,7 @@
 import { parseBoundedJson } from './process-packs'
 import { companyFields, proposalQueries } from './proposal-comparison'
 import { ledgerFields } from './ledger-evidence'
-import { capture, type Snapshot } from './company-snapshot'
+import { capture, withCoverage, type Snapshot } from './company-snapshot'
 
 // The profile describes allowed evidence. It confers no trust in file origin.
 export const financeCoverage = {
@@ -74,7 +74,22 @@ function reason(
     return 'Unsupported fields. Use only the displayed query.'
 }
 
-export function reviewPair(origin: string, entity: string, company: string, ledger: string) {
+export type SourceReading = { day: string; scope: 'unknown' | 'displayed' | 'filtered' }
+export type Readings = Record<'company' | 'ledger', SourceReading>
+const sources = [['company', 'Legal entity'], ['ledger', 'Ledger']] as const
+
+export function sourceWarning(file: Snapshot, minimum: string) {
+  if (!minimum) return
+  for (const [key, label] of sources) {
+    const part = file.schema === 'composer.private.finance.v2' ? file.coverage[key] : undefined
+    if (!part?.day) return label + ' · Unknown source date. Report when Finance was read.'
+    if (part.day < minimum) return label + ' · Stale source. Use a newer export.'
+    if (part.scope !== 'displayed') return label + ' · Unknown filters. Confirm the displayed query was used.'
+  }
+}
+
+export function reviewPair(origin: string, entity: string, company: string, ledger: string,
+  readings?: Readings, minimum = '') {
   const query = proposalQueries(origin, entity)
   if (!query) return { message: 'Check the Finance host and company code.' }
   const reasons = financeCoverage.projections.flatMap((source, index) => {
@@ -85,7 +100,21 @@ export function reviewPair(origin: string, entity: string, company: string, ledg
   const snapshot = capture(origin, entity, company, ledger)
   if (!snapshot)
     return { message: 'Check the country and currency codes, reference names and field formats.' }
-  return { snapshot }
+  if (readings) {
+    for (const [key, label] of sources) {
+      const part = readings[key]
+      if (part.scope === 'filtered') return { message: label + ' · Additional filters reported. Repeat the displayed query.' }
+      if (part.day > snapshot.importedAt.slice(0, 10)) return { message: label + ' · Source date is in the future.' }
+    }
+    if (sources.some(([key]) => readings[key].day || readings[key].scope !== 'unknown')) {
+      const dated = withCoverage(snapshot, { profile: financeCoverage.version, company: readings.company, ledger: readings.ledger })
+      if (!dated) return { message: 'Check the reported source dates.' }
+      const message = sourceWarning(dated, minimum)
+      return message ? { message } : { snapshot: dated }
+    }
+  }
+  const message = sourceWarning(snapshot, minimum)
+  return message ? { message } : { snapshot }
 }
 
 export function importWarning(file: Snapshot, minimumDay: string, now = Date.now()) {
