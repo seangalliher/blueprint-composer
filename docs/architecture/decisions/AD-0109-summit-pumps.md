@@ -1,11 +1,16 @@
 ---
 title: Use Summit Pumps as the shared reference company
-status: Accepted
+status: Proposed
 ---
 
 # AD-0109 · One reference company across the library, website and Composer
 
-**Decision owner** — Project maintainer
+- Human decision owner: Project maintainer
+- Delivery status: Planned for #150 through #155
+- Dependencies: AD-0098 and AD-0084
+
+The maintainer chose Summit Pumps as the shared company. Formal review
+of this document revision remains pending.
 
 **Delivery** — Direction accepted. The [public Explorer](https://composerblueprints.com/?explore=CO-101#model) is an illustrative prototype. A portable Summit Pumps company and a shared renderer are planned.
 
@@ -25,7 +30,7 @@ Keep the Alpha path from an SOP or catalog process to a reviewed Copilot Studio 
 4. Derive the hierarchy, process diagram and optional 3D scene from a shared read-only projection. Carry selection, process context, revision, time, lens and return path across views. Keep camera positions and layout hints optional. Geometry must not determine approval rights, process order or dependencies.
 5. Keep illustrative fixtures, simulations, deployed definitions and observations separate. Show source, scope, timestamp, units and assumptions where relevant. Unknown values remain unknown. A scenario cannot authorize a write or establish measured ROI. Keep operating data, credentials, environment bindings, approvals and private evidence out of public artifacts and links.
 
-## First vertical slice
+## First Implementation Slice
 
 | Moment | What a user should be able to do |
 | --- | --- |
@@ -36,7 +41,7 @@ Keep the Alpha path from an SOP or catalog process to a reviewed Copilot Studio 
 | Build | Review the required core configuration, workflow and permissions. Use the existing separately authorized sandbox path. Keep installation and approval evidence scoped to that instance. |
 | Operate and improve | Compare snapshots, inspect evidence and open the responsible step in its actual revision. Propose a new design without changing the operating baseline. Share only a reviewed, sanitized revision through a separate opt-in contribution. |
 
-## Delivery and evidence
+## Validation and delivery evidence
 
 Follow [AD-0098](AD-0098-company-home.md) for contextual adoption and [AD-0084](AD-0084-company-view.md) for spatial evaluation. Require a canonical fixture, cross-surface identity tests, preserved article links, accessible 2D parity and an independent user walkthrough before promoting the shared experience. Test a second, differently structured company to catch assumptions tied to Summit Pumps.
 
