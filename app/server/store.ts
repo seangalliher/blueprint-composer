@@ -29,7 +29,7 @@ import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
-import {aligned,grouped,peer,type Peer} from '../src/domain/operating-peers.js'
+import {aligned,grouped,peer,rolloutMarker,type Peer} from '../src/domain/operating-peers.js'
 import {operatingRequest,periodScope,receiptScope,reconcileReceipt} from './operating-receipt.js'
 import {spendingInput,spendingScope,type Statement} from '../src/domain/operating-spending.js'
 import { goalReading, impactResult, covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
@@ -753,7 +753,7 @@ export class BlueprintStore {
       const reading=!warning && goalReading(row,target)
       const result=reading && impactResult(row).result
       const percent=link.measure==='reopened'
-      readings.push({result:target.result,process:design.name,number:row.previous+1,recorded:row.recorded,
+      readings.push({rollout:rolloutMarker(row),result:target.result,process:design.name,number:row.previous+1,recorded:row.recorded,
         baseline:row.selection.compare,followUp:row.selection.date,days:row.baseline.days,
         before:version(before),after:version(after),decision:row.decision,revisit:row.revisit,
         warning:warning??null,comparison:reading && result?{

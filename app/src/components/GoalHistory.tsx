@@ -1,3 +1,4 @@
+import { RolloutMarker } from './RolloutMarker'
 import { useEffect, useState } from 'react'
 import type { BusinessModel } from '../domain/business-model'
 import { compareGoals, traceGoal, type GoalSnapshot } from '../domain/goal-history'
@@ -18,6 +19,7 @@ function OperatingReadings({snapshot,id}:{snapshot:GoalSnapshot;id:string}) {
         {result?<p><strong>Reported {result.from.toLocaleString()} → {result.to.toLocaleString()}{unit}</strong>
           {result.breach && ' Reopening ceiling exceeded.'}</p>:
           <p>{row.warning??'Context only. No comparable reading confirmed for this target.'}</p>}
+        <RolloutMarker marker={row.rollout}/>
         <p>Periods of {row.days} {row.days===1?'day':'days'} ending on</p>
         <p>{row.baseline} · {row.before}</p>
         <p>{row.followUp} · {row.after}</p>

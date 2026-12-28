@@ -1,5 +1,8 @@
 import {expect,it} from 'vitest'
-import {aligned,comparison,peer,timing} from './operating-peers'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {OperatingTrend} from '../components/OperatingTrend'
+import {aligned,comparison,peer,timing,rolloutMarker} from './operating-peers'
 import {followUps,type SavedImpact,type PerformancePlan} from './operating-impact'
 import type {Report} from './operating-history'
 
@@ -55,6 +58,35 @@ it('aligns equal windows from full adoption and rules out exposed references',()
   const planned={...row,performancePlan:fixed,plan:{id:'p',adopted:'2025-03-05'}}
   expect(aligned(planned,b,true)).toBe(true)
   expect(timing(planned)?.afterEnd).toBe(10)
+  expect(rolloutMarker(planned)).toEqual({adopted:'2025-03-05',planned:'2025-03-04',shift:1,daysAfter:10,began:null})
+  expect(rolloutMarker({...planned,performancePlan:{...fixed,rollout:'2025-03-07'}})?.shift).toBe(-2)
+  expect(rolloutMarker({...planned,performancePlan:{...fixed,rollout:'2025-03-05'}})?.shift).toBe(0)
+  expect(rolloutMarker({...planned,plan:{id:'wrong',adopted:'2025-03-05'}})).toBeNull()
+  expect(rolloutMarker(row)).toBeNull()
+  expect(rolloutMarker(a)).toMatchObject({planned:null,shift:null,daysAfter:10})
+  expect(rolloutMarker(a)).not.toHaveProperty('source')
+})
+it('shows the planned and reported transition once with an evidence link for every period including gaps',()=>{
+  const performancePlan={id:'p',recorded:'2025-03-02T12:00:00Z',rollout:'2025-03-04'} as PerformancePlan
+  const baselineReport={...report,version:1,revision:2}
+  const first={...row,beforeReport:baselineReport,afterReport:baselineReport,revisit:'2025-04-01',performancePlan,plan:{id:'p',adopted:'2025-03-05'}}
+  const next={...first,previous:1,selection:{...first.selection,date:'2025-03-22'},
+    afterReport:{...report,version:3,revision:5},after:{...first.after,minutes:null}}
+  const render=(rows:SavedImpact[])=>renderToStaticMarkup(createElement(OperatingTrend,{rows,prefix:'trend'}))
+  const html=render([first,next])
+  expect(html.match(/Reported full adoption/g)).toHaveLength(1)
+  expect(html).toContain('Planned adoption 2025-03-04')
+  expect(html).toContain('1 day late')
+  expect(html).toContain('Day 17 after adoption')
+  expect(html).toContain('Process v3 · Blueprint v5')
+  expect(html).toContain('Mixed · Reopening ceiling exceeded')
+  expect(html).toContain('Insufficient evidence')
+  expect(html.match(/class="trend-values"/g)).toHaveLength(2)
+  expect(html).not.toContain('undefined')
+  expect(html.match(/Open evidence for/g)).toHaveLength(2)
+  expect(html).toContain('id="trend-1-point"')
+  expect(render([row])).toContain('Adoption date unknown')
+  expect(render([])).toBe('')
 })
 it('traces a pinned plan across revisions with corrections visible only after recording',()=>{
   const fixed={id:'p'} as PerformancePlan

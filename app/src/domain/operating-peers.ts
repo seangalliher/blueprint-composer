@@ -24,6 +24,17 @@ export function timing(row:SavedImpact){
   return {adopted,began:row.rolloutEvidence?.began,source:row.rolloutEvidence?.source,
     beforeEnd:offset(compare),afterEnd:offset(date),days,compare,date}
 }
+// Only the dates and offsets belong in a historical goal projection.
+export function rolloutMarker(row:SavedImpact){
+  const window=timing(row)
+  if(!window)return null
+  const planned=row.plan && row.performancePlan?.rollout
+  return {
+    began:window.began??null,adopted:window.adopted,daysAfter:window.afterEnd,
+    planned:planned??null,
+    shift:planned?(Date.parse(window.adopted)-Date.parse(planned))/86400000:null,
+  }
+}
 export function aligned(a:SavedImpact,b:SavedImpact,relative=false){
   if(a.baseline.days!==b.baseline.days || a.baseline.population!==b.baseline.population ||
     (a.process!==b.process && norm(a.afterReport.name)!==norm(b.afterReport.name)))return false

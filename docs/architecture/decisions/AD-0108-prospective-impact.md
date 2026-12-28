@@ -24,6 +24,22 @@ qualifies. Require complete report coverage and exclude transition days.
 Pin the original goal across model edits. Keep retrospective comparisons
 distinct. Neither a plan nor a reported adoption establishes deployment.
 
+## Read a rollout from the first follow-up
+
+In the operating timeline, show the pinned baseline and the first eligible
+review together. Preserve the recording cutoff, corrections and report
+coverage used by followUps. Show planned adoption as a comparison to the
+reported date, never as an observed event. Retrospective evidence supplies
+its own transition dates. Missing dates stay unknown. Measure calendar
+differences in whole UTC days.
+
+Plot effort and reopening separately with labeled values and one scale per
+measure across the selected series. Show the original decision and allow
+keyboard navigation to the exact saved evidence and back. Keep insufficient
+readings visible as gaps. Reuse the same adoption calculation beside a goal
+revision without disclosing source text or treating a report as proof of
+deployment.
+
 ## Validation
 
 Exercise clock boundaries, changed revisions, corrections, company scope,

@@ -312,6 +312,21 @@ at the reference site, the additional reduction is three minutes per case.
 The comparison assumes similar underlying trends and cannot establish
 causation. Site choices are temporary. Close and reopen to refresh.
 
+### Read a rollout against its baseline
+
+In **Measure impact · Time and rework**, **Rollout and results** starts
+with the first eligible follow-up. Compare minutes per case and reopened
+cases separately. The bars use a different scale for each measure. A
+faster process can still exceed the reopening ceiling. A missing reading
+leaves a gap. Choose **Open evidence** on a period to inspect its reports
+and decision, then **Back to trend** to return to that period.
+
+The diamond marks the transition between the baseline and follow-ups.
+A plan shows planned and reported full adoption and how early or late
+the change was. A retrospective review shows the reported rollout dates.
+An unknown date stays unknown. Dates are owner reports, not proof of
+deployment. The same dates appear in linked company goal history.
+
 ### Compare staggered rollouts
 
 For a planned rollout, enter the actual adoption day on the first follow-up.

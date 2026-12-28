@@ -35,6 +35,18 @@
 .cp-body .cp-scope .cp-actions { margin:0; }
 .cp-body .cp-scope label { margin:0; min-width:0; max-width:100%; }
 .cp-body .cp-scope label input { max-width:100%; }
+.owner-timeline .operating-trend { padding:12px; margin-block:12px; background:var(--pbc-surface-soft); border-radius:10px; overflow-wrap:anywhere; }
+.owner-timeline .operating-trend ol { list-style:none; margin:12px 0 0 6px; padding:0; }
+.owner-timeline .operating-trend li { position:relative; padding:0 0 14px 16px; border-inline-start:2px solid var(--pbc-border-strong); }
+.owner-timeline .operating-trend li:last-child { padding-bottom:0; border-color:transparent; }
+.owner-timeline .operating-trend li::before {
+  content:''; position:absolute; inset-inline-start:-6px; top:5px; width:10px; height:10px; border-radius:50%; background:var(--pbc-accent);
+}
+.owner-timeline .operating-trend li.trend-adoption::before { border-radius:1px; transform:rotate(45deg); background:var(--pbc-warning); }
+.operating-trend .trend-values { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:10px; margin-block:10px; }
+.operating-trend .trend-values > div > div { background:var(--pbc-border); border-radius:4px; margin-top:4px; }
+.operating-trend .trend-values span { display:block; height:7px; border-radius:4px; background:var(--pbc-accent); }
+.operating-trend .trend-values > div:last-child span { background:var(--pbc-warning); }
 .timeline-dates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr)); gap:12px; }
 .timeline-dates > * { min-width:0; }
 .cp-body .timeline-dates input { max-width:100%; }

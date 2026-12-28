@@ -1,11 +1,11 @@
 import {OperatingReceipt} from './OperatingReceipt'
 import {OperatingPeers} from './OperatingPeers'
 import {OperatingSpending} from './OperatingSpending'
-import {useEffect,useState} from 'react'
+import {useEffect,useId,useState} from 'react'
 import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change'
 import type {BusinessModel} from '../domain/business-model'
 import {performanceInput,validPlan,validTransition,type PerformancePlan,operatingTargets,validMeasure,goalReading,type OperatingTarget,type TargetLink} from '../domain/operating-impact'
-import {timing} from '../domain/operating-peers'
+import {OperatingTrend,BackToTrend} from './OperatingTrend'
 import {decisions,followUps,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
 import {reportKey,type Report} from '../domain/operating-history'
 import {requestJson} from '../ui/workbench'
@@ -143,6 +143,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
   const [measure,map]=useState<TargetLink['measure']>('context')
   const target=pinned?(plan?.goalSnapshot??series?.goalSnapshot):choices.find(t=>t.result===result)
   const link=pinned?pinned.goal:target?{company:target.company,result:target.result,revision:target.revision,measure}:undefined
+  const prefix=useId()
   const trend=rows && followUps(rows,selection,data.reports,plan)
   const history=rows?.filter(r=>reportKey(r.afterReport)===reportKey(report))
   async function save(data:ImpactInput){
@@ -174,16 +175,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
       <p>To measure results, select a covered follow-up day and use {p.selection.date} as the earlier day.</p>
     </details>)}
     <div role="status">{message}</div>
-    {trend && trend.length>1 && <>
-      <strong>Follow-ups against {plan?.selection.date??compare}</strong>
-      <ol>{trend.map(r=>{
-        const result=impactResult(r).result
-        const window=timing(r)
-        return <li key={r.previous}>{r.selection.date}{window?' · Day '+window.afterEnd+' after adoption':''} · Process v{r.afterReport.version} · {result
-          ? result.status+' · '+n(result.to)+' min · '+n(result.rate)+'% reopened'+(result.breach?' · Above ceiling':'')
-          :'Insufficient evidence'}</li>
-      })}</ol>
-    </>}
+    {trend && <OperatingTrend rows={trend} prefix={prefix}/>}
     {history?.map((r,i)=>{
       const {beforeReport:a,afterReport:b,baseline:m,selection:s}=r
       const older=history.slice(0,i).some(x=>sameSeries(x,s)&&x.selection.date===s.date)
@@ -192,8 +184,10 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
       const warning=impactWarning(r,rows!,data.reports) ??
         (current?.blueprint!==b.blueprint?'The reviewed blueprint is no longer assigned.':
           data.plans.length>=30?'Discard an unused plan to make room for another.':undefined)
-      return <details key={r.previous}>
+      const id=prefix+'-'+r.previous
+      return <details key={r.previous} id={id}>
         <summary>{s.compare} → {s.date} · {impactResult(r).result?.status??'Insufficient evidence'} · {r.decision}{older?' · Earlier review':''}</summary>
+        {trend?.includes(r) && <BackToTrend id={id}/>}
         {r.selection.before!==before || r.selection.after!==after ? <p>Different report selection. Review the original dates below.</p> : null}
         {r.performancePlan?<PlanSummary plan={r.performancePlan} adopted={r.plan?.adopted}/>:<p>Retrospective baseline</p>}
         <Transition entry={r.rolloutEvidence}/>
