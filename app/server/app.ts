@@ -705,6 +705,19 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.post('/api/comparisons',(req,res)=>res.json(store.saveComparison(req.body)))
   app.get('/api/strategy', (_,res)=>res.json(store.listStrategies()))
   app.post('/api/strategy', (req,res)=>res.json(store.saveStrategy(req.body)))
+  app.get('/api/companies/model-copies', (_,res)=>res.json(store.modelCopies()))
+  app.get('/api/companies/model-copies/:id/source', async(req,res)=>{
+    try{res.json(await store.originalExample(req.params.id))}
+    catch{res.status(409).json({message:'The original example could not be verified.'})}
+  })
+  app.post('/api/companies/model-copies/preview',async(req,res)=>{
+    try{res.json(await store.previewModel(req.body))}
+    catch{res.status(409).json({message:'Review the example, destination and independent roles.'})}
+  })
+  app.post('/api/companies/model-copies',async(req,res)=>{
+    try{res.status(201).json(await store.adoptModel(req.body))}
+    catch{res.status(409).json({message:'Review the latest company and source before saving a new draft.'})}
+  })
   app.get('/api/companies', (_,res)=>res.json(store.directory()))
   app.post('/api/companies', (req,res)=>{
     try { res.json(store.saveCompany(req.body)) }

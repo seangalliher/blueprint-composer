@@ -62,6 +62,9 @@ import { collectionKey } from '../src/domain/collections.js'
 import { starters, type Starter } from '../src/domain/industry-starters.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { matchesRequirements, requirementFile } from '../src/domain/requirement-template.js'
+import { confirmation, resolveSelection, type Plan as CopyPlan, type Receipt, type Binding } from '../src/domain/model-adoption.js'
+import { readExample } from '../src/domain/company-example.js'
+import { draftModel } from '../src/domain/company-manifest.js'
 import { companyImport, readCompanyFile, companyFormat } from '../src/domain/company-file.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 import { templateLayers } from '../src/domain/template-layers.js'
@@ -297,6 +300,11 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS process_strategy (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_profiles (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_templates (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS model_copies (
+          id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id),
+          source TEXT NOT NULL, root TEXT NOT NULL, record TEXT NOT NULL CHECK(json_valid(record)),
+          content TEXT NOT NULL, UNIQUE(company,source,root)
+        );
         CREATE TABLE IF NOT EXISTS company_adoptions (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), source TEXT NOT NULL, record TEXT NOT NULL, UNIQUE(company,source));
         CREATE TABLE IF NOT EXISTS process_catalog (
           id TEXT PRIMARY KEY,
@@ -1283,6 +1291,97 @@ export class BlueprintStore {
     }
     afterImport?.(imported)
     return { result: imported, replayed: false }
+  }
+
+  modelCopies(){
+    return this.database.prepare('SELECT record FROM model_copies ORDER BY rowid DESC').all()
+      .map(row=>JSON.parse(row.record as string) as Receipt)
+  }
+
+  async originalExample(id:string){
+    const row=this.database.prepare('SELECT content,record FROM model_copies WHERE id=?').get(z.uuid().parse(id))
+    if(!row)throw new ProcessCatalogError('conflict')
+    const content=row.content as string
+    const receipt=JSON.parse(row.record as string) as Receipt
+    if((await readExample(content)).digest!==receipt.example)throw new ProcessCatalogError('conflict')
+    return {content}
+  }
+
+  private planModelCopy({input,example,scope}:Awaited<ReturnType<typeof resolveSelection>>):CopyPlan{
+    const {companies,adoptions}=this.directory()
+    const target=input.target
+    const company='id' in target?companies.find(c=>c.id===target.id):undefined
+    const name='name' in target?target.name:company?companyLabel(company):''
+    const blocked:string[]=[]
+    if('id' in target && company?.version!==target.version)blocked.push('Refresh the changed company before trying again.')
+    if('name' in target && companies.some(c=>companyLabel(c).toLowerCase()===name.toLowerCase()))blocked.push('This company already exists. Select it or choose another name.')
+    const previous=this.modelCopies().filter(c=>c.company===company?.id && c.source===example.source.model.source)
+    if(previous.some(c=>c.digest!==example.source.digest))blocked.push('A different source revision already exists here. Compare it before adopting.')
+    if(previous.some(c=>c.root===input.root))blocked.push('This selection already exists in this company.')
+    const seen=new Set(previous.flatMap(c=>c.bindings.map(b=>b.object)))
+    const reused=scope.items.filter(o=>seen.has(o.id)).map(o=>o.id)
+    if(reused.length===scope.items.length)blocked.push('All selected objects are already mapped.')
+    const local=adoptions.filter(a=>a.companyId===company?.id).map(a=>{
+      const process=this.getProcess(a.processId)
+      return {id:a.processId,name:process?.name,version:process?.version,blueprint:a.blueprintId,
+        revision:this.getBlueprint(a.blueprintId)?.version}
+    })
+    const pack=example.source.sources[0]
+    const matches=local.filter(p=>p.name?.trim().toLowerCase()===pack.pack.processes[0].process.name.trim().toLowerCase())
+      .map(p=>p.name!)
+    if(scope.process && (matches.length||previous.some(c=>c.process)))
+      blocked.push('The invoice process already exists here. Open it to keep local changes.')
+    const token=createHash('sha256').update(JSON.stringify({input,company,previous,local,scope})).digest('hex')
+    const inputs=scope.items.some(o=>o.kind==='core')?pack.collection.assets.company.inputs:[]
+    return {...scope,target:name,token,reused,blocked,matches,inputs}
+  }
+
+  async previewModel(value:unknown){
+    const request=await resolveSelection(value)
+    return this.transaction(()=>this.planModelCopy(request))
+  }
+
+  async adoptModel(value:unknown){
+    const confirmed=confirmation.parse(value)
+    const request=await resolveSelection(confirmed.selection)
+    const {input,example,scope}=request
+    const target=input.target
+    const proposed='id' in target?target.id:randomUUID()
+    const draft=scope.process?await draftModel(example.source,randomUUID(),proposed,'Company draft',input.owner):undefined
+    if(draft)this.initializePackImports()
+    return this.transaction(()=>{
+      const plan=this.planModelCopy(request)
+      if(plan.blocked.length || plan.token!==confirmed.token)throw new ProcessCatalogError('conflict')
+      const company='id' in target?target.id:this.saveCompany({name:target.name,entity:'',version:1}).id
+      const previous=this.modelCopies().filter(c=>c.company===company && c.source===example.source.model.source)
+      const mapped=new Map(previous.flatMap(c=>c.bindings.map(b=>[b.object,b] as const)))
+      const bindings:Binding[]=scope.items.map(o=>mapped.get(o.id)??{
+        object:o.id,name:o.id==='summit'?plan.target:o.name,kind:o.kind,revision:1,
+        local:o.id==='summit'?company:draft?.local.bindings.find(b=>b.object===o.id)?.local??'item-'+randomUUID(),
+      })
+      let saved:ManagedProcess|undefined
+      if(draft){
+        const imported=draft.drafts[0]
+        const namespace=imported.pack.id.replace(/-pack$/,'')
+        const result=this.commitPack(imported,{namespace,idempotencyKey:namespace,requestHash:plan.token})
+        if(result.replayed)throw new ProcessCatalogError('conflict')
+        const p=imported.pack.processes[0].process
+        saved=this.adoptFromSource({
+          processId:p.id,processVersion:p.version,blueprintVersion:1,companyId:company,companyVersion:'id' in target?target.version:1,
+          owner:input.owner,reviewer:input.reviewer,today:'',changes:'',
+          metric:p.outcome.metric,direction:p.outcome.direction,goal:p.outcome.description,
+        })
+        const slots=example.source.model.collections[0].slots
+        bindings.find(b=>b.object===slots.process)!.local=saved.id
+        bindings.find(b=>b.object===slots.workflow)!.local=saved.blueprintId
+      }
+      const receipt:Receipt={id:randomUUID(),company,root:input.root,source:example.source.model.source,
+        revision:example.source.model.revision,digest:example.source.digest,example:example.digest,
+        bindings,owner:input.owner,reviewer:input.reviewer,connector:input.connector,process:saved?.id}
+      this.database.prepare('INSERT INTO model_copies VALUES (?,?,?,?,?,?)')
+        .run(receipt.id,company,receipt.source,input.root,JSON.stringify(receipt),input.content)
+      return receipt
+    })
   }
 
   async exportCompanyFile(value:unknown) {

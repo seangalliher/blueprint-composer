@@ -38,7 +38,32 @@ object travel with them. Do not enter private information in the name.
 A re-export can change the digest even when only the selection changes.
 Rehearsal decisions, owners, credentials and deployments are excluded.
 A separate review can add the invoice process to the local library.
-The preview does not create a company in the workspace or provision ERP.
+Opening a preview does not create a company in the workspace or provision ERP.
+
+## Start a company or add selected work
+
+Choose **Add to a company**. Pick the whole company, an area, a process
+or a component. A workflow uses its process graph. Selecting a step starts
+with that process. For a standalone agent or skill, Composer records
+the design and prerequisites without creating a workflow.
+
+1. Choose a new company name or an existing destination. Supply distinct
+   local owner and reviewer roles. Finance access is an optional design
+   reference. It never connects to Finance.
+2. Review required objects, human decisions, rights, shared mappings and
+   inputs you need to supply. Cancel to leave the workspace unchanged.
+3. Choose **Confirm local copy**. Where the process is included, Composer
+   saves a shared source and a separate editable company draft. No local
+   role confers approval rights. The process is available in the company
+   portfolio. Other objects are model references, not runnable resources.
+4. In **Blueprint library → My library → Company copies**, inspect the
+   mapping at adoption or download the full original example again. This
+   export includes shareable scenario assumptions from the reviewed file.
+   It omits later edits, private role assignments and destination IDs.
+   Existing processes are never replaced on a subsequent import.
+
+A stale preview, duplicate selection or failed write requires a fresh
+review. See [AD-0116](../../docs/architecture/decisions/AD-0116-model-adoption.md).
 
 From `app`, verify the file or reproduce it at a new path.
 

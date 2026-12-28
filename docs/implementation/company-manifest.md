@@ -14,8 +14,9 @@ persist a company mapping. [AD-0115](../architecture/decisions/AD-0115-company-e
 specifies the single-file example used in Help & tours. It carries the
 same sources and selected object into the library preview. The developer
 command validates a design and imports copies into memory.
-This is the shared data contract for #150. Desktop adoption and the public
-Explorer consuming this format are separate work under #154 and #153.
+This is the shared data contract for #150. [Scoped local adoption](../architecture/decisions/AD-0116-model-adoption.md)
+is available through a separate review. The public Explorer consuming
+this format is separate work under #153.
 
 ## Which file means what
 

@@ -16,6 +16,7 @@ import { companyFormat, readCompanyFile } from '../domain/company-file'
 import { parseBoundedJson, decodeProcessPack, PACK_LIMITS, type ProcessPack } from '../domain/process-packs'
 import { downloadText, requestJson } from '../ui/workbench'
 
+import {CompanyCopies,type Destination} from './ModelAdoption'
 import {exampleFormat,readExample,type CompanyExample} from '../domain/company-example'
 
 const SummitPreview=lazy(()=>import('./SummitPreview'))
@@ -42,7 +43,8 @@ function linkedDesigns(collection:Collection) {
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 
 type Preview = { context?:string; selected?: ReviewSelection; starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
-export function BlueprintLibrary({initialSummit,initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+export function BlueprintLibrary({destination,initialSummit,initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
+  destination:Destination
   initialSummit?: boolean
   initialInvoice?: boolean
   openTemplate: (file:ReturnType<typeof readCompanyFile>)=>void
@@ -196,7 +198,7 @@ export function BlueprintLibrary({initialSummit,initialInvoice,openTemplate,comp
     finally { lock(false) }
   }
   if(summit && !preview)return <Suspense fallback={<p role="status">Opening Summit Pumps…</p>}>
-    <SummitPreview example={summit} pick={selected=>explore({...summit,selected,tour:false})}
+    <SummitPreview destination={destination} example={summit} pick={selected=>explore({...summit,selected,tour:false})}
       customize={values=>explore({...summit,values})} busy={busy} status={status}
       back={()=>{returnKey.current=summit.fileHash?'file':'summit';explore(undefined);say('')}}
       review={(file,context)=>void review(file,false,true,context)}/>
@@ -319,6 +321,7 @@ export function BlueprintLibrary({initialSummit,initialInvoice,openTemplate,comp
       {starter && <button data-library-entry="starter" className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>10 billed, 8 received. Decide who should review the mismatch.</small><small>Complete collection · 7 designs including the Invoice Exception Workbench app</small>{matchedAsset(invoice)}</span>Preview</button>}
       {starter && <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">Open the invoice collection on GitHub ↗</a>}
       <p role="status">{status}</p>
+      {!sample&&!community&&includes('company')&&!query&&<CompanyCopies {...destination}/>}
       {companyRows}
       {!showSummit && !companyRows.length && !starter && !list.length && <p>{query||kind!=='all'?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
       {list.map(b=>{

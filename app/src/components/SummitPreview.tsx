@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {ChevronRight,Layers,Building2} from 'lucide-react'
+import {ModelAdoption,type Destination} from './ModelAdoption'
 import SummitRehearsal from './SummitRehearsal'
 import {checkVariant,encodeExample,type CompanyExample,type Variant} from '../domain/company-example'
 import {canonicalJson,portableHash} from '../domain/process-packs'
@@ -9,9 +10,9 @@ import './SummitPreview.css'
 const description={
   uses:'Uses',requires:'Requires',optional:'Optional',approves:'Decides',guards:'Guards',measures:'Measures',
 }
-type Props={example:CompanyExample & {fileHash?:string;tour?:boolean};customize:(values:Variant)=>void;pick:(id:string)=>void;back:()=>void;busy:boolean;status:string;review:(file:File,context:string)=>void}
+type Props={destination:Destination;example:CompanyExample & {fileHash?:string;tour?:boolean};customize:(values:Variant)=>void;pick:(id:string)=>void;back:()=>void;busy:boolean;status:string;review:(file:File,context:string)=>void}
 
-export default function SummitPreview({example,customize,pick,back,busy,status,review}:Props){
+export default function SummitPreview({destination,example,customize,pick,back,busy,status,review}:Props){
   const {source,selected,values,defaults}=example
   const [notice,tell]=useState('')
   const [dirty,edit]=useState(false)
@@ -86,6 +87,7 @@ export default function SummitPreview({example,customize,pick,back,busy,status,r
       {example.fileHash && <p>Opened file · {example.fileHash} · Compare with the sender’s digest. The sender is unverified.</p>}
       <p>Original design by {model.author} · CC BY 4.0 · Model revision {model.revision}</p>
     </details>
+    <ModelAdoption key={canonicalJson(values)+selected} {...destination} example={example} disabled={busy||dirty||saving}/>
     <SummitRehearsal tour={example.tour} data={data} name={id=>get(id).name} select={id=>{
       navigate(id)
       if(id===selected)heading.current?.focus()
@@ -125,7 +127,7 @@ export default function SummitPreview({example,customize,pick,back,busy,status,r
     <details><summary>What’s included and what needs setup</summary>
       <p>One invoice process with seven linked designs. Bring your own {asset.company.inputs.join(', ')}.
         A Finance connection is optional. Assign local owners and review permissions before use.</p>
-      <p>Only the invoice collection moves into review. The company stays in this preview.</p>
+      <p>Review invoice collection copies just the invoice design. Use Add to a company to include the model.</p>
       <p>{model.author} · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> ·
         Model v1 · Process pack v1 · Collection revision {source.sources[0].collection.revision}</p>
       <p>Model digest · {source.digest}</p>
