@@ -17,6 +17,17 @@ Set the cutoff to April 5 to see the March assignment. A later correction
 for March 15 takes precedence only for that date and only once included
 by the cutoff. The original report stays in the chronological list.
 
+Drag **Browse operating days** or use the left and right arrow keys to
+move one UTC day at a time. If today falls beyond the reporting period,
+use **Go to last reported day** to focus the timeline. The bar covers days with at least one visible
+assignment in this scope. It can include several overlapping sites and
+does not imply full company coverage. Changing the reporting cutoff
+rebuilds the bar. With no visible reports, the bar disappears.
+
+Choose **Compare with next change** to keep the selected day as the
+baseline and advance to the next report boundary. For example, compare
+March 31 with April 1 to see which assignments lack April confirmation.
+
 Use **Previous change** or **Next change** for period boundaries, or choose
 a report in the list to jump to its first day. Compare with an earlier
 day under the same evidence cutoff. Coverage ending means the next day is

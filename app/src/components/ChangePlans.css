@@ -38,6 +38,14 @@
 .timeline-dates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr)); gap:12px; }
 .timeline-dates > * { min-width:0; }
 .cp-body .timeline-dates input { max-width:100%; }
+.report-scrubber { background:var(--pbc-surface-soft); padding:12px; border-radius:10px; }
+.cp-body .report-scrubber label { margin:0; font-weight:600; }
+.cp-body .report-scrubber input[type=range] { cursor:pointer; padding:0; height:32px; margin:0; accent-color:var(--pbc-accent); }
+.report-day { display:inline-block; margin-inline-end:6px; padding-inline:6px; color:var(--pbc-accent); font-variant-numeric:tabular-nums; }
+.report-track { margin:8px; position:relative; height:8px; background:var(--pbc-border); }
+.report-track span { position:absolute; height:100%; background:var(--pbc-accent); }
+.report-track i { position:absolute; top:-4px; height:16px; border-left:2px solid var(--pbc-text); }
+.report-axis { display:flex; flex-wrap:wrap; justify-content:space-between; font-variant-numeric:tabular-nums; }
 .owner-timeline .reported-step { border-top:1px solid var(--pbc-border); padding-block:10px; }
 .owner-timeline .reported-step p { margin-block:4px; }
 .owner-timeline li .button { white-space:normal; max-width:100%; overflow-wrap:anywhere; margin-block:8px; }

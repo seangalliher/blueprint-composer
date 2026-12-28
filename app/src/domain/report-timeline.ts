@@ -1,5 +1,27 @@
 import { activeReports, reportKey, type Report } from './operating-history.js'
 
+const day = 86400000
+
+// Use only the filtered, chronologically ordered history returned by reportTimeline.
+// Merge overlapping intervals without allocating a row for every day or site.
+export function reportScale(history: Report[]) {
+  if (!history.length) return
+  const first = history[0].start
+  const origin = Date.parse(first)
+  const offset = (date: string) => (Date.parse(date) - origin) / day
+  const dateAt = (index: number) => new Date(origin + index * day).toISOString().slice(0, 10)
+  const bands: { start: number; end: number }[] = []
+  for (const r of history) {
+    const start = offset(r.start)
+    const end = offset(r.end)
+    const prior = bands.at(-1)
+    if (prior && start <= prior.end + 1) prior.end = Math.max(prior.end, end)
+    else bands.push({ start, end })
+  }
+  const last = Math.min(offset('9999-12-31'), bands.at(-1)!.end + 1)
+  return { first, last, bands, offset, dateAt }
+}
+
 function difference(a: Report | undefined, b: Report | undefined) {
   if (!a) return 'Coverage begins'
   if (!b) return 'Coverage unknown'

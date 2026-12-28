@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { reportTimeline } from './report-timeline'
+import { reportScale, reportTimeline } from './report-timeline'
 import type { Report } from './operating-history'
 
 const original: Report = {
@@ -55,6 +55,20 @@ it('reconstructs effective dates with only evidence known at the selected UTC cu
   expect(current.history).toEqual([original, corrected])
   expect(replay('2024-03-01').entries[0].after).toEqual(original)
   expect(replay('2024-04-01', undefined, '2024-03-31').entries[0].change).toBe('Coverage unknown')
+})
+
+it('scrubs UTC days through leap day, gaps and the first unconfirmed day using only visible reports', () => {
+  expect(reportScale(replay('2024-02-29', '2024-04-04').history)).toBeUndefined()
+  const scale = reportScale(replay('2024-02-29').history)!
+  expect(scale.first).toBe('2024-02-01')
+  expect(scale.dateAt(28)).toBe('2024-02-29')
+  expect(scale.dateAt(scale.last)).toBe('2024-04-01')
+  expect(scale.bands).toEqual([{ start: 0, end: 59 }])
+  const next = { ...original, start: '2024-04-03', end: '2024-04-03' }
+  expect(reportScale([original, next])!.bands).toEqual([{ start: 0, end: 59 }, { start: 62, end: 62 }])
+  expect(reportScale([original, { ...next, start: '2024-04-01' }])!.bands).toEqual([{ start: 0, end: 62 }])
+  const limit = reportScale([{ ...original, end: '9999-12-31' }])!
+  expect(limit.dateAt(limit.last)).toBe('9999-12-31')
 })
 
 it('preserves distinct processes and sites, resolving timestamp ties by journal sequence', () => {

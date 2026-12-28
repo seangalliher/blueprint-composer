@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ProcessComponents } from './ProcessComponents'
 import { ReportDesign } from './ReportedDesign'
-import { reportTimeline } from '../domain/report-timeline'
+import { reportScale, reportTimeline } from '../domain/report-timeline'
 import type { ChangeView } from '../domain/company-change'
 import { asOf, fieldValue, type Report, processComparison, type ProcessScope } from '../domain/operating-history'
 import { requestJson } from '../ui/workbench'
@@ -18,6 +18,49 @@ function Observation({ report: r }: { report: Report }) {
       <small>
         {r.start} to {r.end} UTC · {r.reference} · Recorded {new Date(r.recorded).toLocaleString()}
       </small>
+    </div>
+  )
+}
+
+function ReportScrubber({ history, date, when }: {
+  history: Report[]
+  date: string
+  when: (day: string) => void
+}) {
+  const scale = reportScale(history)
+  if (!scale || !scale.last || !date) return null
+  const { first, last, bands, offset, dateAt } = scale
+  const index = offset(date)
+  const outside = index < 0 || index > last
+  const covered = bands.some((b) => index >= b.start && index <= b.end)
+  return (
+    <div className="report-scrubber">
+      {outside ? (
+        <button type="button" className="button button-secondary" onClick={() => when(dateAt(index < 0 ? 0 : bands.at(-1)!.end))}>
+          {index < 0 ? 'Go to first reported day' : 'Go to last reported day'}
+        </button>
+      ) : (
+        <label>
+          Browse operating days (UTC)
+          <span aria-hidden="true" className="report-day">{date} · {covered ? 'Reported work' : 'No confirmed work'}</span>
+          <input
+            type="range"
+            min={0}
+            max={last}
+            value={index}
+            aria-valuetext={date + (covered ? ' · Reported work' : ' · No confirmed work')}
+            onChange={(event) => when(dateAt(event.target.valueAsNumber))}
+          />
+        </label>
+      )}
+      <div className="report-track" aria-hidden="true">
+        {bands.map((b) => (
+          <span key={b.start} style={{ left: (100 * b.start) / (last + 1) + '%', width: (100 * (b.end + 1 - b.start)) / (last + 1) + '%' }} />
+        ))}
+        {!outside && <i style={{ left: (100 * (index + 0.5)) / (last + 1) + '%' }} />}
+      </div>
+      <div className="report-axis"><span>{first}</span><span>{dateAt(last)}</span></div>
+      <small>Solid bars show days with at least one reported assignment. Gaps are unknown.</small>
     </div>
   )
 }
@@ -46,6 +89,7 @@ function Timeline({
         Follow changes in reported manual work. A gap means we lack confirmation for that day. The company
         heading shows its current name.
       </p>
+      <ReportScrubber history={history} date={date} when={when} />
       <div className="cp-actions">
         <button
           type="button"
@@ -74,6 +118,18 @@ function Timeline({
         >
           Return to today
         </button>
+        {date && next && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => {
+              setCompare(date)
+              when(next)
+            }}
+          >
+            Compare with next change
+          </button>
+        )}
       </div>
       <div className="timeline-dates">
         <label>
