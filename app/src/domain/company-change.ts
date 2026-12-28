@@ -23,10 +23,14 @@ const reviewSource = z.strictObject({
   result:z.uuid(), revision:version,
 })
 export type ReviewSource = z.infer<typeof reviewSource>
+const impactSource=z.strictObject({
+  company:z.uuid(),process:key,previous:z.int().nonnegative(),recorded:z.iso.datetime(),
+})
+export type ImpactSource=z.infer<typeof impactSource>
 export const planCommand = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('history'), name, fingerprint, process:key, reports:z.int().nonnegative(),
     selection:reportedDesignRequest, side:z.enum(['before','after']) }),
-  z.strictObject({ action: z.literal('copy'), review:reviewSource.optional(), schedule:schedule.optional(), name, processes: ids, fingerprint, policy: z.enum(['inherit','local']) }),
+  z.strictObject({ action: z.literal('copy'), impact:impactSource.optional(), review:reviewSource.optional(), schedule:schedule.optional(), name, processes: ids, fingerprint, policy: z.enum(['inherit','local']) }),
   z.strictObject({ action: z.literal('save'), id: planId, version, fingerprint, name, edits: z.array(edit).max(2000), rebaseOwner: name.optional() }),
   z.strictObject({ action: z.literal('review'), id: planId, version, fingerprint, owner: name }),
   z.strictObject({ action: z.literal('discard'), id: planId, version }),
@@ -89,6 +93,7 @@ export type CompanyChange = {
   reported?: Pick<Report,'previous'|'recorded'|'version'|'revision'|'process'|'blueprint'> & {
     date:string; cutoff:string; skipped:number
   }
+  impact?: ImpactSource
   origin?: ReviewSource & {recorded:string; simulation:boolean; contextual:boolean}
   schedule?: z.infer<typeof schedule>
   copies:{ source:string; id:string; version:number; blueprint:string; revision:number }[]

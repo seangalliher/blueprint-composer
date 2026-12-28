@@ -217,6 +217,29 @@ it('separates site coverage from parallel plans and preserves reports without ER
     db=new BlueprintStore(path,seeds)
     expect(view().plans.find(plan=>plan.id===prior.id)).toMatchObject({
       reported:prior.reported,version:2,edits:[{key:ownerKey,value:'Regional AP'}]})
+    const decision=db.operatingImpacts(company.id,p.id,req.cutoff)[1]
+    const link={company:company.id,process:p.id,previous:decision.previous,recorded:decision.recorded}
+    const create=(patch:object={})=>db.changeCompanyPlan(company.id,{...copy,name:'Revisit invoice policy',impact:link,
+      fingerprint:saved.fingerprint,...patch})
+    const original=db.operatingImpacts(company.id,p.id,req.cutoff)[2]
+    for(const patch of [{impact:{...link,company:other.id}},{impact:{...link,process:shared.id}},
+      {impact:{...link,previous:original.previous,recorded:original.recorded}},{impact:{...link,recorded:'2024-01-01T00:00:00Z'}},
+      {impact:{...link,reason:'Other'}},{policy:'local'},{fingerprint},{processes:[p.id,shared.id]}])expect(()=>create(patch)).toThrow()
+    const proposal=create().plans[0]
+    expect(proposal.impact).toEqual(link)
+    expect(proposal.edits).toEqual([])
+    expect(JSON.stringify(proposal)).not.toContain('Corrected count')
+    expect(()=>create()).toThrow()
+    db.changeCompanyPlan(company.id,{action:'save',version:1,id:proposal.id,name:'New owner',
+      fingerprint:saved.fingerprint,edits:[{key:ownerKey,value:'Regional AP'}]})
+    db.close()
+    db=new BlueprintStore(path,seeds)
+    expect(view().plans.find(plan=>plan.id===proposal.id)).toMatchObject({version:2,impact:link})
+    const [keep]=submit({previous:3,decision:'Keep'})
+    db.changeCompanyPlan(company.id,{action:'discard',id:proposal.id,version:2})
+    expect(()=>create()).toThrow()
+    expect(()=>create({impact:{...link,previous:keep.previous,recorded:keep.recorded}})).toThrow()
+    expect(db.operatingImpacts(company.id,p.id,req.cutoff)).toHaveLength(4)
     expect(view().reports).toEqual(saved.reports)
     expect(db.getProcess(p.id)).toEqual(current)
     expect(db.getBlueprint(p.blueprintId)).toEqual(currentDesign)

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { changes } from './invoice-impact.js'
+import type { ImpactSource } from './company-change.js'
 import { reportKey, type Report } from './operating-history.js'
 import { reportedDesignRequest } from './reported-design.js'
 
@@ -51,6 +52,20 @@ export function impactResult(input:Measurement){
   }
   const a=totals(b.before,'Baseline'), c=totals(after,'Follow-up')
   return {gaps,result:a && c && !gaps.length ? changes(b,a,c) : null}
+}
+
+export function matchesReview(source:ImpactSource|undefined,row:SavedImpact){
+  return source?.company===row.afterReport.company && source.process===row.process &&
+    source.previous===row.previous && source.recorded===row.recorded
+}
+
+export function impactWarning(row:SavedImpact,rows:SavedImpact[],reports:Report[]){
+  if(rows.some(other=>other.previous>row.previous && sameSeries(other,row.selection) &&
+    other.selection.date===row.selection.date)) return 'A newer review replaces this reading.'
+  if(!covers(row.beforeReport,row.selection.compare,row.baseline.days,reports) ||
+     !covers(row.afterReport,row.selection.date,row.baseline.days,reports))
+    return 'A later operating report changes coverage for this comparison.'
+  if(row.decision==='Keep')return 'The decision was to keep the current process.'
 }
 
 export function sameSeries(row:SavedImpact, selection:ImpactInput['selection']){

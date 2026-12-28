@@ -29,7 +29,7 @@ import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
-import { covers, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
+import { covers, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
@@ -2701,9 +2701,24 @@ export class BlueprintStore {
         if(review && (command.processes.length!==1 || plans.some(({origin})=>
           origin?.reference===review.reference && origin.previous===review.previous)))
           throw new ProcessCatalogError('conflict')
+        const impact=command.impact
+        if(impact){
+          const target=source.processes.find(p=>p.source===impact.process)
+          if(review || command.schedule || command.policy!=='inherit' || impact.company!==company ||
+             !target || command.processes.length!==1 || command.processes[0]!==impact.process)
+            throw new ProcessCatalogError('invalid')
+          const cutoff=updated.slice(0,10)
+          const rows=this.operatingImpacts(company,impact.process,cutoff)
+          const row=rows.find(r=>matchesReview(impact,r))
+          if(!row || impactWarning(row,rows,reports) || row.afterReport.blueprint!==target.blueprint ||
+             plans.some(p=>matchesReview(p.impact,row)))throw new ProcessCatalogError('conflict')
+          const {entry}=this.reportedRevisions(company,{...row.selection,cutoff})
+          if(!entry.before || !entry.after || canonicalJson(entry.before)!==canonicalJson(row.beforeReport) ||
+             canonicalJson(entry.after)!==canonicalJson(row.afterReport)) throw new ProcessCatalogError('conflict')
+        }
         const origin=review && this.planOrigin(company,command.processes[0],review)
         const baseline=selectedBaseline(source,command.processes)
-        const next:CompanyChange={origin,id:randomUUID(),name:command.name,schedule:command.schedule,baseline,version:1,updated,fingerprint,
+        const next:CompanyChange={origin,impact,id:randomUUID(),name:command.name,schedule:command.schedule,baseline,version:1,updated,fingerprint,
           copies:baseline.processes.map(p=>({source:p.source,id:randomUUID(),version:p.version,blueprint:p.blueprint,revision:p.revision})),
           edits:command.policy==='inherit'?[]:baseline.fields.filter(f=>['policy','tolerance'].includes(f.key)&&f.value)
             .map(({key,value})=>({key,value}))}

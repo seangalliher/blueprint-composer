@@ -1,9 +1,13 @@
 import {useEffect,useState} from 'react'
-import {decisions,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
+import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change'
+import {decisions,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
 import {reportKey,type Report} from '../domain/operating-history'
 import {requestJson} from '../ui/workbench'
 
-type Props={report:Report;selection:ImpactInput['selection'];today:string}
+type Props={
+  report:Report;selection:ImpactInput['selection'];today:string
+  data:ChangeView;propose:(command:Extract<PlanCommand,{action:'copy'}>)=>void;openPlan:(id:string)=>void
+}
 const n=(value:number)=>Number(value.toFixed(3)).toLocaleString()
 function Result({data}:{data:Measurement}){
   const {result:r,gaps}=impactResult(data)
@@ -27,7 +31,40 @@ function Fields({prefix}:{prefix:string}){
       <label key={key}>{label}<input name={prefix+key} type="number" min="0" step={key==='minutes'?'any':1}/></label>)}
   </>
 }
-function Review({report,selection,today}:{report:Report;selection:ImpactInput['selection'];today:string}){
+export function ImpactOrigin({source,data}:{source:ImpactSource;data:ChangeView}){
+  const [rows,set]=useState<SavedImpact[]>()
+  const [failed,fail]=useState(false)
+  const {company,process}=source
+  useEffect(()=>{
+    if(company!==data.source.source)return
+    const controller=new AbortController()
+    const cutoff=new Date().toISOString().slice(0,10)
+    requestJson<SavedImpact[]>('/api/company-changes/'+encodeURIComponent(company)+'/impact?'+
+      new URLSearchParams({process,cutoff}),{signal:controller.signal})
+      .then(set).catch(()=>{if(!controller.signal.aborted)fail(true)})
+    return ()=>controller.abort()
+  },[company,process,data])
+  const row=rows?.find(r=>matchesReview(source,r))
+  if(!row)return <p role="status">{failed || rows || company!==data.source.source
+    ? 'Original impact review unavailable. Check operating history.' : 'Opening original impact review…'}</p>
+  const warning=impactWarning(row,rows!,data.reports)
+  const {beforeReport:a,afterReport:b,selection:s}=row
+  return <div>
+    <strong>Impact review · {row.decision} · {b.target}</strong>
+    <p>{row.reason} · Review again {row.revisit} · Responsible owner {b.owner}</p>
+    {warning && <p role="status">{warning} Recheck the proposal before acting.</p>}
+    <details>
+      <summary>Evidence behind this plan</summary>
+      <p>{s.compare} → {s.date} · {row.baseline.days} days per period · {row.baseline.population}</p>
+      <p>Reported process v{a.version} → v{b.version} · Blueprint v{a.revision} → v{b.revision}</p>
+      <Totals name="Baseline" reading={row.baseline.before}/><Totals name="Follow-up" reading={row.after}/>
+      <Result data={row}/>
+      <small>Retrospective reports. Editing this plan does not change the decision or deploy a revision.</small>
+    </details>
+  </div>
+}
+
+function Review({report,selection,today,data,propose,openPlan}:Props){
   const {date,compare,cutoff,before,after}=selection
   const url='/api/company-changes/'+encodeURIComponent(report.company)+'/impact'
   const [rows,set]=useState<SavedImpact[]>()
@@ -69,6 +106,11 @@ function Review({report,selection,today}:{report:Report;selection:ImpactInput['s
     {history?.map((r,i)=>{
       const {beforeReport:a,afterReport:b,baseline:m,selection:s}=r
       const older=history.slice(0,i).some(x=>sameSeries(x,s)&&x.selection.date===s.date)
+      const existing=data.plans.find(p=>matchesReview(p.impact,r))
+      const current=data.source.processes.find(p=>p.source===r.process)
+      const warning=impactWarning(r,rows!,data.reports) ??
+        (current?.blueprint!==b.blueprint?'The reviewed blueprint is no longer assigned.':
+          data.plans.length>=30?'Discard an unused plan to make room for another.':undefined)
       return <details key={r.previous}>
         <summary>{s.compare} → {s.date} · {impactResult(r).result?.status??'Insufficient evidence'} · {r.decision}{older?' · Earlier review':''}</summary>
         {r.selection.before!==before || r.selection.after!==after ? <p>Different report selection. Review the original dates below.</p> : null}
@@ -77,6 +119,21 @@ function Review({report,selection,today}:{report:Report;selection:ImpactInput['s
         <Totals name="Baseline" reading={m.before}/><Totals name="Follow-up" reading={r.after}/>
         <Result data={r}/>
         <p>Recorded decision for {b.owner} · {r.reason} · Review again {r.revisit}</p>
+        {cutoff===today && <>
+          {warning && <p>{warning}</p>}
+          {existing ? <button type="button" className="button button-secondary" disabled={busy}
+            onClick={()=>openPlan(existing.id)}>Open linked change plan</button> :
+            !warning && current && <>
+              <p>Start a local proposal from {current.name} · Process v{current.version} · Blueprint v{current.revision}.
+                The original review stays linked. Nothing will be deployed.</p>
+              <button type="button" className="button button-secondary" disabled={busy}
+                onClick={()=>propose({action:'copy',policy:'inherit',processes:[r.process],fingerprint:data.fingerprint,
+                  name:(r.decision+' · '+s.date+' · '+current.name).slice(0,160),
+                  impact:{company:report.company,process:r.process,previous:r.previous,recorded:r.recorded}})}>
+                Create linked change plan
+              </button>
+            </>}
+        </>}
       </details>
     })}
     {rows && (cutoff!==today?<p>Use today’s reporting cutoff to add a review.</p>:

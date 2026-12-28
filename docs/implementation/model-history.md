@@ -182,6 +182,20 @@ or superseding report cannot be saved. Historical cutoffs show only reviews save
 by then. Only today's cutoff permits a new review. Blank measurements are unknown.
 Reviews stay in the local workspace. They do not update targets or shared designs.
 
+### Propose a change from a review
+
+Expand a saved impact review with today's reporting cutoff. Choose **Create
+linked change plan** to compare a local change against the current process.
+The plan starts with current fields even for a proposed reversal. Review the
+dates, owner decision and **Evidence behind this plan** before editing.
+Earlier corrections, interrupted coverage and decisions to keep the process
+cannot start new proposals. Existing plans retain their original review and
+show a warning if a later correction has replaced the reading.
+
+Return to the same team in operating history and choose **Open linked change
+plan** to resume work. Discarding a proposal leaves reviews intact. Editing
+a plan never changes the reported work, sends a message or deploys anything.
+
 ### Studio check history
 
 In Business Core, expand a process and choose **Studio check history** beside a verified workflow.

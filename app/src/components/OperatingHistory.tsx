@@ -66,11 +66,13 @@ function ReportScrubber({ history, date, when }: {
   )
 }
 
-type Propose = (command: Extract<PlanCommand,{action:'history'}>) => void
+type Propose = (command: Extract<PlanCommand,{action:'history'|'copy'}>) => void
+type OpenPlan = (id:string)=>void
 
 function Timeline({
   data,
   propose,
+  openPlan,
   company,
   reports,
   date,
@@ -79,6 +81,7 @@ function Timeline({
 }: {
   data: ChangeView
   propose: Propose
+  openPlan: OpenPlan
   company: string
   reports: Report[]
   date: string
@@ -213,7 +216,7 @@ function Timeline({
                       {after ? <Observation report={after} /> : <p>Unknown</p>}
                     </div>
                   </div>
-                  <OperatingImpact key={'impact'+company+body} selection={selection} report={r} today={today}/>
+                  <OperatingImpact key={'impact'+company+body} selection={selection} report={r} today={today} data={data} propose={propose} openPlan={openPlan}/>
                   <ReportDesign key={company+body} company={company} body={body} date={date} compare={compare}>
                     <details>
                       <summary>Use earlier responsibilities</summary>
@@ -260,6 +263,7 @@ function Timeline({
 
 export function OperatingHistory({
   propose,
+  openPlan,
   scope,
   edit,
   data,
@@ -270,6 +274,7 @@ export function OperatingHistory({
   back,
 }: {
   propose: Propose
+  openPlan: OpenPlan
   scope?: ProcessScope
   edit?: (step?:string)=>void
   data: ChangeView
@@ -334,7 +339,7 @@ export function OperatingHistory({
   if (mode === 'Timeline')
     return <>
       {header}
-      <Timeline data={data} propose={propose} company={source.source} reports={reports} date={date} when={when} today={today} />
+      <Timeline data={data} propose={propose} openPlan={openPlan} company={source.source} reports={reports} date={date} when={when} today={today} />
     </>
   return (
     <>
