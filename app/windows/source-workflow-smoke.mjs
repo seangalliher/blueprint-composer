@@ -224,7 +224,16 @@ try {
   await page.getByLabel(/I checked the order/).check()
   const preview = page.getByRole('dialog',{name:'Preview blueprint'})
   const current = preview.locator('.lane-card[aria-pressed=true]')
-  const listProcesses = async () => (await page.request.get('http://127.0.0.1:48979/api/process-catalog')).json()
+  const listProcesses = async () => {
+    // A pooled socket can expire while the walkthrough edits a revision.
+    // Retry only ECONNRESET on this idempotent read. HTTP errors still fail.
+    const response = await page.request.get('http://127.0.0.1:48979/api/process-catalog', {
+      maxRetries: 1,
+      failOnStatusCode: true,
+    })
+    expect(response.status()).toBe(200)
+    return response.json()
+  }
   const beforePreview=await listProcesses()
   await button('Preview blueprint').click()
   await expect(current).toHaveAttribute('data-kind','trigger')
@@ -354,7 +363,7 @@ try {
     expect.objectContaining({to:'document-revise', label:'Rejected or timed out'}),
   ])
   await page.reload()
-  const portfolioRows=await (await page.request.get('http://127.0.0.1:48979/api/process-catalog')).json()
+  const portfolioRows=await listProcesses()
   expect(portfolioRows.find(p=>p.id===imported.processId)).toMatchObject({
     businessArea:'Order to cash',ownerRole:'Returns lead',
     outcome:{description:'Resolve returns earlier',metric:'First review resolution rate',direction:'increase'},
