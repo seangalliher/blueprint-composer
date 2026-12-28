@@ -42,15 +42,37 @@ export const impactInput=z.strictObject({
     ceilingPercent:z.number().min(0).max(100),targetMinutes:z.number().min(0).max(1e9),
     minimumMinutes:z.number().min(0).max(1e9),before:reading,
   }),
+  plan:z.strictObject({id:z.uuid(),adopted:z.iso.date()}).optional(),
   scopeConfirmed:z.boolean().optional(),after:reading,comparable:z.boolean(),decision:z.enum(decisions),reason:text,
   revisit:z.iso.date(),confirmed:z.literal(true),
 })
 export const measurement=impactInput.omit({decision:true,reason:true,revisit:true,confirmed:true})
 export type Measurement=z.infer<typeof measurement>
 export type ImpactInput=z.infer<typeof impactInput>
-export type SavedImpact=ImpactInput & {goalSnapshot?:OperatingTarget;beforeReport:Report;afterReport:Report;recorded:string}
+const rate=z.number().nonnegative().max(1e9).nullable()
+export const performanceInput=z.strictObject({
+  selection:reportedDesignRequest,process:impactInput.shape.process,baseline:impactInput.shape.baseline,
+  owner:text,hypothesis:z.string().trim().min(1).max(600),
+  rollout:z.iso.date(),followUp:z.iso.date(),review:z.iso.date(),
+  currency:z.string().regex(/^[A-Z]{3}$/),hourly:rate,credit:rate,
+  confirmed:z.literal(true),
+})
+export type PerformancePlan=z.infer<typeof performanceInput> & {
+  id:string;recorded:string;report:Report;goalSnapshot?:OperatingTarget
+}
+export type SavedImpact=ImpactInput & {performancePlan?:PerformancePlan;goalSnapshot?:OperatingTarget;beforeReport:Report;afterReport:Report;recorded:string}
 export function start(end:string,days:number){
   return new Date(Date.parse(end)-(days-1)*86400000).toISOString().slice(0,10)
+}
+
+export function validPlan(input:z.infer<typeof performanceInput>,today:string){
+  const {selection,rollout,followUp,review,baseline}=input
+  const {eligible,cases,reopened,minutes}=baseline.before
+  return selection.cutoff===today && !selection.compare && selection.before===undefined &&
+    selection.after!==undefined && selection.date<=today && rollout>today &&
+    start(followUp,baseline.days)>rollout && review>followUp &&
+    cases!==null && cases===eligible && cases>=baseline.minimumCases &&
+    reopened!==null && reopened<=cases && minutes!==null
 }
 
 export function covers(report:Report,end:string,days:number,reports:Report[]) {

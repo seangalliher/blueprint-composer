@@ -536,6 +536,14 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     response.json(data)
   })
 
+  app.get('/api/company-changes/:id/performance-plans',(req,res)=>{
+    const query=z.strictObject({process:z.string().min(1).max(1500),cutoff:z.iso.date()}).safeParse(req.query)
+    if(!query.success || query.data.cutoff>new Date().toISOString().slice(0,10))
+      return res.status(400).json({message:'Choose a process and reporting cutoff.'})
+    res.set('Cache-Control','no-store').json(store.performancePlans(req.params.id,query.data.process,query.data.cutoff))
+  })
+  app.post('/api/company-changes/:id/performance-plans',(req,res)=>
+    res.set('Cache-Control','no-store').json(store.savePerformancePlan(req.params.id,req.body)))
   app.get('/api/company-changes/:id/impact',(req,res)=>{
     const query=z.strictObject({process:z.string().min(1).max(1500),cutoff:z.iso.date()}).safeParse(req.query)
     if(!query.success || query.data.cutoff>new Date().toISOString().slice(0,10))

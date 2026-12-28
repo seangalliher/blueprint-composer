@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change'
 import type {BusinessModel} from '../domain/business-model'
-import {operatingTargets,validMeasure,goalReading,type OperatingTarget,type TargetLink} from '../domain/operating-impact'
+import {performanceInput,validPlan,type PerformancePlan,operatingTargets,validMeasure,goalReading,type OperatingTarget,type TargetLink} from '../domain/operating-impact'
 import {decisions,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
 import {reportKey,type Report} from '../domain/operating-history'
 import {requestJson} from '../ui/workbench'
@@ -86,6 +86,7 @@ export function ImpactOrigin({source,data}:{source:ImpactSource;data:ChangeView}
       <p>{s.compare} → {s.date} · {row.baseline.days} days per period · {row.baseline.population}</p>
       <p>Reported process v{a.version} → v{b.version} · Blueprint v{a.revision} → v{b.revision}</p>
       <Totals name="Baseline" reading={row.baseline.before}/><Totals name="Follow-up" reading={row.after}/>
+      {row.performancePlan && <PlanSummary plan={row.performancePlan} adopted={row.plan?.adopted}/>}
       <Result data={row}/>
       {row.goalSnapshot && <Goal target={row.goalSnapshot} data={row} model={model} version={data.source.version}/>}
       <small>Retrospective reports. Editing this plan does not change the decision or deploy a revision.</small>
@@ -93,27 +94,45 @@ export function ImpactOrigin({source,data}:{source:ImpactSource;data:ChangeView}
   </div>
 }
 
+function PlanSummary({plan:p,adopted}:{plan:PerformancePlan;adopted?:string}){
+  return <div>
+    <strong>Planned before rollout · {p.owner}</strong>
+    <p>{p.hypothesis}</p>
+    <p>Baseline {start(p.selection.date,p.baseline.days)} – {p.selection.date} · Process v{p.report.version} · Blueprint v{p.report.revision} · Saved {p.recorded.slice(0,10)} UTC</p>
+    <p>Planned adoption {p.rollout} · First measurement {start(p.followUp,p.baseline.days)} – {p.followUp} · Review {p.review}</p>
+    {adopted && <p>Reported adoption {adopted}{adopted!==p.rollout?' · Different from plan':''}</p>}
+    <p>Assumptions in {p.currency} · Per labor hour {p.hourly??'unknown'} · Per credit {p.credit??'unknown'}</p>
+  </div>
+}
+
 function Review({report,selection,today,data,propose,openPlan}:Props){
   const {date,compare,cutoff,before,after}=selection
   const url='/api/company-changes/'+encodeURIComponent(report.company)+'/impact'
+  const planUrl='/api/company-changes/'+encodeURIComponent(report.company)+'/performance-plans'
+  const [plans,updatePlans]=useState<PerformancePlan[]>()
   const [rows,set]=useState<SavedImpact[]>()
   const [draft,preview]=useState<Measurement>()
   const [message,say]=useState('')
   const [busy,lock]=useState(false)
   useEffect(()=>{
     const controller=new AbortController()
-    requestJson<SavedImpact[]>(url+'?'+new URLSearchParams({process:report.process,cutoff}),{signal:controller.signal})
-      .then(set).catch(()=>{if(!controller.signal.aborted)say('Unable to open reviews. Reopen operating history.')})
+    const query='?'+new URLSearchParams({process:report.process,cutoff})
+    Promise.all([requestJson<SavedImpact[]>(url+query,{signal:controller.signal}),
+      requestJson<PerformancePlan[]>(planUrl+query,{signal:controller.signal})])
+      .then(([reviews,items])=>{set(reviews);updatePlans(items)}).catch(()=>{if(!controller.signal.aborted)say('Unable to open reviews. Reopen operating history.')})
     return ()=>controller.abort()
-  },[url,report.process,cutoff])
+  },[url,planUrl,report.process,cutoff])
+  const planning=!compare && after!==undefined
+  const plan=plans?.find(p=>p.report.previous===(planning?after:before) && p.selection.date===(planning?date:compare))
+  const adoption=plan && rows?.find(r=>r.plan?.id===plan.id)?.plan?.adopted
   const series=rows?.find(r=>sameSeries(r,selection))
-  const pinned=series?.baseline
+  const pinned=plan?.baseline??series?.baseline
   const model=useGoals(report.company,cutoff===today)
   const choices=model?.companyVersion===data.source.version && report.previous===after
     ?operatingTargets(model,report):[]
   const [result,choose]=useState('')
   const [measure,map]=useState<TargetLink['measure']>('context')
-  const target=pinned?series?.goalSnapshot:choices.find(t=>t.result===result)
+  const target=pinned?(plan?.goalSnapshot??series?.goalSnapshot):choices.find(t=>t.result===result)
   const link=pinned?pinned.goal:target?{company:target.company,result:target.result,revision:target.revision,measure}:undefined
   const trend=rows?.filter((r,i)=>sameSeries(r,selection) &&
     !rows.slice(0,i).some(other=>sameSeries(other,selection)&&other.selection.date===r.selection.date))
@@ -128,8 +147,25 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
     }catch{say('Could not save. Reopen history and check coverage, overlapping periods and any newer reviews.')}
     finally{lock(false)}
   }
+  async function savePlan(input:ReturnType<typeof performanceInput.parse>){
+    lock(true)
+    try{
+      const saved=await requestJson<PerformancePlan>(planUrl,{method:'POST',body:JSON.stringify(input)})
+      updatePlans(items=>[saved,...(items??[])])
+      say('Performance baseline saved locally.')
+    }catch{say('Could not pin this baseline. Check coverage, prior reviews and current company goals.')}
+    finally{lock(false)}
+  }
   return <div>
-    <p>Retrospective review of reported work. These totals cannot verify deployment, savings or causation.</p>
+    <p>Reported work cannot verify deployment, savings or causation.</p>
+    {plans?.filter(p=>reportKey(p.report)===reportKey(report)).map(p=><details key={p.id}>
+      <summary>Performance plan · {p.selection.date} · {p.owner}</summary>
+      <PlanSummary plan={p}/>
+      <Totals name="Baseline" reading={p.baseline.before}/>
+      <p>{p.baseline.population} · Target {p.baseline.targetMinutes} min · Meaningful change {p.baseline.minimumMinutes} min · Minimum {p.baseline.minimumCases} cases · Reopening ceiling {p.baseline.ceilingPercent}%</p>
+      {p.goalSnapshot && <Goal target={p.goalSnapshot} model={model} version={data.source.version}/>}
+      <p>To measure results, select a covered follow-up day and use {p.selection.date} as the earlier day.</p>
+    </details>)}
     <div role="status">{message}</div>
     {trend && trend.length>1 && <>
       <strong>Follow-ups against {compare}</strong>
@@ -151,6 +187,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
       return <details key={r.previous}>
         <summary>{s.compare} → {s.date} · {impactResult(r).result?.status??'Insufficient evidence'} · {r.decision}{older?' · Earlier review':''}</summary>
         {r.selection.before!==before || r.selection.after!==after ? <p>Different report selection. Review the original dates below.</p> : null}
+        {r.performancePlan?<PlanSummary plan={r.performancePlan} adopted={r.plan?.adopted}/>:<p>Retrospective baseline</p>}
         <p>As recorded {new Date(r.recorded).toLocaleString()} · {m.population} · Minimum {m.minimumCases} cases · Meaningful change {m.minimumMinutes} min</p>
         {[a,b].map((v,j)=><p key={j}>{j?'Follow-up':'Baseline'} · {start(j?s.date:s.compare,m.days)} – {j?s.date:s.compare} · {v.name} · Process v{v.version} · Blueprint v{v.revision} · {v.owner} · {v.control} · {v.reference}</p>)}
         <Totals name="Baseline" reading={m.before}/><Totals name="Follow-up" reading={r.after}/>
@@ -175,7 +212,8 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
       </details>
     })}
     {rows && (cutoff!==today?<p>Use today’s reporting cutoff to add a review.</p>:
-      before===undefined||after===undefined?<p>Select two covered dates for the same team to compare case handling.</p>:
+      planning && plan?<p>Baseline fixed. Select a later day and compare with {date} to record a follow-up.</p>:
+      !planning && (before===undefined||after===undefined)?<p>Select two covered dates for the same team to compare case handling.</p>:
       <form key={rows.length} onChange={e=>{
         if(!(e.target instanceof HTMLElement && e.target.closest('[data-decision]')))preview(undefined)
         say('')
@@ -193,21 +231,56 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
         const num=(key:string)=>f.get(key)?Number(f.get(key)):null
         const read=(prefix:string)=>({source:f.get(prefix+'source'),eligible:num(prefix+'eligible'),
           cases:num(prefix+'cases'),minutes:num(prefix+'minutes'),reopened:num(prefix+'reopened')})
-        const parsed=measurement.safeParse({selection,process:report.process,previous:rows.length,baseline:pinned??{
+        const baseline=pinned??{
           goal:link,population:f.get('population'),days:num('days'),minimumCases:num('minimumCases'),ceilingPercent:num('ceiling'),
-          targetMinutes:num('target'),minimumMinutes:num('minimum'),before:read('a')},
+          targetMinutes:num('target'),minimumMinutes:num('minimum'),before:read('a')}
+        if(planning){
+          const proposal=performanceInput.safeParse({selection,process:report.process,baseline,
+            hypothesis:f.get('hypothesis'),owner:f.get('owner'),rollout:f.get('rollout'),followUp:f.get('followUp'),
+            review:f.get('review'),currency:String(f.get('currency')).toUpperCase(),hourly:num('hourly'),credit:num('credit'),
+            confirmed:f.has('confirmed')})
+          if(!proposal.success || !validPlan(proposal.data,today)){
+            say('Use complete baseline totals, future adoption, a full window after adoption and a later review date.')
+            return
+          }
+          void savePlan(proposal.data)
+          return
+        }
+        const parsed=measurement.safeParse({selection,process:report.process,previous:rows.length,baseline,
+          plan:plan?{id:plan.id,adopted:adoption??f.get('adopted')}:undefined,
           after:read('b'),comparable:f.has('comparable'),scopeConfirmed:f.has('scopeConfirmed')})
         if(!parsed.success || start(date,parsed.data.baseline.days)<=compare){
           say('Check all fields and use separate periods.')
+          return
+        }
+        if(plan && parsed.data.plan && (parsed.data.plan.adopted<=plan.recorded.slice(0,10) ||
+            parsed.data.plan.adopted>=start(date,plan.baseline.days))){
+          say('Reported adoption must follow the saved plan and precede the entire measurement window.')
           return
         }
         preview(parsed.data)
         say('Review the comparison before saving.')
       }}>
         <fieldset disabled={busy}>
-          <legend>Case handling · {compare} → {date}</legend>
+          <legend>{planning?'Plan before rollout · Baseline ending '+date:'Case handling · '+compare+' → '+date}</legend>
+          {planning && <>
+            <p>Expect faster case handling without more rework? Record the expected change before adoption, or select an earlier day to review past results.</p>
+            <label>Expected improvement<input name="hypothesis" required maxLength={600}/></label>
+            <label>Accountable owner<input name="owner" defaultValue={report.owner} required maxLength={160}/></label>
+            <div className="timeline-dates">
+              <label>Planned adoption (UTC)<input type="date" name="rollout" min={today} required/></label>
+              <label>First follow-up ends (UTC)<input type="date" name="followUp" min={today} required/></label>
+              <label>Review on (UTC)<input type="date" name="review" min={today} required/></label>
+              <label>Currency code<input name="currency" placeholder="USD" required maxLength={3}/></label>
+              <label>Cost per labor hour (optional)<input type="number" name="hourly" min="0" step="any"/></label>
+              <label>Cost per credit (optional)<input type="number" name="credit" min="0" step="any"/></label>
+            </div>
+          </>}
+          {plan && <><PlanSummary plan={plan} adopted={adoption}/>
+            {!adoption && <label>Reported adoption (UTC)<input type="date" name="adopted" required max={date}/></label>}
+          </>}
           {before===after && <p>Both dates use the same operating report. No model change is established.</p>}
-          <p>Use equal windows ending on the selected days. Include failed, manual and reopened cases. Leave missing totals blank.</p>
+          <p>Count failed, manual and reopened cases. {planning?'Use complete totals. Allow a full reporting period after adoption, excluding the transition day.':'Use equal periods ending on the selected days. Leave missing totals blank.'}</p>
           {!pinned && choices.length>0 && <label>Company key result (optional)
             <select value={result} onChange={e=>{choose(e.target.value);map('context')}}>
               <option value="">No company target</option>
@@ -238,8 +311,9 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
           </>}
           <div className="timeline-dates">
             {!pinned&&<fieldset><legend>Baseline totals</legend><Fields prefix="a"/></fieldset>}
-            <fieldset><legend>Follow-up totals</legend><Fields prefix="b"/></fieldset>
+            {!planning&&<fieldset><legend>Follow-up totals</legend><Fields prefix="b"/></fieldset>}
           </div>
+          {planning?<label><input type="checkbox" name="confirmed" required/> I checked this baseline. Save it permanently in this workspace.</label>:<>
           <label><input type="checkbox" name="comparable"/> Comparable case mix without overlapping changes</label>
           {link && link.measure!=='context' && <label key={link.result+link.measure}>
             <input type="checkbox" name="scopeConfirmed"/> I checked that {link.measure==='minutes'?'minutes per case':'reopening percentage'}, population and reporting period match this company target and lower is better.
@@ -252,7 +326,8 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
           <label>Next review (UTC)<input type="date" name="revisit" required min={today}/></label>
           <label><input type="checkbox" name="confirmed" required/> I checked these totals and the owner’s decision. Save locally with both reports.</label>
           </div>}
-          <button className="button button-secondary" type="submit">{draft?'Save impact review':'Preview impact'}</button>
+          </>}
+          <button className="button button-secondary" type="submit">{planning?'Save performance baseline':draft?'Save impact review':'Preview impact'}</button>
         </fieldset>
       </form>)}
   </div>

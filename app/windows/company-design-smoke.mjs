@@ -1083,6 +1083,26 @@ try {
   await measure.press('Enter')
   await historyPanel.getByText('2025-03-02 → 2025-03-15 · Mixed · Investigate').click()
   await expect(button('Create linked change plan')).toBeVisible()
+  await historyPanel.getByText('2025-03-02 → 2025-03-15 · Mixed · Investigate').click()
+  for(const [name,value] of Object.entries({
+    population:'All exceptions. Reopened within fourteen days.',days:2,minimumCases:100,target:15,minimum:1,ceiling:3,
+    asource:'Operating register',aeligible:1000,acases:1000,aminutes:20000,areopened:20,
+    hypothesis:'Reduce time while keeping rework below 3%',currency:'USD',hourly:45,
+    rollout:'2090-01-01',followUp:'2090-01-03',review:'2090-01-05'
+  }))await impactForm.locator('[name="'+name+'"]').fill(String(value))
+  await impactForm.getByLabel('Company key result').selectOption(metricId)
+  await impactForm.locator('[name="confirmed"]').check()
+  await checkAccess(page,'Prospective baseline form')
+  await button('Save performance baseline').press('Enter')
+  await expect(historyPanel).toContainText('Performance baseline saved locally.')
+  await measure.click()
+  await measure.press('Enter')
+  await historyPanel.getByText(/Performance plan · 2025-03-15/).click()
+  await expect(historyPanel).toContainText('Per labor hour 45 · Per credit unknown')
+  await expect(historyPanel).toContainText('First measurement 2090-01-02')
+  await expect(historyPanel).toContainText('Company goals v2')
+  await expect(button('Save performance baseline')).toHaveCount(0)
+  await checkAccess(page,'Saved performance baseline')
   await measure.click()
   await field('Compare with earlier day (UTC)').fill('')
   await button('Inspect saved design').click()

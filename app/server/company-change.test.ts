@@ -1,6 +1,6 @@
 import { rollout } from '../src/domain/group-coverage.js'
 import { asOf } from '../src/domain/operating-history.js'
-import { it, expect } from 'vitest'
+import { it, expect, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -260,7 +260,36 @@ it('separates site coverage from parallel plans and preserves reports without ER
     const [later]=submit({...scoped,previous:5,scopeConfirmed:false,selection:{...scoped.selection,date:'2025-01-16'}})
     expect(later.goalSnapshot).toMatchObject({revision:1,strategy:'Improve supplier experience'})
     expect(later.scopeConfirmed).toBe(false)
+    const forecast={selection:{date:'2025-01-20',cutoff:req.cutoff,compare:'',after:4},process:p.id,
+      owner:'Finance',hypothesis:'Reduce handling time without extra corrections',
+      baseline:{...impact.baseline,days:2,goal:{...goal,revision:2}},
+      rollout:'2090-01-01',followUp:'2090-01-03',review:'2090-01-05',currency:'USD',hourly:45,credit:null,confirmed:true}
+    const pin=(patch:object={})=>db.savePerformancePlan(company.id,{...forecast,...patch})
+    for(const patch of [{rollout:req.cutoff},{review:'2090-01-03'},{followUp:'2090-01-02'},
+      {baseline:{...forecast.baseline,before:{...totals,cases:null}}},{confirmed:false},
+      {selection:{...forecast.selection,after:0}},{currency:'$'},{hourly:-1}])
+      expect(()=>pin(patch)).toThrow()
+    expect(()=>db.savePerformancePlan(other.id,forecast)).toThrow()
+    const fixed=pin()
+    expect(()=>pin()).toThrow()
+    expect(db.performancePlans(company.id,p.id,'2001-01-01')).toEqual([])
+    db.close()
+    db=new BlueprintStore(path,seeds)
+    expect(db.performancePlans(company.id,p.id,req.cutoff)).toEqual([fixed])
     expect(view().reports).toEqual(saved.reports)
+    try{
+      vi.setSystemTime(new Date('2090-01-10T12:00:00Z'))
+      record({...base,owner:'Acquisition AP',fingerprint:view().fingerprint,previous:5,start:'2090-01-01',end:'2090-01-10'})
+      const follow={previous:6,selection:{cutoff:'2090-01-10',compare:'2025-01-20',date:'2090-01-03',before:4,after:5},
+        plan:{id:fixed.id,adopted:'2090-01-01'},baseline:forecast.baseline,revisit:'2090-02-01'}
+      for(const patch of [{plan:undefined},{plan:{...follow.plan,id:randomUUID()}},
+        {plan:{...follow.plan,adopted:'2090-01-02'}},{plan:{...follow.plan,adopted:req.cutoff}},
+        {baseline:{...forecast.baseline,days:1}}])expect(()=>submit({...follow,...patch})).toThrow()
+      expect(submit(follow)[0].performancePlan).toEqual(fixed)
+      expect(()=>submit({...follow,previous:7,plan:{...follow.plan,adopted:'2089-12-31'}})).toThrow()
+      expect(submit({...follow,previous:7,selection:{...follow.selection,date:'2090-01-05'}})[0].performancePlan).toEqual(fixed)
+    }finally{vi.useRealTimers()}
+    expect(view().reports.slice(0,5)).toEqual(saved.reports)
     expect(db.getProcess(p.id)).toEqual(current)
     expect(db.getBlueprint(p.blueprintId)).toEqual(currentDesign)
     expect(db.companyChanges(other.id).plans).toEqual([])

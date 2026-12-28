@@ -164,6 +164,34 @@ The model should answer both “How was the business operating then?” and “W
 | Workflow upgraded while B retains a local exception | Version bindings, approval and expiry | Compare shows the local exception and the date drift review becomes necessary. |
 | Company renamed, late correction received, access narrowed | Stable identity, correction event and access policy | No duplicate company, both historical questions reproducible, no hidden objects disclosed. |
 
+### Plan a measurement before rollout
+
+Open **Change plans → Operating history → Timeline**. Select the final
+day of a completed baseline period, leave the earlier comparison day
+blank and choose **Measure impact · Time and rework** for a reported
+team. Record an expected improvement, owner, planned adoption and review
+dates, reporting period length, handling target and reopening ceiling.
+Use total labor minutes divided by measured cases and distinct reopened
+cases divided by measured cases. Lower is better for both. Include all
+eligible cases, including manual work and failures. Specify how long the
+team counts reopenings. Let that observation window close before review.
+Optional unit rates are assumptions. Unknown rates stay blank.
+
+**Save performance baseline** fixes one plan per reported assignment and
+baseline end day. A day already used in a retrospective baseline cannot
+be converted into a pre-rollout plan. A linked company goal comes from
+the baseline design. The plan stays in the local workspace.
+
+After rollout, record the team's follow-up operating report. Choose the
+last day of that period and enter the original baseline end day as the
+earlier date. The matching plan supplies the baseline and rules. Confirm
+actual adoption on the first reading. It must follow the day the plan was
+saved and precede the full follow-up window. Exclude any further transition
+days when selecting the period. Later readings use that same adoption date.
+The source reports and the reported adoption do not prove deployment.
+A superseding report can invalidate coverage. No system is provisioned,
+no company targets change and no reminder is sent.
+
 ### Measure impact from the timeline
 
 Open **Change plans → Operating history → Timeline**. Select a day and an earlier day
@@ -184,9 +212,10 @@ Reviews stay in the local workspace. They do not update targets or shared design
 
 ### Relate a review to a company target
 
-When starting a series, choose an optional company key result. Only targets
-linked through a capability to the later report's exact process and blueprint
-versions appear. A target chosen retrospectively does not establish when it
+When starting a series, choose an optional company key result. For a
+retrospective comparison, only targets linked through a capability to the
+later report's exact process and blueprint versions appear. A prospective
+plan uses the earlier report's design. A target chosen retrospectively does not establish when it
 became effective. The first review fixes that target and its goals revision
 for this series. Later goal edits leave the original comparison intact.
 

@@ -29,7 +29,7 @@ import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
-import { covers, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
+import { covers, performanceInput,validPlan,type PerformancePlan, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
@@ -260,6 +260,10 @@ export class BlueprintStore {
         );
         CREATE INDEX IF NOT EXISTS trial_history ON invoice_trials(company,process);
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS performance_plans(
+          company TEXT NOT NULL REFERENCES company_profiles(id), process TEXT NOT NULL,
+          report INTEGER NOT NULL, day TEXT NOT NULL, recorded TEXT NOT NULL, record TEXT NOT NULL,
+          PRIMARY KEY(company,process,report,day));
         CREATE TABLE IF NOT EXISTS operating_impacts(
           company TEXT NOT NULL REFERENCES company_profiles(id), process TEXT NOT NULL,
           sequence INTEGER NOT NULL, recorded TEXT NOT NULL, record TEXT NOT NULL,
@@ -2562,6 +2566,38 @@ export class BlueprintStore {
     return {...baseline,plans,reports}
   }
 
+  performancePlans(company:string,process:string,cutoff:string):PerformancePlan[]{
+    if(!this.companyChanges(company).reports.some(r=>r.process===process)) throw new ApiError('NOT_FOUND')
+    return this.database.prepare(`SELECT record FROM performance_plans WHERE company=? AND process=?
+      AND recorded<? ORDER BY rowid DESC`).all(company,process,cutoff+'T24')
+      .map(r=>JSON.parse(String(r.record)) as PerformancePlan)
+  }
+
+  savePerformancePlan(company:string,value:unknown){
+    const parsed=performanceInput.safeParse(value)
+    const recorded=new Date().toISOString(),today=recorded.slice(0,10)
+    if(!parsed.success || !validPlan(parsed.data,today)) throw new ProcessCatalogError('invalid')
+    const input=parsed.data
+    return this.transaction(()=>{
+      const {process,selection,baseline}=input
+      const report=this.reportedRevisions(company,selection).entry.after
+      const {source,reports}=this.companyChanges(company)
+      if(!report || report.process!==process || !covers(report,selection.date,baseline.days,reports) ||
+          this.performancePlans(company,process,today).some(p=>p.report.previous===report.previous && p.selection.date===selection.date) ||
+          this.operatingImpacts(company,process,today).some(r=>r.selection.before===report.previous && r.selection.compare===selection.date))
+        throw new ProcessCatalogError('conflict')
+      const link=baseline.goal
+      const model=link?this.companyModel(company):null
+      const goalSnapshot=link && operatingTargets(model,report).find(t=>t.result===link.result)
+      if(link && (!goalSnapshot || model?.companyVersion!==source.version || link.company!==company ||
+        goalSnapshot.revision!==link.revision || !validMeasure(goalSnapshot,link.measure))) throw new ProcessCatalogError('conflict')
+      const plan:PerformancePlan={...input,id:randomUUID(),report,recorded,...(goalSnapshot?{goalSnapshot}:{})}
+      this.database.prepare('INSERT INTO performance_plans VALUES (?,?,?,?,?,?)')
+        .run(company,process,report.previous,selection.date,recorded,JSON.stringify(plan))
+      return plan
+    })
+  }
+
   operatingImpacts(company:string,process:string,cutoff:string):SavedImpact[] {
     if(!this.companyChanges(company).reports.some(r=>r.process===process)) throw new ApiError('NOT_FOUND')
     return this.database.prepare(`SELECT record FROM operating_impacts WHERE company=? AND process=?
@@ -2587,6 +2623,18 @@ export class BlueprintStore {
         throw new ProcessCatalogError('conflict')
       const rows=this.operatingImpacts(company,process,cutoff)
       if(previous!==rows.length) throw new ProcessCatalogError('conflict')
+      const performancePlan=this.performancePlans(company,process,cutoff).find(p=>
+        p.report.previous===before.previous && p.selection.date===compare)
+      if(performancePlan || input.plan){
+        if(!performancePlan || !input.plan || performancePlan.id!==input.plan.id ||
+            canonicalJson(performancePlan.baseline)!==canonicalJson(baseline) ||
+            canonicalJson(performancePlan.report)!==canonicalJson(before) ||
+            input.plan.adopted<=performancePlan.recorded.slice(0,10) ||
+            input.plan.adopted>=periodStart(date,baseline.days) ||
+            rows.some(r=>r.plan?.id===input.plan!.id && (r.plan.adopted!==input.plan!.adopted ||
+              (r.selection.date!==date && Math.abs(Date.parse(r.selection.date)-Date.parse(date))<baseline.days*86400000))))
+          throw new ProcessCatalogError('conflict')
+      }
       const series=rows.filter(r=>sameSeries(r,selection))
       for(const row of series){
         if(canonicalJson(row.baseline)!==canonicalJson(baseline) ||
@@ -2595,14 +2643,14 @@ export class BlueprintStore {
       }
       const link=baseline.goal
       if(input.scopeConfirmed && (!link || link.measure==='context')) throw new ProcessCatalogError('invalid')
-      const model=link ? this.companyModel(company,series.length?link.revision:undefined) : null
-      const goalSnapshot=link && operatingTargets(model,after).find(t=>t.result===link.result)
+      const model=link ? this.companyModel(company,series.length||performancePlan?link.revision:undefined) : null
+      const goalSnapshot=link && operatingTargets(model,performancePlan?before:after).find(t=>t.result===link.result)
       if(link && (!goalSnapshot || link.company!==company || goalSnapshot.revision!==link.revision ||
           !validMeasure(goalSnapshot,link.measure) ||
-          (!series.length && model?.companyVersion!==this.directory().companies.find(c=>c.id===company)?.version) ||
+          (!performancePlan && !series.length && model?.companyVersion!==this.directory().companies.find(c=>c.id===company)?.version) ||
           (series.length && (!series[0].goalSnapshot || canonicalJson(goalSnapshot)!==canonicalJson(series[0].goalSnapshot)))))
         throw new ProcessCatalogError('conflict')
-      const saved:SavedImpact={...input,...(goalSnapshot?{goalSnapshot}:{}),beforeReport:before,afterReport:after,recorded}
+      const saved:SavedImpact={...input,...(performancePlan?{performancePlan}:{}),...(goalSnapshot?{goalSnapshot}:{}),beforeReport:before,afterReport:after,recorded}
       this.database.prepare('INSERT INTO operating_impacts VALUES (?,?,?,?,?)')
         .run(company,process,previous,recorded,JSON.stringify(saved))
       return [saved,...rows]
