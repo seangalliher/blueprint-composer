@@ -37,6 +37,7 @@
     "studio:probe": "tsx server/studio-mcp/probe-cli.ts",
     "studio:install": "tsx server/studio-mcp/install-cli.ts",
     "studio:validate-templates": "tsx server/studio-mcp/validate-templates-cli.ts",
+    "model:check": "tsx server/company-manifest-cli.ts",
     "library:check": "tsx server/library-review-cli.ts",
     "samples:build": "tsx server/sample-pack/build-cli.ts",
     "samples:eval": "tsx server/sample-pack/eval-cli.ts",

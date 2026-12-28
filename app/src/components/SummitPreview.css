@@ -1,0 +1,20 @@
+.summit-preview {overflow-wrap:anywhere; padding: 16px; max-width:1100px; margin:auto}
+.summit-panels {display:grid; grid-template-columns:minmax(210px,1fr) minmax(0,2.4fr); gap:16px; margin:18px 0}
+.summit-panels section {display:flex; flex-direction:column; gap:10px; padding:16px; min-width:0; border:1px solid var(--pbc-border); border-radius:14px; background:var(--pbc-surface)}
+.summit-panels section:first-child {align-self:start; background:var(--pbc-accent-soft)}
+.summit-panels input {box-sizing:border-box; margin-top:6px; width:100%; padding:10px; border-radius:8px; color:inherit; background:var(--pbc-surface); border:1px solid var(--pbc-border)}
+.summit-panels h3,.summit-panels p {margin:4px 0}
+.summit-panels button {white-space:normal; text-align:left; min-height:40px; justify-content:flex-start}
+.summit-trail {display:flex; gap:6px; flex-wrap:wrap}
+.summit-trail:empty {display:none}
+.summit-preview summary {cursor:pointer}
+.summit-preview .summit-panels section button:not(.pf-primary) {display:flex;justify-content:flex-start;align-items:center;gap:8px;text-align:left;background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 10px;color:inherit}
+.summit-preview .summit-panels section button.summit-link {border-top-color:var(--pbc-border);border-radius:0}
+.summit-link span {flex:0 0 7em;font-size:.9em}
+.summit-link svg {margin-left:auto;flex-shrink:0}
+.summit-preview .summit-panels section button:is(:hover,[aria-pressed=true]):not(.pf-primary) {background:var(--pbc-surface);border-color:var(--pbc-accent)}
+.summit-preview .summit-panels section .summit-trail button:not(.pf-primary) {padding:4px;text-decoration:underline;text-underline-offset:4px}
+.summit-preview .summit-panels section {gap:4px}
+.summit-preview h2 {margin:10px 0 0}
+.summit-preview > p {margin:4px 0}
+@media(max-width:760px){.summit-panels{grid-template-columns:minmax(0,1fr)}.summit-preview{padding:4px}.summit-panels section{padding:10px}}

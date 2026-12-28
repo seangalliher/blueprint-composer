@@ -1,4 +1,4 @@
-import { Children, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, Children, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Plus } from 'lucide-react'
 import type { Blueprint } from '../domain/contracts'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -15,6 +15,8 @@ import { adaptInvoiceStarter, libraryPack, creditExport, invoiceStarter, customi
 import { companyFormat, readCompanyFile } from '../domain/company-file'
 import { parseBoundedJson, decodeProcessPack, PACK_LIMITS, type ProcessPack } from '../domain/process-packs'
 import { downloadText, requestJson } from '../ui/workbench'
+
+const SummitPreview=lazy(()=>import('./SummitPreview'))
 
 export function Attribution({origin}:{origin:Origin}) {
   if (origin.restricted) return <p>This import is restricted to local use in the library.</p>
@@ -37,7 +39,7 @@ function linkedDesigns(collection:Collection) {
 }
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 
-type Preview = { selected?: ReviewSelection; starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
+type Preview = { context?:string; selected?: ReviewSelection; starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
 export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
   initialInvoice?: boolean
   openTemplate: (file:ReturnType<typeof readCompanyFile>)=>void
@@ -58,6 +60,7 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
   const [defaults] = useState(getSeedBlueprints)
   const personal = blueprints.filter(b=>sample || b.version>1 || !defaults.some(d=>d.id===b.id) || processes.some(p=>p.blueprintId===b.id))
   const [community, browse] = useState(!sample && (!!initialInvoice || !personal.length))
+  const [summit,explore]=useState('')
   const [preview, show] = useState<Preview>()
   const previewHeading = useRef<HTMLHeadingElement>(null)
   const filePicker = useRef<HTMLInputElement>(null)
@@ -68,13 +71,13 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
     if (reviewing) {
       previewHeading.current?.focus({preventScroll:true})
       previewHeading.current?.closest('article')?.scrollIntoView({block:'start'})
-    } else if (returnKey.current) {
+    } else if (!summit && returnKey.current) {
       const targets = listPanel.current?.querySelectorAll<HTMLElement>('[data-library-entry]')
       const target = Array.from(targets ?? []).find(item=>item.dataset.libraryEntry === returnKey.current)
       focusField(target ?? document.getElementById('library-heading'))
       returnKey.current = ''
     }
-  }, [reviewing])
+  }, [reviewing,summit])
   const [status,say] = useState('')
   const [busy, lock] = useState(false)
   const [query,search] = useState('')
@@ -92,6 +95,7 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
     return hit && <small>Matched {hit}</small>
   }
   const companyRows = sample || !includes('company') ? [] : Children.toArray(companyDesigns(community,matches,busy))
+  const showSummit=!sample && community && includes('company') && matches('Summit Pumps CO-101 Finance FL-102 Operations FL-101 Leadership FL-103 Accounts payable RM-104 Resolve invoice exceptions PR-104 AG-104 Discrepancy analyst')
   const starter=community && includes('collection') && matches([invoice.name,'complete collection Finance Source to pay AP short receipt quantity mismatch 10 billed 8 received skills',...linkedDesigns(invoice)].join(' ')) && defaults.find(b=>b.id==='invoice-exception-triage')
   const list = (community ? defaults : personal).filter(b=>{
     const c=community ? undefined : origins?.[b.id]?.collection
@@ -99,7 +103,7 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
       ...(c?[c.name,'collection skills',...linkedDesigns(c)]:['process only'])].join(' '))
   })
   const [expected,checkDigest]=useState('')
-  async function review(source:Blueprint|File, sharing=false, complete=false) {
+  async function review(source:Blueprint|File, sharing=false, complete=false, context?:string) {
     lock(true)
     say('')
     try {
@@ -141,9 +145,9 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
       }
       const pack = decodeProcessPack(content)
       if (pack.blueprints.length!==1 || pack.processes.length!==1 || pack.sources.some(s=>s.classification!=='public') || Object.keys(pack.extensions).some(k=>k!==collectionKey)) throw Error()
-      const starterPack=source instanceof File ? !!selected || file?.digest===publicCollection : complete
-      returnKey.current = source instanceof File ? 'file' : complete ? 'starter' : (sharing?'share:':'row:') + source.id
-      show({selected,starter:starterPack ? pack : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
+      const starterPack=source instanceof File ? !!context || !!selected || file?.digest===publicCollection : complete
+      returnKey.current = context ? 'summit' : source instanceof File ? 'file' : complete ? 'starter' : (sharing?'share:':'row:') + source.id
+      show({context,selected,starter:starterPack ? pack : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
     } catch { say('Use a public blueprint, collection or company template under 2 MB. Check the design for private links, credentials and unsupported fields.') }
     finally { lock(false) }
   }
@@ -168,6 +172,11 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
     } catch { say('Could not confirm import. Check My library before retrying. Use the same owner to retry this request.') }
     finally { lock(false) }
   }
+  if(summit && !preview)return <Suspense fallback={<p role="status">Opening Summit Pumps…</p>}>
+    <SummitPreview selected={summit} pick={explore} busy={busy} status={status}
+      back={()=>{returnKey.current='summit';explore('');say('')}}
+      review={(file,context)=>void review(file,false,true,context)}/>
+  </Suspense>
   if (preview) {
     const b=preview.pack.blueprints[0]
     const collection=preview.pack.extensions[collectionKey]
@@ -200,7 +209,8 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
     catch { current=undefined }
     const output=current && !dirty ? JSON.stringify(current,null,2) : ''
     return <article className="pf-form library-preview">
-      <button disabled={busy} onClick={()=>{show(undefined);say('')}}>← Back to library</button>
+      <button disabled={busy} onClick={()=>{show(undefined);say('')}}>{preview.context?'← Back to company preview':'← Back to library'}</button>
+      {preview.context && <p>{preview.context}</p>}
       <h2 tabIndex={-1} ref={previewHeading}>{b.name}</h2><p>{b.summary}</p>
       {!preview.sharing&&<section className="library-context">
         <strong>{collection?'Full collection · Seven designs':'Process only · No companion app or skills included'}</strong>
@@ -279,11 +289,14 @@ export function BlueprintLibrary({initialInvoice,openTemplate,companyDesigns,blu
           <input hidden ref={filePicker} aria-label="Import a blueprint, collection or company template (.json)" disabled={busy} type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void review(f)}}/>
         </>}
       </div>
+      {showSummit && <button data-library-entry="summit" className="pf-row" disabled={busy} onClick={()=>{say('');explore('summit')}}>
+        <BookOpen/><span>Summit Pumps<small>Explore Finance, Receiving and the people and agents behind an invoice hold.</small></span>Explore company
+      </button>}
       {starter && <button data-library-entry="starter" className="pf-row" disabled={busy} onClick={()=>void review(starter,false,true)}><BookOpen/><span>Vendor invoice exceptions<small>10 billed, 8 received. Decide who should review the mismatch.</small><small>Complete collection · 7 designs including the Invoice Exception Workbench app</small>{matchedAsset(invoice)}</span>Preview</button>}
       {starter && <a href={hub+'/tree/main/vendor-invoice-exceptions'} target="_blank" rel="noreferrer">Open the invoice collection on GitHub ↗</a>}
       <p role="status">{status}</p>
       {companyRows}
-      {!companyRows.length && !starter && !list.length && <p>{query||kind!=='all'?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
+      {!showSummit && !companyRows.length && !starter && !list.length && <p>{query||kind!=='all'?'No matching blueprints.':'Choose a Community starter or import a file to begin.'}</p>}
       {list.map(b=>{
         const collection = !community && origins?.[b.id]?.collection
         const existing = processes.find(p=>p.blueprintId===b.id)

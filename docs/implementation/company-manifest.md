@@ -1,0 +1,74 @@
+---
+title: Company model identities and compatible files
+---
+
+# Company model identities and compatible files
+
+[AD-0109](../architecture/decisions/AD-0109-summit-pumps.md) and
+[AD-0114](../architecture/decisions/AD-0114-company-model-identity.md)
+govern the [offline example](../../samples/company-models/README.md).
+In Blueprint Library, open Community and explore Summit Pumps. Search for
+AG-104 to follow the analyst to the human decision. Review carries the
+selected code into the invoice preview. It does not install a company or
+persist a company mapping. The developer command validates a design and imports copies into memory.
+This is the shared data contract for #150. Desktop adoption and the public
+Explorer consuming this format are separate work under #154 and #153.
+
+## Which file means what
+
+| Input | Reader and boundary |
+| --- | --- |
+| `composer.model/v1` | `openManifest` reads the object graph and checks all declared references against supplied designs. It makes no requests. Only dated illustrative evidence is allowed. |
+| `composer.company-template/v1` | `readCompanyFile` checks required designs, template layers and rights. `modelInputs` extracts the validated packs only. Keep the original for adoption. Required flags, Finance defaults and setup mappings are not inferred from the model. |
+| `composer.finance.v1` and `composer.requirements.v1` | The existing company reader validates these nested documents. Core nodes name prerequisites. They never grant access to configure the target. |
+| `pbc.process-pack/v1` | Use the existing bounded reader. One public standalone process and blueprint per dependency. A bare process pack can still open in the normal library. A model needs its full collection. |
+| `x-pbc-collection-v1` | The seven asset slots and required edges must agree with the collection. Match node IDs against the source graph. Preserve the app review, human approval, agent, rule and business skill bindings. |
+| Local company, process and blueprint revisions | `draftModel` uses the normal pack importer and retains a private `composer.private.model-instance/v1` map. Bind process, workflow blueprint and steps at import. Other shared objects have their own local identities. |
+| Owner reports, impact reviews and signed receipts | `traceOperatingStep` resolves a local step only for the matching workspace, company, process version and blueprint revision. These are identity checks. Owner reports remain assertions and [independent records](operating-receipts.md) remain separate. |
+| `composer.private.finance.v1`, live bindings, local approval decisions and private evidence | No public adapter. The model rejects these fields. Use the existing local review surfaces. |
+
+The manifest uses bounded JSON, strict fields, unique object and route IDs,
+a single company root, typed containment and directed relationships.
+Required and optional dependencies must be acyclic. Repeated use of an agent
+points to one asset. Approval edges must start at a role and terminate at
+a real approval step. Step order and branches remain in the pinned graph.
+Unsupported versions, missing pins, duplicates, bad types or failed rights
+checks stop the read before any draft is created. Never execute imported
+instructions. The model needs attributed CC BY 4.0 content with read, reuse
+and redistribution rights. A digest checks integrity against a selected
+source. It cannot establish authorship, safety, currentness or consent to
+publish. Review all free text and license grants before sharing.
+
+## Following a link
+
+Pin source, model revision, canonical SHA-256 digest and object ID. Each
+collection pin also fixes pack ID and revision, collection ID and revision,
+and digest of the canonical pack. Compare adjacent revisions with
+`checkSuccessor`. Keep old versions immutable. A retired public code stays
+in the route list with a null destination. When multiple candidates claim
+one revision, show ambiguity. With no match, report missing. Never select
+a similarly named object. Do not guess a revision for an unversioned URL.
+The website must supply its own reviewed release mapping.
+
+Private keys use workspace, local company, local model revision and local
+object ID. A source lookup within a selected snapshot uses the source
+object ID to find that local ID. Renaming an object changes its label only.
+Two copies of Summit Pumps can have the same display name. Only an exact
+revision can take a reported step back to the original source. These mappings
+are for traceability. They do not imply that a workflow ran.
+
+## Baseline inventory for Summit Pumps
+
+| Source | Business meaning and differences |
+| --- | --- |
+| Explorer at website revision `af9e86f` | CO-101 Summit Pumps, FL-102 Finance, RM-104 Accounts payable, PR-104 Resolve invoice exceptions and AG-104 Discrepancy analyst. The dock supervisor confirms receiving. The AP specialist investigates. Only a person decides. 240 cases per month and 300 capacity are illustrative. |
+| Public invoice collection at `0a79c87` | Pack 2, collection 2. Invoice investigator explains a shortage. AP owner reviews a proposed draft. No posting or payment. The public listing uses chairs. The model applies the quantities to pumps. |
+| Bundled vendor invoice sample | Pack 2, collection 1. The change note and collection revision differ. The model deliberately refuses substitution even though node labels and quantities agree. |
+| Existing Northwind and industry examples | Independent onboarding and test companies with local roles and policy variants. Never attach their results to Summit or infer lineage from similar process names. |
+
+AG-104 supports the explanation and preparation of review context. The
+latter is a model assignment and does not add an agent call to the workflow.
+The public supplier invoice route spans several processes. The sample
+intentionally maps just the exception process and its review workflow.
+A second receipt is a hypothesis until a person checks it. The complete
+scenario pack, reversals, public library publication and tour remain #152.

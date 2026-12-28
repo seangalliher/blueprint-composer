@@ -1,0 +1,394 @@
+{
+  "format": "composer.model/v1",
+  "source": "summit-pumps",
+  "revision": 1,
+  "author": "Sean Galliher",
+  "license": "CC-BY-4.0",
+  "evidence": {
+    "kind": "illustrative",
+    "asOf": "2026-12-28",
+    "assumption": "Ten pumps billed, eight received. A second slip needs human confirmation. No posting or payment."
+  },
+  "objects": [
+    {
+      "id": "summit",
+      "kind": "company",
+      "name": "Summit Pumps"
+    },
+    {
+      "id": "operations",
+      "kind": "area",
+      "name": "Operations",
+      "parent": "summit"
+    },
+    {
+      "id": "finance",
+      "kind": "area",
+      "name": "Finance",
+      "parent": "summit"
+    },
+    {
+      "id": "leadership",
+      "kind": "area",
+      "name": "Leadership",
+      "parent": "summit"
+    },
+    {
+      "id": "receiving",
+      "kind": "room",
+      "name": "Receiving",
+      "parent": "operations"
+    },
+    {
+      "id": "payables",
+      "kind": "room",
+      "name": "Accounts payable",
+      "parent": "finance"
+    },
+    {
+      "id": "dock-supervisor",
+      "kind": "role",
+      "name": "Dock supervisor",
+      "parent": "receiving"
+    },
+    {
+      "id": "resolve",
+      "kind": "process",
+      "name": "Resolve invoice exceptions",
+      "parent": "payables"
+    },
+    {
+      "id": "ap-specialist",
+      "kind": "role",
+      "name": "AP specialist",
+      "parent": "payables"
+    },
+    {
+      "id": "ap-owner",
+      "kind": "role",
+      "name": "AP owner",
+      "parent": "finance"
+    },
+    {
+      "id": "review",
+      "kind": "workflow",
+      "name": "Invoice review",
+      "parent": "finance"
+    },
+    {
+      "id": "discrepancy-analyst",
+      "kind": "agent",
+      "name": "Discrepancy analyst",
+      "parent": "finance"
+    },
+    {
+      "id": "review-app",
+      "kind": "app",
+      "name": "Invoice review screen",
+      "parent": "payables"
+    },
+    {
+      "id": "matching",
+      "kind": "skill",
+      "name": "Three-way match",
+      "parent": "payables"
+    },
+    {
+      "id": "evidence",
+      "kind": "businessSkill",
+      "name": "Retrieve invoice evidence",
+      "parent": "summit"
+    },
+    {
+      "id": "records",
+      "kind": "core",
+      "name": "Purchasing and receiving records",
+      "parent": "summit"
+    },
+    {
+      "id": "finance-access",
+      "kind": "connector",
+      "name": "Finance and Operations",
+      "parent": "summit"
+    },
+    {
+      "id": "hold",
+      "kind": "control",
+      "name": "Require human review before retaining a draft",
+      "parent": "finance"
+    },
+    {
+      "id": "effort",
+      "kind": "outcome",
+      "name": "Minutes per review",
+      "parent": "leadership"
+    },
+    {
+      "id": "invoice-event",
+      "kind": "step",
+      "name": "Invoice exception received",
+      "parent": "resolve"
+    },
+    {
+      "id": "invoice-evidence",
+      "kind": "step",
+      "name": "Read invoice, PO, and receipts",
+      "parent": "resolve"
+    },
+    {
+      "id": "invoice-check",
+      "kind": "step",
+      "name": "Check matching facts and duplicates",
+      "parent": "resolve"
+    },
+    {
+      "id": "invoice-ready",
+      "kind": "step",
+      "name": "Evidence complete and supported?",
+      "parent": "resolve"
+    },
+    {
+      "id": "invoice-explain",
+      "kind": "step",
+      "name": "Explain the invoice exception",
+      "parent": "resolve"
+    },
+    {
+      "id": "invoice-route",
+      "kind": "step",
+      "name": "Prepare reviewer and correction scope",
+      "parent": "resolve"
+    },
+    {
+      "id": "invoice-approval",
+      "kind": "step",
+      "name": "AP owner reviews proposed resolution",
+      "parent": "resolve"
+    },
+    {
+      "id": "invoice-draft",
+      "kind": "step",
+      "name": "Proposed AP resolution note",
+      "parent": "resolve"
+    },
+    {
+      "id": "invoice-end",
+      "kind": "step",
+      "name": "Resolution draft retained",
+      "parent": "resolve"
+    },
+    {
+      "id": "invoice-stop",
+      "kind": "step",
+      "name": "Escalate unresolved exception",
+      "parent": "resolve"
+    }
+  ],
+  "relations": [
+    {
+      "from": "resolve",
+      "type": "requires",
+      "to": "review"
+    },
+    {
+      "from": "review",
+      "type": "requires",
+      "to": "review-app"
+    },
+    {
+      "from": "review",
+      "type": "requires",
+      "to": "discrepancy-analyst"
+    },
+    {
+      "from": "review-app",
+      "type": "requires",
+      "to": "summit"
+    },
+    {
+      "from": "discrepancy-analyst",
+      "type": "requires",
+      "to": "matching"
+    },
+    {
+      "from": "matching",
+      "type": "requires",
+      "to": "evidence"
+    },
+    {
+      "from": "evidence",
+      "type": "requires",
+      "to": "summit"
+    },
+    {
+      "from": "invoice-explain",
+      "type": "uses",
+      "to": "discrepancy-analyst"
+    },
+    {
+      "from": "invoice-check",
+      "type": "uses",
+      "to": "matching"
+    },
+    {
+      "from": "invoice-evidence",
+      "type": "uses",
+      "to": "evidence"
+    },
+    {
+      "from": "invoice-approval",
+      "type": "uses",
+      "to": "review-app"
+    },
+    {
+      "from": "invoice-evidence",
+      "type": "uses",
+      "to": "dock-supervisor"
+    },
+    {
+      "from": "invoice-route",
+      "type": "uses",
+      "to": "ap-specialist"
+    },
+    {
+      "from": "invoice-route",
+      "type": "uses",
+      "to": "discrepancy-analyst"
+    },
+    {
+      "from": "evidence",
+      "type": "requires",
+      "to": "records"
+    },
+    {
+      "from": "evidence",
+      "type": "optional",
+      "to": "finance-access"
+    },
+    {
+      "from": "ap-owner",
+      "type": "approves",
+      "to": "invoice-approval"
+    },
+    {
+      "from": "hold",
+      "type": "guards",
+      "to": "invoice-approval"
+    },
+    {
+      "from": "effort",
+      "type": "measures",
+      "to": "resolve"
+    }
+  ],
+  "routes": [
+    {
+      "code": "CO-101",
+      "object": "summit"
+    },
+    {
+      "code": "FL-101",
+      "object": "operations"
+    },
+    {
+      "code": "FL-102",
+      "object": "finance"
+    },
+    {
+      "code": "FL-103",
+      "object": "leadership"
+    },
+    {
+      "code": "RM-102",
+      "object": "receiving"
+    },
+    {
+      "code": "RM-104",
+      "object": "payables"
+    },
+    {
+      "code": "HU-102",
+      "object": "dock-supervisor"
+    },
+    {
+      "code": "PR-104",
+      "object": "resolve"
+    },
+    {
+      "code": "HU-104",
+      "object": "ap-specialist"
+    },
+    {
+      "code": "AG-104",
+      "object": "discrepancy-analyst"
+    },
+    {
+      "code": "SK-104",
+      "object": "matching"
+    },
+    {
+      "code": "CN-104",
+      "object": "finance-access"
+    }
+  ],
+  "collections": [
+    {
+      "pack": "pack-invoice-exception-triage",
+      "revision": 2,
+      "digest": "sha256:6686fb74a50916b5bc8b531464a56f91dfa821e0a8f95315f634ada4fb6cbc7e",
+      "collection": "vendor-invoice-exceptions",
+      "collectionRevision": 2,
+      "slots": {
+        "company": "summit",
+        "process": "resolve",
+        "workflow": "review",
+        "agent": "discrepancy-analyst",
+        "app": "review-app",
+        "skill": "matching",
+        "businessSkill": "evidence"
+      },
+      "steps": [
+        {
+          "node": "invoice-event",
+          "object": "invoice-event"
+        },
+        {
+          "node": "invoice-evidence",
+          "object": "invoice-evidence"
+        },
+        {
+          "node": "invoice-check",
+          "object": "invoice-check"
+        },
+        {
+          "node": "invoice-ready",
+          "object": "invoice-ready"
+        },
+        {
+          "node": "invoice-explain",
+          "object": "invoice-explain"
+        },
+        {
+          "node": "invoice-route",
+          "object": "invoice-route"
+        },
+        {
+          "node": "invoice-approval",
+          "object": "invoice-approval"
+        },
+        {
+          "node": "invoice-draft",
+          "object": "invoice-draft"
+        },
+        {
+          "node": "invoice-end",
+          "object": "invoice-end"
+        },
+        {
+          "node": "invoice-stop",
+          "object": "invoice-stop"
+        }
+      ]
+    }
+  ]
+}
