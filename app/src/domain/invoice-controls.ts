@@ -72,7 +72,42 @@ function evaluate(facts: Facts, drift: ReturnType<typeof differences>) {
   return ['Held','There is no confirmed outcome. This example cannot authorize a write.']
 }
 
-export function controlExample(example:Example,change:Change) {
+export const lookups = {
+  pending:'Not checked yet',
+  absent:'No record found',
+  prior:'Same note from an earlier request',
+  other:'Receipt belongs to another company',
+  edited:'Note text differs',
+  ambiguous:'Multiple matching records',
+  matched:'One matching record and request',
+}
+export type Lookup=keyof typeof lookups
+type Readback={ref:string;run:string;scope:Scope}
+
+function lookupRecords(lookup:Lookup,run:string):Readback[]{
+  const one={ref:'NOTE-18',run,scope:base}
+  switch(lookup){
+    case 'pending':case 'absent':return []
+    case 'prior':return [{...one,run:'DEMO-PRIOR'}]
+    case 'other':return [{...one,scope:{...base,company:alternatives.company}}]
+    case 'edited':return [{...one,scope:{...base,note:'All ten units were received.'}}]
+    case 'ambiguous':return [one,{...one,ref:'NOTE-19'}]
+    case 'matched':return [one]
+  }
+}
+
+export function reconcileNote(run:string,reviewed:Scope,records:Readback[]){
+  if(!records.length)return 'No record found. A delayed write is still possible.'
+  if(records.length!==1)return 'Multiple records returned. Ask the AP owner to check for duplicates.'
+  const [record]=records
+  if(!record.ref.trim()||!run.trim())return 'Missing receipt or request reference.'
+  if(record.run!==run)return 'The note belongs to a different request.'
+  const diff=differences(reviewed,record.scope)
+  if(diff.length)return 'Receipt differs from the original request · '+diff.map(d=>d.field).join(', ')
+  return null
+}
+
+export function controlExample(example:Example,change:Change,lookup:Lookup='pending') {
   const current = {...base, ...(change==='none'?{}:{[change]:alternatives[change]})}
   if (example==='changed') current.note='Confirm all ten units were received.'
   const facts: Facts = {
@@ -82,12 +117,17 @@ export function controlExample(example:Example,change:Change) {
     access: example==='unavailable' ? 'Unavailable' : example==='revoked' ? 'Suspended' : 'Verified in example',
     history: example==='uncertain' ? 'Unknown' : example==='recorded' ? 'Recorded' : example==='duplicate' ? 'Duplicate' : 'None',
   }
+  const run='DEMO-'+example.toUpperCase()
+  const checked=example==='uncertain' && lookup!=='pending'
+  const records=checked?lookupRecords(lookup,run):[]
+  const issue=checked?reconcileNote(run,base,records):null
+  if(checked && !issue)facts.history='Recorded'
   const receipt = facts.history==='Duplicate' || facts.history==='Recorded' ? {
-    ref:'NOTE-18', scope:base, source:facts.history==='Duplicate'?'Prior record':'Read back after request',
+    ref:records[0]?.ref ?? 'NOTE-18', scope:records[0]?.scope ?? base, source:facts.history==='Duplicate'?'Prior record':'Read back after request',
   } : undefined
   const drift = differences(base,current)
   const [result,reason] = evaluate(facts,drift)
-  return {reviewed:base,current,...facts,drift,result,reason,receipt,
-    run:'DEMO-'+example.toUpperCase(), dispatch:facts.history==='Unknown' || facts.history==='Recorded',
+  return {reviewed:base,current,...facts,drift,result,reason:issue?issue+' Do not retry. Reconcile the original request with the AP owner.':reason,receipt,
+    records,confirmedOriginal:checked && !issue,run,dispatch:facts.history==='Unknown' || facts.history==='Recorded',
     receiptMatches:!!receipt && differences(receipt.scope,current).length===0}
 }

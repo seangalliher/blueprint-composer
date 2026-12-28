@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Blueprint, NodeKind } from '../domain/contracts'
-import { changes, examples, controlExample, type Change, type Example } from '../domain/invoice-controls'
+import { changes, examples, controlExample, lookups, type Lookup, type Change, type Example } from '../domain/invoice-controls'
 import { Modal } from '../ui/Controls'
 import './ControlExample.css'
 
@@ -20,7 +20,8 @@ export function ControlExample({node}:{node:Blueprint['nodes'][number]}) {
   const [open,setOpen]=useState(false)
   const [example,setExample]=useState<Example>('held')
   const [change,setChange]=useState<Change>('none')
-  const r=controlExample(example,change)
+  const [lookup,check]=useState<Lookup>('pending')
+  const r=controlExample(example,change,lookup)
   const b=r.reviewed
   return <>
     <button type="button" aria-haspopup="dialog" onClick={()=>setOpen(true)}>Test controls</button>
@@ -33,16 +34,21 @@ export function ControlExample({node}:{node:Blueprint['nodes'][number]}) {
             <p>{node.lane || 'Unassigned'} · {checks[node.kind]}</p>
           </section>
           <div className="control-inputs">
-            <label>Example case<select value={example} onChange={e=>{setExample(e.target.value as Example);setChange('none')}}>
+            <label>Example case<select value={example} onChange={e=>{setExample(e.target.value as Example);setChange('none');check('pending')}}>
               {Object.entries(examples).map(([id,label])=><option key={id} value={id}>{label}</option>)}
             </select></label>
             <label>After review<select value={change} onChange={e=>setChange(e.target.value as Change)}>
               {Object.entries(changes).map(([id,label])=><option key={id} value={id}>{label}</option>)}
             </select></label>
+            {example==='uncertain' && <label>Simulated ERP readback<select value={lookup} onChange={e=>check(e.target.value as Lookup)}>
+              {Object.entries(lookups).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+            </select></label>}
           </div>
           <section role="status" aria-atomic="true">
             <strong>{r.result}</strong>
             <p>{r.reason}</p>
+            {r.confirmedOriginal && <p>Original request confirmed in the simulation. Do not send it again. Payment remains on hold.</p>}
+            {r.records.map(record=><p key={record.ref}>{record.ref} · {record.run} · {record.scope.company} · {record.scope.invoice} · “{record.scope.note}”</p>)}
             {r.drift.map(d=><p key={d.field}>{d.field} · {d.before} → {d.after}</p>)}
           </section>
           <section>
@@ -53,7 +59,7 @@ export function ControlExample({node}:{node:Blueprint['nodes'][number]}) {
             <p>{r.reviewer} · {r.decision}{r.reviewer===b.requester?' (invalid self-review)':''}</p>
             <p>{r.dispatch?'Simulated request sent':'No request sent'} · {r.receipt
               ? r.receipt.source+' '+r.receipt.ref+(r.receiptMatches?' · Match':' · Different scope')
-              : 'No receipt'}</p>
+              : 'No verified receipt'}</p>
           </section>
           <details>
             <summary>Who controls this action?</summary>

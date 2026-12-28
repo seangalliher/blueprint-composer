@@ -1963,6 +1963,12 @@ Try **Same note already exists**, then **Switch company**. The old receipt
 stays with its original request. It cannot confirm a note in another company.
 Try **Connector timed out** and change the policy. You still need to find out
 what happened to the original request before considering another attempt.
+Use **Simulated ERP readback** to compare a prior note, a different company,
+altered text or multiple records with one matching result. Even identical
+wording on another request leaves the original outcome unknown. A matching
+receipt confirms only the original simulated note. Changing company leaves
+that confirmation in its original scope. This exercise cannot query the
+ERP, retry the request, clear the invoice or release payment.
 
 The examples use fixed synthetic data, including the policy and reviewer.
 They do not validate a customized design, check real permissions, or send a

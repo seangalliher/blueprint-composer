@@ -1,5 +1,26 @@
 import { expect, it } from 'vitest'
-import { changes, controlExample, examples, type Change, type Example } from '../src/domain/invoice-controls.js'
+import { changes, controlExample, examples, lookups, reconcileNote, type Lookup, type Change, type Example } from '../src/domain/invoice-controls.js'
+
+it('requires one scoped receipt for the original run and keeps later changes separate',()=>{
+  for(const lookup of Object.keys(lookups) as Lookup[]){
+    const r=controlExample('uncertain','none',lookup)
+    expect(r.dispatch).toBe(true)
+    expect(r.confirmedOriginal).toBe(lookup==='matched')
+    expect(r.receiptMatches).toBe(lookup==='matched')
+    expect(r.result).toBe(lookup==='matched'?'Note confirmed in example':'Unknown result')
+    expect(controlExample('denied','none',lookup).records).toEqual([])
+    const changed=controlExample('uncertain','company',lookup)
+    expect(changed.receiptMatches).toBe(false)
+    expect(changed.result).toBe(lookup==='matched'?'Stale evidence':'Unknown result')
+  }
+  const matching=controlExample('uncertain','none','matched')
+  expect(reconcileNote(matching.run,matching.reviewed,[{...matching.records[0],ref:' '}])).toContain('Missing')
+  for(const change of Object.keys(changes) as Change[]){
+    if(change==='none')continue
+    const scope=controlExample('held',change).current
+    expect(reconcileNote(matching.run,matching.reviewed,[{...matching.records[0],scope}])).toContain('differs')
+  }
+})
 
 const outcomes:Record<Example,string>={
   held:'Held', denied:'Denied', rejected:'Rejected', changed:'Stale evidence',
