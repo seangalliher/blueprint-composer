@@ -1,3 +1,4 @@
+import {OperatingReceipt} from './OperatingReceipt'
 import {OperatingPeers} from './OperatingPeers'
 import {OperatingSpending} from './OperatingSpending'
 import {useEffect,useState} from 'react'
@@ -200,6 +201,8 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
         {[a,b].map((v,j)=><p key={j}>{j?'Follow-up':'Baseline'} · {start(j?s.date:s.compare,m.days)} – {j?s.date:s.compare} · {v.name} · Process v{v.version} · Blueprint v{v.revision} · {v.owner} · {v.control} · {v.reference}</p>)}
         <Totals name="Baseline" reading={m.before}/><Totals name="Follow-up" reading={r.after}/>
         <Result data={r}/>
+        {cutoff===today && s.date<today && !impactWarning(r,rows!,data.reports,false) &&
+          <OperatingReceipt key={r.recorded} row={r} cutoff={cutoff}/>}
         <OperatingSpending row={r} cutoff={cutoff} editable={cutoff===today && !older}/>
         {!older && <OperatingPeers key={cutoff} row={r} cutoff={cutoff}/>}
         {r.goalSnapshot && <Goal target={r.goalSnapshot} data={r} model={model} version={data.source.version}/>}

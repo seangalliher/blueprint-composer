@@ -1,7 +1,8 @@
 import { rollout } from '../src/domain/group-coverage.js'
 import { asOf } from '../src/domain/operating-history.js'
 import { it, expect, vi } from 'vitest'
-import { randomUUID } from 'node:crypto'
+import * as policy from './reviewer-key.js'
+import { generateKeyPairSync,sign,randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -222,6 +223,43 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(db.operatingPeers(company.id,expenseScope)).toMatchObject({selected:{result:{delta:-6}},options:[]})
     expect(()=>db.operatingPeers(other.id,expenseScope)).toThrow()
     expect(()=>db.operatingPeers(company.id,{...expenseScope,cutoff:'2000-01-01'})).toThrow()
+    await expect(db.checkOperatingReceipt(other.id,expenseScope)).rejects.toThrow()
+    const scopeResult=await db.checkOperatingReceipt(company.id,expenseScope)
+    if(!('scope' in scopeResult))throw Error('Missing scope')
+    const {scope}=scopeResult
+    expect(scope.before.processVersion).toBe(p.version)
+    expect(scope.after.processVersion).toBe(p.version+1)
+    expect(scope.before.steps).toEqual(design.nodes.map(n=>n.id))
+    expect(JSON.stringify(scope)).not.toContain('Register')
+    const {privateKey,publicKey}=generateKeyPairSync('ed25519')
+    const spki=publicKey.export({type:'spki',format:'der'}).toString('base64')
+    const authority=vi.spyOn(policy,'operatingReviewerKey').mockResolvedValue(spki)
+    try{
+      const period=(day:string,source:string,staffSeconds:number,reopens:number)=>({source,complete:true,
+        cases:Array.from({length:1000},(_,i)=>({id:source+i,day,staffSeconds,reopened:i<reopens,steps:[0],execution:null}))})
+      const before=period(scope.before.end,'A',1200,20),after=period(scope.after.end,'B',840,10)
+      const check=(patch:object={},tamper=false)=>{
+        const message=JSON.stringify({purpose:'composer.operating-results.v1',scope,issuedAt:new Date().toISOString(),
+          before,after,...patch})
+        const signature=sign(null,Buffer.from(message),privateKey).toString('base64')
+        return db.checkOperatingReceipt(company.id,{...expenseScope,receipt:{message:message+(tamper?' ':''),
+          signature}})
+      }
+      expect(await check()).toMatchObject({status:'matched',after:{seconds:840000,linked:0,reopened:10,count:1000}})
+      expect(authority).toHaveBeenCalledWith(company.id)
+      expect(await check({after:period(scope.after.end,'B',841,11)})).toMatchObject({status:'disputed',after:{matches:false}})
+      for(const patch of [{issuedAt:'2000-01-01T00:00:00Z'},{issuedAt:'2099-01-01T00:00:00Z'},
+        {scope:{...scope,after:{...scope.after,version:99}}},{after:{...after,complete:false}},
+        {after:period(scope.after.end,'A',840,10)},...[
+          {steps:[99999]},{execution:{link:0,run:'one'}},{day:scope.before.end},
+        ].map(fields=>({after:{...after,cases:[{...after.cases[0],...fields}]}}))])
+        await expect(check(patch)).rejects.toThrow()
+      await expect(check({},true)).rejects.toThrow()
+      authority.mockResolvedValueOnce(generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'der'}).toString('base64'))
+      await expect(check()).rejects.toThrow()
+      authority.mockResolvedValueOnce(undefined)
+      expect(await check()).toEqual({status:'unconfigured'})
+    }finally{authority.mockRestore()}
     const expense={currency:'USD',labor:'12000',credits:'0',licenses:'200',operations:'300',implementation:'0',
       source:'Expense register',basis:'AP only',allocation:'AP-A',reviewed:true}
     const spending={...expenseScope,previous:0,before:expense,after:{...expense,allocation:'AP-B',implementation:'500'},reason:'First statement'}
@@ -257,6 +295,7 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(db.operatingSpending(company.id,expenseScope).entries).toHaveLength(2)
     const [keep]=submit({previous:3,decision:'Keep'})
     expect(db.operatingSpending(company.id,expenseScope).superseded).toBe(true)
+    await expect(db.checkOperatingReceipt(company.id,expenseScope)).rejects.toThrow()
     expect(()=>spend({previous:2})).toThrow()
     expect(db.operatingSpending(company.id,{...expenseScope,review:keep.previous,recorded:keep.recorded}).entries).toEqual([])
     db.changeCompanyPlan(company.id,{action:'discard',id:proposal.id,version:2})

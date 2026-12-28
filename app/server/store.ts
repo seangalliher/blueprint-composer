@@ -30,6 +30,7 @@ import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
 import {aligned,grouped,peer,type Peer} from '../src/domain/operating-peers.js'
+import {operatingRequest,periodScope,receiptScope,reconcileReceipt} from './operating-receipt.js'
 import {spendingInput,spendingScope,type Statement} from '../src/domain/operating-spending.js'
 import { covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
@@ -2570,6 +2571,31 @@ export class BlueprintStore {
     const reports=this.database.prepare('SELECT record FROM operating_reports WHERE company=? ORDER BY id').all(company)
       .map(r=>JSON.parse(String(r.record)) as Report)
     return {...baseline,plans,reports}
+  }
+
+  async checkOperatingReceipt(company:string,value:unknown){
+    const parsed=operatingRequest.safeParse(value)
+    if(!parsed.success)throw new ProcessCatalogError('invalid')
+    const {process,review,recorded,cutoff,receipt}=parsed.data
+    const resolve=()=>{
+      if(cutoff!==new Date().toISOString().slice(0,10))throw new ProcessCatalogError('invalid')
+      const rows=this.operatingImpacts(company,process,cutoff)
+      const row=rows.find(r=>r.previous===review && r.recorded===recorded)
+      if(!row || row.process!==process || row.beforeReport.company!==company ||
+        row.afterReport.company!==company || row.selection.date>=cutoff ||
+        impactWarning(row,rows,this.companyChanges(company).reports,false))throw new ProcessCatalogError('conflict')
+      const {entry,before,after}=this.reportedRevisions(company,{...row.selection,cutoff})
+      if(!before || !after || JSON.stringify(entry.before)!==JSON.stringify(row.beforeReport) ||
+        JSON.stringify(entry.after)!==JSON.stringify(row.afterReport))throw new ProcessCatalogError('conflict')
+      const window=(design:typeof before,end:string)=>periodScope(design,this.studioChecks(company,design.process),end,row.baseline.days)
+      return {row,scope:receiptScope(row,window(before,row.selection.compare),window(after,row.selection.date))}
+    }
+    const {scope,row}=resolve()
+    if(!receipt)return {scope}
+    const result=await reconcileReceipt(scope,row,receipt)
+    if(!result)throw new ProcessCatalogError('invalid')
+    if(JSON.stringify(resolve())!==JSON.stringify({row,scope}))throw new ProcessCatalogError('conflict')
+    return result
   }
 
   operatingPeers(company:string,value:unknown){

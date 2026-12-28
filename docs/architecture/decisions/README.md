@@ -133,6 +133,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0101](AD-0101-enterprise-history.md) | Enterprise structure history | P1 | Proposed |
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | Proposed |
 | [AD-0108](AD-0108-prospective-impact.md) | Prospective operating baselines | P2 | Proposed |
+| [AD-0113](AD-0113-operating-receipts.md) | Independent operating measurements | P2 | Proposed |
 | [AD-0112](AD-0112-staggered-rollouts.md) | Compare staggered rollouts | P2 | Proposed |
 | [AD-0111](AD-0111-operating-peers.md) | Site comparisons for operating reviews | P2 | Proposed |
 | [AD-0110](AD-0110-spending-reviews.md) | Cash evidence for operating reviews | P2 | Proposed |
@@ -306,6 +307,7 @@ future live phases.
 | AD-0101 | Proposed | Preserve labels and recording times alongside effective dates. |
 | AD-0102 | Proposed | Trace changes through verified process and blueprint revisions. |
 | AD-0108 | Proposed | Pin measurement assumptions before reported adoption. |
+| AD-0113 | Proposed | Reconcile reported effort and rework against signed case measurements. |
 | AD-0112 | Proposed | Separate calendar windows from time since reported adoption. |
 | AD-0111 | Proposed | Compare like periods across sites while preserving local control breaches. |
 | AD-0110 | Proposed | Preserve late spending evidence separately from capacity estimates. |

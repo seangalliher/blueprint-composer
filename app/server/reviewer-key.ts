@@ -10,9 +10,12 @@ export function parseReviewPolicy(output: string) {
     : undefined
 }
 // Never take a registry path, executable or public key from the request or workspace.
-export async function installedReviewerKey(company: string): Promise<string | undefined> {
+export const installedReviewerKey=(company:string)=>policyKey(company,'InvoiceReview')
+export const operatingReviewerKey=(company:string)=>policyKey(company,'OperatingReview')
+
+async function policyKey(company:string,area:'InvoiceReview'|'OperatingReview'):Promise<string|undefined>{
   if (process.platform !== 'win32' || !z.uuid().safeParse(company).success) return
-  const path = 'HKLM\\SOFTWARE\\Policies\\BlueprintComposer\\InvoiceReview\\' + company
+  const path = 'HKLM\\SOFTWARE\\Policies\\BlueprintComposer\\' + area + '\\' + company
   try {
     const { stdout } = await run(
       'C:\\Windows\\System32\\reg.exe',

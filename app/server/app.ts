@@ -536,6 +536,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     response.json(data)
   })
 
+  app.post('/api/company-changes/:id/impact-receipt',async(req,res)=>{
+    res.set('Cache-Control','no-store')
+    res.json(await store.checkOperatingReceipt(req.params.id,req.body))
+  })
   app.post('/api/company-changes/:id/impact-peers',(req,res)=>
     res.set('Cache-Control','no-store').json(store.operatingPeers(req.params.id,req.body)))
   app.post('/api/company-changes/:id/impact-spending/read',(req,res)=>

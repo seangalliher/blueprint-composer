@@ -313,3 +313,7 @@ An unchanged reference has no adoption date and belongs in calendar mode.
 Follow-ups against a planned baseline span changes of operating report.
 The trend respects corrections and reporting cutoffs. Historical reviews
 are retained even when later reports disqualify them from the trend.
+
+### Check independent case records
+
+[Compare staff time and rework against signed case records](operating-receipts.md) for a closed review. This optional check requires a separate organization-managed reviewer and leaves the original report unchanged.
