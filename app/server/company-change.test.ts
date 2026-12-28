@@ -10,7 +10,7 @@ import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { libraryPack } from '../src/domain/library-pack.js'
 import { encodeProcessPack } from '../src/domain/process-packs.js'
 import { emptyFoundation } from '../src/domain/core-foundation.js'
-import { compareChanges, estimateComparison } from '../src/domain/company-change.js'
+import { compareChanges, estimateComparison, reportedRoles } from '../src/domain/company-change.js'
 
 it('keeps venture exceptions through reviewed parent updates and never copies environment or execution data',async()=>{
   const path=mkdtempSync(join(tmpdir(),'company-changes-'))
@@ -152,6 +152,52 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(result.rows.length).toBe(b.nodes.length)
     expect(result.rows.every(r=>!r.changes.length)).toBe(true)
     expect(view()).toEqual(saved)
+    const historical={action:'history',fingerprint:saved.fingerprint,process:p.id,name:'Previous team',
+      reports:saved.reports.length,side:'before',selection:{...req,after:4}}
+    const derive=(change:object={})=>db.changeCompanyPlan(company.id,{...historical,...change})
+    const current=db.getProcess(p.id)
+    const currentDesign=db.getBlueprint(p.blueprintId)
+    for(const patch of [{process:shared.id},{reports:4},{selection:req},{side:'other'},
+      {fingerprint},{edits:[]},{selection:{...req,after:4,cutoff:'2001-01-01'}},
+      {selection:{date:req.date,cutoff:req.cutoff,compare:'',after:4}}])
+      expect(()=>derive(patch)).toThrow()
+    expect(()=>db.changeCompanyPlan(other.id,{...historical,fingerprint:db.companyChanges(other.id).fingerprint})).toThrow()
+    expect(view()).toEqual(saved)
+    const selected=saved.source.processes.find(row=>row.source===p.id)!
+    const design=currentDesign!
+    const roles=design.nodes.filter(n=>['action','read','approval'].includes(n.kind))
+    expect(roles.length).toBeGreaterThan(0)
+    const fields=reportedRoles(selected,saved.reports[0],design,design)
+    expect(fields.edits).toHaveLength(roles.length+2)
+    for(const patch of [{label:'Renamed step'},{kind:'agent' as const},{id:'different-step'}]) {
+      const modified={...design,nodes:design.nodes.map(n=>n===roles[0]?{...n,...patch}:n)}
+      const limited=reportedRoles(selected,saved.reports[0],design,modified)
+      expect(limited.skipped).toBe(1)
+      expect(limited.edits).toHaveLength(fields.edits.length-1)
+    }
+    expect(()=>reportedRoles(selected,saved.reports[0],{...design,version:9},design)).toThrow()
+    const prior=derive().plans[0]
+    expect(prior.reported).toMatchObject({date:'2025-01-09',version:p.version,previous:0})
+    expect(prior.baseline.processes[0].version).toBe(p.version+1)
+    const ownerKey=JSON.stringify([p.id,p.blueprintId,'owner'])
+    expect(prior.edits).toContainEqual({key:ownerKey,value:'AP'})
+    expect(prior.edits).toContainEqual({key:JSON.stringify([p.id,p.blueprintId,'reviewer']),value:'Local controller'})
+    expect(prior.edits.some(e=>e.key.includes('role:'))).toBe(true)
+    expect(JSON.stringify(prior)).not.toContain('Local register')
+    expect(()=>derive()).toThrow()
+    const latest=derive({side:'after',name:'Current team'}).plans[0]
+    expect(latest.reported).toMatchObject({date:req.date,version:p.version+1,previous:4})
+    expect(latest.edits).toContainEqual({key:ownerKey,value:'Acquisition AP'})
+    db.changeCompanyPlan(company.id,{action:'save',version:1,id:prior.id,name:prior.name,
+      fingerprint:saved.fingerprint,edits:[{key:ownerKey,value:'Regional AP'}]})
+    db.close()
+    db=new BlueprintStore(path,seeds)
+    expect(view().plans.find(plan=>plan.id===prior.id)).toMatchObject({
+      reported:prior.reported,version:2,edits:[{key:ownerKey,value:'Regional AP'}]})
+    expect(view().reports).toEqual(saved.reports)
+    expect(db.getProcess(p.id)).toEqual(current)
+    expect(db.getBlueprint(p.blueprintId)).toEqual(currentDesign)
+    expect(db.companyChanges(other.id).plans).toEqual([])
   } finally {
     db.close()
     rmSync(path,{recursive:true,force:true})

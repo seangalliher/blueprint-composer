@@ -46,6 +46,7 @@
 .report-track span { position:absolute; height:100%; background:var(--pbc-accent); }
 .report-track i { position:absolute; top:-4px; height:16px; border-left:2px solid var(--pbc-text); }
 .report-axis { display:flex; flex-wrap:wrap; justify-content:space-between; font-variant-numeric:tabular-nums; }
+.owner-timeline summary { min-height:44px; padding-block:12px; box-sizing:border-box; }
 .owner-timeline .reported-step { border-top:1px solid var(--pbc-border); padding-block:10px; }
 .owner-timeline .reported-step p { margin-block:4px; }
 .owner-timeline li .button { white-space:normal; max-width:100%; overflow-wrap:anywhere; margin-block:8px; }

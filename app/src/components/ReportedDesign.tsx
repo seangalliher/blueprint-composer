@@ -55,7 +55,7 @@ function Design({data,date,compare}:{data:ReportedDesign;date:string;compare:str
   </>
 }
 
-export function ReportDesign({company,body,date,compare}:{company:string;body:string;date:string;compare:string}) {
+export function ReportDesign({company,body,date,compare,children}:{children:React.ReactNode;company:string;body:string;date:string;compare:string}) {
   const [open,toggle]=useState(false)
   const [result,set]=useState<ReportedDesign|'error'>()
   useEffect(()=>{
@@ -74,6 +74,6 @@ export function ReportDesign({company,body,date,compare}:{company:string;body:st
     </button>
     {open && (!result?<p role="status">Reading saved revisions…</p>:result==='error'?
       <p role="alert">Could not confirm the saved design. Reopen operating history to check the report.</p>:
-      <Design data={result} date={date} compare={compare}/>)}
+      <>{children}<Design data={result} date={date} compare={compare}/></>)}
   </div>
 }

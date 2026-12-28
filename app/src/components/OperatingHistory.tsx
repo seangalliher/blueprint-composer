@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ProcessComponents } from './ProcessComponents'
 import { ReportDesign } from './ReportedDesign'
 import { reportScale, reportTimeline } from '../domain/report-timeline'
-import type { ChangeView } from '../domain/company-change'
+import type { ChangeView, PlanCommand } from '../domain/company-change'
 import { asOf, fieldValue, type Report, processComparison, type ProcessScope } from '../domain/operating-history'
 import { requestJson } from '../ui/workbench'
 
@@ -65,13 +65,19 @@ function ReportScrubber({ history, date, when }: {
   )
 }
 
+type Propose = (command: Extract<PlanCommand,{action:'history'}>) => void
+
 function Timeline({
+  data,
+  propose,
   company,
   reports,
   date,
   when,
   today,
 }: {
+  data: ChangeView
+  propose: Propose
   company: string
   reports: Report[]
   date: string
@@ -164,7 +170,23 @@ function Timeline({
           {!invalid &&
             entries.map(({ key, before, after, change }) => {
               const r = (after ?? before)!
-              const body = JSON.stringify({date,cutoff,compare,before:before?.previous,after:after?.previous})
+              const selection = {date,cutoff,compare,before:before?.previous,after:after?.previous}
+              const body = JSON.stringify(selection)
+              function offer(side:'before'|'after',report?:Report) {
+                if(!report) return null
+                const day=side==='before'?compare:date
+                const existing=data.plans.find(p=>p.reported?.previous===report.previous)
+                if(existing) return <p key={side}>Saved plan for this report · {existing.name}</p>
+                if(data.plans.length>=30) return <p key={side}>Discard an unused plan to make room for another.</p>
+                if(!data.source.processes.some(p=>p.source===report.process && p.blueprint===report.blueprint))
+                  return <p key={side}>This blueprint is no longer assigned to this process.</p>
+                return <button key={side} type="button" className="button button-secondary"
+                  onClick={()=>propose({action:'history',side,selection,process:report.process,
+                    fingerprint:data.fingerprint,reports:data.reports.length,
+                    name:('Roles from '+day+' · '+report.target+' · '+report.name).slice(0,160)})}>
+                  Draft roles from {day}
+                </button>
+              }
               return (
                 <article key={key} className="operating-process">
                   <h4>
@@ -190,7 +212,17 @@ function Timeline({
                       {after ? <Observation report={after} /> : <p>Unknown</p>}
                     </div>
                   </div>
-                  <ReportDesign key={company+body} company={company} body={body} date={date} compare={compare}/>
+                  <ReportDesign key={company+body} company={company} body={body} date={date} compare={compare}>
+                    <details>
+                      <summary>Use earlier responsibilities</summary>
+                      <p>Save a local plan for {data.source.name}. Start with the reported owner, reviewer and matching step roles.
+                        Current policies, agent assignments and workflows stay in place. Nothing is deployed.</p>
+                      <div className="cp-actions">
+                        {offer('before',before)}
+                        {offer('after',after)}
+                      </div>
+                    </details>
+                  </ReportDesign>
                 </article>
               )
             })}
@@ -225,6 +257,7 @@ function Timeline({
 }
 
 export function OperatingHistory({
+  propose,
   scope,
   edit,
   data,
@@ -234,6 +267,7 @@ export function OperatingHistory({
   busy,
   back,
 }: {
+  propose: Propose
   scope?: ProcessScope
   edit?: (step?:string)=>void
   data: ChangeView
@@ -298,7 +332,7 @@ export function OperatingHistory({
   if (mode === 'Timeline')
     return <>
       {header}
-      <Timeline company={source.source} reports={reports} date={date} when={when} today={today} />
+      <Timeline data={data} propose={propose} company={source.source} reports={reports} date={date} when={when} today={today} />
     </>
   return (
     <>

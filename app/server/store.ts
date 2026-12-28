@@ -30,7 +30,7 @@ import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
-import { planCommand, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
+import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
 import { traceGoals } from '../src/domain/goal-trace.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
@@ -2475,6 +2475,11 @@ export class BlueprintStore {
   }
 
   reportedDesign(company:string,value:unknown) {
+    const {before,after}=this.reportedRevisions(company,value)
+    return reportedDesign(before,after)
+  }
+
+  private reportedRevisions(company:string,value:unknown) {
     const parsed=reportedDesignRequest.safeParse(value)
     if(!parsed.success || parsed.data.cutoff>new Date().toISOString().slice(0,10))throw new ProcessCatalogError('invalid')
     const {date,cutoff,compare,before,after}=parsed.data
@@ -2495,7 +2500,7 @@ export class BlueprintStore {
         hash(p.snapshot)!==p.contentHash || hash(b.snapshot)!==b.contentHash)throw new ProcessCatalogError('conflict')
       return {process:p.snapshot,blueprint:b.snapshot,processSaved:p.recordedAt,blueprintSaved:b.recordedAt}
     }
-    return reportedDesign(read(entry.before),read(entry.after))
+    return {entry,before:read(entry.before),after:read(entry.after)}
   }
 
   confirmManualWork(company: string, value: unknown) {
@@ -2539,10 +2544,32 @@ export class BlueprintStore {
     if (!parsed.success) throw new ProcessCatalogError('invalid')
     const command=parsed.data
     return this.transaction(()=>{
-      const {source,plans,fingerprint}=this.companyChanges(company)
+      const {source,plans,fingerprint,reports}=this.companyChanges(company)
       const updated=new Date().toISOString()
       if (command.action!=='discard' && command.fingerprint!==fingerprint) throw new ProcessCatalogError('conflict')
-      if (command.action==='copy') {
+      if (command.action==='history') {
+        if (plans.length>=30 || reports.length!==command.reports) throw new ProcessCatalogError('conflict')
+        const {selection,side}=command
+        const pinned=this.reportedRevisions(company,selection)
+        const report=pinned.entry[side]
+        const past=pinned[side]
+        const process=source.processes.find(p=>p.source===command.process)
+        const current=process && this.getBlueprint(process.blueprint)
+        if (!report || !past || !process || !current || process.source!==report.process ||
+          process.blueprint!==report.blueprint || plans.some(p=>p.reported?.previous===report.previous))
+          throw new ProcessCatalogError('conflict')
+        const {edits,skipped}=reportedRoles(process,report,past.blueprint,current)
+        if (!edits.length || edits.length>2000) throw new ProcessCatalogError('invalid')
+        const {previous,recorded,version,revision,blueprint}=report
+        const plan:CompanyChange={
+          id:randomUUID(),name:command.name,version:1,updated,fingerprint,edits,
+          baseline:selectedBaseline(source,[process.source]),
+          copies:[{source:process.source,id:randomUUID(),version:process.version,blueprint,revision:process.revision}],
+          reported:{previous,recorded,version,revision,blueprint,process:process.source,skipped,
+            cutoff:selection.cutoff,date:side==='before'?selection.compare:selection.date},
+        }
+        this.database.prepare('INSERT INTO company_changes VALUES (?,?,?)').run(plan.id,company,JSON.stringify(plan))
+      } else if (command.action==='copy') {
         if (plans.length>=30 || new Set(command.processes).size!==command.processes.length ||
           command.processes.some(id=>!source.processes.some(p=>p.source===id))) throw new ProcessCatalogError('invalid')
         const review=command.review

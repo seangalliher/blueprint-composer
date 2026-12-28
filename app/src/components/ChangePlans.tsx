@@ -45,12 +45,15 @@ export function ChangePlans({ company, origin, scope, edit }: {
       }
       const existing=origin && data.plans.find(p=>p.origin?.reference===origin.review.reference &&
         p.origin.previous===origin.review.previous)
-      const plan = !input ? existing : input.action==='copy' ? existing ?? data.plans[0] :
+      if(input?.action==='history') browse(false)
+      const plan = !input ? existing : input.action==='history' ? data.plans[0] :
+        input.action==='copy' ? existing ?? data.plans[0] :
         input.action!=='discard' ? data.plans.find(p=>p.id===input.id) : undefined
       set({data,plan})
       mark(false)
     } catch {
-      warn(origin ? 'Could not confirm this plan. Reopen the company model to check the latest decision and saved plans.' :
+      warn(input?.action==='history' ? 'Could not confirm the report or its design. Reopen Change plans to check for corrections or an existing draft.' :
+        origin ? 'Could not confirm this plan. Reopen the company model to check the latest decision and saved plans.' :
         'Could not confirm the plan. Reopen Change plans to check the latest saved version before trying again.')
     } finally { wait(false) }
   }
@@ -72,7 +75,7 @@ export function ChangePlans({ company, origin, scope, edit }: {
         {state && <fieldset disabled={busy || !!error}>
           <legend>{state.data.source.name} · Local design only</legend>
           {!origin && !state.plan && !history && <button className="button button-secondary" onClick={()=>browse(true)}>Operating history</button>}
-          {history ? <OperatingHistory scope={scope} edit={edit && !busy ? step=>{leave(true);edit(step)} : undefined} data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
+          {history ? <OperatingHistory propose={load} scope={scope} edit={edit && !busy ? step=>{leave(true);edit(step)} : undefined} data={state.data} saved={data=>set({data})} mark={mark} wait={wait} busy={busy} back={()=>leave()}/> :
           state.plan ? <Compare key={state.plan.id+':'+state.plan.version} data={state.data} plan={state.plan}
             back={()=>leave(!!origin)} fromReview={!!origin} mark={mark} send={load}/> :
             <Choose scope={scope} origin={origin} data={state.data} send={load} select={plan=>set({...state,plan})}/>}
@@ -161,6 +164,12 @@ function Compare({plan,data,back,mark,send,fromReview}:{fromReview:boolean;plan:
       <button className="button button-secondary" onClick={()=>{if(confirm('Discard this saved plan and all its edits?')) send({action:'discard',id:plan.id,version:plan.version})}}>Discard plan</button>
     </div>
     <h3>{plan.name} · v{plan.version}{dirty?' · Unsaved changes':''}</h3>
+    {plan.reported && <div>
+      <strong>Responsibilities from {plan.reported.date} · Process v{plan.reported.version} · Blueprint v{plan.reported.revision}</strong>
+      <p>Reported {plan.reported.recorded.slice(0,10)} UTC · Evidence through {plan.reported.cutoff} UTC.
+        {' '}Compare the proposed roles with the current design. Workflow links and operating records stay unchanged.</p>
+      {plan.reported.skipped>0 && <p role="status">Skipped {plan.reported.skipped} missing, renamed or incompatible assignments. Review the current roles below.</p>}
+    </div>}
     {plan.origin && <p>Original decision · Explore a change · Company goals v{plan.origin.revision} · {plan.origin.recorded.slice(0,10)} · {plan.origin.simulation?'Simulation':'Operator report'}{plan.origin.contextual?' · Context only':''}</p>}
     <p>{stale?'Source changed. Review the previous and latest values before updating the plan.':dirty?'Draft':plan.reviewedBy?'Review recorded by '+plan.reviewedBy:'Draft'} {plan.rebaseOwner && 'Source update reviewed by '+plan.rebaseOwner+'.'}</p>
     {plan.schedule && <p>{plan.schedule.owner} · Planned {plan.schedule.start} to {plan.schedule.end}</p>}

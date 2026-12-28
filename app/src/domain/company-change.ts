@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { reportedDesignRequest } from './reported-design.js'
+import type { Report } from './operating-history.js'
 import { companyLabel, type Directory } from './companies.js'
 import type { Structure } from './ownership.js'
 import type { Proposal } from './company-design.js'
@@ -22,6 +24,8 @@ const reviewSource = z.strictObject({
 })
 export type ReviewSource = z.infer<typeof reviewSource>
 export const planCommand = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('history'), name, fingerprint, process:key, reports:z.int().nonnegative(),
+    selection:reportedDesignRequest, side:z.enum(['before','after']) }),
   z.strictObject({ action: z.literal('copy'), review:reviewSource.optional(), schedule:schedule.optional(), name, processes: ids, fingerprint, policy: z.enum(['inherit','local']) }),
   z.strictObject({ action: z.literal('save'), id: planId, version, fingerprint, name, edits: z.array(edit).max(2000), rebaseOwner: name.optional() }),
   z.strictObject({ action: z.literal('review'), id: planId, version, fingerprint, owner: name }),
@@ -82,12 +86,40 @@ export function sourceDesign(company: string, directory:Directory, structure:Str
 export type Baseline = ReturnType<typeof sourceDesign>
 export type CompanyChange = {
   id:string; version:number; name:string; baseline:Baseline; fingerprint:string
+  reported?: Pick<Report,'previous'|'recorded'|'version'|'revision'|'process'|'blueprint'> & {
+    date:string; cutoff:string; skipped:number
+  }
   origin?: ReviewSource & {recorded:string; simulation:boolean; contextual:boolean}
   schedule?: z.infer<typeof schedule>
   copies:{ source:string; id:string; version:number; blueprint:string; revision:number }[]
   edits:z.infer<typeof edit>[]; reviewedBy?:string; rebaseOwner?:string; updated:string
 }
 export type ChangeView = { reports: import('./operating-history.js').Report[]; source:Baseline; fingerprint:string; plans:CompanyChange[] }
+
+export function reportedRoles(process:Baseline['processes'][number], report:Report, past:Blueprint, current:Blueprint) {
+  if (report.process!==process.source || report.blueprint!==process.blueprint ||
+      past.id!==current.id || past.id!==report.blueprint || current.version!==process.revision ||
+      past.version!==report.revision) throw Error('Report does not match the current process')
+  const fields=new Map(process.fields.map(f=>[f.key,f]))
+  const edits:CompanyChange['edits']=[]
+  let skipped=0
+  function add(id:string,value:string) {
+    const key=JSON.stringify([process.source,process.blueprint,id])
+    const field=fields.get(key)
+    if (!field || !validValue(field,value)) { skipped++; return }
+    edits.push({key,value:value.trim()})
+  }
+  add('owner',report.owner)
+  add('reviewer',report.reviewer)
+  const nodes=new Map(current.nodes.map(n=>[n.id,n]))
+  for(const n of past.nodes) {
+    if(!['approval','action','read'].includes(n.kind)) continue
+    const now=nodes.get(n.id)
+    if(!now || now.kind!==n.kind || now.label!==n.label) { skipped++; continue }
+    add('role:'+n.id,n.lane)
+  }
+  return {edits,skipped}
+}
 
 export function selectedBaseline(source:Baseline, processes:string[]) {
   const selected=source.processes.filter(p=>processes.includes(p.source))

@@ -40,6 +40,28 @@ This projection uses existing local records as described in
 [AD-0086](../architecture/decisions/AD-0086-owner-timeline.md). It does
 not establish ERP deployment, workflow execution or business impact.
 
+## Try an earlier division of responsibilities
+
+In Timeline, inspect a saved design, expand **Use earlier responsibilities**
+and choose **Draft roles from** the day you want. Opening the timeline or
+inspecting either day only reads saved information. The button saves an
+editable local change plan in the same company. When a plan already exists
+for that report, look for its name under **All plans**.
+
+For example, accounts payable handled reviews in March and a regional
+team took over in April. Choose March to compare those responsibilities
+with the current process. Edit the proposed owner, save exceptions and
+reopen the plan to continue. The source date and revisions stay with it.
+
+The plan starts with the reported owner and reviewer and uses the saved
+blueprint lanes for matching read, action and approval steps. Missing,
+renamed and retyped steps are skipped. A lane is a design assignment,
+not proof that someone performed the work. Agent ownership, company
+settings and the process diagram still follow the current design.
+The plan neither restores a workflow nor changes operating records.
+If someone records a correction while you compare, reopen the timeline
+and review the updated evidence before trying again.
+
 ## Inspect a reported design
 
 In **Timeline**, choose **Inspect saved design** under a reported site.
