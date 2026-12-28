@@ -31,6 +31,7 @@ import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
+import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
 import { traceGoals } from '../src/domain/goal-trace.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
@@ -254,7 +255,12 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS invoice_journal (id TEXT PRIMARY KEY, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS operating_reports (id INTEGER PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_changes (id TEXT PRIMARY KEY, company TEXT NOT NULL REFERENCES company_profiles(id), record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS company_name_history (
+          company TEXT NOT NULL REFERENCES company_profiles(id), version INTEGER NOT NULL,
+          recorded TEXT NOT NULL, prior TEXT, label TEXT NOT NULL, PRIMARY KEY(company,version));
         CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS ownership_metadata (
+          version INTEGER PRIMARY KEY REFERENCES ownership_history(version), recorded TEXT NOT NULL, labels TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS existing_assets (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS workflow_baselines (id TEXT PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL, workflow TEXT NOT NULL, record TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS workflow_baseline_lookup ON workflow_baselines(company,process,workflow);
@@ -594,6 +600,32 @@ export class BlueprintStore {
     return row ? structure.parse(JSON.parse(row.record as string)) : null
   }
 
+  enterpriseIndex():EnterpriseIndex {
+    const revisions=this.database.prepare(`SELECT h.version,h.effective,m.recorded
+      FROM ownership_history h LEFT JOIN ownership_metadata m ON h.version=m.version ORDER BY h.version`).all()
+    const names=this.database.prepare(`SELECT n.company,n.version,n.recorded,n.prior,n.label FROM company_name_history n
+      INNER JOIN company_profiles c ON c.id=n.company ORDER BY n.rowid`).all()
+    return {
+      revisions:revisions.map(r=>({version:Number(r.version),effective:String(r.effective),recorded:r.recorded===null?null:String(r.recorded)})),
+      names:names.map(r=>({company:String(r.company),version:Number(r.version),recorded:String(r.recorded),
+        prior:r.prior===null?null:String(r.prior),label:String(r.label)})),
+    }
+  }
+
+  enterpriseSnapshot(version:number):EnterpriseSnapshot {
+    const row=this.database.prepare(`SELECT h.record,m.labels FROM ownership_history h
+      LEFT JOIN ownership_metadata m ON h.version=m.version WHERE h.version=?`).get(version)
+    if (!row) throw new ProcessCatalogError('invalid')
+    const saved=structure.parse(JSON.parse(String(row.record)))
+    const names=row.labels===null?{}:z.record(z.uuid(),z.string()).parse(JSON.parse(String(row.labels)))
+    const participants=new Set([...saved.edges.flatMap(e=>[e.owner,e.child]),
+      ...(saved.responsibilities ?? []).flatMap(r=>[r.company,r.responsible])])
+    const labels=Object.fromEntries(this.directory().companies.filter(c=>participants.has(c.id))
+      .map(c=>[c.id,names[c.id] ?? companyLabel(c)+' (current name)']))
+    return {...saved,labels,edges:saved.edges.filter(e=>labels[e.child] && labels[e.owner]),
+      responsibilities:saved.responsibilities?.filter(r=>labels[r.company] && labels[r.responsible])}
+  }
+
   saveOwnership(value: unknown) {
     const input = structure.safeParse(value)
     if (!input.success) throw new ProcessCatalogError('invalid')
@@ -612,6 +644,11 @@ export class BlueprintStore {
         throw new ProcessCatalogError('invalid')
       const saved = { ...draft, version: draft.version + 1 }
       this.database.prepare('INSERT INTO ownership_history VALUES (?,?,?)').run(saved.version, saved.effective, JSON.stringify(saved))
+      const participants=new Set([...saved.edges.flatMap(e=>[e.owner,e.child]),
+        ...(saved.responsibilities ?? []).flatMap(r=>[r.company,r.responsible])])
+      const labels=Object.fromEntries(companies.filter(c=>participants.has(c.id)).map(c=>[c.id,companyLabel(c)]))
+      this.database.prepare('INSERT INTO ownership_metadata VALUES (?,?,?)')
+        .run(saved.version,new Date().toISOString(),JSON.stringify(labels))
       return saved
     })
   }
@@ -715,6 +752,9 @@ export class BlueprintStore {
       const saved = {...input, id:old?.id ?? randomUUID(), version:(old?.version ?? 0)+1}
       this.database.prepare('INSERT INTO company_profiles VALUES (?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record')
         .run(saved.id,JSON.stringify(saved))
+      if (!old || companyLabel(old)!==companyLabel(saved))
+        this.database.prepare('INSERT INTO company_name_history VALUES (?,?,?,?,?)')
+          .run(saved.id,saved.version,new Date().toISOString(),old?companyLabel(old):null,companyLabel(saved))
       return saved
     })
   }

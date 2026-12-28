@@ -2,6 +2,14 @@
   width: min(980px, 96vw);
   max-width: 96vw;
 }
+.enterprise-history { min-width:0; padding-block:8px 20px; }
+.enterprise-history input[type=range] { width:100%; box-sizing:border-box; accent-color:var(--pbc-accent); }
+.enterprise-history .ownership-tools { margin:12px 0; align-items:end; }
+.enterprise-history label { display:block; min-width:0; max-width:100%; }
+.enterprise-history :is(select,input[type=date]) { display:block; margin-top:6px; box-sizing:border-box; }
+.enterprise-history summary { min-height:44px; padding-block:12px; cursor:pointer; box-sizing:border-box; border-top:1px solid var(--pbc-border); }
+.enterprise-history li { margin-block:8px; }
+.enterprise-history li button { min-height:36px; }
 .ownership .modal-inner {
   overflow-wrap: anywhere;
   padding: 0 clamp(12px, 2vw, 20px) 18px;

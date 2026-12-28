@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react'
+import { companyLabel, type Company } from '../domain/companies'
+import {
+  enterpriseDifferences, effectiveRevision, visibleRevisions,
+  type EnterpriseIndex, type EnterpriseSnapshot, type Milestone,
+} from '../domain/enterprise-history'
+import { requestJson } from '../ui/workbench'
+
+const path='/api/company-ownership/history'
+const title=(r:Milestone)=>'v'+r.version+' · '+r.effective
+const saved=(r:Milestone)=>r.recorded ? 'Recorded '+r.recorded.slice(0,10)+' UTC' : 'Recording date unknown'
+
+function Relationships({from,to,scope}:{from?:Milestone;to:Milestone;scope:string}) {
+  const [view,set]=useState<{past?:EnterpriseSnapshot; current:EnterpriseSnapshot}|'error'>()
+  const [all,show]=useState(false)
+  useEffect(()=>{
+    const controller=new AbortController()
+    const read=(r:Milestone)=>requestJson<EnterpriseSnapshot>(path+'?version='+r.version,{signal:controller.signal})
+    Promise.all([from && read(from),read(to)]).then(([past,current])=>{
+      if(!controller.signal.aborted) set({past,current})
+    }).catch(()=>{if(!controller.signal.aborted)set('error')})
+    return ()=>controller.abort()
+  },[from,to])
+  if(!view) return <p role="status">Reading saved relationships…</p>
+  if(view==='error') return <p role="alert">Could not read these revisions. Reopen history.</p>
+  const rows=enterpriseDifferences(view.past,view.current,scope)
+  const visible=rows.filter(r=>all || r.status!=='Unchanged')
+  return <>
+    <h3>{from ? title(from)+' → '+title(to) : 'Structure '+title(to)}</h3>
+    <p>{from && from.recorded!==to.recorded ? 'v'+from.version+' · '+saved(from)+' / v'+to.version+' · ' : ''}{saved(to)}</p>
+    {from && <label><input type="checkbox" checked={all} onChange={e=>show(e.target.checked)}/> Include unchanged relationships</label>}
+    <p role="status">{!rows.length?'No recorded relationships in this selection.':!visible.length?
+      'No differences in this selection.':visible.length+' of '+rows.length+' relationships shown'}</p>
+    {visible.map(r=>{
+      const item=(r.after ?? r.before)!
+      return <details key={r.key}>
+        <summary>{r.status} · {item.type} · {item.detail}</summary>
+        {[r.before,r.after].map((side,i)=>{
+          const revision=i?to:from
+          return revision && <p key={revision.version}>{title(revision)} · {side?
+            side.type+' · '+side.detail:'Absent from this design'}</p>
+        })}
+      </details>
+    })}
+  </>
+}
+
+export function EnterpriseHistory({companies,asOf}:{companies:Company[];asOf:string}) {
+  const [index,set]=useState<EnterpriseIndex|'error'>()
+  const [scope,select]=useState('')
+  const [cutoff,limit]=useState('')
+  const [day,date]=useState(asOf)
+  const [version,pick]=useState<number>()
+  const [earlier,compare]=useState('')
+  const [prior,choose]=useState<number>()
+  useEffect(()=>{
+    const controller=new AbortController()
+    requestJson<EnterpriseIndex>(path,{signal:controller.signal})
+      .then(v=>{if(!controller.signal.aborted)set(v)})
+      .catch(()=>{if(!controller.signal.aborted)set('error')})
+    return ()=>controller.abort()
+  },[])
+  if(!index) return <p role="status">Reading enterprise history…</p>
+  if(index==='error') return <p role="alert">History unavailable. Close and reopen company structure.</p>
+  const revisions=visibleRevisions(index.revisions,cutoff)
+  const names=index.names.filter(n=>(!scope || n.company===scope) && (!cutoff || n.recorded.slice(0,10)<=cutoff))
+  const to=version ? revisions.find(r=>r.version===version) : effectiveRevision(revisions,day || '9999-12-31')
+  const from=prior ? revisions.find(r=>r.version===prior) : effectiveRevision(revisions,earlier)
+  const invalid=(earlier || prior) && (!from || !to || from.version>=to.version)
+  const position=to ? revisions.indexOf(to) : -1
+  function jump(r:Milestone) {
+    pick(r.version)
+    date(r.effective)
+    if(from && from.version>=r.version) { choose(undefined); compare('') }
+  }
+  return <section className="enterprise-history" aria-label="Enterprise history">
+    <p>Compare ownership, services and decision authority in saved designs. A design date does not prove a legal transfer or go-live.</p>
+    <div className="ownership-tools">
+      <label>Company today<select value={scope} onChange={e=>select(e.target.value)}>
+        <option value="">All companies</option>
+        {companies.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}</option>)}
+      </select></label>
+      <label>Recorded through (UTC)<input type="date" value={cutoff} onChange={e=>{
+        limit(e.target.value); pick(undefined); choose(undefined)
+      }}/></label>
+      <label>Effective on<input type="date" value={day || to?.effective || ''} onChange={e=>{date(e.target.value);pick(undefined)}}/></label>
+      <label>Compare with<input type="date" value={earlier} onChange={e=>{compare(e.target.value);choose(undefined)}}/></label>
+      <button onClick={()=>{date('');compare('');pick(undefined);choose(undefined);limit('')}}>Latest design</button>
+    </div>
+    {revisions.length>0 && <>
+      {to && revisions.length>1 && <input type="range" aria-label="Structure revision" min={0} max={revisions.length-1}
+        value={position} aria-valuetext={title(to)} onChange={e=>jump(revisions[e.target.valueAsNumber])}/>}
+      <div className="ownership-tools">
+        <button disabled={position<1} onClick={()=>jump(revisions[position-1])}>Previous revision</button>
+        <button disabled={position===revisions.length-1} onClick={()=>jump(revisions[position+1])}>Next revision</button>
+        <button disabled={position<1} onClick={()=>{
+          const r=revisions[position-1]; choose(r.version);compare(r.effective)
+        }}>Compare previous revision</button>
+      </div>
+      <details>
+        <summary>Structure revisions · {revisions.length}</summary>
+        <ol>{revisions.map(r=><li key={r.version}>
+          <button onClick={()=>jump(r)} aria-pressed={to===r}>{title(r)}</button> {saved(r)}
+        </li>)}</ol>
+      </details>
+    </>}
+    {!to ? <p role="status">No structure is documented for these dates.</p> :
+      invalid ? <p role="status">Choose an earlier documented design or clear the comparison date.</p> :
+      <Relationships key={[from?.version,to.version,cutoff,scope].join(':')} from={from} to={to} scope={scope}/>}
+    {index.revisions.some(r=>!r.recorded) && <p>Older revisions lack recording dates. A recording cutoff excludes them.</p>}
+    <details>
+      <summary>Company names · {names.length} records</summary>
+      <p>Save dates show when a name was recorded here. A first entry does not establish when a company was formed.</p>
+      <ol>{names.map(n=><li key={n.company+n.version}>{n.recorded.slice(0,10)} UTC · {n.prior ? n.prior+' → ' : 'First recorded · '}{n.label}</li>)}</ol>
+    </details>
+  </section>
+}

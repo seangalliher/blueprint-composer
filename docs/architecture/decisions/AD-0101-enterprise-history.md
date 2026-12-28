@@ -1,0 +1,36 @@
+---
+title: Replay enterprise design relationships and company names
+status: Proposed
+---
+
+# AD-0101 · Enterprise structure history
+
+- Human decision owner: Project maintainer
+- Delivery status: Proposed for #141
+- Dependencies: Local directory, ownership_history and AD-0086
+
+## First Implementation Slice
+
+Company structure gains a read-only History view. Keep one optional
+metadata row per new structure revision with the UTC save time and
+labels as recorded. Capture company name and qualifier changes in a
+separate local journal. Both writes share the corresponding save
+transaction. No historical rows are fabricated at upgrade. Company
+names are known on save, without an inferred legal effective date.
+The first relationship is a design record, not proof of acquisition.
+
+Allow comparison of two effective dates or exact revisions, including
+same-day corrections. Apply the evidence cutoff before choosing either
+revision. Exclude undated legacy evidence under an explicit cutoff.
+Preserve version order as the tie breaker. An unknown earlier state is
+not an empty baseline. Only compare relationships when both endpoints
+remain in the current local directory. Omit inaccessible profile records.
+Read only the selected structure snapshots. Keep this local history out
+of portable blueprints. No connected tenant authorization is implied.
+
+## Validation
+
+Exercise a partial acquisition, a shared service, a same-day correction,
+a renamed company, a restricted directory, unknown legacy metadata,
+restart, keyboard and narrow viewport. Confirm the original directory
+and active design are unchanged by inspection.

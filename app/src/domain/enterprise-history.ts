@@ -1,0 +1,46 @@
+import type { Structure } from './ownership.js'
+
+export type Milestone = { version:number; effective:string; recorded:string|null }
+export type NameChange = { company:string; version:number; recorded:string; prior:string|null; label:string }
+export type EnterpriseIndex = { revisions:Milestone[]; names:NameChange[] }
+export type EnterpriseSnapshot = Structure & { labels:Record<string,string> }
+
+export function visibleRevisions(revisions:Milestone[], cutoff:string) {
+  return revisions.filter(r=>!cutoff || (r.recorded && r.recorded.slice(0,10)<=cutoff))
+}
+
+export function effectiveRevision(revisions:Milestone[], day:string) {
+  return revisions.findLast(r=>r.effective<=day)
+}
+
+type Relationship={ company:string; partner:string; type:string; value:string; detail:string; caption:string }
+
+function relationships(snapshot:EnterpriseSnapshot) {
+  const rows=new Map<string,Relationship>()
+  const name=(id:string)=>snapshot.labels[id] ?? 'Name unavailable'
+  for(const e of snapshot.edges) {
+    rows.set(JSON.stringify([e.child,e.owner]),{company:e.child,partner:e.owner,type:'Ownership',value:String(e.basisPoints),
+      caption:name(e.child),detail:name(e.owner)+' owns '+e.basisPoints/100+'% of '+name(e.child)})
+  }
+  for(const r of snapshot.responsibilities ?? []) {
+    rows.set(r.id,{company:r.company,partner:r.responsible,type:r.kind==='decision'?'Decision':'Service',value:r.activity,
+      caption:name(r.company),detail:name(r.responsible)+(r.kind==='decision'?' decides':' handles')+' “'+r.activity+'”'+
+        (r.company===r.responsible?' internally':' for '+name(r.company))})
+  }
+  return rows
+}
+
+export function enterpriseDifferences(past:EnterpriseSnapshot|undefined, current:EnterpriseSnapshot, company='') {
+  const before=past ? relationships(past) : new Map<string,Relationship>()
+  const after=relationships(current)
+  const rows=[]
+  for(const key of new Set([...before.keys(),...after.keys()])) {
+    const a=before.get(key), b=after.get(key)
+    if(company && ![a,b].some(r=>r && (r.company===company || r.partner===company))) continue
+    const status=!past?'Recorded':!a?'Added':!b?'Removed':a.company!==b.company || a.partner!==b.partner ||
+      a.type!==b.type || a.value!==b.value?'Changed':
+      a.detail!==b.detail || a.caption!==b.caption?'Label differs':'Unchanged'
+    rows.push({key,before:a,after:b,status})
+  }
+  return rows
+}

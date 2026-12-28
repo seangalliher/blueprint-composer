@@ -615,6 +615,12 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     if (!row) return res.status(404).json({message:'Select a current company process.'})
     res.set('Cache-Control','no-store').json({date,row})
   })
+  app.get('/api/company-ownership/history',(req,res)=>{
+    const query=z.strictObject({version:z.coerce.number().int().positive().optional()}).safeParse(req.query)
+    if(!query.success) return res.status(400).json({message:'Choose a saved revision.'})
+    res.set('Cache-Control','no-store').json(query.data.version
+      ? store.enterpriseSnapshot(query.data.version) : store.enterpriseIndex())
+  })
   app.get('/api/company-ownership', (req,res) => {
     const date = req.query.date
     if (date !== undefined && (typeof date !== 'string' || !z.iso.date().safeParse(date).success)) {

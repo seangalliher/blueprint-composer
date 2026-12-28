@@ -1,6 +1,34 @@
 # Company and enterprise history
 
-Proposal [#141](https://github.com/seangalliher/blueprint-composer/issues/141). Extend the operating history and date selection in #124. Use [configuration capture](company-capture.md) as one source. The first read-only timeline covers manual work reported by owners in one company. Enterprise playback and automatic deployment history remain planned.
+Proposal [#141](https://github.com/seangalliher/blueprint-composer/issues/141). Extend the operating history and date selection in #124. Use [configuration capture](company-capture.md) as one source. Replay enterprise structure designs and manual work reported by owners in one company. Automatic deployment history and a unified timeline across all layers remain planned.
+
+## Compare enterprise structures
+
+Open **Company model → Company structure → History**. Save or discard
+pending edits before switching views. The current company list is a
+filter. A revision shows only the relationships that were saved with it.
+
+* Set **Effective on** to the day you want to examine. Use **Compare with**
+  to choose an earlier day. For example, compare the week before a planned
+  acquisition with the day the buyer takes a 60% stake. Expand a relationship
+  to see both sides. A new service assignment is separate from ownership.
+* Use the revision slider, arrow keys or **Structure revisions** to visit
+  individual saves. **Compare previous revision** can show a correction
+  made to the same effective day. Date lookup uses the last eligible save
+  for that day. Without an earlier design, the view says **Recorded**.
+* Set **Recorded through (UTC)** to restrict the evidence to what had
+  been saved through that day. Older installations did not record save
+  dates. Those revisions remain available without a cutoff, with any
+  fallback label marked as the current name.
+* Expand **Company names** for the separate journal of names and business
+  unit labels. Renaming a company preserves its identity. The journal starts
+  with changes saved in this build. A name change alone does not transfer
+  ownership. Its save date does not establish its legal effective date.
+
+**Back to structure** returns to the previous selection. Viewing history
+does not save or restore anything. The local journal is part of workspace
+backups and is excluded from portable blueprints. See
+[AD-0101](../architecture/decisions/AD-0101-enterprise-history.md).
 
 ## Try the owner timeline
 

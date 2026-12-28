@@ -13,6 +13,7 @@ import {
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
 import { CompanyResponsibilities } from './CompanyResponsibilities'
+import { EnterpriseHistory } from './EnterpriseHistory'
 import './CompanyStructure.css'
 
 const api = '/api/company-ownership'
@@ -57,6 +58,7 @@ function StructureEditor({
   const [data, set] = useState<Structure>()
   const [dragging, drag] = useState('')
   const restore = place?.company === company ? place : undefined
+  const [history, browse] = useState(false)
   const [tree, hierarchy] = useState(restore?.tree ?? true)
   const [term, search] = useState(restore?.term ?? '')
   const [asOf, date] = useState(restore?.asOf ?? '')
@@ -172,6 +174,9 @@ function StructureEditor({
         Ownership, services and decision authority are independent. Changes stay in this workspace.
       </p>
       <div className="ownership-tools">
+        <button disabled={busy || !!draft || !!assignments} aria-pressed={history}
+          onClick={()=>browse(!history)}>{history?'Back to structure':'History'}</button>
+        {!history && <>
         <button aria-pressed={tree} onClick={() => hierarchy(true)}>
           <Network />
           Hierarchy
@@ -211,9 +216,11 @@ function StructureEditor({
             Latest
           </button>
         )}
+        </>}
       </div>
-      {error && <p role="alert">{error}</p>}
-      {data && (
+      {history && <EnterpriseHistory companies={companies} asOf={asOf}/>}
+      {!history && error && <p role="alert">{error}</p>}
+      {!history && data && (
         <>
           <p role="status">
             {companies.length} companies ·{' '}

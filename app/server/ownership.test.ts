@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
+import { effectiveRevision, enterpriseDifferences, visibleRevisions } from '../src/domain/enterprise-history.js'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,6 +8,59 @@ import { join } from 'node:path'
 import { BlueprintStore } from './store.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { ownershipRows, ownershipProblem, visibleResponsibilities } from '../src/domain/ownership.js'
+
+it('compares enterprise revisions without backdating a rename, correction or legacy save', () => {
+  const path=mkdtempSync(join(tmpdir(),'enterprise-history-'))
+  let db=new BlueprintStore(path,getSeedBlueprints())
+  try {
+    const parent=db.saveCompany({name:'Buyer',entity:'',version:1})
+    const plant=db.saveCompany({name:'Old Plant',entity:'',version:1})
+    const other=db.saveCompany({name:'Other',entity:'',version:1})
+    const edge={owner:parent.id,child:plant.id,basisPoints:6000}
+    const one=db.saveOwnership({version:0,effective:'2025-03-01',edges:[edge]})
+    db.saveCompany({...plant,name:'New Plant'})
+    const two=db.saveOwnership({...one,effective:'2025-04-01',responsibilities:[
+      {id:randomUUID(),company:plant.id,responsible:parent.id,kind:'service',activity:'Plan production'},
+    ]})
+    const correction=db.saveOwnership({...two,edges:[{...edge,basisPoints:7500}]})
+    expect(()=>db.saveOwnership(two)).toThrow()
+    const {names,revisions}=db.enterpriseIndex()
+    expect(names.at(-1)).toMatchObject({company:plant.id,prior:'Old Plant',label:'New Plant'})
+    expect(revisions).toHaveLength(3)
+    expect(effectiveRevision(revisions,'2025-02-01')).toBeUndefined()
+    expect(effectiveRevision(revisions,'2025-04-01')?.version).toBe(3)
+    expect(visibleRevisions(revisions,'2000-01-01')).toEqual([])
+    const a=db.enterpriseSnapshot(1), b=db.enterpriseSnapshot(2), c=db.enterpriseSnapshot(3)
+    expect(a.labels[plant.id]).toBe('Old Plant')
+    expect(b.labels[plant.id]).toBe('New Plant')
+    expect(enterpriseDifferences(a,b).map(r=>r.status)).toEqual(['Label differs','Added'])
+    expect(enterpriseDifferences(b,c,parent.id)[0]).toMatchObject({
+      status:'Changed',before:{detail:'Buyer owns 60% of New Plant'},after:{detail:'Buyer owns 75% of New Plant'},
+    })
+    expect(enterpriseDifferences(b,c,other.id)).toEqual([])
+    expect(enterpriseDifferences(undefined,a)[0].status).toBe('Recorded')
+    expect(()=>db.enterpriseSnapshot(99)).toThrow()
+    expect(db.ownership()).toEqual(correction)
+    db.close()
+    const sql=new DatabaseSync(join(path,'blueprints.sqlite'))
+    try {
+      sql.exec('DELETE FROM ownership_metadata WHERE version=1')
+      sql.prepare('DELETE FROM company_name_history WHERE company=?').run(parent.id)
+      sql.prepare('DELETE FROM company_profiles WHERE id=?').run(parent.id)
+    } finally { sql.close() }
+    db=new BlueprintStore(path,getSeedBlueprints())
+    const reopened=db.enterpriseIndex()
+    expect(reopened.revisions[0].recorded).toBeNull()
+    expect(visibleRevisions(reopened.revisions,'9999-12-31')).toEqual(revisions.slice(1))
+    expect(db.enterpriseSnapshot(1).labels[plant.id]).toBe('New Plant (current name)')
+    expect(db.enterpriseSnapshot(3)).toMatchObject({edges:[],responsibilities:[]})
+    expect(JSON.stringify([reopened,db.enterpriseSnapshot(3)])).not.toContain('Buyer')
+    expect(db.ownership()).toEqual(correction)
+  } finally {
+    db.close()
+    rmSync(path,{recursive:true,force:true})
+  }
+})
 
 it('preserves effective ownership, corrections and independent company data on reopen', () => {
   const path = mkdtempSync(join(tmpdir(), 'ownership-'))
