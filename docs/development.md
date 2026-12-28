@@ -933,3 +933,22 @@ foreach ($scenario in 'strategy', 'journal', 'deployment', 'company', 'company-d
   if ($LASTEXITCODE) { throw "Installed $scenario walkthrough failed" }
 }
 ```
+
+## Release history check
+
+Both rehearsal and public verification scan the full main history including the
+candidate and merge changes. From the repository root, use PowerShell 7 with
+the Windows x64 Gitleaks 8.30.1 archive verified against the SHA-256 in
+[the release workflow](../.github/workflows/release-check.yml).
+
+```powershell
+./app/windows/check-history.ps1 -Candidate (git rev-parse HEAD) -Scanner C:\tools\gitleaks.exe
+```
+
+The root commit must trip the scanner before applying the twelve reviewed
+fingerprints in `app/windows/.gitleaksignore`. Eleven are synthetic agent host test inputs.
+The last is the collection schema key. The filename check permits the root
+`.env.example` template. Contents remain subject to scanning. Review any new
+findings privately. Never upload raw reports or grant whole files exemptions.
+This check covers Git changes and selected file names. Review binary contents,
+licenses, installer logs and excluded local files separately before promotion.
