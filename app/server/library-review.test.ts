@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { reviewTree } from './library-review-tree'
+import { receiptProposal } from '../src/domain/receipt-pattern'
+import { preserveCompanies, reviewTree } from './library-review-tree'
 import { reviewRevision } from './library-review'
 
 function example() {
@@ -13,6 +14,19 @@ function example() {
   })
   return {pack, collection, files}
 }
+
+it('accepts the Composer receipt proposal as a new design and blocks an approval shortcut', async()=>{
+  const raw=readFileSync(new URL('../../samples/company-models/invoice-collection-r2.json',import.meta.url),'utf8')
+  const {file,blueprint}=await receiptProposal(raw)
+  reviewRevision({blueprint,collection:file})
+  const pack=JSON.parse(file)
+  const pair=()=>({blueprint:JSON.stringify({...pack,extensions:{}}),collection:JSON.stringify(pack)})
+  reviewRevision(pair())
+  const graph=pack.blueprints[0]
+  const action=graph.nodes.find((n:{kind:string})=>n.kind==='action')
+  graph.edges.push({id:'skip-review',from:'early-gate',to:action.id,label:'Skip'})
+  expect(()=>reviewRevision(pair())).toThrow()
+})
 
 it('imports a public process and matching collection with both outcomes', () => {
   const {files, pack, collection} = example()
@@ -83,8 +97,18 @@ it('checks hub download paths, listings, encoding and required licenses before p
     }
     return reviewTree(Buffer.from(tree),oid => blobs.get(oid)!)
   }
-  expect(inspect({}).get('invoice')?.blueprint).toBe(base)
-  expect(inspect({'another/blueprint.json':base,'another/first/SKILL.md':'Test'}).size).toBe(2)
+  const path='company-models/summit-pumps.blueprint.json'
+  const sample=readFileSync(new URL('../../samples/company-models/summit-pumps.blueprint.json',import.meta.url),'utf8')
+  const published=inspect({[path]:sample})
+  expect(published.companies.has(path)).toBe(true)
+  expect(published.designs.size).toBe(1)
+  expect(()=>preserveCompanies(published.companies,inspect({}).companies)).toThrow(/Preserve/)
+  expect(()=>inspect({[path]:sample+' '})).toThrow(/unchanged/)
+  expect(()=>inspect({[path]:sample.replace('Summit Pumps','Private company')})).toThrow(/unchanged/)
+  expect(()=>inspect({'company-models/another.blueprint.json':sample})).toThrow(/Unreviewed/)
+  expect(()=>inspect({'company-models/blueprint.json':base})).toThrow(/Unreviewed/)
+  expect(inspect({}).designs.get('invoice')?.blueprint).toBe(base)
+  expect(inspect({'another/blueprint.json':base,'another/first/SKILL.md':'Test'}).designs.size).toBe(2)
   expect(() => inspect({'invoice/second/SKILL.md':'Test'})).toThrow(/one skill/)
   expect(() => inspect({'LICENSE-CODE':undefined})).toThrow(/LICENSE-CODE/)
   expect(() => inspect({LICENSE:'  '})).toThrow(/license/)

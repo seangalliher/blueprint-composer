@@ -78,8 +78,9 @@ community contribution. Both paths rebuild a synthetic proposal from
 [revision 2](https://github.com/seangalliher/process-blueprints/blob/5f6e1200d6e0cc65f1ec61f04db807c5da58d00a/vendor-invoice-exceptions/collection.json).
 No local case, metric, owner or comment is an input.
 
-Read the blueprint and review brief, check credits and distribution rights,
-then download both. Changing the destination resets this confirmation.
+Check both JSON previews, the brief, credits and distribution rights.
+Save blueprint.json and collection.json together in a new early-receipt-check
+folder. Keep receipt-review.md outside the library. Changing the destination resets this confirmation.
 The brief lists the source and proposed file hashes, expected behavior and
 open tests. The gate expects a verified receipt total. The separate Python
 exercise above tests aggregation. Importing a blueprint does not install

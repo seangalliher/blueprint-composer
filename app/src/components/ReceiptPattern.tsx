@@ -49,11 +49,17 @@ export function ReceiptPattern() {
           </> : proposal && <>
             <p>{destination==='team'?'Use your organization’s private GitHub repository. Check who can read it first.':'Anyone could see a public pull request, including your GitHub identity.'} This preview starts from the published invoice collection, revision 2. Nothing is uploaded.</p>
             <textarea readOnly aria-label="Proposed review brief" rows={9} value={proposal.brief}/>
-            <textarea readOnly aria-label="Proposed blueprint file" rows={5} value={proposal.file}/>
-            <label><input type="checkbox" checked={approved} onChange={e=>confirmRights(e.target.checked)}/> I reviewed both files, credits and sharing rights for this destination.</label>
-            <button type="button" disabled={!approved} onClick={()=>downloadText('early-receipt-check.json',proposal.file)}>Save proposed blueprint</button>
+            <details><summary>blueprint.json · Process only</summary>
+              <textarea readOnly aria-label="Proposed blueprint file" rows={5} value={proposal.blueprint}/>
+            </details>
+            <details><summary>collection.json · Process and linked designs</summary>
+              <textarea readOnly aria-label="Proposed collection file" rows={5} value={proposal.file}/>
+            </details>
+            <label><input type="checkbox" checked={approved} onChange={e=>confirmRights(e.target.checked)}/> I reviewed the files, credits and sharing rights for this destination.</label>
+            <button type="button" disabled={!approved} onClick={()=>downloadText('blueprint.json',proposal.blueprint)}>Save proposed blueprint</button>
+            <button type="button" disabled={!approved} onClick={()=>downloadText('collection.json',proposal.file)}>Save proposed collection</button>
             <button type="button" disabled={!approved} onClick={()=>downloadText('receipt-review.md',proposal.brief,'text/markdown')}>Save review brief</button>
-            <p>Create a branch in {destination==='team'?'your private repository':'your fork of the process-blueprints library'}. Add the blueprint and use the brief as your pull request description. Ask a maintainer to review the sample and its permissions.</p>
+            <p>Create a branch in {destination==='team'?'your private repository':'your fork of the process-blueprints library'}. Put blueprint.json and collection.json together in a new early-receipt-check folder. Use the brief as your pull request description. Ask a maintainer to review the sample and its permissions.</p>
           </>}
           <button type="button" onClick={() => {show('');choose('private');confirmRights(false)}}>
             Close preview

@@ -616,6 +616,11 @@ checks routes to actions. Both library license files must be present and
 nonempty. Save JSON as UTF-8 without a byte order mark. Supply a nonblank
 title or summary when overriding the defaults in listing.json. Each design
 can include one SKILL.md because the hub flattens its download path.
+The reserved company-models folder accepts only the exact reviewed Summit
+Pumps package. The validator checks its SHA-256 and blocks deletion against
+a baseline. Review any replacement separately before updating the pinned
+validator. Never submit a customized copy or a selection for review.
+
 A failed design number identifies its position
 in Git tree order. For an update preserve process identity, existing
 credits, review steps and branches, and increase the pack and collection

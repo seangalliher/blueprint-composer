@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { PACK_LIMITS } from '../src/domain/process-packs.js'
-import { reviewTree } from './library-review-tree.js'
+import { preserveCompanies, reviewTree } from './library-review-tree.js'
 import { ReviewError, reviewRevision, type LibraryFiles } from './library-review.js'
 
 function inspect(dir: string, revision: string) {
@@ -14,8 +14,10 @@ function inspect(dir: string, revision: string) {
 function main() {
   const [dir, baseline] = process.argv.slice(2)
   if (!dir) throw new ReviewError('Specify the library checkout and optionally a base commit.')
-  const current = inspect(dir,'HEAD')
-  const previous = baseline ? inspect(dir,baseline) : new Map<string,LibraryFiles>()
+  const {designs:current,companies} = inspect(dir,'HEAD')
+  const prior = baseline ? inspect(dir,baseline) : undefined
+  const previous = prior?.designs ?? new Map<string,LibraryFiles>()
+  if(prior)preserveCompanies(prior.companies,companies)
   for (const id of previous.keys()) if (!current.has(id)) throw new ReviewError('Preserve existing design folders.')
   let failed = false
   let index = 0
@@ -29,7 +31,7 @@ function main() {
     }
   }
   if (failed) process.exitCode = 1
-  else console.log(current.size + ' designs checked. Review meaning, sensitive information and rights manually.')
+  else console.log('Checked designs · ' + current.size + '. Company packages · ' + companies.size + '. Review meaning, sensitive information and rights manually.')
 }
 
 try { main() }

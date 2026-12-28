@@ -64,13 +64,15 @@ export async function receiptProposal(published:string){
   const file=await receiptPattern(published)
   const digest=await portableHash(file)
   const pack=decodeProcessPack(file)
+  const blueprint=encodeProcessPack({...pack,extensions:{}})
   const upstream=libraryUrl+'/blob/5f6e1200d6e0cc65f1ec61f04db807c5da58d00a/vendor-invoice-exceptions/collection.json'
   const brief=[
     '# Review delivery evidence before the invoice arrives',
     'Proposed revision '+pack.revision+' · synthetic design for review only',
     'Source · '+upstream,
     'Parent revision 2 · '+publicCollection,
-    'Proposed file · '+digest,
+    'blueprint.json · '+await portableHash(blueprint),
+    'collection.json · '+digest,
     ...pack.sources.map(s=>s.owner+' · '+s.rights.basis),
     '## Change and rationale',
     'Check the order against confirmed receipts at Receiving. Hold a mismatch for investigation before AP review. An early check could prevent a false shortage flag when deliveries arrive separately.',
@@ -83,5 +85,5 @@ export async function receiptProposal(published:string){
     'Compare false shortage flags per 100 fully delivered split invoices and time spent by both Receiving and AP. Also check missed shortages and skipped reviews.',
     'Illustrative expectations only. Sandbox testing and independent reproduction pending. Obtain process owner and repository maintainer review before adoption.',
   ].join('\n\n')
-  return {file,brief}
+  return {file,blueprint,brief}
 }
