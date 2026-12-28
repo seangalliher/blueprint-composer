@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {covers,impactResult,measurement} from './operating-impact'
+import {goalReading,validMeasure,covers,impactResult,measurement} from './operating-impact'
 import type {Report} from './operating-history'
 
 it('checks the entire window for interruptions from a newer report at the same site',()=>{
@@ -17,6 +17,21 @@ it('derives the mixed outcome and suppresses incomplete and confounded compariso
       minimumMinutes:1,targetMinutes:15,ceilingPercent:3},after:{...before,reopened:50,minutes:14000},comparable:true})
   expect(impactResult(data).result).toMatchObject({status:'Mixed',breach:true,percentagePoints:3,grossCapacityHours:100})
   expect(impactResult({...data,comparable:false}).result).toBeNull()
+  const target={company:'North',revision:1,result:'time',owner:'Controller',period:'March',metric:'Case time',
+    objective:'Reduce effort',strategy:'Service',baseline:20,target:15,capabilities:['AP']}
+  const goal={company:target.company,revision:1,result:target.result,measure:'minutes' as const}
+  const scoped={...data,baseline:{...data.baseline,goal},scopeConfirmed:true}
+  expect(goalReading(scoped,target)).toMatchObject({actual:14,gap:-1,breach:true})
+  for(const patch of [{revision:2},{company:'West'},{result:'different'},{target:25}]){
+    expect(goalReading(scoped,{...target,...patch})).toBeUndefined()
+  }
+  expect(goalReading({...scoped,scopeConfirmed:false},target)).toBeUndefined()
+  expect(goalReading({...scoped,comparable:false},target)).toBeUndefined()
+  expect(goalReading({...scoped,after:{...scoped.after,minutes:null}},target)).toBeUndefined()
+  expect(goalReading({...scoped,baseline:{...scoped.baseline,goal:{...goal,measure:'context'}}},target)).toBeUndefined()
+  expect(goalReading({...scoped,baseline:{...scoped.baseline,goal:{...goal,measure:'reopened'}}},
+    {...target,metric:'Reopenings',baseline:8,target:3})).toMatchObject({actual:5,gap:2,unit:'percentage points'})
+  expect(validMeasure({...target,baseline:105},'reopened')).toBe(false)
   for(const change of [{eligible:null},{minutes:null},{reopened:null},{cases:500},{reopened:1001}]){
     expect(impactResult({...data,after:{...data.after,...change}}).result).toBeNull()
   }

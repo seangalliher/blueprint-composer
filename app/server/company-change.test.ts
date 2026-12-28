@@ -240,6 +240,26 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(()=>create()).toThrow()
     expect(()=>create({impact:{...link,previous:keep.previous,recorded:keep.recorded}})).toThrow()
     expect(db.operatingImpacts(company.id,p.id,req.cutoff)).toHaveLength(4)
+    const capability=randomUUID(),resultId=randomUUID()
+    const model=db.saveCompanyModel({companyId:company.id,companyVersion:company.version,version:0,
+      strategy:'Improve supplier experience',capabilities:[{id:capability,name:'Invoice review',processes:[{
+        processId:p.id,processVersion:p.version+1,blueprintId:p.blueprintId,blueprintVersion:design.version}]}],
+      objectives:[{id:randomUUID(),name:'Speed up review',owner:'Controller',results:[{
+        id:resultId,metric:'Minutes per case',period:'January',baseline:20,target:15,capabilities:[capability]}]}]})
+    const goal={company:company.id,revision:1,result:resultId,measure:'minutes'}
+    const scoped={selection:{...impact.selection,compare:'2025-01-08'},previous:4,
+      baseline:{...impact.baseline,goal},scopeConfirmed:true}
+    for(const patch of [{company:other.id},{revision:2},{result:randomUUID()},{measure:'context'},{target:0}]){
+      expect(()=>submit({...scoped,baseline:{...scoped.baseline,goal:{...goal,...patch}}})).toThrow()
+    }
+    expect(submit(scoped)[0].goalSnapshot).toMatchObject({objective:'Speed up review',owner:'Controller',
+      revision:1,target:15,capabilities:['Invoice review']})
+    db.saveCompanyModel({...model,strategy:'Revised priorities'})
+    expect(()=>submit({...scoped,previous:5,selection:{...scoped.selection,compare:'2025-01-07'}})).toThrow()
+    expect(()=>submit({...scoped,previous:5,baseline:{...scoped.baseline,goal:{...goal,revision:2}}})).toThrow()
+    const [later]=submit({...scoped,previous:5,scopeConfirmed:false,selection:{...scoped.selection,date:'2025-01-16'}})
+    expect(later.goalSnapshot).toMatchObject({revision:1,strategy:'Improve supplier experience'})
+    expect(later.scopeConfirmed).toBe(false)
     expect(view().reports).toEqual(saved.reports)
     expect(db.getProcess(p.id)).toEqual(current)
     expect(db.getBlueprint(p.blueprintId)).toEqual(currentDesign)

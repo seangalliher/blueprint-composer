@@ -132,6 +132,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0100](AD-0100-reported-plan.md) | Propose responsibilities from history | P1 | Proposed |
 | [AD-0101](AD-0101-enterprise-history.md) | Enterprise structure history | P1 | Proposed |
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | Proposed |
+| [AD-0107](AD-0107-impact-targets.md) | Strategic context for impact reviews | P2 | Proposed |
 | [AD-0106](AD-0106-impact-proposal.md) | Impact review proposals | P2 | Proposed |
 | [AD-0105](AD-0105-operating-impact.md) | Reported operating impact | P2 | Proposed |
 | [AD-0104](AD-0104-impact-followups.md) | Invoice follow-up periods | P2 | Proposed |
@@ -299,6 +300,7 @@ future live phases.
 | AD-0100 | Proposed | Revalidate pinned reports before drafting local responsibilities. |
 | AD-0101 | Proposed | Preserve labels and recording times alongside effective dates. |
 | AD-0102 | Proposed | Trace changes through verified process and blueprint revisions. |
+| AD-0107 | Proposed | Keep the original target and require explicit measurement scope. |
 | AD-0106 | Proposed | Retain the source decision when comparing a process change. |
 | AD-0105 | Proposed | Pin performance evidence and decisions to reported work. |
 | AD-0104 | Proposed | Compare follow-up periods against one fixed baseline. |

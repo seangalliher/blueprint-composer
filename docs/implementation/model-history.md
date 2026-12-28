@@ -182,6 +182,22 @@ or superseding report cannot be saved. Historical cutoffs show only reviews save
 by then. Only today's cutoff permits a new review. Blank measurements are unknown.
 Reviews stay in the local workspace. They do not update targets or shared designs.
 
+### Relate a review to a company target
+
+When starting a series, choose an optional company key result. Only targets
+linked through a capability to the later report's exact process and blueprint
+versions appear. A target chosen retrospectively does not establish when it
+became effective. The first review fixes that target and its goals revision
+for this series. Later goal edits leave the original comparison intact.
+
+Choose **Context only** for a broader objective. For a lower-is-better metric,
+choose minutes per case or reopening percentage and confirm that the population,
+period and units match for each reading. With incomplete evidence or without
+that confirmation, no gap is calculated against the company target. The local
+handling target and rework ceiling remain independent. A good time result can
+still breach a quality control. The proposal's evidence shows the original
+objective, target and owner. This does not update the company's key result.
+
 ### Propose a change from a review
 
 Expand a saved impact review with today's reporting cutoff. Choose **Create

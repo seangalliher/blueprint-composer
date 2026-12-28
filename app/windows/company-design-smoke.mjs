@@ -756,6 +756,17 @@ try {
   await confirmation.check()
   await button('Save owner report').click()
   await expect(dialog).toContainText('Owner report saved locally.')
+  const modelApi='http://127.0.0.1:48966/api/'
+  const nw=(await (await page.request.get(modelApi+'companies')).json()).companies.find(c=>c.name==='Northwind')
+  const savedReport=(await (await page.request.get(modelApi+'company-changes/'+nw.id)).json()).reports[0]
+  const capId=crypto.randomUUID(),metricId=crypto.randomUUID()
+  const objectiveModel=await (await page.request.post(modelApi+'company-model',{failOnStatusCode:true,data:{
+    companyId:nw.id,companyVersion:nw.version,version:0,strategy:'Reduce supplier delays',
+    capabilities:[{id:capId,name:'Supplier reviews',processes:[{processId:savedReport.process,processVersion:savedReport.version,
+      blueprintId:savedReport.blueprint,blueprintVersion:savedReport.revision}]}],
+    objectives:[{id:crypto.randomUUID(),name:'Faster exception handling',owner:'Controller',
+      results:[{id:metricId,metric:'Minutes per case',baseline:20,target:15,period:'March',capabilities:[capId]}]}]
+  }})).json()
   await button('Back to plans').click()
   await field('Proposed company name').fill('Northwind JV')
   await dialog.getByText('Plan owner and dates (optional)').click()
@@ -1010,6 +1021,9 @@ try {
   const measure=historyPanel.getByText('Measure impact · Time and rework',{exact:true})
   await measure.press('Enter')
   const impactForm=historyPanel.locator('form')
+  await impactForm.getByLabel('Company key result').selectOption(metricId)
+  await impactForm.getByLabel('How does this measure').selectOption('minutes')
+  await impactForm.locator('[name="scopeConfirmed"]').check()
   for(const [name,value] of Object.entries({
     population:'All cases including manual and failed. Reopened within 14 days.',days:2,minimumCases:100,target:15,minimum:1,ceiling:3,
     asource:'Register A',aeligible:1000,acases:1000,aminutes:20000,areopened:20,
@@ -1019,6 +1033,7 @@ try {
   await button('Preview impact').press('Enter')
   await expect(impactForm).toContainText('Mixed · 20 → 14 minutes per case')
   await expect(impactForm).toContainText('100 hours freed')
+  await expect(impactForm).toContainText('1 min per case below the company target')
   await expect(impactForm).toContainText('Above the 3% ceiling')
   await checkAccess(page,'Operating impact preview')
   await impactForm.locator('[name="reason"]').fill('Investigate reopened invoices')
@@ -1027,15 +1042,20 @@ try {
   await button('Save impact review').click()
   await expect(historyPanel).toContainText('Review saved locally.')
   await expect(impactForm).toContainText('Fixed baseline')
+  await expect(impactForm.locator('[name="scopeConfirmed"]')).not.toBeChecked()
+  await page.request.post(modelApi+'company-model',{failOnStatusCode:true,data:{...objectiveModel,strategy:'New strategy'}})
   await measure.click()
   await measure.press('Enter')
   await historyPanel.getByText('2025-03-02 → 2025-03-15 · Mixed · Investigate').click()
   await expect(historyPanel.getByText(/Recorded decision for/)).toContainText('Investigate reopened invoices')
+  await expect(historyPanel).toContainText('Current goals changed')
+  await expect(historyPanel).toContainText('Reduce supplier delays')
   await checkAccess(page,'Pinned impact decision')
   await button('Create linked change plan').press('Enter')
   await expect(dialog).toContainText('Impact review · Investigate · West office')
   await dialog.getByText('Evidence behind this plan').click()
   await expect(dialog).toContainText('Baseline · Register A · 1000 of 1000 cases')
+  await expect(dialog).toContainText('Company goals v1 · Faster exception handling')
   await expect(dialog).toContainText('Mixed · 20 → 14 minutes per case')
   await button('Customize Process owner').click()
   await field('Proposed Process owner').fill('West finance')

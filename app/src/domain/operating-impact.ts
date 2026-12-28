@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { sameRevision,type BusinessModel } from './business-model.js'
 import { changes } from './invoice-impact.js'
 import type { ImpactSource } from './company-change.js'
 import { reportKey, type Report } from './operating-history.js'
@@ -11,21 +12,43 @@ const reading=z.strictObject({
   minutes:z.number().min(0).max(1e12).nullable(),reopened:count.nullable(),
 })
 export const decisions=['Investigate','Keep','Tune','Expand','Propose reversal'] as const
+const targetLink=z.strictObject({
+  company:z.uuid(),revision:z.int().positive(),result:z.uuid(),
+  measure:z.enum(['context','minutes','reopened']),
+})
+export type TargetLink=z.infer<typeof targetLink>
+export function operatingTargets(model:BusinessModel|null,report:Report){
+  if(!model || model.companyId!==report.company)return []
+  const link={processId:report.process,processVersion:report.version,blueprintId:report.blueprint,blueprintVersion:report.revision}
+  const capabilities=new Map(model.capabilities.filter(c=>c.processes.some(p=>sameRevision(p,link))).map(c=>[c.id,c.name]))
+  return model.objectives.flatMap(o=>o.results.flatMap(r=>{
+    const names=r.capabilities.flatMap(id=>capabilities.get(id)??[])
+    if(!names.length)return []
+    return [{strategy:model.strategy,revision:model.version,company:model.companyId,objective:o.name,owner:o.owner,
+      result:r.id,metric:r.metric,period:r.period,baseline:r.baseline,target:r.target,capabilities:names}]
+  }))
+}
+export type OperatingTarget=ReturnType<typeof operatingTargets>[number]
+export function validMeasure(target:OperatingTarget,measure:TargetLink['measure']){
+  return measure==='context' || (target.baseline>=target.target && target.target>=0 &&
+    (measure==='reopened'?target.baseline<=100:target.baseline<=1e12))
+}
+
 export const impactInput=z.strictObject({
   selection:reportedDesignRequest, process:z.string().min(1).max(1500),
   previous:z.int().nonnegative(),
   baseline:z.strictObject({
-    population:text,days:z.int().min(1).max(366),minimumCases:count.positive(),
+    goal:targetLink.optional(),population:text,days:z.int().min(1).max(366),minimumCases:count.positive(),
     ceilingPercent:z.number().min(0).max(100),targetMinutes:z.number().min(0).max(1e9),
     minimumMinutes:z.number().min(0).max(1e9),before:reading,
   }),
-  after:reading,comparable:z.boolean(),decision:z.enum(decisions),reason:text,
+  scopeConfirmed:z.boolean().optional(),after:reading,comparable:z.boolean(),decision:z.enum(decisions),reason:text,
   revisit:z.iso.date(),confirmed:z.literal(true),
 })
 export const measurement=impactInput.omit({decision:true,reason:true,revisit:true,confirmed:true})
 export type Measurement=z.infer<typeof measurement>
 export type ImpactInput=z.infer<typeof impactInput>
-export type SavedImpact=ImpactInput & {beforeReport:Report;afterReport:Report;recorded:string}
+export type SavedImpact=ImpactInput & {goalSnapshot?:OperatingTarget;beforeReport:Report;afterReport:Report;recorded:string}
 export function start(end:string,days:number){
   return new Date(Date.parse(end)-(days-1)*86400000).toISOString().slice(0,10)
 }
@@ -52,6 +75,18 @@ export function impactResult(input:Measurement){
   }
   const a=totals(b.before,'Baseline'), c=totals(after,'Follow-up')
   return {gaps,result:a && c && !gaps.length ? changes(b,a,c) : null}
+}
+
+export function goalReading(data:Measurement,target:OperatingTarget){
+  const goal=data.baseline.goal
+  if(!goal || goal.company!==target.company || goal.revision!==target.revision ||
+    goal.result!==target.result || goal.measure==='context' || !validMeasure(target,goal.measure) ||
+    !data.scopeConfirmed)return
+  const {result}=impactResult(data)
+  if(!result)return
+  const reopened=goal.measure==='reopened'
+  const actual=reopened?result.rate:result.to
+  return {actual,gap:actual-target.target,unit:reopened?(Math.abs(actual-target.target)===1?'percentage point':'percentage points'):'min per case',breach:result.breach}
 }
 
 export function matchesReview(source:ImpactSource|undefined,row:SavedImpact){

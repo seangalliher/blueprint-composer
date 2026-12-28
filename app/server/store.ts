@@ -29,7 +29,7 @@ import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
-import { covers, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
+import { covers, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
@@ -2587,12 +2587,22 @@ export class BlueprintStore {
         throw new ProcessCatalogError('conflict')
       const rows=this.operatingImpacts(company,process,cutoff)
       if(previous!==rows.length) throw new ProcessCatalogError('conflict')
-      for(const row of rows.filter(r=>sameSeries(r,selection))){
+      const series=rows.filter(r=>sameSeries(r,selection))
+      for(const row of series){
         if(canonicalJson(row.baseline)!==canonicalJson(baseline) ||
             (row.selection.date!==date && Math.abs(Date.parse(row.selection.date)-Date.parse(date))<baseline.days*86400000))
           throw new ProcessCatalogError('conflict')
       }
-      const saved:SavedImpact={...input,beforeReport:before,afterReport:after,recorded}
+      const link=baseline.goal
+      if(input.scopeConfirmed && (!link || link.measure==='context')) throw new ProcessCatalogError('invalid')
+      const model=link ? this.companyModel(company,series.length?link.revision:undefined) : null
+      const goalSnapshot=link && operatingTargets(model,after).find(t=>t.result===link.result)
+      if(link && (!goalSnapshot || link.company!==company || goalSnapshot.revision!==link.revision ||
+          !validMeasure(goalSnapshot,link.measure) ||
+          (!series.length && model?.companyVersion!==this.directory().companies.find(c=>c.id===company)?.version) ||
+          (series.length && (!series[0].goalSnapshot || canonicalJson(goalSnapshot)!==canonicalJson(series[0].goalSnapshot)))))
+        throw new ProcessCatalogError('conflict')
+      const saved:SavedImpact={...input,...(goalSnapshot?{goalSnapshot}:{}),beforeReport:before,afterReport:after,recorded}
       this.database.prepare('INSERT INTO operating_impacts VALUES (?,?,?,?,?)')
         .run(company,process,previous,recorded,JSON.stringify(saved))
       return [saved,...rows]

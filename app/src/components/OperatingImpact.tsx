@@ -1,5 +1,7 @@
 import {useEffect,useState} from 'react'
 import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change'
+import type {BusinessModel} from '../domain/business-model'
+import {operatingTargets,validMeasure,goalReading,type OperatingTarget,type TargetLink} from '../domain/operating-impact'
 import {decisions,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
 import {reportKey,type Report} from '../domain/operating-history'
 import {requestJson} from '../ui/workbench'
@@ -9,6 +11,31 @@ type Props={
   data:ChangeView;propose:(command:Extract<PlanCommand,{action:'copy'}>)=>void;openPlan:(id:string)=>void
 }
 const n=(value:number)=>Number(value.toFixed(3)).toLocaleString()
+function useGoals(company:string,active:boolean){
+  const [model,set]=useState<BusinessModel|null>()
+  useEffect(()=>{
+    if(!active)return
+    const controller=new AbortController()
+    requestJson<BusinessModel|null>('/api/company-model/'+encodeURIComponent(company),{signal:controller.signal})
+      .then(set).catch(()=>{if(!controller.signal.aborted)set(null)})
+    return ()=>controller.abort()
+  },[company,active])
+  return model
+}
+function Goal({target,data,model,version}:{target:OperatingTarget;data?:Measurement;model?:BusinessModel|null;version:number}){
+  const reading=data && goalReading(data,target)
+  return <div>
+    <strong>Company goals v{target.revision} · {target.objective}</strong>
+    <p>{target.strategy} · Owner {target.owner} · {target.capabilities.join(' · ')}</p>
+    <p>{target.metric} · {target.period} · Company baseline {target.baseline} → target {target.target}</p>
+    {model!==undefined && (model?.version!==target.revision || model.companyVersion!==version) &&
+      <p>Current goals changed or could not be verified. This review retains its original target.</p>}
+    {data && (reading?<p>Reported {n(reading.actual)}{data.baseline.goal?.measure==='reopened'?'%':' min per case'} · {reading.gap===0?'At the company target':
+      n(Math.abs(reading.gap))+' '+reading.unit+(reading.gap>0?' above':' below')+' the company target'}.
+      {reading.breach?' Reopening ceiling exceeded.':''} Company results remain unchanged.</p>:
+      <p>Context only. No comparable reading confirmed for this target.</p>)}
+  </div>
+}
 function Result({data}:{data:Measurement}){
   const {result:r,gaps}=impactResult(data)
   if(!r)return <p>Insufficient evidence · {gaps.join(' · ')}</p>
@@ -35,6 +62,7 @@ export function ImpactOrigin({source,data}:{source:ImpactSource;data:ChangeView}
   const [rows,set]=useState<SavedImpact[]>()
   const [failed,fail]=useState(false)
   const {company,process}=source
+  const model=useGoals(company,company===data.source.source)
   useEffect(()=>{
     if(company!==data.source.source)return
     const controller=new AbortController()
@@ -59,6 +87,7 @@ export function ImpactOrigin({source,data}:{source:ImpactSource;data:ChangeView}
       <p>Reported process v{a.version} → v{b.version} · Blueprint v{a.revision} → v{b.revision}</p>
       <Totals name="Baseline" reading={row.baseline.before}/><Totals name="Follow-up" reading={row.after}/>
       <Result data={row}/>
+      {row.goalSnapshot && <Goal target={row.goalSnapshot} data={row} model={model} version={data.source.version}/>}
       <small>Retrospective reports. Editing this plan does not change the decision or deploy a revision.</small>
     </details>
   </div>
@@ -77,7 +106,15 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
       .then(set).catch(()=>{if(!controller.signal.aborted)say('Unable to open reviews. Reopen operating history.')})
     return ()=>controller.abort()
   },[url,report.process,cutoff])
-  const pinned=rows?.find(r=>sameSeries(r,selection))?.baseline
+  const series=rows?.find(r=>sameSeries(r,selection))
+  const pinned=series?.baseline
+  const model=useGoals(report.company,cutoff===today)
+  const choices=model?.companyVersion===data.source.version && report.previous===after
+    ?operatingTargets(model,report):[]
+  const [result,choose]=useState('')
+  const [measure,map]=useState<TargetLink['measure']>('context')
+  const target=pinned?series?.goalSnapshot:choices.find(t=>t.result===result)
+  const link=pinned?pinned.goal:target?{company:target.company,result:target.result,revision:target.revision,measure}:undefined
   const trend=rows?.filter((r,i)=>sameSeries(r,selection) &&
     !rows.slice(0,i).some(other=>sameSeries(other,selection)&&other.selection.date===r.selection.date))
     .sort((a,b)=>a.selection.date.localeCompare(b.selection.date))
@@ -118,6 +155,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
         {[a,b].map((v,j)=><p key={j}>{j?'Follow-up':'Baseline'} · {start(j?s.date:s.compare,m.days)} – {j?s.date:s.compare} · {v.name} · Process v{v.version} · Blueprint v{v.revision} · {v.owner} · {v.control} · {v.reference}</p>)}
         <Totals name="Baseline" reading={m.before}/><Totals name="Follow-up" reading={r.after}/>
         <Result data={r}/>
+        {r.goalSnapshot && <Goal target={r.goalSnapshot} data={r} model={model} version={data.source.version}/>}
         <p>Recorded decision for {b.owner} · {r.reason} · Review again {r.revisit}</p>
         {cutoff===today && <>
           {warning && <p>{warning}</p>}
@@ -156,9 +194,9 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
         const read=(prefix:string)=>({source:f.get(prefix+'source'),eligible:num(prefix+'eligible'),
           cases:num(prefix+'cases'),minutes:num(prefix+'minutes'),reopened:num(prefix+'reopened')})
         const parsed=measurement.safeParse({selection,process:report.process,previous:rows.length,baseline:pinned??{
-          population:f.get('population'),days:num('days'),minimumCases:num('minimumCases'),ceilingPercent:num('ceiling'),
+          goal:link,population:f.get('population'),days:num('days'),minimumCases:num('minimumCases'),ceilingPercent:num('ceiling'),
           targetMinutes:num('target'),minimumMinutes:num('minimum'),before:read('a')},
-          after:read('b'),comparable:f.has('comparable')})
+          after:read('b'),comparable:f.has('comparable'),scopeConfirmed:f.has('scopeConfirmed')})
         if(!parsed.success || start(date,parsed.data.baseline.days)<=compare){
           say('Check all fields and use separate periods.')
           return
@@ -170,6 +208,23 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
           <legend>Case handling · {compare} → {date}</legend>
           {before===after && <p>Both dates use the same operating report. No model change is established.</p>}
           <p>Use equal windows ending on the selected days. Include failed, manual and reopened cases. Leave missing totals blank.</p>
+          {!pinned && choices.length>0 && <label>Company key result (optional)
+            <select value={result} onChange={e=>{choose(e.target.value);map('context')}}>
+              <option value="">No company target</option>
+              {choices.map(t=><option key={t.result} value={t.result}>{t.objective} · {t.metric} · {t.period} · {t.target}</option>)}
+            </select>
+          </label>}
+          {!pinned && !choices.length && model!==undefined && <small>No current company targets available for this reported revision.</small>}
+          {target && <>
+            {!draft && <Goal target={target} model={model} version={data.source.version}/>}
+            {!pinned && <label>How does this measure the key result?
+              <select value={measure} onChange={e=>map(e.target.value as TargetLink['measure'])}>
+                <option value="context">Context only</option>
+                {validMeasure(target,'minutes') && <option value="minutes">Minutes per case · lower is better</option>}
+                {validMeasure(target,'reopened') && <option value="reopened">Reopened (%) · lower is better</option>}
+              </select>
+            </label>}
+          </>}
           {pinned?<><p>Fixed baseline · {pinned.population} · {pinned.days} days · At least {pinned.minimumCases} cases · Target {pinned.targetMinutes} min · Change {pinned.minimumMinutes} min · Ceiling {pinned.ceilingPercent}%</p>
             <Totals name="Baseline" reading={pinned.before}/></>:<>
             <label>Eligible population and reopening rule<input name="population" required maxLength={160}/></label>
@@ -186,8 +241,12 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
             <fieldset><legend>Follow-up totals</legend><Fields prefix="b"/></fieldset>
           </div>
           <label><input type="checkbox" name="comparable"/> Comparable case mix without overlapping changes</label>
+          {link && link.measure!=='context' && <label key={link.result+link.measure}>
+            <input type="checkbox" name="scopeConfirmed"/> I checked that {link.measure==='minutes'?'minutes per case':'reopening percentage'}, population and reporting period match this company target and lower is better.
+          </label>}
           {draft&&<div data-decision="">
           <Result data={draft}/>
+          {target && <Goal target={target} data={draft} model={model} version={data.source.version}/>}
           <label>Decision for {report.owner}<select name="decision">{decisions.map(d=><option key={d}>{d}</option>)}</select></label>
           <label>Reason or proposed action<input name="reason" required maxLength={160}/></label>
           <label>Next review (UTC)<input type="date" name="revisit" required min={today}/></label>
