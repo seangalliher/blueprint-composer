@@ -1,0 +1,12 @@
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/cli.test.ts:github-oauth:13
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/cli.test.ts:github-oauth:306
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/cli.test.ts:github-oauth:307
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/cli.test.ts:github-oauth:308
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/credential.test.ts:github-oauth:6
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/generation-diagnostic.test.ts:generic-api-key:50
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/models.test.ts:github-oauth:7
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/probe-main.test.ts:github-oauth:145
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/probe-main.test.ts:github-oauth:9
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/probe.test.ts:github-oauth:15
+32fe6e23eb240d41c57f034068d686e278edca5f:app/server/agent-host/root.test.ts:generic-api-key:124
+32fe6e23eb240d41c57f034068d686e278edca5f:app/src/domain/collections.ts:generic-api-key:4

@@ -68,6 +68,16 @@ jobs:
             gh run download $env:CANDIDATE -n composer-windows-preview --dir app
             if ($LASTEXITCODE) {throw 'Rehearsal needs an unexpired artifact'}
           }
+      - name: Review public history including the candidate
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/gitleaks.zip"
+          $folder = "$env:RUNNER_TEMP/gitleaks"
+          Invoke-WebRequest 'https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ine 'd29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e') {throw 'Unexpected scanner digest'}
+          Expand-Archive -LiteralPath $zip -DestinationPath $folder
+          $run = Get-Content run.json -Raw | ConvertFrom-Json
+          ./app/windows/check-history.ps1 -Candidate $run.head_sha -Scanner "$folder/gitleaks.exe"
       - name: Retrieve public release without credentials
         if: inputs.mode == 'public'
         shell: pwsh
