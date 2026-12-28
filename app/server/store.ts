@@ -36,6 +36,7 @@ import { ownershipProblem, responsibilityProblem, structure } from '../src/domai
 import { traceGoals } from '../src/domain/goal-trace.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
 import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
+import { designKey, type GoalSnapshot } from '../src/domain/goal-history.js'
 import { businessModel } from '../src/domain/business-model.js'
 import { comparisonInput, savedComparison, validEstimates } from '../src/domain/saved-comparison.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
@@ -265,6 +266,9 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS workflow_baselines (id TEXT PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL, workflow TEXT NOT NULL, record TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS workflow_baseline_lookup ON workflow_baselines(company,process,workflow);
         CREATE TABLE IF NOT EXISTS company_models (company TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY(company, version));
+        CREATE TABLE IF NOT EXISTS company_model_metadata (
+          company TEXT NOT NULL, version INTEGER NOT NULL, recorded TEXT NOT NULL, label TEXT NOT NULL,
+          PRIMARY KEY(company,version), FOREIGN KEY(company,version) REFERENCES company_models(company,version));
         CREATE TABLE IF NOT EXISTS process_comparisons (
           company TEXT NOT NULL, process TEXT NOT NULL, record TEXT NOT NULL
         );
@@ -660,6 +664,38 @@ export class BlueprintStore {
     return row ? businessModel.parse(JSON.parse(row.record as string)) : null
   }
 
+  goalSnapshot(company:string,version:number):GoalSnapshot {
+    const model=this.companyModel(company,version)
+    const directory=this.directory()
+    if (!model || model.version!==version || model.companyId!==company || !directory.companies.some(c=>c.id===company))
+      throw new ProcessCatalogError('invalid')
+    const meta=this.database.prepare('SELECT recorded,label FROM company_model_metadata WHERE company=? AND version=?')
+      .get(company,version)
+    const owned=new Map(directory.adoptions.filter(a=>a.companyId===company).map(a=>[a.processId,a.blueprintId]))
+    const designs:GoalSnapshot['designs']={}
+    const hash=(v:unknown)=>createHash('sha256').update(canonicalJson(v as JsonValue)).digest('hex')
+    for(const c of model.capabilities) for(const link of c.processes) {
+      const key=designKey(link)
+      if(Object.hasOwn(designs,key)) continue
+      designs[key]=null
+      if(owned.get(link.processId)!==link.blueprintId) continue
+      const p=this.getProcessRevision(link.processId,link.processVersion)
+      const b=this.getBlueprintRevision(link.blueprintId,link.blueprintVersion)
+      if(!p || !b || p.snapshot.id!==link.processId || p.snapshot.version!==link.processVersion ||
+        p.snapshot.blueprintId!==link.blueprintId || b.snapshot.id!==link.blueprintId ||
+        b.snapshot.version!==link.blueprintVersion || hash(p.snapshot)!==p.contentHash || hash(b.snapshot)!==b.contentHash)
+        continue
+      const process=p.snapshot
+      designs[key]={
+        name:process.name,area:process.businessArea,owner:process.ownerRole,
+        workflows:process.workflows.map(w=>({id:hash(studioWorkflowIdentity(w.url) ?? w.url),
+          name:w.name,lifecycle:w.lifecycle,version:w.blueprintVersion})),
+        agents:b.snapshot.nodes.filter(n=>n.kind==='agent').map(n=>({id:n.id,label:n.label,lane:n.lane})),
+      }
+    }
+    return {model,designs,recorded:meta?String(meta.recorded):null,company:meta?String(meta.label):null}
+  }
+
   saveCompanyModel(value: unknown) {
     const input = businessModel.safeParse(value)
     if (!input.success) throw new ProcessCatalogError('invalid')
@@ -682,6 +718,8 @@ export class BlueprintStore {
       }
       const saved = { ...model, version: model.version + 1 }
       this.database.prepare('INSERT INTO company_models VALUES (?,?,?)').run(saved.companyId, saved.version, JSON.stringify(saved))
+      this.database.prepare('INSERT INTO company_model_metadata VALUES (?,?,?,?)')
+        .run(saved.companyId,saved.version,new Date().toISOString(),companyLabel(companies.find(c=>c.id===model.companyId)!))
       return saved
     })
   }

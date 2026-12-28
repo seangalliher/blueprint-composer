@@ -1157,8 +1157,8 @@ Search for an app or skill in an imported collection to open its linked step.
 In Northwind, try **Three-way matching** to find the matching rule or
 **Invoice Exception Workbench** to find the human review. These links show
 the proposed design. After saving two company goal revisions, choose
-**Review history** to compare earlier objectives and targets with today's
-version without changing them.
+**Review history** to compare two saved revisions, including objectives,
+targets and linked process designs. See [goal history](implementation/model-history.md#compare-company-goals).
 
 A target represents an intention. Use operational evidence to assess results.
 Earlier revisions require review before their assignments appear as current.

@@ -149,6 +149,24 @@
   padding: 16px;
   overflow-wrap: anywhere;
 }
+.goal-history button {
+  min-height:40px;
+  padding:8px 12px;
+  border-radius:8px;
+  color:var(--pbc-text);
+  background:var(--pbc-surface);
+  border:1px solid var(--pbc-border-strong);
+  font:inherit;
+  cursor:pointer;
+}
+.goal-history button:enabled:hover { background:var(--pbc-accent-soft); }
+.goal-history button:disabled { color:var(--pbc-text-muted); cursor:default; }
+.goal-history .goal-row > * { min-width:0; }
+.goal-history .goal-row :is(strong,select) { display:block; margin-block:6px; }
+.goal-history .goal-row p { margin-block:6px; }
+.goal-history .goal-difference { padding:12px 0; }
+.goal-history .goal-difference h3 { margin:0 0 8px; font-size:1rem; }
+.goal-history .goal-difference .goal-row { background:var(--pbc-surface-soft); padding:12px; border-radius:8px; }
 .company-goals {
   grid-column: 1/-1;
 }

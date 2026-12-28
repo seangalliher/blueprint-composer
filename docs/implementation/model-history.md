@@ -30,6 +30,26 @@ does not save or restore anything. The local journal is part of workspace
 backups and is excluded from portable blueprints. See
 [AD-0101](../architecture/decisions/AD-0101-enterprise-history.md).
 
+## Compare company goals
+
+Open **Company model → Review history** after saving at least two versions
+of company goals. Choose the earlier and later revisions. **Earlier** and
+**Later** shift the pair together. **Include unchanged** shows the context
+when, for example, a payment target changed while its supporting process
+and agent stayed the same.
+
+Each side shows the recorded strategy, objectives, owners, key results,
+capabilities and process links. The process view uses the exact linked
+process and blueprint revisions. It lists the owner, agent step labels
+and lanes, and workflow names and status as recorded. Missing evidence
+appears as unknown. An absent link describes the saved design only.
+It does not establish that a workflow was deleted or stopped running.
+
+Company labels and save dates are recorded with new goal revisions.
+Older entries can lack this information. A target change is a design
+decision. Assess actual performance separately with operational evidence.
+See [AD-0102](../architecture/decisions/AD-0102-goal-history.md).
+
 ## Try the owner timeline
 
 Open **Company model → Change plans → Operating history → Timeline**.
