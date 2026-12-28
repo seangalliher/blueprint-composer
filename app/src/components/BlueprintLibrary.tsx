@@ -7,6 +7,7 @@ import { originFor, libraryUrl as hub, type Origin } from '../domain/lineage'
 import { publicCollection, readReview, type ReviewSelection } from '../domain/review-selection'
 import { portableHash, encodeProcessPack } from '../domain/process-packs'
 import { ProcessDiagram } from './ProcessDiagram'
+import { ReceiptOffer } from './ReceiptOffer'
 import {CollectionComparison} from './CollectionComparison'
 import { StarterOptions } from './StarterOptions'
 import { CollectionPanel } from './CollectionPanel'
@@ -42,7 +43,7 @@ function linkedDesigns(collection:Collection) {
 }
 const publicInvoice='sha256:5518c26f84c8f4a6f612440b6edb9a9f321ba6b0cb5dc5862ac33c533b4c2c99'
 
-type Preview = { context?:string; selected?: ReviewSelection; starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
+type Preview = { previous?:Preview; localId?:string; context?:string; selected?: ReviewSelection; starter?:ProcessPack; file?:{name:string;digest:string}; content:string; pack:ProcessPack; key:string; sharing:boolean; hash:string }
 export function BlueprintLibrary({destination,initialSummit,initialInvoice,openTemplate,companyDesigns,blueprints,processes,sample,start,saved,origins,guide}:{
   destination:Destination
   initialSummit?: boolean
@@ -91,7 +92,7 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
       focusField(target ?? document.getElementById('library-heading'))
       returnKey.current = ''
     }
-  }, [reviewing,summit])
+  }, [reviewing,summit,preview?.previous])
   const [status,say] = useState('')
   const [busy, lock] = useState(false)
   const [query,search] = useState('')
@@ -166,7 +167,7 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
       if (pack.blueprints.length!==1 || pack.processes.length!==1 || pack.sources.some(s=>s.classification!=='public') || Object.keys(pack.extensions).some(k=>k!==collectionKey)) throw Error()
       const starterPack=source instanceof File ? !!context || !!selected || file?.digest===publicCollection : complete
       returnKey.current = context ? 'summit' : source instanceof File ? 'file' : complete ? 'starter' : (sharing?'share:':'row:') + source.id
-      show({context,selected,starter:starterPack ? pack : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
+      show({localId:source instanceof File ? undefined : source.id,context,selected,starter:starterPack ? pack : undefined,file,content, pack, key:crypto.randomUUID(), sharing, hash:await portableHash(encodeProcessPack(pack))})
     } catch { say('Use a public blueprint, collection or company template under 2 MB. Check the design for private links, credentials and unsupported fields.') }
     finally { lock(false) }
   }
@@ -235,7 +236,7 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
     catch { current=undefined }
     const output=current && !dirty ? JSON.stringify(current,null,2) : ''
     return <article className="pf-form library-preview">
-      <button disabled={busy} onClick={()=>{show(undefined);say('')}}>{preview.context?'← Back to company preview':'← Back to library'}</button>
+      <button disabled={busy} onClick={()=>{show(preview.previous);say('')}}>{preview.previous?'← Back to my edits':preview.context?'← Back to company preview':'← Back to library'}</button>
       {preview.context && <p>{preview.context}</p>}
       <h2 tabIndex={-1} ref={previewHeading}>{b.name}</h2><p>{b.summary}</p>
       {!preview.sharing&&<section className="library-context">
@@ -248,7 +249,7 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
           <p style={{overflowWrap:'anywhere'}}>{preview.file.digest}</p>
           <label>Expected SHA-256 (optional)<input value={expected} onChange={e=>checkDigest(e.target.value)} maxLength={80}/></label>
           </details>
-          {mismatch&&<p role="alert">Checksum mismatch. Verify the file before importing.</p>}</>:<small>Included with Composer</small>}
+          {mismatch&&<p role="alert">Checksum mismatch. Verify the file before importing.</p>}</>:<small>{preview.previous?'Separate local draft · Review the earlier trigger and retained settings. Your original stays unchanged.':'Included with Composer'}</small>}
       </section>}
       {preview.starter && collection && <>
         <StarterOptions collection={collection} name={b.name} busy={busy}
@@ -261,6 +262,11 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
       </>}
       <ProcessDiagram key={b.id} blueprint={b} collection={collection}/>
       {collection && <CollectionPanel selected={preview.selected} caseRef={sampleCase} blueprint={b} key={preview.key} collection={collection} apply={preview.sharing?apply:undefined} dirty={()=>{setDirty(true);say('Apply changes before saving or downloading.')}} busy={busy}/>}
+      {collection&&preview.sharing&&!dirty&&preview.localId&&<ReceiptOffer key={'offer-'+preview.key}
+        local={preview.pack} localId={preview.localId} busy={busy} preview={(pack,content,hash)=>{
+          say('')
+          show({pack,content,hash,sharing:false,key:crypto.randomUUID(),previous:preview})
+        }}/>}
       {collection&&preview.sharing&&!dirty&&<CollectionComparison key={'compare-'+preview.key} local={preview.pack}/>}
       {collection && !preview.starter && <p role="status">{status}</p>}
       <details><summary>All step descriptions</summary>{b.nodes.map(n=><details key={n.id}><summary>{n.label} · {n.kind}</summary><p>{n.description}</p><p>{n.instructions}</p></details>)}</details>

@@ -8,7 +8,7 @@ import {
   type ProcessPack,
 } from './process-packs'
 
-function snapshot(input: ProcessPack) {
+function snapshot(input: ProcessPack, original?: ProcessPack) {
   const pack = validateProcessPack(input)
   const c = pack.extensions[collectionKey]
   const origin = originFor(pack)
@@ -23,7 +23,11 @@ function snapshot(input: ProcessPack) {
     throw Error('Expected reusable public collection')
   const b = pack.blueprints[0]
   const ids = new Map(b.nodes.map((n, i) => [n.id, 'step-' + i]))
-  const rebased = rebaseCollection(c, ids)
+  const prior = new Map(original?.blueprints[0].nodes.map((n, i) => [n.id, 'step-' + i]))
+  const bindings = prior.size && [...prior.keys()].every(id => ids.has(id))
+    ? new Map([...ids.keys()].map(id => [id, prior.get(id) ?? 'added-' + id]))
+    : ids
+  const rebased = rebaseCollection(c, bindings)
   const process = pack.processes[0].process
   const parts: Record<string, unknown> = {
     'Collection name': c.name,
@@ -38,7 +42,7 @@ function snapshot(input: ProcessPack) {
     Catalog: process.bpc ?? null,
     Outcome: process.outcome,
     Graph: {
-      nodes: b.nodes.map((n) => [n.kind, n.label, n.description, n.lane, n.instructions ?? '']),
+      nodes: b.nodes.map((n) => [n.kind, n.label, n.description, n.lane, n.instructions ?? '', n.startPlan ?? null, n.agentModel ?? null]),
       edges: b.edges.map((e) => [ids.get(e.from), ids.get(e.to), e.label ?? '']),
     },
   }
@@ -79,8 +83,8 @@ export function quantityChecks(pack: ProcessPack) {
 
 export async function compareCollectionFiles(base: ProcessPack, local: ProcessPack, update: ProcessPack) {
   const a = snapshot(base),
-    b = snapshot(local),
-    c = snapshot(update)
+    b = snapshot(local, base),
+    c = snapshot(update, base)
   if (b.origin.credits[0]?.parent !== (await portableHash(encodeProcessPack(base))))
     throw Error('Original file does not match the parent of this copy.')
   if (a.c.id !== b.c.id || a.c.id !== c.c.id || c.c.revision <= a.c.revision)

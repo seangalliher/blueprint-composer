@@ -89,7 +89,25 @@ entire validated collection independently before deciding what to adopt.
 Verify the base file against the direct parent digest of the local fork.
 Use the same collection ID for updates and require a higher revision.
 Show overlapping changes at asset granularity, including skill prompts
-and app changes that leave the workflow graph unchanged. Normalize rebased
-step IDs by graph position. Treat reorderings as changes. Keep the three
+and app changes that leave the workflow graph unchanged. Normalize remapped
+step IDs by graph position. Where a revision retains the original IDs,
+use those IDs for bindings even after insertions. Treat reorderings as
+graph changes. Keep the three
 files separate. This review never applies edits, merges changes, proves
 publisher identity or automatically accepts upstream instructions.
+
+## Rehearse the receiving team's decision (#142)
+
+Offer the bundled, unpublished early receipt example separately from the
+file comparison. Recognize the reviewed public or bundled invoice starter
+in the local source history. Rebuild the change on the sanitized local
+copy using the fixed prevention transformation. Require the known review
+routes and an unchanged trigger. Preserve the local reviewer, app, skill,
+metric, examples and lineage. Show the new trigger, simulated controls
+and independent draft before saving. No uploaded update supplies code or
+instructions to this transformation.
+
+A deferral or decline is a preference on this device. Key it to the local
+design, relevant preview content and offered revision. Keep company data
+out of the preference. Only an explicit import can create a separate local
+copy. The operating process and connections are never updated here.

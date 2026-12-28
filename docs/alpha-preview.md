@@ -1414,6 +1414,15 @@ For example, changing the app owner locally while a contributor renames the
 app counts as separate edits. Two different replacements for the same skill
 prompt conflict. Review dependencies even when edits affect different fields.
 
+For compatible invoice copies, **Try an earlier receipt check** offers a
+separate unpublished example. It starts when Receiving records a delivery.
+Try a rejection, then review the retained reviewer, matching instructions,
+app and measure. **Defer** and **Decline** save a preference for the current
+design on this device. Reconsider either choice at any time. **Preview
+separate draft** opens a new design for inspection. You can return to your
+edits or confirm an independent import. This example uses the bundled change
+only. It never applies a file you supplied for comparison.
+
 **Check sample invoices** tests each file’s examples using the same local
 quantity rule. Investigate unexpected results before adopting a revision.
 This comparison leaves the download and local draft unchanged. It cannot
