@@ -629,6 +629,14 @@ Do not enter personal data or secrets.
 
 ### Follow a batch of invoices across systems
 
+In **Monthly economics → Compare Python with another receipt check**, enter
+aggregate observations from two equivalent synthetic batches. Compare the
+same cases and approval outcomes. Leave both credit totals empty if metering
+is unavailable. Enter zero only when measured. Use the current model rate and
+the monthly volume that uses this check to project the credit cost difference.
+These figures are temporary. The comparison makes no Studio calls and has
+no effect on pinned estimates or ROI.
+
 In the invoice lab open **Monthly economics → Compare with case evidence →
 Trace invoices across ERP and Studio**. Try the shared batch and switch
 invoice aliases. One event was delivered twice, a separate attempt was

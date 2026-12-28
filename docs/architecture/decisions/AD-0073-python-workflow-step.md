@@ -38,3 +38,16 @@ Compare exact outputs on repeated runs, test split receipts and malformed
 values and route uncertain evidence to review. Verify the displayed source
 and the manual handoff in Edge. Neither a local calculation nor a successful
 workflow validation proves sandbox availability or zero usage charges.
+
+## Compare equivalent rehearsals
+
+In Monthly economics, compare a chosen alternative with Python on the same
+synthetic invoice batch. Collect only manually observed aggregate seconds
+and metered credits, including retries. Require confirmation of equivalent
+outcomes, controls and measurement boundaries. Clear that confirmation when
+the observations change. A missing meter is unknown even if time is known.
+
+Project only the credit difference for the stated monthly subset at the
+current model rate. Do not convert elapsed seconds to labor savings or add
+the difference to a model that might already include those calls. These
+temporary observations never enter pins, exports, telemetry or Studio.

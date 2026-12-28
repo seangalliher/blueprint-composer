@@ -1,4 +1,5 @@
 import type { Feedback } from '../domain/improvements'
+import { ReceiptBenchmark } from './ReceiptBenchmark'
 import { InvoiceEvidence } from './InvoiceEvidence'
 import type { ManagedProcess } from '../domain/process-catalog'
 import { useState } from 'react'
@@ -218,6 +219,7 @@ export function InvoiceEconomics({
           .
         </p>
       </details>
+      <ReceiptBenchmark key={scope} rates={rates}/>
       <LayerContext.Provider value={null}>
         <LaneBoard
           blueprint={design}
