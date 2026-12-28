@@ -12,6 +12,15 @@ export const observedStart = z.strictObject({
 })
 export type ObservedStart = z.infer<typeof observedStart>
 
+// A transient comparison for a linked workflow, never part of an imported snapshot.
+const field = z.enum(['Same','Different','Missing','Review'])
+export const linkedStart = observedStart.extend({
+  financeComparison:z.strictObject({
+    version:z.int().positive(), instance:field, category:field, event:field, company:field,
+  }).optional(),
+})
+export type LinkedStart = z.infer<typeof linkedStart>
+
 export function compareStart(observed:ObservedStart, kind:WorkflowStart['kind']|'manual'|undefined, plan?:WorkflowStart) {
   if (!kind) return 'No start recorded.'
   if (observed.kind==='unknown') return 'Cannot compare this trigger.'

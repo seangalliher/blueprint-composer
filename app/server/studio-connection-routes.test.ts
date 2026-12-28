@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blueprintJsonSchema, validateBlueprint } from '../src/domain/blueprint.js'
-import type { BootstrapData } from '../src/domain/contracts.js'
+import type { Blueprint, BootstrapData } from '../src/domain/contracts.js'
 import { seedScenario } from '../src/domain/recovery.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { createApp, type AppRuntime } from './app.js'
@@ -87,6 +87,38 @@ describe('Copilot Studio connection routes', () => {
     }
     throw new Error('Condition not reached.')
   }
+
+  it('derives Finance settings from the linked design and refuses a revision change during inspection',async()=>{
+    const {send}=await start({signedIn:true})
+    const [source]=(await send('/api/process-catalog')).data as unknown as ManagedProcess[]
+    const design=(await send('/api/blueprints/'+source.blueprintId)).data as unknown as Blueprint
+    const plan={kind:'finance',category:'Accounts payable',event:'Invoice submitted',caseKey:'Invoice',
+      scope:'One legal entity',company:'NORTH',instance:'Sample'}
+    const saved=(await send('/api/blueprints','POST',{...design,nodes:design.nodes.map(n=>
+      n.kind==='trigger'?{...n,startPlan:plan}:n)})).data as unknown as Blueprint
+    expect(saved.version).toBe(design.version+1)
+    const workflowId='11111111-1111-4111-8111-111111111111'
+    const link={name:'Invoice review',url:'https://copilotstudio.microsoft.com/environments/'+developmentId+'/flows/'+workflowId,
+      lifecycle:'draft',linkedAt:new Date().toISOString(),verification:'user-linked',blueprintVersion:saved.version}
+    const p=(await send('/api/process-catalog','POST',{...source,workflows:[link]})).data as unknown as ManagedProcess
+    const inspect=(extra:object={})=>send('/api/studio/mcp/linked-start','POST',{processId:p.id,processVersion:p.version,
+      workflowId,environmentId:developmentId,signInKey:'a'.repeat(32),...extra})
+    const summary={kind:'finance' as const,checkedAt:new Date().toISOString(),agents:0,erpMcp:0,financeReads:0}
+    const read=vi.spyOn(StudioMcpObserver.prototype,'inspectStart').mockResolvedValue(summary)
+    try {
+      expect((await inspect({plan})).status).toBe(400)
+      expect(read).not.toHaveBeenCalled()
+      expect((await inspect()).status).toBe(200)
+      expect(read.mock.calls[0][4]).toEqual({plan,version:saved.version})
+      read.mockImplementationOnce(async()=>{
+        expect((await send('/api/blueprints','POST',{...saved,summary:'New policy'})).status).toBe(200)
+        return summary
+      })
+      expect((await inspect()).status).toBe(409)
+      expect((await inspect()).status).toBe(200)
+      expect(read.mock.calls[2][4]).toBeUndefined()
+    } finally { read.mockRestore() }
+  })
 
   it('binds a reviewed map to one local process, session and previous baseline and refuses content from the client',async()=>{
     const {send,connection}=await start({signedIn:true})

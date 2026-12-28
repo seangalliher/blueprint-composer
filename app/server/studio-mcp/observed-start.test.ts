@@ -1,6 +1,6 @@
 import { expect,it } from 'vitest'
 import { compareStart } from '../../src/domain/observed-start.js'
-import { readStart } from './observed-start.js'
+import { inspectLinkedStart, readStart, type FinanceProposal } from './observed-start.js'
 
 const checkedAt = new Date().toISOString()
 const environmentId = '11111111-1111-4111-8111-111111111111'
@@ -49,9 +49,34 @@ it('recognizes the connector operation independently from the event name',()=>{
   expect(inspect({a:{type:'Request',kind:'Button'}}).kind).toBe('manual')
 })
 
+it('compares only static Finance event settings without returning connector data',()=>{
+  const proposal:FinanceProposal={version:3,plan:{kind:'finance',caseKey:'Invoice',scope:'One legal entity',
+    instance:'private.example',company:'north',category:'Accounts payable',event:'InvoiceSubmitted'}}
+  const settings={dataset:'private.example',legalEntity:'NORTH',businesseventcategory:'Accounts payable',businessevent:'InvoiceSubmitted'}
+  const {inputs}=connector('SubscribeOnABusinessEvent')
+  function check(patch:object,plan=proposal.plan) {
+    const event={type:'OpenApiConnectionWebhook',inputs:{...inputs,parameters:{...settings,...patch}}}
+    const payload={environmentId,workflowId,definition:{triggers:{entry:event},actions:{}}}
+    expect(readStart(payload,environmentId,workflowId,checkedAt)).not.toHaveProperty('financeComparison')
+    const result=inspectLinkedStart(payload,environmentId,workflowId,checkedAt,{version:3,plan})
+    expect(JSON.stringify(result)).not.toMatch(/private|north|InvoiceSubmitted|Accounts payable/i)
+    return 'financeComparison' in result ? result.financeComparison : undefined
+  }
+  expect(check({})).toEqual({version:3,instance:'Same',category:'Same',event:'Same',company:'Same'})
+  expect(check({legalEntity:'SOUTH',dataset:'private2',businesseventcategory:'other',businessevent:'other'}))
+    .toMatchObject({instance:'Different',category:'Different',event:'Different',company:'Different'})
+  expect(check({legalEntity:undefined,dataset:'',businesseventcategory:null,businessevent:undefined}))
+    .toMatchObject({instance:'Missing',category:'Missing',event:'Missing',company:'Missing'})
+  expect(check({legalEntity:'@parameters(private)',dataset:{},businesseventcategory:' private',businessevent:'@private'}))
+    .toMatchObject({instance:'Review',category:'Review',event:'Review',company:'Review'})
+  expect(check({}, {...proposal.plan,scope:'Named legal entities',company:'NORTH,SOUTH'})).toMatchObject({company:'Review'})
+  expect(check({}, {...proposal.plan,scope:undefined,instance:undefined})).toMatchObject({company:'Review',instance:'Review'})
+})
+
 it('rejects mismatched identities, missing branches and oversized definitions',()=>{
   for (const patch of [{workflowId:environmentId},{environmentId:workflowId},{editUrl:'https://invalid.example/'}])
     expect(()=>inspect({},{},patch)).toThrow()
-  expect(()=>inspect({},{x:{type:'If'}})).toThrow()
+  for(const invalid of [{type:'If'},{},{type:['Switch']},{type:'Switch'},{type:'Switch',cases:[]},{type:'Switch',cases:{}}])
+    expect(()=>inspect({},{x:invalid})).toThrow()
   expect(()=>inspect({},Object.fromEntries(Array.from({length:1001},(_,i)=>[i,{}])))).toThrow()
 })

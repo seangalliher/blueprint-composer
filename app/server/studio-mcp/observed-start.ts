@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { studioWorkflowIdentity } from '../../src/domain/process-catalog.js'
-import { observedStart, type ObservedStart } from '../../src/domain/observed-start.js'
+import { companyCodes, type WorkflowStart } from '../../src/domain/workflow-start.js'
+import { linkedStart, observedStart, type ObservedStart } from '../../src/domain/observed-start.js'
 import { intervals, recurrence } from '../../src/domain/reconciliation.js'
 import { SHARED_AGENT_NODE_API_ID, SHARED_AGENT_NODE_OPERATION_ID } from './workflow-compiler.js'
 
@@ -46,6 +47,30 @@ function classify(triggers:unknown):Pick<ObservedStart,'kind'|'interval'|'schedu
   return {kind:'unknown'}
 }
 
+export type FinanceProposal = {version:number; plan:Extract<WorkflowStart,{kind:'finance'}>}
+
+export function inspectLinkedStart(payload:unknown, environmentId:string, workflowId:string, checkedAt:string, proposal?:FinanceProposal) {
+  const result=readStart(payload,environmentId,workflowId,checkedAt)
+  if (result.kind!=='finance' || !proposal) return result
+  const definition=object(object(payload)?.definition)
+  const trigger=object(Object.values(object(definition?.triggers) ?? {})[0])
+  const fields=object(object(trigger?.inputs)?.parameters)
+  const {version,plan}=proposal
+  function compare(key:string, expected:string|undefined, code=false) {
+    const value=fields?.[key]
+    if (value===undefined || value===null || value==='') return 'Missing'
+    if (!expected || typeof value!=='string' || !value.trim() || value!==value.trim() ||
+        value.includes('@') || expected.includes('@')) return 'Review'
+    if (code && !/^[A-Za-z0-9_-]+$/.test(value)) return 'Review'
+    return (code ? value.toUpperCase() : value)===expected ? 'Same' : 'Different'
+  }
+  const codes=companyCodes(plan.company,plan.scope)
+  return linkedStart.parse({...result,financeComparison:{
+    version, instance:compare('dataset',plan.instance), category:compare('businesseventcategory',plan.category),
+    event:compare('businessevent',plan.event), company:compare('legalEntity',codes?.length===1?codes[0]:undefined,true),
+  }})
+}
+
 export function readStart(payload:unknown, environmentId:string, workflowId:string, checkedAt:string):ObservedStart {
   const root = z.object({workflowId:z.string(),environmentId:z.string(),editUrl:z.string().optional(),
     definition:z.object({triggers:z.unknown(),actions:z.unknown()})}).parse(payload)
@@ -62,7 +87,7 @@ export function readStart(payload:unknown, environmentId:string, workflowId:stri
     if (!entries || depth>32) throw Error()
     for (const value of Object.values(entries)) {
       const action = object(value)
-      if (!action || --remaining<0) throw Error()
+      if (!action || typeof action.type!=='string' || !action.type.trim() || --remaining<0) throw Error()
       if (action.type==='OpenApiConnection') {
         const source = host(action)
         if (source?.apiId===SHARED_AGENT_NODE_API_ID && source.operationId===SHARED_AGENT_NODE_OPERATION_ID) agents++
@@ -72,7 +97,9 @@ export function readStart(payload:unknown, environmentId:string, workflowId:stri
       if (['If','Scope','Foreach','Until'].includes(String(action.type))) scan(action.actions,depth+1)
       if (action.type==='If' && action.else!==undefined) scan(object(action.else)?.actions,depth+1)
       if (action.type==='Switch') {
-        for (const branch of Object.values(object(action.cases) ?? {})) scan(object(branch)?.actions,depth+1)
+        const cases=object(action.cases)
+        if (!cases || !Object.keys(cases).length) throw Error()
+        for (const branch of Object.values(cases)) scan(object(branch)?.actions,depth+1)
         if (action.default!==undefined) scan(object(action.default)?.actions,depth+1)
       }
     }

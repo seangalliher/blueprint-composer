@@ -151,6 +151,17 @@ cases. Partitioning requires separate capacity and case-key assumptions
 and cannot be inferred from a single queue. Never write these trial
 numbers into the workflow, the cost model or service evidence.
 
+## Inspect a linked Finance event
+
+Use the existing signed-in, read-only inspection. Look up the proposal from
+the linked process in the local store. Compare only the current revision with
+one trigger. Check the process link and blueprint again after the read.
+Return field verdicts for literal connector parameters only. Never send
+Studio values to the browser or retain verdicts in the reusable blueprint.
+A missing company parameter requires review even for a single-company
+design. A single code cannot prove coverage of a list. Expressions, filters,
+payload schema, subscriptions and permissions require separate checks.
+
 ## Validation
 
 Check input shapes, revision editing, package round trips, unsupported

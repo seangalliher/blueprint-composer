@@ -1349,6 +1349,12 @@ keeps both strictly separate from **modeled economics**:
 - **Compare workflow starts.** On a linked workflow, open **Compare workflow
   starts** and choose **Inspect Studio definition**. This reads the definition
   once and compares its trigger with the owner description and process design.
+  For a Finance event on the current revision, check **Instance**, **Category**,
+  **Event** and **Legal entity**. Same and Different compare literal settings.
+  Missing means the inspected field was absent or empty. Review means the
+  design or saved value needs interpretation, including expressions and
+  multiple companies. Confirm the subscription, filters, payload version and
+  permissions separately in Studio. The comparison omits raw Studio values.
   A workflow for a single step can legitimately start differently. When
   a schedule has additional timing rules or conditions, review them in
   Studio even if the interval matches. Only the categories of settings

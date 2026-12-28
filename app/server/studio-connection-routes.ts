@@ -377,14 +377,21 @@ export function registerStudioConnectionRoutes(
     const {processId,processVersion,workflowId,environmentId,signInKey} = parsed.data
     const checkLink = () => {
       const process = store.getProcess(processId)
-      if (!process || process.version!==processVersion || !process.workflows.some(item=>{
+      if (!process || process.version!==processVersion) throw new ApiError('NOT_FOUND')
+      const links=process.workflows.filter(item=>{
         const id = studioWorkflowIdentity(item.url)
         return id?.workflowId===workflowId.toLowerCase() && id.environmentId===environmentId.toLowerCase()
-      })) throw new ApiError('NOT_FOUND')
+      })
+      if (!links.length) throw new ApiError('NOT_FOUND')
+      const blueprint=store.getBlueprint(process.blueprintId)
+      if (!blueprint || links.length!==1 || links[0].blueprintVersion!==blueprint.version) return
+      const triggers=blueprint.nodes.filter(node=>node.kind==='trigger')
+      const plan=triggers[0]?.startPlan
+      if (triggers.length===1 && plan?.kind==='finance') return {version:blueprint.version,plan}
     }
-    checkLink()
-    const result = await withDisconnectSignal(response,signal=>observer.inspectStart(workflowId,environmentId,signInKey,signal))
-    checkLink()
+    const proposal=checkLink()
+    const result = await withDisconnectSignal(response,signal=>observer.inspectStart(workflowId,environmentId,signInKey,signal,proposal))
+    if (checkLink()?.version!==proposal?.version) throw new ApiError('VERSION_CONFLICT')
     response.json(result)
   })
 

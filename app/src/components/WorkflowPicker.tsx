@@ -5,7 +5,7 @@ import { currentState, type CurrentState } from '../domain/current-state'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { revisionIssue, workflowCoverage, type WorkflowTarget as Target, type Category } from '../domain/workflow-coverage'
 import type { Blueprint } from '../domain/contracts'
-import { compareStart, observedStart, type ObservedStart } from '../domain/observed-start'
+import { compareStart, linkedStart, type LinkedStart } from '../domain/observed-start'
 import { starts } from '../domain/workflow-start'
 import { companyLabel, type Directory } from '../domain/companies'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
@@ -156,7 +156,7 @@ export function WorkflowPicker({ process, blueprintVersion, choose, targets, ins
 const labels = {...starts,manual:'Manual',unknown:'Unrecognized or multiple triggers'}
 
 export function InspectWorkflowLink({ link,process,blueprint }: { link: WorkflowLink; process:ManagedProcess; blueprint:Blueprint }) {
-  const [evidence,display] = useState<ObservedStart>()
+  const [evidence,display] = useState<LinkedStart>()
   const [expanded,expand] = useState(false)
   const triggers = blueprint.nodes.filter(n=>n.kind==='trigger')
   const plan = triggers[0]?.startPlan
@@ -183,7 +183,7 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
         return
       }
       if (definition) {
-        const result = observedStart.parse(await requestJson('/api/studio/mcp/linked-start',{
+        const result = linkedStart.parse(await requestJson('/api/studio/mcp/linked-start',{
           method:'POST',signal,body:JSON.stringify({processId:process.id,processVersion:process.version,
             workflowId:identity.workflowId,environmentId:before.id,signInKey:before.key}),
         },60_000))
@@ -224,7 +224,7 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
     <button type="button" className="pf-link" aria-expanded={expanded} disabled={busy}
       onClick={()=>{display(undefined);expand(!expanded)}}>Compare workflow starts</button>
     {expanded && <div>
-      <p>Read this saved definition once. Only the trigger and recognized operation counts appear here. Nothing is imported or run.</p>
+      <p>Read this saved definition once. Compare trigger settings and recognized step counts. Nothing is imported or run.</p>
       <button type="button" className="pf-link" disabled={busy} onClick={()=>void check(true)}>Inspect Studio definition</button>
       {evidence && <section aria-label="Studio definition comparison" aria-live="polite">
         <p><strong>Studio · {labels[evidence.kind]}</strong>{evidence.interval && ' · '+evidence.interval} · {new Date(evidence.checkedAt).toLocaleString()}</p>
@@ -232,6 +232,18 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
         <p>Owner · {owner ? labels[owner]+' · '+compareStart(evidence,owner) : 'No start recorded.'}</p>
         <p>Process design · {kind ? labels[kind]+' · '+compareStart(evidence,kind,plan) :
           'Review the linked blueprint revision and its start.'}</p>
+        {evidence.kind==='finance' && kind==='finance' && (evidence.financeComparison?.version===blueprint.version ?
+          <div>
+            <strong>Finance event compared with revision {blueprint.version}</strong>
+            <ul>
+              <li>Instance · {evidence.financeComparison.instance}</li>
+              <li>Category · {evidence.financeComparison.category}</li>
+              <li>Event · {evidence.financeComparison.event}</li>
+              <li>Legal entity · {evidence.financeComparison.company}</li>
+            </ul>
+            <p>Check missing or different values in Studio. Review expressions and company lists there.
+              Confirm payload version and permissions before use.</p>
+          </div> : <p>Finance settings unavailable. Refresh the process and check the linked revision.</p>)}
         {link.context?.stepId && <p>A workflow attached to one step can start differently from the whole process.</p>}
         <p>Recognized steps across branches · Inline agent {evidence.agents} · Finance GetItems {evidence.financeReads} · ERP MCP {evidence.erpMcp}</p>
         <small>Counts describe the definition. Activation, runs, event filters, task names and costs remain unverified.</small>

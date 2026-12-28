@@ -1,5 +1,5 @@
 import { projectCurrentState } from './current-state.js'
-import { readStart } from './observed-start.js'
+import { inspectLinkedStart, type FinanceProposal } from './observed-start.js'
 import { DetailedApiError } from '../errors.js'
 import { AUTOMATION_LIMITS, importAutomationSnapshot, WDL_SCHEMA } from '../automation-import.js'
 import { requireValidBlueprint } from '../../src/domain/blueprint.js'
@@ -442,8 +442,8 @@ export class StudioMcpObserver {
     return liveTools
   }
 
-  inspectStart(workflowId:string,environmentId:string,signInKey:string,signal?:AbortSignal) {
-    return this.inspectDefinition(readStart,workflowId,environmentId,signInKey,signal)
+  inspectStart(workflowId:string,environmentId:string,signInKey:string,signal?:AbortSignal,proposal?:FinanceProposal) {
+    return this.inspectDefinition((payload,env,id,at)=>inspectLinkedStart(payload,env,id,at,proposal),workflowId,environmentId,signInKey,signal)
   }
 
   inspectCurrentState(workflowId:string,environmentId:string,signInKey:string,signal?:AbortSignal) {

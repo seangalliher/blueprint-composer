@@ -990,7 +990,10 @@ try {
   const external={name:'Prior supplier automation',url:local[0].workflows[0].url,blueprintVersion:design.version,
     lifecycle:'published',verification:'user-linked',linkedAt:now,context:{stepId:design.nodes[0].id,cowork:'Read invoices'}}
   const linked=await postLocal('process-catalog',{...localSource,workflows:[external]})
-  await postLocal('blueprints',{...design,summary:'Review the updated invoice steps'})
+  const financePlan={kind:'finance',caseKey:'Invoice',category:'Accounts payable',event:'Invoice submitted',
+    instance:'Sample',scope:'One legal entity',company:'NORTH'}
+  await postLocal('blueprints',{...design,summary:'Review the updated invoice steps',
+    nodes:design.nodes.map(n=>n.kind==='trigger'?{...n,startPlan:financePlan}:n)})
   await reviewPage.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
   await reviewPage.getByRole('button',{name:/Prior supplier automation/}).click()
   const reviewButton=reviewPage.getByRole('button',{name:'Review link for v'+(design.version+1)})
@@ -1016,6 +1019,22 @@ try {
   expect(reviewed.workflows).toEqual([{...linked.workflows[0],blueprintVersion:design.version+1,lifecycle:'unknown',
     context:{stepId:design.nodes[1].id,cowork:'Prepare updated invoice summary'}}])
   console.log('Reviewed a prior workflow on the new blueprint and verified the local process revision')
+  await reviewPage.route('**/api/studio/connection',r=>r.fulfill({json:status()}))
+  let revision=design.version+1
+  await reviewPage.route(startRoute,r=>r.fulfill({json:{checkedAt:now,kind:'finance',agents:0,financeReads:0,erpMcp:0,
+    financeComparison:{version:revision,instance:'Same',category:'Same',event:'Review',company:'Different'}}}))
+  await reviewPage.getByRole('button',{name:'Compare workflow starts'}).click()
+  const inspectFinance=reviewPage.getByRole('button',{name:'Inspect Studio definition'})
+  await inspectFinance.click()
+  const financeReview=reviewPage.getByRole('region',{name:'Studio definition comparison'})
+  await expect(financeReview).toContainText('Legal entity · Different')
+  await expect(financeReview).toContainText('Event · Review')
+  await checkAccess(reviewPage,'Finance event comparison')
+  revision++
+  await inspectFinance.click()
+  await expect(financeReview).toContainText('Finance settings unavailable')
+  await expect(financeReview).not.toContainText('Legal entity · Different')
+  console.log('Finance comparison distinguished a different legal entity and withheld stale settings')
 } finally {
   await browser?.close()
   if (app.exitCode === null) {
