@@ -1,0 +1,79 @@
+import {z} from 'zod'
+import type {OpenModel} from './company-manifest.js'
+import {parseBoundedJson} from './process-packs.js'
+
+const count=z.int().positive().max(100000)
+const receipt=z.strictObject({id:z.string().regex(/^R[0-9]+$/),quantity:count})
+const schema=z.strictObject({
+  format:z.literal('composer.summit-scenario/v1'),source:z.literal('summit-pumps'),
+  revision:z.literal(1),modelDigest:z.string(),asOf:z.iso.date(),kind:z.literal('illustrative'),
+  author:z.literal('Sean Galliher'),license:z.literal('CC-BY-4.0'),
+  order:z.literal('PO-S01'),invoice:z.literal('INV-S01'),ordered:count,billed:count,
+  receipts:z.tuple([receipt,receipt]),
+  monthly:z.strictObject({current:count,earlierCheck:count,assisted:count,manual:count,manualMinutes:count}),
+})
+export type Example=z.infer<typeof schema>
+
+export function readScenario(source:OpenModel,text:string){
+  const data=schema.parse(parseBoundedJson(text))
+  const [first,second]=data.receipts
+  if(data.source!==source.model.source||source.digest!==data.modelDigest||
+    source.model.revision!==data.revision||source.model.evidence.asOf!==data.asOf||
+    first.id===second.id||first.quantity+second.quantity!==data.ordered||data.billed!==data.ordered){
+    throw Error('The receipt example does not match this company revision.')
+  }
+  return data
+}
+
+// A deterministic rehearsal. Only a verified receipt contributes to the match.
+export const stages={
+  hold:{id:'invoice-check',actions:{find:'Look for the second slip'}},
+  slip:{id:'dock-supervisor',actions:{confirm:'Confirm both pumps arrived',missing:'Cannot verify delivery'}},
+  recorded:{id:'invoice-evidence',actions:{check:'Run the agent recheck',reverse:'Reverse second receipt'}},
+  proposed:{id:'discrepancy-analyst',actions:{review:'Open AP review',reverse:'Reverse second receipt'}},
+  decision:{id:'invoice-approval',actions:{accept:'Keep draft note',reject:'Request investigation',reverse:'Reverse second receipt'}},
+  retained:{id:'invoice-draft',actions:{reverse:'Reverse second receipt'}},
+  declined:{id:'invoice-stop',actions:{}},
+  unresolved:{id:'invoice-stop',actions:{}},
+  reversed:{id:'invoice-stop',actions:{}},
+} as const
+export type Stage=keyof typeof stages
+const transitions:Record<string,Stage>={
+  find:'slip',confirm:'recorded',missing:'unresolved',check:'proposed',review:'decision',
+  accept:'retained',reject:'declined',reverse:'reversed',
+}
+export function advance(stage:Stage,action:string):Stage{
+  if(!Object.hasOwn(stages[stage].actions,action))throw Error('Unavailable rehearsal action')
+  return transitions[action]
+}
+
+export function snapshot(data:Example,stage:Stage){
+  const [first,second]=data.receipts
+  const verified=['recorded','proposed','decision','retained','declined'].includes(stage)
+  const received=first.quantity+(verified?second.quantity:0)
+  const gap=data.billed-received
+  const explanation={
+    hold:'Finance puts the invoice on hold. Receiving checks for a split delivery.',
+    slip:'Receiving finds slip '+second.id+' for '+second.quantity+' more pumps. A slip alone cannot confirm delivery.',
+    recorded:'Receiving confirmed the count. The earlier mismatch still needs a fresh check.',
+    proposed:'The analyst compares the order, invoice and both receipts. Quantities match. The agent suggests documenting the split delivery.',
+    decision:'As AP owner, decide whether to retain the proposed explanation or investigate further.',
+    retained:'The AP owner kept the draft explanation. Payment remains on hold.',
+    declined:'The AP owner returned the case for investigation despite a quantity match.',
+    unresolved:'Delivery remains unverified. Escalate to Receiving and keep the invoice on hold.',
+    reversed:'The second receipt was reversed. Any earlier recommendation or retained note is stale. Reopen the discrepancy.',
+  }[stage]
+  return {received,gap,explanation,step:stages[stage].id}
+}
+
+export function capacity(data:Example,demand:number,outage:boolean){
+  if(!Number.isInteger(demand)||demand<50||demand>200)throw Error('Invalid demand')
+  const m=data.monthly
+  const limit=outage?m.manual:m.assisted
+  function project(monthly:number){
+    const cases=Math.round(monthly*demand/100)
+    const handled=Math.min(cases,limit)
+    return {cases,handled,queued:cases-handled,minutes:outage?handled*m.manualMinutes:null}
+  }
+  return {limit,current:project(m.current),earlier:project(m.earlierCheck)}
+}

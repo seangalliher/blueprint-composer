@@ -1,5 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
 import {ChevronRight,Layers,Building2} from 'lucide-react'
+import SummitRehearsal from './SummitRehearsal'
+import scenario from '../../../samples/company-models/summit-scenario.json?raw'
+import {readScenario,type Example} from '../domain/summit-scenario'
 import manifest from '../../../samples/company-models/summit-pumps.json?raw'
 import collection from '../../../samples/company-models/invoice-collection-r2.json?raw'
 import {modelInputs,openManifest,type OpenModel} from '../domain/company-manifest'
@@ -11,18 +14,19 @@ const description={
 type Props={selected:string;pick:(id:string)=>void;back:()=>void;busy:boolean;status:string;review:(file:File,context:string)=>void}
 
 export default function SummitPreview({selected,pick,back,busy,status,review}:Props){
-  const [source,set]=useState<OpenModel>()
+  const [example,set]=useState<{source:OpenModel;data:Example}>()
   const [error,fail]=useState(false)
   const [search,find]=useState('')
   const heading=useRef<HTMLHeadingElement>(null)
   useEffect(()=>{
     let live=true
-    void openManifest(manifest,modelInputs(collection)).then(m=>{if(live)set(m)}).catch(()=>{if(live)fail(true)})
+    void openManifest(manifest,modelInputs(collection)).then(m=>{if(live)set({source:m,data:readScenario(m,scenario)})}).catch(()=>{if(live)fail(true)})
     return ()=>{live=false}
   },[])
-  useEffect(()=>{heading.current?.focus()},[selected,source])
+  useEffect(()=>{heading.current?.focus()},[selected,example])
   const close=<button type="button" disabled={busy} onClick={back}>← Back to library</button>
-  if(!source)return <article>{close}<p role="status">{error?'Could not validate the company example.':'Checking the model…'}</p></article>
+  if(!example)return <article>{close}<p role="status">{error?'Could not validate the company example.':'Checking the model…'}</p></article>
+  const {source,data}=example
   const {model}=source
   const {objects,relations,routes}=model
   const get=(key:string)=>objects.find(o=>o.id===key)!
@@ -44,6 +48,10 @@ export default function SummitPreview({selected,pick,back,busy,status,review}:Pr
     <p>Company model · Revision {model.revision} · Illustrative data · {model.evidence.asOf}</p>
     <h2>Summit Pumps</h2>
     <p>Ten pumps billed. Eight recorded. Who can resolve the hold?</p>
+    <SummitRehearsal data={data} name={id=>get(id).name} select={id=>{
+      navigate(id)
+      if(id===selected)heading.current?.focus()
+    }}/>
     <div className="summit-panels">
       <section aria-label="Browse company">
         <label>Find a role, step or code<input type="search" value={search} placeholder="Try AG-104" onChange={e=>find(e.target.value)}/></label>

@@ -17,4 +17,14 @@
 .summit-preview .summit-panels section {gap:4px}
 .summit-preview h2 {margin:10px 0 0}
 .summit-preview > p {margin:4px 0}
+.summit-lab {margin-top:12px;border-block:1px solid var(--pbc-border)}
+.summit-lab summary {font-weight:600;padding:10px 4px}
+.summit-case {background:var(--pbc-accent-soft);padding:16px;border-radius:10px;margin-bottom:12px}
+.summit-case dl {display:flex;flex-wrap:wrap;gap:12px 32px}
+.summit-case dd {font-size:1.35rem;font-weight:bold;margin:0}
+.summit-case label {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.summit-case input,.summit-case progress {accent-color:var(--pbc-accent);max-width:100%}
+.summit-case progress {display:block;width:100%;margin:4px 0}
+.summit-case strong {display:block;margin-top:12px}
+.summit-case button {white-space:normal;min-height:40px}
 @media(max-width:760px){.summit-panels{grid-template-columns:minmax(0,1fr)}.summit-preview{padding:4px}.summit-panels section{padding:10px}}
