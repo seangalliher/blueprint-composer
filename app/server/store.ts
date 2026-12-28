@@ -32,7 +32,7 @@ import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-de
 import {aligned,grouped,peer,type Peer} from '../src/domain/operating-peers.js'
 import {operatingRequest,periodScope,receiptScope,reconcileReceipt} from './operating-receipt.js'
 import {spendingInput,spendingScope,type Statement} from '../src/domain/operating-spending.js'
-import { covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
+import { goalReading, impactResult, covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
@@ -40,8 +40,8 @@ import { ownershipProblem, responsibilityProblem, structure } from '../src/domai
 import { traceGoals } from '../src/domain/goal-trace.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
 import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
-import { designKey, type GoalSnapshot } from '../src/domain/goal-history.js'
-import { businessModel } from '../src/domain/business-model.js'
+import { designKey, type HistoricalReading, type GoalSnapshot } from '../src/domain/goal-history.js'
+import { businessModel, type BusinessModel } from '../src/domain/business-model.js'
 import { comparisonInput, savedComparison, validEstimates } from '../src/domain/saved-comparison.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
 import { designDifferences } from '../src/domain/design-differences.js'
@@ -722,7 +722,45 @@ export class BlueprintStore {
         agents:b.snapshot.nodes.filter(n=>n.kind==='agent').map(n=>({id:n.id,label:n.label,lane:n.lane})),
       }
     }
-    return {model,designs,recorded:meta?String(meta.recorded):null,company:meta?String(meta.label):null}
+    const readings=this.historicalReadings(model,designs)
+    return {model,designs,readings,recorded:meta?String(meta.recorded):null,company:meta?String(meta.label):null}
+  }
+
+  private historicalReadings(model:BusinessModel,designs:GoalSnapshot['designs']):HistoricalReading[] {
+    const company=model.companyId
+    const rows=this.database.prepare('SELECT record FROM operating_impacts WHERE company=? ORDER BY rowid DESC')
+      .all(company).map(r=>JSON.parse(String(r.record)) as SavedImpact)
+    const relevant=rows.filter(r=>r.goalSnapshot?.revision===model.version)
+    if(!relevant.length)return []
+    const series=grouped(rows,r=>r.process)
+    const reports=grouped(this.database.prepare('SELECT record FROM operating_reports WHERE company=? ORDER BY id')
+      .all(company).map(r=>JSON.parse(String(r.record)) as Report),r=>r.process)
+    const version=(report:Report)=>'Process v'+report.version+' · Blueprint v'+report.revision
+    const readings:HistoricalReading[]=[]
+    for(const row of relevant) {
+      const {beforeReport:before,afterReport:after,goalSnapshot:saved}=row
+      if(!saved || before.company!==company || after.company!==company ||
+        before.process!==row.process || after.process!==row.process) continue
+      const anchor=row.performancePlan?before:after
+      const target=operatingTargets(model,anchor).find(t=>t.result===saved.result)
+      const link=row.baseline.goal
+      if(!target || !link || link.company!==company || link.result!==target.result || link.revision!==model.version ||
+        canonicalJson(target)!==canonicalJson(saved)) continue
+      const design=designs[designKey({processId:row.process,processVersion:anchor.version,
+        blueprintId:anchor.blueprint,blueprintVersion:anchor.revision})]
+      if(!design)continue
+      const warning=impactWarning(row,series.get(row.process)!,reports.get(row.process)??[],false)
+      const reading=!warning && goalReading(row,target)
+      const result=reading && impactResult(row).result
+      const percent=link.measure==='reopened'
+      readings.push({result:target.result,process:design.name,number:row.previous+1,recorded:row.recorded,
+        baseline:row.selection.compare,followUp:row.selection.date,days:row.baseline.days,
+        before:version(before),after:version(after),decision:row.decision,revisit:row.revisit,
+        warning:warning??null,comparison:reading && result?{
+          from:percent?result.prior:result.from,to:reading.actual,percent,breach:reading.breach,
+        }:null})
+    }
+    return readings
   }
 
   saveCompanyModel(value: unknown) {

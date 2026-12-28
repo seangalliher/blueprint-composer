@@ -33,6 +33,23 @@ target does not count as a change to the process. Expand the supporting
 work on demand even when unchanged rows are hidden. This is a design trace
 and provides no evidence of realized benefit.
 
+## Operating evidence beside a historical target
+
+Project local owner reviews alongside the target revision they explicitly
+reference. Recheck the company, objective, result, capability and pinned
+design using the report that anchored the target. A prospective plan
+anchors the baseline. Other reviews anchor the follow-up. Keep both
+process and blueprint revisions visible. Distinguish the day of the
+reading from the date the review was recorded. The view uses all reports
+available now, including later corrections. Suppress comparisons for
+superseded readings, corrected coverage or unconfirmed scope.
+
+Use the existing operating impact calculation. Exclude private references,
+free-text notes, case details and site labels from this projection. Keep
+individual site reviews separate. No aggregation, automatic attainment or
+causal attribution. The projection is read-only and excluded from the
+design diff and portable blueprints.
+
 ## Validation
 
 Exercise two companies, multiple objectives with identical titles, renamed

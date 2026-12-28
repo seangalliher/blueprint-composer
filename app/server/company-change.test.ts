@@ -322,6 +322,13 @@ it('separates site coverage from parallel plans and preserves reports without ER
     const [later]=submit({...scoped,previous:5,scopeConfirmed:false,selection:{...scoped.selection,date:'2025-01-16'}})
     expect(later.goalSnapshot).toMatchObject({revision:1,strategy:'Improve supplier experience'})
     expect(later.scopeConfirmed).toBe(false)
+    const evidence=db.goalSnapshot(company.id,1).readings
+    expect(evidence).toMatchObject([
+      {result:resultId,number:6,comparison:null,warning:null},
+      {result:resultId,number:5,comparison:{from:20,to:14,percent:false,breach:true},decision:'Tune'},
+    ])
+    expect(JSON.stringify(evidence)).not.toMatch(/Register|Review reopening|All cases including/)
+    expect(db.goalSnapshot(company.id,2).readings).toEqual([])
     const forecast={selection:{date:'2025-01-20',cutoff:req.cutoff,compare:'',after:4},process:p.id,
       owner:'Finance',hypothesis:'Reduce handling time without extra corrections',
       baseline:{...impact.baseline,days:2,goal:{...goal,revision:2}},
@@ -367,6 +374,12 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(db.getProcess(p.id)).toEqual(current)
     expect(db.getBlueprint(p.blueprintId)).toEqual(currentDesign)
     expect(db.companyChanges(other.id).plans).toEqual([])
+    expect(db.goalSnapshot(company.id,2).readings.map(r=>r.number)).toEqual([8,7])
+    record({...base,owner:'Acquisition AP',fingerprint:view().fingerprint,previous:6,start:'2025-01-08',end:'2025-01-08'})
+    expect(db.goalSnapshot(company.id,1).readings).toMatchObject([
+      {comparison:null,warning:expect.stringContaining('coverage')},
+      {comparison:null,warning:expect.stringContaining('coverage')},
+    ])
   } finally {
     db.close()
     rmSync(path,{recursive:true,force:true})

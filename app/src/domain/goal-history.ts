@@ -8,7 +8,24 @@ export type GoalProcess = {
   agents:{id:string; label:string; lane:string}[]
 }
 
+export type HistoricalReading = {
+  result:string
+  process:string
+  number:number
+  recorded:string
+  baseline:string
+  followUp:string
+  days:number
+  before:string
+  after:string
+  decision:string
+  revisit:string
+  warning:string|null
+  comparison:{from:number;to:number;percent:boolean;breach:boolean}|null
+}
+
 export type GoalSnapshot = {
+  readings:HistoricalReading[]
   model:BusinessModel
   recorded:string|null
   company:string|null

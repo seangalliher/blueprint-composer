@@ -4,6 +4,29 @@ import { compareGoals, traceGoal, type GoalSnapshot } from '../domain/goal-histo
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
 
+function OperatingReadings({snapshot,id}:{snapshot:GoalSnapshot;id:string}) {
+  const reviews=snapshot.readings.filter(r=>'result:'+r.result===id)
+  if(!reviews.length)return <p>No operating reviews linked to this target revision.</p>
+  return <div className="goal-reviews">
+    <strong>Operating reviews · {reviews.length}</strong>
+    <p>Owner reports linked to this revision, including later corrections. Each review covers one process and site. Company performance may differ.</p>
+    {reviews.map((row,i)=>{
+      const result=row.comparison
+      const unit=result?.percent?'% reopened':' min per case'
+      return <details key={i}>
+        <summary>{row.process} · Review {row.number} · {row.followUp} · {row.decision}</summary>
+        {result?<p><strong>Reported {result.from.toLocaleString()} → {result.to.toLocaleString()}{unit}</strong>
+          {result.breach && ' Reopening ceiling exceeded.'}</p>:
+          <p>{row.warning??'Context only. No comparable reading confirmed for this target.'}</p>}
+        <p>Periods of {row.days} {row.days===1?'day':'days'} ending on</p>
+        <p>{row.baseline} · {row.before}</p>
+        <p>{row.followUp} · {row.after}</p>
+        <p>Recorded {row.recorded.slice(0,10)} UTC · Revisit {row.revisit}</p>
+      </details>
+    })}
+  </div>
+}
+
 function GoalTrace({data,id,process}:{data:[GoalSnapshot,GoalSnapshot];id:string;process:boolean}) {
   return <div className="goal-row">
     {data.map(snapshot=>{
@@ -12,6 +35,7 @@ function GoalTrace({data,id,process}:{data:[GoalSnapshot,GoalSnapshot];id:string
         <small>Revision {snapshot.model.version}</small>
         {!path?<p>Absent from this design</p>:<>
           <p>Strategy · {path.strategy}</p>
+          {!process && <OperatingReadings snapshot={snapshot} id={id}/>}
           {!path.groups.length && <p>No linked capabilities in this revision.</p>}
           {path.groups.map((group,i)=><div key={i}>
             <strong>Through {group.name}</strong>
@@ -80,7 +104,7 @@ function GoalComparison({company,earlier,later}:{company:string;earlier:number;l
         </div>
         {(row.kind==='Key result' || row.kind==='Process') && <>
           <button type="button" aria-expanded={trace===key} onClick={()=>expand(trace===key?undefined:key)}>
-            {row.kind==='Process'?'Trace business targets':'Trace supporting work'}
+            {row.kind==='Process'?'Trace business targets':'Trace supporting work and results'}
             <span className="sr-only"> · {row.label}</span>
           </button>
           {trace===key && <GoalTrace data={data} id={key} process={row.kind==='Process'}/>}
