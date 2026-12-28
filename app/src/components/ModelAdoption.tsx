@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react'
+import {useLayoutEffect,useRef,useState} from 'react'
 import {companyLabel,type Company} from '../domain/companies'
 import {scopeFor,type Plan,type Receipt,type Selection} from '../domain/model-adoption'
 import {encodeExample,type CompanyExample} from '../domain/company-example'
@@ -21,6 +21,11 @@ export function ModelAdoption({example,companies,visit,refresh,disabled}:Destina
   const scope=scopeFor(example,root,false)
   const frozen=disabled||busy
   const reviewHeading=useRef<HTMLHeadingElement>(null)
+  // Focus when the review mounts. A queued frame can steal focus back
+  // from Cancel or Confirm after the user has already started navigating.
+  useLayoutEffect(()=>{
+    if(review)reviewHeading.current?.focus()
+  },[review])
   const submitted=useRef(false)
   async function check(form:HTMLFormElement){
     const fields=new FormData(form)
@@ -36,7 +41,6 @@ export function ModelAdoption({example,companies,visit,refresh,disabled}:Destina
         owner:String(fields.get('owner')).trim(),reviewer:String(fields.get('reviewer')).trim()}
       const plan=await requestJson<Plan>(endpoint+'/preview',{method:'POST',body:JSON.stringify(selection)})
       show({selection,plan})
-      requestAnimationFrame(()=>reviewHeading.current?.focus())
     }catch{say('Check your destination and choose different owner and reviewer roles.')}
     finally{lock(false)}
   }

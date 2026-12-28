@@ -495,11 +495,28 @@ try {
   await field('New company name').fill('Summit West')
   await field('Process owner role').fill('Purchasing')
   await field('Independent reviewer role').fill('Controller')
+  // A fast keyboard user can move to Cancel before the next paint.
+  await page.evaluate(() => {
+    const frame = window.requestAnimationFrame
+    const queued = []
+    window.requestAnimationFrame = callback => queued.push(callback)
+    window.resumeReviewFrames = () => {
+      window.requestAnimationFrame = frame
+      for (const callback of queued) callback(performance.now())
+      delete window.resumeReviewFrames
+    }
+  })
   await step('Review company copy')
   await expect(model).toContainText('28 objects')
-  await step('Cancel review')
+  await button('Cancel review').focus()
+  await page.evaluate(() => window.resumeReviewFrames())
+  await expect(button('Cancel review')).toBeFocused({timeout:1000})
+  await page.keyboard.press('Enter')
   await expect(button('Confirm local copy')).toHaveCount(0)
+  await expect(model.locator('summary').filter({hasText:'Add to a company'})).toBeFocused()
+  await expect(field('New company name')).toHaveValue('Summit West')
   await step('Review company copy')
+  await expect(model.locator('.summit-case h3').filter({hasText:'Summit West'})).toBeFocused()
   await expect(button('Confirm local copy')).toBeVisible()
   await shot('summit-review')
   await step('Confirm local copy')
