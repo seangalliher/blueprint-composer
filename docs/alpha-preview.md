@@ -1723,6 +1723,22 @@ In **Blueprint library → Community**, search for manufacturing or wholesale
 and choose **Preview template**. This opens the industry example without
 saving anything. Find saved sets in **My library → Company templates**.
 You can also use **Create a template → Try an industry example**.
+Before adding the discrete manufacturing template, open **Can both plants finish on time?**
+Each fictional assembly station needs 450 minutes. Shortening the shared
+day from 480 to 360 minutes leaves each plant 90 minutes short. Move the
+hours instead and the planner still needs to check the new start time,
+even with enough total minutes. Compare an approved site exception with
+an expired one. A denied read leaves capacity unknown. Repeat the baseline
+scan to see both sites match again.
+
+**Coverage and reuse** offers a separate shift file for this simulation.
+It carries the shift pattern and required minutes only. Select another
+site, preview the file and apply it to the simulation. Neither the industry
+template nor the ERP changes. Recheck Finance, site and warehouse bindings,
+inventory posting, costing, resource assignments and production policies
+before any scheduling trial. The example assumes one day, one resource per
+plant and no other jobs or overtime.
+
 Choose an industry, then **Add industry example**. Each example connects a different
 business need to [Source to pay](https://learn.microsoft.com/en-us/dynamics365/guidance/business-processes/source-to-pay-overview)
 and [invoice matching](https://learn.microsoft.com/en-us/dynamics365/finance/accounts-payable/accounts-payable-invoice-matching).
