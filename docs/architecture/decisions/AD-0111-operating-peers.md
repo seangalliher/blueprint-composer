@@ -29,3 +29,16 @@ A difference of changes describes an association only.
 Check supersession, historical cutoffs, mismatched windows, distinct
 populations, uneven volumes, missing values, changing controls, a delayed
 adoption, duplicate inclusion, local regressions and keyboard access.
+
+## Test the effect of a change in site volumes
+
+Where site shares change, offer a sensitivity check alongside the reported
+totals. Apply each site's follow-up minutes and reopening rate to its share
+of baseline cases. Compare the observed and fixed-share trends against the
+same baseline. Flag opposite directions separately for time and reopening.
+Use complete, aligned group members only and exclude the reference. Repeat
+within each company. A different mix of cases inside a site remains unknown.
+
+Use this explanation in local invoice comparisons and operating reviews,
+including adoption-aligned windows. It never replaces observed performance,
+a threshold breach, a decision, a cash figure or the reference calculation.

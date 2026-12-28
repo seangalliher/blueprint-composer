@@ -1,3 +1,4 @@
+import { SiteMix } from './SiteMix'
 import { useRef, useState } from 'react'
 import { invoiceImpact } from '../domain/invoice-impact'
 import example from '../../../samples/invoice-trend.json'
@@ -132,6 +133,7 @@ function Comparison({ report: r }: { report: Report }) {
       <strong>{basis.process}</strong>
       <p>{basis.population}</p>
       {r.pooled ? <Measures result={r.pooled} basis={basis} /> : <p>{[...new Set(r.gaps)].join(' · ')}</p>}
+      <SiteMix mix={r.mix} />
       <CashReview cash={r.cash} />
       {r.regressions.length > 0 && (
         <p>Review these sites · {r.regressions.map((s) => s.company + ' / ' + s.site).join(', ')}</p>
@@ -147,6 +149,7 @@ function Comparison({ report: r }: { report: Report }) {
             <div key={c.company}>
               <strong>{c.company} · {c.siteCount} {c.siteCount === 1 ? 'site' : 'sites'} · {c.result.status}</strong>
               <Measures result={c.result} basis={basis} />
+              {r.companies.length > 1 && <SiteMix mix={c.mix} />}
             </div>
           ))}
         </details>

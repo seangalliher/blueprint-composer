@@ -1,3 +1,4 @@
+import {SiteMix} from './SiteMix'
 import {useEffect,useState} from 'react'
 import {comparison,type Peer,type Role} from '../domain/operating-peers'
 import {start,type SavedImpact} from '../domain/operating-impact'
@@ -57,8 +58,10 @@ function Choose({selected,options,relative}:{selected:Peer;options:Peer[];relati
         {confirmed && overall && <div role="status">
           <strong>Selected sites · {group.length} · {relative?'Aligned to adoption':'Reference excluded'}</strong>
           {[...companies.map(c=>({...c,label:c.name})),{...overall,label:'Combined'}].map((c,i)=>
-            <p key={i}>{c.label} · {n(c.before.cases)} → {n(c.after.cases)} cases · {n(c.before.mean)} → {n(c.after.mean)} min per case ·
-              Reopened {n(c.before.rate)}% → {n(c.after.rate)}%{c.points>0 || c.change>0?' · Check regression':''}</p>)}
+            <div key={i}><p>{c.label} · {n(c.before.cases)} → {n(c.after.cases)} cases · {n(c.before.mean)} → {n(c.after.mean)} min per case ·
+              Reopened {n(c.before.rate)}% → {n(c.after.rate)}%{c.points>0 || c.change>0?' · Check regression':''}</p>
+              {(companies.length>1 || i===companies.length) && <SiteMix mix={c.mix}/>}
+            </div>)}
           {group.filter(s=>s.result!.breach || s.result!.delta>0 || s.result!.percentagePoints>0).map((s,i)=>
             <p key={i}>Check {s.company} · {s.target} · {s.result!.breach?'Reopening ceiling exceeded':'Local regression'}</p>)}
           {offset && <p>Beyond the change at {reference.target} · {n(Math.abs(offset.minutes))} min {offset.minutes<=0?'less':'more'} per case ·

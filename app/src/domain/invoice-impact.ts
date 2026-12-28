@@ -125,6 +125,32 @@ export function pool(rows: Totals[]) {
   )
 }
 
+// Reweight follow-up readings by baseline case shares. Only call after
+// coverage, distinct sites and comparable periods have been established.
+export function siteMix(rows: {before: Totals; after: Totals}[]) {
+  if (rows.length < 2) return null
+  const before = pool(rows.map(r => r.before))
+  const after = pool(rows.map(r => r.after))
+  let shifted = 0, minutes = 0, reopened = 0
+  for (const row of rows) {
+    if (row.before.cases <= 0 || row.after.cases <= 0) return null
+    const weight = row.before.cases / before.cases
+    shifted += Math.abs(weight - row.after.cases / after.cases)
+    minutes += weight * (row.after.minutes / row.after.cases)
+    reopened += weight * (100 * row.after.reopened / row.after.cases)
+  }
+  if (!shifted) return null
+  function reading(baseline: number, actual: number, fixed: number) {
+    // Avoid calling floating-point noise a reversal.
+    const direction = (n: number) => Math.sign(Math.round(n * 1e6) - Math.round(baseline * 1e6))
+    return { baseline, actual, fixed, reversed: direction(actual) * direction(fixed) < 0 }
+  }
+  return {
+    minutes: reading(before.minutes / before.cases, after.minutes / after.cases, minutes),
+    reopened: reading(100 * before.reopened / before.cases, 100 * after.reopened / after.cases, reopened),
+  }
+}
+
 function compare(plan: Plan) {
   const { process, population, definition, ceilingPercent, targetMinutes, minimumMinutes, minimumCases } =
     plan
@@ -161,6 +187,7 @@ function compare(plan: Plan) {
   const companies = Array.from(grouped, ([company, members]) => ({
     company,
     siteCount: members.length,
+    mix: siteMix(members),
     result: changes(plan, pool(members.map(m => m.before)), pool(members.map(m => m.after))),
   }))
   const companyRegressions = companies.filter(c =>
@@ -186,6 +213,7 @@ function compare(plan: Plan) {
     gaps,
     sites,
     pooled,
+    mix: pooled ? siteMix(valid) : null,
     regressions,
     companies,
     companyRegressions,

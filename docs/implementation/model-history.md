@@ -304,6 +304,13 @@ divide total minutes and reopenings by actual case counts in each period.
 Check local regressions and control breaches even when the combined result
 improves. Incomplete readings remain visible but cannot enter the totals.
 
+When work shifts between sites, open **What if each site kept its original
+share of cases?** Compare reported minutes and reopening rates with an
+estimate that holds site shares fixed. For example, if the faster site goes
+from handling 80% to 20% of cases, the group can look slower even if each
+site saves two minutes. Check which sites received different work before
+crediting a rollout. The estimate leaves all reported measures intact.
+
 Choose **Unchanged reference** for one site outside those totals. This
 requires a single continuous owner report with no intervening revision
 or declared rollout. Confirm comparable populations and that the reference

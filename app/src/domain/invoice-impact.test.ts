@@ -99,8 +99,10 @@ it('flags a company reversal even when each site and the enterprise improve', ()
   expect(report.pooled?.status).toBe('Improved')
   expect(report.companyRegressions).toMatchObject([{company:'South',siteCount:2,result:{from:8,to:15,status:'Worse'}}])
   expect(report.status).toBe('Mixed')
+  expect(report.companyRegressions[0].mix?.minutes).toMatchObject({baseline:8,actual:15,fixed:6,reversed:true})
   example.sites[1].comparable = false
   expect(invoiceImpact(example).companies).toEqual([])
+  expect(invoiceImpact(example).mix).toBeNull()
 })
 
 it('suppresses zero-base changes and excludes an affected reference', () => {

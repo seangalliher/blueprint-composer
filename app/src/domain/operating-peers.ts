@@ -1,4 +1,4 @@
-import {pool} from './invoice-impact.js'
+import {pool,siteMix} from './invoice-impact.js'
 import {impactResult,impactWarning,start,validTransition,type SavedImpact} from './operating-impact.js'
 import {reportKey,type Report} from './operating-history.js'
 
@@ -76,7 +76,8 @@ export function comparison(group:Peer[],reference?:Peer){
       return {...t,mean:t.minutes/t.cases,rate:100*t.reopened/t.cases}
     }
     const before=read('before'),after=read('after')
-    return {before,after,change:after.mean-before.mean,points:after.rate-before.rate}
+    return {before,after,change:after.mean-before.mean,points:after.rate-before.rate,
+      mix:siteMix(sites.map(p=>p.result!))}
   }
   const overall=totals(group)
   const byCompany=grouped(group,p=>p.companyId)

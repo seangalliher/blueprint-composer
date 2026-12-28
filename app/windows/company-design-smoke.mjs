@@ -1331,7 +1331,7 @@ try {
       reference:'South register',target:'South office',confirmed:true})
     await write(orgPath+'/impact',{selection:{...selection,compare:'2025-03-09',date:'2025-03-22',before:southSeq,after:southSeq},
       process,previous:priorReviews.length+1,rolloutEvidence:{began:'2025-03-10',adopted:'2025-03-12',source:'South deployment log'},
-      baseline:{...eastBaseline,before:{...baseline.before,source:'South A'}},after:{...after,minutes:12000,reopened:10,source:'South B'},
+      baseline:{...eastBaseline,before:{...baseline.before,source:'South A'}},after:{...after,cases:500,eligible:500,minutes:6000,reopened:5,source:'South B'},
       comparable:true,decision:'Keep',reason:'Second rollout',revisit:'2099-01-01',confirmed:true})
     await page.goto(api.replace('/api/','/?view=portfolio'))
     await field('Company').selectOption({label:'Northwind · NW01'})
@@ -1380,7 +1380,10 @@ try {
     await south.selectOption('group')
     await expect(agreeSites).not.toBeChecked()
     await agreeSites.press('Space')
-    await expect(historyPanel).toContainText('Combined · 2,000 → 2,000 cases · 20 → 13 min per case')
+    await expect(historyPanel).toContainText('Combined · 2,000 → 1,500 cases · 20 → 13.333 min per case')
+    await historyPanel.getByText('What if each site kept its original share of cases?',{exact:true}).press('Enter')
+    await expect(historyPanel.getByText(/Reported 13.333333 · With original shares 13/)).toBeVisible()
+    await expect(historyPanel.getByText(/Reported 3.666667% · With original shares 3%/)).toBeVisible()
     await expect(historyPanel).toContainText('South deployment log')
     await checkAccess(page,'Staggered rollout comparison')
     await basis.selectOption('calendar')

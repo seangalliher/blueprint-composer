@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
+import {SiteMix} from '../components/SiteMix'
 import {OperatingTrend} from '../components/OperatingTrend'
 import {aligned,comparison,peer,timing,rolloutMarker} from './operating-peers'
 import {followUps,type SavedImpact,type PerformancePlan} from './operating-impact'
@@ -24,6 +25,24 @@ it('compares the difference of changes and keeps the reference outside the total
   expect(comparison([main],{...ref,stable:false}).gap).toBeTruthy()
   expect(comparison([main,{...ref,result:null}]).gap).toBeTruthy()
 })
+it('detects an apparent improvement caused by moving cases to the faster site',()=>{
+  function site(name:string, volume:number, minutes:number, rate:number){
+    const end=1000-volume
+    const at={...report,target:name}
+    return peer({...row,beforeReport:at,afterReport:at,
+      baseline:{...row.baseline,before:{...before,eligible:volume,cases:volume,minutes:volume*minutes,reopened:volume*rate/100}},
+      after:{...before,eligible:end,cases:end,minutes:end*(minutes+1),reopened:end*(rate+1)/100}},'North',[],[at])!
+  }
+  const slow=site('Slow',800,20,10),fast=site('Fast',200,5,0)
+  const comparisonSites=comparison([slow,fast],ref)
+  const mix=comparisonSites.overall?.mix
+  expect(mix?.minutes).toMatchObject({baseline:17,actual:9,fixed:18,reversed:true})
+  expect(mix?.reopened).toMatchObject({baseline:8,actual:3,fixed:9,reversed:true})
+  expect(renderToStaticMarkup(createElement(SiteMix,{mix:mix!}))).toContain('reverse the trend for handling time and reopening rate')
+  expect(comparison([slow,fast]).overall?.mix).toEqual(mix)
+  expect(comparison([main,ref]).overall?.mix).toBeNull()
+})
+
 it('weights by cases, preserving the smaller company regression',()=>{
   const small={...before,cases:100,eligible:100,minutes:2000,reopened:2}
   const local=peer({...row,beforeReport:other,afterReport:other,baseline:{...row.baseline,before:small},
