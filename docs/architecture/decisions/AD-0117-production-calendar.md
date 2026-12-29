@@ -35,3 +35,20 @@ overtime. Show other dependencies as manual or unsupported. Do not map
 these examples to ERP configuration keys, infer scheduling feasibility,
 alter the saved template or issue writes. Retain separate gates for real
 permission checks, scheduling tests and independently verified captures.
+
+## Compare reported working times against a reusable design
+
+Keep the fictional trials intact. In a separate, temporary review, resolve
+two different local company IDs to saved Finance designs in one environment.
+Bind each legal entity to a site and assembly station. Require a named shared
+calendar, a working date and a reported check date. Re-read the two saved
+designs on explicit comparison. Clear results after edits and discard local
+inputs on rebinding or a plan change. No observations or decisions travel in
+the shift file. Do not access the ERP or publish a template from this panel.
+
+Compare same-day working intervals in local plant time. Normalize order and
+adjacent periods. Reject overlap, unknown times, overnight shifts and zero
+duration. Missing prerequisites, denied access and incomplete reads cannot
+establish an empty day. A site-specific approval reference and date range
+apply only to the exact approved intervals. Report the effect on one day
+of assembly, without promising a delivery date or certifying scheduling.

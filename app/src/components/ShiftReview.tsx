@@ -1,3 +1,5 @@
+import type {Directory} from '../domain/companies'
+import { PlantReview } from './PlantReview'
 import { useState } from 'react'
 import {
   compareCalendar,
@@ -13,7 +15,7 @@ import {
 } from '../domain/production-calendar'
 import { downloadText } from '../ui/workbench'
 
-export function ShiftReview() {
+export function ShiftReview({companies}:{companies:Directory['companies']}) {
   const [design, set] = useState(initialShift)
   const [minutes, enter] = useState(String(initialShift.required))
   const valid = minutes === String(design.required)
@@ -135,6 +137,7 @@ export function ShiftReview() {
           Plan to produce · The production planner checks start times and resource availability. Confirm
           material delivery with the buyer before promising a date.
         </p>
+        {valid && <PlantReview key={exportShift(design)} design={design} companies={companies}/>}
         <details>
           <summary>Coverage and reuse</summary>
           <p>
