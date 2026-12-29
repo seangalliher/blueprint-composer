@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { firstReviewTimes, inspectSuggestion, portableTrial, readTrial, shareQuestions, shareRequest, trialInput, openTrials, trialCase, trialSummary, trialPolicy, type Trial } from './invoice-trial'
+import { compareRetest, firstReviewTimes, inspectSuggestion, portableTrial, readTrial, shareQuestions, shareRequest, trialInput, openTrials, trialCase, trialSummary, trialPolicy, type Trial } from './invoice-trial'
 
 const initial:Trial={
   id:'first',company:'A',process:'p',version:1,processVersion:1,revision:1,blueprint:'design',
@@ -8,6 +8,23 @@ const initial:Trial={
   expected:'AP - routine review',result:'Buyer - verify price',action:'Request a revision',
 }
 const pass:Trial={...initial,id:'second',action:'Accept local result',previous:initial.id,result:initial.expected}
+it('compares against the selected rehearsal and separates policy from expectations',()=>{
+  const revised={...pass,version:4,processVersion:3,percent:2,revision:2}
+  expect(compareRetest(initial,revised)).toEqual({
+    verdict:'Now meets expectation',policy:'Aligned → Different',target:'1% (unchanged)',
+    rule:'1% → 2%',route:'Buyer - verify price → AP - routine review',
+    design:'v1 → v4',process:'v1 → v3',blueprint:'v1 → v2',
+  })
+  expect(compareRetest(revised,initial)).toMatchObject({
+    verdict:'No longer meets expectation',policy:'Different → Aligned',
+  })
+  expect(compareRetest(initial,initial).verdict).toBe('Still misses expectation')
+  expect(compareRetest(revised,{...revised,blueprint:'replacement',companyPercent:2})).toMatchObject({
+    verdict:'Still meets expectation',policy:'Different → Aligned',blueprint:'v2 → different blueprint v2',
+    target:'1% → 2%',route:'AP - routine review (unchanged)',
+  })
+})
+
 it('counts only the first recorded review per saved design in this process journal',()=>{
   const baseline={company:'A',version:1,fingerprint:'abc',date:'2026-01-01T00:00:00Z'}
   const trial={...initial,time:'2026-01-01T01:12:30Z'}

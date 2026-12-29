@@ -108,6 +108,27 @@ export function trialPolicy({companyPercent,percent,result}:Pick<Trial,'companyP
   return {target,matches}
 }
 
+type ReviewPoint = Pick<Trial,'companyPercent'|'percent'|'result'|'revision'|'version'|'blueprint'|'processVersion'>
+
+export function compareRetest(original:ReviewPoint & Pick<Trial,'expected'>, next:ReviewPoint) {
+  const wasMatch=original.expected===original.result
+  const nowMatch=original.expected===next.result
+  const alignment=(point:ReviewPoint)=>trialPolicy(point).matches?'Aligned':'Different'
+  const change=(from:string,to:string)=>from===to ? from+' (unchanged)' : from+' → '+to
+  return {
+    verdict:nowMatch ? wasMatch?'Still meets expectation':'Now meets expectation'
+      :wasMatch?'No longer meets expectation':'Still misses expectation',
+    policy:change(alignment(original),alignment(next)),
+    target:change(original.companyPercent+'%',next.companyPercent+'%'),
+    rule:change(original.percent+'%',next.percent+'%'),
+    route:change(original.result,next.result),
+    design:change('v'+original.version,'v'+next.version),
+    process:change('v'+original.processVersion,'v'+next.processVersion),
+    blueprint:original.blueprint===next.blueprint ? change('v'+original.revision,'v'+next.revision)
+      :'v'+original.revision+' → different blueprint v'+next.revision,
+  }
+}
+
 export function portableTrial(trial:Trial) {
   return JSON.stringify(suggestion.parse({scenario:trial.scenario,expected:trial.expected}),null,2)
 }

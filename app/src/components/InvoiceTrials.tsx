@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { checkPriceRule, currentStep, type CompanyView } from '../domain/company-design'
-import { firstReviewTimes, openTrials, trialSummary, trialPolicy, type TrialSummary, portableTrial, inspectSuggestion, questions, shareQuestions, shareRequest, type ReviewRequest, topics, type Topic, type TrialSuggestion, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
+import { compareRetest, firstReviewTimes, openTrials, trialSummary, trialPolicy, type TrialSummary, portableTrial, inspectSuggestion, questions, shareQuestions, shareRequest, type ReviewRequest, topics, type Topic, type TrialSuggestion, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
 import { downloadText, requestJson } from '../ui/workbench'
 import './InvoiceTrials.css'
 
@@ -38,6 +38,20 @@ function PolicyComparison({companyPercent,percent,result}:Pick<Trial,'companyPer
     <p>Company target · {companyPercent}% · {target}</p>
     {!matches && <p>Workflow simulation · {percent}% · {result}</p>}
   </div>
+}
+
+function RetestComparison({before,after}:{before:Trial; after:Parameters<typeof compareRetest>[1]}) {
+  const change=compareRetest(before,after)
+  return <section className="trial-policy" aria-label="Retest comparison">
+    <strong>{change.verdict}</strong>
+    <p>Reviewer · {change.route}</p>
+    <p>Company limit · {change.target}<br/>Workflow limit · {change.rule}<br/>Policy alignment · {change.policy}</p>
+    <details>
+      <summary>Compare versions and original feedback</summary>
+      <p>Company design · {change.design}<br/>Process · {change.process}<br/>Blueprint · {change.blueprint}</p>
+      <p>{before.action} · {before.owner} · {before.feedback}</p>
+    </details>
+  </section>
 }
 
 function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items:Trial[])=>void}) {
@@ -103,8 +117,11 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
     {ready && result ? <fieldset disabled={busy}>
       <legend>{p.owner} · {links[0].label}</legend>
       <p ref={heading} tabIndex={-1}>Saved company design v{latest.version} · Target {price.points===100?1:2}% · Adopted blueprint v{p.revision} · {p.priceRule}%</p>
-      {retry ? <p>Retesting trial {history.length-history.indexOf(retry)} · Design v{retry.version} · Blueprint v{retry.revision} · {retry.percent}% · {retry.result}. Keep the original expectation.
-        <button type="button" onClick={()=>reset('')}>Cancel retest</button></p> : <>
+      {retry ? <>
+        <RetestComparison before={retry} after={{version:latest.version,processVersion:p.version,
+          blueprint:p.blueprint,revision:p.revision,percent:p.priceRule!,companyPercent:price.points!/100,result:result.route}}/>
+        <p>Retesting trial {history.length-history.indexOf(retry)} with the original expectation.
+        <button type="button" onClick={()=>reset('')}>Cancel retest</button></p></> : <>
         <label>Import expectation<input type="file" accept=".json" onChange={e=>{
           const file=e.target.files?.[0]
           e.target.value=''
@@ -174,7 +191,10 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
           <p>Original expectation · {item.reference.expected}<br/>Shared simulation · {item.reference.simulated}</p>
           <ul>{item.reference.topics.map(t=><li key={t}>{questions[t]}</li>)}</ul>
         </details>}
-        {prior && <p>Retest of trial {history.length-history.indexOf(prior)} · {prior.percent}% → {item.percent}% · {prior.result} → {item.result}</p>}
+        {prior && <>
+          <p>Retest of trial {history.length-history.indexOf(prior)}</p>
+          <RetestComparison before={prior} after={item}/>
+        </>}
         <p>{item.owner} · {item.feedback}</p>
         {item.topics && <>
           <ul>{item.topics.map(t=><li key={t}>{questions[t]}</li>)}</ul>

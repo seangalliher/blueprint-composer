@@ -1661,6 +1661,13 @@ Check **Progress** → **Local rehearsals** for open follow-ups by process.
 An investigation or revision request stays visible even if a separate trial
 passes. Retest the listed trial with its original expectation. Choosing
 **Accept local result** on a matching retest resolves that branch only.
+
+Before saving, compare the original and current simulated reviewers, company
+limits and workflow limits. A result can meet the reviewer's expectation while
+the workflow still differs from company policy. Expand **Compare versions and
+original feedback** to see the design, process and blueprint revisions and
+the original request. The saved retest keeps this comparison in local history
+even after further edits. It provides no evidence of a connected run.
 If you request another revision, the follow-up moves to the new trial.
 The dashboard omits reviewer names and feedback text.
 
