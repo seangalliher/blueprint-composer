@@ -29,6 +29,18 @@ foreach ($commit in 'b025f2e8a12e8df02c3fc2dacd8a9a9c81d2a133',(git rev-parse HE
 }
 $folder = [IO.Directory]::CreateTempSubdirectory('composer-check-').FullName
 try {
+  $studyCommit = 'cae92cb876870be0abb7bf686e6f0335a61fd069'
+  if (Get-ComposerStudyChecks ('a' * 40)) {throw 'Unexpected historical walkthrough'}
+  Assert-Refused { Write-ComposerStudyCheck $studyCommit 'other.mjs' $folder } 'Unexpected study check'
+  Assert-Refused { Write-ComposerStudyCheck ('a' * 40) 'home-smoke.mjs' $folder } 'Unexpected study check'
+  foreach ($script in 'home-smoke.mjs','collection-smoke.mjs') {
+    try {
+      Write-ComposerStudyCheck $studyCommit $script $folder
+      Assert-Refused { Write-ComposerStudyCheck $studyCommit $script $folder } 'Study check already present'
+    } finally {
+      Remove-Item -LiteralPath (Join-Path $folder "study-$script") -ErrorAction SilentlyContinue
+    }
+  }
   . "$PSScriptRoot/verify-notices.ps1"
   Assert-Refused { Confirm-ComposerNotices HEAD $folder $folder } 'Invalid notice source commit'
   $expectedNotice = Join-Path $folder 'expected.txt'

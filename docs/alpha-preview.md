@@ -1449,7 +1449,11 @@ app and the optional Studio bridge before running Setup. A high or critical
 advisory, mismatched lockfile or missing report stops verification. This check
 does not cover native dependencies or establish redistribution rights.
 
-Both modes run the same Edge checks before adding the optional connector.
+Both modes run Edge checks before adding the optional connector. The pinned
+first-use build `cae92cb` uses its original Home and collection walkthroughs,
+verified by SHA-256. The later return-to-company navigation and expanded
+library scope controls are absent in that build. Other builds run the current
+walkthroughs. A failed walkthrough never triggers a fallback.
 Candidates starting at b025f2e run local setup with npm in offline mode. The
 check compares installed packages with the candidate lockfile and exercises
 setup details and the bundled Returns procedure. Older installers still use

@@ -116,9 +116,19 @@ foreach($attempt in 1..2) {
     $previous = $env:PBC_A11Y
     try {
       $env:PBC_A11Y = '1'
-      node windows/home-smoke.mjs --installed
+      . "$PSScriptRoot/release-check.ps1"
+      $prefix = ''
+      $studyChecks = Get-ComposerStudyChecks $ExpectedCommit
+      if ($studyChecks) {
+        foreach ($file in $studyChecks.Keys) {
+          Write-ComposerStudyCheck $ExpectedCommit $file $PSScriptRoot
+        }
+        $prefix = 'study-'
+        Write-Output "Using reviewed Home and collection checks for first-use build $ExpectedCommit"
+      }
+      node "windows/${prefix}home-smoke.mjs" --installed
       if ($LASTEXITCODE) {throw 'Installed company Home walkthrough failed'}
-      node windows/collection-smoke.mjs --installed
+      node "windows/${prefix}collection-smoke.mjs" --installed
       if ($LASTEXITCODE) {throw 'Installed invoice collection walkthrough failed'}
       if ($checkBundle) {
         node windows/source-workflow-smoke.mjs --installed --sop-only

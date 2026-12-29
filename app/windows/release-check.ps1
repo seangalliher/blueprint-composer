@@ -188,6 +188,30 @@ function Confirm-ComposerRelease {
   }
 }
 
+# The pinned first-use build predates changes to the library and Home.
+# Only these two reviewed scripts may come from history. Never load tests
+# selected by a run ID, an arbitrary input commit or a failed assertion.
+function Get-ComposerStudyChecks([string]$Commit) {
+  if ($Commit -cne 'cae92cb876870be0abb7bf686e6f0335a61fd069') {return}
+  return [ordered]@{
+    'home-smoke.mjs' = '1383b10848ac5a8adcffb5cf610c313ce0fa4f302bddcda5c40bc11e9df75751'
+    'collection-smoke.mjs' = '52a3f5230d6894e84d05a16bf23c5a27e0dd9fc2e8a4d92785ef48839504509d'
+  }
+}
+
+function Write-ComposerStudyCheck([string]$Commit, [string]$File, [string]$Folder) {
+  $checks = Get-ComposerStudyChecks $Commit
+  if (!$checks -or $File -cnotin $checks.Keys) {throw 'Unexpected study check'}
+  if ($PSVersionTable.PSVersion -lt [version]'7.4') {throw 'Binary Git output requires PowerShell 7.4'}
+  $repo = Split-Path (Split-Path $PSScriptRoot)
+  $path = Join-Path $Folder "study-$File"
+  if (Test-Path -LiteralPath $path) {throw 'Study check already present'}
+  git -C $repo show "${Commit}:app/windows/$File" > $path
+  if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant() -cne $checks[$File]) {
+    throw 'Study check failed integrity verification'
+  }
+}
+
 # Installer versions alone cannot distinguish the offline and earlier Alpha 34 builds.
 # Require a full main checkout so missing history cannot silently reduce coverage.
 function Test-ComposerBundledDesigner([string]$Commit) {
