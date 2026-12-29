@@ -1,5 +1,5 @@
 import type { adoptionImpact } from './adoption-impact'
-import { controlChanges } from './control-changes.js'
+import { controlChanges, missingOwner } from './control-changes.js'
 import type { Blueprint } from './contracts.js'
 
 // Follow every possible route, including retries. Conditions aren't evaluated here.
@@ -74,6 +74,30 @@ export function controlGraph(b: Blueprint) {
 
 type Graph = NonNullable<ReturnType<typeof controlGraph>>
 
+// A changed label may mean a new route or a rename. Show both footprints
+// without inferring equivalence from the destination or the order of exits.
+type Exits = ReturnType<Graph['branches']>
+export function unmatchedExits(
+  a: Graph, prior: Exits, b: Graph, next: Exits, priorKey: (key: string) => string | undefined,
+) {
+  const unmatched = new Set(prior.keys())
+  const later: string[] = []
+  function summary(graph: Graph, exit: { name: string; steps: Set<string> }) {
+    const targets = [...exit.steps].map(id => graph.nodes.get(id)!)
+      .filter(n => n.kind === 'action' || n.kind === 'end')
+    const labels = targets.slice(0, 3).map(n => n.label).join(', ')
+    return exit.name + ' → ' + (targets.length
+      ? labels + (targets.length > 3 ? ' and ' + (targets.length - 3) + ' more' : '')
+      : 'no action or outcome found on this pass')
+  }
+  for (const [key, exit] of next) {
+    const earlier = priorKey(key)
+    if (earlier && prior.has(earlier)) unmatched.delete(earlier)
+    else later.push('Unmatched later exit · ' + summary(b, exit))
+  }
+  return [...Array.from(unmatched, key => 'Unmatched earlier exit · ' + summary(a, prior.get(key)!)), ...later]
+}
+
 // An earlier sign-off can survive a shortcut around a later pair of reviewers.
 // For each action, block the last possible reviewers on the original routes.
 // A new or unmapped approval requires separate review and is never assumed bypassed.
@@ -122,13 +146,15 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
     if (match?.kind!=='approval') issues.push('No approval at this step.')
     else {
       if (!b.all.has(id)) issues.push('Approval is unreachable.')
-      if (!match.lane.trim() || /^unassigned$/i.test(match.lane.trim())) issues.push('No role assigned.')
+      if (missingOwner(match.lane)) issues.push('No role assigned.')
       else if (match.lane!==step.lane) review.push('Role changed to '+match.lane+'.')
       if (match.label!==label || match.description!==step.description) review.push('Decision wording changed.')
       if (a.routes(id)!==b.routes(id)) review.push('Decision exits changed.')
       if (a.all.has(id) && b.all.has(id)) {
         const original=a.branches(id)
-        for (const [key,branch] of b.branches(id)) {
+        const currentExits=b.branches(id)
+        review.push(...unmatchedExits(a,original,b,currentExits,key => key))
+        for (const [key,branch] of currentExits) {
           const prior=original.get(key)
           if (!prior) continue
           if (branch.ambiguous || prior.ambiguous)

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { controlChanges } from './control-changes'
 import { initialLinks, inspectLinks } from './step-map'
 import { checkApprovals, draftApprovalChecks, sharedRevisionReview } from './approval-regression'
 import { getSeedBlueprints } from './seeds'
@@ -15,6 +16,43 @@ const shared:Blueprint = {
   nodes:[node('start','trigger'),node('review','approval'),node('save','action'),node('finish','end'),node('stop','end')],
   edges:[edge('start','review'),edge('review','save'),edge('review','stop'),edge('save','finish'),edge('save','review')],
 }
+
+it.each([' TBD ', 'unknown', 'Unassigned', '  '])('treats a placeholder reviewer as missing across draft, company and version checks · %s', lane => {
+  const next = structuredClone(shared)
+  next.nodes[1].lane = lane
+  expect(controlChanges(shared, next)[0].warning).toContain('Assign a control owner')
+  expect(checkApprovals(shared, next)?.[0].issues).toContain('No role assigned.')
+  expect(inspectLinks(shared, next, initialLinks(shared, next)).forward[1].concerns).toContain('Missing owner')
+})
+
+it('surfaces both sides of an unmatched approval exit without guessing that it was renamed', () => {
+  const before = structuredClone(shared)
+  before.edges[1].label = 'Approved'
+  before.edges[2].label = 'Rejected'
+  const after = structuredClone(before)
+  after.edges[2] = { ...edge('review','save'), label:'Timeout' }
+  const findings = [
+    'Unmatched earlier exit · Rejected → stop',
+    'Unmatched later exit · Timeout → save, finish',
+  ]
+  expect(draftApprovalChecks(before,after)?.findings[0].review).toEqual(expect.arrayContaining(findings))
+  expect(inspectLinks(before,after,initialLinks(before,after)).forward[1].concerns).toEqual(expect.arrayContaining(findings))
+  after.edges[2] = { ...edge('review','review'), label:'Timeout' }
+  expect(checkApprovals(before,after)?.[0].review).toContain('Unmatched later exit · Timeout → no action or outcome found on this pass')
+  after.edges.splice(2,1)
+  expect(checkApprovals(before,after)?.[0].review).toContain(findings[0])
+})
+
+it('counts extra reachable outcomes once, stops at a new decision and excludes private details', () => {
+  const after = structuredClone(shared)
+  after.nodes.push(node('retry','rule'), node('one','end'), node('two','end'), node('three','end'), node('four','end'))
+  after.nodes.at(-1)!.description = 'Private rationale'
+  after.edges.push({ ...edge('review','retry'), label:'Retry' },
+    ...['one','two','three','four','review','one'].map(id => edge('retry',id)))
+  const findings = checkApprovals(shared,after)![0].review
+  expect(findings).toContain('Unmatched later exit · Retry → one, two, three and 1 more')
+  expect(findings.join(' ')).not.toContain('Private rationale')
+})
 
 it('traces a new shortcut around a specific approval even when a different reviewer remains', () => {
   const next = structuredClone(shared)

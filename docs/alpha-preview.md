@@ -1016,7 +1016,14 @@ inspector. Composer compares the draft with all approvals in the saved version.
 For example, a revision path may now reach a save action without going back to
 the reviewer. Check final outcomes too. A rejected request might now end at
 “Review complete” instead of “Revision required” even though no actions changed.
-Composer flags the newly reachable outcome and the lost route. Undo the edit to clear the comparison. The local check follows
+Composer flags the newly reachable outcome and the lost route. If an exit
+is added, removed or renamed, compare the unmatched earlier and later exits.
+Each lists up to three reachable actions or outcomes and counts any others.
+Follow the diagram to inspect additional destinations. A matching destination
+alone cannot establish that two labels mean the same thing. Blank roles,
+**Unassigned**, **TBD** and **Unknown** all need an owner.
+
+Undo the edit to clear the comparison. The local check follows
 possible paths without evaluating live conditions or invoking any agent.
 Review graphs over 200 steps or 600 connections manually.
 

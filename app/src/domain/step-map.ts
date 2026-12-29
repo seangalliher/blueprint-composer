@@ -1,5 +1,5 @@
-import { sameEvidence } from './control-changes.js'
-import { controlGraph, finalReviewPaths } from './approval-regression.js'
+import { sameEvidence, missingOwner } from './control-changes.js'
+import { controlGraph, finalReviewPaths, unmatchedExits } from './approval-regression.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts.js'
 
@@ -82,7 +82,9 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
         return (kind==='action' || kind==='end') && later.nodes.get(l.to)?.kind===kind && earlier.all.has(l.from)
       })
       const mapped = new Set(targets.map(link => link.to))
-      for (const [key, outcome] of later.branches(checks[0].id)) {
+      const currentExits = later.branches(checks[0].id)
+      concerns.push(...unmatchedExits(earlier, prior, later, currentExits, priorExit))
+      for (const [key, outcome] of currentExits) {
         const previous = priorExit(key)
         const original = previous && prior.get(previous)
         if (outcome.ambiguous || (original && original.ambiguous)) {
@@ -165,7 +167,7 @@ export function inspectLinks(before: Blueprint, after: Blueprint, links: Links, 
     const control = ['approval', 'decision', 'rule', 'action'].includes(step.kind)
     if (historyOnly) return { step, targets, concerns, bypass:undefined }
     if (!targets.length) concerns.push(control ? 'Unmapped control' : 'No successor')
-    if (targets.some((n) => !n.lane.trim() || /^(unassigned|unknown|tbd)$/i.test(n.lane.trim())))
+    if (targets.some((n) => missingOwner(n.lane)))
       concerns.push('Missing owner')
     const bypass = control && review ? review(step.id, targets.filter(n => n.kind === step.kind), concerns) : undefined
     if (step.kind === 'trigger') {

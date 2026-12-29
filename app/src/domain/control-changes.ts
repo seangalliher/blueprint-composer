@@ -1,5 +1,7 @@
 import type { Blueprint, EvidenceSource, ProcessNode } from './contracts'
 
+export const missingOwner = (lane: string) => !lane.trim() || /^(unassigned|unknown|tbd)$/i.test(lane.trim())
+
 export const isControl = (node: ProcessNode) =>
   ['approval', 'rule', 'decision'].includes(node.kind)
 
@@ -71,7 +73,7 @@ export function controlChanges(saved: Blueprint, draft: Blueprint) {
         })
     }
     if (!changes.length) return []
-    const unassigned = after && isControl(after) && (!after.lane.trim() || /^unassigned$/i.test(after.lane.trim()))
+    const unassigned = after && isControl(after) && missingOwner(after.lane)
     const warnings: string[] = []
     if (!after || !isControl(after)) warnings.push('Control removed')
     else {
