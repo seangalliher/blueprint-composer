@@ -38,6 +38,39 @@ test('four sequences balance both task and view and compute paired medians', () 
     [32.5, 32.5],
   )
 })
+test('distinguishes balanced assignments from selective timing and order effects', () => {
+  const sessions = sequences.map(fixture)
+  for (const p of sessions) p.rounds[1].seconds = 15
+  const all = report(sessions)
+  assert.equal(all.timing.balanced, true)
+  assert.deepEqual(all.timing.byFirst, [ -15, 15 ])
+  assert.equal(all.timing.reversal, true)
+  assert.equal(all.pairedDelta, 0)
+  sessions[1].rounds[0].scores[1] = false
+  const partial = report(sessions)
+  assert.ok(partial.balanced)
+  assert.equal(partial.timing.balanced, false)
+  assert.deepEqual(partial.timing.counts, [1, 0, 1, 1])
+  assert.equal(partial.newAuthorityErrors, 1)
+  assert.equal(partial.first[1].misses[1], 1)
+  assert.equal(partial.first[1].correct, 1)
+  assert.equal(partial.first[1].seconds, 30)
+})
+
+test('preserves first exposure even if the second round needs assistance', () => {
+  const a = fixture('A')
+  a.rounds[1].hint = true
+  const b = fixture('B')
+  b.rounds[0].fallback = 'Preferred 2D'
+  const result = report([a, b])
+  assert.equal(result.usable, 0)
+  assert.deepEqual(result.first.map(r => r.rounds), [1, 0])
+  assert.deepEqual(result.assigned.map(r => r.rounds), [2, 2])
+  assert.deepEqual(result.timing.byFirst, [null, null])
+  assert.equal(result.timing.balanced, false)
+  assert.equal(result.timing.reversal, false)
+})
+
 test('keeps stops, authority errors and fallbacks visible', () => {
   const sessions = sequences.map(fixture)
   sessions[0].rounds[1].fallback = 'Preferred 2D'

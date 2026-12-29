@@ -257,6 +257,15 @@ export function trial({ model, load, flat, pause }) {
           data.newAuthorityErrors +
           '.',
       )
+      const { timing } = data
+      line('Correct pairs used for timing · A/B/C/D ' + timing.counts.join('/') + '. ' +
+        (timing.balanced ? 'Timing sample balanced by sequence.' :
+          'Timing sample unbalanced or incomplete. Do not use speed alone to choose a view.'))
+      line('Median seconds for 3D minus 2D by starting view · ' +
+        views.map((view,i) => view + ' first ' + (timing.byFirst[i] ?? 'unknown')).join(' · ') +
+        '. Negative values favor 3D. Positive values favor 2D.')
+      if (timing.reversal) line('The faster view changes with presentation order. Check for a practice effect before drawing conclusions.')
+      if (data.newAuthorityErrors) line('Review every new approval misunderstanding before considering 3D for release.')
       function group(label, rows) {
         output.append(make('h3', label))
         rows.forEach((r, i) => {
@@ -294,6 +303,9 @@ export function trial({ model, load, flat, pause }) {
         })
       }
       group('All assigned rounds', data.assigned)
+      group('First attempt only · unaided, uninterrupted, no switch', data.first)
+      line('First attempts by sequence A/B/C/D · ' + data.firstCounts.join('/') +
+        '. Later help or a view switch does not remove a valid first attempt. Check case balance before comparing.')
       group('Unaided pairs without interruptions or switches', data.comparison)
       tasks.forEach((task, i) => group(task + ' · unaided pairs', data.tasks[i]))
       paths.forEach((path, i) => {

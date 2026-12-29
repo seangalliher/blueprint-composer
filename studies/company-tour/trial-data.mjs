@@ -79,24 +79,36 @@ export function report(files) {
   const signature = (p) => JSON.stringify(p, Object.keys({ ...p, ...p.rounds[0] }).sort())
   if (new Set(pairs.map(signature)).size !== pairs.length)
     throw Error('Identical sessions found. Review the originals.')
-  const usable = pairs.filter((p) =>
-    p.rounds.every((r) => !r.hint && !r.interrupted && r.fallback === 'None'),
-  )
-  const counts = sequences.map((s) => usable.filter((p) => p.sequence === s).length)
+  const unaided = (r) => !r.hint && !r.interrupted && r.fallback === 'None'
+  const usable = pairs.filter((p) => p.rounds.every(unaided))
+  const sequenceCounts = (rows) => sequences.map((s) => rows.filter((p) => p.sequence === s).length)
+  const balanced = (values) => values[0] > 0 && new Set(values).size === 1
+  const counts = sequenceCounts(usable)
   const group = (ps) => views.map((view) => tally(ps.flatMap((p) => p.rounds.filter((r) => r.view === view))))
   const paired = usable.map((p) => views.map((view) => p.rounds.find((r) => r.view === view)))
-  const correct = paired.filter((pair) => pair.every((r) => !r.stopped && r.scores.every(Boolean)))
+  // Keep first exposure independent of help or fallback in the second round.
+  const first = pairs.filter((p) => unaided(p.rounds[0]))
+  const correct = usable.filter((p) => p.rounds.every((r) => !r.stopped && r.scores.every(Boolean)))
+  const difference = ({rounds:[a,b]}) => a.view === '2D' ? b.seconds - a.seconds : a.seconds - b.seconds
+  const timed = sequenceCounts(correct)
+  const byFirst = views.map(view => median(correct.filter(p => p.rounds[0].view === view).map(difference)))
   const clean = usable.flatMap((p) => p.rounds)
   return {
     bothCorrect: correct.length,
-    pairedDelta: median(correct.map(([flat, spatial]) => spatial.seconds - flat.seconds)),
+    pairedDelta: median(correct.map(difference)),
+    first: views.map(view => tally(first.map(p => p.rounds[0]).filter(r => r.view === view))),
+    firstCounts: sequenceCounts(first),
+    timing: {
+      counts: timed, balanced: balanced(timed), byFirst,
+      reversal: byFirst.every(v => v !== null) && byFirst[0] * byFirst[1] < 0,
+    },
     newAuthorityErrors: paired.filter(
       ([flat, spatial]) => flat.scores[1] && !spatial.stopped && !spatial.scores[1],
     ).length,
     total: pairs.length,
     usable: usable.length,
     counts,
-    balanced: counts[0] > 0 && new Set(counts).size === 1,
+    balanced: balanced(counts),
     assigned: group(pairs),
     comparison: group(usable),
     tasks: tasks.map((task) =>

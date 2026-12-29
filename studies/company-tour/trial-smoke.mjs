@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { createRequire } from 'node:module'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
-import { decode } from './trial-data.mjs'
+import { assignment, decode } from './trial-data.mjs'
 const { chromium, expect } = createRequire(new URL('../../app/package.json', import.meta.url))(
   '@playwright/test',
 )
@@ -81,6 +81,8 @@ try {
     buffer: Buffer.from(JSON.stringify(result)),
   })
   await expect(at('report')).toContainText('Unbalanced')
+  await expect(at('report')).toContainText('First attempts by sequence A/B/C/D · 1/0/0/0')
+  await expect(at('report')).toContainText('Timing sample unbalanced or incomplete')
   await checkAccess(page, 'Tour trial report')
   const reportPending = page.waitForEvent('download')
   await at('report').getByText('Download summary').click()
@@ -88,6 +90,20 @@ try {
   const summary = []
   for await (const c of await reportFile.createReadStream()) summary.push(c)
   assert.match(Buffer.concat(summary).toString(), /Correct in both views · 0/)
+  assert.match(Buffer.concat(summary).toString(), /2D first unknown · 3D first unknown/)
+  const balanced = ['A','B','C','D'].map((sequence,i) => {
+    const copy = structuredClone(result)
+    copy.sequence = sequence
+    copy.rounds.forEach((round,j) => Object.assign(round,assignment(sequence,j),{
+      seconds:j ? 15 : 30, handoff:10, scores:[true,true,true,true],
+      fallback:'None', hint:false, interrupted:false, stopped:false,
+    }))
+    return {name:i+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(copy))}
+  })
+  await at('files').setInputFiles(balanced)
+  await expect(at('report')).toContainText('Timing sample balanced by sequence')
+  await expect(at('report')).toContainText('2D first -15 · 3D first 15')
+  await expect(at('report')).toContainText('The faster view changes with presentation order')
   await at('files').setInputFiles({
     name: 'broken.json',
     mimeType: 'application/json',
