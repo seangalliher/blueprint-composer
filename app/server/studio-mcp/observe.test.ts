@@ -723,7 +723,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
     const connection = new StudioConnection({
       openSession: async () => {
         await bridge.start()
-        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: [...authoringGrants,{tool:'copilot_studio_clear_read_cache',sideEffect:'session'}], negotiation: 'legacy' })
       },
     })
     try {
@@ -754,6 +754,21 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       expect(models.status).toBe('live')
       expect(seen.some(c => c.tool === 'get_copilot_studio_skills' && c.args.name === 'agent-authoring' && c.args.path === 'models.json')).toBe(true)
 
+      const account=(await connection.status()).signInKey!
+      for (const read of [observer.readEnvironmentCapacity.bind(observer),observer.readEnvironmentModels.bind(observer)]) {
+        const before=seen.length
+        await read(undefined,SANDBOX_ENV_ID,account)
+        expect(seen.length).toBe(before+1)
+        const status=connection.status.bind(connection)
+        const change=vi.spyOn(connection,'status').mockImplementation(async signal=>{
+          const actual=await status(signal)
+          return seen.length>before+1 ? {...actual,signInKey:'changed'} : actual
+        })
+        try {
+          await expect(read(undefined,SANDBOX_ENV_ID,account)).rejects.toMatchObject({code:'STUDIO_ENVIRONMENT_MISMATCH'})
+          expect(seen.length).toBe(before+2)
+        } finally { change.mockRestore() }
+      }
       const runs = await observer.listWorkflowRuns(FLOW_A_ID, 10)
       expect(runs.runs).toHaveLength(1)
       expect(seen.some(c => c.tool === 'manage_workflows' && c.args.action === 'list_runs' && (c.args.parameters as { limit?: number }).limit === 10)).toBe(true)

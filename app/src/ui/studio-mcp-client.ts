@@ -576,23 +576,26 @@ export function publishableDrafts(links: readonly WorkflowLink[], environmentId:
   return checkableDrafts(links, environmentId).filter(link => Boolean(link.serviceRevision) && link.blueprintVersion === blueprintVersion)
 }
 
-/** Reads the workflows of the selected environment. With the environment that the page shows, the service refuses the read when another is selected. */
-export async function fetchStudioMcpInventory(fetcher: typeof fetch = fetch, signal?: AbortSignal, expectedEnvironmentId?: string, expectedSignIn?: string): Promise<StudioInventoryReport> {
-  const query = expectedEnvironmentId ? `?environmentId=${encodeURIComponent(expectedEnvironmentId)}` : ''
-  const response = await fetcher(`/api/studio/mcp/inventory${query}`, {
+function studioRead(resource:'inventory'|'capacity'|'models', fetcher:typeof fetch, signal?:AbortSignal, environment?:string, signIn?:string) {
+  const query = environment ? '?environmentId='+encodeURIComponent(environment) : ''
+  return fetcher('/api/studio/mcp/'+resource+query, {
     signal,
-    ...(expectedSignIn ? { headers: { 'X-Composer-Sign-In': expectedSignIn } } : {}),
+    ...(signIn ? { headers: { 'X-Composer-Sign-In': signIn } } : {}),
   })
+}
+
+export async function fetchStudioMcpInventory(fetcher: typeof fetch = fetch, signal?: AbortSignal, expectedEnvironmentId?: string, expectedSignIn?: string): Promise<StudioInventoryReport> {
+  const response = await studioRead('inventory',fetcher,signal,expectedEnvironmentId,expectedSignIn)
   return parseResponse(response, studioInventoryReportSchema)
 }
 
-export async function fetchStudioMcpCapacity(fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<StudioCreditCapacity> {
-  const response = await fetcher('/api/studio/mcp/capacity', { signal })
+export async function fetchStudioMcpCapacity(fetcher: typeof fetch = fetch, signal?: AbortSignal, expectedEnvironmentId?: string, expectedSignIn?: string): Promise<StudioCreditCapacity> {
+  const response = await studioRead('capacity',fetcher,signal,expectedEnvironmentId,expectedSignIn)
   return parseResponse(response, studioCreditCapacitySchema)
 }
 
-export async function fetchStudioMcpModels(fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<StudioEnvironmentModelsResponse> {
-  const response = await fetcher('/api/studio/mcp/models', { signal })
+export async function fetchStudioMcpModels(fetcher: typeof fetch = fetch, signal?: AbortSignal, expectedEnvironmentId?: string, expectedSignIn?: string): Promise<StudioEnvironmentModelsResponse> {
+  const response = await studioRead('models',fetcher,signal,expectedEnvironmentId,expectedSignIn)
   return parseResponse(response, studioEnvironmentModelsResponseSchema)
 }
 

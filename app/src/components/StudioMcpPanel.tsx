@@ -292,8 +292,9 @@ function StudioMcpAuthoringSection({
     try {
       let nextModels: StudioEnvironmentModelsResponse | null = null
       try {
-        nextModels = await fetchStudioMcpModels()
-      } catch {
+        nextModels = await fetchStudioMcpModels(fetch,undefined,status.environment?.id,status.signInKey)
+      } catch (failure) {
+        if (failure instanceof StudioMcpClientError && failure.code==='STUDIO_ENVIRONMENT_MISMATCH') throw failure
         nextModels = null
       }
       const next = await validateStudioMcpDraft({
@@ -304,8 +305,9 @@ function StudioMcpAuthoringSection({
       })
       let nextCapacity: StudioCreditCapacity | null = null
       try {
-        nextCapacity = await fetchStudioMcpCapacity()
-      } catch {
+        nextCapacity = await fetchStudioMcpCapacity(fetch,undefined,status.environment?.id,status.signInKey)
+      } catch (failure) {
+        if (failure instanceof StudioMcpClientError && failure.code==='STUDIO_ENVIRONMENT_MISMATCH') throw failure
         nextCapacity = null
       }
       if (activeContextRef.current !== requestContext) return
@@ -846,12 +848,19 @@ export function StudioMcpPanel({
     capacityAbortRef.current = controller
     const timer = window.setTimeout(() => controller.abort(), CAPACITY_READ_MS)
     try {
-      const next = await fetchStudioMcpCapacity(fetch, controller.signal)
+      const current = statusRef.current
+      if (!scope || !current?.environment) return 'Select your Studio environment again.'
+      const next = await fetchStudioMcpCapacity(fetch, controller.signal,current.environment.id,current.signInKey)
       if (connectionEpochRef.current === epoch && scope && scope===connectionScope(statusRef.current)) setReadinessCapacity(next)
       return undefined
     } catch (failure) {
-      if (connectionEpochRef.current !== epoch) return undefined
+      if (connectionEpochRef.current !== epoch || scope!==connectionScope(statusRef.current)) return undefined
       setReadinessCapacity(null)
+      if (failure instanceof StudioMcpClientError && failure.code==='STUDIO_ENVIRONMENT_MISMATCH') {
+        setStatus(null)
+        setRefreshTick(tick=>tick+1)
+        return 'The Studio connection changed. Confirm your environment and check capacity again.'
+      }
       return controller.signal.aborted ? 'The Copilot Credit capacity was not read in time.' : failure instanceof Error ? failure.message : 'The Copilot Credit capacity could not be read.'
     } finally {
       window.clearTimeout(timer)

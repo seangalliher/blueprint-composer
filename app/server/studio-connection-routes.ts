@@ -1,7 +1,7 @@
 import { studioComparison } from '../src/domain/company-design.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import type { Express, RequestHandler } from 'express'
+import type { Express, Request, RequestHandler } from 'express'
 import { z } from 'zod'
 import { baselineTarget, type BaselineTarget } from '../src/domain/workflow-baseline.js'
 import type { CurrentState } from '../src/domain/current-state.js'
@@ -42,6 +42,20 @@ const selectionSchema = z.object({
 }).strict()
 const querySchema = z.string().trim().min(1).max(512)
 const environmentIdQuerySchema = z.string().trim().min(1).max(160)
+
+function studioReadScope(request:Request) {
+  const expectedSignIn = request.get('X-Composer-Sign-In')
+  if (expectedSignIn !== undefined && (!/^[a-f0-9]{32}$/.test(expectedSignIn) || !request.query.environmentId))
+    throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+  const rawEnvironmentId = request.query.environmentId
+  const expectedEnvironmentId = rawEnvironmentId === undefined
+    ? undefined
+    : typeof rawEnvironmentId === 'string'
+      ? environmentIdQuerySchema.safeParse(rawEnvironmentId)
+      : { success: false as const }
+  if (expectedEnvironmentId && !expectedEnvironmentId.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+  return {expectedEnvironmentId:expectedEnvironmentId?.data, expectedSignIn}
+}
 const jobIdSchema = z.string().trim().min(1).max(160).regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/)
 const workflowGuidSchema = z.string().trim().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
 const deploymentTarget = z.strictObject({
@@ -399,16 +413,7 @@ export function registerStudioConnectionRoutes(
 
   app.get('/api/studio/mcp/inventory', async (request, response) => {
     request.socket.setTimeout(60_000)
-    const expectedSignIn = request.get('X-Composer-Sign-In')
-    if (expectedSignIn !== undefined && (!/^[a-f0-9]{32}$/.test(expectedSignIn) || !request.query.environmentId))
-      throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
-    const rawEnvironmentId = request.query.environmentId
-    const expectedEnvironmentId = rawEnvironmentId === undefined
-      ? undefined
-      : typeof rawEnvironmentId === 'string'
-        ? environmentIdQuerySchema.safeParse(rawEnvironmentId)
-        : { success: false as const }
-    if (expectedEnvironmentId && !expectedEnvironmentId.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
+    const scope = studioReadScope(request)
     const registeredKeys = new Set<string>()
     for (const process of store.listProcesses()) {
       for (const link of process.workflows) {
@@ -416,7 +421,7 @@ export function registerStudioConnectionRoutes(
         if (identity) registeredKeys.add(`${identity.environmentId}/${identity.workflowId}`)
       }
     }
-    response.json(await withDisconnectSignal(response, signal => observer.listInventory(registeredKeys, { expectedEnvironmentId: expectedEnvironmentId?.data, expectedSignIn, signal })))
+    response.json(await withDisconnectSignal(response, signal => observer.listInventory(registeredKeys, { ...scope, signal })))
   })
 
   app.get('/api/studio/mcp/search', async (request, response) => {
@@ -633,13 +638,15 @@ export function registerStudioConnectionRoutes(
   })
 
   app.get('/api/studio/mcp/capacity', async (request, response) => {
+    const scope = studioReadScope(request)
     request.socket.setTimeout(60_000)
-    response.json(await withDisconnectSignal(response, signal => observer.readEnvironmentCapacity(signal)))
+    response.json(await withDisconnectSignal(response, signal => observer.readEnvironmentCapacity(signal, scope.expectedEnvironmentId, scope.expectedSignIn)))
   })
 
   app.get('/api/studio/mcp/models', async (request, response) => {
+    const scope = studioReadScope(request)
     request.socket.setTimeout(60_000)
-    const result = await withDisconnectSignal(response, signal => observer.readEnvironmentModels(signal))
+    const result = await withDisconnectSignal(response, signal => observer.readEnvironmentModels(signal, scope.expectedEnvironmentId, scope.expectedSignIn))
     if (result.status === 'live' && result.list) {
       hooks.onEnvironmentModelsObserved?.(result.list)
     }

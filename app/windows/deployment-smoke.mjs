@@ -141,6 +141,10 @@ try {
       return reply({environmentId:env.id,environmentName:env.name,workflows:[],unregisteredCount:0,
         skippedEntries:1,truncated:true,checkedAt:now})
     }
+    if(path.endsWith('/capacity') || path.endsWith('/models')) {
+      expect(req.headers()['x-composer-sign-in']).toBe(signInKey)
+      expect(new URL(req.url()).searchParams.get('environmentId')).toBe(env.id)
+    }
     if(path.endsWith('/capacity'))return reply({status:'known',available:50,entitled:50,used:0,payAsYouGo:false,environmentId:env.id,unit:'credits',checkedAt:now})
     if(path.endsWith('/unresolved'))return reply({attempts:[]})
     if(path.endsWith('/models'))return reply({status:'unavailable'})
@@ -274,8 +278,22 @@ try {
   await button('Save selection').click()
   const saved=await (await pending).path()
   await files.click()
+  let checkChangedConnection=true
   const validate=async()=>{
     await button('Review in Studio').first().click()
+    if (checkChangedConnection) {
+      checkChangedConnection=false
+      for (const endpoint of ['models','capacity']) {
+        await page.route('**/api/studio/mcp/'+endpoint+'?*',route=>route.fulfill({status:409,
+          json:{code:'STUDIO_ENVIRONMENT_MISMATCH',error:'Connection changed during '+endpoint}}),{times:1})
+        await button('Validate draft (read-only)').click()
+        await expect(page.getByText('Connection changed during '+endpoint)).toBeVisible()
+        await expect(page.getByLabel(/Confirm creating one unpublished/)).toHaveCount(0)
+        // Model guidance precedes validation. Capacity follows it, so only that attempt reached validate.
+        expect(validations.splice(0).map(v=>v.deployment.environmentId)).toEqual(endpoint==='capacity'?[env.id]:[])
+        expect(writes).toEqual([])
+      }
+    }
     await button('Validate draft (read-only)').click()
     await expect(button('Create draft in Copilot Studio')).toBeDisabled()
     await page.getByLabel(/Confirm creating one unpublished/).check()

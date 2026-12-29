@@ -554,16 +554,18 @@ export class StudioMcpObserver {
    * Reads the live model list for the connected environment from `get_copilot_studio_skills` (#46).
    * Falls back cleanly to static offline catalog guidance when the service does not return a parseable list.
    */
-  async readEnvironmentModels(signal?: AbortSignal): Promise<EnvironmentModelsResult> {
+  async readEnvironmentModels(signal?: AbortSignal, expectedEnvironmentId?: string, expectedSignIn?: string): Promise<EnvironmentModelsResult> {
     return this.connection.runExclusive(async () => {
-      const environment = await this.requireSignedInEnvironment()
-      const liveTools = await this.assertToolsApproved(['get_copilot_studio_skills'])
+      const environment = await this.requireSignedInEnvironment(signal,expectedEnvironmentId,expectedSignIn)
+      const liveTools = await this.assertToolsApproved(['get_copilot_studio_skills'], signal)
       const checkedAt = this.now().toISOString()
+      if (expectedSignIn) await this.connection.clearReadCache(signal)
       const outcome = await this.connection.callOnlineTool(
         'get_copilot_studio_skills',
         skillsModelListArguments(liveTools),
         { timeoutMs: 45_000, signal },
       )
+      if (expectedSignIn || expectedEnvironmentId) await this.requireSignedInEnvironment(signal,expectedEnvironmentId,expectedSignIn)
       if (outcome.isError) {
         return {
           status: 'fallback',
@@ -1154,15 +1156,17 @@ export class StudioMcpObserver {
     }, options.signal)
   }
 
-  async readEnvironmentCapacity(signal?: AbortSignal): Promise<CreditCapacityReport> {
+  async readEnvironmentCapacity(signal?: AbortSignal, expectedEnvironmentId?: string, expectedSignIn?: string): Promise<CreditCapacityReport> {
     return this.connection.runExclusive(async () => {
-      const environment = await this.requireSignedInEnvironment(signal)
+      const environment = await this.requireSignedInEnvironment(signal,expectedEnvironmentId,expectedSignIn)
       await this.assertToolsApproved(['get_consumption'], signal)
+      if (expectedSignIn) await this.connection.clearReadCache(signal)
       const outcome = await this.connection.callOnlineTool(
         'get_consumption',
         { action: 'environment_capacity', parameters: {} },
         { timeoutMs: 45_000, signal },
       )
+      if (expectedSignIn || expectedEnvironmentId) await this.requireSignedInEnvironment(signal,expectedEnvironmentId,expectedSignIn)
       if (outcome.isError || outcome.json === undefined) {
         return {
           status: 'unknown',

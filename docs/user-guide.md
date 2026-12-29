@@ -917,7 +917,10 @@ environment of an allowed type, have Copilot Studio tools online in it, have ver
 service contract and have Copilot Credit capacity, and says what to do next for the first
 one that does not pass. The capacity is read when you select an environment, as the last
 step of that action, and again by **Check capacity**; nothing reads it in the background.
-A read that takes more than ten seconds is given up and says so. Capacity that has not been
+Composer checks that the sign-in and environment still match before and after
+reading capacity or model availability. If the connection changes during
+validation, confirm the account and environment and validate again.
+A capacity read that takes more than ten seconds is given up and says so. Capacity that has not been
 read does not block, because the service decides, and neither does prepaid capacity that is
 used up when pay-as-you-go is on, which is the rule that creating a draft applies. Capacity
 that is used up with pay-as-you-go off does block. The last line of the list, **Workflows

@@ -326,6 +326,23 @@ describe('Copilot Studio connection routes', () => {
     expect((await send('/api/studio/mcp/inventory')).data.code).toBe('STUDIO_SIGNIN_REQUIRED')
   })
 
+  it('binds capacity and model guidance to the displayed environment and sign-in',async()=>{
+    const {send,bridge}=await start({signedIn:true})
+    const selected=await send('/api/studio/connection/environment','POST',{environment:'Contoso Dev'})
+    expect(selected.status).toBe(200)
+    const header={'X-Composer-Sign-In':selected.data.signInKey}
+    const before=bridge.calls.length
+    for (const endpoint of ['capacity','models']) {
+      const path='/api/studio/mcp/'+endpoint
+      for (const query of ['','?environmentId=','?environmentId=a&environmentId=b'])
+        expect((await send(path+query,'GET',undefined,header)).data.code).toBe('INVALID_STUDIO_CONNECTION_REQUEST')
+      expect((await send(path+'?environmentId=other','GET',undefined,header)).data.code).toBe('STUDIO_ENVIRONMENT_MISMATCH')
+      const stale={'X-Composer-Sign-In':'0'.repeat(32)}
+      expect((await send(path+'?environmentId='+developmentId,'GET',undefined,stale)).data.code).toBe('STUDIO_ENVIRONMENT_MISMATCH')
+    }
+    expect(bridge.calls.slice(before).filter(c=>['get_consumption','get_copilot_studio_skills'].includes(c.name))).toEqual([])
+  })
+
   it('rejects foreign origins and hosts on every connection route', async () => {
     const { send, bridge } = await start({ signedIn: true })
     expect((await send('/api/studio/connection/sign-in', 'POST', {}, { Origin: 'https://attacker.test' })).status).toBe(403)
