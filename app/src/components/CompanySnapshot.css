@@ -1,0 +1,7 @@
+.company-design .finance-snapshot summary {
+  box-sizing: border-box;
+  min-block-size: 44px;
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}

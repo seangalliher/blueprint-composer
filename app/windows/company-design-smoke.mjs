@@ -212,6 +212,8 @@ try {
       await button('Review Finance settings').click()
       await expect(dialog).toContainText('Reported Finance reads')
       await checkAccess(page,'Finance source dates')
+      const linksSummary = dialog.getByText('Reported dimension references',{exact:true})
+      expect((await linksSummary.boundingBox()).height).toBeGreaterThanOrEqual(44)
       const pending = page.waitForEvent('download')
       await button('Download private snapshot').click()
       const file = await (await pending).path()

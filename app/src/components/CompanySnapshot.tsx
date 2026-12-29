@@ -1,3 +1,4 @@
+import './CompanySnapshot.css'
 import type { CompanyView, Design } from '../domain/company-design'
 import { readVariant, type Variant } from '../domain/finance-variant'
 import { financeImpact } from '../domain/setup-plan'
@@ -34,7 +35,7 @@ export function CompanySnapshot({ draft, apply, view }: {
   apply: (values: Partial<Record<SettingKey, string>> & Pick<Design, 'variantSource'>) => void
 }) {
   const [open, expand] = useState(false)
-  return <details onToggle={event => expand(event.currentTarget.open)}>
+  return <details className="finance-snapshot" onToggle={event => expand(event.currentTarget.open)}>
     <summary>Start from an existing Dynamics 365 company</summary>
     {open && <Review draft={draft} apply={apply} view={view} />}
   </details>
