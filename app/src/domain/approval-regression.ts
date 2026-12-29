@@ -247,6 +247,7 @@ export type ImpactReport = {
       blocked:boolean
     }
     impact?:ReturnType<typeof adoptionImpact>
+    sharedImpact?:ReturnType<typeof adoptionImpact>
     checks?:ReturnType<typeof checkApprovals>
     update?:ReturnType<typeof sharedRevisionReview>
     review:string[]

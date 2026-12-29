@@ -1144,6 +1144,15 @@ means the step changed on both sides and still differs. Check the listed
 fields before deciding what to keep. Separate path checks show whether
 the new shared design kept the original approvals and whether the local
 design covers the latest approvals. This never switches a company's version.
+
+Expand **What should we retest?** in the shared revision comparison. For
+example, editing one matching policy can affect several steps that cite it.
+Composer traces those steps through both shared revisions and the local
+company’s routes, including local branches. Check the listed company settings,
+linked workflows, assigned assets and collection dependencies before adopting.
+A step may already match locally. This list identifies potential tests, and
+the quantity examples still use the local collection.
+
 A changed ID needs manual review. Conditions, real access, external dependencies
 and runtime behavior are outside this check. Rerun after edits. For the supported
 invoice price rules, inspect the synthetic 1% versus 2% cases separately from

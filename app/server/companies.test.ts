@@ -249,6 +249,9 @@ it('adopts required and optional references atomically across independent compan
     expect(revised.rows).toHaveLength(2)
     expect(revised.excluded).toBe(1)
     for (const row of revised.rows) {
+      expect(row.sharedImpact?.changed).toBe(1)
+      expect(row.sharedImpact?.stepsToReview[0].local).toBe(true)
+      expect(row.impact?.changed).toBe(0)
       expect(row.update?.changes).toMatchObject([{status:'Shared change only',fields:['Owner']}])
       expect(row.update?.local?.[0].review[0]).toContain('Role changed')
       expect(row.checks?.every(check=>!check.issues.length && !check.review.length)).toBe(true)

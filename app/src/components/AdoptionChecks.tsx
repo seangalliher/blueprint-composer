@@ -3,12 +3,15 @@ import type { ImpactReport } from '../domain/approval-regression'
 import { requestJson } from '../ui/workbench'
 import { InvoiceSimulation } from './InvoiceSimulation'
 
-function Dependencies({impact}:{impact:NonNullable<ImpactReport['rows'][number]['impact']>}){
+function Dependencies({impact,shared=false}:{shared?:boolean;impact:NonNullable<ImpactReport['rows'][number]['impact']>}){
   const {settings,workflows,collection}=impact
   const attention=collection && (!collection.valid || collection.cases.some(c=>c.actual!==c.expected))
   return <details>
-    <summary>What else should I check? · {impact.changed} {impact.changed===1?'step':'steps'} changed since adoption{attention?' · Review collection':''}</summary>
-    <p>Local changes since v1. Follow possible paths through the original and current design. A link does not verify a running service.</p>
+    <summary>{shared?'What should we retest?':'What else should I check?'} · {impact.changed} {impact.changed===1?'step':'steps'} changed {shared?'in the shared design':'since adoption'}{attention?' · Review collection':''}</summary>
+    {shared ? <>
+      <p>Check these shared changes against this company’s current steps and dependencies. Matching step IDs suggest possible impact. Review renamed or missing IDs manually. No changes have been applied.</p>
+      <ul>{impact.stepsToReview.map(step=><li key={step.id}>{step.label}{!step.local && ' · No matching local step'}</li>)}</ul>
+    </> : <p>Local changes since v1. Follow possible paths through the original and current design. A link does not verify a running service.</p>}
     <h3>Business Core</h3>
     {!settings.length && <p>No company settings linked to this process. Check prerequisites separately.</p>}
     {settings.map((s,i)=><p key={i}>{s.name} · {s.label} · v{s.revision} · {s.reason}</p>)}
@@ -114,6 +117,7 @@ export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:
           </div>)}
           {row.update && <section aria-label={'Shared revision comparison for '+row.label}>
             <h3>Shared v{row.adopted} → v{report.latest}</h3>
+            {row.sharedImpact && <Dependencies impact={row.sharedImpact} shared/>}
             {row.update.changes.length ? <ul>{row.update.changes.map(change=><li key={change.id}>
               <strong>{change.label} · {change.status}</strong>
               <p>Changed in shared design · {change.fields.join(', ')}</p>

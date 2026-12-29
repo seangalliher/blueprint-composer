@@ -2650,8 +2650,11 @@ export class BlueprintStore {
             {company,record:process,list:assetRecords}) : undefined
       const update = company && process?.blueprintId===a.blueprintId && adopted && local && shared && originalLocal
         ? sharedRevisionReview(adopted, shared, local, originalLocal) : undefined
+      const sharedImpact = update && company && process && originalLocal && local && adopted && shared
+        ? adoptionImpact(originalLocal,local,process,requirements??[],origins[a.blueprintId]?.collection,
+            {company,record:process,list:assetRecords},{adopted,latest:shared}) : undefined
       return {company:a.companyId, label:company ? companyLabel(company) : 'Unknown company',
-        process:a.processId, adopted:a.baseVersion, local:local?.version, checks, review, update, impact,price:pricePreview()}
+        process:a.processId, adopted:a.baseVersion, local:local?.version, checks, review, update, impact,sharedImpact,price:pricePreview()}
     })
     return {source,name:p?.name ?? 'Unavailable source',latest:shared?.version,
       percent:strict===undefined ? undefined : strict ? 1 : 2,

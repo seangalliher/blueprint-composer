@@ -5,18 +5,36 @@ import type { Requirement } from './company-design'
 import { currentStep } from './company-design.js'
 import { setup } from './core-foundation.js'
 import { matchInvoice, validateCollection, type Collection } from './collections.js'
+import { sameEvidence } from './control-changes.js'
 import { designDifferences } from './design-differences.js'
 
 // Use the first local copy to avoid treating the removal of private source
 // evidence during adoption as an edit. Trace both removed and added paths.
 export function adoptionImpact(original:Blueprint, local:Blueprint, process:Pick<ManagedProcess,'id'|'workflows'>,
   requirements:Requirement[], collection?:Collection,
-  context?:{company:{id:string;version:number};record:ManagedProcess;list:AssetList}) {
+  context?:{company:{id:string;version:number};record:ManagedProcess;list:AssetList},
+  shared?:{adopted:Blueprint;latest:Blueprint}) {
   if(original.id!==local.id || original.version!==1 || local.version<original.version) return
-  const changed=new Set(designDifferences(original,local).changes.map(c=>c.step))
+  if(shared && (shared.adopted.id!==shared.latest.id || shared.latest.version<=shared.adopted.version))return
+  const from=shared?.adopted??original, to=shared?.latest??local
+  const changed=new Set(designDifferences(from,to).changes.map(c=>c.step))
+  const previous=new Map(from.nodes.map(n=>[n.id,n]))
+  const latest=new Map(to.nodes.map(n=>[n.id,n]))
+  const before=new Map(from.sources.map(s=>[s.id,s]))
+  const after=new Map(to.sources.map(s=>[s.id,s]))
+  for(const node of to.nodes){
+    const prior=previous.get(node.id)
+    if(!prior)continue
+    if(prior.evidenceIds.length!==node.evidenceIds.length || node.evidenceIds.some(id=>{
+      const a=before.get(id),b=after.get(id)
+      return !prior.evidenceIds.includes(id) || (a && b ? !sameEvidence(a,b) : !!a!==!!b)
+    }))changed.add(node.id)
+  }
+  // Project shared edits onto the local graph without merging either design.
+  // Include removed and new shared paths as well as company-specific branches.
   const affected=new Set(changed)
   const edges=new Map<string,Set<string>>()
-  for (const b of [original,local]) for(const e of b.edges){
+  for (const b of [from,to,local]) for(const e of b.edges){
     const next=edges.get(e.from)??new Set<string>()
     next.add(e.to)
     edges.set(e.from,next)
@@ -29,7 +47,8 @@ export function adoptionImpact(original:Blueprint, local:Blueprint, process:Pick
     reason:currentStep(steps,r)?reason(r.step):'Recheck the link to this revision',
   }))
   const workflows=process.workflows.map(w=>({name:w.name,revision:w.blueprintVersion,
-    reason:w.blueprintVersion===local.version?'Linked to this design':'Review version mismatch'}))
+    reason:w.blueprintVersion!==local.version?'Review version mismatch':
+      shared && changed.size?'Retest the linked workflow':'Linked to this design'}))
   const existing=context?.list.items.flatMap(asset=>asset.uses.flatMap(use=>{
     if(use.process!==process.id || use.company!==context.company.id)return []
     const current=validUse(use,context.company,context.record,local)
@@ -40,7 +59,11 @@ export function adoptionImpact(original:Blueprint, local:Blueprint, process:Pick
       reason:!current?'Review assignment in Existing assets':use.step?reason(use.step):'Review the whole process',
     }]
   })) ?? []
-  const summary={changed:changed.size,settings,workflows,existing}
+  const stepsToReview=Array.from(changed,id=>({
+    id,label:(latest.get(id)??previous.get(id))!.label,
+    local:local.nodes.some(n=>n.id===id),
+  }))
+  const summary={changed:changed.size,stepsToReview,settings,workflows,existing}
   if(!collection)return {...summary,collection:undefined}
   const assets=collection.assets
   const links=[
