@@ -1,3 +1,4 @@
+import { ledgerTime } from './ledger-evidence'
 import { compareSetup, coreFoundation, validId } from './core-foundation'
 import type { CompanyView, Proposal } from './company-design'
 import { settingUsage } from './setup-plan'
@@ -25,18 +26,20 @@ export function snapshot(company: { id: string; entity: string }, proposal?: Pro
       const imported = row.supplied ? core.ledgerImport : undefined
       const sources = [
         manual && manual.source + ' · ' + manual.date,
-        imported && 'Imported ' + imported.importedAt + ' · ' + imported.host,
+        imported && ledgerTime(imported) + ' · Imported ' + imported.importedAt + ' · ' + imported.host,
       ].filter(Boolean)
       const gap =
         row.status === 'Conflicting sources'
           ? 'Conflicting sources'
           : imported && Date.parse(imported.importedAt) > Date.now()
             ? 'Check import date'
-            : entry === null
-              ? 'Reported absent'
-              : !row.actual
-                ? 'Unknown'
-                : ''
+            : imported && !imported.readAt && !manual
+              ? 'Ledger read time unknown'
+              : entry === null
+                ? 'Reported absent'
+                : !row.actual
+                  ? 'Unknown'
+                  : ''
       return { key: row.key, label: row.label, sources, gap, value: gap ? '' : (row.actual ?? '') }
     })
   return {

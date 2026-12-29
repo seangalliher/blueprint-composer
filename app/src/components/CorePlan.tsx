@@ -1,3 +1,4 @@
+import { ledgerTime } from '../domain/ledger-evidence'
 import { settings } from '../domain/company-snapshot'
 import { branchFromNote, type Variant } from '../domain/finance-variant'
 import { downloadText } from '../ui/workbench'
@@ -116,7 +117,7 @@ export function CorePlan({
           </p>
           {plan.conflicts.map(message => <p key={message}>{message}</p>)}
           {draft.core?.ledgerImport && !plan.blocked && (
-            <small>Owner-supplied ledger · {draft.core.ledgerImport.host} · Imported {draft.core.ledgerImport.importedAt} · Unverified</small>
+            <small>Owner-supplied ledger · {draft.core.ledgerImport.host} · Imported {draft.core.ledgerImport.importedAt} · {ledgerTime(draft.core.ledgerImport)} · Unverified</small>
           )}
           {draft.core?.observation && !plan.blocked && (
             <small>

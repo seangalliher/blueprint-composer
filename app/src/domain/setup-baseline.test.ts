@@ -75,6 +75,7 @@ it('does not infer alignment or deletion from stale, missing or conflicting evid
       host: 'sample.operations.dynamics.com',
       environmentId,
       importedAt: '2025-01-03T12:00:00Z',
+      readAt: '2025-01-03T11:00:00Z',
       values: { calendar: 'Annual', ledger: 'Main', currency: 'USD', entity: 'S1', companyLedger: 'Books' },
     },
   }
@@ -101,4 +102,20 @@ it('requires matching reviewed company and environment', () => {
   for (const next of [{ entity: 'S2' }, { environmentId: crypto.randomUUID() }, { environmentId: '' }]) {
     expect(baselineReport(company, { ...draft, core: { ...core, ...next } }, base)).toBeUndefined()
   }
+})
+
+it('uses the reported read instant even if a ledger was pasted after review',()=>{
+  const inspect=(readAt?:string,manual?:string)=>{
+    const ledgerImport={host:'example.operations.dynamics.com',environmentId,readAt,
+      importedAt:'2025-01-04T12:00:00Z',
+      values:{calendar:'Retail',ledger:'Main',currency:'USD',entity:'S1',companyLedger:'Books'}}
+    const observation=manual?{entity:'S1',environmentId,date:'2025-01-03',source:'Owner',values:{calendar:manual}}:undefined
+    return baselineReport(company,{...draft,core:{...core,ledgerImport,observation}},base)!
+      .find(r=>r.key==='calendar')
+  }
+  expect(inspect()).toMatchObject({finding:'Ledger read time unknown',comparable:false})
+  expect(inspect('2025-01-02T11:59:59Z')).toMatchObject({finding:'Evidence predates review',comparable:false})
+  expect(inspect('2025-01-02T12:00:00Z')).toMatchObject({finding:'Possible drift',comparable:true})
+  expect(inspect(undefined,'Retail')?.finding).toBe('Possible drift')
+  expect(inspect(undefined,'Annual')?.finding).toBe('Conflicting evidence')
 })

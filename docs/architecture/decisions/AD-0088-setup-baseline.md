@@ -33,3 +33,14 @@ Exercise two saved revisions and unsaved edits, scope mismatches, partial
 records, manual and ledger disagreement, older entries, a repeated check,
 process ownership and navigation. No automatic rebaseline, exception
 approval, remediation or ERP write.
+
+## Ledger observation time (#139)
+
+Keep the optional owner-reported UTC read instant separate from local import
+time. Never infer a read from the paste time. An undated import remains useful
+for manual comparison but cannot independently establish drift, alignment or
+peer coverage. An independently dated manual entry can still support the same
+value. Conflicts stay visible regardless of dates. Check dated reads against
+the reviewed revision instant, and manual entries at their stated day precision.
+An import must not contain a read later than its own timestamp. Do not retain
+times across new pastes or target changes. Existing undated evidence stays intact.

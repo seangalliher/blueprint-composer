@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ledgerQuery, readLedger, type LedgerEvidence } from '../domain/ledger-evidence'
+import { dateLedger, ledgerTime, ledgerQuery, readLedger, type LedgerEvidence } from '../domain/ledger-evidence'
 import { setup, type CoreFoundation } from '../domain/core-foundation'
 
 export function LedgerComparison({ core, change }: {
@@ -10,6 +10,8 @@ export function LedgerComparison({ core, change }: {
   const [origin, edit] = useState(saved?.host ?? '')
   const [message, say] = useState('')
   const [pending, preview] = useState<LedgerEvidence>()
+  const [stamp, setStamp] = useState('')
+  const dated = pending && dateLedger(pending, stamp)
   const query = ledgerQuery(origin, core.entity)
   return (
     <details>
@@ -45,6 +47,7 @@ export function LedgerComparison({ core, change }: {
             <textarea rows={2} autoComplete="off" spellCheck={false} value=""
               onChange={e => {
                 const result = readLedger(e.target.value, origin, core.entity, core.environmentId)
+                setStamp('')
                 preview(result)
                 say(result ? '' : 'Expected one matching ledger from this address. Check the company, fields and permissions. No changes made.')
               }} />
@@ -61,8 +64,15 @@ export function LedgerComparison({ core, change }: {
             const k = key as keyof LedgerEvidence['values']
             return <li key={key}>{label} · {saved && saved.values[k] + ' → '}{pending.values[k]}</li>
           })}</ul>
-          <button type="button" onClick={() => {
-            change({ ...core, ledgerImport: { ...pending, importedAt: new Date().toISOString() } })
+          <label>Ledger read time (UTC, optional)
+            <input type="datetime-local" step="1" value={stamp} onChange={e=>setStamp(e.target.value)}/>
+          </label>
+          <p>Use the time Finance was checked. Leave it blank if unknown. Undated imports alone cannot establish drift or count toward peer coverage.</p>
+          {!dated && <p role="alert">Enter a valid UTC time no later than now.</p>}
+          <button type="button" disabled={!dated} onClick={() => {
+            const evidence = dateLedger(pending,stamp)
+            if (!evidence) return
+            change({ ...core, ledgerImport: evidence })
             preview(undefined)
             say('Added to the draft. Review differences below before saving.')
           }}>{saved ? 'Replace imported ledger' : 'Use ledger in draft'}</button>
@@ -71,7 +81,7 @@ export function LedgerComparison({ core, change }: {
       )}
       {saved && (
         <>
-          <p>Unverified import · {saved.host} · {saved.importedAt}</p>
+          <p>Unverified import · {saved.host} · {saved.importedAt} · {ledgerTime(saved)}</p>
           <button type="button" onClick={() => {
             change({ ...core, ledgerImport: undefined })
             preview(undefined)

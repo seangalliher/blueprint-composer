@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { compareSetup, coreFoundation, emptyFoundation } from './core-foundation'
-import { ledgerQuery, readLedger } from './ledger-evidence'
+import { dateLedger, ledgerEvidence, ledgerQuery, readLedger } from './ledger-evidence'
 import { issues, packs, type Design } from './company-design'
 import { setupPlan } from './setup-plan'
 
@@ -61,4 +61,16 @@ it('keeps contradictory evidence visible and blocks review even when the manual 
   const gaps = issues({ company: { name: 'Sample', entity: 'ABC', id: 'a', version: 1 }, processes: [], issues: [] }, design, false)
   expect(gaps.filter(s => s.includes('conflicting sources'))).toHaveLength(2)
   expect(setupPlan('ABC', design)?.steps.filter(r => r.action === 'Resolve conflicting sources')).toHaveLength(2)
+})
+
+it('keeps UTC read time optional, validates chronology and refuses duplicate ledger fields',()=>{
+  const pending=read(data)!
+  expect(dateLedger(pending,'')?.readAt).toBeUndefined()
+  expect(dateLedger(pending,'2025-01-02T03:04')?.readAt).toBe('2025-01-02T03:04:00Z')
+  expect(dateLedger(pending,'2025-01-02T03:04:05')?.readAt).toBe('2025-01-02T03:04:05Z')
+  for(const time of ['2099-01-01T12:00','2025-02-30T17:00','2025-01-02T03:04+03:00'])
+    expect(dateLedger(pending,time)).toBeUndefined()
+  expect(ledgerEvidence.safeParse({...pending,importedAt:'2025-01-01T00:00:00Z',readAt:'2025-01-02T00:00:00Z'}).success).toBe(false)
+  const duplicate=JSON.stringify(data).replace('"Name":','"Name":"Other","Name":')
+  expect(readLedger(duplicate,host,'ABC',env)).toBeUndefined()
 })

@@ -65,8 +65,7 @@ export function SetupBaseline({
                 {differences} differ from the baseline.
               </p>
               <p>
-                Local comparison only. A review cannot prove deployment. Entries have day precision. Import
-                dates cannot establish when Finance changed.
+                Local comparison only. A review cannot prove deployment. Entries have day precision. A reported ledger read must be on or after review. Import time alone cannot establish drift.
               </p>
               {journal.error && (
                 <p role="alert">
@@ -113,6 +112,7 @@ export function SetupBaseline({
                       {row.imported && (
                         <p>
                           Import · <bdi>{row.imported.value}</bdi> · {row.imported.date} · {row.imported.host}
+                          <br />Reported read · {row.imported.readAt ?? 'Unknown'}
                         </p>
                       )}
                       {!row.manual && !row.imported && <p>No observation for this field.</p>}

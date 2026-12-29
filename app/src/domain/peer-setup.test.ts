@@ -93,5 +93,11 @@ it('keeps conflicting import dates visible and refuses to compare the value', ()
   expect(field.available).toBe(false)
   expect(field.left.gap).toBe('Conflicting sources')
   expect(field.left.sources).toHaveLength(2)
+  const currency=a.fields.find(r=>r.key==='currency')!
+  expect(currency).toMatchObject({gap:'Ledger read time unknown',value:''})
+  const dated=sample('A',env,{core:{...core,ledgerImport:{...core.ledgerImport!,readAt:'2024-12-31T21:00:00Z'}}})!
+  const checked=dated.fields.find(r=>r.key==='currency')!
+  expect(checked.value).toBe('USD')
+  expect(checked.sources.join(' ')).toContain('Reported read · 2024-12-31T21:00:00Z')
   expect(sample('B', env, { core })).toBeUndefined()
 })
