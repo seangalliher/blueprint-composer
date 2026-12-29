@@ -134,6 +134,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | Proposed |
 | [AD-0108](AD-0108-prospective-impact.md) | Prospective operating baselines | P2 | Proposed |
 | [AD-0117](AD-0117-production-calendar.md) | Manufacturing shift comparison | P2 | Proposed |
+| [AD-0120](AD-0120-structure-process-history.md) | Processes in enterprise history | P2 | Proposed |
 | [AD-0119](AD-0119-selection-review.md) | Deployment selection review | P2 | Proposed |
 | [AD-0118](AD-0118-invoice-check-history.md) | Failed invoice rule checks | P2 | Proposed |
 | [AD-0116](AD-0116-model-adoption.md) | Scoped company adoption | P2 | Proposed |
@@ -314,6 +315,7 @@ future live phases.
 | AD-0102 | Proposed | Trace changes through verified process and blueprint revisions. |
 | AD-0108 | Proposed | Pin measurement assumptions before reported adoption. |
 | AD-0117 | Proposed | Keep working time designs separate from private site evidence. |
+| AD-0120 | Proposed | Compare saved process revisions alongside ownership and service changes. |
 | AD-0119 | Proposed | Explain changed selections without exporting business details. |
 | AD-0118 | Proposed | Retain local regression failures separately from successful switches. |
 | AD-0116 | Proposed | Recheck model scope and destination before a local copy. |

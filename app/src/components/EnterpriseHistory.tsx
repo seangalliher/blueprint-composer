@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { companyLabel, type Company } from '../domain/companies'
 import {
-  enterpriseDifferences, effectiveRevision, visibleRevisions,
+  enterpriseDifferences, processDifferences, effectiveRevision, visibleRevisions,
   type EnterpriseIndex, type EnterpriseSnapshot, type Milestone,
 } from '../domain/enterprise-history'
 import { requestJson } from '../ui/workbench'
@@ -9,6 +9,42 @@ import { requestJson } from '../ui/workbench'
 const path='/api/company-ownership/history'
 const title=(r:Milestone)=>'v'+r.version+' · '+r.effective
 const saved=(r:Milestone)=>r.recorded ? 'Recorded '+r.recorded.slice(0,10)+' UTC' : 'Recording date unknown'
+
+function ProcessHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string}) {
+  const [all,show]=useState(false)
+  const rows=processDifferences(past,current,scope)
+  const visible=rows.filter(r=>!past || all || r.status!=='Unchanged')
+  const snapshots=past?[past,current]:[current]
+  return <details className="enterprise-processes">
+    <summary>Process designs · {rows.length}{past && ' · '+rows.filter(r=>r.status==='Changed').length+' revised'}</summary>
+    <p>These designs belonged to participating companies when the structure was saved.
+      A workflow link does not confirm deployment or operation.</p>
+    {snapshots.map(s=>{
+      const groups=Object.entries(s.processes ?? {}).filter(([company])=>!scope || company===scope)
+      const gap=!s.processes ? 'Process history was not recorded for this save.'
+        : !groups.length ? 'No participating company in this selection.'
+        : groups.some(([,g])=>g.incomplete) ? 'Some process revisions are unavailable.'
+        : !groups.some(([,g])=>g.items.length) ? 'No adopted processes recorded.' : ''
+      return gap && <p key={s.version}>Structure v{s.version} · {gap}</p>
+    })}
+    {past && rows.some(r=>r.status==='Unchanged') && <label>
+      <input type="checkbox" checked={all} onChange={e=>show(e.target.checked)}/> Include unchanged processes
+    </label>}
+    {!!rows.length && !visible.length && <p>No changes among the available processes.</p>}
+    {visible.map(r=><details key={JSON.stringify([r.company,r.id])}>
+      <summary>{r.status} · {(r.after ? current : past)?.labels[r.company]} · {(r.after ?? r.before)?.name}</summary>
+      {[r.before,r.after].map((p,i)=>{
+        const snapshot=i?current:past
+        return p && snapshot && <div key={snapshot.version}>
+          <strong>Structure v{snapshot.version} · {snapshot.labels[r.company]}</strong>
+          <p>{p.area} · {p.name} · Process v{p.version} · Blueprint v{p.revision}</p>
+          <p>Owner · {p.owner}<br/>Outcome · {p.goal}<br/>Measure · {p.metric}</p>
+          <p>Agent steps · {p.agents} · Workflow links for this blueprint · {p.links}</p>
+        </div>
+      })}
+    </details>)}
+  </details>
+}
 
 function Relationships({from,to,scope}:{from?:Milestone;to:Milestone;scope:string}) {
   const [view,set]=useState<{past?:EnterpriseSnapshot; current:EnterpriseSnapshot}|'error'>()
@@ -28,6 +64,7 @@ function Relationships({from,to,scope}:{from?:Milestone;to:Milestone;scope:strin
   return <>
     <h3>{from ? title(from)+' → '+title(to) : 'Structure '+title(to)}</h3>
     <p>{from && from.recorded!==to.recorded ? 'v'+from.version+' · '+saved(from)+' / v'+to.version+' · ' : ''}{saved(to)}</p>
+    <ProcessHistory past={view.past} current={view.current} scope={scope}/>
     {from && <label><input type="checkbox" checked={all} onChange={e=>show(e.target.checked)}/> Include unchanged relationships</label>}
     <p role="status">{!rows.length?'No recorded relationships in this selection.':!visible.length?
       'No differences in this selection.':visible.length+' of '+rows.length+' relationships shown'}</p>

@@ -3,7 +3,29 @@ import type { Structure } from './ownership.js'
 export type Milestone = { version:number; effective:string; recorded:string|null }
 export type NameChange = { company:string; version:number; recorded:string; prior:string|null; label:string }
 export type EnterpriseIndex = { revisions:Milestone[]; names:NameChange[] }
-export type EnterpriseSnapshot = Structure & { labels:Record<string,string> }
+type ProcessDesign = {
+  id:string; name:string; area:string; owner:string; metric:string; goal:string
+  version:number; revision:number; agents:number; links:number
+}
+type Portfolio = {items:ProcessDesign[]; incomplete:boolean}
+export type EnterpriseSnapshot = Structure & { labels:Record<string,string>; processes?:Record<string,Portfolio> }
+
+export function processDifferences(past:EnterpriseSnapshot|undefined,current:EnterpriseSnapshot,scope='') {
+  const companies = new Set([...Object.keys(past?.processes ?? {}),...Object.keys(current.processes ?? {})])
+  return [...companies].filter(id=>!scope || scope===id).flatMap(company=>{
+    const left=past?.processes?.[company],right=current.processes?.[company]
+    const before=new Map(left?.items.map(p=>[p.id,p]))
+    const after=new Map(right?.items.map(p=>[p.id,p]))
+    return [...new Set([...before.keys(),...after.keys()])].map(id=>{
+      const a=before.get(id),b=after.get(id)
+      const status=!past?'Recorded'
+        : !a ? !left || left.incomplete ? 'Earlier evidence unavailable' : 'Added to design'
+        : !b ? !right || right.incomplete ? 'Later evidence unavailable' : 'Absent from later design'
+        : a.version!==b.version || a.revision!==b.revision ? 'Changed' : 'Unchanged'
+      return {company,id,before:a,after:b,status}
+    })
+  })
+}
 
 export function visibleRevisions(revisions:Milestone[], cutoff:string) {
   return revisions.filter(r=>!cutoff || (r.recorded && r.recorded.slice(0,10)<=cutoff))

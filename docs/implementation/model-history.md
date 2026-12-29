@@ -20,6 +20,16 @@ filter. A revision shows only the relationships that were saved with it.
   been saved through that day. Older installations did not record save
   dates. Those revisions remain available without a cutoff, with any
   fallback label marked as the current name.
+* Expand **Process designs** to compare local processes at the two saves.
+  Use **Company today** to focus on one participant. Open a process to see
+  the owner, outcome, measure, blueprint revision, agent step count and
+  number of workflow links for that revision. **Include unchanged processes**
+  lets you check what stayed the same during an ownership change. These are
+  designs at save time. Their presence does not establish when a company
+  started operating or whether ownership affected its performance.
+  Earlier versions of Composer did not record these links. A company outside
+  a relationship, a missing revision or a link you can no longer access
+  leaves a gap. See [AD-0120](../architecture/decisions/AD-0120-structure-process-history.md).
 * Expand **Company names** for the separate journal of names and business
   unit labels. Renaming a company preserves its identity. The journal starts
   with changes saved in this build. A name change alone does not transfer

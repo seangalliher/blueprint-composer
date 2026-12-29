@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
-import { effectiveRevision, enterpriseDifferences, visibleRevisions } from '../src/domain/enterprise-history.js'
+import { effectiveRevision, enterpriseDifferences, processDifferences, visibleRevisions } from '../src/domain/enterprise-history.js'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -60,6 +60,40 @@ it('compares enterprise revisions without backdating a rename, correction or leg
     db.close()
     rmSync(path,{recursive:true,force:true})
   }
+})
+
+it('pins participating process owners at each save and withholds inaccessible details',()=>{
+  const path=mkdtempSync(join(tmpdir(),'structure-process-'))
+  let db=new BlueprintStore(path,getSeedBlueprints())
+  try {
+    const [buyer,plant,other]=['Buyer','Mill','Outside'].map(name=>db.saveCompany({name,entity:'',version:1}))
+    const source=db.listProcesses().find(p=>p.blueprintId==='invoice-exception-triage')!
+    const adopt=(companyId:string,owner:string)=>db.adoptProcess({companyId,companyVersion:1,
+      processId:source.id,processVersion:source.version,blueprintVersion:db.getBlueprint(source.blueprintId)!.version,
+      owner,reviewer:'Controller',metric:'Days',goal:'Resolve promptly',today:'',changes:'',direction:'reduce'})
+    const first=adopt(plant.id,'Mill AP')
+    adopt(other.id,'Outside AP')
+    const one=db.saveOwnership({version:0,effective:'2026-04-01',edges:[{owner:buyer.id,child:plant.id,basisPoints:6000}]})
+    const next=db.saveProcess({...first,ownerRole:'Regional AP'})
+    adopt(buyer.id,'Central AP')
+    const two=db.saveOwnership({...one,edges:[{...one.edges[0],basisPoints:7500}]})
+    db.saveProcess({...next,ownerRole:'Future owner'})
+    db.close()
+    db=new BlueprintStore(path,getSeedBlueprints())
+    const a=db.enterpriseSnapshot(one.version),b=db.enterpriseSnapshot(two.version)
+    expect(processDifferences(a,b,plant.id)).toMatchObject([{status:'Changed',before:{owner:'Mill AP'},after:{owner:'Regional AP',metric:'Days'}}])
+    expect(processDifferences(a,b,buyer.id)).toMatchObject([{status:'Added to design',after:{owner:'Central AP'}}])
+    expect(processDifferences(a,b,other.id)).toEqual([])
+    expect(JSON.stringify([a,b])).not.toMatch(/Outside AP|Future owner|copilotstudio|promptText/)
+    expect(processDifferences({...a,processes:undefined},b,plant.id)[0].status).toBe('Earlier evidence unavailable')
+    db['database'].prepare('DELETE FROM company_adoptions WHERE id=?').run(first.id)
+    const restricted=db.enterpriseSnapshot(two.version)
+    expect(restricted.processes?.[plant.id]).toEqual({items:[],incomplete:true})
+    expect(JSON.stringify(restricted)).not.toMatch(/Regional AP|Mill AP/)
+    db['database'].exec('DELETE FROM ownership_processes WHERE version=1')
+    expect(db.enterpriseSnapshot(one.version).processes).toBeUndefined()
+    expect(db.ownership()).toEqual(two)
+  } finally {db.close();rmSync(path,{recursive:true,force:true})}
 })
 
 it('preserves effective ownership, corrections and independent company data on reopen', () => {

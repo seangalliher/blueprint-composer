@@ -294,6 +294,8 @@ export class BlueprintStore {
           company TEXT NOT NULL REFERENCES company_profiles(id), version INTEGER NOT NULL,
           recorded TEXT NOT NULL, prior TEXT, label TEXT NOT NULL, PRIMARY KEY(company,version));
         CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS ownership_processes (
+          version INTEGER PRIMARY KEY REFERENCES ownership_history(version), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_metadata (
           version INTEGER PRIMARY KEY REFERENCES ownership_history(version), recorded TEXT NOT NULL, labels TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS existing_assets (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
@@ -663,10 +665,49 @@ export class BlueprintStore {
     const names=row.labels===null?{}:z.record(z.uuid(),z.string()).parse(JSON.parse(String(row.labels)))
     const participants=new Set([...saved.edges.flatMap(e=>[e.owner,e.child]),
       ...(saved.responsibilities ?? []).flatMap(r=>[r.company,r.responsible])])
-    const labels=Object.fromEntries(this.directory().companies.filter(c=>participants.has(c.id))
+    const {companies,adoptions}=this.directory()
+    const labels=Object.fromEntries(companies.filter(c=>participants.has(c.id))
       .map(c=>[c.id,names[c.id] ?? companyLabel(c)+' (current name)']))
-    return {...saved,labels,edges:saved.edges.filter(e=>labels[e.child] && labels[e.owner]),
+    const visible={...saved,labels,edges:saved.edges.filter(e=>labels[e.child] && labels[e.owner]),
       responsibilities:saved.responsibilities?.filter(r=>labels[r.company] && labels[r.responsible])}
+    const pins=this.database.prepare('SELECT record FROM ownership_processes WHERE version=?').get(version)
+    if (!pins || row.labels===null) return visible
+    const processes:NonNullable<EnterpriseSnapshot['processes']>={}
+    for(const edge of visible.edges) {
+      processes[edge.owner]={items:[],incomplete:false}
+      processes[edge.child]={items:[],incomplete:false}
+    }
+    for(const duty of visible.responsibilities ?? []) {
+      processes[duty.company]={items:[],incomplete:false}
+      processes[duty.responsible]={items:[],incomplete:false}
+    }
+    const owned=new Map(adoptions.map(a=>[a.processId,a]))
+    const hash=(value:unknown)=>createHash('sha256').update(canonicalJson(value as JsonValue)).digest('hex')
+    const references=z.array(z.strictObject({company:z.uuid(),process:z.string(),blueprint:z.string(),
+      version:z.number().int().nonnegative(),revision:z.number().int().nonnegative()})).parse(JSON.parse(String(pins.record)))
+    for(const pin of references) {
+      const group=processes[pin.company]
+      if (!group) continue
+      const adoption=owned.get(pin.process)
+      if (adoption?.companyId!==pin.company || adoption.blueprintId!==pin.blueprint) {
+        group.incomplete=true
+        continue
+      }
+      const p=this.getProcessRevision(pin.process,pin.version)
+      const b=this.getBlueprintRevision(pin.blueprint,pin.revision)
+      if(!p || !b || p.snapshot.id!==pin.process || p.snapshot.version!==pin.version ||
+        p.snapshot.blueprintId!==pin.blueprint || b.snapshot.id!==pin.blueprint || b.snapshot.version!==pin.revision ||
+        hash(p.snapshot)!==p.contentHash || hash(b.snapshot)!==b.contentHash) {
+        group.incomplete=true
+        continue
+      }
+      const process=p.snapshot
+      group.items.push({id:process.id,name:process.name,area:process.businessArea,owner:process.ownerRole,
+        metric:process.outcome.metric,goal:process.outcome.description,version:pin.version,revision:pin.revision,
+        agents:b.snapshot.nodes.filter(n=>n.kind==='agent').length,
+        links:process.workflows.filter(w=>w.blueprintVersion===pin.revision).length})
+    }
+    return {...visible,processes}
   }
 
   saveOwnership(value: unknown) {
@@ -677,7 +718,7 @@ export class BlueprintStore {
       const previous = this.ownership()
       if ((previous?.version ?? 0) !== draft.version || (previous && previous.effective > draft.effective))
         throw new ProcessCatalogError('conflict')
-      const { companies } = this.directory()
+      const { companies,adoptions } = this.directory()
       // An ownership-only update from an earlier client must preserve assignments.
       if (!draft.responsibilities && previous?.responsibilities) draft.responsibilities = previous.responsibilities
       const prior = new Map(previous?.responsibilities?.map(r => [r.id, r.company]))
@@ -692,6 +733,11 @@ export class BlueprintStore {
       const labels=Object.fromEntries(companies.filter(c=>participants.has(c.id)).map(c=>[c.id,companyLabel(c)]))
       this.database.prepare('INSERT INTO ownership_metadata VALUES (?,?,?)')
         .run(saved.version,new Date().toISOString(),JSON.stringify(labels))
+      const pins=adoptions.filter(a=>participants.has(a.companyId)).map(a=>({
+        company:a.companyId,process:a.processId,blueprint:a.blueprintId,
+        version:this.getProcess(a.processId)?.version ?? 0,revision:this.getBlueprint(a.blueprintId)?.version ?? 0,
+      }))
+      this.database.prepare('INSERT INTO ownership_processes VALUES (?,?)').run(saved.version,JSON.stringify(pins))
       return saved
     })
   }
