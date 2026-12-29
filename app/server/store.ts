@@ -12,7 +12,7 @@ import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-fol
 import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
-import { checkInvoiceDecision } from './studio-mcp/invoice-replay.js'
+import { checkInvoiceDecision, InvoiceCaseError, SwitchCheckError } from './studio-mcp/invoice-replay.js'
 import { compileStudioWorkflowDefinition, EMBEDDED_AGENT_NODE_BINDING } from './studio-mcp/workflow-compiler.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { compareSamples, type SampleReceipt, type SampleReview } from '../src/domain/company-examples.js'
@@ -20,7 +20,7 @@ import { readExamples } from '../src/domain/invoice-examples.js'
 import { trialCase, trialInput, trialResult, trialSummary, type Trial } from '../src/domain/invoice-trial.js'
 import { adoptionImpact } from '../src/domain/adoption-impact.js'
 import { checkApprovals, sharedRevisionReview, type ImpactReport } from '../src/domain/approval-regression.js'
-import { simulateTolerance, type SwitchReport } from '../src/domain/invoice-simulation.js'
+import { simulateTolerance, type SwitchFailure, type SwitchReport } from '../src/domain/invoice-simulation.js'
 import { invoicePolicy } from '../src/domain/invoice-price.js'
 import {skillImpact} from '../src/domain/skill-impact.js'
 import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domain/skill-record.js'
@@ -262,6 +262,9 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS company_invoice_samples (
           company TEXT NOT NULL, seed INTEGER NOT NULL, receipt TEXT NOT NULL, pack TEXT NOT NULL,
           PRIMARY KEY(company,seed)
+        );
+        CREATE TABLE IF NOT EXISTS invoice_switch_failures (
+          id INTEGER PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL, report TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS invoice_switch_reports (
           company TEXT NOT NULL, process TEXT NOT NULL, revision INTEGER NOT NULL, report TEXT NOT NULL,
@@ -1674,7 +1677,26 @@ export class BlueprintStore {
       .all(company,process).map(row=>JSON.parse(String(row.report)) as SwitchReport)
   }
 
+  invoiceSwitchFailures(company:string,process:string):SwitchFailure[] {
+    if(!this.directory().adoptions.some(a=>a.companyId===company && a.processId===process))return []
+    return this.database.prepare('SELECT report FROM invoice_switch_failures WHERE company=? AND process=? ORDER BY id DESC')
+      .all(company,process).map(row=>JSON.parse(String(row.report)) as SwitchFailure)
+  }
+
   alignInvoice(source:string, input:{company:string;version:number;fingerprint:string;process:string;percent:1|2}) {
+    try {
+      return this.commitInvoiceSwitch(source,input)
+    } catch(error) {
+      // The inner transaction has rolled back. No proposed revision exists.
+      if(error instanceof SwitchCheckError){
+        this.database.prepare('INSERT INTO invoice_switch_failures (company,process,report) VALUES (?,?,?)')
+          .run(input.company,input.process,JSON.stringify(error.failure))
+      }
+      throw error
+    }
+  }
+
+  private commitInvoiceSwitch(source:string,input:{company:string;version:number;fingerprint:string;process:string;percent:1|2}) {
     return this.transaction(()=>{
       const view = this.companyDesign(input.company)
       const latest = view.history[0]
@@ -1720,11 +1742,21 @@ export class BlueprintStore {
       // Exercise the emitted branches inside the transaction. A mismatch
       // rolls back the switch and cannot generate a passing history entry.
       for(const [plan,side] of [[prior,'expectedBefore'],[updatedPlan,'expected']] as const){
-        const payload=compileStudioWorkflowDefinition(plan,EMBEDDED_AGENT_NODE_BINDING)
-        const decisions=Object.values(payload.definition.actions).filter(a=>a.type==='If')
-        if(decisions.length!==1 || decisions[0].metadata.pbcSourceNodeId!==plan.decisions?.[0]?.sourceNodeId)
-          throw new ApiError('VERSION_CONFLICT')
-        checkInvoiceDecision(decisions[0],sample.rows,side)
+        try {
+          const payload=compileStudioWorkflowDefinition(plan,EMBEDDED_AGENT_NODE_BINDING)
+          const decisions=Object.values(payload.definition.actions).filter(a=>a.type==='If')
+          if(decisions.length!==1 || decisions[0].metadata.pbcSourceNodeId!==plan.decisions?.[0]?.sourceNodeId)
+            throw new ApiError('VERSION_CONFLICT')
+          checkInvoiceDecision(decisions[0],sample.rows,side)
+        } catch(error) {
+          const test=error instanceof InvoiceCaseError ? error : undefined
+          throw new SwitchCheckError({
+            time:new Date().toISOString(),suite:'invoice-branches/1',
+            design:latest.version,process:record.version,revision:previous.version,
+            before:sample.source,proposed:sample.draft,side:side==='expectedBefore'?'Current':'Proposed',
+            result:test?.mismatch?'Route mismatch':'Check incomplete',example:test?.example,expected:test?.expected,
+          })
+        }
       }
       const requirements = latest.draft.requirements!.map(r=>{
         if(r.process!==process.id) return r

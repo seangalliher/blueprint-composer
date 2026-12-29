@@ -1,3 +1,4 @@
+import { ApiResponseError } from '../ui/workbench'
 import { InvoiceSwitchHistory } from './InvoiceSwitchHistory'
 import { InvoiceTrials } from './InvoiceTrials'
 import { useState } from 'react'
@@ -55,6 +56,7 @@ export function ImplementationReview({
   open: () => void
   change?: (links: Requirement[]) => void
 }) {
+  const [attempt,refreshHistory] = useState(0)
   const [notice,report] = useState('')
   const p = process
   const price = checkPriceRule(p,draft)
@@ -92,7 +94,7 @@ export function ImplementationReview({
       </details>}
       {price && <div>
         <strong>Invoice routing · {p.priceRule}% or $100 per line</strong>
-        {snapshot && <InvoiceSwitchHistory key={JSON.stringify([snapshot.company,p.id,p.revision])} company={snapshot.company} process={p.id}/>}
+        {snapshot && <InvoiceSwitchHistory key={JSON.stringify([snapshot.company,p.id,p.revision,attempt])} company={snapshot.company} process={p.id}/>}
         <p>{price.message} {price.blocked ? 'Resolve the linked requirement and save the design before creating a Studio draft.' :
           price.linked ? 'Linked to company setup.' : 'No tolerance requirement linked.'}</p>
         {price.points!==undefined && p.priceRule!==undefined && price.points!==p.priceRule*100 &&
@@ -110,7 +112,12 @@ export function ImplementationReview({
               try {
                 await align(p.id,desired)
                 report('Saved the '+desired+'% rule locally. Review the updated steps.')
-              } catch {
+              } catch(error) {
+                if(error instanceof ApiResponseError && error.code==='INVOICE_CHECK_FAILED'){
+                  refreshHistory(n=>n+1)
+                  report(error.message)
+                  return
+                }
                 report('Could not confirm the switch. Reopen the design and check for edited steps, a template, a previous draft job or an existing adoption of the target rule.')
               }
             }}>Save {desired}% company revision</button>

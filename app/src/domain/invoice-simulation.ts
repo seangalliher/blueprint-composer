@@ -3,6 +3,19 @@ import { exampleLine, rehearseInvoice } from './invoice-rehearsal'
 
 const review = 'AP - routine review'
 const buyer = 'Buyer - verify price'
+export type SwitchFailure = {
+  time:string
+  suite:'invoice-branches/1'
+  design:number
+  process:number
+  revision:number
+  before:number
+  proposed:number
+  side:'Current'|'Proposed'
+  result:'Route mismatch'|'Check incomplete'
+  example?:string
+  expected?:string
+}
 export type SwitchReport = {
   suite:'invoice-tolerance/1'
   compiled?:'invoice-branches/1'

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { SwitchReport } from '../domain/invoice-simulation'
+import type { SwitchFailure, SwitchReport } from '../domain/invoice-simulation'
 import { requestJson } from '../ui/workbench'
 
 function SavedComparison({report}:{report:SwitchReport}) {
@@ -26,13 +26,20 @@ function SavedComparison({report}:{report:SwitchReport}) {
 
 export function InvoiceSwitchHistory({company,process}:{company:string,process:string}) {
   const [history,set]=useState<SwitchReport[]>()
+  const [failures,keep]=useState<SwitchFailure[]>([])
   const [busy,wait]=useState(false)
   const [error,warn]=useState(false)
   async function read(){
     wait(true)
     warn(false)
     try {
-      set(await requestJson<SwitchReport[]>('/api/invoice-switch-reports/'+encodeURIComponent(company)+'/'+encodeURIComponent(process)))
+      const path=encodeURIComponent(company)+'/'+encodeURIComponent(process)
+      const [results,stopped]=await Promise.all([
+        requestJson<SwitchReport[]>('/api/invoice-switch-reports/'+path),
+        requestJson<SwitchFailure[]>('/api/invoice-switch-failures/'+path),
+      ])
+      keep(stopped)
+      set(results)
     } catch { warn(true) }
     finally { wait(false) }
   }
@@ -42,7 +49,17 @@ export function InvoiceSwitchHistory({company,process}:{company:string,process:s
     </button>
     {error && <p role="alert">Could not load the checks. Try again.</p>}
     {history && <section aria-label="Saved rule checks">
-      <p>{history.length?'Local results at the time of each switch. They do not verify a live workflow.':'No recorded switches. Earlier versions of Composer did not save these checks.'}</p>
+      {failures.length>0 && <details>
+        <summary>Stopped switches · {failures.length}</summary>
+        <p>No revision was created by these attempts. Check the indicated rule before switching. An incomplete check has no route verdict.</p>
+        {failures.map((failure,index)=><details key={index}>
+          <summary>{failure.before}% → {failure.proposed}% · {failure.side} rule · {failure.result}</summary>
+          <p>{new Date(failure.time).toLocaleString()} · {failure.suite}</p>
+          <p>Starting design v{failure.design} · Process v{failure.process} · Blueprint v{failure.revision}</p>
+          {failure.example && <p>{failure.example} · Expected {failure.expected}</p>}
+        </details>)}
+      </details>}
+      <p>{history.length?'Local results at the time of each switch. They do not verify a live workflow.':'No successful switches recorded. Earlier versions of Composer did not save these checks.'}</p>
       {history.map(report=><SavedComparison key={report.after.revision} report={report}/>)}
     </section>}
   </div>

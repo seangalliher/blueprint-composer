@@ -1,0 +1,31 @@
+---
+title: Preserve local invoice regression failures after rollback
+status: Proposed
+---
+
+# AD-0118 · Failed invoice rule checks
+
+- Human decision owner: Project maintainer
+- Delivery status: Proposed under #128
+- Dependencies: AD-0052, AD-0053, AD-0059
+
+## First Implementation Slice
+
+A successful local rule switch owns a new blueprint revision. A failed
+compiled decision check has no new revision. Preserve its evidence separately
+after rolling back the entire attempted switch. Identify the company, process,
+saved design and blueprint revision, attempted rule, check version and time.
+Show whether the saved or proposed rule failed. Keep only a fixed synthetic
+case name, expected route and a category of failure when available. Exclude
+expressions, compiler errors, unexpected output, credentials and peer data.
+
+Read failures through the same company and process adoption check as saved
+switches. Never treat a failed check as a saved design, an execution in
+Studio or proof of a live regression. An unrelated save conflict or uncertain
+response cannot be reported as a confirmed failed check.
+
+## Validation
+
+Inject a wrong route, unsupported syntax and reversed decision. Check rollback,
+company isolation, retained history after a later successful change and restart,
+and the distinction between a mismatch and an inconclusive check.

@@ -1,4 +1,4 @@
-import type { SwitchReport } from '../../src/domain/invoice-simulation.js'
+import type { SwitchFailure, SwitchReport } from '../../src/domain/invoice-simulation.js'
 import type { CompiledDecisionAction } from './workflow-compiler.js'
 
 type Scalar = number | boolean | string
@@ -59,6 +59,28 @@ function readExpression(text:string, fields:Map<string,Scalar>) {
   return value
 }
 
+export class SwitchCheckError extends Error {
+  readonly failure:SwitchFailure
+  constructor(failure:SwitchFailure) {
+    super('Switch stopped. '+failure.side+' rule · '+failure.result+
+      (failure.example?' · '+failure.example+' · Expected '+failure.expected:'')+
+      '. The company design and blueprint are unchanged. Open saved rule checks before trying again.')
+    this.failure=failure
+  }
+}
+
+export class InvoiceCaseError extends Error {
+  readonly example:string
+  readonly expected:string
+  readonly mismatch:boolean
+  constructor(example:string, expected:string, mismatch:boolean) {
+    super('Invoice case failed')
+    this.example=example
+    this.expected=expected
+    this.mismatch=mismatch
+  }
+}
+
 export function checkInvoiceDecision(action:CompiledDecisionAction, rows:SwitchReport['rows'], side:'expectedBefore'|'expected'){
   const [condition]=action.expression.and
   const positive=Object.values(action.actions)
@@ -74,9 +96,13 @@ export function checkInvoiceDecision(action:CompiledDecisionAction, rows:SwitchR
       ['invoiceCents',Number(line.invoice.replace('.',''))],['ordered',Number(line.ordered)],
       ['received',Number(line.received)],['billed',Number(line.billed)],['posted',Number(line.posted)],
     ])
-    const exception=readExpression(expression,fields)===value
-    const output=exception?readExpression(positive[0].inputs,fields):negative[0].inputs
-    if(exception!==(row[side]!=='AP - routine review') || output!==row[side])
-      throw Error('Generated invoice branch differs from the expected route')
+    try {
+      const exception=readExpression(expression,fields)===value
+      const output=exception?readExpression(positive[0].inputs,fields):negative[0].inputs
+      if(exception===(row[side]!=='AP - routine review') && output===row[side])continue
+    } catch {
+      throw new InvoiceCaseError(row.title,row[side],false)
+    }
+    throw new InvoiceCaseError(row.title,row[side],true)
   }
 }

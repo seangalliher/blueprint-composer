@@ -388,13 +388,18 @@ it('switches only an undeployed company invoice variant, retaining step links an
         return {...rule,invoiceCondition:rule.invoiceCondition.replace(',0,1)',',1,0)')}
       })
       try {
-        expect(()=>db.alignInvoice(source,one)).toThrow(/invoice branch|invoice suffix/)
+        expect(()=>db.alignInvoice(source,one)).toThrow(/Switch stopped. Proposed rule/)
       } finally {spy.mockRestore()}
       expect(db.getProcess(local.id)).toEqual(local)
       expect(db.getBlueprint(local.blueprintId)?.version).toBe(1)
       expect(db.invoiceSwitchReports(company.id,local.id)).toEqual([])
       expect(db.getProcess(other.process.id)).toBeFalsy()
     }
+    const stopped=db.invoiceSwitchFailures(company.id,local.id)
+    expect(stopped.map(f=>f.result)).toEqual(['Route mismatch','Check incomplete','Route mismatch','Route mismatch'])
+    expect(stopped[3]).toMatchObject({side:'Proposed',example:'$101.50 invoice',expected:'Buyer - verify price',revision:1,before:2,proposed:1})
+    expect(JSON.stringify(stopped)).not.toContain('triggerBody')
+    expect(db.invoiceSwitchFailures(company.id,sister.id)).toEqual([])
     const updated=db.alignInvoice(source,one)
     const [report]=db.invoiceSwitchReports(company.id,local.id)
     expect(report).toMatchObject({suite:'invoice-tolerance/1',compiled:'invoice-branches/1',peers:1,unverified:0,changed:5,
@@ -448,6 +453,8 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(db.companyDesign(company.id).history[0].version).toBe(next.version)
     db.close()
     db=new BlueprintStore(path,seeds)
+    expect(db.invoiceSwitchFailures(company.id,local.id)).toEqual(stopped)
+    expect(db.invoiceSwitchFailures(db.directory().companies.find(c=>c.entity==='EAST')!.id,local.id)).toEqual([])
     const history=db.invoiceSwitchReports(company.id,local.id)
     expect(history).toHaveLength(2)
     expect(history[1]).toEqual(report)

@@ -750,6 +750,24 @@ try {
   await button('Business Core').click()
   await details.locator('summary').filter({hasText:local.name}).first().click()
   await details.getByText('Review switch to 2%').click()
+  // UI fixture only. The store tests inject real compiler faults and reopen the database.
+  await page.route('**/api/guide/company-invoice-rule',route=>route.fulfill({status:409,json:{
+    code:'INVOICE_CHECK_FAILED',message:'Switch stopped. Proposed rule · Route mismatch. The company design and blueprint are unchanged.'
+  }}),{times:1})
+  await page.route('**/api/invoice-switch-failures/**',route=>route.fulfill({json:[{
+    time:'2026-05-02T12:00:00Z',suite:'invoice-branches/1',design:1,process:1,revision:1,before:1,proposed:2,
+    side:'Proposed',result:'Route mismatch',example:'$101.50 invoice',expected:'AP - routine review'
+  }]}),{times:1})
+  await button('Save 2% company revision').click()
+  await expect(details.getByText(/Switch stopped. Proposed rule/)).toBeVisible()
+  await button('Show saved rule checks').click()
+  const failed=details.getByRole('region',{name:'Saved rule checks'})
+  await failed.getByText('Stopped switches · 1').click()
+  await failed.getByText('1% → 2% · Proposed rule · Route mismatch').click()
+  await expect(failed.getByText('$101.50 invoice · Expected AP - routine review')).toBeVisible()
+  await expect(failed).toContainText('No successful switches recorded')
+  await checkAccess(page,'Stopped invoice rule switch')
+  await button('Hide saved rule checks').click()
   await button('Save 2% company revision').click()
   await expect(details.getByText(/Saved the 2% rule locally/)).toBeVisible()
   await expect(details.getByText(/company and workflow percentages match/)).toBeVisible()

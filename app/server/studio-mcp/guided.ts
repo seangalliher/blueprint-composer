@@ -1,3 +1,4 @@
+import { SwitchCheckError } from './invoice-replay.js'
 import { fixedFrequency, validateSchedule } from './schedule-check.js'
 import { payablesEvents } from './payables-events.js'
 import { checkColumns, compileLedgerCheck, ledgerEvidence } from './ledger-check.js'
@@ -158,7 +159,10 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       process:z.string().min(1).max(160),percent:z.union([z.literal(1),z.literal(2)])}).safeParse(req.body)
     if(!input.success) return response.status(400).json({message:'Check the saved company and invoice rule.'})
     try { response.json(store.alignInvoice(sop(),input.data)) }
-    catch { response.status(409).json({message:'Check the saved design and both invoice variants before switching.'}) }
+    catch(error) {
+      if(error instanceof SwitchCheckError)return response.status(409).json({code:'INVOICE_CHECK_FAILED',message:error.message})
+      response.status(409).json({message:'Check the saved design and both invoice variants before switching.'})
+    }
   })
   app.post('/api/guide/invoice-alternative', (req,response)=>{
     const input=z.strictObject({strict:z.boolean(),version:z.int().positive(),blueprintVersion:z.int().positive(),targetVersion:z.int().nonnegative()}).safeParse(req.body)

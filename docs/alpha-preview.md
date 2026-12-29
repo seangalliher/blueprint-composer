@@ -1655,8 +1655,11 @@ replay the 13 lines against each revision’s compiled decision and branch outpu
 locally. A mismatch stops the switch. Earlier reports have no such evidence.
 This tests only the fixed invoice expressions, without executing an agent or
 connecting to Studio. The report excludes other company
-names. Only successful local switches made since this feature was installed
-have reports. These checks cannot verify tenant settings, connected workflows,
+names. Open **Stopped switches** to see a failed local check separately
+from successful switches. A route mismatch identifies the first failing
+synthetic case and its expected route. An incomplete check means Composer
+could not assess the generated rule. Both leave the original design in place.
+Earlier builds did not preserve these failures. These checks cannot verify tenant settings, connected workflows,
 customized rules or operating results.
 
 This is a planning copy of selected fields. The original process map,
