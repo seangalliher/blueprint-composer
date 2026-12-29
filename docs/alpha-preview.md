@@ -793,9 +793,14 @@ company view or switch to all companies before starting. You can plan
 offline. For a design with no process, assign an owner and save the
 process first. Reopen the planner to include it.
 
-Choosing **Review in Studio** checks saved attempts and rereads the local
-company, process, blueprint, links and library dependencies before offering
-validation. If something changed, inspect the updated card and choose
+Choose **Check local designs** to compare the whole selection with the
+workspace, including items outside your search results. This works offline.
+It cannot confirm the state of a deployed workflow or accept a new revision.
+
+**Review in Studio** checks the chosen process's saved attempts and rereads
+the company, process, blueprint, links and library dependencies across the
+selection before offering validation. If anything changed, review pauses.
+Inspect the updated cards and choose
 **Select current revision** to proceed. An unavailable or reassigned
 process leaves the selection. Check the company before adding it again.
 Use **Retry local check** if local records could not be read. None of

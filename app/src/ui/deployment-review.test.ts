@@ -1,4 +1,4 @@
-import { localChanges, type LocalReview, maxFileSize, readSelection, saveSelection } from './deployment-selection'
+import { reconcileSelection, localChanges, type LocalReview, maxFileSize, readSelection, saveSelection } from './deployment-selection'
 import { expect, it } from 'vitest'
 import { sampleOrganization } from './portfolio'
 import type { StudioDraftJob } from '../domain/studio-draft'
@@ -17,6 +17,8 @@ it('rechecks the exact company, blueprint, owner, links and dependencies before 
     directory:{adoptions:[adoption],companies:[{id:'west',name:'West',entity:'WST',version:1}]}}
   const review=()=>localChanges(local,snapshot)
   expect(review()).toEqual({removed:false,changes:[]})
+  snapshot.records=[{...invoice,workflows:invoice.workflows.map(({url,...rest})=>({...rest,url}))}]
+  expect(review()).toEqual({removed:false,changes:[]})
   snapshot.directory.companies[0].entity='NEW'
   snapshot.records=[{...invoice,ownerRole:'Replacement',workflows:[]}]
   snapshot.boot={blueprints:[{...blueprint,name:'Updated'}],origins:{[blueprint.id]:{hash:'changed',credits:[],restricted:false}}}
@@ -34,6 +36,25 @@ it('rechecks the exact company, blueprint, owner, links and dependencies before 
   snapshot.records=[invoice]
   snapshot.boot.blueprints=[]
   expect(review().removed).toBe(true)
+})
+it('reviews every selected design together without accepting older changes or transferring company ownership',()=>{
+  const designs=['retained','moved','changed','pending'].map(id=>({
+    ...design,companyId:'shared',company:'Unassigned',companyVersion:undefined,process:{...invoice,id},
+  }))
+  const choices=designs.map(d=>({id:d.process.id,name:d.process.id,pin:revisionKey(d)}))
+  const pending={...choices[3],pin:'changed',changes:['Blueprint']}
+  const snapshot:LocalReview={records:designs.map(d=>d.process),boot:{blueprints:[blueprint]},directory:{
+    companies:[],adoptions:[{companyId:'north',processId:'moved',blueprintId:blueprint.id,sourceId:'base',sourceVersion:1,
+      baseId:'base',baseVersion:1,reviewer:'Manager',today:'',changes:''}]}}
+  snapshot.records[2]={...snapshot.records[2],ownerRole:'New owner'}
+  snapshot.records[3]={...snapshot.records[3],workflows:[]}
+  const result=reconcileSelection([...choices.slice(0,3),pending],designs,snapshot)
+  expect(result.removed).toEqual([{name:'moved',reason:'Company assignment changed'}])
+  expect(result.revised).toEqual(['changed','pending'])
+  expect(result.choices).toEqual([choices[0],{...choices[2],pin:'outdated',changes:['Process details or revision']},
+    {...pending,pin:'outdated',changes:['Blueprint','Workflow links']}])
+  const current=designs.map((d,i)=>({...d,process:snapshot.records[i]}))
+  expect(reconcileSelection(result.choices,current,snapshot)).toEqual({choices:result.choices,removed:[],revised:[]})
 })
 const pin = revisionKey(design)
 const env = {id:'00000000-0000-4000-8000-000000000000',name:'West',type:'Sandbox'}

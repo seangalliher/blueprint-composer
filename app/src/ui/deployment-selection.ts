@@ -35,6 +35,13 @@ function parts(d:Design, key:string) {
 
 export type LocalReview = {directory:Directory; records:ManagedProcess[]; boot:Pick<BootstrapData,'blueprints'|'origins'>}
 
+// Studio responses pass through a schema that may reorder object keys.
+// Preserve array order and the on-disk selection fingerprint format.
+function comparable(value:unknown) {
+  return JSON.stringify(value,(_,item)=>item && typeof item==='object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])) : item)
+}
+
 // A missing adoption is not permission to reuse a company process as shared.
 export function localChanges(design:Design,{directory,records,boot}:LocalReview) {
   const processes=records.filter(p=>p.id===design.process.id)
@@ -53,7 +60,28 @@ export function localChanges(design:Design,{directory,records,boot}:LocalReview)
   const current=fields({companyId,companyVersion:profile?.version,entity:profile?.entity,process,
     company:profile?companyLabel(profile):directory.adoptions.some(a=>a.sourceId===process.id)?'Shared':'Unassigned',
     blueprint:designs[0],origin:boot.origins?.[process.blueprintId]})
-  return {removed:false,changes:labels.filter((_,i)=>JSON.stringify(previous[i])!==JSON.stringify(current[i]))}
+  return {removed:false,changes:labels.filter((_,i)=>previous[i]!==current[i] &&
+    JSON.stringify(previous[i])!==JSON.stringify(current[i]) && comparable(previous[i])!==comparable(current[i]))}
+}
+
+// Compare against the same workspace read, including rows outside the current
+// search results. A check can invalidate a pin but never accept a revision.
+export function reconcileSelection(selection:Choice[],designs:Design[],snapshot:LocalReview) {
+  const choices:Choice[]=[]
+  const revised:string[]=[]
+  const removed:{name:string;reason:string}[]=[]
+  const byId=new Map(designs.map(d=>[d.process.id,d]))
+  for(const choice of selection) {
+    const design=byId.get(choice.id)
+    const result=design?localChanges(design,snapshot):{removed:true,changes:['Process unavailable']}
+    if(result.removed){
+      removed.push({name:choice.name,reason:result.changes[0]})
+    } else if(result.changes.length){
+      revised.push(choice.id)
+      choices.push({...choice,pin:'outdated',changes:[...new Set([...(choice.changes ?? []),...result.changes])]})
+    } else choices.push(choice)
+  }
+  return {choices,revised,removed}
 }
 
 export async function saveSelection(choices: Choice[], designs: Design[]) {

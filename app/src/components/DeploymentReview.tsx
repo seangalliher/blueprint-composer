@@ -13,7 +13,7 @@ import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-c
 import { CollectionDependencies, DeploymentSupport, WorkflowReview } from './CollectionSupport'
 import { DeploymentSetup } from './DeploymentSetup'
 import { DeploymentSelection } from './DeploymentSelection'
-import { localChanges, type LocalReview, type Choice } from '../ui/deployment-selection'
+import { reconcileSelection, type LocalReview, type Choice } from '../ui/deployment-selection'
 import './DeploymentReview.css'
 
 export interface DeploymentChoices {
@@ -51,16 +51,18 @@ export function DeploymentReview(props: Props) {
       card.scrollIntoView({block:'nearest'})
     }
   },[choices])
-  function changed(id:string,snapshot:LocalReview,result:ReturnType<typeof localChanges>) {
+  function changed(snapshot:LocalReview,active='') {
+    const result=reconcileSelection(choices,designs,snapshot)
+    if(!result.removed.length && !result.revised.length) return false
     props.refreshDesigns(snapshot)
-    if(result.removed){
-      announce(result.changes[0]+'. The affected process was removed from this selection. Check its company before selecting again.')
-      choose(old=>old.filter(c=>c.id!==id))
-      searchBox.current?.focus()
-    } else {
-      pendingFocus.current=id
-      choose(old=>old.map(c=>c.id===id?{...c,pin:'outdated',changes:result.changes}:c))
-    }
+    const messages=result.removed.map(item=>item.name+' · '+item.reason)
+    if(messages.length) announce(messages.slice(0,3).join('. ')+
+      (messages.length>3?' and '+(messages.length-3)+' more':'')+
+      '. Removed from this selection. Check the company before selecting again.')
+    pendingFocus.current=result.revised.includes(active)?active:result.revised[0] ?? ''
+    if(!pendingFocus.current) searchBox.current?.focus()
+    choose(result.choices)
+    return true
   }
   function reselect(design:Design) {
     const {id,name}=design.process
@@ -103,12 +105,23 @@ export function DeploymentReview(props: Props) {
     </details>}
     {notice && <p role="alert">{notice} <button type="button" onClick={()=>announce('')}>Dismiss</button></p>}
     {!!choices.length && <ReviewSet key={JSON.stringify([scope,choices])} {...props}
-      choices={choices} enabled={!!scope} remove={remove} reselect={reselect} cards={cards} changed={changed}/>}
+      disabled={disabled || loading} choices={choices} enabled={!!scope} remove={remove} reselect={reselect} cards={cards} changed={changed}/>}
   </section>
 }
 
+type CheckSelection = (snapshot:LocalReview,active?:string)=>boolean
+
+async function readLocalDesigns(signal:AbortSignal):Promise<LocalReview> {
+  const [directory,records,boot]=await Promise.all([
+    requestJson<LocalReview['directory']>('/api/companies',{signal}),
+    requestJson<LocalReview['records']>('/api/process-catalog',{signal}),
+    requestJson<LocalReview['boot']>('/api/bootstrap',{signal}),
+  ])
+  return {directory,records,boot}
+}
+
 function ReviewSet({ choices, designs, enabled, status, selected, remove, author, visit, disabled, savedLink, reselect, cards, changed }: Props & {
-  changed: (id:string,snapshot:LocalReview,result:ReturnType<typeof localChanges>)=>void
+  changed: CheckSelection
   choices: Choice[]
   enabled: boolean
   remove: (id:string) => void
@@ -116,6 +129,20 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
   cards: RefObject<Map<string, HTMLElement>>
 }) {
   const [active, select] = useState('')
+  const [check,setCheck]=useState<'checking'|'failed'|'done'>()
+  const finishCheck=useEffectEvent((snapshot:LocalReview)=>{
+    if(!changed(snapshot)) setCheck('done')
+    else setCheck(undefined)
+  })
+  useEffect(()=>{
+    if(check!=='checking') return
+    const controller=new AbortController()
+    void readLocalDesigns(controller.signal).then(snapshot=>{
+      if(!controller.signal.aborted) finishCheck(snapshot)
+    }).catch(()=>{if(!controller.signal.aborted) setCheck('failed')})
+    return ()=>controller.abort()
+  },[check])
+  const checking=check==='checking'
   const env = status?.environment
   const items = choices.map(c => {
     const d = designs.find(d => d.process.id === c.id)
@@ -132,6 +159,11 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
   return <>
     <div className="deploy-summary">
       <strong>{choices.length} selected</strong>
+      {!active && <button type="button" className="button button-secondary" disabled={disabled || checking}
+        onClick={()=>setCheck('checking')}>Check local designs</button>}
+      {!active && check && <span role="status">{checking?'Checking all selected designs…':
+        check==='failed'?'Could not check all local designs. Try again.':
+        'No further local changes found. Existing review requirements still apply.'}</span>}
       {proposed>0 && <span>Design only · {proposed} with automatic starts</span>}
       <span>{status?.signedIn && env ? 'Studio · '+env.name+' · '+(env.type ?? 'Unknown type') : 'Local planning'}</span>
       {status?.signedIn && env && <>
@@ -225,10 +257,14 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
             <button className="button button-secondary" type="button" disabled={disabled}
               onClick={()=>reselect(d)}>Select current revision</button>
           </div>}
-        {canOpen && <WorkflowReview><button className="button button-primary" type="button" disabled={disabled} aria-expanded={active===p.id}
-          onClick={() => select(active===p.id ? '' : p.id)}>{active===p.id?'Close review':'Review in Studio'}</button></WorkflowReview>}
+        {canOpen && <WorkflowReview><button className="button button-primary" type="button" disabled={disabled || checking} aria-expanded={active===p.id}
+          onClick={() => {setCheck(undefined);select(active===p.id ? '' : p.id)}}>{active===p.id?'Close review':'Review in Studio'}</button></WorkflowReview>}
         {blocked && <button className="button button-secondary" type="button" disabled={disabled} onClick={() => visit(d)}>Open process</button>}
-        {canOpen && b && active===p.id && <CheckHistory changed={changed} design={{...d,blueprint:b}} author={author} environment={env!.id} savedLink={savedLink}/>}
+        {canOpen && b && active===p.id && <CheckHistory changed={(snapshot,id)=>{
+          if(!changed(snapshot,id)) return false
+          select('')
+          return true
+        }} design={{...d,blueprint:b}} author={author} environment={env!.id} savedLink={savedLink}/>}
       </section>
     })}
     </DeploymentSupport>
@@ -236,7 +272,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
 }
 
 function CheckHistory({design, author, environment, savedLink, changed}: {
-  changed: (id:string,snapshot:LocalReview,result:ReturnType<typeof localChanges>)=>void
+  changed: CheckSelection
   environment:string; savedLink: Props['savedLink']; design: Design & {blueprint: Blueprint}; author: Props['author']}) {
   const [state, setState] = useState<'checking'|'clear'|'failed'|'inspect'|'detached'|'unavailable'>('checking')
   const [receipt, lookup] = useState<'idle'|'loading'|'missing'|'error'>('idle')
@@ -258,9 +294,7 @@ function CheckHistory({design, author, environment, savedLink, changed}: {
     return () => controller.abort()
   }, [receipt,p,b,environment,savedLink])
   const checked=useEffectEvent((snapshot:LocalReview)=>{
-    const result=localChanges(design,snapshot)
-    if(result.changes.length) changed(p.id,snapshot,result)
-    else setState('clear')
+    if(!changed(snapshot,p.id)) setState('clear')
   })
   useEffect(() => {
     if (state !== 'checking') return
@@ -269,13 +303,8 @@ function CheckHistory({design, author, environment, savedLink, changed}: {
       if (controller.signal.aborted) return
       const review=attemptReview(p,history,environment)
       if(review!=='clear') return setState(review==='incomplete'?'failed':review==='active' || review==='uncertain'?'inspect':review)
-      const options={signal:controller.signal}
-      void Promise.all([
-        requestJson<LocalReview['directory']>('/api/companies',options),
-        requestJson<LocalReview['records']>('/api/process-catalog',options),
-        requestJson<LocalReview['boot']>('/api/bootstrap',options),
-      ]).then(([directory,records,boot])=>{
-        if(!controller.signal.aborted) checked({directory,records,boot})
+      void readLocalDesigns(controller.signal).then(snapshot=>{
+        if(!controller.signal.aborted) checked(snapshot)
       }).catch(()=>{if(!controller.signal.aborted) setState('unavailable')})
     }).catch(() => { if (!controller.signal.aborted) setState('failed') })
     return () => controller.abort()

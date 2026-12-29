@@ -279,6 +279,20 @@ try {
   const saved=await (await pending).path()
   await files.click()
   const regional=plan.getByRole('region',{name:'Regional invoice review'})
+  // Another selected design changes at the same version while the owner
+  // reviews the regional design. A search filter must not hide this change.
+  await searchBox.fill('Regional')
+  const prior=records[0]
+  records[0]={...prior,ownerRole:'Group controller'}
+  await regional.getByRole('button',{name:'Review in Studio'}).click()
+  await expect(plan).toContainText('Changed during review')
+  await expect(plan).toContainText('Process details or revision')
+  await expect(regional).not.toContainText('Changed during review')
+  await expect(plan).toContainText('Group controller')
+  await expect(button('Validate draft (read-only)')).toHaveCount(0)
+  await button('Clear search').click()
+  await button('Select current revision').click()
+  records[0]=prior
   company.entity='WST'
   await page.route('**/api/companies',route=>route.abort('failed'),{times:1})
   await regional.getByRole('button',{name:'Review in Studio'}).click()
@@ -291,7 +305,12 @@ try {
   await expect(regional).toBeFocused()
   await expect(button('Validate draft (read-only)')).toHaveCount(0)
   await expect(plan).toContainText('2 selected')
+  await expect(plan.getByText('Changed during review')).toHaveCount(2)
   await checkAccess(page,'Local change before Studio validation')
+  await button('Check local designs').press('Enter')
+  await expect(plan).toContainText('No further local changes found')
+  await expect(plan.getByText('Changed during review')).toHaveCount(2)
+  await regional.getByRole('button',{name:'Select current revision'}).click()
   await button('Select current revision').click()
   // A company link disappears between selection and review. Never silently
   // carry this selection into the unassigned pool, even for the same ID.
@@ -1165,6 +1184,13 @@ try {
   await expect(offlinePlan).toContainText('Save a separate manual revision to rehearse')
   await expect(offlinePlan.getByRole('button',{name:'Review in Studio'})).toHaveCount(0)
   await expect(offlinePlan.getByRole('button',{name:'Open process'})).toBeVisible()
+  const localCheck=offlinePlan.getByRole('button',{name:'Check local designs'})
+  await reviewPage.route('**/api/companies',route=>route.abort('failed'),{times:1})
+  await localCheck.press('Enter')
+  await expect(offlinePlan).toContainText('Could not check all local designs')
+  await localCheck.press('Enter')
+  await expect(offlinePlan).toContainText('No further local changes found')
+  await expect(offlinePlan).toContainText('Workflow start · F&O business event · Design only')
   await checkAccess(reviewPage,'Proposed start in deployment selection')
   console.log('Offline selection preserved a Finance start and explained the manual rehearsal limit')
 } finally {
