@@ -1,3 +1,4 @@
+import { decimal } from './economics.js'
 import { z } from 'zod'
 import { cashRecord, compareCash } from './invoice-cash.js'
 
@@ -70,15 +71,32 @@ function read(p: Period, minimum: number, gaps: string[]): Totals | undefined {
   return { cases, minutes, reopened }
 }
 
+// Align the submitted decimals before summing or comparing means. Rounding
+// a displayed average first can change an inclusive threshold decision.
+function minuteUnits(values:number[]) {
+  const parts = values.map(decimal)
+  const scale = parts.reduce((max,p) => p.denominator > max ? p.denominator : max, 1n)
+  const units = parts.map(p => p.numerator * (scale / p.denominator))
+  const minutes = (n:bigint) => Number(String(n) + 'e-' + (String(scale).length - 1))
+  return {units,minutes}
+}
+
 export function changes(plan: Pick<Plan,'ceilingPercent'|'minimumMinutes'|'targetMinutes'>, before: Totals, after: Totals) {
   const from = before.minutes / before.cases
   const to = after.minutes / after.cases
-  const delta = to - from
+  const {units:[a,b,minimum,target],minutes} = minuteUnits([
+    before.minutes,after.minutes,plan.minimumMinutes,plan.targetMinutes,
+  ])
+  const left = BigInt(before.cases)
+  const right = BigInt(after.cases)
+  const difference = b * left - a * right
+  const threshold = minimum * left * right
+  const delta = minutes(difference) / Number(left * right)
   const prior = (100 * before.reopened) / before.cases
   const rate = (100 * after.reopened) / after.cases
   const breach = rate > plan.ceilingPercent
-  const faster = delta < 0 && -delta >= plan.minimumMinutes
-  const slower = delta > 0 && delta >= plan.minimumMinutes
+  const faster = difference < 0n && -difference >= threshold
+  const slower = difference > 0n && difference >= threshold
   const better = faster || rate < prior
   const worse = slower || rate > prior || breach
   return {
@@ -88,7 +106,7 @@ export function changes(plan: Pick<Plan,'ceilingPercent'|'minimumMinutes'|'targe
     to,
     delta,
     relativePercent: from === 0 ? null : (100 * delta) / from,
-    minutesAboveTarget: to - plan.targetMinutes,
+    minutesAboveTarget: minutes(b - target * right) / after.cases,
     grossCapacityHours: (-delta * after.cases) / 60,
     prior,
     rate,
@@ -115,14 +133,12 @@ function review(plan: Plan, row: Site, reference = false) {
 }
 
 export function pool(rows: Totals[]) {
-  return rows.reduce(
-    (sum, r) => ({
-      cases: sum.cases + r.cases,
-      minutes: sum.minutes + r.minutes,
-      reopened: sum.reopened + r.reopened,
-    }),
-    { cases: 0, minutes: 0, reopened: 0 },
-  )
+  const {units,minutes} = minuteUnits(rows.map(r => r.minutes))
+  return {
+    cases: rows.reduce((sum,r) => sum + r.cases, 0),
+    minutes: minutes(units.reduce((sum,v) => sum + v, 0n)),
+    reopened: rows.reduce((sum,r) => sum + r.reopened, 0),
+  }
 }
 
 // Reweight follow-up readings by baseline case shares. Only call after

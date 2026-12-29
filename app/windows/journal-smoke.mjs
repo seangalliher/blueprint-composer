@@ -188,6 +188,17 @@ try {
   const importTotals = async value => impact.getByLabel(/Compare local totals/).setInputFiles({
     name:'case.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))
   })
+  const boundary=structuredClone(totals)
+  delete boundary.followUps
+  delete boundary.reference
+  boundary.minimumMinutes=0.1
+  boundary.sites[0].before.versions[0].minutes=10100
+  boundary.sites[0].after.versions[0].minutes=10000
+  boundary.sites[0].after.versions[0].reopened=20
+  await importTotals(boundary)
+  await expect(impact).toContainText('Local file · Unverified · Improved')
+  await expect(impact).toContainText('10.1 → 10 min')
+  await checkAccess(page,'Inclusive handling time threshold')
   totals.sites[0].after.versions[0].reopened=10
   await importTotals(totals)
   await expect(impact).toContainText('Local file · Unverified · Improved')

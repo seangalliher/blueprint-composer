@@ -9,7 +9,7 @@ export type Money = z.infer<typeof moneySchema>
 
 type Fraction = { numerator: bigint; denominator: bigint }
 
-function decimal(value: number | string): Fraction {
+export function decimal(value: number | string): Fraction {
   if (typeof value === 'number' && !Number.isFinite(value)) throw new RangeError('A finite decimal is required.')
   const literal = String(value)
   const match = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(literal)

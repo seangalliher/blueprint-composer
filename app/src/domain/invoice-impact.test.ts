@@ -1,7 +1,25 @@
 import { expect, it } from 'vitest'
-import { invoiceImpact } from './invoice-impact'
+import { invoiceImpact, pool, changes } from './invoice-impact'
 import trend from '../../../samples/invoice-trend.json'
 import sample from '../../../samples/invoice-impact.json'
+
+it('applies an inclusive minute threshold without promoting a smaller change', () => {
+  const rules = {...sample, minimumMinutes:0.1, targetMinutes:10}
+  const baseline = {minutes:1010,cases:100,reopened:0}
+  const next = {minutes:1000,cases:100,reopened:0}
+  expect(changes(rules,baseline,next)).toMatchObject({status:'Improved', delta:-0.1})
+  expect(changes(rules,next,baseline)).toMatchObject({status:'Worse', delta:0.1})
+  expect(changes(rules,{...baseline,minutes:1009.9999999999999},next).status).toBe('No meaningful change')
+  expect(changes({...rules,minimumMinutes:0},next,next).status).toBe('No meaningful change')
+})
+
+it('keeps pooled fractional minutes equal to the same per-case target across sites', () => {
+  const site = (minutes:number) => ({minutes,cases:1,reopened:0})
+  const total = pool([site(0.1),site(0.2)])
+  expect(total.minutes).toBe(0.3)
+  expect(changes({...sample,minimumMinutes:0,targetMinutes:0.15},site(0.15),total))
+    .toMatchObject({status:'No meaningful change',minutesAboveTarget:0})
+})
 
 it('keeps a breached guardrail alongside gross capacity and a separate reference trend', () => {
   const report = invoiceImpact(sample)
