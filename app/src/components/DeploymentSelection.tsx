@@ -93,7 +93,7 @@ export function DeploymentSelection({
       <ul>{pending.matched.map((d,i) => <li key={d.process.id}>
         <strong>{d.process.name}</strong> · {d.company}
         {d.blueprint && ' · v' + d.blueprint.version}
-        {pending.result.choices[i].pin === 'changed' && ' · Changed since saving'}
+        {pending.result.choices[i].changes && <small>Changed since saving · {pending.result.choices[i].changes?.join(' · ')}</small>}
       </li>)}</ul>
       {stale && <p role="alert">The available designs changed. Cancel and reopen the file.</p>}
       <div className="deploy-filter">

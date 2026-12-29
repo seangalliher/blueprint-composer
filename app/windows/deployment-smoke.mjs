@@ -475,7 +475,7 @@ try {
   await files.click()
   const chooser=plan.getByLabel('Open selection file')
   const selection=JSON.parse(readFileSync(saved,'utf8'))
-  const extra={identity:'a'.repeat(64),revision:'b'.repeat(64)}
+  const extra={...selection.items[0],identity:'a'.repeat(64),revision:'b'.repeat(64)}
   const loadItems=items=>chooser.setInputFiles({name:'partialReview.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({...selection,items}))})
   await loadItems([extra])
@@ -488,7 +488,8 @@ try {
     await expect(partialReview).toContainText('2 of 3 designs available')
     await expect(partialReview).toContainText('Regional invoice review')
     await expect(partialReview).toContainText('North Ltd')
-    await expect(partialReview).toContainText('Changed')
+    await expect(partialReview).toContainText('Changed since saving')
+    await expect(partialReview).toContainText('Workflow links')
     await expect(plan.locator('.deploy-options input:checked')).toHaveCount(0)
     await expect(plan.locator('.deploy-summary')).toHaveCount(0)
     await expect(button('Review in Studio')).toHaveCount(0)
@@ -529,9 +530,12 @@ try {
   const recoveryLink=await plan.getByRole('link',{name:'Open process history'}).getAttribute('href')
   const changedCard=plan.locator('.deploy-item').filter({hasText:'Select current revision'})
   await expect(changedCard).toHaveCount(1)
+  await expect(changedCard.getByText('Process details or revision',{exact:true})).toBeVisible()
+  await expect(changedCard.getByText('Workflow links',{exact:true})).toBeVisible()
   const changedName=await changedCard.getAttribute('aria-label')
   await button('Select current revision').press('Enter')
   await expect(plan.getByRole('region',{name:changedName,exact:true})).toBeFocused()
+  await expect(plan.getByText('Changed since saving')).toHaveCount(0)
   await expect(plan).toContainText('2 selected')
   await expect(plan).not.toContainText('Review the current revision before continuing.')
   await expect(button('Select current revision')).toHaveCount(0)

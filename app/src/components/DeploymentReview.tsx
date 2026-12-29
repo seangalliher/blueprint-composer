@@ -157,6 +157,10 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
           if (card) cards.current.set(p.id, card)
           else cards.current.delete(p.id)
         }}>
+        {c.changes && <div className="deploy-check">
+          <strong>Changed since saving</strong>
+          <ul>{c.changes.map(change=><li key={change}>{change}</li>)}</ul>
+        </div>}
         <div className="deploy-heading">
           <div><small>{company} · {p.ownerRole}</small>
             {d.companyVersion && <small>Company v{d.companyVersion} · {d.entity ? 'Legal entity '+d.entity : 'No ERP mapping'}</small>}<h4>{p.name}</h4></div>

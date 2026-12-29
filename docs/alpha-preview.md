@@ -950,8 +950,13 @@ and revisions. Cancel to check your company filter or workspace, or choose
 the available designs to continue with a smaller selection. Unavailable
 designs stay in the original file. Saving the smaller selection creates a
 new file with just those choices. Review changed
-items on their cards. Check the company, reviewer, design versions and linked
-workflows. Choose **Select current revision** to update just that item.
+items on their cards. **Changed since saving** identifies the parts to
+check, including the company, process, blueprint, workflow links and library
+dependencies. For example, a new Studio draft may change both the process
+revision and its workflow links. Earlier selection files have a single
+design fingerprint and cannot show which part changed. Save again with this
+build to include the separate fingerprints. Older builds cannot open these
+new files. Check the company, reviewer, design versions and linked workflows. Choose **Select current revision** to update just that item.
 This closes any open review and keeps the rest of the selection. It sends
 no request to create a draft. Save the revised selection to resume with it
 next time. A new workflow link can

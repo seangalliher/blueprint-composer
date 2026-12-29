@@ -1,4 +1,4 @@
-import { readSelection, saveSelection } from './deployment-selection'
+import { maxFileSize, readSelection, saveSelection } from './deployment-selection'
 import { expect, it } from 'vitest'
 import { sampleOrganization } from './portfolio'
 import type { StudioDraftJob } from '../domain/studio-draft'
@@ -88,7 +88,27 @@ it('requires re-selection for source or company drift and blocks unsupported des
 it('restores only local references and requires a new review for changed or missing selections',async()=>{
   const saved=await saveSelection([{id:invoice.id,name:invoice.name,pin}],[design])
   const parsed=JSON.parse(saved)
-  expect(Object.keys(parsed.items[0])).toEqual(['identity','revision'])
+  expect(parsed.format).toBe('composer-selection-v2')
+  expect(Object.keys(parsed.items[0])).toEqual(['identity','revision','parts'])
+  const {identity,revision}=parsed.items[0]
+  const old=JSON.stringify({format:'composer-selection-v1',items:[{identity,revision}]})
+  expect((await readSelection(old,[design])).choices[0].pin).toBe(pin)
+  expect((await readSelection(old,[{...design,companyVersion:2}])).choices[0].changes)
+    .toEqual(['Earlier selection file · change details unavailable'])
+  const linked={...invoice,version:invoice.version+1,workflows:[{name:'Private review',url:'https://example.org/private',
+    lifecycle:'draft' as const,verification:'user-linked' as const,linkedAt:'2026-01-01',blueprintVersion:blueprint.version}]}
+  const origin={hash:'source',credits:[],restricted:false}
+  const changes=async (patch:Partial<Design>)=>(await readSelection(saved,[{...design,...patch}])).choices[0].changes
+  expect(await changes({companyVersion:2})).toEqual(['Company profile or legal entity'])
+  expect(await changes({process:{...invoice,ownerRole:'Manager'}})).toEqual(['Process details or revision'])
+  expect(await changes({process:linked})).toEqual(['Process details or revision','Workflow links'])
+  expect(await changes({origin,blueprint:{...blueprint,version:2}})).toEqual(['Blueprint','Library source or dependencies'])
+  const changedPart=structuredClone(parsed)
+  changedPart.items[0].parts[3]='a'.repeat(64)
+  expect((await readSelection(JSON.stringify(changedPart),[design])).choices[0].pin).toBe('changed')
+  const malformed=structuredClone(parsed)
+  malformed.items[0].parts.pop()
+  await expect(readSelection(JSON.stringify(malformed),[design])).rejects.toThrow()
   for(const field of [invoice.name,invoice.id,env.id,design.company,blueprint.id]) expect(saved).not.toContain(field)
   expect((await readSelection(saved,[design])).choices[0].pin).toBe(pin)
   expect(await readSelection(saved,[{...design,companyId:'different'}])).toEqual({choices:[],missing:1,changed:0})
@@ -102,4 +122,12 @@ it('restores only local references and requires a new review for changed or miss
     {...parsed,items:[{...parsed.items[0],environment:env.id}]}])
     await expect(readSelection(JSON.stringify(bad),[design])).rejects.toThrow()
   await expect(saveSelection([{id:invoice.id,name:invoice.name,pin:'stale'}],[design])).rejects.toThrow()
+})
+
+it('round trips 500 private deployment selections within the file limit',async()=>{
+  const designs=Array.from({length:500},(_,i)=>({...design,process:{...invoice,id:'local-'+i}}))
+  const choices=designs.map(d=>({id:d.process.id,name:d.process.name,pin:revisionKey(d)}))
+  const file=await saveSelection(choices,designs)
+  expect(file.length).toBeLessThanOrEqual(maxFileSize)
+  expect((await readSelection(file,designs)).choices).toEqual(choices)
 })
