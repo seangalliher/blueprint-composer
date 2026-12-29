@@ -84,7 +84,9 @@ export function FinanceVariant({
   const [bindings, bind] = useState<Values>({})
   const [notice, say] = useState('')
   const { company, processes } = view.current
-  const { missing, patch } = variantPatch(rules, retained, bindings)
+  const { missing, preview: proposed, patch: resolved } = variantPatch(rules, retained, bindings)
+  const patch = incomplete ? undefined : resolved
+  const gaps = missingSetup(imported?.contract.profile ?? 'Company ledger', {...draft,...proposed}, company.entity)
   const changes = settings.filter(([k]) => patch?.[k] !== undefined && draft[k] !== patch[k])
   const note = parent && patch ? sourceNote(parent,rules,why,patch,draft) : undefined
   const linkOnly = !changes.length && !!note && note.token !== draft.variantSource?.token
@@ -127,12 +129,15 @@ export function FinanceVariant({
           unverified.
         </p>
       )}
-      {imported && <p>Required setup · {imported.contract.profile}. Still needed in this draft · {
-        missingSetup(imported.contract.profile, {...draft,...patch}, company.entity).join(', ') || 'None'
-      }. Exclusions leave local settings unchanged.</p>}
+      {(!parent || imported) && <p>
+        Required setup · {imported?.contract.profile ?? 'Company ledger'}. Still needed after proposed changes · {gaps.join(', ') || 'None'}.
+        {' '}Exclusions leave local settings unchanged.
+      </p>}
       {parent && !imported && <p>Legacy file without a setup checklist.</p>}
       {settings.map(([key, label]) => {
         const rule = rules[key]
+        const value = proposed[key]
+        const origin = !parent ? 'Imported snapshot' : retained[key] ? 'Private file' : 'Local decision'
         return (
           <div key={key}>
             <label>
@@ -157,13 +162,14 @@ export function FinanceVariant({
               </select>
             </label>
             <small>
-              {key === 'country' ? 'Legal entity' : 'Ledger'} · Draft · <bdi>{draft[key] || 'Empty'}</bdi>
-              {retained[key] && (
-                <>
-                  {' '}
-                  · Source · <bdi>{retained[key]}</bdi>
-                </>
-              )}
+              {key === 'country' ? 'Legal entity' : 'Ledger'} · {origin}
+              {retained[key] && <> · <bdi>{retained[key]}</bdi></>}
+              <br />
+              Draft · <bdi>{draft[key] || 'Empty'}</bdi> · {rule === 'exclude' ? 'Stays local'
+                : rule === 'owner' ? 'Awaiting owner'
+                : !value ? 'Needs a valid value'
+                : value === draft[key] ? 'Already matches'
+                : <>Proposed · <bdi>{value}</bdi></>}
             </small>
             {rule === 'exclude' && <label>
               {label} exclusion reason
@@ -197,9 +203,10 @@ export function FinanceVariant({
           </div>
         )
       })}
+      {incomplete && <p>Choose a reason for each excluded setting before copying.</p>}
       {missing.length ? (
         <p>Resolve before copying · {missing.join(', ')}</p>
-      ) : !changes.length ? (
+      ) : incomplete ? null : !changes.length ? (
         <p>{linkOnly ? 'All selected settings already match. Link this checklist without changing their values.' : 'No draft changes.'}</p>
       ) : (
         <>
@@ -233,6 +240,7 @@ export function FinanceVariant({
           <p>Revision limit reached. Start again from a snapshot.</p>
         ) : (
           <>
+            <p>This setup checklist applies only to the new file.</p>
             <label>Required target setup
               <select value={scope} onChange={e => {
                 select(e.target.value as Profile)

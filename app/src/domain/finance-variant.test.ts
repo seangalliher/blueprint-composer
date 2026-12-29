@@ -20,6 +20,16 @@ it('tracks a local file reference through edits and drops it when switching syst
 
 const source = { country: 'US', currency: 'USD', ledger: 'Private ledger', calendar: 'Private calendar' }
 const rules: Rules = { country: 'keep', currency: 'parameter', calendar: 'shared', ledger: 'exclude' }
+it('shows partial answers without making an incomplete patch available', () => {
+  const partial = variantPatch(rules, source, { currency:' CAD ', ledger:'ignored', calendar:'x\u202Ey' })
+  expect(partial.preview).toEqual({country:'US',currency:'CAD'})
+  expect(partial.missing).toEqual(['Fiscal calendar'])
+  expect(partial.patch).toBeUndefined()
+  const complete = variantPatch(rules, source, {currency:'CAD',calendar:'North'})
+  complete.preview.calendar = 'Edited'
+  expect(complete.patch?.calendar).toBe('North')
+})
+
 it('keeps only deliberate local values and forks with anonymous ancestry', () => {
   const first = forkVariant(undefined, rules, source, false, 'Invoice review', {ledger:'Managed locally'})!
   expect(first).toMatchObject({ kept: { country: 'US' }, rules })

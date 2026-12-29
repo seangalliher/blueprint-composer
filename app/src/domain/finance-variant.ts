@@ -175,5 +175,5 @@ export function variantPatch(rules: Rules, retained: Values, bindings: Values) {
       missing.push(label)
     else patch[key] = value
   }
-  return { missing, patch: missing.length ? undefined : patch }
+  return { missing, preview: { ...patch }, patch: missing.length ? undefined : patch }
 }

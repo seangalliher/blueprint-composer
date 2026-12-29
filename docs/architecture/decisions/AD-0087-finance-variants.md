@@ -35,3 +35,12 @@ Test private and portable round trips, ancestry, malicious extra fields,
 duplicate keys, unsupported mappings, partial and invalid settings, stale
 ownership, two destinations and cancellation. Verify local review through
 the installed company-design walkthrough. No deployment claims.
+
+## Progressively review bindings (#138)
+
+Show valid provisional answers as they are entered. Keep the complete patch
+unavailable while any binding is unresolved. An excluded value stays local
+and requires a reason. Display the source kind and setting scope locally.
+A branch profile applies only to the downloaded child. Retain the imported
+contract for the current draft. Keep impact checks and copying gated on the
+complete review. Preview answers convey no evidence or authorization.

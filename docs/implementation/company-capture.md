@@ -6,6 +6,10 @@ A consultant wants to reuse the production setup of a working plant. A finance l
 
 [Company and enterprise history](model-history.md) uses these dated observations alongside design and deployment records.
 
+## Review a target company
+
+Check each legal entity or ledger setting against the current draft. Valid answers update the proposed values and remaining prerequisites immediately. Missing answers and unexplained exclusions block copying. An excluded setting keeps its local value. Review the target environment and company separately. The checklist under **Save as a new variant** belongs to the next file. Open that file to use its checklist.
+
 ## Preview a scoped Data management package
 
 Choose **Data management package · CSV preview** in the existing Dynamics 365
