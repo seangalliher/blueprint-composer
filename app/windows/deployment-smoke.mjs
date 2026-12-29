@@ -3,7 +3,7 @@ import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir = mkdtempSync(join(tmpdir(), 'collection-browser-'))
@@ -473,7 +473,40 @@ try {
   await page.reload()
   await button('Plan deployment').click()
   await files.click()
-  await plan.getByLabel('Open selection file').setInputFiles(saved)
+  const chooser=plan.getByLabel('Open selection file')
+  const selection=JSON.parse(readFileSync(saved,'utf8'))
+  const extra={identity:'a'.repeat(64),revision:'b'.repeat(64)}
+  const loadItems=items=>chooser.setInputFiles({name:'partialReview.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({...selection,items}))})
+  await loadItems([extra])
+  await expect(plan).toContainText('None of the saved designs are available')
+  await expect(plan.locator('.deploy-summary')).toHaveCount(0)
+  const partialReview=plan.getByRole('region',{name:'Incomplete selection'})
+  for (const cancel of [true,false]) {
+    await loadItems([...selection.items,extra])
+    await expect(partialReview).toBeFocused()
+    await expect(partialReview).toContainText('2 of 3 designs available')
+    await expect(partialReview).toContainText('Regional invoice review')
+    await expect(partialReview).toContainText('North Ltd')
+    await expect(partialReview).toContainText('Changed')
+    await expect(plan.locator('.deploy-options input:checked')).toHaveCount(0)
+    await expect(plan.locator('.deploy-summary')).toHaveCount(0)
+    await expect(button('Review in Studio')).toHaveCount(0)
+    if(cancel) {
+      await checkAccess(page,'Incomplete deployment selection')
+      await partialReview.getByRole('button',{name:'Cancel'}).press('Enter')
+      await expect(chooser).toBeFocused()
+    } else {
+      await partialReview.getByRole('button',{name:'Use 2 available designs'}).press('Enter')
+      await expect(plan.locator('.deploy-item')).toHaveCount(2)
+      await expect(button('Select current revision')).toHaveCount(1)
+      await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
+      await button('Clear selection').click()
+    }
+    expect(validations).toHaveLength(3)
+    expect(writes).toHaveLength(2)
+  }
+  await chooser.setInputFiles(saved)
   await expect(plan).toContainText('2 selected for fresh review')
   await expect(plan).toContainText('1 changed')
   await expect(plan).toContainText('Review the current revision before continuing.')

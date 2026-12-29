@@ -945,7 +945,11 @@ selected designs for matching in this workspace. Closing the planner
 clears the selection. Saved links remain in the portfolio.
 
 To continue later, start with an empty selection and choose **Open selection
-file**. Check the company filter if an item is missing. Review changed
+file**. If only some designs match, review the available processes, companies
+and revisions. Cancel to check your company filter or workspace, or choose
+the available designs to continue with a smaller selection. Unavailable
+designs stay in the original file. Saving the smaller selection creates a
+new file with just those choices. Review changed
 items on their cards. Check the company, reviewer, design versions and linked
 workflows. Choose **Select current revision** to update just that item.
 This closes any open review and keeps the rest of the selection. It sends

@@ -13,6 +13,9 @@
 .deploy-check li .button { display:block; margin-top:6px; }
 .deploy-check li { overflow-wrap:anywhere; }
 .deploy-item:focus-visible { outline:2px solid var(--pbc-accent); outline-offset:2px; }
+.deploy-incomplete { padding:12px; background:var(--pbc-surface-soft); border-radius:10px; }
+.deploy-incomplete:focus { outline:2px solid var(--pbc-accent); outline-offset:2px; }
+.deploy-incomplete ul { overflow:auto; max-height:14rem; }
 .deploy-check .button { max-width:100%; white-space:normal; }
 .deploy-summary { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:12px; background:var(--pbc-surface-soft); border-radius:10px; }
 .deploy-item { display:grid; gap:8px; justify-items:start; min-width:0; padding:14px 0; border-top:1px solid var(--pbc-border); }
