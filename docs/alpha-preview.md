@@ -1142,6 +1142,10 @@ one workflow in the same environment, Group coverage retains the dated cases
 but excludes that workflow from current builds and operating results. Open
 **Progress → Process workflows → Shared workflow** to review the linked
 processes. Changing the date or filtering out a process cannot clear a conflict.
+The same check applies when you open an invoice sample from a workflow or
+a business target. You can still read the previous review. Resolve the
+conflicting links before comparing that sample against a quality target
+or using its decision to start a company plan.
 
 Choose **Check all adopters** to compare every local copy with the shared revision
 it originally adopted, even outside the current organization filters. Expand a

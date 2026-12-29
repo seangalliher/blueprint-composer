@@ -1,3 +1,4 @@
+import { deploymentKey } from './shared-deployments.js'
 import { compareLink, knownRevision } from './studio-evidence.js'
 import type { TreeEntry } from './object-tree'
 import type { Journal, Sample } from './improvements'
@@ -35,7 +36,7 @@ export function sampleMeasures({trace, summary}: Sample) {
 
 // A case sample can inform a review. Never infer the meaning of a key
 // result from its free-text metric or convert workflow success into savings.
-function evidence(entry: EvidenceScope, sample: Sample, rates: Rates, now: number, checks: Journal['studioChecks']) {
+function evidence(entry: EvidenceScope, sample: Sample, rates: Rates, now: number, journal: Journal) {
   const { trace: t, summary: s } = sample
   if (
     t.company !== entry.companyId ||
@@ -65,9 +66,12 @@ function evidence(entry: EvidenceScope, sample: Sample, rates: Rates, now: numbe
     gaps.push('Process or blueprint changed')
   if (!simulation && !link) gaps.push('Published workflow link or service revision changed')
   const studio = identity && link
-    ? compareLink(checks, t.process, identity.environmentId, identity.workflowId, link.lifecycle)
+    ? compareLink(journal.studioChecks, t.process, identity.environmentId, identity.workflowId, link.lifecycle)
     : undefined
   if (studio?.discrepancy) gaps.push(studio.discrepancy)
+  const conflict = identity && link && entry.b?.version===t.version &&
+    journal.sharedDisputes?.[deploymentKey(t.company,identity)]
+  if (conflict && !studio?.discrepancy) gaps.push(conflict)
   const revisionCurrent = !gaps.length
   const times = t.records.flatMap((r) => r.events.map((e) => Date.parse(e.at)))
   const first = Math.min(...times)
@@ -86,6 +90,7 @@ function evidence(entry: EvidenceScope, sample: Sample, rates: Rates, now: numbe
     {
       simulation,
       revisionCurrent,
+      sharedConflict: conflict || undefined,
       studio,
       identity,
       gaps,
@@ -97,6 +102,7 @@ function evidence(entry: EvidenceScope, sample: Sample, rates: Rates, now: numbe
       sample,
       suggestion: simulation
         ? 'Collect actual cases before changing a target.'
+        : conflict ? 'Open Company Progress and review Shared workflow with the process owners.'
         : gaps.length
           ? 'Resolve evidence gaps before comparing this sample with a target.'
           : s.deviations
@@ -161,7 +167,8 @@ export function decisionsForTarget(rows: ReturnType<typeof goalEvidence>, result
     const review = row.reviews.findLast(r => r.result === result && r.revision === revision)
     if (!review) return []
     const source = row.simulation ? 'Simulation' : 'Operator report'
-    const context = row.studio?.discrepancy ? 'Check Studio deployment'
+    const context = row.sharedConflict ? 'Review shared workflow'
+      : row.studio?.discrepancy ? 'Check Studio deployment'
       : !row.revisionCurrent ? 'Earlier design or deployment'
       : row.gaps.length || review.reasons.length || review.reading === null ? 'Context only'
       : 'Scope confirmed at review'
@@ -182,7 +189,7 @@ export function goalEvidence(entry: EvidenceScope, journal: Journal, now: number
       const { rates } = row.action
       return (['later', 'baseline'] as const).flatMap(stage => {
         const sample = row[stage]
-        return sample ? evidence(entry, sample, rates, now, journal.studioChecks).map(item => ({
+        return sample ? evidence(entry, sample, rates, now, journal).map(item => ({
           ...item, stage, reference: row.id, previous: row.reviews?.length ?? 0,
           reviews: row.reviews?.filter(r => r.stage === stage) ?? [],
         })) : []

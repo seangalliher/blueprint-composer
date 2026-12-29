@@ -27,6 +27,7 @@ import {skillAction,checkSource,renderSkill,type SkillRecord} from '../src/domai
 import {feedback, followup, journal, measure,type Improvement} from '../src/domain/improvements.js'
 import {controlLoss, fork, replayRoles as invoiceRoles} from '../src/domain/invoice-redesign.js'
 import { stepMapInput, validLinks, type MapView } from '../src/domain/step-map.js'
+import { deploymentKey, sharedDisputes } from '../src/domain/shared-deployments.js'
 import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
@@ -3513,12 +3514,34 @@ export class BlueprintStore {
 
   invoiceJournal(id:string) {
     const p=this.getProcess(id)
-    const company=this.directory().adoptions.find(a=>a.processId===id&&a.blueprintId===p?.blueprintId)?.companyId
+    const {adoptions}=this.directory()
+    const company=adoptions.find(a=>a.processId===id&&a.blueprintId===p?.blueprintId)?.companyId
     if(!company||!p)throw new ApiError('VERSION_CONFLICT')
     const rows=this.database.prepare('SELECT record FROM invoice_journal ORDER BY rowid DESC').all()
     const result=journal(rows.map(row=>JSON.parse(String(row.record)) as Improvement),company,p)
     const checks=this.studioChecks(company,p)
     if (checks.length) result.studioChecks=checks
+    // Project only disputes on this process's current targets. Never copy a peer's links or checks.
+    const revision=this.getBlueprint(p.blueprintId)?.version
+    const targets=new Set(p.workflows.flatMap(w=>{
+      const ref=studioWorkflowIdentity(w.url)
+      return ref && w.blueprintVersion===revision ? [deploymentKey(company,ref)] : []
+    }))
+    if (targets.size && revision!==undefined) {
+      const peers=adoptions.flatMap(a=>{
+        if (a.companyId!==company || a.processId===id) return []
+        const process=this.getProcess(a.processId)
+        if (!process || process.blueprintId!==a.blueprintId || !process.workflows.some(w=>{
+          const ref=studioWorkflowIdentity(w.url)
+          return ref && targets.has(deploymentKey(company,ref))
+        })) return []
+        const b=this.getBlueprint(a.blueprintId)
+        return b ? [{company,process,revision:b.version,checks:this.studioChecks(company,process)}] : []
+      })
+      const disputes=sharedDisputes([{company,process:p,revision,checks},...peers])
+      const local=[...disputes].filter(([key])=>targets.has(key))
+      if (local.length) result.sharedDisputes=Object.fromEntries(local)
+    }
     return result
   }
 

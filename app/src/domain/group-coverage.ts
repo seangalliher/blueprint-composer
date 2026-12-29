@@ -1,6 +1,7 @@
 import { traceGoals } from './goal-trace.js'
 import { decisionsForTarget, goalEvidence } from './goal-evidence.js'
-import { compareLink, knownRevision, sharedWarning, type SharedState } from './studio-evidence.js'
+import { deploymentKey, sharedDisputes } from './shared-deployments.js'
+import { compareLink, knownRevision } from './studio-evidence.js'
 import type { StudioComparison } from './company-design.js'
 import type { BusinessModel } from './business-model.js'
 import type { CompanyChange } from './company-change.js'
@@ -31,33 +32,14 @@ export function groupCoverage(
   const byId = new Map(entries.map((e) => [e.p.id, e]))
   const goalsByCompany = new Map<string, ReturnType<typeof traceGoals>>()
   const companies = directory.companies.map((c) => ({ id: c.id, name: companyLabel(c) }))
-  const deploymentKey = (company:string, target:{environmentId:string; workflowId:string}) =>
-    JSON.stringify([company,target.environmentId.toLowerCase(),target.workflowId.toLowerCase()])
   const bindings = directory.adoptions.map(a=>{
     const entry = byId.get(a.processId)
     const checks = entry && readChecks?.(a.companyId,entry.p)
     return {a,entry,checks}
   })
-  // Include every current adopter before applying report dates or process filters.
-  const groups = new Map<string,(SharedState & {process:string})[]>()
-  for (const {a,entry,checks} of bindings) {
-    if (!entry?.b || entry.companyId!==a.companyId || entry.b.id!==a.blueprintId) continue
-    for (const w of entry.p.workflows) {
-      const ref = studioWorkflowIdentity(w.url)
-      if (!ref || w.blueprintVersion!==entry.b.version) continue
-      const key = deploymentKey(a.companyId,ref)
-      const uses = groups.get(key) ?? []
-      const {discrepancy} = compareLink(checks,a.processId,ref.environmentId,ref.workflowId,w.lifecycle)
-      uses.push({process:a.processId,stage:w.lifecycle,verification:w.verification,serviceRevision:w.serviceRevision,discrepancy})
-      groups.set(key,uses)
-    }
-  }
-  const disputes = new Map<string,string>()
-  for (const [key,uses] of groups) {
-    if (new Set(uses.map(u=>u.process)).size<2) continue
-    const warning = sharedWarning(uses)
-    if (warning) disputes.set(key,'Shared workflow · '+warning)
-  }
+  const disputes = sharedDisputes(bindings.flatMap(({a,entry,checks})=>
+    entry?.b && entry.companyId===a.companyId && entry.b.id===a.blueprintId
+      ? [{company:a.companyId,process:entry.p,revision:entry.b.version,checks}] : []))
   const rows = bindings.map(({a,entry,checks}) => {
     const id = a.processId
     const b = entry?.b

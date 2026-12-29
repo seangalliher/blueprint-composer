@@ -13,6 +13,7 @@ import { checkInvoiceOutcomes, inspectionRequest } from './invoice-verification.
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { initialProcessCatalog } from '../src/domain/process-catalog.js'
 import { traceExample } from '../src/domain/invoice-trace.js'
+import { decisionsForTarget, goalEvidence, reportedCase } from '../src/domain/goal-evidence.js'
 import { exampleRates } from '../src/domain/invoice-cost.js'
 import { measure, type Journal } from '../src/domain/improvements.js'
 
@@ -238,6 +239,46 @@ function qualityFixture(directory: string) {
     store.close()
   }
 }
+it('rechecks shared Studio evidence before comparing quality or planning from a reviewed sample',()=>{
+  const directory=mkdtempSync(join(tmpdir(),'shared-outcome-'))
+  try {
+    const {trace,select,review,journal}=qualityFixture(directory)
+    const store=new BlueprintStore(directory,getSeedBlueprints())
+    try {
+      const company=trace.company
+      const source=store.listProcesses().find(p=>p.blueprintId!=='invoice-exception-triage' && p.id!==trace.process)!
+      const peer=store.adoptProcess({companyId:company,companyVersion:store.directory().companies[0].version,
+        processId:source.id,processVersion:source.version,blueprintVersion:store.getBlueprint(source.blueprintId)!.version,
+        owner:'Finance',reviewer:'Manager',metric:'Time',goal:'Review',today:'',changes:'',direction:'reduce'})
+      const link=store.getProcess(trace.process)!.workflows[0]
+      const update=(serviceRevision:string)=>store['database'].prepare('UPDATE process_catalog SET record=? WHERE id=?').run(
+        JSON.stringify({...peer,workflows:[{...link,serviceRevision,name:'Private peer',blueprintVersion:store.getBlueprint(peer.blueprintId)!.version}]}),peer.id)
+      const verified=trace.records.map(r=>({case:r.case,status:'matched',verdict:r.correct}))
+      const quality=()=>store.compareInvoiceQuality(trace.process,select.reference,'later',review,verified)
+      const plan=()=>store.changeCompanyPlan(company,{action:'copy',name:'Test plan',policy:'inherit',processes:[trace.process],
+        fingerprint:store.companyChanges(company).fingerprint,review:{...review,reference:select.reference,stage:'later'}})
+      update(link.serviceRevision!)
+      expect(quality()).toMatchObject({target:95})
+      update('different')
+      expect(quality()).toBeUndefined()
+      expect(()=>plan()).toThrow()
+      const disputed=store.invoiceJournal(trace.process)
+      expect(disputed.history).toEqual(journal.history)
+      const entry={companyId:company,p:store.getProcess(trace.process)!,b:store.getBlueprint(trace.blueprint)!}
+      const rows=goalEvidence(entry,disputed,Date.now())
+      expect(decisionsForTarget(rows,review.result,review.revision)).toMatchObject([{context:'Review shared workflow'}])
+      const selection={reference:select.reference,stage:'later' as const,caseId:trace.records[0].case}
+      expect(reportedCase(entry,disputed,selection)).toBeUndefined()
+      expect(reportedCase(entry,journal,selection)).toMatchObject({revision:trace.revision})
+      expect(JSON.stringify(disputed)).not.toContain('Private peer')
+      update(link.serviceRevision!)
+      expect(store.invoiceJournal(trace.process)).toEqual(journal)
+      expect(quality()).toMatchObject({target:95})
+      expect(plan().plans).toHaveLength(1)
+    } finally {store.close()}
+  } finally {rmSync(directory,{recursive:true,force:true})}
+})
+
 async function exercise(managed: boolean, quality = false) {
   const directory = mkdtempSync(join(tmpdir(), 'composer-verification-'))
   try {
