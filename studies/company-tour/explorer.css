@@ -1,3 +1,8 @@
+#missing {
+  max-width: 34rem;
+  margin: 6vh auto;
+  padding: 1rem;
+}
 #package label,
 #earlier,
 #demand {

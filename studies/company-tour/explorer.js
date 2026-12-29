@@ -9,6 +9,7 @@ const company = el('company'),
   plan = el('drawing'),
   scene = el('scene'),
   time = el('time')
+let loading = false
 let model,
   rows,
   active,
@@ -154,7 +155,8 @@ function select(id, manual) {
   })
   if (model === models[0] && index > 0 && el('snapshots').open)
     hash.set('from', Number(el('earlier').value) + 1)
-  history.replaceState(null, '', '#' + hash)
+  if (model.digest) hash.set('digest', model.digest)
+  if (!loading && el('missing').hidden) history.replaceState(null, '', '#' + hash)
 }
 function locate() {
   const selected = plan.querySelector('[aria-pressed=true]')
@@ -193,6 +195,7 @@ function unavailable() {
 }
 scene.querySelector('canvas').addEventListener('webglcontextlost', unavailable)
 function load(next, params = new URLSearchParams()) {
+  loading = true
   model = next
   const period = models.indexOf(model)
   company.value = period >= 2 ? models[0].source : model.source
@@ -273,25 +276,16 @@ function load(next, params = new URLSearchParams()) {
   const requested = params.get('object')
   const row = model.rows.find((o) => o.id === requested || o.code === requested)
   const moment = Number(params.get('moment') || 1) - 1
-  const valid =
-    !params.size ||
-    (params.get('source') === model.source &&
-      params.get('revision') === String(model.revision) &&
-      params.get('process') === model.process &&
-      row &&
-      Number.isInteger(moment) &&
-      moment >= 0 &&
-      moment < model.frames.length)
-  tick(valid ? moment : 0, false)
+  tick(moment, false)
   const earlier = Number(params.get('from')) - 1
-  if (valid && model === models[0] && Number.isInteger(earlier) && earlier >= 0 && earlier < moment) {
+  if (model === models[0] && Number.isInteger(earlier) && earlier >= 0 && earlier < moment) {
     el('snapshots').open = true
     showComparison(earlier)
   }
-  if (row && valid) select(row.id, false)
+  if (row) select(row.id, false)
   else select(model.rows.find((item) => item.kind === 'company').id, false)
+  loading = false
   view(params.get('view') === '3d' || spatial, false)
-  if (!valid) el('notice').textContent = 'Unknown model link. Showing the company overview.'
 }
 function showComparison(from) {
   const diff = review.comparisons[index][from]
@@ -416,14 +410,47 @@ el('play').onclick = () => {
   timer = setInterval(() => tick(index + 1, false), 5200)
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause()
+  if (document.hidden && model) pause()
 })
-const params = new URLSearchParams(location.hash.slice(1))
-load(
-  models.find(
+// Only the first public sample has legacy links from before digest pinning.
+const legacySummit = 'sha256:f78bf1bc9c17787d215162d881a134c7e85e7eda0ee98c89d5598dd0023fd7a9'
+function resolve(params) {
+  if (!params.size) return models[0]
+  if (new Set(params.keys()).size !== params.size) return
+  const matches = models.filter(
     (m) =>
       m.source === params.get('source') &&
-      (m.source !== 'summit-history' || String(m.revision) === params.get('revision')),
-  ) || models[0],
-  params,
-)
+      String(m.revision) === params.get('revision') &&
+      m.process === params.get('process'),
+  )
+  if (matches.length !== 1) return
+  const entry = matches[0]
+  if (params.has('digest')) {
+    if (params.get('digest') !== entry.digest) return
+  } else if (entry.digest && entry.digest !== legacySummit) return
+  const key = params.get('object')
+  if (!key || entry.rows.filter((o) => o.id === key || o.code === key).length !== 1) return
+  const moment = Number(params.get('moment') ?? 1)
+  if (Number.isInteger(moment) && moment >= 1 && moment <= entry.frames.length) return entry
+}
+function openLink(params) {
+  if (model) pause()
+  const next = resolve(params)
+  document.querySelector('header').hidden = document.querySelector('main').hidden = !next
+  el('missing').hidden = !!next
+  if (!next) {
+    el('reason').focus()
+    return
+  }
+  spatial = false
+  load(next, params)
+}
+el('restart').onclick = () => {
+  openLink(new URLSearchParams())
+  el('name').focus()
+}
+function followLink() {
+  openLink(new URLSearchParams(location.hash.slice(1)))
+}
+window.addEventListener('hashchange', followLink)
+followLink()

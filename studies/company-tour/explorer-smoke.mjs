@@ -215,9 +215,35 @@ try {
     await expect(loc('plan')).toBeFocused()
     await expect(loc('notice')).toContainText('3D unavailable')
     await expect(loc('name')).toHaveText('Independent manager')
-    await page.goto(url + '#source=wrong&revision=5')
+    const legacy = '#source=summit-pumps&revision=1&process=resolve&object=AG-104'
+    await page.goto(url + legacy)
+    await expect(loc('name')).toHaveText('Discrepancy analyst')
     await page.reload()
-    await expect(loc('notice')).toContainText('Unknown model link')
+    await expect(loc('name')).toHaveText('Discrepancy analyst')
+    const pin = new URLSearchParams(new URL(page.url()).hash.slice(1))
+    assert.equal(pin.get('digest'), first.digest)
+    for (const bad of [
+      '#source=wrong&revision=5',
+      legacy + '&digest=wrong',
+      legacy + '&digest=',
+      legacy + '&digest=' + encodeURIComponent(first.digest) + '&digest=wrong',
+      legacy + '&object=FL-102',
+      legacy.replace('revision=1', 'revision=2'),
+      legacy.replace('AG-104', 'AG-404'),
+    ]) {
+      await page.goto(url + bad)
+      await expect(loc('missing')).toBeVisible()
+      await expect(loc('save')).toBeHidden()
+      assert.equal(new URL(page.url()).hash, bad)
+      await page.reload()
+      await expect(loc('missing')).toBeVisible()
+      if (bad === legacy + '&digest=wrong') await checkAccess(page, 'Unavailable company link')
+      await loc('restart').press('Enter')
+      await expect(loc('name')).toHaveText('Summit Pumps')
+      await expect(loc('name')).toBeFocused()
+      await page.goto(url + '#' + pin)
+      await expect(loc('name')).toHaveText('Discrepancy analyst')
+    }
     assert.deepEqual(errors, [])
     await page.close()
     console.log(web ? 'Web adapter passed' : 'Offline adapter passed')

@@ -21,6 +21,22 @@ A link restores the chosen period, object, view and case moment. Select
 **Library example** to return to simulation and export. Neither historical
 design is a release of the downloadable model.
 
+## Sharing a selection
+
+Use the URL from **Explorer.web.html** to share a selection on the same
+host. For the offline build, send the fragment after the `#` along with
+the same build. Local file paths can identify your computer. The library
+example records the model digest alongside its source, revision, process
+and object. Existing links to the original Summit Pumps revision 1 without
+a digest still resolve to that exact model. History and West Advisory
+use separate study identifiers and have no downloadable company package.
+
+An unknown revision, missing object, conflicting digest or duplicate
+parameter leaves the link intact and hides the model and download.
+**Explore Summit Pumps from the beginning** opens the bundled example
+as a separate choice. A working study link does not establish that a
+public article route points to the same revision.
+
 ## Compare the same task across surfaces
 
 Start with the [published sample](https://github.com/seangalliher/process-blueprints/blob/main/company-models/summit-pumps.blueprint.json).
