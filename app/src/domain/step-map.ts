@@ -1,5 +1,5 @@
 import { sameEvidence, missingOwner } from './control-changes.js'
-import { controlGraph, exitSummary, finalReviewPaths, unmatchedExits } from './approval-regression.js'
+import { controlGraph, exitSummary, finalReviewPaths } from './approval-regression.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts.js'
 
@@ -75,27 +75,33 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
       return
     }
     if (checks.some(n => !later.all.has(n.id))) concerns.push('Later control unreachable')
-    if (earlier.nodes.get(id)?.kind === 'approval' && checks.length > 1) {
-      // Stop at the next approval. A handoff is a new decision, not authority
-      // for the first reviewer to perform everything after the second.
-      const prior = earlier.branches(id, earlier.approvals)
-      const missing = new Map(prior)
+    if (earlier.nodes.get(id)?.kind === 'approval' && checks.length) {
+      // A split delegates work across decisions. Compare each reviewer's own
+      // reach up to the next approval, then reconcile the group by exit.
+      const split = checks.length > 1
+      const prior = earlier.branches(id, split ? earlier.approvals : undefined)
+      const matched = new Map<string, { reviewer:string; steps:Set<string> }[]>()
+      const ambiguous = new Set<string>()
       for (const check of checks) {
         if (!later.all.has(check.id)) continue
-        const exits = later.branches(check.id, later.approvals)
-        const prefix = check.label + ' · '
+        const exits = later.branches(check.id, split ? later.approvals : undefined)
+        const prefix = split ? check.label + ' · ' : ''
         for (const [key, exit] of exits) {
           const previous = priorExit(key)
           const original = previous && prior.get(previous)
           if (!previous || !original) {
             concerns.push(prefix + 'Unmatched later exit · ' + exitSummary(later, exit))
+            if (exit.ambiguous) concerns.push(prefix + 'Multiple exits named ' + exit.name + '. Review each path.')
             continue
           }
-          missing.delete(previous)
           if (exit.ambiguous || original.ambiguous) {
+            ambiguous.add(previous)
             concerns.push(prefix + 'Multiple exits named ' + exit.name + '. Review each path.')
             continue
           }
+          const group = matched.get(previous) ?? []
+          group.push({reviewer:check.label, steps:exit.steps})
+          matched.set(previous,group)
           for (const target of exit.steps) {
             const node = later.nodes.get(target)!
             if (node.kind !== 'action' && node.kind !== 'end') continue
@@ -104,41 +110,38 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
             if (!matches?.length)
               concerns.push(prefix + 'New or unmapped ' + (node.kind === 'end' ? 'outcome' : 'action') + ' on ' + exit.name + ' · ' + node.label)
             else if (matches.some(source => !original.steps.has(source)))
-              concerns.push(prefix + exit.name + ' can now reach ' + node.label + ' before another approval')
+              concerns.push(prefix + exit.name + ' can now reach ' + node.label +
+                (split ? ' before another approval' : ' without another approval here'))
           }
         }
       }
-      for (const exit of missing.values()) concerns.push('Unmatched earlier exit · ' + exitSummary(earlier, exit))
-    }
-    if (earlier.nodes.get(id)?.kind === 'approval' && checks.length === 1 && later.all.has(checks[0].id)) {
-      const prior = earlier.branches(id)
-      const targets = links.filter(l => {
-        const kind = earlier.nodes.get(l.from)?.kind
-        return (kind==='action' || kind==='end') && later.nodes.get(l.to)?.kind===kind && earlier.all.has(l.from)
-      })
-      const mapped = new Set(targets.map(link => link.to))
-      const currentExits = later.branches(checks[0].id)
-      concerns.push(...unmatchedExits(earlier, prior, later, currentExits, priorExit))
-      for (const [key, outcome] of currentExits) {
-        const previous = priorExit(key)
-        const original = previous && prior.get(previous)
-        if (outcome.ambiguous || (original && original.ambiguous)) {
-          concerns.push('Multiple exits named ' + outcome.name + '. Review each path.')
+      for (const [key, exit] of prior) {
+        if (ambiguous.has(key)) continue
+        const group = matched.get(key)
+        if (!group) {
+          concerns.push('Unmatched earlier exit · ' + exitSummary(earlier, exit))
           continue
         }
-        if (!original) continue
-        const exposed = new Set(targets.filter(l => outcome.steps.has(l.to) && !original.steps.has(l.from)).map(l => l.to))
-        for (const target of exposed)
-          concerns.push(outcome.name+' can now reach '+later.nodes.get(target)!.label+' without another approval here')
-        const lost = targets.filter(l => original.steps.has(l.from) && !outcome.steps.has(l.to))
-        for (const target of new Set(lost.map(l => l.to))) {
-          const node = later.nodes.get(target)!
-          concerns.push(outcome.name + ' no longer reaches ' + (node.kind === 'end' ? 'outcome' : 'action') + ' · ' + node.label)
+        const expected = new Set<string>()
+        for (const source of exit.steps) {
+          const original = earlier.nodes.get(source)!
+          if (original.kind !== 'action' && original.kind !== 'end') continue
+          const links = destinations.get(source)?.filter(target => later.nodes.get(target)?.kind === original.kind)
+          if (!links?.length) {
+            const kind = original.kind === 'end' ? 'outcome' : 'action'
+            concerns.push(exit.name + ' · Earlier ' + kind + ' has no matching link · ' + original.label)
+          } else for (const target of links) expected.add(target)
         }
-        for (const target of outcome.steps) {
+        for (const target of expected) {
+          const missing = group.filter(r => !r.steps.has(target))
+          if (!missing.length) continue
           const node = later.nodes.get(target)!
-          if ((node.kind === 'action' || node.kind === 'end') && !mapped.has(target))
-            concerns.push('New or unmapped ' + (node.kind === 'end' ? 'outcome' : 'action') + ' on ' + outcome.name + ' · ' + node.label)
+          const task = (node.kind === 'end' ? 'outcome' : 'action') + ' · ' + node.label
+          if (!split) concerns.push(exit.name + ' no longer reaches ' + task)
+          else if (missing.length === group.length)
+            concerns.push('No matching reviewer reaches ' + task + ' on ' + exit.name + ' before the next approval')
+          else for (const {reviewer} of missing)
+            concerns.push(reviewer + ' · ' + exit.name + ' cannot reach ' + task + ' before the next approval')
         }
       }
     }

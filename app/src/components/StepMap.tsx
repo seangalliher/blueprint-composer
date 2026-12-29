@@ -286,9 +286,10 @@ export function StepMap({
                             reverse ? g.targets.some((t) => t.id === step.id) : g.step.id === step.id,
                           )
                           .map((g) => (
-                            <p key={g.step.id}>
-                              {g.step.label} · {g.concerns.join(' · ')}
-                            </p>
+                            <div key={g.step.id}>
+                              <strong>Review · {g.step.label}</strong>
+                              <ul>{g.concerns.map((concern,i) => <li key={i}>{concern}</li>)}</ul>
+                            </div>
                           ))}
                       </div>
                       <div>

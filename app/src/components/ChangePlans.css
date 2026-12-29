@@ -72,6 +72,9 @@
   border-top:1px solid var(--pbc-border);
 }
 .cp-body .step-map-review { align-items:start; }
+.step-map-review ul { margin-block:6px; padding-inline-start:20px; }
+.step-map-review li { margin-block:6px; overflow-wrap:anywhere; }
+.step-map-review li::marker { color:var(--pbc-accent); }
 .cp-body .step-map-review > div:last-child { display:block; max-height: min(40vh,420px); overflow:auto; }
 .cp-row small { display:block; margin-top:4px; color:var(--pbc-text-muted); }
 .cp-row button { margin-inline-start:auto; }

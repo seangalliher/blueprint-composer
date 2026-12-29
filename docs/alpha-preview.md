@@ -1053,8 +1053,10 @@ location or a split approval missing evidence on one branch also needs review.
 When you split an approval, check each later reviewer's exits. Composer
 flags newly reachable actions and outcomes before the next approval. A
 handoff starts a separate decision. An earlier exit appears as unmatched
-only if no reachable successor matches it. Check each reviewer's authority
-and any lost responsibilities manually.
+only if no reachable successor matches it. On a matching exit, check whether
+one reviewer or every matching reviewer lost a path to an action or outcome.
+A missing link means Composer cannot establish where the earlier work went.
+Check the mapping first. Check each reviewer's authority separately.
 For an approval mapped to one later approval, Trace changes compares matching
 outcome labels and follows mapped actions up to the next visit to that
 approval. Unlabeled exits need a one-to-one link between their destination

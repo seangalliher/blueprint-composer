@@ -110,6 +110,48 @@ it('checks each split reviewer before the next approval and clears the exposure 
   expect(review()).toContain('Unmatched earlier exit · Reject → stop')
 })
 
+it('distinguishes a missing duty on one approval from a loss across all matching reviewers',()=>{
+  const before=structuredClone(shared)
+  before.edges[1].label='Approve'
+  before.edges[2].label='Reject'
+  const after=structuredClone(before)
+  after.nodes.push(node('delegate','approval'))
+  after.edges.push(edge('start','delegate'),{...edge('delegate','finish'),label:'Approve'})
+  const links=[...initialLinks(before,after),{from:'review',to:'delegate'}]
+  const review=()=>inspectLinks(before,after,links).forward[1].concerns
+  expect(review()).toContain('delegate · Approve cannot reach action · save before the next approval')
+  expect(review().join(' ')).not.toContain('No matching reviewer')
+  after.edges[1].to='finish'
+  expect(review().filter(s=>s==='No matching reviewer reaches action · save on Approve before the next approval')).toHaveLength(1)
+  expect(review().join(' ')).not.toContain('cannot reach action')
+  after.edges[6].to='save'
+  after.edges[1].to='save'
+  expect(review().join(' ')).not.toMatch(/cannot reach action|No matching reviewer/)
+  after.edges.push({...edge('delegate','stop'),label:'Approve'})
+  after.edges[1].to='finish'
+  expect(review().join(' ')).not.toMatch(/cannot reach action|No matching reviewer/)
+  expect(review()).toContain('delegate · Multiple exits named Approve. Review each path.')
+})
+
+it('calls out missing mappings separately from a lost path on both single and split reviews',()=>{
+  const before=structuredClone(shared)
+  before.edges[1].label='Approve'
+  const after=structuredClone(before)
+  after.nodes[2].kind='rule'
+  const links=initialLinks(before,after).filter(l=>l.from!=='finish')
+  const review=()=>inspectLinks(before,after,links).forward[1].concerns
+  for(const split of [false,true]){
+    if(split){
+      after.nodes.push(node('delegate','approval'))
+      after.edges.push(edge('start','delegate'),{...edge('delegate','finish'),label:'Approve'})
+      links.push({from:'review',to:'delegate'})
+    }
+    expect(review().filter(s=>s==='Approve · Earlier action has no matching link · save')).toHaveLength(1)
+    expect(review().filter(s=>s==='Approve · Earlier outcome has no matching link · finish')).toHaveLength(1)
+    expect(review().join(' ')).not.toMatch(/no longer reaches|No matching reviewer/)
+  }
+})
+
 it('ignores an outcome that already had a route around the original check', () => {
   const before = {...shared, edges:[...shared.edges,edge('start','stop')]}
   const after = {...before, edges:[...before.edges,edge('stop','stop')]}
