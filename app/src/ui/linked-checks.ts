@@ -28,21 +28,34 @@ export type LinkedCheck = {
   request: ReturnType<typeof linkCheck>
 }
 
+function sameTarget(request: LinkedCheck['request'], report: StudioWorkflowDrift) {
+  return !!request && report.environmentId === request.environmentId && report.workflowId === request.workflowId &&
+    Number.isFinite(Date.parse(report.checkedAt))
+}
+
 export function compareLink({ link, request }: LinkedCheck, report: StudioWorkflowDrift) {
-  if (!request || report.environmentId !== request.environmentId || report.workflowId !== request.workflowId ||
-    !Number.isFinite(Date.parse(report.checkedAt))) return 'Unverified'
+  if (!request || !sameTarget(request,report)) return 'Unverified'
   if (report.status === 'missing') return 'Not found'
   if (report.status === 'drifted' || report.driftReasons.length) return 'Definition changed'
   if (request.deployment.blueprintVersion !== link.blueprintVersion) return 'Different blueprint revision'
-  if (!report.revision || !link.serviceRevision ||
-    [report.revision, link.serviceRevision].some(v => !v.trim() || /^(unknown|unversioned)$/i.test(v.trim())) ||
-    !report.lifecycle || report.lifecycle === 'unknown' || link.lifecycle === 'unknown') return 'Unverified'
+  if (incompleteRead(link, report)) return 'Unverified'
   if (report.lifecycle !== link.lifecycle) return 'State changed'
   if (report.revision !== link.serviceRevision) return 'Revision changed'
   return 'Matches saved link'
 }
 
-type Result = { outcome: ReturnType<typeof compareLink>; checkedAt?: string; conflict?: string }
+type Result = { outcome: ReturnType<typeof compareLink>; checkedAt?: string; conflict?: string; reason?: string }
+
+function incompleteRead(link: WorkflowLink, report: StudioWorkflowDrift) {
+  const missing: string[] = []
+  if (!knownRevision(report.revision)) missing.push('Studio revision')
+  if (!report.lifecycle || report.lifecycle === 'unknown') missing.push('Studio state')
+  if (!knownRevision(link.serviceRevision)) missing.push('saved revision')
+  if (link.lifecycle === 'unknown') missing.push('saved state')
+  if (!missing.length) return
+  const fields = missing.length < 3 ? missing.join(' and ') : missing.slice(0,-1).join(', ') + ' and ' + missing.at(-1)
+  return 'Check ' + fields + ' before relying on this link.'
+}
 
 export function confirmedMatch(result:Result) {
   return !result.conflict && result.outcome==='Matches saved link'
@@ -111,8 +124,11 @@ export async function checkLinks(
       try {
         const report = await checkStudioMcpWorkflowDrift(row.request, fetcher, signal)
         const outcome = compareLink(row, report)
-        if (outcome !== 'Unverified') {
+        // A missing revision cannot prove a match, but a known state may
+        // still contradict another read of this workflow (and vice versa).
+        if (sameTarget(row.request,report)) {
           result = { outcome, checkedAt: report.checkedAt }
+          if (outcome === 'Unverified') result.reason = incompleteRead(row.link, report)
           const key=JSON.stringify([report.environmentId.toLowerCase(),report.workflowId.toLowerCase()])
           const group=groups.get(key) ?? []
           group.push({result,report})

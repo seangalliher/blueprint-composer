@@ -93,6 +93,7 @@ try {
   const status=()=>({transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,account:'owner@example.org',signInKey,
     environment:env,environmentAllowed:true,onlineToolCount:12,ready:true,contractVerified:true,checkedAt:now})
   const writes=[], validations=[], reads=[], support=[], inventoryChecks=[]
+  let partialRead=false
   await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{jobs:[],artifacts:[],entries:[]}}))
   await page.route('**/api/process-catalog',route=>route.fulfill({json:records}))
   const company={id:'55555555-5555-4555-8555-555555555555',name:'North Ltd',version:1,entity:'NTH'}
@@ -156,6 +157,8 @@ try {
       if (input.processId === 'local-two')
         return reply({workflowId:input.workflowId,environmentId:env.id,revision:'rev-2',status:'aligned',
           lifecycle:'draft',checkedAt:now,driftReasons:[]})
+      if(partialRead)return reply({workflowId:input.workflowId,environmentId:env.id,status:'aligned',
+        lifecycle:'published',checkedAt:now,driftReasons:[]})
       return reply({workflowId:input.workflowId,environmentId:env.id,revision:'rev-2',status:'drifted',
         lifecycle:'published',checkedAt:now,driftReasons:['Name changed']})
     }
@@ -426,6 +429,15 @@ try {
   await expect(group).toContainText('Matches saved link and current blueprint · 0 of 2 links')
   await expect(group).toContainText('Individual check · Matches saved link')
   await checkAccess(page,'Shared workflow conflict')
+  partialRead=true
+  await button('Check linked workflows (2)').click()
+  await expect(group).toContainText('Individual check · Unverified')
+  await expect(group).toContainText('Check Studio revision before relying on this link.')
+  await expect(group).toContainText('Studio returned different states for the shared workflow')
+  await expect(group).toContainText('Processes with all links matching · 0 of 2')
+  await expect(group).toContainText('Matches saved link and current blueprint · 0 of 2 links')
+  await checkAccess(page,'Partial shared workflow conflict')
+  partialRead=false
   // Restore the incomplete fixture for the separate restart test below.
   records[1]=original
   expect(writes[1].deployment.company).toEqual({id:company.id,version:1})
@@ -438,7 +450,7 @@ try {
   await expect(plan).toContainText('0 of 2 linked here')
   await expect(plan).not.toContainText('Definition changed in Studio')
   await expect(group).toHaveCount(0)
-  expect(reads).toHaveLength(6)
+  expect(reads).toHaveLength(8)
   expect(writes).toHaveLength(2)
   await page.reload()
   await button('Plan deployment').click()

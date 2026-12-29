@@ -929,6 +929,10 @@ match requires the current blueprint, matching definition, revision and
 draft or published state. When processes share a workflow, Studio must give
 consistent answers about its presence, revision and state during the check.
 Conflicting observations keep every affected link out of the match count.
+For example, if one read says draft and another says published, both
+processes need review even if the second read omits the revision. Missing
+information alone leaves that link unverified without disqualifying other
+consistent reads.
 Review the individual results, confirm access and compare again. Different
 local names and process definitions alone do not imply a service conflict.
 A matching draft does not prove execution.

@@ -75,6 +75,43 @@ it('withholds both matches when the same Studio workflow changes during the comp
   }
 })
 
+it.each([
+  [{ lifecycle:'published' as const, revision:undefined }, 'different states'],
+  [{ lifecycle:'unknown' as const, revision:'r2' }, 'different revisions'],
+  [{ lifecycle:undefined, revision:'r2' }, 'different revisions'],
+] as const)('uses the known part of an incomplete read to detect conflicting %j', async (change, reason) => {
+  const other = {...design,companyId:'south',process:{...process,id:'south-process'}}
+  const rows = [row,{design:other, link, request:linkCheck(other,link,environmentId,'key')}]
+  const selected = rows.map(({design:d}) => ({id:d.process.id,name:d.process.name,state:'current' as const}))
+  let reads=0
+  const results = await checkLinks(rows,scope,new AbortController().signal,()=>{},async url =>
+    Response.json(url==='/api/studio/connection'?session:++reads===1?report:{...report,...change}))
+  expect(results.map(r=>r.outcome)).toEqual(['Matches saved link','Unverified'])
+  expect(processCoverage(selected,rows,results).map(r=>r.matched)).toEqual([0,0])
+  for (const result of results) expect(result.conflict).toContain(reason)
+})
+
+it('distinguishes missing saved details from an incomplete Studio response',async()=>{
+  const partial={...row,link:{...link,serviceRevision:undefined}}
+  const results=await checkLinks([partial,row],scope,new AbortController().signal,()=>{},async url=>
+    Response.json(url==='/api/studio/connection'?session:{...report,lifecycle:'unknown'}))
+  expect(results.map(r=>r.reason)).toEqual([
+    'Check Studio state and saved revision before relying on this link.',
+    'Check Studio state before relying on this link.',
+  ])
+})
+
+it('keeps a partial read separate from a contradiction and ignores unrelated or undated responses',async()=>{
+  for(const change of [{revision:undefined},{lifecycle:'unknown'}, {revision:'r2',checkedAt:'invalid'},
+    {revision:'r2',workflowId:environmentId},{lifecycle:'published',environmentId:workflowId}]){
+    let reads=0
+    const results=await checkLinks([row,row],scope,new AbortController().signal,()=>{},async url=>
+      Response.json(url==='/api/studio/connection'?session:++reads===1?report:{...report,...change}))
+    expect(results.map(r=>r.outcome)).toEqual(['Matches saved link','Unverified'])
+    expect(results.some(r=>r.conflict)).toBe(false)
+  }
+})
+
 it('keeps process-specific definition differences separate from conflicting service observations',async()=>{
   let reads=0
   const results=await checkLinks([row,row],scope,new AbortController().signal,()=>{},async url=>

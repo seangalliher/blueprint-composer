@@ -61,6 +61,7 @@ export function LinkedChecks({ rows, scope, disabled, selected, locate }: {
         return <li key={i}>
           {result.conflict && <strong>{result.conflict} </strong>}
           {result.conflict ? 'Individual check · '+result.outcome : <strong>{result.outcome}</strong>} · {design.company} · {design.process.name} · {link.name}
+          {result.reason && <small>{result.reason}</small>}
           {result.checkedAt && <small>{new Date(result.checkedAt).toLocaleString()}</small>}
         </li>
       })}</ul>
