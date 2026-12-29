@@ -10,7 +10,7 @@ import './SummitPreview.css'
 const description={
   uses:'Uses',requires:'Requires',optional:'Optional',approves:'Decides',guards:'Guards',measures:'Measures',
 }
-type Props={destination:Destination;example:CompanyExample & {fileHash?:string;tour?:boolean};customize:(values:Variant)=>void;pick:(id:string)=>void;back:()=>void;busy:boolean;status:string;review:(file:File,context:string)=>void}
+type Props={destination:Destination;example:CompanyExample & {fileHash?:string;tour?:boolean};customize:(values:Variant,firstArea?:string)=>void;pick:(id:string)=>void;back:()=>void;busy:boolean;status:string;review:(file:File,context:string)=>void}
 
 export default function SummitPreview({destination,example,customize,pick,back,busy,status,review}:Props){
   const {source,selected,values,defaults}=example
@@ -25,7 +25,7 @@ export default function SummitPreview({destination,example,customize,pick,back,b
   async function exportFile(){
     save(true)
     try{
-      const text=await encodeExample(example.original,modified?values:null,selected)
+      const text=await encodeExample(example.original,modified?values:null,selected,example.firstArea)
       const hash=await portableHash(text)
       downloadText('summit-pumps.blueprint.json',text)
       tell('Download requested · SHA-256 '+hash.slice(7))
@@ -51,23 +51,34 @@ export default function SummitPreview({destination,example,customize,pick,back,b
   const detail=steps.find(n=>n.id===selected)
   const slot=Object.entries(model.collections[0].slots).find(([,key])=>key===selected)?.[0]
   const visible=search.trim()?objects.filter(o=>(o.name+' '+(code(o.id)??'')).toLowerCase().includes(search.trim().toLowerCase())):objects.filter(o=>o.kind==='area')
+  const areaOf=(key:string)=>{
+    let current=get(key)
+    while(current.parent&&current.kind!=='area')current=get(current.parent)
+    return current.kind==='area'?current:undefined
+  }
+  const bridges=relations.filter(r=>{
+    const a=areaOf(r.from),b=areaOf(r.to)
+    return a&&b&&a.id!==b.id
+  })
+  const areas=objects.filter(o=>o.kind==='area')
+  const ordered=areas.slice().sort((a,b)=>Number(b.id===example.firstArea)-Number(a.id===example.firstArea))
   const navigate=(key:string)=>{find('');pick(key)}
   const context=company+' · Model v'+model.revision+' · '+(code(selected)??selected)+' · '+item.name
   return <article className="summit-preview" aria-label="Summit Pumps model">
     {close}
     <p>Company model · Revision {model.revision} · Illustrative data · {model.evidence.asOf}</p>
     <h2>{company}</h2>
-    {modified && <p>Customized Summit Pumps example · Review the assumptions before sharing.</p>}
+    {(modified||example.firstArea) && <p>Customized Summit Pumps example · Review the assumptions before sharing.</p>}
     <p>Ten pumps billed. Eight recorded. Who can resolve the hold?</p>
     <details className="summit-custom">
       <summary>Customize and download this company example</summary>
-      <p>This preview lasts until you leave. Use a fictional name. The file includes the model, collection, rehearsal, selected object and applied assumptions. Decisions and workspace data stay out.</p>
+      <p>This preview lasts until you leave. Use a fictional name. The file includes the model, collection, rehearsal, selected object, map preference and applied assumptions. Decisions and workspace data stay out.</p>
       <form key={reset} onSubmit={e=>{
         e.preventDefault()
         const form=new FormData(e.currentTarget)
         try{
           customize(checkVariant({company:String(form.get('company')).trim(),current:Number(form.get('current')),
-            earlierCheck:Number(form.get('earlierCheck')),manual:Number(form.get('manual')),assisted:Number(form.get('assisted'))}))
+            earlierCheck:Number(form.get('earlierCheck')),manual:Number(form.get('manual')),assisted:Number(form.get('assisted'))}),String(form.get('area')||'')||undefined)
           edit(false)
           restart(reset+1)
           tell('Applied to this preview. Download to keep a copy.')
@@ -77,6 +88,10 @@ export default function SummitPreview({destination,example,customize,pick,back,b
         {([['current','Current exceptions'],['earlierCheck','Exceptions with earlier checks'],
           ['manual','Manual review capacity'],['assisted','Assisted review capacity']] as const).map(([key,label])=>
           <label key={key}>{label} per month<input name={key} type="number" required min="1" max="100000" defaultValue={monthly[key]}/></label>)}
+        <label>First area on the map<select name="area" defaultValue={example.firstArea??''}>
+          <option value="">Original order</option>
+          {areas.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+        </select></label>
         <button disabled={saving||busy}>Apply to preview</button>
       </form>
       <div className="summit-trail">
@@ -87,7 +102,27 @@ export default function SummitPreview({destination,example,customize,pick,back,b
       {example.fileHash && <p>Opened file · {example.fileHash} · Compare with the sender’s digest. The sender is unverified.</p>}
       <p>Original design by {model.author} · CC BY 4.0 · Model revision {model.revision}</p>
     </details>
-    <ModelAdoption key={canonicalJson(values)+selected} {...destination} example={example} disabled={busy||dirty||saving}/>
+    <details className="summit-custom">
+      <summary>2D company map</summary>
+      <div className="summit-map">
+        {ordered.map(area=>{
+          const entries=objects.filter(o=>areaOf(o.id)?.id===area.id&&['room','process','outcome'].includes(o.kind))
+          return <section key={area.id} aria-label={area.name+' area'}>
+            <h3>{area.name}</h3>
+            {entries.map(o=><button key={o.id} aria-label={'Explore '+o.name}
+              aria-current={path.some(p=>p.id===o.id)?'location':undefined}
+              onClick={()=>navigate(o.id)}>{o.name}</button>)}
+          </section>
+        })}
+      </div>
+      <h3>Across business areas</h3>
+      {bridges.map(r=><p key={r.from+r.type+r.to} className="summit-bridge">
+        <button onClick={()=>navigate(r.from)}>{areaOf(r.from)?.name} · {get(r.from).name}</button>
+        <span>{description[r.type].toLowerCase()}</span>
+        <button onClick={()=>navigate(r.to)}>{areaOf(r.to)?.name} · {get(r.to).name}</button>
+      </p>)}
+    </details>
+    <ModelAdoption key={canonicalJson(values)+selected+(example.firstArea??'')} {...destination} example={example} disabled={busy||dirty||saving}/>
     <SummitRehearsal tour={example.tour} data={data} name={id=>get(id).name} select={id=>{
       navigate(id)
       if(id===selected)heading.current?.focus()

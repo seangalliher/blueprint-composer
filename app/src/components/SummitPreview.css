@@ -33,3 +33,12 @@
 .summit-case strong {display:block;margin-top:12px}
 .summit-case button {white-space:normal;min-height:40px}
 @media(max-width:760px){.summit-panels{grid-template-columns:minmax(0,1fr)}.summit-preview{padding:4px}.summit-panels section{padding:10px}}
+
+.summit-map {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:2px;border:2px solid var(--pbc-border);background:var(--pbc-border)}
+.summit-map section {min-width:0;padding:12px;background:var(--pbc-accent-soft)}
+.summit-map h3 {margin:0 0 10px}
+.summit-map button {display:block;width:100%;background:var(--pbc-surface);color:var(--pbc-text);margin-block:6px}
+.summit-map button[aria-current] {box-shadow:inset 4px 0 var(--pbc-accent)}
+.summit-bridge {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.summit-bridge button {flex:1 1 240px;min-width:0}
+.summit-bridge button,.summit-map button,.summit-custom select {min-height:44px;overflow-wrap:anywhere}

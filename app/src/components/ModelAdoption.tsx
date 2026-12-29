@@ -35,7 +35,7 @@ export function ModelAdoption({example,companies,visit,refresh,disabled}:Destina
     try{
       if(target&&!company)throw Error()
       const content=await encodeExample(example.original,
-        canonicalJson(example.values)===canonicalJson(example.defaults)?null:example.values,example.selected)
+        canonicalJson(example.values)===canonicalJson(example.defaults)?null:example.values,example.selected,example.firstArea)
       const selection:Selection={content,root,connector:fields.has('connector'),
         target:company?{id:company.id,version:company.version}:{name:String(fields.get('name')).trim()},
         owner:String(fields.get('owner')).trim(),reviewer:String(fields.get('reviewer')).trim()}

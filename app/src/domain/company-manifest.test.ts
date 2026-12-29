@@ -106,3 +106,34 @@ it('refuses private state, broken links, ambiguous IDs and invented authority',a
     {objects:m.objects.map(o=>({...o,connectionId:'private'}))},
   ])await expect(parse({...m,...patch})).rejects.toThrow()
 })
+
+it('keeps two area-specific process copies linked to one shared analyst through a portable round trip',async()=>{
+  const model=manifest()
+  model.source='two-area-review'
+  const pin=model.collections[0]
+  const remap=new Map([pin.slots.process,pin.slots.workflow,...pin.steps.map(s=>s.object)]
+    .map(key=>[key,'second-'+key]))
+  const next=(id:string)=>remap.get(id)??id
+  model.objects.push(...model.objects.filter(o=>remap.has(o.id)).map(o=>({
+    ...o,id:next(o.id),parent:o.kind==='step'?next(o.parent!):'receiving',
+  })))
+  model.relations.push(...model.relations.filter(r=>remap.has(r.from)||remap.has(r.to))
+    .map(r=>({...r,from:next(r.from),to:next(r.to)})))
+  model.collections.push({...pin,slots:{...pin.slots,process:next(pin.slots.process),workflow:next(pin.slots.workflow)},
+    steps:pin.steps.map(s=>({...s,object:next(s.object)}))})
+  const source=await parse(model)
+  const local=await draftModel(source,crypto.randomUUID(),crypto.randomUUID(),'Private branch','Local owner')
+  const reopened=await openManifest(source.encoded,modelInputs(pack))
+  const copy=await draftModel(reopened,crypto.randomUUID(),crypto.randomUUID(),'Another branch','Reviewer')
+  expect(reopened.model).toEqual(model)
+  expect(copy.local.origin).toEqual(local.local.origin)
+  expect(copy.drafts).toHaveLength(2)
+  expect(new Set(copy.drafts.map(d=>d.pack.processes[0].process.id)).size).toBe(2)
+  expect(reopened.model.relations.filter(r=>r.type==='requires'&&r.to===pin.slots.agent)
+    .map(r=>r.from)).toEqual(['review','second-review'])
+  for(const branch of [local,copy]){
+    expect(branch.local.bindings.filter(b=>b.object===pin.slots.agent)).toHaveLength(1)
+    expect(source.encoded).not.toContain(branch.local.company)
+    for(const b of branch.local.bindings)expect(source.encoded).not.toContain(b.local)
+  }
+})

@@ -18,7 +18,7 @@ import { parseBoundedJson, decodeProcessPack, PACK_LIMITS, type ProcessPack } fr
 import { downloadText, requestJson } from '../ui/workbench'
 
 import {CompanyCopies,type Destination} from './ModelAdoption'
-import {exampleFormat,readExample,type CompanyExample} from '../domain/company-example'
+import {exampleFormat,layoutFormat,readExample,type CompanyExample} from '../domain/company-example'
 
 const SummitPreview=lazy(()=>import('./SummitPreview'))
 
@@ -154,7 +154,7 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
           return
         }
       }
-      if(file && format===exampleFormat){
+      if(file && (format===exampleFormat||format===layoutFormat)){
         try{explore({...await readExample(content),fileHash:file.digest})}
         catch{say('Could not verify this company example. Check the revision and download a fresh copy.')}
         return
@@ -200,7 +200,7 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
   }
   if(summit && !preview)return <Suspense fallback={<p role="status">Opening Summit Pumps…</p>}>
     <SummitPreview destination={destination} example={summit} pick={selected=>explore({...summit,selected,tour:false})}
-      customize={values=>explore({...summit,values})} busy={busy} status={status}
+      customize={(values,firstArea)=>explore({...summit,values,firstArea})} busy={busy} status={status}
       back={()=>{returnKey.current=summit.fileHash?'file':'summit';explore(undefined);say('')}}
       review={(file,context)=>void review(file,false,true,context)}/>
   </Suspense>

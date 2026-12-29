@@ -5,6 +5,14 @@ This example shows how a shared design can point back to the same business
 objects after being copied into different companies. The sample has one
 process. It does not provision a company or post an invoice.
 
+Open **2D company map** to follow links between business areas. For example,
+choose the Dock supervisor to see where Finance needs receipt evidence.
+Under **Customize and download**, select the area to place first and apply
+the preview before downloading. This optional preference uses a v2 file.
+Readers supporting only v1 need **Original order**. The preference changes
+the map only. A download contains your fictional company name and assumptions,
+so review them before sharing. It does not copy local workspace bindings.
+
 In the Blueprint Library, walk through the invoice hold. After each action,
 **Compare snapshots** shows earlier moments from that rehearsal. A slip
 alone leaves the gap unchanged. Confirming delivery closes it. Reversing a

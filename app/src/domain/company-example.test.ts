@@ -45,3 +45,24 @@ it('rejects inconsistent files even if a sender recalculates the payload digest'
   await expect(readExample(release.replace('"selected":"summit"','"selected":"finance"'))).rejects.toThrow()
   await expect(readExample(release.replace('summit-example/v1','summit-example/v2'))).rejects.toThrow()
 })
+
+it('retains area preference across variants without changing membership, rights or shared tools',async()=>{
+  const first=await readExample(release)
+  expect(first.firstArea).toBeUndefined()
+  const text=await encodeExample(first.original,{...first.values,manual:150},'invoice-explain','finance')
+  const copy=await readExample(text)
+  expect(copy.firstArea).toBe('finance')
+  expect(copy.original).toEqual(first.original)
+  expect(copy.source.model.objects.find(o=>o.id==='resolve')?.parent).toBe('payables')
+  expect(copy.source.model.relations.filter(r=>r.to==='discrepancy-analyst'&&r.type==='uses')).toHaveLength(2)
+  expect(await encodeExample(copy.original,copy.values,copy.selected,copy.firstArea)).toBe(text)
+  expect(await encodeExample(copy.original,null,'summit')).toBe(release)
+  await expect(readExample(text.replace('summit-example/v2','summit-example/v1'))).rejects.toThrow()
+  for(const layout of [{firstArea:'resolve'},{firstArea:'unmapped'},{firstArea:'finance',bindings:[]},
+    {firstArea:'finance',evidence:'local'},{firstArea:'finance',approved:true}]){
+    const file=JSON.parse(text)
+    file.payload.layout=layout
+    file.digest=await portableHash(canonicalJson(file.payload))
+    await expect(readExample(canonicalJson(file))).rejects.toThrow()
+  }
+})

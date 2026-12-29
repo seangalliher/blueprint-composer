@@ -61,3 +61,13 @@ Start the UX checks alongside the identity work. Build the fixture and renderer 
 ## Alternatives and consequences
 
 Independent demo implementations are faster initially but allow labels, decisions and numbers to drift. Sharing a complete application would expose editing and runtime dependencies in the public preview. Sharing validated data and read-only rendering instead requires compatibility tests and version management, while letting each surface keep its own navigation and permissions.
+
+## Optional floor plan for local examples (#138)
+
+Keep the original v1 download byte-for-byte stable. An explicit choice of
+which area to show first uses a v2 envelope with a single layout hint in
+the checked payload. Accept only an area identity from the pinned model.
+Reject version mismatches and extra fields. Removing the preference returns
+to v1. Business relationships, attribution and rights stay in the original
+source. The adoption review and export use the same envelope. A display
+preference has no effect on execution, dependencies or approval authority.
