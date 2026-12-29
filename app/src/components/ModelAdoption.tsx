@@ -5,20 +5,22 @@ import {encodeExample,type CompanyExample} from '../domain/company-example'
 import {canonicalJson} from '../domain/process-packs'
 import {downloadText,requestJson} from '../ui/workbench'
 
-export type Destination={companies:Company[];refresh:()=>void;visit:(company:string)=>void}
+export type Destination={active?:string;companies:Company[];refresh:()=>void;visit:(company:string)=>void}
 const endpoint='/api/companies/model-copies'
 
-export function ModelAdoption({example,companies,visit,refresh,disabled}:Destination & {example:CompanyExample;disabled:boolean}){
+export function ModelAdoption({example,companies,visit,refresh,disabled,target,pick}:Destination & {target:string;pick:(id:string)=>void;example:CompanyExample;disabled:boolean}){
   const current=example.source.model.objects.find(o=>o.id===example.selected)!
   const [root,choose]=useState(current.kind==='step'?current.parent!:current.kind==='connector'?'evidence':current.id)
-  const [target,pick]=useState('')
+  const [connector,includeConnector]=useState(false)
   const [busy,lock]=useState(false)
   const [message,say]=useState('')
   const [review,show]=useState<{selection:Selection;plan:Plan}>()
   const [done,finish]=useState<Receipt>()
   const sheet=useRef<HTMLDetailsElement>(null)
   const model=example.source.model
-  const scope=scopeFor(example,root,false)
+  const scope=scopeFor(example,root,connector)
+  const companyName=companies.find(c=>c.id===target)
+  const destination=companyName?companyLabel(companyName):target?'Unavailable company':'New company'
   const frozen=disabled||busy
   const reviewHeading=useRef<HTMLHeadingElement>(null)
   // Focus when the review mounts. A queued frame can steal focus back
@@ -36,7 +38,7 @@ export function ModelAdoption({example,companies,visit,refresh,disabled}:Destina
       if(target&&!company)throw Error()
       const content=await encodeExample(example.original,
         canonicalJson(example.values)===canonicalJson(example.defaults)?null:example.values,example.selected,example.firstArea)
-      const selection:Selection={content,root,connector:fields.has('connector'),
+      const selection:Selection={content,root,connector,
         target:company?{id:company.id,version:company.version}:{name:String(fields.get('name')).trim()},
         owner:String(fields.get('owner')).trim(),reviewer:String(fields.get('reviewer')).trim()}
       const plan=await requestJson<Plan>(endpoint+'/preview',{method:'POST',body:JSON.stringify(selection)})
@@ -66,7 +68,7 @@ export function ModelAdoption({example,companies,visit,refresh,disabled}:Destina
       <button onClick={()=>visit(done.company)}>Open destination company</button>
     </div>:<>
       <form hidden={!!review} style={review?{display:'none'}:undefined} onSubmit={e=>{e.preventDefault();void check(e.currentTarget)}}>
-        <label>What to copy<select value={root} disabled={frozen} onChange={e=>choose(e.target.value)}>
+        <label>What to copy<select value={root} disabled={frozen} onChange={e=>{choose(e.target.value);includeConnector(false)}}>
           {model.objects.filter(o=>o.kind!=='step'&&o.kind!=='connector').map(o=>
             <option key={o.id} value={o.id}>{o.id==='summit'?'Whole company':o.name+' · '+(o.kind==='businessSkill'?'business skill':o.kind)}</option>)}
         </select></label>
@@ -74,11 +76,16 @@ export function ModelAdoption({example,companies,visit,refresh,disabled}:Destina
           <option value="">Create a company</option>
           {companies.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}</option>)}
         </select></label>
+        {scope.optional&&<label><input type="checkbox" disabled={frozen} checked={connector} onChange={e=>includeConnector(e.target.checked)}/> Include Finance connector reference</label>}
+        <div className="summit-scope" role="status" aria-atomic="true">
+          <strong>{destination} · {scope.items.length} objects</strong>
+          <p>{scope.process?'Includes an editable invoice process.':'Design references only. This selection adds no process.'}
+            {scope.optional && (connector?' Includes a Finance reference without credentials.':' Excludes the optional Finance connector.')} Nothing goes live.</p>
+        </div>
         {!target&&<label>New company name<input name="name" defaultValue={example.values.company} disabled={frozen} required maxLength={160}/></label>}
         <label>Process owner role<input name="owner" disabled={frozen} required maxLength={160}/></label>
         <label>Independent reviewer role<input name="reviewer" disabled={frozen} required maxLength={160}/></label>
-        {scope.optional&&<label><input type="checkbox" disabled={frozen} name="connector"/> Include Finance connector reference</label>}
-        <button disabled={frozen}>Review company copy</button>
+        <button disabled={frozen||!!target&&!companyName}>Review company copy</button>
       </form>
       {plan&&review&&<div className="summit-case">
         <h3 ref={reviewHeading} tabIndex={-1}>{plan.selected} → {plan.target}</h3>

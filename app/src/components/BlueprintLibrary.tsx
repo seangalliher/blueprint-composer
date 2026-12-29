@@ -199,7 +199,7 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
     finally { lock(false) }
   }
   if(summit && !preview)return <Suspense fallback={<p role="status">Opening Summit Pumps…</p>}>
-    <SummitPreview destination={destination} example={summit} pick={selected=>explore({...summit,selected,tour:false})}
+    <SummitPreview key={destination.active??'shared'} destination={destination} example={summit} pick={selected=>explore({...summit,selected,tour:false})}
       customize={(values,firstArea)=>explore({...summit,values,firstArea})} busy={busy} status={status}
       back={()=>{returnKey.current=summit.fileHash?'file':'summit';explore(undefined);say('')}}
       review={(file,context)=>void review(file,false,true,context)}/>

@@ -20,6 +20,8 @@
 .summit-custom summary {min-height:44px;padding:10px 0;box-sizing:border-box}
 .summit-custom {margin:12px 0}
 .summit-custom form {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:12px;align-items:end;margin-bottom:12px}
+.summit-custom .summit-scope {grid-column:1/-1;padding:12px;border-inline-start:3px solid var(--pbc-accent);background:var(--pbc-accent-soft);overflow-wrap:anywhere}
+.summit-custom .summit-scope p {margin:4px 0 0}
 .summit-custom input:not([type=checkbox]),.summit-custom select {box-sizing:border-box;display:block;max-width:100%;width:100%;padding:8px}
 .summit-custom button {white-space:normal}
 .summit-lab {margin-top:12px;border-block:1px solid var(--pbc-border)}

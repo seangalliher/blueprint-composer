@@ -14,6 +14,7 @@ type Props={destination:Destination;example:CompanyExample & {fileHash?:string;t
 
 export default function SummitPreview({destination,example,customize,pick,back,busy,status,review}:Props){
   const {source,selected,values,defaults}=example
+  const [target,pickTarget]=useState(destination.active??'')
   const [notice,tell]=useState('')
   const [dirty,edit]=useState(false)
   const [reset,restart]=useState(0)
@@ -122,7 +123,7 @@ export default function SummitPreview({destination,example,customize,pick,back,b
         <button onClick={()=>navigate(r.to)}>{areaOf(r.to)?.name} · {get(r.to).name}</button>
       </p>)}
     </details>
-    <ModelAdoption key={canonicalJson(values)+selected+(example.firstArea??'')} {...destination} example={example} disabled={busy||dirty||saving}/>
+    <ModelAdoption key={canonicalJson(values)+selected+(example.firstArea??'')} {...destination} target={target} pick={pickTarget} example={example} disabled={busy||dirty||saving}/>
     <SummitRehearsal tour={example.tour} data={data} name={id=>get(id).name} select={id=>{
       navigate(id)
       if(id===selected)heading.current?.focus()

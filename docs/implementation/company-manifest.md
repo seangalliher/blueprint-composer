@@ -15,7 +15,12 @@ specifies the single-file example used in Help & tours. It carries the
 same sources and selected object into the library preview. The developer
 command validates a design and imports copies into memory.
 This is the shared data contract for #150. [Scoped local adoption](../architecture/decisions/AD-0116-model-adoption.md)
-is available through a separate review. The public Explorer consuming
+is available through **Add to a company**. The active company is selected
+when you enter from Home. Change the destination or choose **Create a company**
+to start separately. The scope shows whether the copy includes an editable
+invoice process or design references only. The optional Finance reference
+contains no credentials. Changing what you copy clears that option. Check the
+destination and the proposed changes before confirming. The public Explorer consuming
 this format is separate work under #153.
 
 ## Which file means what
