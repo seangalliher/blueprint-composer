@@ -34,3 +34,18 @@ Dynamics environment is configured. No new connector operations.
 Test damaged edges, stale contracts, missing exclusion reasons, private and
 portable round trips, prior versions and missing target setup. Verify that a
 company can reopen the imported scope and inspect local gaps before review.
+
+## Target compatibility (#138)
+
+Allow a designer to explicitly declare a required two-letter country and
+exact Finance release together in v3. These are design constraints, never
+inferred from a snapshot. Carry them through private and portable branches.
+Older files have unknown compatibility. Do not silently remove a constraint
+when a parent has no declaration. Compare a changed declaration afresh.
+
+A manual check compares the proposed country and the reviewer's two target
+observations. An exact match permits copying into the draft only. A conflicting
+or missing observation blocks a constrained copy or merge. Discard observations
+on a target change. Never store them in the company file or send them to Finance.
+Keep the country constraint on the local link and recheck it for owner review.
+This does not validate tax, localization features, updates or deployment.

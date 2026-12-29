@@ -1,5 +1,5 @@
 import type { Design } from './company-design'
-import { ancestry, exclusions, contract, contractFor, type ParentPolicy, type Profile } from './finance-contract'
+import { targetRequirement, type TargetRequirement, ancestry, exclusions, contract, contractFor, type ParentPolicy, type Profile } from './finance-contract'
 import { z } from 'zod'
 import { parseBoundedJson } from './process-packs'
 import { settings, type SettingKey } from './company-snapshot'
@@ -31,6 +31,8 @@ const privateFile = base.extend({ schema: z.literal('composer.private.variant.v1
 export { reasons } from './finance-contract'
 export type Exclusions = z.infer<typeof exclusions>
 const file = z.discriminatedUnion('schema', [portable, privateFile,
+  base.extend({schema:z.literal('composer.finance.rules.v3'), contract, exclusions, requiredTarget:targetRequirement}),
+  base.extend({schema:z.literal('composer.private.variant.v3'), contract, exclusions, requiredTarget:targetRequirement, kept:values.partial()}),
   base.extend({schema:z.literal('composer.finance.rules.v2'), contract, exclusions}),
   base.extend({schema:z.literal('composer.private.variant.v2'), contract, exclusions, kept:values.partial()}),
 ]).refine((row) =>
@@ -51,9 +53,14 @@ export function readVariant(raw: string) {
   }
 }
 
+export function requirementOf(file?:Variant) {
+  return file && 'requiredTarget' in file ? file.requiredTarget : undefined
+}
+
 export function forkVariant(parent: Variant | undefined, rules: Rules, retained: Values, share: boolean,
   profile: Profile = parent && 'contract' in parent ? parent.contract.profile : 'Company ledger',
-  choices: Exclusions = parent && 'exclusions' in parent ? parent.exclusions : {}) {
+  choices: Exclusions = parent && 'exclusions' in parent ? parent.exclusions : {},
+  requiredTarget:TargetRequirement|undefined = requirementOf(parent)) {
   const exclusions = Object.fromEntries(settings.filter(([key]) => rules[key] === 'exclude' && choices[key])
     .map(([key]) => [key,choices[key]]))
   const scope = {contract: contractFor(profile), exclusions}
@@ -65,6 +72,10 @@ export function forkVariant(parent: Variant | undefined, rules: Rules, retained:
     if (share) next[key] = key === 'country' || key === 'currency' ? 'parameter' : 'shared'
     else kept[key] = retained[key]
   }
+  if (requiredTarget) return file.safeParse({
+    schema: share ? 'composer.finance.rules.v3' : 'composer.private.variant.v3',
+    ...scope, requiredTarget, lineage, rules: next, ...(share ? {} : { kept }),
+  }).data
   return file.safeParse(
     share
       ? { schema: 'composer.finance.rules.v2', ...scope, lineage, rules: next }
@@ -90,6 +101,7 @@ export function sourceNote(parent: Variant, rules: Rules, choices: Exclusions,
   const bound = settings.filter(([key]) => patch[key] !== undefined).map(([key]) => key)
   const changed = bound.filter(key => draft[key] !== patch[key])
   const note = {
+    ...('requiredTarget' in parent ? {requiredTarget:parent.requiredTarget} : {}),
     kind: 'kept' in parent ? 'Private variant' as const : 'Portable rules' as const,
     token: parent.lineage[parent.lineage.length-1],
     generation: parent.lineage.length,
@@ -115,7 +127,9 @@ export function branchFromNote(note: Note) {
     rules[key] = plan.exclusions[key] ? 'exclude' :
       (key === 'calendar' || key === 'ledger') && plan.shared.includes(key) ? 'shared' : 'parameter'
   }
-  const parent = file.safeParse({schema:'composer.finance.rules.v2', rules, lineage:plan.lineage,
+  const parent = file.safeParse({...(note.requiredTarget
+    ? {schema:'composer.finance.rules.v3',requiredTarget:note.requiredTarget}
+    : {schema:'composer.finance.rules.v2'}), rules, lineage:plan.lineage,
     exclusions:plan.exclusions, contract:contractFor(note.profile)}).data
   return parent && forkVariant(parent, rules, {}, true)
 }
@@ -124,7 +138,7 @@ export type UpdateChoices = Partial<Record<SettingKey, 'local' | 'incoming'>>
 
 export function reviewUpdate(note: Note, incoming: Variant, draft: Values, choices: UpdateChoices) {
   const plan = note.reuse
-  if (!plan || !note.profile || incoming.schema !== 'composer.finance.rules.v2' ||
+  if (!plan || !note.profile || !('contract' in incoming) || 'kept' in incoming ||
       incoming.lineage.length <= plan.lineage.length ||
       !plan.lineage.every((id,i) => id === incoming.lineage[i])) return
 
@@ -153,7 +167,8 @@ export function reviewUpdate(note: Note, incoming: Variant, draft: Values, choic
   const profile = note.profile === 'Invoice review' ? note.profile : next.profile
   const {patch,missing} = variantPatch(rules,{},draft)
   const merged = rows.every(row => row.resolved) && patch && sourceNote(incoming,rules,why,patch,draft)
-  const result = merged ? {...merged,profile,edited:note.edited.filter(key => merged.fields.includes(key))} : undefined
+  const result = merged ? {...merged,...(note.requiredTarget && !merged.requiredTarget
+    ? {requiredTarget:note.requiredTarget} : {}),profile,edited:note.edited.filter(key => merged.fields.includes(key))} : undefined
   return {rows,profile,missing,result}
 }
 

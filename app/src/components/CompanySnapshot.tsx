@@ -209,7 +209,7 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
     </> : mode === 'variant' ? <>
       {draft.variantSource?.reuse && <p>Applying another file replaces the current link. Choose Review a parent update to compare changes first.</p>}
       <label>Open Finance variant<input type="file" accept=".json" onChange={e => void inspect(e.target.files?.[0])} /></label>
-      {variant && <FinanceVariant view={view} draft={draft} apply={apply} parent={variant}
+      {variant && <FinanceVariant key={JSON.stringify([view.current.company.id,draft.core?.environmentId,draft.core?.entity,draft.country,variant])} view={view} draft={draft} apply={apply} parent={variant}
         retained={'kept' in variant ? variant.kept : {}} />}
     </> : saved ? <>
       <label>Earliest import date (UTC, optional)<input type="date" value={minimum}

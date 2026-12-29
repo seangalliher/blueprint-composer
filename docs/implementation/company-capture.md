@@ -10,6 +10,21 @@ A consultant wants to reuse the production setup of a working plant. A finance l
 
 Check each legal entity or ledger setting against the current draft. Valid answers update the proposed values and remaining prerequisites immediately. Missing answers and unexplained exclusions block copying. An excluded setting keeps its local value. Review the target environment and company separately. The checklist under **Save as a new variant** belongs to the next file. Open that file to use its checklist.
 
+### Check localization and Finance release
+
+Under **Save as a new variant**, optionally declare the country and exact
+three-part release the rules were designed for. Both appear in the file.
+Leave both blank to create a v2 file with unknown compatibility. The v3
+format requires both. A newer release is outside an exact match until
+someone reviews it. The declaration is not proof of suitability.
+
+Before copying constrained settings or applying a parent revision, compare
+the proposed country with the country and release you observe in the target.
+A mismatch or incomplete check blocks the action. If an update omits the
+declaration, the existing requirement stays in force. Only the requirement
+travels to the next revision. Recheck local features and statutory requirements
+separately. Composer does not read the live release during this check.
+
 ## Preview a scoped Data management package
 
 Choose **Data management package · CSV preview** in the existing Dynamics 365

@@ -4,7 +4,7 @@ import { invoicePolicy, tolerancePoints } from './invoice-price.js'
 import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
 import { identityGaps } from './entity-intent.js'
 import { requirementSource } from './requirement-template.js'
-import { ancestry, exclusions, parentPolicy, profile, missingSetup, revisionToken } from './finance-contract.js'
+import { targetRequirement, ancestry, exclusions, parentPolicy, profile, missingSetup, revisionToken } from './finance-contract.js'
 import { z } from 'zod'
 import type { Directory } from './companies'
 import { studioWorkflowIdentity, type ManagedProcess } from './process-catalog'
@@ -78,6 +78,7 @@ export function currentStep(
 const financeKeys = z.array(z.enum(['country','currency','calendar','ledger']))
   .max(4).refine(keys => new Set(keys).size === keys.length)
 export const variantSource = z.strictObject({
+  requiredTarget: targetRequirement.optional(),
   profile: profile.optional(),
   kind: z.enum(['Private variant','Portable rules']),
   token: revisionToken,
@@ -288,6 +289,8 @@ export function issues(
     const rule = checkPriceRule(p,d)
     if(rule?.blocked) gaps.push('Invoice tolerance · '+rule.message)
   }
+  if (d.variantSource?.requiredTarget && d.country !== d.variantSource.requiredTarget.country)
+    gaps.push('Finance rules require country ' + d.variantSource.requiredTarget.country + '. Recheck the local design.')
   if (d.variantSource?.profile) {
     const missing = missingSetup(d.variantSource.profile, d, company.entity)
     if (missing.length) gaps.push(d.variantSource.profile + ' needs target setup · ' + missing.join(', '))

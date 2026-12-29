@@ -1,11 +1,13 @@
 import { useState } from 'react'
+import { FinanceTarget } from './FinanceTarget'
+import { matchesTarget, targetRequirement, type TargetRequirement } from '../domain/finance-contract'
 import { dependencies, profile, missingSetup, type Profile } from '../domain/finance-contract'
 import { financeImpact } from '../domain/setup-plan'
 import { FinanceImpact } from './FinanceImpact'
 import type { CompanyView, Design } from '../domain/company-design'
 import { settings } from '../domain/company-snapshot'
 import {
-  forkVariant, sourceNote, reasons, type Exclusions,
+  requirementOf, forkVariant, sourceNote, reasons, type Exclusions,
   initialRules,
   variantPatch,
   type Values,
@@ -80,11 +82,18 @@ export function FinanceVariant({
   const [scope, select] = useState<Profile>(imported?.contract.profile ?? 'Company ledger')
   const [why, explain] = useState<Exclusions>(imported?.exclusions ?? {})
   const [prepared, prepare] = useState<Variant>()
+  const required = requirementOf(parent)
+  const [observed, observe] = useState<Partial<TargetRequirement>>({})
+  const [constraint, setConstraint] = useState(required ?? {country:'',release:''})
+  const declared = targetRequirement.safeParse(constraint).data
+  const invalid = !declared && !!(required || constraint.country || constraint.release)
   const incomplete = settings.some(([key]) => rules[key] === 'exclude' && !why[key])
   const [bindings, bind] = useState<Values>({})
   const [notice, say] = useState('')
   const { company, processes } = view.current
   const { missing, preview: proposed, patch: resolved } = variantPatch(rules, retained, bindings)
+  const country = rules.country==='exclude' ? draft.country : proposed.country
+  const compatible = matchesTarget(required,country,observed)
   const patch = incomplete ? undefined : resolved
   const gaps = missingSetup(imported?.contract.profile ?? 'Company ledger', {...draft,...proposed}, company.entity)
   const changes = settings.filter(([k]) => patch?.[k] !== undefined && draft[k] !== patch[k])
@@ -107,7 +116,7 @@ export function FinanceVariant({
   const body = preview && JSON.stringify(preview)
   const generation = (parent?.lineage.length ?? 0) + 1
   function save(portable: boolean) {
-    const file = portable ? prepared : forkVariant(parent, rules, retained, false, scope, why)
+    const file = portable ? prepared : forkVariant(parent, rules, retained, false, scope, why, declared)
     if (!file) return say('Check your choices and the revision limit.')
     downloadText(
       (portable ? 'finance-rules' : 'private-finance-variant') + '-v' + generation + '.json',
@@ -203,6 +212,7 @@ export function FinanceVariant({
           </div>
         )
       })}
+      {parent && <FinanceTarget required={required} country={country} observed={observed} change={observe} />}
       {incomplete && <p>Choose a reason for each excluded setting before copying.</p>}
       {missing.length ? (
         <p>Resolve before copying · {missing.join(', ')}</p>
@@ -226,9 +236,9 @@ export function FinanceVariant({
       )}
       <button
         type="button"
-        disabled={(!changes.length && !linkOnly) || stale || (!!parent && !note)}
+        disabled={!compatible || (!changes.length && !linkOnly) || stale || (!!parent && !note)}
         onClick={() => {
-          if (!patch || (!changes.length && !linkOnly) || stale || (parent && !note)) return
+          if (!compatible || !patch || (!changes.length && !linkOnly) || stale || (parent && !note)) return
           apply(note ? { ...patch, variantSource: note } : patch)
         }}
       >
@@ -256,18 +266,36 @@ export function FinanceVariant({
               Private files include values marked Keep. Local answers and shared mappings must be supplied
               again.
             </p>
-            <button type="button" disabled={incomplete} onClick={() => save(false)}>
+            <details>
+              <summary>Target country and Finance release{required ? ' · Inherited' : ' · Optional'}</summary>
+              <p>Both requirements travel in the file. Only declare a combination you have tested. New requirements use file version 3.</p>
+              <label>Required country code
+                <input value={constraint.country} maxLength={2} onChange={e=>{
+                  prepare(undefined)
+                  setConstraint({...constraint,country:e.target.value.toUpperCase()})
+                }}/>
+              </label>
+              <label>Required Finance release
+                <input value={constraint.release} maxLength={14} placeholder="10.0.42" onChange={e=>{
+                  prepare(undefined)
+                  setConstraint({...constraint,release:e.target.value})
+                }}/>
+              </label>
+            </details>
+            {invalid && <p>Enter a two-letter country and a three-part release. Inherited requirements cannot be removed.</p>}
+            <button type="button" disabled={incomplete || invalid} onClick={() => save(false)}>
               Download private variant
             </button>
             <p>
               Portable rules replace kept codes with local questions and kept names with shared reference
               requests. Review the rules, reasons, setup requirements and anonymous revision history before sharing.
             </p>
-            <button type="button" disabled={incomplete} onClick={() => {
-              prepare(forkVariant(parent, rules, retained, true, scope, why))
+            <button type="button" disabled={incomplete || invalid} onClick={() => {
+              prepare(forkVariant(parent, rules, retained, true, scope, why, declared))
               say('')
             }}>Preview portable rules</button>
             {prepared && <>
+              {declared && <p>Included target · {declared.country} · Finance {declared.release}</p>}
               <p>Portable file · {scope} · {prepared.lineage.length} revisions</p>
               <ul>{settings.map(([key,label]) => <li key={key}>{label} · {{
                 owner:'Owner decision', parameter:'Local question', shared:'Shared reference',

@@ -53,6 +53,28 @@ export function settingGraph() {
   })
 }
 
+export const targetRequirement = z.strictObject({
+  country:z.string().regex(/^[A-Z]{2}$/),
+  release:z.string().regex(/^(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})$/),
+})
+export type TargetRequirement = z.infer<typeof targetRequirement>
+
+export function matchesTarget(required:TargetRequirement|undefined,country:string|undefined,
+  observed:Partial<TargetRequirement>) {
+  return !required || (required.country===country && required.country===observed.country &&
+    required.release===observed.release && targetRequirement.safeParse(observed).success)
+}
+
+export function targetCheck(required:TargetRequirement|undefined, country:string|undefined,
+  observed:Partial<TargetRequirement>) {
+  if (!required) return 'Unknown · This file declares no target country or Finance release.'
+  if (country && country !== required.country) return 'Outside scope · Proposed country differs from the required country.'
+  if (observed.country && observed.country !== required.country) return 'Outside scope · Target country differs.'
+  if (observed.release && observed.release !== required.release) return 'Outside scope · Target Finance release differs.'
+  if (!country || !targetRequirement.safeParse(observed).success) return 'Unknown · Check the proposed country and both target values.'
+  return 'Manual match · Country and release agree. Localization features still need review.'
+}
+
 export const revisionToken = z.string().regex(/^[a-f0-9]{24}$/)
 export const ancestry = z.array(revisionToken).min(1).max(64)
   .refine(xs => new Set(xs).size === xs.length)

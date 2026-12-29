@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import type { CompanyView, Design } from '../domain/company-design'
+import { FinanceTarget } from './FinanceTarget'
+import { matchesTarget, type TargetRequirement } from '../domain/finance-contract'
+import { requirementOf } from '../domain/finance-variant'
 import { dependencies, missingSetup } from '../domain/finance-contract'
 import { reviewUpdate, type UpdateChoices, type Variant } from '../domain/finance-variant'
 import { financeImpact } from '../domain/setup-plan'
@@ -12,10 +15,13 @@ export function FinanceUpdate({draft,view,file,apply}: {
   apply: (change: Pick<Design,'variantSource'>) => void
 }) {
   const [choices,choose] = useState<UpdateChoices>({})
+  const [observed,observe] = useState<Partial<TargetRequirement>>({})
   const note = draft.variantSource
   const review = note && reviewUpdate(note,file,draft,choices)
-  if (!review || !note?.profile || file.schema !== 'composer.finance.rules.v2')
+  if (!review || !note?.profile || !('contract' in file) || 'kept' in file)
     return <p role="alert">Choose a newer portable rules file that continues the full history of this company’s linked revision.</p>
+  const required = requirementOf(file) ?? note.requiredTarget
+  const compatible = matchesTarget(required,draft.country,observed)
   const {company,processes} = view.current
   const changed = review.rows.filter(row => row.required)
   const expanded = review.profile !== note.profile
@@ -30,6 +36,9 @@ export function FinanceUpdate({draft,view,file,apply}: {
     <p>Current setup · {note.profile}. Incoming · {file.contract.profile}.
       {' '}Required after review · {review.profile}.</p>
     {file.contract.profile !== review.profile && <p>Invoice review stays required for this company.</p>}
+    {note.requiredTarget && <p>Previous target · {note.requiredTarget.country} · Finance {note.requiredTarget.release}.
+      {!requirementOf(file) && ' The incoming file has no declaration. Keep the previous requirements.'}</p>}
+    <FinanceTarget required={required} country={draft.country} observed={observed} change={observe} />
     {!note.reuse?.parent && <p>The earlier file rules are unknown. Review all four decisions.</p>}
     {!changed.length && <p>All four parent rules are unchanged. Keep the company’s decisions.</p>}
     {changed.map(row => <div key={row.key}>
@@ -50,9 +59,9 @@ export function FinanceUpdate({draft,view,file,apply}: {
     <p role="status">{impact.stale.length ? 'Resolve outdated links in Business Core before applying.' :
       pending.length ? 'Choose how to handle ' + pending.map(row=>row.label).join(', ') :
       review.missing.length ? 'Check current values in Configuration · ' + review.missing.join(', ') :
-      !review.result ? 'Keep at least one linked setting.' : 'Ready to update the draft.'}</p>
-    <button type="button" disabled={!review.result || !!impact.stale.length}
-      onClick={() => { if (review.result && !impact.stale.length) apply({variantSource:review.result}) }}>
+      !review.result ? 'Keep at least one linked setting.' : !compatible ? 'Check the target before applying.' : 'Ready to update the draft.'}</p>
+    <button type="button" disabled={!compatible || !review.result || !!impact.stale.length}
+      onClick={() => { if (compatible && review.result && !impact.stale.length) apply({variantSource:review.result}) }}>
       Apply reviewed rules to draft
     </button>
   </section>

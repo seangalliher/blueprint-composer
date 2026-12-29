@@ -93,6 +93,7 @@ export function CorePlan({
             <details>
               <summary>Last Finance file · {draft.variantSource.kind} · v{draft.variantSource.generation}</summary>
               <p>Target setup · {draft.variantSource.profile ?? 'Legacy file without a setup checklist'}</p>
+              {draft.variantSource.requiredTarget && <p>Required target · {draft.variantSource.requiredTarget.country} · Finance {draft.variantSource.requiredTarget.release}. Recheck before deployment. Manual observations were not saved.</p>}
               <p>Reported revision · <bdi>{draft.variantSource.token}</bdi></p>
               <ul>
                 {draft.variantSource.fields.map(key => (

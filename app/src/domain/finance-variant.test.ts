@@ -1,5 +1,5 @@
 import { issues, updateDesign, variantSource, packs, type Design } from './company-design'
-import { contractFor, missingSetup } from './finance-contract'
+import { contractFor, missingSetup, matchesTarget, targetCheck } from './finance-contract'
 import { expect, it } from 'vitest'
 import { reviewUpdate, sourceNote, branchFromNote, forkVariant, readVariant, variantPatch, initialRules, type Rules } from './finance-variant'
 it('tracks a local file reference through edits and drops it when switching systems', () => {
@@ -119,6 +119,9 @@ it('checks each destination independently even when a setting is excluded', () =
     token:'a'.repeat(24), generation:2,fields:['calendar'],edited:[]})
   const gaps = (target: typeof core) => issues(current, {...d,core:target,pack:'Acquisition',variantSource:note},false)
     .filter(gap=>gap.includes('needs target setup'))
+  expect(issues(current,{...d,core:complete,pack:'Acquisition',country:'CA',
+    variantSource:{...note,requiredTarget:{country:'US',release:'10.0.42'}}},false))
+    .toContain('Finance rules require country US. Recheck the local design.')
   expect(gaps(core)).toHaveLength(1)
   expect(gaps(complete)).toEqual([])
   expect(gaps({...complete,environmentId:''})).toHaveLength(1)
@@ -191,4 +194,34 @@ it('reviews the same update independently without replacing local answers or red
   const owner = forkVariant(parent,{...parent.rules,country:'owner'},source,true)!
   expect(reviewUpdate(note,owner,source,{country:'incoming'})!.result).toBeUndefined()
   expect(reviewUpdate(note,owner,source,{country:'local'})!.result).toBeDefined()
+})
+
+it('requires an exact country and release for scoped rules without transferring observations',()=>{
+  const requiredTarget={country:'US',release:'10.0.42'}
+  const why={ledger:'Managed locally'} as const
+  const privateFile=forkVariant(undefined,rules,source,false,'Invoice review',why,requiredTarget)!
+  const shared=forkVariant(privateFile,rules,source,true)!
+  expect(shared.schema).toBe('composer.finance.rules.v3')
+  expect(readVariant(JSON.stringify(shared))).toEqual(shared)
+  expect(shared).not.toHaveProperty('kept')
+  expect(matchesTarget(requiredTarget,'US',{})).toBe(false)
+  expect(matchesTarget(requiredTarget,'US',{country:'CA',release:'10.0.42'})).toBe(false)
+  expect(matchesTarget(requiredTarget,'US',{country:'US',release:'10.0.43'})).toBe(false)
+  expect(matchesTarget(requiredTarget,'CA',requiredTarget)).toBe(false)
+  expect(matchesTarget(requiredTarget,'US',requiredTarget)).toBe(true)
+  expect(targetCheck(undefined,'US',requiredTarget)).toMatch(/^Unknown/)
+  for(const bad of [{country:'US',release:'10.0'}, {...requiredTarget,host:'private'},
+    {...requiredTarget,verified:true},{...requiredTarget,release:'10.0.42-more'},{...requiredTarget,country:'USA'}]){
+    expect(readVariant(JSON.stringify({...shared,requiredTarget:bad}))).toBeUndefined()
+  }
+  const note=variantSource.parse(sourceNote(shared,shared.rules,why,
+    variantPatch(shared.rules,{},source).patch!,source))
+  expect(note.requiredTarget).toEqual(requiredTarget)
+  const next=branchFromNote(note)!
+  expect(next).toMatchObject({requiredTarget})
+  const legacy=readVariant(JSON.stringify({...next,schema:'composer.finance.rules.v2',requiredTarget:undefined}))!
+  expect(reviewUpdate(note,legacy,source,{})?.result?.requiredTarget).toEqual(requiredTarget)
+  const replacement={...requiredTarget,release:'10.0.43'}
+  const newer=readVariant(JSON.stringify({...next,requiredTarget:replacement}))!
+  expect(reviewUpdate(note,newer,source,{})?.result?.requiredTarget).toEqual(replacement)
 })
