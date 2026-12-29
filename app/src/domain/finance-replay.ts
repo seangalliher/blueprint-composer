@@ -50,6 +50,7 @@ export function sampleDeliveries(scope: Scope, outcome:Outcome=outcomes[0]): Sam
     sample('The caller lacks access', {allowed:false}),
     sample('The payload format changes', {schema:scope.schema+'-changed'}),
     sample('The record no longer qualifies', {version:4,current:4,eligible:false}),
+    sample('An old copy claims revision 3 still qualifies', {version:3,current:3}),
     sample('A new qualifying revision arrives', {version:5,current:5}),
   ]
 }
@@ -57,6 +58,8 @@ export function sampleDeliveries(scope: Scope, outcome:Outcome=outcomes[0]): Sam
 export function replayDeliveries(scope: Scope, samples: Sample[]) {
   const active = new Map<string, {start:number; version:number; uncertain:boolean}>()
   const completed = new Map<string, number>()
+  // A trusted read can advance the case even if it never starts a run.
+  const observed = new Map<string, Pick<Delivery,'version'|'eligible'|'origin'>>()
   function decide(d: Delivery, key:string, start:number): [Verdict,string] {
     if (!scope.entities.includes(d.entity)) return ['Ignore','Outside the selected companies.']
     if (d.allowed !== true) return ['Review','Confirm the caller has access to this company.']
@@ -65,14 +68,19 @@ export function replayDeliveries(scope: Scope, samples: Sample[]) {
     if (!d.key.trim() || !Number.isSafeInteger(d.version) || !Number.isSafeInteger(d.current) || d.version < 1 || d.current < 1)
       return ['Review','Require a case key and reliable revision evidence.']
     if (d.origin === 'unknown' || d.eligible === null) return ['Review','Confirm the source and eligibility.']
+    if (d.version !== d.current) return ['Review','Reconcile with the current Finance record before continuing.']
+    const latest = observed.get(key)
+    if (latest && latest.version > d.version)
+      return ['Review','Already saw revision '+latest.version+'. Check the current Finance record before reopening this invoice.']
+    if (latest?.version === d.version && (latest.eligible !== d.eligible || latest.origin !== d.origin))
+      return ['Review','Conflicting evidence for the same revision. Confirm who made the change and whether it qualifies.']
+    observed.set(key,{version:d.version,eligible:d.eligible,origin:d.origin})
     if (d.origin === 'self') return ['Ignore','Prevent the workflow from starting itself.']
     if (!d.eligible) return ['Ignore','The record fails the eligibility check.']
-    if (d.version !== d.current) return ['Review','Reconcile with the current Finance record before continuing.']
     if (active.get(key)?.uncertain) return ['Review','Reconcile the original run before retrying this invoice.']
     if (active.has(key)) return ['Wait','One run owns this case. Recheck after it finishes.']
     const previous = completed.get(key)
-    if (previous !== undefined && previous >= d.version)
-      return previous === d.version ? ['Ignore','This revision has already been handled.'] : ['Review','A newer revision has already completed.']
+    if (previous === d.version) return ['Ignore','This revision has already been handled.']
     active.set(key,{start,version:d.version,uncertain:false})
     return ['Start','Reserve this company, invoice and revision for one run.']
   }

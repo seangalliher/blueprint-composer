@@ -150,6 +150,12 @@ versions and self-updates separately. Unknown or conflicting evidence
 requires review. Use an ordered synthetic record revision for this example.
 Do not infer ordering from event arrival or assume Finance supplies one.
 
+Remember the highest consistent observed revision per company and case,
+including self-updates, ineligible records and changes seen during a run.
+An older completion releases only its reservation. An older delivery or
+contradictory eligibility or origin at the same revision requires review.
+Unverified sources and mismatched reads cannot advance the remembered revision.
+
 The rehearsal illustrates a recommended control policy. Never interpret
 an owner's free text as executable rules. Show missing settings and keep
 simulation separate from service checks, history, cost evidence, activation

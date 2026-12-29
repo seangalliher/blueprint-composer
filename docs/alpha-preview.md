@@ -373,6 +373,11 @@ to compare a confirmed result with a pending or unknown one. Choose
 **Next event** to see the same invoice arrive again. A pending run makes
 the duplicate wait. An unknown result requires reconciliation, even if a
 newer revision arrives. Only a matching completion releases the case.
+
+In **See all 13 steps**, look at the final three events. Revision 4
+no longer qualifies. A delayed copy of revision 3 claims it still does.
+Check Finance before reopening the invoice. Revision 5 can start when the
+first run has finished. The example assumes reliable revision numbers.
 Try two comma-separated company codes
 under **Named legal entities** to see the same invoice number count as a
 different case. Changing the design restarts the example. The example uses
