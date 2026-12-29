@@ -1730,6 +1730,15 @@ try {
   expect((await (await page.request.get(coverageApi+'companies')).json()).adoptions).toEqual(adopted.adoptions)
   await button('Close dialog').click()
   console.log('Shared revision compared and copied without changing existing adoptions.')
+  const plantCompanies=[await create('Plant source','MF01'),await create('Plant destination','MF02')]
+  const savePlantDesign=async company=>{
+    const state=await read('company-design/'+company.id)
+    return write('company-design',{company:company.id,previous:state.history[0]?.version??0,reviewed:false,
+      fingerprint:state.fingerprint,draft:{...source,core:{entity:company.entity,environmentId:envId,
+        mode:'New company',structures:'Accounts',dimensions:'Department',companyLedger:'Books',matching:'',tolerance:''}}})
+  }
+  for(const company of plantCompanies)await savePlantDesign(company)
+  await page.goto(api.replace('/api/','/?view=portfolio'))
   await add('Factory')
   await button('Manage companies').click()
   await button('Company templates').click()
@@ -1793,6 +1802,48 @@ try {
   await area.getByRole('button',{name:'Clear site review'}).click()
   await expect(plantField('Shared calendar name')).toHaveValue('')
   await shifts.press('Enter')
+  const manufacturing=dialog.getByText('Build or open a plant blueprint')
+  await manufacturing.click()
+  const planner=manufacturing.locator('..')
+  const destination=planner.getByRole('combobox',{name:'Plant blueprint destination'})
+  const mapPlant=async (index)=>{
+    await destination.selectOption(plantCompanies[index].id)
+    await button('Check plant dependencies').click()
+    await expect(planner).toContainText('Waiting for steps 9, 10')
+    await expect(button('Preview plant export')).toBeDisabled()
+    for(const label of ['Plant site','Warehouse','Item and tracking group','Posting profile','Production calendar',
+      'Resource group','Production journal name','Costing version'])
+      await planner.getByLabel(label,{exact:true}).fill('Private '+index+' '+label)
+    await button('Preview plant export').click()
+    await expect(button('Download reviewed plant blueprint')).toBeEnabled()
+  }
+  await mapPlant(0)
+  await savePlantDesign(plantCompanies[0])
+  await button('Download reviewed plant blueprint').click()
+  await expect(planner).toContainText('The target or design changed')
+  await expect(planner.getByLabel('Plant site',{exact:true})).toHaveValue('')
+  await mapPlant(0)
+  const exportPlant=async()=>{
+    const download=page.waitForEvent('download')
+    await button('Download reviewed plant blueprint').click()
+    const path=await (await download).path()
+    const text=readFileSync(path,'utf8')
+    expect(text).not.toMatch(/Private|MF01|MF02|Books|Department/)
+    expect(text).not.toContain(envId)
+    return {path,data:JSON.parse(text)}
+  }
+  const firstPlant=await exportPlant()
+  await planner.getByLabel('Open plant blueprint').setInputFiles(firstPlant.path)
+  await button('Use these plant policies').click()
+  await expect(destination).toHaveValue('')
+  await planner.getByRole('combobox',{name:'Working times'}).selectOption({label:'One weekday shift'})
+  await mapPlant(1)
+  await checkAccess(page,'Discrete plant dependency review')
+  const secondPlant=await exportPlant()
+  expect(secondPlant.data.lineage.slice(0,-1)).toEqual(firstPlant.data.lineage)
+  expect(firstPlant.data.policy.shifts).toBe('Two weekday shifts')
+  expect(secondPlant.data.policy.shifts).toBe('One weekday shift')
+  await manufacturing.click()
   await button('Add industry example').click()
   await expect(dialog).toContainText('Two shared designs saved')
   await expect(dialog).toContainText('Production purchase approval')

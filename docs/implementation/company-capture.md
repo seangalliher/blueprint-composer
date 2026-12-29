@@ -161,6 +161,21 @@ Prioritize by control risk, blocking dependencies and number of affected compani
 
 ### 4. Manufacturing proof [#140](https://github.com/seangalliher/blueprint-composer/issues/140)
 
+#### Discrete plant profile v1
+
+Open **Build or open a plant blueprint** in the discrete manufacturing example. Choose the working-time policy, traceability, inventory posting, production journal review and costing approach. Choose a saved company with a Finance target. **Check plant dependencies** loads that design and shows the order of work. Fill in the destination references and review the exact export. A saved revision change invalidates the preview.
+
+| Area | Composer checks in v1 | Functional owner checks |
+| --- | --- | --- |
+| Finance and inventory posting | Saved ledger prerequisites, selected posting approach, profile reference | Valid accounts, posting combinations, currency and localization |
+| Site, warehouse and stock | Required local names and order, tracking choice | Site ownership, storage dimensions, item groups and tracking setup |
+| Working times, calendars and resources | One or two weekday shifts, calendar and resource group references | Breaks, holidays, effective assignments and available capacity |
+| Production and cost | Journal review policy, costing choice and local references | Parameters, production groups, routes, journal controls and cost calculation |
+
+Unsupported in v1 are ERP execution, live qualification, finite scheduling and transfer of products, formulas, orders or transactions. A supplied name does not establish that a record exists. The last step calls for a separate sandbox trial.
+
+Download the reviewed file and reopen it in the same panel. Inspect its policies before accepting. Select a different company and map fresh site records. Only the fixed graph, policy choices and anonymous revision tokens travel. The private references disappear on rebinding and are not saved. Test the independently configured target before adopting a design.
+
 **Local working-time comparison.** In the discrete manufacturing template, open **Can both plants finish on time? → Compare working times at my sites**. Select two saved company designs with different legal entities and the same Finance environment. A planned company is a valid design target. Composer does not confirm its existence in Finance. Enter the plant-local working date, the UTC date you checked the calendar and one shared set of hours, such as `08:00-12:00,13:00-15:00`. For a station with separate hours, provide them in the same format. To check a reported site exception, enter its decision reference, applicable intervals and inclusive dates.
 
 A single 450-minute job is 90 minutes short on this 360-minute day. Moving eight hours to a later start changes the comparison even if no minutes are lost. An incomplete read leaves capacity unknown. Check calendar assignments, breaks, resource availability and material constraints in a sandbox before committing to delivery. Repeating the comparison reloads the saved targets only. Enter fresh observations yourself. The private review clears when you leave or change the shift design and never travels in the shift file.

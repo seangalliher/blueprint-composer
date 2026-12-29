@@ -1,3 +1,4 @@
+import { ManufacturingDesign } from './ManufacturingDesign'
 import { ShiftReview } from './ShiftReview'
 import { companyStart } from '../domain/workflow-start'
 import type { readCompanyFile } from '../domain/company-file'
@@ -186,6 +187,7 @@ export function CompanyTemplates({ upload, example, refresh, origins, directory,
           <strong>{profile.reference} → Source to pay</strong>
           <p>{profile.context} An agent summarizes the evidence for a purchasing manager. Accounts payable later investigates an invoice mismatch.</p>
           <p>{profile.check}</p>
+          {industry==='Manufacturing' && <ManufacturingDesign companies={directory.companies}/>}
           {industry==='Manufacturing' && <ShiftReview companies={directory.companies}/>}
           <p>Add two shared designs and one template locally. No orders, ERP records or Studio workflows are created.</p>
           <button disabled={busy || !!name || !!items.length} onClick={() => existing ? pick(existing.id) : void addExample()}>{existing ? 'Open existing template' : 'Add industry example'}</button>

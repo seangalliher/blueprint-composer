@@ -52,3 +52,20 @@ duration. Missing prerequisites, denied access and incomplete reads cannot
 establish an empty day. A site-specific approval reference and date range
 apply only to the exact approved intervals. Report the effect on one day
 of assembly, without promising a delivery date or certifying scheduling.
+
+## Portable discrete manufacturing design (#140)
+
+Keep the one-day capacity illustration separate. Provide an explicit local
+design workflow for a discrete plant. Bind a saved Finance design and map
+its site, warehouse, inventory posting, calendar, resource group, journal
+and cost references. Reuse the ledger prerequisite check. Derive downstream
+blockers from one ordered dependency graph. Require a fresh target check and
+an explicit review of the exact portable payload before export.
+
+Only controlled policy choices, the pinned graph and anonymous revision
+ancestry travel. Reject arbitrary keys, instructions, duplicate keys or graph
+changes. Always clear destination bindings on import. A recipient chooses a
+saved company and supplies fresh site references. Check the saved target
+and dependencies again before a new revision. Treat local mappings as
+planning assumptions. No posting, product import, approval, ERP provisioning
+or scheduling is performed. Publish the v1 boundary alongside the workflow.
