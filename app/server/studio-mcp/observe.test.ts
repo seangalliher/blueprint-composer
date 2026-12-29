@@ -522,6 +522,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       },
       outputs: {},
     }
+    let identity: Record<string,unknown> = {workflowId:FLOW_A_ID,environmentId:SANDBOX_ENV_ID}
     const bridge = new FakeBridge({
       signedIn: true,
       account: { username: 'observer@example.test' },
@@ -533,7 +534,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
           if (args.action === 'get_definition') {
             return {
               json: {
-                workflowId: FLOW_A_ID,
+                ...identity,
                 displayName: 'Legacy Order Exception Flow',
                 revision: 'rev-19',
                 definition: fixtureDefinition,
@@ -548,13 +549,14 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       allowedEnvironmentTypes: ['sandbox'],
       openSession: async () => {
         await bridge.start()
-        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: [...authoringGrants,{tool:'copilot_studio_clear_read_cache',sideEffect:'session'}], negotiation: 'legacy' })
       },
     })
     try {
       await connection.selectEnvironment(SANDBOX_ENV_ID)
       const observer = new StudioMcpObserver(connection, async () => baseline())
-      const imported = await observer.importWorkflowBlueprint(FLOW_A_ID, { expectedEnvironmentId: SANDBOX_ENV_ID })
+      const scope = {expectedEnvironmentId:SANDBOX_ENV_ID,expectedSignIn:(await connection.status()).signInKey!,expectedRevision:'rev-19'}
+      const imported = await observer.importWorkflowBlueprint(FLOW_A_ID, scope)
 
       expect(imported.status).toBe('imported-unverified')
       expect(imported.persisted).toBe(false)
@@ -595,7 +597,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
         handlers: {
           manage_workflows: () => ({
             json: {
-              workflowId: FLOW_B_ID,
+              workflowId: FLOW_B_ID, environmentId: SANDBOX_ENV_ID,
               displayName: titlePayload.displayName,
               revision: 'rev-1',
               definition: titlePayload.definition,
@@ -607,13 +609,14 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
         allowedEnvironmentTypes: ['sandbox'],
         openSession: async () => {
           await secretTitleBridge.start()
-          return StudioMcpSession.open({ transport: secretTitleBridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+          return StudioMcpSession.open({ transport: secretTitleBridge.clientTransport, grants: [...authoringGrants,{tool:'copilot_studio_clear_read_cache',sideEffect:'session'}], negotiation: 'legacy' })
         },
       })
       try {
         await secretTitleConn.selectEnvironment(SANDBOX_ENV_ID)
         const titleObserver = new StudioMcpObserver(secretTitleConn, async () => baseline())
-        const sanitizedTitleImport = await titleObserver.importWorkflowBlueprint(FLOW_B_ID)
+        const titleScope = {expectedEnvironmentId:SANDBOX_ENV_ID,expectedSignIn:(await secretTitleConn.status()).signInKey!}
+        const sanitizedTitleImport = await titleObserver.importWorkflowBlueprint(FLOW_B_ID,titleScope)
         expect(sanitizedTitleImport.displayName).not.toContain('synthetic-sensitive-title-token')
         expect(sanitizedTitleImport.blueprint.name).not.toContain('synthetic-sensitive-title-token')
         expect(sanitizedTitleImport.blueprint.name).not.toMatch(/\p{Cc}/u)
@@ -631,7 +634,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
             },
           },
         }
-        const boundaryImport = await titleObserver.importWorkflowBlueprint(FLOW_B_ID)
+        const boundaryImport = await titleObserver.importWorkflowBlueprint(FLOW_B_ID,titleScope)
         expect(validateBlueprint(boundaryImport.blueprint).valid).toBe(true)
         expect(boundaryImport.blueprint.sources.find(s => s.id === 'sanitized-workflow-definition')?.text).toContain('truncated for evidence display')
       } finally {
@@ -639,9 +642,29 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       }
 
       // Environment mismatch fails closed before any call.
-      await expect(observer.importWorkflowBlueprint(FLOW_A_ID, { expectedEnvironmentId: '99999999-9999-4999-8999-999999999999' }))
+      await expect(observer.importWorkflowBlueprint(FLOW_A_ID, { ...scope, expectedEnvironmentId: '99999999-9999-4999-8999-999999999999' }))
         .rejects.toMatchObject({ code: 'STUDIO_ENVIRONMENT_MISMATCH' })
+      await expect(observer.importWorkflowBlueprint(FLOW_A_ID, {...scope,expectedSignIn:'different'}))
+        .rejects.toMatchObject({code:'STUDIO_ENVIRONMENT_MISMATCH'})
       expect(calls).toHaveLength(1)
+      await expect(observer.importWorkflowBlueprint(FLOW_A_ID,{...scope,expectedRevision:'rev-18'}))
+        .rejects.toMatchObject({code:'STUDIO_CALL_REFUSED'})
+      const original = identity
+      for (const patch of [{workflowId:FLOW_B_ID},{environmentId:'other'},{workflowId:undefined},{environmentId:undefined},{editUrl:'invalid'}]) {
+        identity={...original,...patch}
+        await expect(observer.importWorkflowBlueprint(FLOW_A_ID,scope)).rejects.toMatchObject({code:'STUDIO_CALL_REFUSED'})
+      }
+      identity=original
+      const before = calls.length
+      const status = connection.status.bind(connection)
+      const spy = vi.spyOn(connection,'status').mockImplementation(async signal=>{
+        const current=await status(signal)
+        return calls.length>before ? {...current,signInKey:'changed'} : current
+      })
+      try {
+        await expect(observer.importWorkflowBlueprint(FLOW_A_ID,scope)).rejects.toMatchObject({code:'STUDIO_ENVIRONMENT_MISMATCH'})
+        expect(calls).toHaveLength(before+1)
+      } finally { spy.mockRestore() }
     } finally {
       await connection.close()
     }
@@ -857,6 +880,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
     const tools102 = [manageWorkflowsTool]
     const bridge = new FakeBridge({
       signedIn: true,
+      account: { username: 'observer@example.test' },
       environments: [{ id: SANDBOX_ENV_ID, displayName: 'Example-Sandbox', type: 'Sandbox', location: 'canadacentral' }],
       onlineTools: tools102,
       handlers: {
@@ -868,7 +892,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
     const connection = new StudioConnection({
       openSession: async () => {
         await bridge.start()
-        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: authoringGrants, negotiation: 'legacy' })
+        return StudioMcpSession.open({ transport: bridge.clientTransport, grants: [...authoringGrants,{tool:'copilot_studio_clear_read_cache',sideEffect:'session'}], negotiation: 'legacy' })
       },
     })
     try {
@@ -877,7 +901,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       const plan = buildStudioDraftPlan(initialProcessCatalog(getSeedBlueprints())[0]!, getSeedBlueprints()[0]!)
       const drift = await observer.checkWorkflowDrift(FLOW_B_ID, plan, BINDING)
       expect(drift.status).toBe('missing')
-      await expect(observer.importWorkflowBlueprint(FLOW_B_ID)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+      await expect(observer.importWorkflowBlueprint(FLOW_B_ID,{expectedEnvironmentId:SANDBOX_ENV_ID,expectedSignIn:(await connection.status()).signInKey!})).rejects.toMatchObject({ code: 'NOT_FOUND' })
     } finally {
       await connection.close()
       await bridge.close()

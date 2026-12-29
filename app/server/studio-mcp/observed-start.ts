@@ -71,13 +71,17 @@ export function inspectLinkedStart(payload:unknown, environmentId:string, workfl
   }})
 }
 
-export function readStart(payload:unknown, environmentId:string, workflowId:string, checkedAt:string):ObservedStart {
-  const root = z.object({workflowId:z.string(),environmentId:z.string(),editUrl:z.string().optional(),
-    definition:z.object({triggers:z.unknown(),actions:z.unknown()})}).parse(payload)
+export function requireWorkflowIdentity(payload:unknown, environmentId:string, workflowId:string) {
+  const root = z.object({workflowId:z.string(),environmentId:z.string(),editUrl:z.string().optional()}).parse(payload)
   const matches = (env:string,id:string)=>env.toLowerCase()===environmentId.toLowerCase() && id.toLowerCase()===workflowId.toLowerCase()
   const identity = root.editUrl === undefined ? undefined : studioWorkflowIdentity(root.editUrl)
   if (!matches(root.environmentId,root.workflowId) || (root.editUrl !== undefined &&
     (!identity || !matches(identity.environmentId,identity.workflowId)))) throw Error()
+}
+
+export function readStart(payload:unknown, environmentId:string, workflowId:string, checkedAt:string):ObservedStart {
+  requireWorkflowIdentity(payload,environmentId,workflowId)
+  const root = z.object({definition:z.object({triggers:z.unknown(),actions:z.unknown()})}).parse(payload)
   let agents = 0
   let erpMcp = 0
   let financeReads = 0

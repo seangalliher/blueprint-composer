@@ -1,5 +1,5 @@
 import { projectCurrentState } from './current-state.js'
-import { inspectLinkedStart, type FinanceProposal } from './observed-start.js'
+import { inspectLinkedStart, requireWorkflowIdentity, type FinanceProposal } from './observed-start.js'
 import { DetailedApiError } from '../errors.js'
 import { AUTOMATION_LIMITS, importAutomationSnapshot, WDL_SCHEMA } from '../automation-import.js'
 import { requireValidBlueprint } from '../../src/domain/blueprint.js'
@@ -969,22 +969,22 @@ export class StudioMcpObserver {
    */
   async importWorkflowBlueprint(
     workflowId: string,
-    options: { expectedEnvironmentId?: string; signal?: AbortSignal } = {},
+    options: { expectedEnvironmentId: string; expectedSignIn: string; expectedRevision?: string; signal?: AbortSignal },
   ): Promise<StudioWorkflowImportResult> {
     return this.connection.runExclusive(async () => {
-      const environment = await this.requireSignedInEnvironment()
-      if (options.expectedEnvironmentId && environment.id.toLowerCase() !== options.expectedEnvironmentId.toLowerCase()) {
-        throw new DetailedApiError(
-          'STUDIO_ENVIRONMENT_MISMATCH',
-          `Workflow belongs to environment ${options.expectedEnvironmentId}, but ${environment.id} is selected.`,
-        )
-      }
-      const liveTools = await this.assertToolsApproved(['manage_workflows'])
+      const {signal,expectedEnvironmentId,expectedSignIn,expectedRevision} = options
+      if (!expectedSignIn || !expectedEnvironmentId) throw new DetailedApiError('STUDIO_ENVIRONMENT_MISMATCH','Check your Studio connection and refresh the workflow list.')
+      const verify = () => this.requireSignedInEnvironment(signal,expectedEnvironmentId,expectedSignIn)
+      const environment = await verify()
+      const liveTools = await this.assertToolsApproved(['manage_workflows'],signal)
+      await this.connection.clearReadCache(signal)
+      await verify()
       const outcome = await this.connection.callOnlineTool(
         'manage_workflows',
         { action: 'get_definition', parameters: { workflowId }, ...inlineResponseMode(liveTools, 'manage_workflows') },
         { timeoutMs: 45_000, signal: options.signal },
       )
+      await verify()
       if (outcome.isError) {
         if (isWorkflowNotFoundOutcome(outcome.json, outcome.text)) {
           throw new DetailedApiError('NOT_FOUND', 'Workflow was not found in the selected Copilot Studio environment.')
@@ -999,6 +999,12 @@ export class StudioMcpObserver {
         throw new DetailedApiError('STUDIO_CALL_FAILED', unwrapped.message ?? 'Copilot Studio could not read the workflow definition for import.')
       }
       const root = asRecord(unwrapped.payload)
+      try {
+        requireWorkflowIdentity(root,environment.id,workflowId)
+        if (expectedRevision !== undefined && expectedRevision !== pickString(root,['revision','etag','version'])) throw Error()
+      } catch {
+        throw new DetailedApiError('STUDIO_CALL_REFUSED','Could not confirm this workflow and its listed revision. Refresh the environment workflows before inspecting again.')
+      }
       const rawDefinition = asRecord(root?.definition) ?? (asRecord(root?.actions) || asRecord(root?.triggers) ? root : undefined)
       if (!root || !rawDefinition || (!asRecord(rawDefinition.actions) && !asRecord(rawDefinition.triggers))) {
         throw new DetailedApiError('STUDIO_CALL_FAILED', 'Copilot Studio returned an unreadable workflow definition envelope.')
@@ -1119,6 +1125,7 @@ export class StudioMcpObserver {
           status: construct.status,
           reason: construct.reason,
         }))
+      await verify()
       return {
         status: 'imported-unverified',
         persisted: false,

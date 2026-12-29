@@ -119,7 +119,9 @@ const mcpReverifySchema = z.object({
 }).strict()
 const mcpImportSchema = z.object({
   workflowId: workflowGuidSchema,
-  expectedEnvironmentId: workflowGuidSchema.optional(),
+  expectedEnvironmentId: environmentIdQuerySchema,
+  signInKey: z.string().regex(/^[a-f0-9]{32}$/),
+  expectedRevision: z.string().min(1).max(512).optional(),
 }).strict()
 const mcpEvalCasesSchema = z.object({
   blueprintId: z.string().trim().min(1).max(160),
@@ -583,6 +585,8 @@ export function registerStudioConnectionRoutes(
     response.json(await withDisconnectSignal(response, signal =>
       observer.importWorkflowBlueprint(parsed.data.workflowId, {
         expectedEnvironmentId: parsed.data.expectedEnvironmentId,
+        expectedSignIn: parsed.data.signInKey,
+        expectedRevision: parsed.data.expectedRevision,
         signal,
       }),
     ))

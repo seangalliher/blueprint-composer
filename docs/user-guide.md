@@ -1387,7 +1387,11 @@ keeps both strictly separate from **modeled economics**:
   (`POST /api/studio/mcp/import`) imports an existing workflow's definition as
   an untrusted `imported-unverified` inspection blueprint with redacted
   secrets, source links, and an explicit list of unrepresented constructs while
-  writing nothing to Copilot Studio.
+  writing nothing to Copilot Studio. Inspection requires the same sign-in,
+  environment and workflow ID. If the list supplied a revision, it must
+  still match. Refresh the workflow list to clear the previous preview.
+  When Studio omits the workflow or environment ID, leave the definition
+  unconfirmed and inspect it directly in Studio.
 - **Service approvals, evaluation case proposals, and run diagnostics
   (`#41`, `#83`):** Publishing, enabling, running a workflow test (`<= 75s` bounded
   wait on an already-published, enabled workflow), and running an evaluation

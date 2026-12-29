@@ -881,6 +881,11 @@ export function StudioMcpPanel({
     const epoch = connectionEpochRef.current
     setInventoryBusy(true)
     setInventoryError(null)
+    importAbortRef.current?.abort()
+    setImportingWorkflowId(null)
+    setImportedInspection(null)
+    setImportError(null)
+    setShowAllUnrepresented(false)
     const connectionChanged = () => {
       // Nothing was read of the connection that this page shows, so nothing is recorded for it, what was recorded before is not kept, and the connection is read again.
       setWorkflowsOutcome(null)
@@ -1294,6 +1299,9 @@ export function StudioMcpPanel({
                 <strong>{inventory.unregisteredCount} unregistered</strong> in this catalog
                 {inventory.truncated ? ' (list truncated).' : '.'} Unregistered workflows are listed for visibility only and are never registered automatically.
               </p>
+              {inventory.unregisteredCount > 0 && !status.signInKey && (
+                <p>Reconnect to Studio and check workflows again to verify the account before inspection.</p>
+              )}
               {inventory.unregisteredCount > 0 && (
                 <ul>
                   {inventory.workflows.filter(item => !item.registered).map(item => (
@@ -1303,27 +1311,43 @@ export function StudioMcpPanel({
                       <button
                         type="button"
                         className="text-button"
-                        disabled={Boolean(importingWorkflowId) || anythingBusy}
+                        disabled={!status.signInKey || inventoryBusy || Boolean(importingWorkflowId) || anythingBusy}
                         onClick={() => {
+                          if (!status.signInKey) return
                           importAbortRef.current?.abort()
                           const controller = new AbortController()
                           importAbortRef.current = controller
                           const epoch = connectionEpochRef.current
                           setImportingWorkflowId(item.workflowId)
+                          setImportedInspection(null)
                           setImportError(null)
                           setShowAllUnrepresented(false)
                           void importStudioMcpWorkflow(
-                            { workflowId: item.workflowId, expectedEnvironmentId: inventory.environmentId },
+                            { workflowId: item.workflowId, expectedEnvironmentId: inventory.environmentId,
+                              signInKey: status.signInKey, expectedRevision: item.revision },
                             fetch,
                             controller.signal,
                           )
                             .then(result => {
                               if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+                              if (result.workflowId.toLowerCase() !== item.workflowId.toLowerCase() ||
+                                  result.environmentId.toLowerCase() !== inventory.environmentId.toLowerCase() ||
+                                  (item.revision !== undefined && result.revision !== item.revision)) {
+                                setImportError('The workflow changed. Check environment workflows again.')
+                                return
+                              }
                               setImportedInspection(result)
                             })
                             .catch(failure => {
                               if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
                               setImportedInspection(null)
+                              if (failure instanceof StudioMcpClientError && failure.code === 'STUDIO_ENVIRONMENT_MISMATCH') {
+                                setInventory(null)
+                                setWorkflowsOutcome(null)
+                                setInventoryError(CONNECTION_CHANGED_WHILE_READING)
+                                setRefreshTick(tick => tick + 1)
+                                return
+                              }
                               setImportError(failure instanceof Error ? failure.message : 'Could not import workflow definition.')
                             })
                             .finally(() => {

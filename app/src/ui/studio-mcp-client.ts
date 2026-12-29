@@ -665,7 +665,7 @@ export async function fetchStudioMcpRunDiagnostics(
 }
 
 export async function importStudioMcpWorkflow(
-  request: { workflowId: string; expectedEnvironmentId?: string },
+  request: { workflowId: string; expectedEnvironmentId: string; signInKey: string; expectedRevision?: string },
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<StudioWorkflowImportResult> {

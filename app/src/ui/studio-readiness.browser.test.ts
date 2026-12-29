@@ -72,6 +72,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       let inventoryMode: 'known' | 'error' | 'incomplete' | 'held' = 'known'
       const inventoryAsked: (string | null)[] = []
       let inventoryAnswered = 0
+      let inspectionChanged = false
       const heldInventory: (() => void)[] = []
       let capacityRequests = 0
       let abortedCapacityReads = 0
@@ -132,6 +133,18 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
           await route.fulfill({ json: { ...figures, environmentId: status.environment?.id ?? 'sbx-1', unit: 'credits', checkedAt: base.checkedAt } }).catch(() => undefined)
           return
         }
+        if (request.method() === 'POST' && url.pathname === '/api/studio/mcp/import') {
+          expect(request.postDataJSON()).toEqual({
+            workflowId:'00000000-0000-4000-8000-000000000000',expectedEnvironmentId:sandbox.id,
+            signInKey:'a'.repeat(32),expectedRevision:'rev-19',
+          })
+          if (inspectionChanged) {
+            await route.fulfill({status:409,json:{code:'STUDIO_ENVIRONMENT_MISMATCH',error:'The Studio sign-in changed.'}})
+            return
+          }
+          await route.fulfill({status:409,json:{code:'STUDIO_CALL_REFUSED',error:'Refresh the workflow list before inspection.'}})
+          return
+        }
         if (request.method() === 'GET' && url.pathname === '/api/studio/mcp/inventory') {
           const asked = url.searchParams.get('environmentId')
           inventoryAsked.push(asked)
@@ -150,7 +163,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
             await answer({ json: { environmentId: answering.id, environmentName: answering.name, workflows: [], unregisteredCount: 0, skippedEntries: 1, truncated: true, checkedAt: base.checkedAt } })
             return
           }
-          const workflows = Array.from({ length: 16 }, (_, index) => ({ workflowId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, name: `Workflow ${index + 1}`, lifecycle: 'published', registered: false }))
+          const workflows = Array.from({ length: 16 }, (_, index) => ({ workflowId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, name: `Workflow ${index + 1}`, lifecycle: 'published', registered: false, revision:'rev-19' }))
           await answer({ json: { environmentId: answering.id, environmentName: answering.name, workflows, unregisteredCount: workflows.length, skippedEntries: 0, truncated: false, checkedAt: base.checkedAt } })
           return
         }
@@ -325,6 +338,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       // A different sign-in may still use the same sandbox. Discard the previous inventory itself.
       const inspected = page.getByRole('button',{name:'Inspect as blueprint (read-only)'})
       await uiExpect(inspected).toHaveCount(16)
+      await uiExpect(inspected.first()).toBeDisabled()
       status = { ...selected, account: 'another.maker@example.test' }
       await page.getByRole('button',{name:'Refresh',exact:true}).click()
       await uiExpect(readiness.locator('li').first()).toContainText('another.maker@example.test')
@@ -391,6 +405,19 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       status = { ...selected, signInKey: 'a'.repeat(32) }
       await page.getByRole('button', { name: 'Refresh' }).click()
       await page.getByText('Inspect an existing Studio process').click()
+      const refreshInventory=page.getByRole('button',{name:'Check environment workflows (read-only)'})
+      await refreshInventory.click()
+      await inspected.first().click()
+      const obsolete=page.getByText('Refresh the workflow list before inspection.')
+      await uiExpect(obsolete).toBeVisible()
+      await refreshInventory.click()
+      await uiExpect(obsolete).toHaveCount(0)
+      await uiExpect(inspected.first()).toBeEnabled()
+      inspectionChanged = true
+      await inspected.first().click()
+      await uiExpect(changedWhileReading).toBeVisible()
+      await uiExpect(inspected).toHaveCount(0)
+      expect((await checks())[6]).toBe(unread)
       const id = page.getByLabel('Process agent ID')
       const inspect = page.getByRole('button', {name:'Check performance'})
       await id.fill('invalid')
