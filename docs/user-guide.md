@@ -30,9 +30,10 @@ independent copy without deploying a workflow. If a copy exists, use
 If you are just browsing, choose the company name above **Add a blueprint**
 or **Back to** your company in **All library designs**. Composer returns to
 the process and lifecycle stage or company view you left during this visit.
-Switching destinations clears that return path. If you edited the design
-in another window, choose **Refresh** before returning. When Composer sees
-a different revision, it opens Design for review.
+Switching destinations clears that return path. Composer automatically
+checks the local workspace when you return. If another window saved a
+new revision, Composer opens Design for review. If the workspace is
+unavailable, choose **Refresh** to retry the check.
 
 From **Add from library**, you can also start with a procedure, browse the
 catalog or open **All library designs**. Saving a shared process and adding it

@@ -5,7 +5,7 @@ import { WorkflowPurpose } from './WorkflowContext'
 import { InspectWorkflowLink, MapExistingWorkflow } from './WorkflowPicker'
 import { CompanyStructure, type DirectoryPlace } from './CompanyStructure'
 import { companyLabel } from '../domain/companies'
-import { Fragment, lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Bot, BookOpen, Boxes, Building2, ChevronRight, Compass, FileText, LayoutGrid, List, Network, Plus, Search, Target, Workflow, X } from 'lucide-react'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import type { ManagedProcess, WorkflowLink } from '../domain/process-catalog'
@@ -75,7 +75,10 @@ const example = 'invoice-exception-triage'
 const qty = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : word === 'process' ? 'es' : 's')
 const start = { layer:'Processes' as CompanyLayer, stage:'Design' as Stage, homeRevision:'', homeOrigin:false, homeTarget:'', homeLibrary:false, homeProcess:'', invoiceExample:false, summitTour:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
 type LibraryOrigin = { company:string; process:string; revision:string; stage:Stage; layer:CompanyLayer }
-type View = typeof start & { libraryOrigin?:LibraryOrigin }
+type View = typeof start & { libraryOrigin?:LibraryOrigin; returning?:LibraryOrigin }
+function designKey(company:string,p:ManagedProcess,blueprints:Blueprint[]) {
+  return JSON.stringify([company,p.id,p.version,p.blueprintId,blueprints.find(b=>b.id===p.blueprintId)?.version])
+}
 function initial(): View {
   const url = new URLSearchParams(location.search)
   const page = url.get('section') as Page
@@ -171,7 +174,7 @@ export function Portfolio() {
     }}
   }
   function revisionKey(p:ManagedProcess){
-    return JSON.stringify([companyOf(p),p.id,p.version,p.blueprintId,blueprints.find(b=>b.id===p.blueprintId)?.version])
+    return designKey(companyOf(p),p,blueprints)
   }
   function browseFromCompany():LibraryOrigin|undefined {
     if (sample || page!=='Home' || !view.company) return
@@ -184,17 +187,42 @@ export function Portfolio() {
     if (busy) return
     const origin=view.libraryOrigin
     if (!origin || origin.company!==company) return go({page:'Home',company})
-    const selected=records.find(p=>p.id===origin.process && companyOf(p)===company)
-    const changed=!!origin.process && (!selected || revisionKey(selected)!==origin.revision)
-    const layer=changed?'Processes':origin.layer
-    go({page:'Home',company,homeProcess:selected?.id ?? '',layer,stage:changed?'Design':origin.stage})
-    if (changed) feedback('This design changed. Review the current revision before continuing.')
-    requestAnimationFrame(()=>{
-      const target=document.querySelector<HTMLElement>(layer==='Processes' && selected
-        ? '.studio-home .studio-cycle button[aria-pressed=true]' : '.studio-home > .studio-switch button[aria-pressed=true]')
-      target?.focus()
-    })
+    go({page:'Home',company,returning:origin})
+    warn('')
+    reload(x=>x+1)
   }
+  // Read the current navigation when the workspace request finishes. A late
+  // response must never move someone back from a different page.
+  const focusReturn=useRef<View | undefined>(undefined)
+  const finishReturn=useEffectEvent((request:number,dir:Directory,processes:ManagedProcess[],designs:Blueprint[])=>{
+    const origin=view.returning
+    if(request!==refresh || !origin || page!=='Home' || view.company!==origin.company) return
+    const company=origin.company
+    const available=dir.companies.some(c=>c.id===company)
+    const selected=available && dir.adoptions.some(a=>a.processId===origin.process && a.companyId===company)
+      ? processes.find(p=>p.id===origin.process && designs.some(b=>b.id===p.blueprintId)) : undefined
+    const changed=!!origin.process && (!selected || designKey(company,selected,designs)!==origin.revision)
+    const next:View={...start,page:'Home',company:available?company:'',homeProcess:selected?.id ?? '',
+      layer:changed || !available?'Processes':origin.layer,stage:changed || !available?'Design':origin.stage}
+    if(changed) {
+      focus(old=>({...old,[origin.process]:{}}))
+      setModelSelection({term:'',processId:selected?.id ?? ''})
+    }
+    if(!available) feedback('This company is no longer available. Choose another company.')
+    else if(changed) feedback(selected?'This design changed. Review the current revision before continuing.':
+      'This process is no longer available in this company. Choose another process.')
+    history.replaceState({...history.state,composer:next},'',location.href)
+    focusReturn.current=next
+    setView(next)
+  })
+  useEffect(()=>{
+    if(!focusReturn.current) return
+    const match=focusReturn.current===view
+    focusReturn.current=undefined
+    if(match) document.querySelector<HTMLElement>(!view.company ? '.studio-home button' :
+      view.layer==='Processes' && view.homeProcess ? '.studio-home .studio-cycle button[aria-pressed=true]'
+      : '.studio-home > .studio-switch button[aria-pressed=true]')?.focus()
+  },[view])
   function returnMap(p:ManagedProcess){
     if (view.homeOrigin) {
       const unchanged=view.homeRevision===revisionKey(p)
@@ -223,14 +251,20 @@ export function Portfolio() {
       if (cancelled) return
       setDirectory(directory)
       setPlans(loadedPlans)
-      setData({ processes: organizationRecords(records, boot.blueprints), blueprints: boot.blueprints, origins:boot.origins, mode: boot.capabilities.mode })
+      const processes=organizationRecords(records,boot.blueprints)
+      setData({ processes, blueprints: boot.blueprints, origins:boot.origins, mode: boot.capabilities.mode })
+      finishReturn(refresh,directory,processes,boot.blueprints)
       setReady(true)
       warn('')
     }).catch(() => { if (!cancelled) warn('Could not load the local workspace. Check that Composer is running.') })
     return () => { cancelled = true }
   }, [sample, refresh])
   useEffect(() => {
-    const back = () => { holdWelcome(false); setView(history.state?.composer ?? initial()); setDraft(0); setCreate(''); report(undefined) }
+    const back = () => {
+      const restored=history.state?.composer ?? initial()
+      if(restored.returning) reload(x=>x+1)
+      holdWelcome(false); setView(restored); setDraft(0); setCreate(''); report(undefined)
+    }
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
@@ -644,7 +678,9 @@ export function Portfolio() {
           </article>
         </> : id ? <p>Process unavailable. Return to the portfolio and refresh.</p> : <>
           {page==='Home' && explain && <p role="status">{explain}</p>}
-          {page==='Home' && (ready ? <StudioHome key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
+          {page==='Home' && view.returning && <p role="status">{error ?
+            'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
+          {page==='Home' && !view.returning && (ready ? <StudioHome key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
             build={p=>{open(p,'Workflows');setDraft(1)}}

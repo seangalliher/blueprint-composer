@@ -298,6 +298,34 @@ try {
   await button('Back to West Advisory').press('Enter')
   await expect(operate).toBeFocused()
   await checkAccess(page,'Company return from library')
+  await button('Add from library').click()
+  await page.route('**/api/companies',route=>route.abort('failed'),{times:1})
+  await button('West Advisory').press('Enter')
+  await expect(page.getByText(/Could not check the current design/)).toBeVisible()
+  await expect(cycle).toHaveCount(0)
+  await button('Refresh').press('Enter')
+  await expect(operate).toBeFocused()
+  await expect(page.getByText(/Could not check the current design/)).toHaveCount(0)
+  await button('Add from library').click()
+  let finishLate
+  const lateRead=new Promise(resolve=>{finishLate=resolve})
+  const receivedLate=page.waitForResponse(r=>r.url().endsWith('/api/bootstrap'))
+  await page.route('**/api/bootstrap',async route=>{
+    await lateRead
+    await route.continue()
+  },{times:1})
+  try {
+    await button('West Advisory').press('Enter')
+    await expect(page.getByText('Checking the current company design…')).toBeVisible()
+    await nav('Home')
+    await expect(page.getByRole('heading',{name:'Your companies'})).toBeVisible()
+  } finally {finishLate()}
+  await receivedLate
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('heading',{name:'Your companies'})).toBeVisible()
+  await expect(cycle).toHaveCount(0)
+  await page.goBack()
+  await expect(operate).toBeFocused()
   await button('Compare with operations').press('Enter')
   await field('Operating date (UTC)').fill('2025-01-10')
   await panel.getByText('Compare roles and tools',{exact:true}).press('Enter')
@@ -323,11 +351,17 @@ try {
     await editButton('Save revision').click()
     await expect(editButton('Edit diagram')).toBeVisible()
   } finally {await editor.close()}
-  const refreshed=page.waitForResponse(r=>r.url().endsWith('/api/bootstrap'))
-  await button('Refresh').click()
-  await refreshed
-  await page.waitForLoadState('networkidle')
-  await button('West Advisory').press('Enter')
+  let resumeRead
+  const heldRead=new Promise(resolve=>{resumeRead=resolve})
+  await page.route('**/api/bootstrap',async route=>{
+    await heldRead
+    await route.continue()
+  },{times:1})
+  try {
+    await button('West Advisory').press('Enter')
+    await expect(page.getByText('Checking the current company design…')).toBeVisible()
+    await expect(cycle).toHaveCount(0)
+  } finally {resumeRead()}
   await expect(page.getByText(/This design changed. Review the current revision/)).toBeVisible()
   await expect(cycle.getByRole('button',{name:'Design',exact:true})).toBeFocused()
   await expect(page.getByRole('region',{name:'Selected design'})).toContainText('Blueprint v2')
