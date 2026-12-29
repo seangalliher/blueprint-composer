@@ -9,7 +9,7 @@ import { isDeepStrictEqual, types } from 'node:util'
 import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } from '../src/domain/ledger-check.js'
 import {definitions, financeValues, referencePreview, type ReferenceMatches} from '../src/domain/finance-template.js'
 import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
-import {baselineReport} from '../src/domain/setup-baseline.js'
+import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
@@ -241,6 +241,10 @@ export class BlueprintStore {
         CREATE INDEX IF NOT EXISTS studio_history_scope ON studio_comparison_history(company,process,environment,workflow,sequence);
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
         CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
+        CREATE TABLE IF NOT EXISTS setup_baselines (
+          company TEXT NOT NULL REFERENCES company_profiles(id), entity TEXT NOT NULL,
+          environment TEXT NOT NULL, sequence INTEGER NOT NULL, record TEXT NOT NULL,
+          PRIMARY KEY(company,entity,environment,sequence));
         CREATE TABLE IF NOT EXISTS setup_follow_ups (
           company TEXT NOT NULL REFERENCES company_profiles(id), baseline INTEGER NOT NULL,
           setting TEXT NOT NULL, sequence INTEGER NOT NULL, record TEXT NOT NULL,
@@ -3280,10 +3284,55 @@ export class BlueprintStore {
     return isDeepStrictEqual(scope,receipt.selection) ? receipt : undefined
   }
 
+  setupBaselines(company:string):Register {
+    return this.baselineRegister(this.companyDesign(company))
+  }
+
+  private baselineRegister(view:CompanyView):Register {
+    const company=view.current.company
+    const draft=view.history[0]?.draft
+    const core=draft?.core
+    if(!core || draft.environment!=='Dynamics 365'||core.mode!=='Existing company'||
+      !company.entity||core.entity!==company.entity||!core.environmentId)return {entries:[]}
+    const entries=this.database.prepare(
+      'SELECT record FROM setup_baselines WHERE company=? AND entity=? AND environment=? ORDER BY sequence DESC LIMIT 30'
+    ).all(company.id,company.entity,core.environmentId.toLowerCase()).map(r=>JSON.parse(String(r.record)) as Approval)
+    if(!entries.length)return {entries}
+    const row=this.database.prepare('SELECT data FROM company_designs WHERE company=? AND revision=?')
+      .get(company.id,entries[0].baseline)
+    const active=row && JSON.parse(String(row.data)) as Proposal
+    if(!active || !eligibleBaseline(company,draft,active))throw new ApiError('VERSION_CONFLICT')
+    return {entries,active}
+  }
+
+  recordSetupBaseline(value:unknown) {
+    const input=baselineDecision.parse(value)
+    return this.transaction(()=>{
+      const view=this.companyDesign(input.company)
+      const latest=view.history[0]
+      const base=view.history.find(r=>r.version===input.baseline)
+      const prior=this.baselineRegister(view).entries[0]
+      const recorded=new Date().toISOString()
+      if(!base||!latest||!eligibleBaseline(view.current.company,latest.draft,base)||
+         latest.version!==input.version||view.fingerprint!==input.fingerprint||
+         base.fingerprint!==view.fingerprint||latest.fingerprint!==view.fingerprint||
+         view.current.company.entity!==input.entity||
+         latest.draft.core?.environmentId.toLowerCase()!==input.environment||
+         designIssues(view.current,base.draft,view.duplicate,view.peers).length||
+         input.previous!==(prior?prior.previous+1:0)||prior?.baseline===input.baseline||
+         input.effective<base.date.slice(0,10)||input.effective>recorded.slice(0,10)||
+         (prior && input.effective<prior.effective))throw new ApiError('VERSION_CONFLICT')
+      this.database.prepare('INSERT INTO setup_baselines VALUES (?,?,?,?,?)')
+        .run(input.company,input.entity,input.environment,input.previous+1,JSON.stringify({...input,recorded}))
+      return this.baselineRegister(view)
+    })
+  }
+
   setupFollowUps(value:unknown):FollowUp[] {
     const {company,baseline}=followUpScope.omit({setting:true}).parse(value)
     const view=this.companyDesign(company)
-    const base=view.history.find(r=>r.version===baseline)
+    const {active}=this.baselineRegister(view)
+    const base=active?.version===baseline?active:view.history.find(r=>r.version===baseline)
     if(!base || !baselineReport(view.current.company,view.history[0].draft,base))throw new ApiError('VERSION_CONFLICT')
     return this.database.prepare(
       `SELECT record FROM (
@@ -3299,10 +3348,12 @@ export class BlueprintStore {
       const {company,baseline,setting,version,previous,fingerprint,until}=input
       const view=this.companyDesign(company)
       const latest=view.history[0]
-      const base=view.history.find(r=>r.version===baseline)
+      const {active,entries}=this.baselineRegister(view)
+      const base=active??view.history.find(r=>r.version===baseline)
+      if(base?.version!==baseline||input.approval!==(active?entries[0].previous+1:undefined))throw new ApiError('VERSION_CONFLICT')
       if(!base || !latest || latest.version!==version || view.fingerprint!==fingerprint)
         throw new ApiError('VERSION_CONFLICT')
-      const row=baselineReport(view.current.company,latest.draft,base)?.find(r=>r.key===setting)
+      const row=baselineReport(view.current.company,latest.draft,base,entries[0]?.effective)?.find(r=>r.key===setting)
       const recorded=new Date().toISOString()
       if(!row || row.finding==='Matches baseline' ||
          (until && (row.finding!=='Possible drift' || until<recorded.slice(0,10) ||

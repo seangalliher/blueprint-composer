@@ -1,3 +1,5 @@
+import { useBaselines } from './useBaselines'
+import { EffectiveBaseline } from './EffectiveBaseline'
 import { SetupFollowUp } from './SetupFollowUp'
 import { followUpLabel, useSetupJournal } from './useSetupJournal'
 import { useState } from 'react'
@@ -19,11 +21,22 @@ export function SetupBaseline({
   const [version, select] = useState('')
   const [all, expand] = useState(false)
   const { company, processes } = view.current
-  const journal = useSetupJournal(company.id, Number(version))
+  const saved=view.history[0]?.draft.core
+  const sameTarget=!!saved&&saved.mode==='Existing company'&&draft.core?.entity===saved.entity&&
+    draft.core.environmentId.toLowerCase()===saved.environmentId.toLowerCase()
+  const register=useBaselines(company.id)
+  const active=register.data?.active
+  const prior=register.data?.entries[0]
+  const selected=version || String(active?.version??'')
+  const approval=prior?prior.previous+1:undefined
+  const journal = useSetupJournal(company.id,Number(selected),approval)
   if (draft.environment !== 'Dynamics 365' || draft.core?.mode !== 'Existing company') return null
+  if(!sameTarget)return <p>Save this target before comparing against a reviewed baseline.</p>
   const choices = view.history.filter((record) => eligibleBaseline(company, draft, record))
-  const base = choices.find((r) => String(r.version) === version)
-  const rows = base && baselineReport(company, draft, base)
+  if(active && !choices.some(r=>r.version===active.version) && eligibleBaseline(company,draft,active))choices.push(active)
+  const base = choices.find((r) => String(r.version) === selected)
+  const historical=!!prior&&prior.baseline!==base?.version
+  const rows = base && baselineReport(company, draft, base, historical?undefined:prior?.effective)
   const coverage = rows?.filter((r) => r.comparable).length
   const differences = rows?.filter(
     (r) => r.comparable && r.finding !== 'Matches baseline' && r.finding !== 'Design change only',
@@ -32,6 +45,18 @@ export function SetupBaseline({
   return (
     <details className="setup-changes">
       <summary>Compare with a reviewed design</summary>
+      {register.error ? <p role="alert">Could not confirm the effective baseline. Reopen the company before trying again.</p> :
+        !register.data ? <p>Checking local approvals…</p> : prior ? <>
+          <p>Effective baseline · v{prior.baseline} · From {prior.effective} UTC · {prior.approver}</p>
+          <details>
+            <summary>Local approval history</summary>
+            <p>Last 30 recorded decisions · {prior.entity} · {prior.environment}. External approvals are self-reported.</p>
+            {register.data.entries.map((entry,index)=><p key={entry.previous}>
+              v{entry.baseline} · {entry.approver} · {entry.reference} · Effective {entry.effective} UTC · Recorded {entry.recorded}
+              {index>0 && ' · Superseded'}
+            </p>)}
+          </details>
+        </> : <p>No effective baseline recorded. Choose a reviewed revision to compare or record its approval.</p>}
       {!choices.length ? (
         <p>
           No owner review for this company, legal entity and environment in the last 30 versions. Save a
@@ -42,15 +67,15 @@ export function SetupBaseline({
           <label>
             Comparison baseline
             <select
-              value={version}
-              disabled={journal.pending}
+              value={selected}
+              disabled={journal.pending || register.pending || !register.data || register.error}
               onChange={(event) => {
                 journal.clear()
                 select(event.target.value)
                 expand(false)
               }}
             >
-              <option value="">Choose an owner review</option>
+              {!prior && <option value="">Choose an owner review</option>}
               {choices.map((r) => (
                 <option key={r.version} value={r.version}>
                   v{r.version} · {r.draft.owner} · {r.date.slice(0, 10)}
@@ -60,6 +85,9 @@ export function SetupBaseline({
           </label>
           {rows && base && usage && (
             <>
+              {!prior && <p>Exploratory comparison · No approval recorded.</p>}
+              {historical && <p>Exploratory comparison · v{prior.baseline} remains effective.</p>}
+              <EffectiveBaseline key={base.version} view={view} base={base} register={register} blocked={dirty||journal.pending}/>
               <p>
                 {company.entity} · Reviewed {base.date} · {coverage} of {rows.length} settings comparable ·{' '}
                 {differences} differ from the baseline.
@@ -140,7 +168,8 @@ export function SetupBaseline({
                       ) : (
                         <small>No current step identified. Check for other dependencies.</small>
                       )}
-                      <SetupFollowUp journal={journal} row={row} view={view} base={base} dirty={dirty} />
+                      <SetupFollowUp key={approval} journal={journal} row={row} view={view} base={base} dirty={dirty}
+                        readOnly={historical||register.pending||register.error||!register.data} />
                     </details>
                   )
                 })}

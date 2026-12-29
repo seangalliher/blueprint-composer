@@ -136,6 +136,38 @@ it('records scoped setup follow-up without mutating designs or silently carrying
       s.recordSetupFollowUp({ ...decision, version: 3, previous: index + 2, action, until: undefined })
     }
     expect(s.setupFollowUps(scope)).toHaveLength(4)
+    const approval={...scope,version:3,previous:0,fingerprint,environment:environmentId,entity:'A',
+      approver:'Finance director',reference:'Decision 17',effective:today,confirmed:true}
+    expect(s.setupBaselines(c.id).entries).toEqual([])
+    for(const edit of [{previous:1},{version:2},{baseline:2},{company:other.id},{environment:crypto.randomUUID()},
+      {entity:'B'},{fingerprint:'0'.repeat(64)},{confirmed:false},{approver:''},{reference:' '},
+      {effective:'2020-01-01'},{effective:'2099-01-01'},{recorded:today}]){
+      expect(()=>s.recordSetupBaseline({...approval,...edit})).toThrow()
+    }
+    const first=s.recordSetupBaseline(approval)
+    expect(first.active).toEqual(before.history[1])
+    expect(first.entries[0]).toMatchObject(approval)
+    expect(s.setupBaselines(other.id).entries).toEqual([])
+    expect(()=>s.recordSetupBaseline(approval)).toThrow()
+    expect(()=>s.recordSetupBaseline({...approval,previous:1})).toThrow()
+    expect(decisionState(exception,2,fingerprint,'Possible drift',today,1)).toBe('Earlier review')
+    const amend={...decision,version:3,previous:4,action:'Propose amendment',until:undefined}
+    expect(()=>s.recordSetupFollowUp(amend)).toThrow()
+    s.recordSetupFollowUp({...amend,approval:1})
+    s.close()
+    s=new BlueprintStore(path,getSeedBlueprints())
+    expect(s.setupBaselines(c.id)).toEqual(first)
+    s.saveCompanyDesign({...base,previous:3})
+    expect(s.setupBaselines(c.id)).toEqual(first)
+    const second=s.recordSetupBaseline({...approval,previous:1,baseline:4,version:4,reference:'Decision 18'})
+    expect(second.entries.map(r=>r.reference)).toEqual(['Decision 18','Decision 17'])
+    expect(()=>s.recordSetupFollowUp({...amend,version:4,approval:1,previous:5})).toThrow()
+    for(let previous=4;previous<35;previous++)s.saveCompanyDesign({...base,previous,reviewed:false})
+    expect(s.companyDesign(c.id).history.some(r=>r.version===4)).toBe(false)
+    expect(s.setupBaselines(c.id)).toEqual(second)
+    expect(s.setupFollowUps({...scope,baseline:4})).toEqual([])
+    s.saveCompanyDesign({...base,previous:35,reviewed:false,draft:{...draft,core:{...core,environmentId:crypto.randomUUID()}}})
+    expect(s.setupBaselines(c.id).entries).toEqual([])
   } finally {
     s.close()
     rmSync(path, { recursive: true, force: true })

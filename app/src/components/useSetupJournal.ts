@@ -7,7 +7,7 @@ function day() {
   return new Date().toISOString().slice(0, 10)
 }
 
-export function useSetupJournal(company: string, baseline?: number) {
+export function useSetupJournal(company: string, baseline?: number, approval?:number) {
   const [records, load] = useState<FollowUp[]>()
   const [error, fail] = useState(false)
   const [today, tick] = useState(day)
@@ -49,7 +49,7 @@ export function useSetupJournal(company: string, baseline?: number) {
     fail(false)
     tick(day())
   }
-  return { records, error, pending, today, record, clear }
+  return { records, error, pending, today, record, clear, approval }
 }
 
 export type Journal = ReturnType<typeof useSetupJournal>
@@ -60,6 +60,6 @@ export function followUpLabel(journal: Journal, row: SetupFinding, view: Company
     ' · ' +
     (dirty
       ? 'Saved review only'
-      : decisionState(entry, view.history[0].version, view.fingerprint, row.finding, journal.today))
+      : decisionState(entry, view.history[0].version, view.fingerprint, row.finding, journal.today, journal.approval))
   )
 }

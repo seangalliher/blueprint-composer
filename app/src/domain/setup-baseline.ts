@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { compareSetup, coreFoundation, validId } from './core-foundation'
 import type { Design, Proposal, CompanyView } from './company-design'
 
@@ -25,7 +26,17 @@ export function eligibleBaseline(company: Scope, draft: Design, base: Proposal) 
   )
 }
 
-export function baselineReport(company: Scope, draft: Design, base: Proposal) {
+const label=z.string().trim().min(1).max(160).regex(/^[^\p{Cc}\p{Cf}]+$/u)
+export const baselineDecision=z.strictObject({
+  company:z.uuid(), entity:label, environment:z.guid(),
+  version:z.int().positive(), fingerprint:z.string().length(64),
+  baseline:z.int().positive(), previous:z.int().nonnegative(),
+  approver:label, reference:label, effective:z.iso.date(), confirmed:z.literal(true),
+})
+export type Approval=z.infer<typeof baselineDecision> & {recorded:string}
+export type Register={entries:Approval[];active?:Proposal}
+
+export function baselineReport(company: Scope, draft: Design, base: Proposal, effective?:string) {
   const current = draft.core
   if (!eligibleBaseline(company, draft, base) || !current || !base.draft.core) return
   const targets = compareSetup(company.entity, base.draft, base.draft.core)
@@ -35,15 +46,16 @@ export function baselineReport(company: Scope, draft: Design, base: Proposal) {
     const manual = entry === null || entry?.trim() ? current.observation : undefined
     const imported = row.supplied ? current.ledgerImport : undefined
     const changed = expected !== row.target
-    const day = base.date.slice(0, 10)
+    const cutoff = Math.max(Date.parse(base.date), effective ? Date.parse(effective) : 0)
+    const day = new Date(cutoff).toISOString().slice(0, 10)
     const recentEntry = manual && manual.date >= day
-    const recentRead = imported?.readAt && Date.parse(imported.readAt) >= Date.parse(base.date)
+    const recentRead = imported?.readAt && Date.parse(imported.readAt) >= cutoff
     function classify() {
       if (row.status === 'Conflicting sources') return 'Conflicting evidence'
       if (!expected) return 'No baseline value'
       if (imported && Date.parse(imported.importedAt) > Date.now()) return 'Check import date'
       if (!recentEntry && !recentRead) {
-        if (manual || imported?.readAt) return 'Evidence predates review'
+        if (manual || imported?.readAt) return cutoff > Date.parse(base.date) ? 'Evidence predates effective date' : 'Evidence predates review'
         if (imported) return 'Ledger read time unknown'
       }
       if (entry === null) return 'Reported absent · verify'

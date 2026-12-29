@@ -4,11 +4,13 @@ import { actions, followUpInput, type SetupFinding } from '../domain/setup-follo
 import type { Journal } from './useSetupJournal'
 export function SetupFollowUp({
   journal,
+  readOnly,
   row,
   view,
   base,
   dirty,
 }: {
+  readOnly: boolean
   journal: Journal
   row: SetupFinding
   view: CompanyView
@@ -32,6 +34,7 @@ export function SetupFollowUp({
   const input = followUpInput.safeParse({
     company: view.current.company.id,
     baseline: base.version,
+    approval:journal.approval,
     setting: row.key,
     version: latest.version,
     fingerprint: view.fingerprint,
@@ -62,12 +65,12 @@ export function SetupFollowUp({
                   · Through {entry.until} UTC{entry.until < journal.today && ' · Expired'}
                 </>
               )}
-              {i > 0 && ' · Superseded'}
+              {entry.approval!==journal.approval ? ' · Earlier review' : i > 0 && ' · Superseded'}
             </p>
           ))}
         </details>
       )}
-      {dirty ? (
+      {readOnly ? null : dirty ? (
         <p>Save the draft before recording follow-up.</p>
       ) : (
         row.finding !== 'Matches baseline' && (

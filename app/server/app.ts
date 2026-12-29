@@ -583,6 +583,8 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     try { res.status(201).json(store.saveInvoiceTrial(req.body)) }
     catch { res.status(409).json({message:'Review the current invoice design and trial history.'}) }
   })
+  app.get('/api/setup-baselines/:company',(req,res)=>res.json(store.setupBaselines(req.params.company)))
+  app.post('/api/setup-baselines',(req,res)=>res.json(store.recordSetupBaseline(req.body)))
   app.get('/api/setup-follow-ups/:company/:baseline',(req,res)=>res.json(
     store.setupFollowUps({...req.params,baseline:Number(req.params.baseline)})))
   app.post('/api/setup-follow-ups',(req,res)=>res.json(store.recordSetupFollowUp(req.body)))

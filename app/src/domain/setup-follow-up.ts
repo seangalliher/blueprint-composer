@@ -23,6 +23,7 @@ const text = (length: number) =>
     .refine((value) => !/[\p{Cc}\p{Cf}]/u.test(value))
 export const followUpInput = followUpScope
   .extend({
+    approval: z.int().positive().optional(),
     version: z.int().positive(),
     fingerprint: z.string().length(64),
     previous: z.int().nonnegative(),
@@ -40,8 +41,9 @@ export function decisionState(
   fingerprint: string,
   finding: string,
   today: string,
+  approval?:number,
 ) {
-  if (entry.version !== version || entry.fingerprint !== fingerprint || entry.finding !== finding)
+  if (entry.approval !== approval || entry.version !== version || entry.fingerprint !== fingerprint || entry.finding !== finding)
     return 'Earlier review'
   if (entry.until) return entry.until < today ? 'Exception expired' : 'Temporary exception recorded'
   return entry.action

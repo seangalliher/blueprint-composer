@@ -47,6 +47,9 @@ function check(value?: string | null, calendar = 'Annual', date = '2025-01-03') 
   return baselineReport(company, current, base)?.find((row) => row.key === 'calendar')
 }
 it('separates local design edits from reported changes without updating the reviewed target', () => {
+  expect(baselineReport(company,{...draft,core:{...core,observation:{environmentId,entity:'S1',
+    date:'2025-01-03',source:'Audit',values:{calendar:'Retail'}}}},base,'2025-01-04')
+    ?.find(r=>r.key==='calendar')).toMatchObject({finding:'Evidence predates effective date',comparable:false})
   expect(check('Annual')?.finding).toBe('Matches baseline')
   expect(check('Annual', 'Retail')?.finding).toBe('Design change only')
   expect(check('Retail')?.finding).toBe('Possible drift')

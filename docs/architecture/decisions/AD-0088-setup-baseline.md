@@ -44,3 +44,18 @@ value. Conflicts stay visible regardless of dates. Check dated reads against
 the reviewed revision instant, and manual entries at their stated day precision.
 An import must not contain a read later than its own timestamp. Do not retain
 times across new pastes or target changes. Existing undated evidence stays intact.
+
+## Record effective intent separately from design review (#139)
+
+An owner review is a candidate. Only a deliberate record of an external
+approval designates a local baseline. Scope it to company, legal entity
+and environment. Append the approver, decision reference, UTC effective day,
+recording instant, saved design, dependencies and prior decision number.
+Do not collect credentials or imply the named approver signed in here.
+
+Reject stale or duplicate changes, backdating before review or the prior
+effective day, and future dates. Keep the current decision available past
+the last thirty revisions. A new draft never designates itself. Apply the
+later of review and effective date to observations. Retain earlier decisions
+and follow-ups, without carrying exceptions into a new approval. This record
+is workspace-only. Do not export it or change any external system.
