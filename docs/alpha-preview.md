@@ -1232,6 +1232,18 @@ a day with recorded events, with a matching current process, blueprint and
 published service revision. Operator reports remain unverified. This view
 does not query Studio or establish that every site has rolled out a change.
 
+To reuse an invoice rule, customize **Invoice tolerance** in a change plan,
+save the exceptions and record owner review. Open **Reuse an invoice rule**
+and preview the JSON before downloading. It contains the proposed percentage,
+a fixed $100 line limit and synthetic USD examples. The limit itself may be
+sensitive. The file omits the source threshold, other edits, company names,
+results and sign-off. It is a policy example, not a deployable workflow.
+
+In another current plan, open **Reuse an invoice rule** and choose the
+unchanged file. Compare the routes against the destination source. **Stage
+invoice limit** replaces just the proposed limit. Review, save and obtain
+fresh sign-off locally. **Undo edits** resets all unsaved changes.
+
 For a company with an adopted process, open **Change plans** and select
 **Operating history**. Use **Record manual work** only when the owner confirms
 the displayed revision and reviewer. Enter the team, dates in UTC, control and

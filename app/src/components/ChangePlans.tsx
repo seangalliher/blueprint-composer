@@ -1,3 +1,4 @@
+import { InvoiceRuleExchange } from './InvoiceRuleExchange'
 import { InvoiceSimulation } from './InvoiceSimulation'
 import { useState } from 'react'
 import { processComparison, type ProcessScope } from '../domain/operating-history'
@@ -219,6 +220,10 @@ function Compare({plan,data,back,mark,send,fromReview}:{fromReview:boolean;plan:
           </div>
         })}
       </div>
+      {!stale && rows.filter(r=>r.key==='tolerance').map(r=>
+        <InvoiceRuleExchange key={JSON.stringify([plan.id,plan.version,data.fingerprint])}
+          plan={plan} data={data} dirty={dirty} baseline={r.latest ?? ''} current={r.proposed ?? ''}
+          apply={value=>update([...edits.filter(e=>e.key!=='tolerance'),{key:'tolerance',value}])}/>)}
       {invalid && <p role="alert">Fill in local values, use numbers for estimates and targets, and reset any removed fields.</p>}
       {(stale || !dirty) && <label>Review owner<input value={owner} maxLength={160} onChange={e=>{sign(e.target.value);accept(false)}}/></label>}
       {stale && <label className="cp-check"><input type="checkbox" checked={accepted} onChange={e=>accept(e.target.checked)}/>The owner reviewed source changes and local exceptions.</label>}
