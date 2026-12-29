@@ -6,6 +6,21 @@ A consultant wants to reuse the production setup of a working plant. A finance l
 
 [Company and enterprise history](model-history.md) uses these dated observations alongside design and deployment records.
 
+## Clear a local capture
+
+**Clear Finance exports** stops pending readers and clears the two files,
+their declarations and any preview. The host and company code stay in the
+form so you can repeat the same queries. Close **Start from an existing
+Dynamics 365 company** to discard that form too. Neither action removes
+previous downloads or changes settings you already copied into a draft.
+
+The installed company walkthrough uses invented values. It interrupts both
+reads, repeats the capture, and compares private downloads after removing
+the import timestamp. During this flow it checks requests, browser storage,
+browser and server output and portable rules for test markers. This check
+covers the local paired import only. Treat every private download as
+sensitive, including when the two files compare identically.
+
 ## Compare dimension references privately
 
 After selecting both exports, open **Record financial dimension references**.

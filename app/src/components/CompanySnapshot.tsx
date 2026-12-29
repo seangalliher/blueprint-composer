@@ -5,7 +5,7 @@ import { financeImpact } from '../domain/setup-plan'
 import { FinanceImpact } from './FinanceImpact'
 import { FinanceUpdate } from './FinanceUpdate'
 import { FinanceVariant } from './FinanceVariant'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { proposalQueries } from '../domain/proposal-comparison'
 import { financeCoverage, importWarning, reviewPair, sourceWarning, type Readings, type SourceReading } from '../domain/finance-coverage'
 import { RecordLinks, ReviewLinks, type LinkReport } from './DimensionLinks'
@@ -24,9 +24,23 @@ function ReadDates({ file }: { file: Snapshot }) {
     <br/>Ledger · {note(file.coverage.ledger)}</p>
 }
 
-async function read(file?: File) {
+async function read(file: File | undefined, signal: AbortSignal) {
   if (!file?.size || file.size > 16384) throw Error()
-  return new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+  signal.throwIfAborted()
+  const reader = new FileReader()
+  const cancel = () => reader.abort()
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    const data = await new Promise<ArrayBuffer>((resolve, reject) => {
+      reader.onabort = reader.onerror = () => reject(Error())
+      reader.onload = () => reader.result instanceof ArrayBuffer ? resolve(reader.result) : reject(Error())
+      reader.readAsArrayBuffer(file)
+    })
+    signal.throwIfAborted()
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
 }
 
 export function CompanySnapshot({ draft, apply, view }: {
@@ -63,10 +77,16 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
   const [busy, lock] = useState(false)
   const company = useRef<HTMLInputElement>(null)
   const ledger = useRef<HTMLInputElement>(null)
-  const serial = useRef(0)
+  const active = useRef<AbortController | null>(null)
+  useEffect(() => () => active.current?.abort(), [])
+  function begin() {
+    active.current?.abort()
+    active.current = new AbortController()
+    return active.current.signal
+  }
   const query = proposalQueries(source, entity)
   function clear() {
-    serial.current++
+    active.current?.abort()
     preview(undefined)
     show(undefined)
     compare(undefined)
@@ -76,26 +96,28 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
   }
   async function inspect(file?: File) {
     clear()
-    const id = serial.current
+    const signal = begin()
     lock(true)
     try {
       if (mode === 'variant' || mode === 'update') {
-        const value = readVariant(await read(file))
-        if (id !== serial.current) return
+        const raw = await read(file, signal)
+        if (signal.aborted) return
+        const value = readVariant(raw)
         if (!value) return say('Choose a private Finance variant or portable rules file. No fields changed.')
         return preview(value)
       }
       if (saved) {
-        const value = reopen(await read(file))
-        if (id !== serial.current) return
+        const raw = await read(file, signal)
+        if (signal.aborted) return
+        const value = reopen(raw)
         if (!value) return say('Choose a private Finance snapshot from Composer.')
         const warning = importWarning(value, minimum) ?? sourceWarning(value, earliest)
         if (warning) return say(warning)
         return show(value)
       }
       const files = [company.current?.files?.[0], ledger.current?.files?.[0]]
-      const [first, second] = await Promise.all(files.map(f => f ? read(f) : ''))
-      if (id !== serial.current) return
+      const [first, second] = await Promise.all(files.map(f => f ? read(f, signal) : ''))
+      if (signal.aborted) return
       const review = reviewPair(source, entity, first, second, readings, earliest)
       if (!review.snapshot) return say('Expected one legal entity and one ledger. ' + review.message)
       if (!links.pairs.length) return show(review.snapshot)
@@ -105,18 +127,22 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
       if (warning) return say(warning)
       show(value)
     } catch {
-      if (id === serial.current) say('Choose a valid UTF-8 JSON file for each input, up to 16 KiB each.')
+      if (!signal.aborted) {
+        active.current?.abort()
+        say('Choose a valid UTF-8 JSON file for each input, up to 16 KiB each.')
+      }
     } finally {
-      if (id === serial.current) lock(false)
+      if (active.current?.signal === signal) lock(false)
     }
   }
   async function check(file?: File) {
-    const id = ++serial.current
+    const signal = begin()
     compare(undefined)
     say('')
     if (!file || !snapshot) return
-    const value = await read(file).then(reopen).catch(() => undefined)
-    if (id !== serial.current) return
+    const raw = await read(file, signal).catch(() => undefined)
+    if (signal.aborted) return
+    const value = raw && reopen(raw)
     if (!value || !compareFiles(snapshot, value)) return say('Select a snapshot from the same host and company.')
     const warning = importWarning(value, saved ? minimum : '') ?? sourceWarning(value, earliest)
     if (warning) return say(warning)

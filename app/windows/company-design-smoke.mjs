@@ -1,4 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
+import { cancelPair, watchFinanceCapture } from './finance-capture-check.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -155,6 +156,7 @@ try {
     if (pack === 'Acquisition') {
       const summary = dialog.getByText('Start from an existing Dynamics 365 company')
       await summary.click()
+      const verifyPrivacy = watchFinanceCapture(page, app)
       const host = 'example.operations.dynamics.com'
       const metadata = 'https://' + host + '/data/$metadata#'
       const input = (name, body) => field(name).setInputFiles({
@@ -162,14 +164,18 @@ try {
       })
       await field('Source Finance address').fill(host)
       await field('Source legal entity').fill('ABC')
-      await input('Legal entity export', {
+      const loadCompany = () => input('Legal entity export', {
         '@odata.context':metadata+'LegalEntities(LegalEntityId,AddressCountryRegionISOCode)',
-        value:[{LegalEntityId:'ABC',AddressCountryRegionISOCode:'US'}],
+        value:[{LegalEntityId:'ABC',AddressCountryRegionISOCode:'US','@odata.etag':'finance-test-etag'}],
       })
       const load = LegalEntityId => input('Ledger export', {
         '@odata.context':metadata+'Ledgers(LegalEntityId,Name,AccountingCurrency,FiscalCalendar,ChartOfAccounts)',
         value:[{LegalEntityId,Name:'Private name',AccountingCurrency:'CAD',FiscalCalendar:'January',ChartOfAccounts:'Example'}],
       })
+      await loadCompany()
+      await load('ABC')
+      await cancelPair(page)
+      await loadCompany()
       await load('XYZ')
       await button('Review Finance settings').click()
       await expect(dialog).toContainText('Expected one legal entity')
@@ -218,7 +224,12 @@ try {
       await button('Download private snapshot').click()
       const file = await (await pending).path()
       const raw = readFileSync(file,'utf8')
-      expect(raw).not.toContain('Private name')
+      expect(raw).not.toMatch(/Private name|finance-test-etag|capture\.json/)
+      await button('Review Finance settings').click()
+      const repeated = await variantDownload('Download private snapshot')
+      const original = JSON.parse(raw)
+      expect(repeated.importedAt).toBeTruthy()
+      expect({...repeated,importedAt:original.importedAt}).toEqual(original)
       expect(raw).toContain('Private department')
       await load('ABC')
       await expect(field('Financial dimension 1')).toHaveCount(0)
@@ -290,6 +301,7 @@ try {
       expect(portableRules.contract.steps).toHaveLength(13)
       expect(portableRules.lineage.slice(0,-1)).toEqual(local.lineage)
       expect(JSON.stringify(portableRules)).not.toMatch(/January|Private name|ABC|Example|CAD|operations.dynamics|kept/)
+      await verifyPrivacy(portableRules)
       await expect(field('Accounting currency (3 letters)')).toHaveValue('')
       await summary.click()
     }

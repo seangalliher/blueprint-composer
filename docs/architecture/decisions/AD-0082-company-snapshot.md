@@ -66,3 +66,15 @@ under a different structure. Keep coverage for the original four values
 separate. A reference match proves neither shared definitions nor valid
 posting combinations. No draft copy, variant, change of readiness or external
 action may result from these links.
+
+## Read lifetime and disclosure checks
+
+Use one cancellation signal for both file reads. Clear, replacement,
+a different source or unmount invalidates the entire attempt. Stop pending
+readers before decoding. A failure in either projection releases its peer.
+Cancellation must never remove a newer result or show a parsing error.
+
+Compare repeated captures without their local import timestamp. Check
+synthetic markers across browser and server logs, outgoing requests,
+local browser storage and the separately generated portable export.
+The private download intentionally contains the selected source evidence.
