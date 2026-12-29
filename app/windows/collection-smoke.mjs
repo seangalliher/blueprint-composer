@@ -360,6 +360,13 @@ try {
         collection:readFileSync(process.env.PBC_PUBLIC_COLLECTION,'utf8'),
       }))
     const input = page.locator('input[type=file]')
+    const selected = JSON.parse(review.toString()).selected
+    expect([['app'],['agent']]).toContainEqual(selected)
+    const imports = []
+    const trackReview = r => {
+      if (r.method()==='POST' && new URL(r.url()).pathname === '/api/packs/import') imports.push(r.url())
+    }
+    page.on('request',trackReview)
     const invalid = JSON.parse(review.toString())
     invalid.collection += ' '
     await input.setInputFiles({name:'changed.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(invalid))})
@@ -368,10 +375,14 @@ try {
     await expect(page.getByText(/enclosed collection matches/)).toBeVisible()
     const priorities = page.getByRole('region',{name:'Review priorities'})
     await expect(priorities.locator('summary')).toHaveCount(1)
-    await priorities.getByText('Agent · Invoice investigator').press('Enter')
-    await expect(priorities.getByText(/Cite the invoice/)).toBeVisible()
+    const isApp = selected[0] === 'app'
+    await priorities.getByText(isApp ? 'App · Invoice Exception Workbench' : 'Agent · Invoice investigator').press('Enter')
+    await expect(priorities.getByText(isApp ? /Copilot Studio Apps design/ : /Cite the invoice/)).toBeVisible()
     await expect(priorities.getByText(/all seven linked designs/)).toBeVisible()
-    console.log('Review selection and altered source rejection passed')
+    await checkAccess(page,'Review selected '+selected[0])
+    page.off('request',trackReview)
+    expect(imports).toEqual([])
+    console.log('Review selection and altered source rejection passed', selected[0])
   } else {
     await button('Community').click()
     await field('Find a blueprint').fill('Wholesale')

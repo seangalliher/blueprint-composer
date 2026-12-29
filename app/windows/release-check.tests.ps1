@@ -75,6 +75,8 @@ try {
   Assert-Refused { Confirm-ComposerReferences ($draft.Replace('[invoice example]', '[guide]')) $sha $run -Complete } 'Release reference missing*'
   $release.body = $draft
   & $public
+  $release.body = $draft.Replace('composerblueprints.com/#explorer','composerblueprints.com/')
+  Assert-Refused $public 'Release reference*'
   $release.body = $draft.Replace("/blob/$sha/",'/blob/main/')
   Assert-Refused $public 'Release reference*'
   $release.body = $draft.Replace("/commit/$sha","/commit/$('b' * 40)")

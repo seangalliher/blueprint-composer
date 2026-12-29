@@ -98,6 +98,8 @@ function Confirm-ComposerReferences([string]$Body, [string]$Commit, $Run, [switc
   $tree = "$repo/blob/$Commit"
   $build = "Build $($Run.id), attempt $($Run.run_attempt)"
   $expected = @{
+    'Explore more blueprints' = 'https://composerblueprints.com/#explorer'
+    'share feedback' = "$repo/issues"
     'invoice example' = "$tree/docs/first-blueprint.md"
     'setup requirements' = "$tree/app/windows/README.md"
     'supported workflows' = "$tree/docs/alpha-preview.md"
@@ -134,7 +136,7 @@ function Confirm-ComposerGuide([string]$Commit, [string]$Version) {
   }
   foreach ($link in [regex]::Matches(($guide -join "`n"),'\]\(([^)]+)\)')) {
     $path = $link.Groups[1].Value
-    if ($path -cmatch '^https://') { continue }
+    if ($path -cin 'https://composerblueprints.com/#explorer','https://github.com/seangalliher/process-blueprints#contribute') { continue }
     if ($path -cmatch '^alpha-preview\.md#([a-z0-9-]+)$') {
       if ($anchors -cnotcontains $Matches[1]) { throw 'Missing Alpha guide section' }
     } elseif ($path -cmatch '^images/[a-zA-Z0-9_-]+\.png$') {

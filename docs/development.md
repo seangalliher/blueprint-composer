@@ -577,17 +577,23 @@ that they run:
 
 From the app directory after a build, use the following optional PowerShell
 check. The first command visits the public library in fresh Edge contexts
-at desktop and phone widths. It checks the dependencies of the review app
-and downloads the complete collection. Stop if the reviewed digest changed.
+at desktop and phone widths using the same link as the app. It clears the
+defaults and selects the investigator on desktop and the review app on mobile.
+It verifies their required designs, the full process selection and the exact
+collection inside each downloaded review file. Stop if the reviewed digest changed.
 
 ```powershell
 node windows/public-collection.mjs
 if ($LASTEXITCODE) { throw 'Check the public collection first' }
-$env:PBC_PUBLIC_COLLECTION = (Resolve-Path 'build/public-collection/390-collection.json').Path
 try {
-  node windows/collection-smoke.mjs
+  foreach ($width in 390,1280) {
+    $env:PBC_PUBLIC_COLLECTION = (Resolve-Path "build/public-collection/$width-collection.json" -ErrorAction Stop).Path
+    $env:PBC_REVIEW_FILE = (Resolve-Path "build/public-collection/$width-review.json" -ErrorAction Stop).Path
+    node windows/collection-smoke.mjs
+    if ($LASTEXITCODE) { throw "Collection walkthrough failed at $width" }
+  }
 } finally {
-  Remove-Item Env:PBC_PUBLIC_COLLECTION
+  Remove-Item Env:PBC_PUBLIC_COLLECTION, Env:PBC_REVIEW_FILE -ErrorAction SilentlyContinue
 }
 ```
 
@@ -595,7 +601,9 @@ The second command uses disposable local workspaces. It checks a modified
 file loses the verified shortcut, adapts the original, verifies attribution,
 reopens the draft, and tests export and reimport. Add `--installed` to the
 second command to use the installed build. Studio responses are fixtures.
-This walkthrough does not perform a deployment.
+This walkthrough does not perform a deployment. The rehearsal checks that
+the release notes use the tested `/#explorer` entry point. Keep this separate
+from the Summit Pumps company tour and its agent links.
 
 For a captioned recording of the installed rehearsal, see the
 [invoice filming guide](implementation/invoice-film.md).

@@ -19,9 +19,16 @@ the workflow, app and supporting designs.
 
 ![Community library showing the vendor invoice collection and industry templates](images/community-starter.png)
 
-Already downloaded the collection from [Blueprint Explorer](https://composerblueprints.com/#explorer)?
-Choose **Import JSON** instead. Select `collection.json`, check the source
-and [review the file](alpha-preview.md#bringing-a-download-into-my-library).
+Prefer to start on the [Blueprint Explorer website](https://composerblueprints.com/#explorer)?
+Choose **Clear selection**, then **Invoice Exception Workbench**. The company
+design comes along because the app needs a team to review the invoice.
+Choose **Download for review in Composer**. In **Blueprint library → Import JSON**,
+open `invoice-review.json`. Expand **App · Invoice Exception Workbench** under
+**Selected in Blueprint Explorer**. Your choice sets the starting point for
+review. Saving keeps all seven designs together.
+
+If you chose **Download complete collection**, open `collection.json` instead.
+Check the source and [review the file](alpha-preview.md#bringing-a-download-into-my-library).
 If you see **Source unverified**, use the included starter for this exercise.
 
 ## 2. Tailor the review

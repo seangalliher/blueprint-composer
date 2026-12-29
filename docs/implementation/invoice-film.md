@@ -13,6 +13,7 @@ other collection walkthroughs before starting.
 
 ```powershell
 node windows/public-collection.mjs
+if ($LASTEXITCODE) { throw 'Stop before filming. Check both public downloads.' }
 node windows/invoice-film.mjs
 ```
 
