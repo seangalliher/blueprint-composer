@@ -1,6 +1,6 @@
 import { traceGoals } from './goal-trace.js'
 import { decisionsForTarget, goalEvidence } from './goal-evidence.js'
-import { compareLink, knownRevision } from './studio-evidence.js'
+import { compareLink, knownRevision, sharedWarning, type SharedState } from './studio-evidence.js'
 import type { StudioComparison } from './company-design.js'
 import type { BusinessModel } from './business-model.js'
 import type { CompanyChange } from './company-change.js'
@@ -31,15 +31,42 @@ export function groupCoverage(
   const byId = new Map(entries.map((e) => [e.p.id, e]))
   const goalsByCompany = new Map<string, ReturnType<typeof traceGoals>>()
   const companies = directory.companies.map((c) => ({ id: c.id, name: companyLabel(c) }))
-  const rows = directory.adoptions.map((a) => {
+  const deploymentKey = (company:string, target:{environmentId:string; workflowId:string}) =>
+    JSON.stringify([company,target.environmentId.toLowerCase(),target.workflowId.toLowerCase()])
+  const bindings = directory.adoptions.map(a=>{
+    const entry = byId.get(a.processId)
+    const checks = entry && readChecks?.(a.companyId,entry.p)
+    return {a,entry,checks}
+  })
+  // Include every current adopter before applying report dates or process filters.
+  const groups = new Map<string,(SharedState & {process:string})[]>()
+  for (const {a,entry,checks} of bindings) {
+    if (!entry?.b || entry.companyId!==a.companyId || entry.b.id!==a.blueprintId) continue
+    for (const w of entry.p.workflows) {
+      const ref = studioWorkflowIdentity(w.url)
+      if (!ref || w.blueprintVersion!==entry.b.version) continue
+      const key = deploymentKey(a.companyId,ref)
+      const uses = groups.get(key) ?? []
+      const {discrepancy} = compareLink(checks,a.processId,ref.environmentId,ref.workflowId,w.lifecycle)
+      uses.push({process:a.processId,stage:w.lifecycle,verification:w.verification,serviceRevision:w.serviceRevision,discrepancy})
+      groups.set(key,uses)
+    }
+  }
+  const disputes = new Map<string,string>()
+  for (const [key,uses] of groups) {
+    if (new Set(uses.map(u=>u.process)).size<2) continue
+    const warning = sharedWarning(uses)
+    if (warning) disputes.set(key,'Shared workflow · '+warning)
+  }
+  const rows = bindings.map(({a,entry,checks}) => {
     const id = a.processId
-    const entry = byId.get(id)
     const b = entry?.b
     const p = entry?.p
-    const checks = p && readChecks?.(a.companyId,p)
-    function comparison(target: { environmentId:string; workflowId:string }, stage:string) {
+    function comparison(target: { environmentId:string; workflowId:string }, stage:string,revision:number) {
+      const shared = revision===b?.version && disputes.get(deploymentKey(a.companyId,target))
       const {check,discrepancy} = compareLink(checks,id,target.environmentId,target.workflowId,stage)
-      return check && discrepancy ? { checkedAt:check.checkedAt, discrepancy } : undefined
+      if (check && discrepancy) return { checkedAt:check.checkedAt, discrepancy }
+      return shared ? {checkedAt:undefined,discrepancy:shared} : undefined
     }
     const company = companies.find((c) => c.id === a.companyId)
     const model = goals.get(a.companyId)
@@ -199,7 +226,7 @@ export function groupCoverage(
             knownRevision(w.serviceRevision) && w.serviceRevision === t.revision &&
             w.blueprintVersion === t.version,
         )
-        const conflict = link && comparison(target,link.lifecycle)
+        const conflict = link && comparison(target,link.lifecycle,link.blueprintVersion)
         const current = !!link && !conflict && t.version === b.version && t.processVersion === p?.version
         // The selected day identifies activity. A saved decision covers its whole
         // cohort and can have been recorded later. Never project it onto a day.
@@ -239,7 +266,7 @@ export function groupCoverage(
       const target = studioWorkflowIdentity(w.url)
       const service=knownRevision(w.serviceRevision)
       if (w.verification !== 'service-verified' || !service || w.lifecycle === 'unknown' || !target) return []
-      const conflict = comparison(target,w.lifecycle)
+      const conflict = comparison(target,w.lifecycle,w.blueprintVersion)
       return [{
         name: w.name,
         workflow: JSON.stringify(['studio', target.environmentId, target.workflowId]),

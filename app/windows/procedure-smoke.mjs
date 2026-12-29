@@ -624,7 +624,11 @@ try {
   await page.route(reports,async route=>{
     const response=await route.fetch()
     const data=await response.json()
-    data.rows.find(row=>row.id===adopted.id).cases=[{current:true,count:2,version:1,revision:1,
+    const conflict={discrepancy:'Shared workflow · Saved Studio revisions or states disagree'}
+    const disputed={current:false,conflict,revision:1,service:'prior',workflowId:'Second',environmentId:'Demo'}
+    const localRow=data.rows.find(row=>row.id===adopted.id)
+    localRow.builds.push({...disputed,name:'Shared review',lifecycle:'published'})
+    localRow.cases=[{...disputed,count:1,version:1,visits:[],outcomes:[]},{current:true,count:2,version:1,revision:1,
       service:'sample',environmentId:'Demo',workflowId:'Review',visits:[],
       outcomes:[{strategy:'Reduce unpaid invoices',objective:'Improve accuracy',owner:'AP lead',
         capabilities:['Match receipts'],goalRevision:3,metric:'Quality',target:99,period:'January',
@@ -634,6 +638,9 @@ try {
   })
   await button('Group coverage').click()
   await field('Coverage date (UTC)').fill('2026-01-15')
+  await group.getByText(/Operator report · 1 case with/).click()
+  await expect(group.getByText(/Shared workflow · Saved Studio revisions/)).toHaveCount(2)
+  await expect(group).not.toContainText('Invalid Date')
   await group.getByText(/Operator report · 2 cases/).click()
   await expect(group).toContainText('Improve accuracy · AP lead')
   const expectedReading = await page.evaluate(() => (95).toLocaleString())

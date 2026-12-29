@@ -496,7 +496,6 @@ it('requires exact workflow activity on the chosen day, even for a published pro
   model.companyVersion++
   expect(snapshot(reviewed).rows[0].cases[0].outcomes).toEqual([])
   model.companyVersion--
-  model.objectives=[]
   const workflow = row.components.find((c) => c.kind === 'Linked workflow')!
   expect(componentView(row, workflow.id)?.reports).toMatchObject([
     { workflow: true, count: 1, service: 'v5' },
@@ -516,6 +515,27 @@ it('requires exact workflow activity on the chosen day, even for a published pro
     companyId: 'child',
     p: { ...p, id: 'twin', workflows: [{ ...p.workflows[0], name: 'Local review' }] },
   }
+  function shared(patch:Partial<typeof p.workflows[number]>,companyId='one',changed=false) {
+    const extra = {...twin,companyId,p:{...twin.p,workflows:[{...twin.p.workflows[0],...patch}]}}
+    return groupCoverage({...directory,adoptions:[...directory.adoptions,
+      {...directory.adoptions[0],companyId,processId:'twin'}]},[entry,extra],
+      new Map([['one',model]]),[],[],[],reviewed.history,'2026-01-01',new Map(),
+      (_,process)=>changed && process.id==='twin' ? [{...drift,process:'twin'}] : []).rows
+  }
+  for (const rows of [shared({serviceRevision:'v6'}),shared({lifecycle:'draft',serviceRevision:'unknown'}),
+    shared({},'one',true)]) {
+    expect(rows.some(phases.Build)).toBe(false)
+    expect(rows.some(phases.Operate)).toBe(false)
+    expect(rows[0].cases).toMatchObject([{count:1,current:false,outcomes:[],conflict:{discrepancy:expect.stringContaining('Shared workflow')}}])
+    expect(componentView(rows[0],workflow.id)?.reports).toEqual([])
+  }
+  for(const rows of [shared({serviceRevision:'v6'},'child'),shared({lifecycle:'draft',verification:'user-linked'}),
+    shared({lifecycle:'draft',blueprintVersion:b.version-1}),shared({serviceRevision:'unknown'}),
+    shared({lifecycle:'draft',url:url.replace(env,crypto.randomUUID())})]){
+    expect(rows[0].cases[0]).toMatchObject({current:true,outcomes:[{reading:95}]})
+    expect(phases.Build(rows[0])).toBe(true)
+  }
+  model.objectives=[]
   const both = groupCoverage(
     {
       ...directory,

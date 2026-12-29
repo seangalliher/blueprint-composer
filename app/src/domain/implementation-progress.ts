@@ -1,4 +1,4 @@
-import { compareLink, knownRevision } from './studio-evidence.js'
+import { compareLink, knownRevision, sharedWarning } from './studio-evidence.js'
 import { checkPriceRule, currentStep, entityConflicts, type CompanyView, type Design } from './company-design'
 import { compareSetup } from './core-foundation'
 import { ledgerSelection, companyNextStep, comparisons, prerequisites, type FinanceReceipt } from './ledger-check'
@@ -73,13 +73,7 @@ function sharedWorkflows(processes:(Process & {links:ReturnType<typeof linkState
   }
   return [...groups].flatMap(([key,uses])=>{
     if (new Set(uses.map(u=>u.process)).size<2) return []
-    const verified = uses.filter(u=>u.link.verification==='service-verified')
-    // An unavailable revision can still accompany a known Studio state, and vice versa.
-    const revisions = new Set(verified.map(u=>knownRevision(u.link.serviceRevision)).filter(Boolean))
-    const states = new Set(verified.map(u=>u.link.stage).filter(stage=>stage && stage!=='unknown'))
-    const conflict = revisions.size>1 || states.size>1
-    const warning = conflict ? 'Saved Studio revisions or states disagree'
-      : verified.some(u=>u.link.discrepancy) ? 'A Studio check needs review' : undefined
+    const warning = sharedWarning(uses.map(u=>u.link))
     return [{key,uses,warning}]
   })
 }

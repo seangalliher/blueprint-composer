@@ -1137,6 +1137,11 @@ to its most recent review for each current strategic target. The selected
 date filters activity. The review shows the entire sample period and the date
 of the decision, which may be later. Partial evidence stays contextual.
 Earlier workflow links and obsolete goals cannot establish current results.
+If two processes in the same company have conflicting Studio evidence for
+one workflow in the same environment, Group coverage retains the dated cases
+but excludes that workflow from current builds and operating results. Open
+**Progress → Process workflows → Shared workflow** to review the linked
+processes. Changing the date or filtering out a process cannot clear a conflict.
 
 Choose **Check all adopters** to compare every local copy with the shared revision
 it originally adopted, even outside the current organization filters. Expand a

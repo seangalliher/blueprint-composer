@@ -348,7 +348,7 @@ function Filters({
                 {r.cases.map((c, i) => (
                   <details key={i}>
                     <summary>
-                      Operator report · {c.count} cases with activity · Blueprint v{c.revision}
+                      Operator report · {c.count} {c.count===1?'case':'cases'} with activity · Blueprint v{c.revision}
                     </summary>
                     <p>
                       Process v{c.version} · Service revision {c.service}
@@ -356,7 +356,7 @@ function Filters({
                     <p>
                       Environment {c.environmentId} · Workflow {c.workflowId}
                     </p>
-                    {c.conflict && <p>{c.conflict.discrepancy} · {new Date(c.conflict.checkedAt).toLocaleString()}</p>}
+                    {c.conflict && <p>{c.conflict.discrepancy}{c.conflict.checkedAt && ' · '+new Date(c.conflict.checkedAt).toLocaleString()}</p>}
                     {c.current && !c.outcomes.length && <p>No review linked to a current business target for this sample.</p>}
                     {c.outcomes.map((o,j) => <div key={j}>
                       <strong>{o.objective} · {o.owner}</strong>
@@ -444,7 +444,7 @@ function Filters({
           {r.builds.map((b, i) => (
             <p key={i}>
               Build · {b.name} · Service revision {b.service} · Blueprint v{b.revision}
-              {b.conflict ? ' · '+b.conflict.discrepancy+' · '+new Date(b.conflict.checkedAt).toLocaleString()
+              {b.conflict ? ' · '+b.conflict.discrepancy+(b.conflict.checkedAt ? ' · '+new Date(b.conflict.checkedAt).toLocaleString() : '')
                 : !b.current && ' · Earlier design'}
             </p>
           ))}
