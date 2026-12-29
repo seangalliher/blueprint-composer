@@ -7,6 +7,20 @@ function Assert-Refused([scriptblock]$Check, [string]$Expected) {
   }
   throw "Expected failure $Expected"
 }
+. "$PSScriptRoot/audit-candidate.ps1"
+Assert-Refused { Confirm-ComposerDependencies 'HEAD' } 'Invalid audit source commit'
+$audit = '{"auditReportVersion":2,"metadata":{"dependencies":{"prod":2},"vulnerabilities":{"info":0,"low":0,"moderate":1,"high":0,"critical":0,"total":1}}}'
+Assert-ComposerAudit ($audit | ConvertFrom-Json -AsHashtable) 0
+Assert-Refused { Assert-ComposerAudit ($audit | ConvertFrom-Json -AsHashtable) 1 } 'Candidate audit failed*'
+Assert-Refused { Assert-ComposerAudit @{} 0 } 'Incomplete production audit'
+foreach ($severity in 'high','critical') {
+  $report = $audit | ConvertFrom-Json -AsHashtable
+  $report.metadata.vulnerabilities.Remove($severity)
+  Assert-Refused { Assert-ComposerAudit $report 0 } 'Incomplete advisory counts'
+  $report.metadata.vulnerabilities[$severity] = 1L
+  $report.metadata.vulnerabilities.total = 2L
+  Assert-Refused { Assert-ComposerAudit $report 0 } 'Review candidate advisories'
+}
 Assert-Refused { Test-ComposerBundledDesigner 'HEAD' } 'Invalid candidate commit'
 Assert-Refused { Test-ComposerBundledDesigner ('0' * 40) 2>$null } 'Candidate outside*'
 if (Test-ComposerBundledDesigner 'd11a188afe463eb018e70d98a04fa6c5b840b36a') { throw 'Legacy installer misclassified' }
@@ -28,7 +42,9 @@ try {
     Assert-Refused $checkNotice 'Missing or changed notice*'
     [IO.File]::WriteAllText($actualNotice, "$heading`nFull notice")
     & $checkNotice
+    Assert-ComposerAuditLock $expectedNotice $actualNotice
     [IO.File]::WriteAllText($actualNotice, "$heading`nFull notice`nExtra text")
+    Assert-Refused { Assert-ComposerAuditLock $expectedNotice $actualNotice } 'Release check lock differs*'
     Assert-Refused $checkNotice 'Missing or changed notice*'
   } finally {
     Remove-Item -LiteralPath $expectedNotice,$actualNotice -ErrorAction SilentlyContinue
@@ -53,6 +69,12 @@ try {
   $draft = & $notes
   foreach ($value in $name,$digest,"/blob/$sha/docs/first-blueprint.md",'/runs/123/attempts/1','**unsigned**','Get-FileHash') {
     if (!$draft.Contains($value)) { throw "Missing draft detail $value" }
+  }
+  Confirm-ComposerRun $run '123'
+  foreach ($bad in @{event='pull_request'},@{path='.github/workflows/ui.yml'},@{head_repository=@{full_name='other/repo'}},@{conclusion='failure'}) {
+    $untrusted = $run.Clone()
+    foreach ($key in $bad.Keys) { $untrusted[$key] = $bad[$key] }
+    Assert-Refused { Confirm-ComposerRun $untrusted '123' } 'Expected successful Composer CI*'
   }
   $run.head_branch = 'other'
   Assert-Refused $candidate 'Expected successful*'

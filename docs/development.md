@@ -953,6 +953,23 @@ foreach ($scenario in 'strategy', 'journal', 'deployment', 'company', 'company-d
 }
 ```
 
+## Check production dependencies for a Windows candidate
+
+Run PowerShell 7.4 or later from the repository root with Node 24 and npm.
+Use the full commit from the selected main CI run, even when the release
+harness has since changed.
+
+```powershell
+. ./app/windows/audit-candidate.ps1
+Confirm-ComposerDependencies (git rev-parse HEAD)
+```
+
+The check uses isolated copies of the two manifest and lockfile pairs. It
+sends dependency information to the npm registry and runs no package scripts.
+The release workflow also checks the exact bytes of both staged lockfiles.
+Review lower-severity findings separately. A failed query or incomplete report
+requires investigation. Keep the weekly audit of main enabled independently.
+
 ## Release history check
 
 Both rehearsal and public verification scan the full main history including the

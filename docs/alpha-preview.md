@@ -1444,6 +1444,11 @@ workflow link, moves it to another step in a new revision, reopens the workspace
 and restores the original mapping from backup. This uses synthetic references
 on a disposable runner and requires no Studio connection.
 
+Both modes audit the selected build's production npm dependencies for the
+app and the optional Studio bridge before running Setup. A high or critical
+advisory, mismatched lockfile or missing report stops verification. This check
+does not cover native dependencies or establish redistribution rights.
+
 Both modes run the same Edge checks before adding the optional connector.
 Candidates starting at b025f2e run local setup with npm in offline mode. The
 check compares installed packages with the candidate lockfile and exercises

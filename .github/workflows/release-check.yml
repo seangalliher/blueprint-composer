@@ -59,6 +59,8 @@ jobs:
           $repo = "repos/$env:GITHUB_REPOSITORY"
           $run = gh api "$repo/actions/runs/$env:CANDIDATE" | ConvertFrom-Json
           if ($LASTEXITCODE -or $run.head_sha -cnotmatch '^[0-9a-f]{40}\z') {throw 'Run unavailable'}
+          . ./app/windows/release-check.ps1
+          Confirm-ComposerRun $run $env:CANDIDATE
           $run | ConvertTo-Json -Depth 12 | Set-Content run.json
           foreach ($lock in 'app/package-lock.json','tools/studio-bridge/package-lock.json') {
             gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/${lock}?ref=$($run.head_sha)" > $lock
@@ -78,6 +80,12 @@ jobs:
           Expand-Archive -LiteralPath $zip -DestinationPath $folder
           $run = Get-Content run.json -Raw | ConvertFrom-Json
           ./app/windows/check-history.ps1 -Candidate $run.head_sha -Scanner "$folder/gitleaks.exe"
+      - name: Audit the selected app and Studio bridge before running Setup
+        shell: pwsh
+        run: |
+          . ./app/windows/audit-candidate.ps1
+          $run = Get-Content run.json -Raw | ConvertFrom-Json
+          Confirm-ComposerDependencies $run.head_sha -CheckStagedLocks
       - name: Retrieve public release without credentials
         if: inputs.mode == 'public'
         shell: pwsh

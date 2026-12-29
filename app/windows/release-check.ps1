@@ -1,16 +1,20 @@
 # Validate the reviewed main build before Windows runs the installer.
-function Confirm-ComposerCandidate {
-  param($Run, [string]$RunId, [string]$Digest, [string]$Version, [string]$Folder)
-  if ($Version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+\z' -or
-      $RunId -cnotmatch '^[1-9][0-9]{0,18}\z' -or $Digest -cnotmatch '^[a-f0-9]{64}\z') {
-    throw 'Invalid candidate parameters'
-  }
+function Confirm-ComposerRun($Run, [string]$RunId) {
   if ("$($Run.id)" -cne $RunId -or $Run.path -cne '.github/workflows/ci.yml' -or
       $Run.conclusion -cne 'success' -or $Run.event -cne 'push' -or $Run.head_branch -cne 'main' -or
       $Run.head_sha -cnotmatch '^[a-f0-9]{40}\z' -or
       $Run.head_repository.full_name -cne 'seangalliher/blueprint-composer') {
     throw 'Expected successful Composer CI on main'
   }
+}
+
+function Confirm-ComposerCandidate {
+  param($Run, [string]$RunId, [string]$Digest, [string]$Version, [string]$Folder)
+  if ($Version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+\z' -or
+      $RunId -cnotmatch '^[1-9][0-9]{0,18}\z' -or $Digest -cnotmatch '^[a-f0-9]{64}\z') {
+    throw 'Invalid candidate parameters'
+  }
+  Confirm-ComposerRun $Run $RunId
   $name = "ProcessBlueprintComposer-$Version-win-x64.exe"
   $files = @(Get-ChildItem -LiteralPath $Folder -Filter '*.exe')
   if ($files.Count -ne 1 -or $files[0].Name -cne $name -or
