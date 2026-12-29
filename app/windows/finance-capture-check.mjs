@@ -51,8 +51,8 @@ export function watchFinanceCapture(page, server) {
 }
 
 // Cancel in the initiating task, before Edge can deliver a file load event.
-export async function cancelPair(page) {
-  const result = await page.evaluate(async () => {
+export async function cancelPair(page, packaged = false) {
+  const result = await page.evaluate(async isPackage => {
     const read = FileReader.prototype.readAsArrayBuffer
     const state = { started: 0, stopped: 0 }
     const click = text => [...document.querySelectorAll('.finance-snapshot button')]
@@ -63,17 +63,19 @@ export async function cancelPair(page) {
         state.started++
         return read.call(this, file)
       }
-      click('Review Finance settings')
-      click('Clear Finance exports')
+      click(isPackage ? 'Review Finance package' : 'Review Finance settings')
+      click(isPackage ? 'Clear Finance package' : 'Clear Finance exports')
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       return state
     } finally {
       FileReader.prototype.readAsArrayBuffer = read
     }
-  })
-  expect(result).toEqual({started:2, stopped:2})
+  }, packaged)
+  const readers = packaged ? 1 : 2
+  expect(result).toEqual({started:readers, stopped:readers})
   const form = page.locator('.finance-snapshot')
   await expect(form).not.toContainText('Reading files')
   await expect(form).not.toContainText('Choose a valid UTF-8')
+  await expect(form).not.toContainText('Unsupported Finance package')
   await expect(form.getByRole('button',{name:'Download private snapshot'})).toHaveCount(0)
 }

@@ -46,9 +46,12 @@ const schema = z.discriminatedUnion('schema', [
   fields.extend({ schema: z.literal('composer.private.finance.v1') }),
   fields.extend({ schema: z.literal('composer.private.finance.v2'), coverage }),
   fields.extend({ schema: z.literal('composer.private.finance.v3'), coverage, links }),
+  fields.extend({ schema: z.literal('composer.private.finance.package.v1'),
+    exportDay: z.iso.date(), profile: z.literal('composer.finance.dmf.csv.v1') }),
 ]).refine(row => proposalQueries(row.host, row.entity)?.host === row.host &&
   (row.schema !== 'composer.private.finance.v3' || row.links.day <= row.importedAt.slice(0, 10)) &&
-  (row.schema === 'composer.private.finance.v1' ||
+  (row.schema === 'composer.private.finance.package.v1' ? row.exportDay <= row.importedAt.slice(0,10) :
+    row.schema === 'composer.private.finance.v1' ||
     [row.coverage.company, row.coverage.ledger].every(part => part.day <= row.importedAt.slice(0, 10))))
 
 export type Snapshot = z.infer<typeof schema>
@@ -64,11 +67,17 @@ export function capture(origin: string, entity: string, company: string, ledger:
   }).data
 }
 
+export function packageSnapshot(host: string, entity: string, exportDay: string, values: Snapshot['values']) {
+  return schema.safeParse({ schema: 'composer.private.finance.package.v1', profile: 'composer.finance.dmf.csv.v1',
+    host, entity, exportDay, importedAt: new Date().toISOString(), values }).data
+}
+
 export function withCoverage(snapshot: Snapshot, report: unknown) {
   return schema.safeParse({ ...snapshot, schema: 'composer.private.finance.v2', coverage: report }).data
 }
 
 export function withLinks(file: Snapshot, report: { day: string; pairs: DimensionLink[] }) {
+  if (file.schema === 'composer.private.finance.package.v1') return
   const unknown = { day: '', scope: 'unknown' }
   const coverage = file.schema === 'composer.private.finance.v1'
     ? { profile: 'composer.finance.coverage.v1', company: unknown, ledger: unknown }

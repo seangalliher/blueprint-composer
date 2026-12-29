@@ -6,6 +6,40 @@ A consultant wants to reuse the production setup of a working plant. A finance l
 
 [Company and enterprise history](model-history.md) uses these dated observations alongside design and deployment records.
 
+## Preview a scoped Data management package
+
+Choose **Data management package · CSV preview** in the existing Dynamics 365
+company importer. Enter the source Finance host and company, choose a ZIP,
+record the UTC export date and confirm the source. Choose **Review Finance
+package**. Inspect the four settings before copying any into the local draft.
+The package stays in the browser. Clear the package to interrupt a read or
+discard the preview. A private download retains the declared host, company,
+date, settings, profile and import timestamp. Keep that download private.
+
+Microsoft documents the [package layout](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/data-entities/data-entities-data-packages).
+The following restrictions belong to Composer's synthetic test profile
+`composer.finance.dmf.csv.v1`. Native tenant exports have not been qualified.
+
+- Flat ZIP up to 512 KiB, stored or deflated files up to 128 KiB each.
+  Use standard local sizes and checksums, no spanning, encryption, archive
+  comment, data descriptors or ZIP64. Text is UTF-8 or BOM-marked UTF-16LE.
+- PackageHeader.xml with DefinitionGroup version 1 or 2 and Manifest.xml
+  with exactly two named entities and one-to-one column mappings.
+  No transformations, additional columns or query filters. Unsupported
+  metadata or different mappings require a separately reviewed profile.
+- Legal entities CSV with LegalEntityId and AddressCountryRegionISOCode.
+- Ledger CSV with LegalEntityId, Name, AccountingCurrency, FiscalCalendar
+  and ChartOfAccounts. The ledger name is discarded.
+- Each file needs a comma-separated header and one matching company row.
+  Simple quoted fields and doubled quotes are supported. No multiline cells.
+  The [synthetic fixture](../../app/windows/finance-package-check.mjs) builds
+  both the valid package and incompatible examples in memory.
+
+A company key match cannot prove the source environment or completeness.
+The export date and host are supplied by the reviewer. The date cutoff uses
+that declaration. If your package differs, use the paired Finance query
+exports. No export job, connected read, deployment or posting is performed.
+
 ## Clear a local capture
 
 **Clear Finance exports** stops pending readers and clears the two files,

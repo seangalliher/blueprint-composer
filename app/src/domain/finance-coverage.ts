@@ -80,6 +80,8 @@ const sources = [['company', 'Legal entity'], ['ledger', 'Ledger']] as const
 
 export function sourceWarning(file: Snapshot, minimum: string) {
   if (!minimum) return
+  if (file.schema === 'composer.private.finance.package.v1')
+    return file.exportDay < minimum ? 'Package · Stale source. Use a newer export.' : undefined
   for (const [key, label] of sources) {
     const part = file.schema !== 'composer.private.finance.v1' ? file.coverage[key] : undefined
     if (!part?.day) return label + ' · Unknown source date. Report when Finance was read.'

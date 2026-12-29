@@ -78,3 +78,20 @@ Compare repeated captures without their local import timestamp. Check
 synthetic markers across browser and server logs, outgoing requests,
 local browser storage and the separately generated portable export.
 The private download intentionally contains the selected source evidence.
+
+## Local Data management package adapter
+
+Use the [Finance package layout](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/data-entities/data-entities-data-packages)
+with a narrow CSV profile for synthetic qualification. Read the package
+header, manifest and two named projections in memory. Validate the directory
+and byte limits before decompression. Reject additional files, ambiguous
+names, external XML declarations, transforms, filters, unknown columns,
+conflicting mappings and more than one company per projection. Never extract
+to disk. Abort pending reads on reset. No package content goes to the API.
+
+The owner confirms the Finance host and export day separately. Both business
+keys must match the selected company. Preserve that provenance as a private
+snapshot with a separate profile. Never manufacture OData metadata. Do not
+copy the package name, project, ledger name or raw files into the model.
+Only the existing four-field draft and variant path is available. This does
+not authorize a connected job or qualify any live export format.

@@ -6,6 +6,8 @@ import { FinanceImpact } from './FinanceImpact'
 import { FinanceUpdate } from './FinanceUpdate'
 import { FinanceVariant } from './FinanceVariant'
 import { useEffect, useRef, useState } from 'react'
+import { packageLimit } from '../domain/finance-archive'
+import { reviewPackage } from '../domain/finance-package'
 import { proposalQueries } from '../domain/proposal-comparison'
 import { financeCoverage, importWarning, reviewPair, sourceWarning, type Readings, type SourceReading } from '../domain/finance-coverage'
 import { RecordLinks, ReviewLinks, type LinkReport } from './DimensionLinks'
@@ -18,6 +20,8 @@ const initial: Readings = { company: unknown, ledger: unknown }
 
 function ReadDates({ file }: { file: Snapshot }) {
   if (file.schema === 'composer.private.finance.v1') return <p>Source dates and filters unknown.</p>
+  if (file.schema === 'composer.private.finance.package.v1')
+    return <p>Data management package · Reported export {file.exportDay} UTC · Host supplied by the reviewer.</p>
   const note = (part: SourceReading) =>
     (part.day || 'Date unknown') + (part.scope === 'displayed' ? ' · Displayed query' : ' · Filters unknown')
   return <p>Reported Finance reads (UTC) · Legal entity · {note(file.coverage.company)}
@@ -25,7 +29,11 @@ function ReadDates({ file }: { file: Snapshot }) {
 }
 
 async function read(file: File | undefined, signal: AbortSignal) {
-  if (!file?.size || file.size > 16384) throw Error()
+  return new TextDecoder('utf-8', { fatal: true }).decode(await readBytes(file, signal, 16384))
+}
+
+async function readBytes(file: File | undefined, signal: AbortSignal, limit: number) {
+  if (!file?.size || file.size > limit) throw Error()
   signal.throwIfAborted()
   const reader = new FileReader()
   const cancel = () => reader.abort()
@@ -37,7 +45,7 @@ async function read(file: File | undefined, signal: AbortSignal) {
       reader.readAsArrayBuffer(file)
     })
     signal.throwIfAborted()
-    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+    return data
   } finally {
     signal.removeEventListener('abort', cancel)
   }
@@ -60,6 +68,10 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
   const [entity, setEntity] = useState('')
   const [mode, setMode] = useState('exports')
   const saved = mode === 'snapshot'
+  const packaged = mode === 'package'
+  const archive = useRef<HTMLInputElement>(null)
+  const [day, setDay] = useState('')
+  const [confirmed, confirm] = useState(false)
   const [variant, preview] = useState<Variant>()
   const [minimum, setMinimum] = useState('')
   const [earliest, setEarliest] = useState('')
@@ -68,6 +80,8 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
   function resetSource() {
     clear()
     setLinks(emptyLinks)
+    setDay('')
+    confirm(false)
     record(initial)
   }
   const [snapshot, show] = useState<Snapshot>()
@@ -99,6 +113,16 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
     const signal = begin()
     lock(true)
     try {
+      if (packaged) {
+        if (!confirmed || !day) return say('Check the package source and date first.')
+        const data = await readBytes(archive.current?.files?.[0], signal, packageLimit)
+        const result = await reviewPackage(data, source, entity, day, signal)
+        if (signal.aborted) return
+        if (!result.snapshot) return say(result.message)
+        const warning = sourceWarning(result.snapshot, earliest)
+        if (warning) return say(warning)
+        return show(result.snapshot)
+      }
       if (mode === 'variant' || mode === 'update') {
         const raw = await read(file, signal)
         if (signal.aborted) return
@@ -129,7 +153,8 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
     } catch {
       if (!signal.aborted) {
         active.current?.abort()
-        say('Choose a valid UTF-8 JSON file for each input, up to 16 KiB each.')
+        say(packaged ? 'Unsupported Finance package. Check the CSV profile, field mappings and ZIP size.' :
+          'Choose a valid UTF-8 JSON file for each input, up to 16 KiB each.')
       }
     } finally {
       if (active.current?.signal === signal) lock(false)
@@ -159,18 +184,19 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
     <label>Source
       <select value={mode} onChange={e => { resetSource(); setMode(e.target.value) }}>
         <option value="exports">Finance exports</option>
+        <option value="package">Data management package · CSV preview</option>
         <option value="snapshot">Private snapshot</option>
         <option value="variant">Finance variant or portable rules</option>
         {draft.variantSource?.reuse && <option value="update">Review a parent update</option>}
       </select>
     </label>
-    {(saved || mode === 'exports') && <details>
+    {(saved || packaged || mode === 'exports') && <details>
       <summary>Require recent Finance reads</summary>
       <label>Earliest source date (UTC, optional)<input type="date" value={earliest}
         onChange={e => { clear(); setEarliest(e.target.value) }} /></label>
-      <small>For both snapshots, require each reported read on or after this date using the displayed query. Import time does not count.</small>
+      <small>Require a reported export date or confirmed query reads on or after this date for both snapshots. Import time does not count.</small>
     </details>}
-    {earliest && (saved || mode === 'exports') && <p>Required source date · {earliest} or later (UTC)</p>}
+    {earliest && (saved || packaged || mode === 'exports') && <p>Required source date · {earliest} or later (UTC)</p>}
     {mode === 'update' ? <>
       <label>Newer portable rules<input key="update" type="file" accept=".json" onChange={e => void inspect(e.target.files?.[0])} /></label>
       {variant && <FinanceUpdate key={JSON.stringify([draft,variant])} draft={draft} view={view} file={variant}
@@ -197,7 +223,27 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
       <label>Source legal entity<input value={entity} maxLength={4} placeholder="USMF"
         onChange={e => { resetSource(); setEntity(e.target.value) }} /></label>
       {source && entity && !query && <p>Enter a Finance host without a path and a company code of up to four letters or digits.</p>}
-      {query && <div key={source + ':' + entity}>
+      {query && packaged && <div key={'zip:' + source + ':' + entity}>
+        <p>Local preview tested with synthetic packages. Use a dedicated two-entity ZIP up to 512 KiB.
+          The package cannot establish its source environment.</p>
+        <details>
+          <summary>Supported CSV profile</summary>
+          <p>PackageHeader.xml and Manifest.xml with identity mappings, plus two comma-separated files.
+            Use one row per file, no other fields or files, no filters or transforms.</p>
+          {financeCoverage.projections.map(item => <p key={item.set}>{item.name} · {item.fields.split(',').join(', ')}</p>)}
+        </details>
+        <label>Finance package ZIP<input type="file" ref={archive} accept=".zip" onChange={resetSource}/></label>
+        <label>Package export date (UTC)<input type="date" value={day}
+          onChange={e => { clear(); confirm(false); setDay(e.target.value) }}/></label>
+        <label><input type="checkbox" checked={confirmed} onChange={e => { clear(); confirm(e.target.checked) }}/>
+          I checked the export date, source host and company for this package.</label>
+        <button type="button" disabled={busy || !day || !confirmed} onClick={() => void inspect()}>Review Finance package</button>
+        <button type="button" onClick={() => {
+          resetSource()
+          if (archive.current) archive.current.value = ''
+        }}>Clear Finance package</button>
+      </div>}
+      {query && !packaged && <div key={source + ':' + entity}>
         <p>Open each query in your authorized browser. Save both responses as JSON, up to 16 KiB each.</p>
         {([['Legal entity', query.company, company, 'company'], ['Ledger', query.ledger, ledger, 'ledger']] as const).map(([name,url,ref,key]) =>
           <div key={name}>
@@ -233,7 +279,7 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
         {financeCoverage.projections.map(item => <p key={item.set}>
           {item.name} · {item.covers.join(', ')}
         </p>)}
-        <small>Coverage profile · {financeCoverage.version}. File contents are unverified.</small>
+        <small>Coverage profile · {snapshot.schema === 'composer.private.finance.package.v1' ? snapshot.profile : financeCoverage.version}. File contents are unverified.</small>
       </details>
       <button type="button" onClick={() => downloadText('private-finance-snapshot.json', JSON.stringify(snapshot, null, 2))}>
         Download private snapshot

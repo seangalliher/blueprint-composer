@@ -1,4 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
+import { checkPackage } from './finance-package-check.mjs'
 import { cancelPair, watchFinanceCapture } from './finance-capture-check.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
@@ -164,6 +165,7 @@ try {
       })
       await field('Source Finance address').fill(host)
       await field('Source legal entity').fill('ABC')
+      await checkPackage(page,dialog,field,button,variantDownload)
       const loadCompany = () => input('Legal entity export', {
         '@odata.context':metadata+'LegalEntities(LegalEntityId,AddressCountryRegionISOCode)',
         value:[{LegalEntityId:'ABC',AddressCountryRegionISOCode:'US','@odata.etag':'finance-test-etag'}],
