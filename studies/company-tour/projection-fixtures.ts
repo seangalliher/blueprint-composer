@@ -95,4 +95,73 @@ const west = projection({
   ],
   events: stops.map((s) => ({ id: s.id, text: s.detail, metric: s.title })),
 })
-export const examples = [summit, west]
+// This illustrative timeline has its own identities and events. Never infer an
+// earlier installation from the assets in today's downloadable example.
+function period(june: boolean) {
+  const object = (id: string, kind: string, name: string, parent = 'summit') => ({ id, kind, name, parent })
+  const link = (from: string, type: string, to: string) => ({ from, type, to })
+  return projection({
+    source: 'summit-history',
+    revision: june ? 2 : 1,
+    process: 'resolve',
+    asOf: june ? '2026-06-30' : '2026-01-31',
+    credit: 'Summit Pumps · illustrative history',
+    objects: [
+      { id: 'summit', kind: 'company', name: 'Summit Pumps' },
+      object('finance', 'area', 'Finance'),
+      object('payables', 'room', 'Accounts payable', 'finance'),
+      object('resolve', 'process', 'Resolve invoice exceptions', 'payables'),
+      object('ap-specialist', 'role', 'AP specialist', 'payables'),
+      object('ap-owner', 'role', 'AP owner', 'finance'),
+      object('invoice-explain', 'step', june ? 'Draft an explanation' : 'Write an explanation', 'resolve'),
+      object('invoice-approval', 'step', 'Review the proposed resolution', 'resolve'),
+      object('effort', 'outcome', 'Minutes per review'),
+      ...(june
+        ? [
+            object('discrepancy-analyst', 'agent', 'Discrepancy analyst', 'finance'),
+            object('check-draft', 'step', 'Verify the draft', 'resolve'),
+          ]
+        : []),
+    ],
+    relations: [
+      link('invoice-explain', 'uses', june ? 'discrepancy-analyst' : 'ap-specialist'),
+      link('invoice-explain', 'next', june ? 'check-draft' : 'invoice-approval'),
+      ...(june
+        ? [link('check-draft', 'uses', 'ap-specialist'), link('check-draft', 'next', 'invoice-approval')]
+        : []),
+      link('ap-owner', 'approves', 'invoice-approval'),
+      link('effort', 'measures', 'resolve'),
+    ],
+    events: [
+      {
+        id: 'invoice-explain',
+        metric: 'Two pumps missing',
+        text: june
+          ? 'The analyst agent drafts a note about the missing receipt.'
+          : 'An AP specialist writes up the gap between ten billed and eight received.',
+      },
+      ...(june
+        ? [
+            {
+              id: 'check-draft',
+              metric: 'Human check',
+              text: 'An AP specialist checks the draft against the receipt before routing it.',
+            },
+          ]
+        : []),
+      {
+        id: 'invoice-approval',
+        metric: 'Human decision',
+        text: 'The AP owner holds the invoice until Receiving confirms the remaining two pumps.',
+      },
+      {
+        id: 'effort',
+        metric: june ? 'Time unavailable' : 'Sample · 20 minutes',
+        text: june
+          ? 'No June duration was recorded. The change in effort is unknown.'
+          : 'This example records one review. It cannot establish an average.',
+      },
+    ],
+  })
+}
+export const examples = [summit, west, period(false), period(true)]

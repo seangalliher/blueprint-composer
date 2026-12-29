@@ -194,7 +194,18 @@ function unavailable() {
 scene.querySelector('canvas').addEventListener('webglcontextlost', unavailable)
 function load(next, params = new URLSearchParams()) {
   model = next
-  company.value = model.source
+  const period = models.indexOf(model)
+  company.value = period >= 2 ? models[0].source : model.source
+  el('period').hidden = period === 1
+  el('period').open = period >= 2
+  el('when').value = String(period === 1 ? 0 : period)
+  el('trace').hidden = period < 2
+  el('change').textContent = [
+    'Compare two earlier designs. The library example and its simulation stay separate.',
+    '',
+    'January · The AP specialist writes the explanation. The AP owner decides.',
+    'June · The specialist now checks the agent’s draft. The owner still decides. Missing review times prevent a savings estimate.',
+  ][period]
   el('package').hidden = model !== models[0]
   el('snapshots').open = el('review').open = el('compare').open = false
   el('demand').value = '100'
@@ -343,7 +354,27 @@ el('save').onclick = () => {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
-for (const entry of models) add(company, 'option', entry.company).value = entry.source
+el('trace').onclick = () => tick(0, true)
+el('when').onchange = () => {
+  const next = models[Number(el('when').value)]
+  const same = next.rows.some((row) => row.id === active.id)
+  const key = same ? active.id : next.process
+  const frame = next.frames.findIndex((f) => f.id === key)
+  load(
+    next,
+    new URLSearchParams({
+      source: next.source,
+      revision: String(next.revision),
+      process: next.process,
+      object: key,
+      moment: String(Math.max(0, frame) + 1),
+    }),
+  )
+  el('period').open = true
+  el('when').focus()
+  if (!same) el('change').textContent += ' Selection unavailable here. Showing the process.'
+}
+for (const entry of models.slice(0, 2)) add(company, 'option', entry.company).value = entry.source
 company.onchange = () => load(models.find((m) => m.source === company.value))
 find.oninput = () => {
   pause()
@@ -388,4 +419,11 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 const params = new URLSearchParams(location.hash.slice(1))
-load(models.find((m) => m.source === params.get('source')) || models[0], params)
+load(
+  models.find(
+    (m) =>
+      m.source === params.get('source') &&
+      (m.source !== 'summit-history' || String(m.revision) === params.get('revision')),
+  ) || models[0],
+  params,
+)

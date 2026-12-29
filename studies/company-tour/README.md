@@ -4,6 +4,23 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Who wrote the explanation? (#141)
+
+Open **Company history** in the Summit Pumps Explorer. Choose January
+and **Trace the explanation**. Follow the AP specialist link, then select
+the explanation again and switch to June. The specialist now verifies
+a draft from the discrepancy analyst. The AP owner still decides. Open
+the analyst in 3D and return to January. The selection moves to the
+process because the January record has no analyst. Use the final case
+moment to check the missing June duration.
+
+Both snapshots are synthetic, scoped to the invoice team and keyed by
+the independent `summit-history` source and revision. They describe two
+designs, with no claim about when an agent was installed or what it saved.
+A link restores the chosen period, object, view and case moment. Select
+**Library example** to return to simulation and export. Neither historical
+design is a release of the downloadable model.
+
 ## Compare the same task across surfaces
 
 Start with the [published sample](https://github.com/seangalliher/process-blueprints/blob/main/company-models/summit-pumps.blueprint.json).

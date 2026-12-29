@@ -352,6 +352,7 @@ canvas,
   gap: 8px;
   cursor: pointer;
 }
+#when,
 #package select {
   width: 100%;
 }
