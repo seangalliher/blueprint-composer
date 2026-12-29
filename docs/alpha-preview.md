@@ -793,6 +793,14 @@ company view or switch to all companies before starting. You can plan
 offline. For a design with no process, assign an owner and save the
 process first. Reopen the planner to include it.
 
+Choosing **Review in Studio** checks saved attempts and rereads the local
+company, process, blueprint, links and library dependencies before offering
+validation. If something changed, inspect the updated card and choose
+**Select current revision** to proceed. An unavailable or reassigned
+process leaves the selection. Check the company before adding it again.
+Use **Retry local check** if local records could not be read. None of
+these checks create a draft.
+
 A selection can mix manual and automatic starts. Event, schedule and
 agent-call proposals show **Design only**. You can inspect a linked
 workflow, but Composer cannot create that automatic start. To rehearse,

@@ -1,4 +1,4 @@
-import { maxFileSize, readSelection, saveSelection } from './deployment-selection'
+import { localChanges, type LocalReview, maxFileSize, readSelection, saveSelection } from './deployment-selection'
 import { expect, it } from 'vitest'
 import { sampleOrganization } from './portfolio'
 import type { StudioDraftJob } from '../domain/studio-draft'
@@ -9,6 +9,32 @@ const sample = sampleOrganization()
 const invoice = sample.processes.find(p=>p.blueprintId==='invoice-exception-triage')!
 const blueprint = sample.blueprints.find(b=>b.id===invoice.blueprintId)!
 const design:Design = {process:invoice, blueprint, companyId:'west',companyVersion:1, company:'West'}
+it('rechecks the exact company, blueprint, owner, links and dependencies before validation',()=>{
+  const local={...design,entity:'WST'}
+  const adoption={companyId:'west',processId:invoice.id,blueprintId:blueprint.id,sourceId:'base',sourceVersion:1,
+    baseId:'base',baseVersion:1,reviewer:'Finance',today:'',changes:''}
+  const snapshot:LocalReview={records:[invoice],boot:{blueprints:[blueprint]},
+    directory:{adoptions:[adoption],companies:[{id:'west',name:'West',entity:'WST',version:1}]}}
+  const review=()=>localChanges(local,snapshot)
+  expect(review()).toEqual({removed:false,changes:[]})
+  snapshot.directory.companies[0].entity='NEW'
+  snapshot.records=[{...invoice,ownerRole:'Replacement',workflows:[]}]
+  snapshot.boot={blueprints:[{...blueprint,name:'Updated'}],origins:{[blueprint.id]:{hash:'changed',credits:[],restricted:false}}}
+  expect(review().changes).toEqual(['Company profile or legal entity','Process details or revision','Blueprint',
+    'Workflow links','Library source or dependencies'])
+  snapshot.directory.adoptions=[]
+  expect(review().removed).toBe(true)
+  snapshot.directory.adoptions=[{...adoption,companyId:'north'}]
+  expect(review().removed).toBe(true)
+  snapshot.directory.adoptions=[adoption,adoption]
+  expect(review().removed).toBe(true)
+  snapshot.directory.adoptions=[adoption]
+  snapshot.records=[invoice,invoice]
+  expect(review().removed).toBe(true)
+  snapshot.records=[invoice]
+  snapshot.boot.blueprints=[]
+  expect(review().removed).toBe(true)
+})
 const pin = revisionKey(design)
 const env = {id:'00000000-0000-4000-8000-000000000000',name:'West',type:'Sandbox'}
 it('distinguishes process-wide interruptions from a missing link in one destination',()=>{

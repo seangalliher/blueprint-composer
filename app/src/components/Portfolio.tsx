@@ -839,6 +839,10 @@ export function Portfolio() {
       onClose={() => { if(!busy) planDeployment(false) }}>
       <Suspense fallback="Loading deployment review…">
         <Studio mode={data.mode} onBusyChange={lock} onProcessUpdated={updated} deployment={{
+          refreshDesigns:({directory,records,boot})=>{
+            setDirectory(directory)
+            setData(old=>({...old,processes:organizationRecords(records,boot.blueprints),blueprints:boot.blueprints,origins:boot.origins}))
+          },
           savedLink:(current,base)=>setData(old=>({...old,processes:old.processes.map(
             entry=>entry.id===base.id && entry.version===base.version ? current : entry)})),
           designs:processes.map(p => {

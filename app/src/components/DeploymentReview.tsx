@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
 import { companyDraftReference, draftStart, reviewDraftName } from '../domain/studio-draft'
 import type { Blueprint } from '../domain/contracts'
 import { attemptReview, historyPath, deploymentScope, inspectDesign, revisionKey, type Design } from '../ui/deployment-review'
@@ -13,10 +13,11 @@ import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-c
 import { CollectionDependencies, DeploymentSupport, WorkflowReview } from './CollectionSupport'
 import { DeploymentSetup } from './DeploymentSetup'
 import { DeploymentSelection } from './DeploymentSelection'
-import type { Choice } from '../ui/deployment-selection'
+import { localChanges, type LocalReview, type Choice } from '../ui/deployment-selection'
 import './DeploymentReview.css'
 
 export interface DeploymentChoices {
+  refreshDesigns: (snapshot: LocalReview) => void
   savedLink: (current: ManagedProcess, base: ManagedProcess) => void
   designs: Design[]
   unused: Blueprint[]
@@ -37,6 +38,7 @@ export function DeploymentReview(props: Props) {
   const [choices, choose] = useState<Choice[]>([])
   const [query, search] = useState('')
   const [loading, setLoading] = useState(false)
+  const [notice, announce] = useState('')
   const scope = deploymentScope(status, selected, ready)
   const searchBox=useRef<HTMLInputElement>(null)
   const cards=useRef(new Map<string, HTMLElement>())
@@ -49,6 +51,17 @@ export function DeploymentReview(props: Props) {
       card.scrollIntoView({block:'nearest'})
     }
   },[choices])
+  function changed(id:string,snapshot:LocalReview,result:ReturnType<typeof localChanges>) {
+    props.refreshDesigns(snapshot)
+    if(result.removed){
+      announce(result.changes[0]+'. The affected process was removed from this selection. Check its company before selecting again.')
+      choose(old=>old.filter(c=>c.id!==id))
+      searchBox.current?.focus()
+    } else {
+      pendingFocus.current=id
+      choose(old=>old.map(c=>c.id===id?{...c,pin:'outdated',changes:result.changes}:c))
+    }
+  }
   function reselect(design:Design) {
     const {id,name}=design.process
     pendingFocus.current=id
@@ -88,12 +101,14 @@ export function DeploymentReview(props: Props) {
       <p>Assign an owner and a process before review. This opens a separate design and ends this selection.</p>
       {unused.map(b => <button className="button button-secondary" type="button" disabled={disabled} key={b.id} onClick={() => assign(b.id)}>Assign {b.name} · v{b.version}</button>)}
     </details>}
+    {notice && <p role="alert">{notice} <button type="button" onClick={()=>announce('')}>Dismiss</button></p>}
     {!!choices.length && <ReviewSet key={JSON.stringify([scope,choices])} {...props}
-      choices={choices} enabled={!!scope} remove={remove} reselect={reselect} cards={cards}/>}
+      choices={choices} enabled={!!scope} remove={remove} reselect={reselect} cards={cards} changed={changed}/>}
   </section>
 }
 
-function ReviewSet({ choices, designs, enabled, status, selected, remove, author, visit, disabled, savedLink, reselect, cards }: Props & {
+function ReviewSet({ choices, designs, enabled, status, selected, remove, author, visit, disabled, savedLink, reselect, cards, changed }: Props & {
+  changed: (id:string,snapshot:LocalReview,result:ReturnType<typeof localChanges>)=>void
   choices: Choice[]
   enabled: boolean
   remove: (id:string) => void
@@ -158,7 +173,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
           else cards.current.delete(p.id)
         }}>
         {c.changes && <div className="deploy-check">
-          <strong>Changed since saving</strong>
+          <strong>{c.pin==='outdated'?'Changed during review':'Changed since saving'}</strong>
           <ul>{c.changes.map(change=><li key={change}>{change}</li>)}</ul>
         </div>}
         <div className="deploy-heading">
@@ -213,15 +228,17 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
         {canOpen && <WorkflowReview><button className="button button-primary" type="button" disabled={disabled} aria-expanded={active===p.id}
           onClick={() => select(active===p.id ? '' : p.id)}>{active===p.id?'Close review':'Review in Studio'}</button></WorkflowReview>}
         {blocked && <button className="button button-secondary" type="button" disabled={disabled} onClick={() => visit(d)}>Open process</button>}
-        {canOpen && b && active===p.id && <CheckHistory design={{...d,blueprint:b}} author={author} environment={env!.id} savedLink={savedLink}/>}
+        {canOpen && b && active===p.id && <CheckHistory changed={changed} design={{...d,blueprint:b}} author={author} environment={env!.id} savedLink={savedLink}/>}
       </section>
     })}
     </DeploymentSupport>
   </>
 }
 
-function CheckHistory({design, author, environment, savedLink}: {environment:string; savedLink: Props['savedLink']; design: Design & {blueprint: Blueprint}; author: Props['author']}) {
-  const [state, setState] = useState<'checking'|'clear'|'failed'|'inspect'|'detached'>('checking')
+function CheckHistory({design, author, environment, savedLink, changed}: {
+  changed: (id:string,snapshot:LocalReview,result:ReturnType<typeof localChanges>)=>void
+  environment:string; savedLink: Props['savedLink']; design: Design & {blueprint: Blueprint}; author: Props['author']}) {
+  const [state, setState] = useState<'checking'|'clear'|'failed'|'inspect'|'detached'|'unavailable'>('checking')
   const [receipt, lookup] = useState<'idle'|'loading'|'missing'|'error'>('idle')
   const {process:p,blueprint:b} = design
   useEffect(() => {
@@ -240,18 +257,35 @@ function CheckHistory({design, author, environment, savedLink}: {environment:str
     }).catch(() => { if (!controller.signal.aborted) lookup('error') })
     return () => controller.abort()
   }, [receipt,p,b,environment,savedLink])
+  const checked=useEffectEvent((snapshot:LocalReview)=>{
+    const result=localChanges(design,snapshot)
+    if(result.changes.length) changed(p.id,snapshot,result)
+    else setState('clear')
+  })
   useEffect(() => {
     if (state !== 'checking') return
     const controller = new AbortController()
     void loadProcessHistory(p.id,11,controller.signal).then(history => {
       if (controller.signal.aborted) return
       const review=attemptReview(p,history,environment)
-      setState(review==='incomplete'?'failed':review==='active' || review==='uncertain'?'inspect':review)
+      if(review!=='clear') return setState(review==='incomplete'?'failed':review==='active' || review==='uncertain'?'inspect':review)
+      const options={signal:controller.signal}
+      void Promise.all([
+        requestJson<LocalReview['directory']>('/api/companies',options),
+        requestJson<LocalReview['records']>('/api/process-catalog',options),
+        requestJson<LocalReview['boot']>('/api/bootstrap',options),
+      ]).then(([directory,records,boot])=>{
+        if(!controller.signal.aborted) checked({directory,records,boot})
+      }).catch(()=>{if(!controller.signal.aborted) setState('unavailable')})
     }).catch(() => { if (!controller.signal.aborted) setState('failed') })
     return () => controller.abort()
   }, [p,state,environment])
   if (state==='clear') return author(design,()=>setState('inspect'))
-  if (state==='checking') return <p role="status">Checking saved attempts…</p>
+  if (state==='checking') return <p role="status">Checking saved attempts and local design…</p>
+  if (state==='unavailable') return <div>
+    <p role="alert">Could not check the local design. Studio review is paused.</p>
+    <button className="button button-secondary" onClick={()=>setState('checking')}>Retry local check</button>
+  </div>
   return <div>
     <p role="alert">{state==='failed' ? 'Could not verify the complete draft history.' :
       state==='detached' ? 'A saved draft has no matching link. Inspect the existing workflow in Studio before creating another.' :

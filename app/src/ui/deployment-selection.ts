@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { companyLabel, type Directory } from '../domain/companies'
+import type { BootstrapData } from '../domain/contracts'
+import type { ManagedProcess } from '../domain/process-catalog'
 import { revisionKey, type Design } from './deployment-review'
 
 export type Choice = { id: string; name: string; pin: string; changes?: string[] }
@@ -22,11 +25,35 @@ const identity = (d: Design) => fingerprint([d.companyId, d.process.id])
 const revision = (d: Design) => fingerprint([revisionKey(d), d.process, d.blueprint, d.company, d.entity])
 
 // Keep the version 1 revision intact. A linked draft can also increment the process version.
-function parts(d:Design, key:string) {
+function fields(d:Design) {
   const {workflows,...process}=d.process
-  return Promise.all([
-    [d.companyId,d.companyVersion,d.company,d.entity],process,d.blueprint,workflows,d.origin,
-  ].map((value,index)=>fingerprint([key,index,value])))
+  return [[d.companyId,d.companyVersion,d.company,d.entity],process,d.blueprint,workflows,d.origin]
+}
+function parts(d:Design, key:string) {
+  return Promise.all(fields(d).map((value,index)=>fingerprint([key,index,value])))
+}
+
+export type LocalReview = {directory:Directory; records:ManagedProcess[]; boot:Pick<BootstrapData,'blueprints'|'origins'>}
+
+// A missing adoption is not permission to reuse a company process as shared.
+export function localChanges(design:Design,{directory,records,boot}:LocalReview) {
+  const processes=records.filter(p=>p.id===design.process.id)
+  if(processes.length!==1) return {removed:true,changes:['Process unavailable']}
+  const process=processes[0]
+  const matches=directory.adoptions.filter(a=>a.processId===process.id)
+  const companyId=matches[0]?.companyId ?? 'shared'
+  if(matches.length>1 || companyId!==design.companyId || (matches.length && matches[0].blueprintId!==process.blueprintId))
+    return {removed:true,changes:['Company assignment changed']}
+  const profiles=directory.companies.filter(c=>c.id===companyId)
+  if(companyId!=='shared' && profiles.length!==1) return {removed:true,changes:['Company unavailable']}
+  const profile=profiles[0]
+  const designs=boot.blueprints.filter(b=>b.id===process.blueprintId)
+  if(designs.length!==1) return {removed:true,changes:['Blueprint unavailable']}
+  const previous=fields(design)
+  const current=fields({companyId,companyVersion:profile?.version,entity:profile?.entity,process,
+    company:profile?companyLabel(profile):directory.adoptions.some(a=>a.sourceId===process.id)?'Shared':'Unassigned',
+    blueprint:designs[0],origin:boot.origins?.[process.blueprintId]})
+  return {removed:false,changes:labels.filter((_,i)=>JSON.stringify(previous[i])!==JSON.stringify(current[i]))}
 }
 
 export async function saveSelection(choices: Choice[], designs: Design[]) {
