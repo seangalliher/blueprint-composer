@@ -29,10 +29,25 @@ const fields = z.strictObject({
     calendar: reference, ledger: reference,
   }),
 })
+const linkName = z.string().min(1).max(80).refine(value =>
+  value === value.trim() && value === value.normalize('NFC') && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value))
+const pair = z.strictObject({ structure: linkName, dimension: linkName })
+export type DimensionLink = z.infer<typeof pair>
+const linkKey = (link: DimensionLink) => JSON.stringify([link.structure, link.dimension])
+export const maxLinks = 20
+const links = z.strictObject({
+  day: z.iso.date(),
+  pairs: z.array(pair).min(1).max(maxLinks)
+    .refine(rows => new Set(rows.map(row => linkKey(row).toUpperCase())).size === rows.length)
+    .transform(rows => rows.slice().sort((a,b) => linkKey(a) < linkKey(b) ? -1 : 1)),
+})
+
 const schema = z.discriminatedUnion('schema', [
   fields.extend({ schema: z.literal('composer.private.finance.v1') }),
   fields.extend({ schema: z.literal('composer.private.finance.v2'), coverage }),
+  fields.extend({ schema: z.literal('composer.private.finance.v3'), coverage, links }),
 ]).refine(row => proposalQueries(row.host, row.entity)?.host === row.host &&
+  (row.schema !== 'composer.private.finance.v3' || row.links.day <= row.importedAt.slice(0, 10)) &&
   (row.schema === 'composer.private.finance.v1' ||
     [row.coverage.company, row.coverage.ledger].every(part => part.day <= row.importedAt.slice(0, 10))))
 
@@ -51,6 +66,29 @@ export function capture(origin: string, entity: string, company: string, ledger:
 
 export function withCoverage(snapshot: Snapshot, report: unknown) {
   return schema.safeParse({ ...snapshot, schema: 'composer.private.finance.v2', coverage: report }).data
+}
+
+export function withLinks(file: Snapshot, report: { day: string; pairs: DimensionLink[] }) {
+  const unknown = { day: '', scope: 'unknown' }
+  const coverage = file.schema === 'composer.private.finance.v1'
+    ? { profile: 'composer.finance.coverage.v1', company: unknown, ledger: unknown }
+    : file.coverage
+  const result = schema.safeParse({ ...file, schema: 'composer.private.finance.v3', coverage, links: report }).data
+  if (result && new TextEncoder().encode(JSON.stringify(result, null, 2)).length <= 16384) return result
+}
+
+export function compareLinks(left: Snapshot, right: Snapshot) {
+  if (left.host !== right.host || left.entity !== right.entity || left.values.ledger !== right.values.ledger)
+    return { warning: 'Compare references only for the same Finance host, company and chart of accounts.' }
+  if (left.schema !== 'composer.private.finance.v3' || right.schema !== 'composer.private.finance.v3')
+    return { warning: 'Dimension coverage unknown. Both files need explicit references.' }
+  const a = new Map(left.links.pairs.map(link => [linkKey(link), link]))
+  const b = new Map(right.links.pairs.map(link => [linkKey(link), link]))
+  return {
+    both: [...a].filter(([key]) => b.has(key)).map(([, link]) => link),
+    first: [...a].filter(([key]) => !b.has(key)).map(([, link]) => link),
+    second: [...b].filter(([key]) => !a.has(key)).map(([, link]) => link),
+  }
 }
 
 export function reopen(raw: string) {

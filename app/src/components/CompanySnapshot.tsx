@@ -7,10 +7,12 @@ import { FinanceVariant } from './FinanceVariant'
 import { useRef, useState } from 'react'
 import { proposalQueries } from '../domain/proposal-comparison'
 import { financeCoverage, importWarning, reviewPair, sourceWarning, type Readings, type SourceReading } from '../domain/finance-coverage'
-import { compareFiles, reopen, settings, type SettingKey, type Snapshot } from '../domain/company-snapshot'
+import { RecordLinks, ReviewLinks, type LinkReport } from './DimensionLinks'
+import { compareFiles, reopen, withLinks, settings, type SettingKey, type Snapshot } from '../domain/company-snapshot'
 import { downloadText } from '../ui/workbench'
 
 const unknown: SourceReading = { day: '', scope: 'unknown' }
+const emptyLinks: LinkReport = { day: '', pairs: [] }
 const initial: Readings = { company: unknown, ledger: unknown }
 
 function ReadDates({ file }: { file: Snapshot }) {
@@ -47,8 +49,10 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
   const [minimum, setMinimum] = useState('')
   const [earliest, setEarliest] = useState('')
   const [readings, record] = useState(initial)
+  const [links, setLinks] = useState(emptyLinks)
   function resetSource() {
     clear()
+    setLinks(emptyLinks)
     record(initial)
   }
   const [snapshot, show] = useState<Snapshot>()
@@ -93,7 +97,12 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
       if (id !== serial.current) return
       const review = reviewPair(source, entity, first, second, readings, earliest)
       if (!review.snapshot) return say('Expected one legal entity and one ledger. ' + review.message)
-      show(review.snapshot)
+      if (!links.pairs.length) return show(review.snapshot)
+      const value = withLinks(review.snapshot, links)
+      if (!value) return say('Use a valid check date through today and unique structure and dimension names. Keep the private file under 16 KiB.')
+      const warning = sourceWarning(value, earliest)
+      if (warning) return say(warning)
+      show(value)
     } catch {
       if (id === serial.current) say('Choose a valid UTF-8 JSON file for each input, up to 16 KiB each.')
     } finally {
@@ -166,7 +175,7 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
         {([['Legal entity', query.company, company, 'company'], ['Ledger', query.ledger, ledger, 'ledger']] as const).map(([name,url,ref,key]) =>
           <div key={name}>
             <label>{name} export query<textarea rows={2} readOnly value={url} onFocus={e => e.target.select()} /></label>
-            <label>{name} export<input type="file" accept=".json" ref={ref} onChange={() => { clear(); record({ ...readings, [key]: unknown }) }} /></label>
+            <label>{name} export<input type="file" accept=".json" ref={ref} onChange={() => { clear(); setLinks(emptyLinks); record({ ...readings, [key]: unknown }) }} /></label>
             <details>
               <summary>Record {name.toLowerCase()} source details</summary>
               <label>{name} read date (UTC)<input type="date" value={readings[key].day}
@@ -179,6 +188,7 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
               </select></label>
             </details>
           </div>)}
+        <RecordLinks value={links} update={next => { clear(); setLinks(next) }}/>
         <button type="button" disabled={busy} onClick={() => void inspect()}>Review Finance settings</button>
         <button type="button" onClick={() => {
           resetSource()
@@ -201,11 +211,12 @@ function Review({ draft, apply, view }: Parameters<typeof CompanySnapshot>[0]) {
       <button type="button" onClick={() => downloadText('private-finance-snapshot.json', JSON.stringify(snapshot, null, 2))}>
         Download private snapshot
       </button>
-      <small>Contains the Finance host, company code, four settings and any reported source details. Keep it private.</small>
+      <small>Contains the Finance host, company code, four settings and any reported source details or dimension references. Keep it private.</small>
       <label>Compare another snapshot<input type="file" accept=".json"
         onChange={e => void check(e.target.files?.[0])} /></label>
       {other && changes && <p role="status">{changes.length} of 4 values differ from the file imported {other.importedAt}. This compares observations only.</p>}
       {other && <div>Other snapshot<ReadDates file={other} /></div>}
+      <ReviewLinks file={snapshot} other={other}/>
       <p>Choose settings to copy into your unsaved design.</p>
       {settings.map(([key,label]) => <label key={key}>
         <input type="checkbox" checked={selected.includes(key)} disabled={snapshot.values[key] === draft[key]}

@@ -49,3 +49,20 @@ requested read cutoff requires both dates and both displayed query scopes.
 Apply the same cutoff to comparisons. A date or filter declaration is not
 proof of origin or completeness. Clear declarations on file replacement,
 source change or cancellation. Keep them outside drafts and variants.
+
+## Explicit financial dimension references
+
+A ledger or chart name does not establish a dimension assignment. Allow an
+owner to record a bounded set of explicit dimension and account structure
+reference pairs during paired capture. Record the date the owner checked
+those links for this company. Never read dimension values, parse a company
+model's free-text summary or infer a link from a global dimension list.
+Clear the reference input when either export is replaced.
+
+Only private snapshot v3 carries these reported pairs. Require the same
+host, company and chart for a comparison. Compare exact paired names as
+sets. Unlisted links remain unknown, even if the same dimension appears
+under a different structure. Keep coverage for the original four values
+separate. A reference match proves neither shared definitions nor valid
+posting combinations. No draft copy, variant, change of readiness or external
+action may result from these links.

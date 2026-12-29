@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { compareProposal, proposalQueries, type Proposal } from './proposal-comparison'
 import { financeCoverage, importWarning, reviewPair, sourceWarning, type SourceReading } from './finance-coverage'
-import { capture, compareFiles, reopen } from './company-snapshot'
+import { capture, compareFiles, compareLinks, withLinks, reopen } from './company-snapshot'
 import { emptyProfile } from './entity-intent'
 
 const host = 'example.operations.dynamics.com'
@@ -44,6 +44,31 @@ it('separates reported Finance read days from import time and rejects extra filt
     expect(reopen(JSON.stringify({ ...file, ...patch }))).toBeUndefined()
   for (const [from, to] of [['coverage.v1','coverage.v2'], ['displayed','filtered'], ['displayed','private']])
     expect(reopen(JSON.stringify(file).replace(from, to))).toBeUndefined()
+})
+
+it('compares exact structure and dimension references without asserting assignments', () => {
+  const day = '2024-01-01'
+  const cost = { structure: 'Expenses', dimension: 'Cost center' }
+  const team = { structure: 'Expenses', dimension: 'Team' }
+  const sales = { structure: 'Sales', dimension: 'Team' }
+  const file = capture(host, 'ABC', JSON.stringify(company), JSON.stringify(ledger))!
+  const first = withLinks(file, { day, pairs: [team, cost] })!
+  const second = withLinks(file, { day, pairs: [sales, cost] })!
+  expect(first).toEqual(withLinks(file, { day, pairs: [cost, team] }))
+  expect(reopen(JSON.stringify(first))).toEqual(first)
+  expect(compareLinks(first, second)).toEqual({ both: [cost], first: [team], second: [sales] })
+  expect(compareFiles(first, second)).toEqual([])
+  expect(compareLinks(first, file).warning).toMatch(/unknown/)
+  for (const change of [{ entity: 'XYZ' }, { host: 'example2.operations.dynamics.com' },
+    { values: { ...second.values, ledger: 'Different' } }])
+    expect(compareLinks(first, { ...second, ...change }).warning).toMatch(/same Finance host/)
+  for (const pairs of [[], [team, team], [team, { ...team, dimension: 'TEAM' }],
+    [{ ...team, structure: ' ' }], [{ ...team, dimension: '\u202eTest' }], [{ ...team, value: 'A1' }],
+    Array.from({ length: 21 }, (_,i) => ({ ...team, dimension: String(i) }))])
+    expect(withLinks(file, { day, pairs })).toBeUndefined()
+  expect(withLinks(file, { day: '2999-01-01', pairs: [team] })).toBeUndefined()
+  expect(reopen(JSON.stringify({ ...first, schema: file.schema }))).toBeUndefined()
+  expect(sourceWarning(first, day)).toMatch(/Unknown source date/)
 })
 
 it('projects only the four compared values and identifies an observed difference',()=>{

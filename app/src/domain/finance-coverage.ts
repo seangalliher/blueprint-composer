@@ -81,11 +81,13 @@ const sources = [['company', 'Legal entity'], ['ledger', 'Ledger']] as const
 export function sourceWarning(file: Snapshot, minimum: string) {
   if (!minimum) return
   for (const [key, label] of sources) {
-    const part = file.schema === 'composer.private.finance.v2' ? file.coverage[key] : undefined
+    const part = file.schema !== 'composer.private.finance.v1' ? file.coverage[key] : undefined
     if (!part?.day) return label + ' · Unknown source date. Report when Finance was read.'
     if (part.day < minimum) return label + ' · Stale source. Use a newer export.'
     if (part.scope !== 'displayed') return label + ' · Unknown filters. Confirm the displayed query was used.'
   }
+  if (file.schema === 'composer.private.finance.v3' && file.links.day < minimum)
+    return 'Financial dimensions · Stale source. Review the reported links again.'
 }
 
 export function reviewPair(origin: string, entity: string, company: string, ledger: string,

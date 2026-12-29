@@ -6,6 +6,21 @@ A consultant wants to reuse the production setup of a working plant. A finance l
 
 [Company and enterprise history](model-history.md) uses these dated observations alongside design and deployment records.
 
+## Compare dimension references privately
+
+After selecting both exports, open **Record financial dimension references**.
+For each link you reviewed in the source company, enter the account structure
+and financial dimension names. Use the UTC date on which you checked them.
+For example, Expenses → Department and Sales → Department are separate links.
+Leave this step empty if you have no evidence. Never enter dimension values.
+
+A private v3 snapshot carries up to 20 of these links. Replacing either
+export clears the list. A required source date also applies to these links.
+Open **Reported dimension references** to compare snapshots from the same
+host, company and chart. Names must match exactly. An unlisted link is
+unknown. Even identical names cannot establish active assignments or
+equivalent rules. These links stay out of draft settings and variants.
+
 ## What the consultant does
 
 1. In **Company Model → New → From Dynamics 365**, choose an environment and legal entity, or import a local export. Confirm both the environment and company in a persistent header. Allow a standalone company model to gain this binding later.
