@@ -8,9 +8,9 @@
 .enterprise-history label { display:block; min-width:0; max-width:100%; }
 .enterprise-history :is(select,input[type=date]) { display:block; margin-top:6px; box-sizing:border-box; }
 .enterprise-history summary { min-height:44px; padding-block:12px; cursor:pointer; box-sizing:border-box; border-top:1px solid var(--pbc-border); }
-.enterprise-processes[open] { padding:0 12px 12px; background:var(--pbc-surface-soft); border-radius:10px; }
-.enterprise-processes details > div { padding:8px 12px; border-left:3px solid var(--pbc-accent); margin-bottom:8px; }
-.enterprise-processes p { margin:6px 0; }
+:is(.enterprise-processes,.enterprise-workflows)[open] { padding:0 12px 12px; background:var(--pbc-surface-soft); border-radius:10px; }
+:is(.enterprise-processes,.enterprise-workflows) details > div { padding:8px 12px; border-left:3px solid var(--pbc-accent); margin-bottom:8px; }
+:is(.enterprise-processes,.enterprise-workflows) p { margin:6px 0; }
 .enterprise-history li { margin-block:8px; }
 .enterprise-history li button { min-height:36px; }
 .ownership .modal-inner {

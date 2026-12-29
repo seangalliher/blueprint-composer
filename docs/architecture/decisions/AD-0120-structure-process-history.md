@@ -25,6 +25,16 @@ current values or inferring that a company stopped a process. Never return
 workflow URLs, prompts or case records. Do not include these references in
 portable designs. Opening history makes no changes to the workspace or Studio.
 
+## Shared workflow evidence
+
+Group links to each pinned design by a digest of the Studio environment
+and workflow identifier. Return the display name and, only for saved service
+checks, lifecycle and a digest of the known revision. Keep grouping local
+to the selected companies. Report a changed revision only with a continuing
+company and process, complete revisions and agreement within each save.
+A difference describes saved evidence. It cannot date an upgrade or prove
+that every adopter received it.
+
 ## Validation
 
 Compare two saves on one effective date with a changed owner, a new process,

@@ -20,6 +20,10 @@ filter. A revision shows only the relationships that were saved with it.
   been saved through that day. Older installations did not record save
   dates. Those revisions remain available without a cutoff, with any
   fallback label marked as the current name.
+* Expand **Workflow links** to see which owners share a Studio workflow
+  across the selected companies. Compare saved revisions and check each
+  side for missing links or conflicting Studio checks before planning a
+  rollout. Link numbers apply only to this comparison.
 * Expand **Process designs** to compare local processes at the two saves.
   Use **Company today** to focus on one participant. Open a process to see
   the owner, outcome, measure, blueprint revision, agent step count and

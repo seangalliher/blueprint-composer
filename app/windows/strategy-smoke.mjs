@@ -170,6 +170,16 @@ try {
   await button('Save structure').click()
   await button('Undo last save').click()
   await expect(field('Parent (%)')).toHaveValue('50')
+  const savedLinks='**/api/company-ownership/history?version=*'
+  await page.route(savedLinks,async route=>{
+    const response=await route.fetch()
+    const json=await response.json()
+    for(const group of Object.values(json.processes ?? {})) for(const p of group.items){
+      p.links=1
+      p.workflows=[{id:'shared',name:'Check invoice',stage:'draft',revision:'saved-'+json.version}]
+    }
+    await route.fulfill({response,json})
+  })
   await button('History').press('Enter')
   const timeline=page.getByRole('region',{name:'Enterprise history'})
   const revision=timeline.getByRole('slider',{name:'Structure revision'})
@@ -188,11 +198,20 @@ try {
   await expect(designs).toContainText('Structure v2 · Joint venture')
   await expect(designs).toContainText('Structure v3 · Joint venture')
   await checkAccess(page,'Enterprise process evidence')
+  const links=timeline.locator('.enterprise-workflows')
+  await links.locator(':scope > summary').press('Enter')
+  await links.locator('summary').filter({hasText:'Revision changed · Check invoice'}).press('Enter')
+  await expect(links.getByText('Structure v3 · 2 links')).toBeVisible()
+  await expect(links).toContainText('Joint venture finance')
+  await checkAccess(page,'Enterprise workflow evidence')
   await timeline.getByLabel('Company today').selectOption({label:'Parent'})
   await expect(designs).toContainText('Process designs · 1 · 0 revised')
   await designs.locator(':scope > summary').press('Enter')
   await designs.getByLabel('Include unchanged processes').check()
   await expect(designs).not.toContainText('Joint venture finance')
+  await expect(links).not.toContainText('Joint venture finance')
+  await expect(links).toContainText('Structure v3 · 1 link')
+  await page.unroute(savedLinks)
   await expect(designs).toContainText('Unchanged · Parent')
   await timeline.getByLabel('Company today').selectOption('')
   await expect(designs).toContainText('Process designs · 2 · 0 revised')

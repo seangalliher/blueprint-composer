@@ -58,6 +58,7 @@ import type { Blueprint, GenerationJob, GenerationRequest } from '../src/domain/
 import { canonicalDecisionJson, decisionContextSchema, evaluationConfigurationSchema, scenarioInstanceSchema, type DecisionContext, type EvaluationConfiguration, type ScenarioInstance } from '../src/domain/decision-lab.js'
 import { outcomePlanHistorySchema, outcomePlanRevisionSchema, outcomePlanSaveSchema, type OutcomePlanRevision, type OutcomePlanSave } from '../src/domain/outcomes.js'
 import { isolatedStateSchema, type IsolatedState } from '../src/domain/governance.js'
+import { knownRevision } from '../src/domain/studio-evidence.js'
 import { initialProcessCatalog, managedProcessSchema, workflowContextSchema, studioWorkflowIdentity, type ManagedProcess } from '../src/domain/process-catalog.js'
 import { purchaseApproval } from './manufacturing.js'
 import { adaptInvoiceStarter, creditExport, libraryPack, invoiceStarter } from '../src/domain/library-pack.js'
@@ -702,10 +703,16 @@ export class BlueprintStore {
         continue
       }
       const process=p.snapshot
+      const workflows=process.workflows.filter(w=>w.blueprintVersion===pin.revision).map(w=>{
+        const verified=w.verification==='service-verified'
+        const revision=verified && knownRevision(w.serviceRevision)
+        return {id:hash(studioWorkflowIdentity(w.url) ?? w.url),name:w.name,
+          stage:verified?w.lifecycle:'unknown',revision:revision?hash(revision):undefined}
+      })
       group.items.push({id:process.id,name:process.name,area:process.businessArea,owner:process.ownerRole,
         metric:process.outcome.metric,goal:process.outcome.description,version:pin.version,revision:pin.revision,
         agents:b.snapshot.nodes.filter(n=>n.kind==='agent').length,
-        links:process.workflows.filter(w=>w.blueprintVersion===pin.revision).length})
+        links:workflows.length,workflows})
     }
     return {...visible,processes}
   }

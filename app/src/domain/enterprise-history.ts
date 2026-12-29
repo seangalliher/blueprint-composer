@@ -3,9 +3,10 @@ import type { Structure } from './ownership.js'
 export type Milestone = { version:number; effective:string; recorded:string|null }
 export type NameChange = { company:string; version:number; recorded:string; prior:string|null; label:string }
 export type EnterpriseIndex = { revisions:Milestone[]; names:NameChange[] }
+export type SavedWorkflow = {id:string; name:string; stage:string; revision?:string}
 type ProcessDesign = {
   id:string; name:string; area:string; owner:string; metric:string; goal:string
-  version:number; revision:number; agents:number; links:number
+  version:number; revision:number; agents:number; links:number; workflows?:SavedWorkflow[]
 }
 type Portfolio = {items:ProcessDesign[]; incomplete:boolean}
 export type EnterpriseSnapshot = Structure & { labels:Record<string,string>; processes?:Record<string,Portfolio> }
@@ -24,6 +25,42 @@ export function processDifferences(past:EnterpriseSnapshot|undefined,current:Ent
         : a.version!==b.version || a.revision!==b.revision ? 'Changed' : 'Unchanged'
       return {company,id,before:a,after:b,status}
     })
+  })
+}
+
+type Use = {company:string; process:ProcessDesign; link:SavedWorkflow}
+
+function linkedProcesses(snapshot:EnterpriseSnapshot|undefined,scope:string) {
+  const groups=new Map<string,Use[]>()
+  for(const [company,portfolio] of Object.entries(snapshot?.processes ?? {})){
+    if(scope && company!==scope) continue
+    for(const process of portfolio.items) for(const link of process.workflows ?? []){
+      const uses=groups.get(link.id) ?? []
+      uses.push({company,process,link})
+      groups.set(link.id,uses)
+    }
+  }
+  return groups
+}
+
+function conflict(uses:Use[]) {
+  return new Set(uses.map(u=>u.link.revision).filter(Boolean)).size>1 ||
+    new Set(uses.map(u=>u.link.stage).filter(s=>s!=='unknown')).size>1
+}
+
+export function workflowDifferences(past:EnterpriseSnapshot|undefined,current:EnterpriseSnapshot,scope='') {
+  const a=linkedProcesses(past,scope), b=linkedProcesses(current,scope)
+  return [...new Set([...a.keys(),...b.keys()])].map(id=>{
+    const before=a.get(id) ?? [],after=b.get(id) ?? []
+    const paired=before.some(x=>after.some(y=>x.company===y.company && x.process.id===y.process.id))
+    const status=conflict(before)||conflict(after) ? 'Conflicting records'
+      : !past ? 'Recorded'
+      : !before.length ? 'Later record only' : !after.length ? 'Earlier record only'
+      : !paired || [...before,...after].some(u=>!u.link.revision) ? 'Revision unconfirmed'
+      : before[0].link.revision!==after[0].link.revision ? 'Revision changed'
+      : before[0].link.stage!==after[0].link.stage && [...before,...after].every(u=>u.link.stage!=='unknown') ?
+        'Studio state changed' : 'Same revision'
+    return {id,before,after,status}
   })
 }
 

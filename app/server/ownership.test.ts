@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
-import { effectiveRevision, enterpriseDifferences, processDifferences, visibleRevisions } from '../src/domain/enterprise-history.js'
+import { effectiveRevision, enterpriseDifferences, processDifferences, workflowDifferences, visibleRevisions } from '../src/domain/enterprise-history.js'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -60,6 +60,51 @@ it('compares enterprise revisions without backdating a rename, correction or leg
     db.close()
     rmSync(path,{recursive:true,force:true})
   }
+})
+
+it('compares saved workflow revisions across adopters only with consistent Studio evidence',()=>{
+  const path=mkdtempSync(join(tmpdir(),'structure-links-'))
+  const db=new BlueprintStore(path,getSeedBlueprints())
+  try {
+    const [buyer,plant]=['Buyer','Mill'].map(name=>db.saveCompany({name,entity:'',version:1}))
+    const source=db.listProcesses().find(p=>p.blueprintId==='invoice-exception-triage')!
+    const blueprintVersion=db.getBlueprint(source.blueprintId)!.version
+    const processes=[buyer,plant].map(c=>db.adoptProcess({companyId:c.id,companyVersion:1,
+      processId:source.id,processVersion:source.version,blueprintVersion,
+      owner:c.name+' AP',reviewer:'Controller',metric:'Days',goal:'Resolve promptly',today:'',changes:'',direction:'reduce'}))
+    function link(i:number,serviceRevision:string,verified=true,env='a'){
+      const p=processes[i]
+      const url='https://copilotstudio.microsoft.com/environments/'+env.repeat(8)+'-1234-4567-8123-123456789abc/flows/12345678-1234-4567-8123-123456789abc'
+      const updated:typeof p={...p,version:p.version+1,workflows:[{name:'Review '+i,url,blueprintVersion,
+        linkedAt:'2026-01-01T00:00:00Z',lifecycle:'published',verification:verified?'service-verified':'user-linked',serviceRevision}]}
+      db['database'].prepare('UPDATE process_catalog SET record=? WHERE id=?').run(JSON.stringify(updated),p.id)
+      db['appendRevision']('process_revisions',updated,'edit',p.version,'Synthetic link')
+      processes[i]=updated
+    }
+    let version=0
+    function capture(){
+      const save=db.saveOwnership({version,effective:'2026-04-01',edges:[{owner:buyer.id,child:plant.id,basisPoints:6000}]})
+      version=save.version
+      return db.enterpriseSnapshot(version)
+    }
+    link(0,'private-one');link(1,'private-one')
+    const first=capture()
+    link(0,'private-two')
+    const mixed=capture()
+    expect(workflowDifferences(first,mixed).map(r=>r.status)).toEqual(['Conflicting records'])
+    expect(workflowDifferences(first,mixed,plant.id).map(r=>r.status)).toEqual(['Same revision'])
+    link(1,'private-two')
+    const next=capture()
+    const rows=workflowDifferences(first,next)
+    expect(rows.map(r=>r.status)).toEqual(['Revision changed'])
+    expect(rows[0].after).toHaveLength(2)
+    expect(JSON.stringify(rows)).not.toMatch(/private-|copilotstudio|123456789abc/)
+    expect(JSON.stringify(workflowDifferences(first,next,buyer.id))).not.toContain('Mill AP')
+    link(1,'private-two',false)
+    expect(workflowDifferences(first,capture())[0].status).toBe('Revision unconfirmed')
+    link(1,'private-two',true,'b')
+    expect(workflowDifferences(first,capture()).map(r=>r.status).sort()).toEqual(['Later record only','Revision changed'])
+  } finally {db.close();rmSync(path,{recursive:true,force:true})}
 })
 
 it('pins participating process owners at each save and withholds inaccessible details',()=>{

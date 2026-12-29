@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { companyLabel, type Company } from '../domain/companies'
 import {
-  enterpriseDifferences, processDifferences, effectiveRevision, visibleRevisions,
+  enterpriseDifferences, processDifferences, workflowDifferences, effectiveRevision, visibleRevisions,
   type EnterpriseIndex, type EnterpriseSnapshot, type Milestone,
 } from '../domain/enterprise-history'
 import { requestJson } from '../ui/workbench'
@@ -9,6 +9,31 @@ import { requestJson } from '../ui/workbench'
 const path='/api/company-ownership/history'
 const title=(r:Milestone)=>'v'+r.version+' · '+r.effective
 const saved=(r:Milestone)=>r.recorded ? 'Recorded '+r.recorded.slice(0,10)+' UTC' : 'Recording date unknown'
+
+function WorkflowHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string}) {
+  const rows=workflowDifferences(past,current,scope)
+  if(!rows.length) return null
+  return <details className="enterprise-workflows">
+    <summary>Workflow links · {rows.length}{past && ' · '+rows.filter(r=>r.status==='Revision changed').length+' revised'}</summary>
+    <p>Only links saved against each blueprint revision are shown. Studio checks may be from different dates.
+      A missing link does not establish removal. Check the process history for gaps.</p>
+    {rows.map(({id,before,after,status},i)=><details key={id}>
+      <summary>{status} · {(after[0] ?? before[0]).link.name} · Link {i+1}</summary>
+      {[before,after].map((uses,j)=>{
+        const s=j?current:past
+        return s && <div key={s.version}>
+          <strong>Structure v{s.version} · {uses.length} {uses.length===1?'link':'links'}</strong>
+          {uses.map(({company,process,link},k)=><p key={k}>
+            {s.labels[company]} · {process.name} · Blueprint v{process.revision}<br/>
+            Owner · {process.owner} · {process.metric}<br/>
+            {link.name} · {link.stage==='unknown'?'Studio state unknown':'Saved as '+link.stage}
+            {!link.revision && ' · Revision unconfirmed'}
+          </p>)}
+        </div>
+      })}
+    </details>)}
+  </details>
+}
 
 function ProcessHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string}) {
   const [all,show]=useState(false)
@@ -65,6 +90,7 @@ function Relationships({from,to,scope}:{from?:Milestone;to:Milestone;scope:strin
     <h3>{from ? title(from)+' → '+title(to) : 'Structure '+title(to)}</h3>
     <p>{from && from.recorded!==to.recorded ? 'v'+from.version+' · '+saved(from)+' / v'+to.version+' · ' : ''}{saved(to)}</p>
     <ProcessHistory past={view.past} current={view.current} scope={scope}/>
+    <WorkflowHistory past={view.past} current={view.current} scope={scope}/>
     {from && <label><input type="checkbox" checked={all} onChange={e=>show(e.target.checked)}/> Include unchanged relationships</label>}
     <p role="status">{!rows.length?'No recorded relationships in this selection.':!visible.length?
       'No differences in this selection.':visible.length+' of '+rows.length+' relationships shown'}</p>
