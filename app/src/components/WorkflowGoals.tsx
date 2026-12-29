@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { companyLabel, type Company } from '../domain/companies'
 import type { Blueprint } from '../domain/contracts'
-import { decisionsForTarget, workflowEvidence } from '../domain/goal-evidence'
+import { decisionsForTarget, goalEvidence, workflowEvidence } from '../domain/goal-evidence'
 import { traceGoals } from '../domain/goal-trace'
 import type { Journal } from '../domain/improvements'
 import type { TreeEntry } from '../domain/object-tree'
@@ -23,30 +23,31 @@ function useReports(process: string | undefined) {
   return journal
 }
 
-export function WorkflowGoals({ company, process, blueprint, link, model, outcomes }: {
-  company?: Company
-  process: ManagedProcess
-  blueprint: Blueprint
-  link: WorkflowLink
-  model: () => void
-  outcomes: () => void
-}) {
-  const current = blueprint.version === link.blueprintVersion
+type ContributionProps = { process: ManagedProcess; blueprint: Blueprint } & (
+  | { asset: true; company: Company; link?: WorkflowLink; model?: never; outcomes?: never }
+  | { asset?: false; company?: Company; link: WorkflowLink; model: () => void; outcomes: () => void }
+)
+
+export function WorkflowGoals({ asset, company, process, blueprint, link, model, outcomes }: ContributionProps) {
+  const current = process.blueprintId === blueprint.id && (!link || blueprint.version === link.blueprintVersion)
   const goals = useCompanyGoals(current ? company?.id : undefined)
   const journal = useReports(company && current ? process.id : undefined)
   const [opened] = useState(Date.now)
   const entry: TreeEntry = { p:process, b:blueprint, name:company ? companyLabel(company) : '',
     companyId:company?.id ?? 'shared', links:[], valid:false }
   const trace = traceGoals(company, goals.model, [entry]).get(process.id)
-  const rows = journal ? workflowEvidence(entry, journal, opened, link.url) : []
+  const rows = !journal || !current ? [] : link
+    ? workflowEvidence(entry, journal, opened, link.url)
+    : goalEvidence(entry, journal, opened).filter(row => !row.simulation)
   const status = !company ? 'Choose a company-specific process to connect this workflow to company targets.'
     : !current ? 'This workflow belongs to an earlier blueprint. Current company targets are unavailable.'
     : goals.failed ? 'Company targets could not be loaded.'
     : goals.model === undefined ? 'Loading company targets…'
     : trace?.outdated ? 'Review the company model. Some links refer to an earlier revision.'
     : !trace?.paths.length ? 'No company key result is linked through this process yet.' : ''
-  return <section className="workflow-goals" aria-label="Business contribution">
-    <h3>Business contribution</h3>
+  return <section className="workflow-goals" aria-label={!asset ? 'Business contribution' : 'Business contribution · '+entry.name+' · '+process.name}>
+    {!asset && <h3>Business contribution</h3>}
+    {asset && <p>{link ? 'Workflow · '+link.name : 'Whole process'} · These records cannot establish whether this asset ran or caused an outcome.</p>}
     {company && <strong>{entry.name} · {process.businessArea}</strong>}
     {status && <p>{status}</p>}
     {goals.failed && <button className="pf-link" onClick={goals.retry}>Retry company targets</button>}
@@ -70,8 +71,8 @@ export function WorkflowGoals({ company, process, blueprint, link, model, outcom
     </>}
     {company && current && <p>{journal === undefined ? 'Checking local case reports…'
       : journal === null ? 'Case history unavailable.'
-      : !rows.length ? 'No observed cases linked to this workflow.'
-      : 'Reported invoice samples · ' + rows.length + '. These describe the process and cannot establish the impact of this workflow alone.'}</p>}
+      : !rows.length ? (link ? 'No observed cases linked to this workflow.' : 'No reported cases for this process.')
+      : 'Reported invoice samples · ' + rows.length + (!asset ? '. These describe the process and cannot establish the impact of this workflow alone.' : '.')}</p>}
     {rows.length > 0 && <details>
       <summary>Inspect reported cases</summary>
       {rows.map(({reference,stage,sample,last,gaps})=><div className="workflow-path" key={reference+stage}>
@@ -80,7 +81,7 @@ export function WorkflowGoals({ company, process, blueprint, link, model, outcom
         <small>{gaps.length ? gaps.join(' · ') : 'Check the population and reporting period with the owner.'}</small>
       </div>)}
     </details>}
-    <button className="pf-link" onClick={model}>View company model</button>
-    <button className="pf-link" onClick={outcomes}>Review process outcomes</button>
+    {model && <button className="pf-link" onClick={model}>View company model</button>}
+    {outcomes && <button className="pf-link" onClick={outcomes}>Review process outcomes</button>}
   </section>
 }

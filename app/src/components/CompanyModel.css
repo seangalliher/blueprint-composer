@@ -271,6 +271,17 @@
 .asset-dialog .existing-assets .field {
   margin: 0;
 }
+.asset-dialog .workflow-goals, .asset-dialog .workflow-path {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 10px;
+  min-width: 0;
+}
+.asset-dialog .workflow-path {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--pbc-link);
+}
+.asset-dialog .workflow-goals summary { cursor: pointer; }
 .asset-dialog .asset-uses article strong {
   font-size: 16px;
 }

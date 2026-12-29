@@ -584,6 +584,14 @@ separate. Nothing is sent to a service. Search Company model by asset
 name, provider or responsibility. The list and hierarchy show current
 assignments. Use **Existing assets** to review earlier assignments.
 
+Select **Trace business contribution** on a current assignment to see
+which capabilities connect the process to the company's strategy,
+objectives, owners and measurable targets. Compare separate assignments
+when companies use the same agent. A workflow handoff limits reported
+invoice samples to that workflow in its environment. Otherwise you see
+process reports. Simulations stay out of this view. A reported result
+does not prove the asset ran or caused a change.
+
 If the process has a linked Studio workflow, choose **Workflow handoff**
 when linking an agent or Cowork task. For example, choose **Agent starts
 workflow** for a supplier agent. Link a Cowork task to the same workflow

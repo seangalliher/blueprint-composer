@@ -200,6 +200,46 @@ try {
   await expect(assets).not.toContainText('Local ID')
   const columns=await assets.locator('article').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top))
   expect(columns[0]).toBe(columns[1])
+  // Use the same agent in two company designs with different key results.
+  await page.evaluate(async()=>{
+    const {uses}=(await (await fetch('/api/existing-assets')).json()).items[0]
+    for(const u of uses){
+      const capability=crypto.randomUUID()
+      const target=u.owner==='Parent team'?24:12
+      const response=await fetch('/api/company-model',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({companyId:u.company,companyVersion:u.companyVersion,version:0,strategy:'Faster payment decisions',
+          capabilities:[{id:capability,name:'Resolve holds',processes:[{processId:u.process,processVersion:u.processVersion,
+            blueprintId:u.blueprint,blueprintVersion:u.blueprintVersion}]}],
+          objectives:[{id:crypto.randomUUID(),name:'Reduce delays',owner:u.owner,results:[{
+            id:crypto.randomUUID(),metric:'Hours to resolution',baseline:48,target,period:'Quarter',capabilities:[capability]}]}]})})
+      if(!response.ok)throw Error('Could not save goal '+response.status)
+    }
+  })
+  for(const [company,goal,other] of [['Joint venture',12,24],['Parent',24,12]]){
+    const card=assets.locator('article').filter({hasText:company+' team'})
+    await card.getByRole('button',{name:'Trace business contribution'}).press('Enter')
+    const detail=card.getByRole('region',{name:/Business contribution/})
+    await expect(detail).toContainText('Faster payment decisions')
+    await expect(detail).toContainText('Resolve holds')
+    await expect(detail).toContainText('Accountable · '+company+' team')
+    await expect(detail).toContainText('Hours to resolution · Baseline 48 → Target '+goal)
+    await expect(detail).not.toContainText('Target '+other)
+    await expect(detail).toContainText('No reported cases for this process')
+  }
+  await checkAccess(page,'Business contribution across companies')
+  const collapse=assets.getByRole('button',{name:'Hide business contribution'})
+  await expect(collapse).toHaveCount(2)
+  await collapse.last().click()
+  await collapse.first().click()
+  await expect(collapse).toHaveCount(0)
+  await page.route('**/api/company-model/*',route=>route.fulfill({status:403,json:{error:'Not available'}}),{times:1})
+  const parentUse=assets.locator('article').filter({hasText:'Parent team'})
+  await parentUse.getByRole('button',{name:'Trace business contribution'}).click()
+  await expect(parentUse).toContainText('Company targets could not be loaded')
+  await expect(parentUse).not.toContainText('Hours to resolution')
+  await parentUse.getByRole('button',{name:'Retry company targets'}).press('Enter')
+  await expect(parentUse).toContainText('Baseline 48 → Target 24')
+  await collapse.click()
   await checkAccess(page,'Shared local asset')
   await page.setViewportSize({width:320,height:680})
   await checkAccess(page,'Narrow local asset')
@@ -263,6 +303,11 @@ try {
   await assets.getByRole('button',{name:/Agent starts workflow.*Supplier follow-up/}).click()
   await expect(assets.getByRole('button',{name:/Workflow starts Cowork task.*Prepare summary/})).toBeVisible()
   await page.setViewportSize({width:320,height:680})
+  await button('Trace business contribution').click()
+  await expect(assets).toContainText('Workflow · Review receipt')
+  await expect(assets).toContainText('Some links refer to an earlier revision')
+  await expect(assets).not.toContainText('Hours to resolution')
+  await expect(assets).toContainText('No observed cases linked to this workflow')
   await button('Compare with saved definition').click()
   await expect(assets).toContainText('No definition saved for this link')
   await expect(assets).toContainText('Workflow · 00000000-0000-4000-8000-000000000002')

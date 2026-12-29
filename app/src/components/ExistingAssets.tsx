@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { WorkflowGoals } from './WorkflowGoals'
 import { HandoffEvidence } from './HandoffEvidence'
 import { Blocks } from 'lucide-react'
 import { Modal } from '../ui/Controls'
@@ -18,6 +19,19 @@ export function ExistingAssets(props:Props) {
     <button onClick={()=>show(true)}><Blocks/>Existing assets</button>
     {open && <AssetDialog {...props} close={()=>show(false)}/>}
   </>
+}
+
+function AssetContribution({entry,use}:{entry:Entry;use:AssetUse}) {
+  const [open,toggle]=useState(false)
+  const {org,p,b}=entry
+  if(!org || !b || !validUse(use,org,p,b))return null
+  const link=use.handoff ? p.workflows[use.handoff.index] : undefined
+  return <div>
+    <button type="button" aria-expanded={open} onClick={()=>toggle(!open)}>
+      {open?'Hide business contribution':'Trace business contribution'}
+    </button>
+    {open && <WorkflowGoals asset company={org} process={p} blueprint={b} link={link}/>}
+  </div>
 }
 
 function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>void}) {
@@ -177,6 +191,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
                 onClick={()=>{select(peer.id);start()}}>{peer.role} · {peer.name} · {peer.id.slice(0,8)}</button>)}
             </>)}
             {!stale && <small>{e?.valid && e.s ? e.s.objective+' · Target · '+e.s.metric+' · '+e.s.direction+' to '+e.s.target+' · '+e.s.period : 'Check the process objective and key result'}</small>}
+            {e && !stale && <AssetContribution key={JSON.stringify(u)} entry={e} use={u}/>}
             <div className="pf-tools">
               {e && !stale && <button onClick={()=>{close();visit(e,u.step)}}>View process</button>}
               {e && <button onClick={()=>start('link',u)}>Review link</button>}
