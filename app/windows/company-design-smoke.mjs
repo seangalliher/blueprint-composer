@@ -965,8 +965,8 @@ try {
     }]
     for(const [index,owner] of ['Receiving lead','Purchasing lead'].entries()){
       json.current.processes.push({...payables,id:'shared-'+index,owner,name:'Check '+owner,workflows:[{
-        name:index?'Recheck stock':'Check receipts',stage:'published',environment:envId,workflowId:sharedWorkflow,
-        verification:'service-verified',serviceRevision:'release-'+index,version:payables.revision,current:true,
+        name:index?'Recheck stock':'Check receipts',stage:index?'draft':'published',environment:envId,workflowId:sharedWorkflow,
+        verification:'service-verified',serviceRevision:index?'unknown':'release-0',version:payables.revision,current:true,
       }]})
     }
     await route.fulfill({response,json})

@@ -1278,7 +1278,9 @@ which process owners depend on the same Studio workflow in this company.
 Composer matches current links by environment and workflow ID. A different
 name does not make a separate deployment. If service-verified links disagree
 on revision or state, or a verified link has a conflicting Studio check,
-the shared workflow stops contributing to the published count. Review
+the shared workflow stops contributing to the published count. For example,
+a draft and a published state conflict even if one revision is unavailable.
+A missing detail alone does not contradict another link. Review
 each affected process in **Business Core**. Other workflow links still
 count independently. This comparison only reads saved evidence.
 

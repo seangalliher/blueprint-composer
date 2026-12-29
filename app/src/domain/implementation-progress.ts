@@ -73,9 +73,11 @@ function sharedWorkflows(processes:(Process & {links:ReturnType<typeof linkState
   }
   return [...groups].flatMap(([key,uses])=>{
     if (new Set(uses.map(u=>u.process)).size<2) return []
-    const verified = uses.filter(u=>u.link.verification==='service-verified' && knownRevision(u.link.serviceRevision))
-    const conflict = new Set(verified.map(u=>knownRevision(u.link.serviceRevision))).size>1 ||
-      new Set(verified.map(u=>u.link.stage)).size>1
+    const verified = uses.filter(u=>u.link.verification==='service-verified')
+    // An unavailable revision can still accompany a known Studio state, and vice versa.
+    const revisions = new Set(verified.map(u=>knownRevision(u.link.serviceRevision)).filter(Boolean))
+    const states = new Set(verified.map(u=>u.link.stage).filter(stage=>stage && stage!=='unknown'))
+    const conflict = revisions.size>1 || states.size>1
     const warning = conflict ? 'Saved Studio revisions or states disagree'
       : verified.some(u=>u.link.discrepancy) ? 'A Studio check needs review' : undefined
     return [{key,uses,warning}]

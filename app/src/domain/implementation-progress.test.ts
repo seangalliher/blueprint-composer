@@ -168,6 +168,12 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
   expect(different.plan.next.action).toBe('Review shared workflow')
   expect(different.plan.shared[0].uses.map(u=>u.owner)).toEqual(['AP','Buyer'])
   expect(shared({stage:'draft'}).summary.published).toBe(0)
+  for(const serviceRevision of [undefined,'unknown',' UNVERSIONED ']) {
+    expect(shared({stage:'draft',serviceRevision}).summary).toMatchObject({state:'Needs review',published:0})
+    expect(shared({stage:'draft',serviceRevision,verification:'user-linked'}).summary.published).toBe(1)
+  }
+  expect(shared({stage:'unknown'}).summary.published).toBe(1)
+  expect(shared({stage:'unknown',serviceRevision:'s2'}).summary.published).toBe(0)
   expect(shared({}).summary.published).toBe(2)
   expect(shared({serviceRevision:'unknown'}).summary.published).toBe(1)
   expect(shared({serviceRevision:'s2',verification:'user-linked'}).summary.published).toBe(1)
@@ -185,6 +191,7 @@ it('keeps the ERP stages optional and checks linked workflow target and service 
     checkedAt:receipt.checkedAt,status:'aligned',revision:'s1',lifecycle:'published'})
   expect(shared({},[{...check,status:'missing'}]).summary).toMatchObject({published:0,state:'Needs review'})
   expect(shared({},[{...check,status:'missing',environment:'other'}]).summary.published).toBe(2)
+  expect(shared({serviceRevision:undefined},[{...check,process:'second',status:'missing'}]).summary.published).toBe(0)
   const count=(patch:Partial<typeof check>)=>implementation({...view,current,studioChecks:[{...check,...patch}]},draft,false).processes[0].published
   expect(count({})).toBe(true)
   for(const patch of [{status:'missing'},{status:'drifted'},{lifecycle:'draft'},{lifecycle:'unknown'},
