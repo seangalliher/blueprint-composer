@@ -12,6 +12,8 @@ import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-fol
 import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
+import { checkInvoiceDecision } from './studio-mcp/invoice-replay.js'
+import { compileStudioWorkflowDefinition, EMBEDDED_AGENT_NODE_BINDING } from './studio-mcp/workflow-compiler.js'
 import { buildMappedStudioPlan, companyInvoicePlan, invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { compareSamples, type SampleReceipt, type SampleReview } from '../src/domain/company-examples.js'
 import { readExamples } from '../src/domain/invoice-examples.js'
@@ -1715,6 +1717,15 @@ export class BlueprintStore {
       const updatedPlan=this.studioPlan(process,revised,{includeDecisions:true})
       if (updatedPlan.decisions?.[0]?.rule!==(input.percent===1?'invoice-line-strict-v1':'invoice-line-v1'))
         throw new ApiError('VERSION_CONFLICT')
+      // Exercise the emitted branches inside the transaction. A mismatch
+      // rolls back the switch and cannot generate a passing history entry.
+      for(const [plan,side] of [[prior,'expectedBefore'],[updatedPlan,'expected']] as const){
+        const payload=compileStudioWorkflowDefinition(plan,EMBEDDED_AGENT_NODE_BINDING)
+        const decisions=Object.values(payload.definition.actions).filter(a=>a.type==='If')
+        if(decisions.length!==1 || decisions[0].metadata.pbcSourceNodeId!==plan.decisions?.[0]?.sourceNodeId)
+          throw new ApiError('VERSION_CONFLICT')
+        checkInvoiceDecision(decisions[0],sample.rows,side)
+      }
       const requirements = latest.draft.requirements!.map(r=>{
         if(r.process!==process.id) return r
         const step = revised.nodes.find(n=>n.id===r.step)
@@ -1726,7 +1737,7 @@ export class BlueprintStore {
       this.checkCompanyPriceRule(process.id)
       if (!isDeepStrictEqual(protectedPeers,this.invoicePeers(input.company))) throw new ApiError('VERSION_CONFLICT')
       const report:SwitchReport={
-        suite:'invoice-tolerance/1',time:new Date().toISOString(),owner:record.ownerRole,blueprint:previous.id,
+        suite:'invoice-tolerance/1',compiled:'invoice-branches/1',time:new Date().toISOString(),owner:record.ownerRole,blueprint:previous.id,
         before:{design:latest.version,process:record.version,revision:previous.version,percent:sample.source},
         after:{design:saved.history[0].version,process:process.version,revision:revised.version,percent:sample.draft},
         peers:protectedPeers.length,unverified:protectedPeers.filter(p=>!('route' in p.row)).length,

@@ -1,6 +1,7 @@
 import { generateExamples,standard } from '../src/domain/invoice-examples.js'
 import { portableTrial, readTrial } from '../src/domain/invoice-trial.js'
-import { it,expect } from 'vitest'
+import { it,expect,vi } from 'vitest'
+import * as invoiceRule from './studio-mcp/invoice-rule.js'
 import { invoicePilot } from './studio-mcp/invoice-pilot.js'
 import { compileStudioWorkflowDefinition, EMBEDDED_AGENT_NODE_BINDING, verifyWorkflowDefinitionReadback } from './studio-mcp/workflow-compiler.js'
 import { REPO_ROOT } from './paths.js'
@@ -374,9 +375,29 @@ it('switches only an undeployed company invoice variant, retaining step links an
     expect(db.getBlueprint(sister.blueprintId)?.version).toBe(1)
     expect(db.getBlueprint(local.blueprintId)?.version).toBe(1)
     expect(db.invoiceSwitchReports(company.id,local.id)).toEqual([])
+    // A plausible plan with a faulty compiled condition or branch note
+    // must fail independently of the local price simulation.
+    const compileRule=invoiceRule.invoiceExpressions
+    for(const mutation of ['wrong limit','wrong note','unsupported syntax','wrong branch']){
+      const spy=vi.spyOn(invoiceRule,'invoiceExpressions').mockImplementation(strict=>{
+        const rule=compileRule(strict)
+        if(!strict)return rule
+        if(mutation==='wrong limit')return compileRule(false)
+        if(mutation==='wrong note')return {...rule,invoiceRoute:rule.invoiceRoute.replace('Buyer - verify price','AP - routine review')}
+        if(mutation==='unsupported syntax')return {...rule,invoiceRoute:rule.invoiceRoute+'()'}
+        return {...rule,invoiceCondition:rule.invoiceCondition.replace(',0,1)',',1,0)')}
+      })
+      try {
+        expect(()=>db.alignInvoice(source,one)).toThrow(/invoice branch|invoice suffix/)
+      } finally {spy.mockRestore()}
+      expect(db.getProcess(local.id)).toEqual(local)
+      expect(db.getBlueprint(local.blueprintId)?.version).toBe(1)
+      expect(db.invoiceSwitchReports(company.id,local.id)).toEqual([])
+      expect(db.getProcess(other.process.id)).toBeFalsy()
+    }
     const updated=db.alignInvoice(source,one)
     const [report]=db.invoiceSwitchReports(company.id,local.id)
-    expect(report).toMatchObject({suite:'invoice-tolerance/1',peers:1,unverified:0,changed:5,
+    expect(report).toMatchObject({suite:'invoice-tolerance/1',compiled:'invoice-branches/1',peers:1,unverified:0,changed:5,
       before:{design:1,process:1,revision:1,percent:2},after:{design:2,process:2,revision:2,percent:1}})
     expect(report.rows).toHaveLength(13)
     expect(report.rows.every(r=>r.expectedBefore===r.previous.route && r.expected===r.next.route)).toBe(true)

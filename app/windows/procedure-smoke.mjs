@@ -767,6 +767,7 @@ try {
   await button('Show saved rule checks').click()
   const ruleHistory=details.getByRole('region',{name:'Saved rule checks'})
   await ruleHistory.getByText('Blueprint v1 → v2 · 1% → 2% · 5 routes changed').click()
+  await expect(ruleHistory).toContainText('13 cases matched both revisions locally')
   await ruleHistory.getByText('$101.50 invoice · Changed · AP - routine review').click()
   const selectedCase=ruleHistory.locator('details[open] > details[open]')
   await expect(selectedCase.getByText(/Expected Buyer - verify price/)).toBeVisible()

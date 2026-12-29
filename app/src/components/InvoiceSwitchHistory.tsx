@@ -10,6 +10,9 @@ function SavedComparison({report}:{report:SwitchReport}) {
       Company design v{before.design} → v{after.design} · Process v{before.process} → v{after.process}</p>
     <p>{rows.length} synthetic lines · {report.suite} · $100 line limit.
       Other company copies checked for changes · {report.peers}. Rules unverified · {report.unverified}.</p>
+    <p>{report.compiled==='invoice-branches/1'
+      ? 'Generated workflow checks · '+rows.length+' cases matched both revisions locally. Branches only. No agent or Studio run.'
+      : 'No generated workflow checks recorded for this switch.'}</p>
     {rows.map(({title,line,previous,next,changed,expectedBefore,expected})=>
       <details key={title}>
         <summary>{title} · {changed?'Changed':'Same route'} · {next.route}</summary>

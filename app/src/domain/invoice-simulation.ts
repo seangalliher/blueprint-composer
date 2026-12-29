@@ -5,6 +5,7 @@ const review = 'AP - routine review'
 const buyer = 'Buyer - verify price'
 export type SwitchReport = {
   suite:'invoice-tolerance/1'
+  compiled?:'invoice-branches/1'
   time:string
   owner:string
   blueprint:string

@@ -1650,7 +1650,11 @@ that cannot compile is labeled unverified. The named peer comparison lasts for t
 Use **Show saved rule checks** in the same process after reopening Composer.
 Choose a switch and expand a line to compare the two expectations, recorded
 routes and reasons. The saved report retains the input amounts, quantities,
-suite version, revisions and aggregate peer counts. It excludes other company
+suite version, revisions and aggregate peer counts. **Generated workflow checks**
+replay the 13 lines against each revision’s compiled decision and branch output
+locally. A mismatch stops the switch. Earlier reports have no such evidence.
+This tests only the fixed invoice expressions, without executing an agent or
+connecting to Studio. The report excludes other company
 names. Only successful local switches made since this feature was installed
 have reports. These checks cannot verify tenant settings, connected workflows,
 customized rules or operating results.
