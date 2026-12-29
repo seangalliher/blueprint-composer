@@ -240,6 +240,26 @@ try {
   await parentUse.getByRole('button',{name:'Retry company targets'}).press('Enter')
   await expect(parentUse).toContainText('Baseline 48 → Target 24')
   await collapse.click()
+  const useParent=await page.evaluate(async()=>(await (await fetch('/api/existing-assets')).json()).items[0].uses.find(u=>u.owner==='Parent team'))
+  const scope={company:useParent.company,process:useParent.process,blueprint:useParent.blueprint}
+  const report=(minutes,repeated)=>({
+    trace:{...scope,source:'observed',deployment:'',revision:'v1',processVersion:useParent.processVersion,
+      version:useParent.blueprintVersion,records:[{correct:repeated?null:true,events:[
+        {step:'read',at:'2026-01-01T10:00:00Z'},{step:repeated?'read':'check',at:'2026-01-01T10:10:00Z'}]}]},
+    summary:{source:'observed',count:1,population:2,deviations:0,minutes,credits:0,correct:repeated?null:1}
+  })
+  await page.route('**/api/invoice-journal/*',r=>r.fulfill({json:{history:[{...scope,id:'test',
+    action:{kind:'Optimize',rates:{currency:'USD',hourly:60,price:1}},baseline:report(8,false),later:report(5,true)}]}}),{times:1})
+  await parentUse.getByRole('button',{name:'Trace business contribution'}).click()
+  await parentUse.getByText('Inspect reported cases').click()
+  const reports=parentUse.locator('details').filter({hasText:'Inspect reported cases'})
+  await expect(reports).toContainText('Baseline · 1 of 2 cases')
+  await expect(reports).toContainText('Effort 8.00 min')
+  const later=reports.locator('.workflow-path').filter({hasText:'Follow-up'})
+  for(const item of ['Effort 5.00 min','First to last event 10.00 min','5.00 USD','Partial coverage',
+    'No verdict · 1','Cases with repeated steps · 1 of 1'])await expect(later).toContainText(item)
+  await checkAccess(page,'Reported effort and repeats')
+  await collapse.click()
   await checkAccess(page,'Shared local asset')
   await page.setViewportSize({width:320,height:680})
   await checkAccess(page,'Narrow local asset')

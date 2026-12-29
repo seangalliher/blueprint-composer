@@ -1,13 +1,23 @@
 import { useEffect, useState } from 'react'
 import { companyLabel, type Company } from '../domain/companies'
 import type { Blueprint } from '../domain/contracts'
-import { decisionsForTarget, goalEvidence, workflowEvidence } from '../domain/goal-evidence'
+import { sampleMeasures, decisionsForTarget, goalEvidence, workflowEvidence } from '../domain/goal-evidence'
 import { traceGoals } from '../domain/goal-trace'
-import type { Journal } from '../domain/improvements'
+import type { Journal, Sample } from '../domain/improvements'
 import type { TreeEntry } from '../domain/object-tree'
 import type { ManagedProcess, WorkflowLink } from '../domain/process-catalog'
 import { requestJson } from '../ui/workbench'
 import { useCompanyGoals } from './useCompanyGoals'
+
+function CaseMeasures({sample}: {sample:Sample}) {
+  const {span, effort, repeated, incorrect, unknown} = sampleMeasures(sample)
+  const minutes = (value:number|null) => value === null ? 'unknown' : value.toFixed(2)+' min'
+  return <>
+    <span>Per case · Effort {minutes(effort)} · First to last event {minutes(span)}</span>
+    <span>Cases with repeated steps · {repeated} of {sample.summary.count}</span>
+    <span>Reported incorrect · {incorrect} · No verdict · {unknown}</span>
+  </>
+}
 
 function useReports(process: string | undefined) {
   const [journal, set] = useState<Journal | null>()
@@ -75,8 +85,12 @@ export function WorkflowGoals({ asset, company, process, blueprint, link, model,
       : 'Reported invoice samples · ' + rows.length + (!asset ? '. These describe the process and cannot establish the impact of this workflow alone.' : '.')}</p>}
     {rows.length > 0 && <details>
       <summary>Inspect reported cases</summary>
-      {rows.map(({reference,stage,sample,last,gaps})=><div className="workflow-path" key={reference+stage}>
-        <strong>{sample.summary.count} of {sample.summary.population} cases · {new Date(last).toLocaleDateString()}</strong>
+      <small>Operator reports can overlap. Event spans cover only recorded steps. A repeat may be intentional.</small>
+      {rows.map(({reference,stage,sample,first,last,gaps,cost,rates})=><div className="workflow-path" key={reference+stage}>
+        <strong>{stage === 'baseline' ? 'Baseline' : 'Follow-up'} · {sample.summary.count} of {sample.summary.population} cases</strong>
+        <span>{new Date(first).toLocaleDateString()} – {new Date(last).toLocaleDateString()} · Service revision {sample.trace.revision}</span>
+        <CaseMeasures sample={sample}/>
+        <span>Estimated labor and credits per case · {cost === null ? 'unknown' : cost.toFixed(2)+' '+rates.currency+' at saved rates'}</span>
         <span>Process v{sample.trace.processVersion} · Blueprint v{sample.trace.version} · {sample.summary.deviations} path deviations</span>
         <small>{gaps.length ? gaps.join(' · ') : 'Check the population and reporting period with the owner.'}</small>
       </div>)}

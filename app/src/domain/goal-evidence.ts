@@ -18,6 +18,21 @@ export function reportedCase(entry:EvidenceScope,journal:Journal,selection:{
   return {...row.identity,events:matches[0].events.map(e=>e.at),revision:row.sample.trace.revision}
 }
 
+// A single event gives no elapsed interval. Never average only the
+// well-instrumented cases or interpret a repeated step as a failed case.
+export function sampleMeasures({trace, summary}: Sample) {
+  const records = trace.records
+  const spans = records.map(({events}) => events.length < 2 ? null
+    : Date.parse(events[events.length - 1].at) - Date.parse(events[0].at))
+  const span = spans.some(v => v === null || !Number.isFinite(v) || v < 0)
+    ? null : spans.reduce<number>((total, v) => total + (v ?? 0), 0) / records.length / 60000
+  const effort = summary.minutes === null ? null : summary.minutes / summary.count
+  const repeated = records.filter(({events}) => new Set(events.map(e => e.step)).size < events.length).length
+  const incorrect = records.filter(r => r.correct === false).length
+  const unknown = records.filter(r => r.correct === null).length
+  return {span, effort, repeated, incorrect, unknown}
+}
+
 // A case sample can inform a review. Never infer the meaning of a key
 // result from its free-text metric or convert workflow success into savings.
 function evidence(entry: EvidenceScope, sample: Sample, rates: Rates, now: number, checks: Journal['studioChecks']) {

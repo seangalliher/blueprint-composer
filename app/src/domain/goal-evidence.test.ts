@@ -8,7 +8,7 @@ import { expect, it } from 'vitest'
 import { assess, reviewInput, units } from './outcome-review'
 import { sourceDesign, type CompanyChange } from './company-change'
 import { componentView, groupCoverage, coverageFor, phases } from './group-coverage'
-import { reviewHistory, reportedCase, caseDetail, decisionsForTarget, goalEvidence, workflowEvidence } from './goal-evidence'
+import { sampleMeasures, reviewHistory, reportedCase, caseDetail, decisionsForTarget, goalEvidence, workflowEvidence } from './goal-evidence'
 import { measure, type Journal } from './improvements'
 import { exampleRates } from './invoice-cost'
 import { traceExample } from './invoice-trace'
@@ -49,6 +49,20 @@ it('scopes reported evidence to a single workflow in a single company and enviro
   expect(workflowEvidence(local, journal, now, url)).toEqual([])
   link.url = url.slice(0,url.lastIndexOf('/') + 1) + crypto.randomUUID()
   expect(workflowEvidence(local, journal, now, link.url)).toEqual([])
+})
+
+it('keeps event spans, effort, repeat cases and unjudged invoices separate', () => {
+  const sample = goalEvidence(entry, fixture(), now)[0].sample
+  const a = sample.trace.records[0]
+  const event = a.events[0]
+  const at = (minute:number) => ({...event, at:new Date(now + minute * 60000).toISOString()})
+  sample.trace.records = [{...a, correct:false, events:[at(0),at(1),at(4)]},
+    {...a, correct:null, events:[at(10),{...at(12),step:'other'}]}]
+  sample.summary.count = 2
+  expect(sampleMeasures(sample)).toEqual({span:3, effort:null, repeated:1, incorrect:1, unknown:1})
+  sample.trace.records[1].events.pop()
+  sample.summary.minutes = 0
+  expect(sampleMeasures(sample)).toMatchObject({span:null, effort:0})
 })
 
 it('requires service verification for a current operating revision', () => {
