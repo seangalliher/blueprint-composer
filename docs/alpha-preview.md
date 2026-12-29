@@ -1240,8 +1240,12 @@ sensitive. The file omits the source threshold, other edits, company names,
 results and sign-off. It is a policy example, not a deployable workflow.
 
 In another current plan, open **Reuse an invoice rule** and choose the
-unchanged file. Compare the routes against the destination source. **Stage
-invoice limit** replaces just the proposed limit. Review, save and obtain
+unchanged file. Check the same synthetic invoices against the destination
+company, your current proposal and the imported rule. For example, a $101.50
+invoice against a $100 order stays with Accounts Payable at 3% and 2% but
+goes to the buyer at 1%. Confirm before replacing a local exception. An
+equivalent percentage leaves the proposal untouched. **Stage invoice limit**
+replaces just the proposed limit. Review, save and obtain
 fresh sign-off locally. **Undo edits** resets all unsaved changes.
 
 For a company with an adopted process, open **Change plans** and select

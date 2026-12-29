@@ -2,7 +2,21 @@ import { useRef, useState } from 'react'
 import { downloadText, requestJson } from '../ui/workbench'
 import type { ChangeView, CompanyChange } from '../domain/company-change'
 import { readRule, reviewedRule, ruleFileLimit } from '../domain/invoice-rule-file'
-import { simulateTolerance } from '../domain/invoice-simulation'
+import { compareInvoiceImport } from '../domain/invoice-simulation'
+
+function StageRule({current,limit,override,disabled,stage}:{
+  current:string; limit:string; override:boolean; disabled:boolean; stage:()=>void
+}) {
+  const [confirmed,confirmLimit]=useState(false)
+  return <>
+    {override && <label className="cp-check">
+      <input type="checkbox" checked={confirmed} onChange={e=>confirmLimit(e.target.checked)}/>
+      Replace my {current} exception with {limit}
+    </label>}
+    <button type="button" className="button button-secondary" disabled={disabled || (override && !confirmed)}
+      onClick={stage}>Stage invoice limit</button>
+  </>
+}
 
 export function InvoiceRuleExchange({plan,data,dirty,baseline,current,apply}:{
   plan:CompanyChange; data:ChangeView; dirty:boolean; baseline:string; current:string; apply:(value:string)=>void
@@ -12,7 +26,8 @@ export function InvoiceRuleExchange({plan,data,dirty,baseline,current,apply}:{
   const [busy,wait]=useState(false)
   const [message,say]=useState('')
   const rule=!dirty && reviewedRule(plan,data)
-  const comparison=incoming && simulateTolerance(baseline,incoming.limit)
+  const comparison=incoming && compareInvoiceImport(baseline,current,incoming.limit)
+  const replacement=JSON.stringify([baseline,current,incoming?.limit])
   async function inspect(file:File){
     wait(true)
     set(undefined)
@@ -54,16 +69,22 @@ export function InvoiceRuleExchange({plan,data,dirty,baseline,current,apply}:{
     {incoming && <>
       <p>Current proposal · {current || 'Not set'} → Imported limit · {incoming.limit}</p>
       {comparison && !comparison.broken ? <>
-        <p>{comparison.changed} of {comparison.rows.length} cases change route against the saved source. Staging replaces only the proposed invoice limit. Save and review separately.</p>
+        <p role="status">{comparison.same?'Your proposal already uses this limit.':
+          comparison.changed+' of '+comparison.rows.length+' synthetic cases change reviewer from your proposal.'}
+          {comparison.override && <> Compared with the company limit of {baseline}, {comparison.sourceChanged} of {comparison.rows.length} change reviewer.</>}</p>
         <details><summary>Check reviewer changes</summary>
-          {comparison.rows.map(row=><p key={row.title}>{row.title} · {row.previous.route} → {row.next.route}</p>)}
+          {comparison.rows.map(row=><p key={row.title}><strong>{row.title}</strong>
+            {comparison.override && <><br/>Company · {row.source}</>}
+            <br/>Proposal · {row.local}<br/>Import · {row.incoming}</p>)}
         </details>
-        <button type="button" className="button button-secondary" disabled={busy || current===incoming.limit} onClick={()=>{
+        {!comparison.same && <p>Staging replaces only the proposed invoice limit. Save and review separately.</p>}
+        <StageRule key={replacement} current={current} limit={incoming.limit}
+          override={comparison.override && !comparison.same} disabled={busy || comparison.same} stage={()=>{
           apply(incoming.limit)
           set(undefined)
           say('Invoice limit staged. Save exceptions to keep it.')
-        }}>Stage invoice limit</button>
-      </>:<p>Check the saved source percentage and synthetic routes before staging.</p>}
+        }}/>
+      </>:<p>Check the company limit, proposed percentage and synthetic routes before staging.</p>}
       <button type="button" className="button button-secondary" onClick={()=>set(undefined)}>Cancel import</button>
     </>}
     {message && <p role="status">{message}</p>}

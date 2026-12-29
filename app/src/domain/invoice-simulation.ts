@@ -36,13 +36,9 @@ type Sample = {
   expected?:string
 }
 
-export function simulateTolerance(source:string, draft:string) {
-  const before = tolerancePoints(source)
-  const after = tolerancePoints(draft)
-  if (before===undefined || after===undefined) return
-  const baseline = simulatedPricePolicy(before)
-  const proposed = simulatedPricePolicy(after)
-  // With a $100 order, a cent is one basis point. Use the same cases on both sides.
+// With a $100 order, a cent is one basis point. Include every policy boundary
+// before comparing routes so each version sees the exact same invoices.
+function invoiceCases(limits:number[]) {
   const samples:Sample[] = [
     {title:'$101.50 invoice', fields:{}},
     {title:'Lower invoice price',fields:{invoice:'98.50'}},
@@ -52,24 +48,52 @@ export function simulateTolerance(source:string, draft:string) {
     {title:'At $100 on the line',fields:{invoice:'101.00',ordered:'100',received:'100',billed:'100'}},
     {title:'Over $100 on the line',fields:{ordered:'100',received:'100',billed:'100'},expected:buyer},
   ]
-  const boundaries = new Set([before,after].flatMap(value=>[value-1,value,value+1]))
+  const boundaries = new Set(limits.flatMap(value=>[value-1,value,value+1]))
   for (const cents of [...boundaries].sort((a,b)=>a-b)) {
     if(cents<=0 || cents===150) continue
     const invoice = (100+cents/100).toFixed(2)
     samples.push({title:'$'+invoice+' invoice',fields:{invoice}})
   }
-  const rows = samples.map(({title,fields,expected})=>{
+  return samples.map(({title,fields,expected})=>{
     const line = {...exampleLine,...fields}
     const test = rehearseInvoice(line)
     if(!test.input) throw Error('Invalid invoice fixture')
-    const previous = test.outcome(baseline)
-    const next = test.outcome(proposed)
     const difference = Math.abs(test.input.invoiceCents-10000)
     const expectedAt = (limit:number)=>expected ?? (difference>limit ? buyer : review)
-    return {title,line,previous,next,expectedBefore:expectedAt(before),expected:expectedAt(after),changed:previous.route!==next.route,
-      broken:previous.route!==expectedAt(before) || next.route!==expectedAt(after)}
+    return {title,line,check(limit:number) {
+      const actual=test.outcome(simulatedPricePolicy(limit))
+      const expectedRoute=expectedAt(limit)
+      return {actual,expected:expectedRoute,broken:actual.route!==expectedRoute}
+    }}
+  })
+}
+
+export function compareInvoiceImport(source:string, draft:string, imported:string) {
+  const baseline=tolerancePoints(source)
+  const local=tolerancePoints(draft)
+  const incoming=tolerancePoints(imported)
+  if(baseline===undefined || local===undefined || incoming===undefined)return
+  const rows=invoiceCases([baseline,local,incoming]).map(({title,check})=>{
+    const a=check(baseline), b=check(local), c=check(incoming)
+    return {title,source:a.actual.route,local:b.actual.route,incoming:c.actual.route,
+      changed:b.actual.route!==c.actual.route,sourceChanged:a.actual.route!==c.actual.route,
+      broken:a.broken || b.broken || c.broken}
+  })
+  rows.sort((a,b)=>Number(b.changed)-Number(a.changed) || Number(b.sourceChanged)-Number(a.sourceChanged))
+  return {rows,broken:rows.some(r=>r.broken),same:local===incoming,override:local!==baseline,
+    changed:rows.filter(r=>r.changed).length,sourceChanged:rows.filter(r=>r.sourceChanged).length}
+}
+
+export function simulateTolerance(source:string, draft:string) {
+  const before = tolerancePoints(source)
+  const after = tolerancePoints(draft)
+  if (before===undefined || after===undefined) return
+  const rows = invoiceCases([before,after]).map(({title,line,check})=>{
+    const a=check(before), b=check(after)
+    return {title,line,previous:a.actual,next:b.actual,expectedBefore:a.expected,expected:b.expected,
+      changed:a.actual.route!==b.actual.route,broken:a.broken || b.broken}
   })
   rows.sort((a,b)=>Number(b.broken)-Number(a.broken) || Number(b.changed)-Number(a.changed))
   return {rows,changed:rows.filter(r=>r.changed).length,broken:rows.filter(r=>r.broken).length,
-    source:baseline.percent, draft:proposed.percent}
+    source:before/100, draft:after/100}
 }
