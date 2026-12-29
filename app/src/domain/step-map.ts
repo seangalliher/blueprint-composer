@@ -1,5 +1,5 @@
 import { sameEvidence, missingOwner } from './control-changes.js'
-import { controlGraph, finalReviewPaths, unmatchedExits } from './approval-regression.js'
+import { controlGraph, exitSummary, finalReviewPaths, unmatchedExits } from './approval-regression.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts.js'
 
@@ -75,6 +75,41 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
       return
     }
     if (checks.some(n => !later.all.has(n.id))) concerns.push('Later control unreachable')
+    if (earlier.nodes.get(id)?.kind === 'approval' && checks.length > 1) {
+      // Stop at the next approval. A handoff is a new decision, not authority
+      // for the first reviewer to perform everything after the second.
+      const prior = earlier.branches(id, earlier.approvals)
+      const missing = new Map(prior)
+      for (const check of checks) {
+        if (!later.all.has(check.id)) continue
+        const exits = later.branches(check.id, later.approvals)
+        const prefix = check.label + ' · '
+        for (const [key, exit] of exits) {
+          const previous = priorExit(key)
+          const original = previous && prior.get(previous)
+          if (!previous || !original) {
+            concerns.push(prefix + 'Unmatched later exit · ' + exitSummary(later, exit))
+            continue
+          }
+          missing.delete(previous)
+          if (exit.ambiguous || original.ambiguous) {
+            concerns.push(prefix + 'Multiple exits named ' + exit.name + '. Review each path.')
+            continue
+          }
+          for (const target of exit.steps) {
+            const node = later.nodes.get(target)!
+            if (node.kind !== 'action' && node.kind !== 'end') continue
+            const matches = sources.get(target)?.filter(source =>
+              earlier.all.has(source) && earlier.nodes.get(source)?.kind === node.kind)
+            if (!matches?.length)
+              concerns.push(prefix + 'New or unmapped ' + (node.kind === 'end' ? 'outcome' : 'action') + ' on ' + exit.name + ' · ' + node.label)
+            else if (matches.some(source => !original.steps.has(source)))
+              concerns.push(prefix + exit.name + ' can now reach ' + node.label + ' before another approval')
+          }
+        }
+      }
+      for (const exit of missing.values()) concerns.push('Unmatched earlier exit · ' + exitSummary(earlier, exit))
+    }
     if (earlier.nodes.get(id)?.kind === 'approval' && checks.length === 1 && later.all.has(checks[0].id)) {
       const prior = earlier.branches(id)
       const targets = links.filter(l => {

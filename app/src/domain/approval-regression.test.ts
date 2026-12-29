@@ -74,6 +74,42 @@ it('traces a new shortcut around a specific approval even when a different revie
   expect(review().concerns.join(' ')).toContain('Cannot compare routes')
 })
 
+it('checks each split reviewer before the next approval and clears the exposure on repair',()=>{
+  const before=structuredClone(shared)
+  before.edges[1].label='Approve'
+  before.edges[2].label='Reject'
+  const next=structuredClone(before)
+  next.nodes.push(node('delegate','approval'))
+  next.nodes[2].id='record'
+  next.nodes[2].label='record'
+  next.edges.forEach(e=>{
+    if(e.from==='save') e.from='record'
+    if(e.to==='save') e.to='record'
+  })
+  next.edges.push(edge('start','delegate'),{...edge('delegate','record'),label:'Reject'},
+    {...edge('delegate','stop'),label:'Timeout'})
+  const links=[...initialLinks(before,next),{from:'review',to:'delegate'},{from:'save',to:'record'}]
+  const review=()=>inspectLinks(before,next,links).forward[1].concerns
+  expect(review()).toContain('delegate · Reject can now reach record before another approval')
+  expect(review()).toContain('delegate · Unmatched later exit · Timeout → stop')
+  expect(review().join(' ')).not.toContain('Unmatched earlier exit')
+  links.pop()
+  expect(review()).toContain('delegate · New or unmapped action on Reject · record')
+  links.push({from:'save',to:'record'})
+  next.edges[6].to='review'
+  expect(review().join(' ')).not.toContain('can now reach')
+  next.edges[2].label='Return'
+  expect(review().join(' ')).not.toContain('Unmatched earlier exit')
+  next.edges[6].label='Return'
+  expect(review().filter(s=>s==='Unmatched earlier exit · Reject → stop')).toHaveLength(1)
+  next.edges[6].label='Reject'
+  next.edges[7].label='Reject'
+  expect(review()).toContain('delegate · Multiple exits named Reject. Review each path.')
+  next.edges.splice(5,1)
+  expect(review()).toContain('Later control unreachable')
+  expect(review()).toContain('Unmatched earlier exit · Reject → stop')
+})
+
 it('ignores an outcome that already had a route around the original check', () => {
   const before = {...shared, edges:[...shared.edges,edge('start','stop')]}
   const after = {...before, edges:[...before.edges,edge('stop','stop')]}

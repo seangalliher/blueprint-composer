@@ -33,14 +33,14 @@ export function controlGraph(b: Blueprint) {
   const routes = (id:string) => JSON.stringify((edges.get(id) ?? []).map(e=>JSON.stringify([e.to,e.label ?? ''])).sort())
   // A return to this approval starts a new decision. Do not count actions
   // reached after that decision against the original outcome.
-  function branches(id:string) {
+  function branches(id:string, stopAt = new Set([id])) {
     const result = new Map<string, {name:string, steps:Set<string>, ambiguous:boolean}>()
     for (const exit of edges.get(id) ?? []) {
       const label=exit.label?.trim()
       const key=label ? 'label:'+label : 'step:'+exit.to
       const branch=result.get(key) ?? {name:label || nodes.get(exit.to)!.label,steps:new Set<string>(),ambiguous:false}
       if (result.has(key)) branch.ambiguous=true
-      for (const next of pathsAvoiding(new Set([id]),exit.to).keys()) branch.steps.add(next)
+      for (const next of pathsAvoiding(stopAt,exit.to).keys()) branch.steps.add(next)
       result.set(key,branch)
     }
     return result
@@ -77,25 +77,26 @@ type Graph = NonNullable<ReturnType<typeof controlGraph>>
 // A changed label may mean a new route or a rename. Show both footprints
 // without inferring equivalence from the destination or the order of exits.
 type Exits = ReturnType<Graph['branches']>
+export function exitSummary(graph: Graph, exit: { name: string; steps: Set<string> }) {
+  const targets = [...exit.steps].map(id => graph.nodes.get(id)!)
+    .filter(n => n.kind === 'action' || n.kind === 'end')
+  const labels = targets.slice(0, 3).map(n => n.label).join(', ')
+  return exit.name + ' → ' + (targets.length
+    ? labels + (targets.length > 3 ? ' and ' + (targets.length - 3) + ' more' : '')
+    : 'no action or outcome found on this pass')
+}
+
 export function unmatchedExits(
   a: Graph, prior: Exits, b: Graph, next: Exits, priorKey: (key: string) => string | undefined,
 ) {
   const unmatched = new Set(prior.keys())
   const later: string[] = []
-  function summary(graph: Graph, exit: { name: string; steps: Set<string> }) {
-    const targets = [...exit.steps].map(id => graph.nodes.get(id)!)
-      .filter(n => n.kind === 'action' || n.kind === 'end')
-    const labels = targets.slice(0, 3).map(n => n.label).join(', ')
-    return exit.name + ' → ' + (targets.length
-      ? labels + (targets.length > 3 ? ' and ' + (targets.length - 3) + ' more' : '')
-      : 'no action or outcome found on this pass')
-  }
   for (const [key, exit] of next) {
     const earlier = priorKey(key)
     if (earlier && prior.has(earlier)) unmatched.delete(earlier)
-    else later.push('Unmatched later exit · ' + summary(b, exit))
+    else later.push('Unmatched later exit · ' + exitSummary(b, exit))
   }
-  return [...Array.from(unmatched, key => 'Unmatched earlier exit · ' + summary(a, prior.get(key)!)), ...later]
+  return [...Array.from(unmatched, key => 'Unmatched earlier exit · ' + exitSummary(a, prior.get(key)!)), ...later]
 }
 
 // An earlier sign-off can survive a shortcut around a later pair of reviewers.

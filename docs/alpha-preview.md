@@ -1050,6 +1050,11 @@ matches unchanged step IDs. These suggestions need review.
 Check the earlier steps flagged for agent changes. Expand **Agent instructions
 and model** on either side to compare the saved settings. A change to a source
 location or a split approval missing evidence on one branch also needs review.
+When you split an approval, check each later reviewer's exits. Composer
+flags newly reachable actions and outcomes before the next approval. A
+handoff starts a separate decision. An earlier exit appears as unmatched
+only if no reachable successor matches it. Check each reviewer's authority
+and any lost responsibilities manually.
 For an approval mapped to one later approval, Trace changes compares matching
 outcome labels and follows mapped actions up to the next visit to that
 approval. Unlabeled exits need a one-to-one link between their destination
