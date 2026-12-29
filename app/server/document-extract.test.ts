@@ -9,6 +9,7 @@ import { SaxesParser } from 'saxes'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { blueprintJsonSchema, parseRequirementDocument, validateBlueprint, wrappedActions } from '../src/domain/blueprint'
 import { MAX_DOCUMENT_BINARY_BYTES, MAX_DOCUMENT_CHARACTERS, MAX_PDF_PAGES } from '../src/domain/generation-limits'
+import { suggestStart } from '../src/domain/start-advice'
 import { seedScenario } from '../src/domain/recovery'
 import { getSeedBlueprints } from '../src/domain/seeds'
 import { readRequirementFiles } from '../src/components/SourcesDrawer'
@@ -394,6 +395,21 @@ describe('local defensive PDF and DOCX text extraction (#24)', () => {
       expect(quote).toBeTruthy()
       expect(doc.text).toContain(quote)
     }
+  })
+
+  it('traces start advice through extracted PDF and Word records without treating table columns as instructions', async () => {
+    const pdf = await extractDocumentText('intake.pdf', buildSyntheticPdf(['Every morning review invoice holds.', 'Only the AP manager may start this workflow.']))
+    const advice = suggestStart(parseRequirementDocument('Holds', pdf.text, pdf.structure))
+    expect(advice).toMatchObject({ kind: 'manual', references: ['Holds · Page 2 · line 5', 'Holds · Page 1 · line 2'] })
+    const word = async (rows: string[][]) => {
+      const doc = await extractDocumentText('start.docx', await buildSyntheticDocx({bodyXml:wordTable(rows)}))
+      return suggestStart(parseRequirementDocument('Holds', doc.text, doc.structure))
+    }
+    const schedule = ['Workflow start', 'Every weekday at 8']
+    expect((await word([['Name', 'Invoice intake'], schedule])).kind).toBe('schedule')
+    expect((await word([schedule, ['Trigger', 'Owner decides']])).kind).toBe('manual')
+    expect((await word([['Report', 'Every morning']])).references).toEqual([])
+    expect((await word([['Trigger', 'Every morning', 'When a file arrives']])).kind).toBe('manual')
   })
 
   it('binds Word cells and paragraph locations to the staged text and rejects stale structures', async () => {

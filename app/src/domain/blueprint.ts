@@ -356,7 +356,7 @@ function frontMatterEnd(lines: readonly string[]): number {
 }
 
 /** Marks the lines of code fences and of raw HTML, in one pass over every line, whether or not it is read into a step later. */
-function markLines(lines: readonly string[]): LineMarks {
+export function markLines(lines: readonly string[]): LineMarks {
   const fenced: boolean[] = []
   const raw: boolean[] = []
   let fence: { marker: string; length: number } | undefined

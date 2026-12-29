@@ -440,8 +440,14 @@ subscribe to or change an environment.
 
 Expand **Suggested start** to see the reason and available source references.
 The local rules inspect the opening requirement, first numbered step and
-explicit start lines throughout linked requirements. Recognized restrictions
-and conflicting starts take priority in the three source references.
+explicit start lines throughout linked requirements. Verified Word and PDF
+locations appear beside the line number. In a Word table, put **Workflow
+start** in the first cell and a value such as **Every weekday at 8** in
+the second. A start row with extra columns needs owner review. A notice
+such as “Only the AP manager may start this workflow” takes priority over
+a recurring intake. The same rules that exclude fenced examples, document
+headers and raw HTML from step extraction keep them out of start advice.
+Recognized restrictions and conflicting starts take priority in the three source references.
 For example, a daily intake with a later instruction to start the workflow
 manually stays manual for owner review. An unrecognized explicit trigger
 also needs review. If there is no start instruction, the catalog may

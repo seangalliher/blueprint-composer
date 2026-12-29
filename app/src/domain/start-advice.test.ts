@@ -22,6 +22,51 @@ it.each([
   expect(b).toEqual(before)
 })
 
+it.each([
+  ['pdf', 'Page 1', 'Every morning review invoice holds.', 'schedule'],
+  ['docx', 'Paragraph 1', 'When a vendor invoice is received, verify the order.', 'event'],
+  ['docx', 'Paragraphs 1-3', 'When an F&O business event occurs, check the order.', 'finance'],
+] as const)('finds the opening instruction after a verified %s marker', (format, position, text, kind) => {
+  const b = parseRequirementDocument('Invoice intake', '[' + position + ']\n' + text, {
+    format, records: [{ position, text }],
+  })
+  const result = suggestStart(b)
+  expect(result.kind).toBe(kind)
+  expect(result.references).toEqual(['Invoice intake · ' + position + ' · line 2'])
+})
+
+it('does not skip an unverified marker or promote a subsequent page to intake', () => {
+  expect(suggestStart(from('[Page 1]\nEvery morning check invoices.')).kind).toBe('manual')
+  const b = parseRequirementDocument('Invoice intake', '[Page 1]\nReview invoices.\n\n[Page 2]\nEvery morning send reminders.', {
+    format: 'pdf', records: [{ position: 'Page 1', text: 'Review invoices.' }, { position: 'Page 2', text: 'Every morning send reminders.' }],
+  })
+  expect(suggestStart(b).references).toEqual([])
+})
+
+it.each([
+  'Only the AP manager may start this workflow.',
+  'This process can only be launched by an AP clerk.',
+  'Automatic execution is not permitted.',
+  'The workflow must not run automatically.',
+  'Start this workflow only after controller approval.',
+  'An automated trigger requires prior approval.',
+])('honours later restrictions even with a catalog or recurring start · %s', control => {
+  const b = from('Every morning check holds.\n2. ' + control)
+  expect(suggestStart({ ...b, bpc: invoice.bpc })).toMatchObject({
+    kind: 'manual', references: ['Warehouse intake · line 2', 'Warehouse intake · line 1'],
+  })
+})
+
+it('keeps illustrative starts out of real intake advice', () => {
+  const sample = 'Trigger: Agent call'
+  for (const block of ['~~~\n' + sample + '\n~~~', '<!--\n' + sample + '\n-->', '---\n' + sample + '\n---']) {
+    const advice = suggestStart(from(block + '\nEvery morning check invoice holds.'))
+    expect(advice).toMatchObject({ kind: 'schedule', references: ['Warehouse intake · line 4'] })
+  }
+  expect(suggestStart(from('Check the invoice received date.')).kind).toBe('manual')
+  expect(suggestStart(from('Every morning check holds.\nOnly auditors may run reports.')).kind).toBe('schedule')
+})
+
 it('shows a catalog option only as an investigation with a fallback', () => {
   const result = suggestStart(invoice)
   expect(result.kind).toBe('finance')

@@ -1,4 +1,6 @@
-import type { Blueprint } from './contracts'
+import { markLines } from './blueprint'
+import { sourceRows } from './source-structure'
+import type { Blueprint, EvidenceSource } from './contracts'
 import type { starts } from './workflow-start'
 
 type Kind = keyof typeof starts
@@ -26,7 +28,30 @@ function signals(line: string) {
   if (/\b(?:agent (?:calls|invokes|requests|starts) (?:a |the |this )?(?:workflow|flow|lookup|check|process|status)|called by (?:an? |the )?agent|agent[- ](?:call|triggered))\b/i.test(line)) found.add('agent')
   if (/\bbusiness event\b/i.test(line) && /\b(?:F&O|Finance and Operations|Dynamics 365 Finance|D365FO)\b/i.test(line)) found.add('finance')
   else if (/\b(?:connector event|business event|(?:message|mail|email|file|record|row|ticket|request|order) (?:is )?(?:arrives|received|created|added|uploaded|submitted))\b/i.test(line)) found.add('event')
+  if (!found.has('finance') && /\b(?:when|once|whenever|after) (?:an? |the )?(?:vendor |supplier )?invoice (?:arrives|is (?:received|submitted|uploaded|created))\b/i.test(line)) found.add('event')
   return found
+}
+
+// A generated page or paragraph marker is not the first business instruction.
+// Trust record boundaries only after reconstructing the staged text.
+function positions(source: EvidenceSource) {
+  const result = new Map<number, string>()
+  const tables = source.structure && sourceRows(source.text, source.structure)
+  if (!source.structure || !tables) return { markers: result, tables }
+  let marker = 0
+  for (const record of source.structure.records) {
+    result.set(marker, record.position)
+    marker += 2 + ('text' in record ? record.text.split(/\r\n?|\n/).length : 1)
+  }
+  return { markers: result, tables }
+}
+
+function restrictedStart(line: string) {
+  return /\bonly\s+.{1,80}?\s+(?:may|can|must|is allowed to)\s+(?:start|launch|initiate|trigger|run)\s+(?:(?:the|this) )?(?:workflow|process|intake)\b/i.test(line) ||
+    /\b(?:workflow|process|intake)\s+(?:(?:can|may|must)\s+only\s+be|(?:can be|may be|must be|is)\s+only)\s+(?:started|launched|initiated|triggered|run)\b/i.test(line) ||
+    /\b(?:automatic|automated)\s+(?:execution|starts?|triggers?|scheduling)\s+(?:(?:is|are)\s+(?:not permitted|not allowed|disabled|prohibited|forbidden)|requires?\s+(?:prior\s+)?approval)\b/i.test(line) ||
+    /\b(?:workflow|process|intake)\s+(?:may not|must not|cannot|should not)\s+(?:run|start|launch)\s+automatically\b/i.test(line) ||
+    /\b(?:start|launch|trigger|run|initiate)\s+(?:(?:this|the)\s+)?(?:workflow|process|intake)\s+only\s+(?:after|when|if|with)\b/i.test(line)
 }
 
 export function suggestStart(b: Blueprint): StartAdvice {
@@ -39,29 +64,46 @@ export function suggestStart(b: Blueprint): StartAdvice {
   for (const source of b.sources) {
     if (source.kind !== 'requirement' || !trigger?.evidenceIds.includes(source.id)) continue
     const lines = source.text.split(/\r\n?|\n/)
+    const marks = markLines(lines)
+    const { markers, tables } = positions(source)
+    let position = ''
     let intake = true
     let firstNumbered = true
     for (const [i, raw] of lines.entries()) {
-      const line = raw.trim().replace(/^(?:[-*]|\d+[.)])\s+/, '').replace(/^#{1,6}\s+/, '').replaceAll('**','')
+      const marker = markers.get(i)
+      if (marker) {
+        position = marker + ' · '
+        continue
+      }
+      if (marks.raw[i] || marks.fenced[i]) continue
+      const table = tables?.get(i)
+      const cells = table?.cells.slice(table.offset)
+      const field = cells?.[0]?.replace(/:$/, '').trim()
+      const startField = field && /^(?:trigger|schedule|workflow start|start condition)$/i.test(field)
+      // Other cells can be headings, examples or reminders. Only a simple,
+      // explicit key/value row can propose a start. Keep restrictions visible.
+      const simple = cells?.length === 2 && !table?.layout?.length && !table?.nested?.length
+      const input = startField && simple ? field + ': ' + cells[1] : raw
+      const line = input.trim().replace(/^(?:[-*]|\d+[.)])\s+/, '').replace(/^#{1,6}\s+/, '').replaceAll('**','')
       if (!line) continue
-      const declaration = /^(?:trigger|schedule|workflow start|start condition)\s*:/i.test(line)
+      const declaration = startField || (!table && /^(?:trigger|schedule|workflow start|start condition)\s*:/i.test(line))
       const heading = raw.trimStart().startsWith('#')
       const numbered = firstNumbered && /^\s*1[.)]\s+/.test(raw)
       if (numbered) firstNumbered = false
-      const opening = !heading && (intake || numbered)
+      const opening = !table && !heading && (intake || numbered)
       if (!heading) intake = false
       // A later step can prohibit automation without defining a second trigger.
       // Keep ordinary reminder schedules and follow-up actions out of the intake.
       const restriction = /\b(?:do not|don['’]t|must not|never|cannot|can['’]t|no)\s+(?:automatically\s+)?(?:automate|schedule|subscribe|trigger|start|automation|subscription)\b/i.test(line)
-      const manualOnly = /\b(?:manual[- ](?:start|trigger|only)|(?:initiated|started|triggered|launched) manually|(?:automated|automatic) (?:starts?|triggers?|scheduling) (?:is|are) (?:disabled|prohibited|forbidden))\b/i.test(line)
+      const manualOnly = restrictedStart(line) || /\b(?:manual[- ](?:start|trigger|only)|(?:initiated|started|triggered|launched) manually|(?:automated|automatic) (?:starts?|triggers?|scheduling) (?:is|are) (?:disabled|prohibited|forbidden))\b/i.test(line)
       const concernsStart = /\b(?:intake|workflow|process|automation|subscription|trigger|start)\b/i.test(line)
       const standalone = /^(?:do not|don['’]t|never) (?:automate|schedule|subscribe|trigger|start)[.!]?$/i.test(line)
       if (!opening && !declaration && !manualOnly && !standalone && !(restriction && concernsStart)) continue
       const found = signals(line)
-      const uncertain = restriction || (declaration && !found.size) || (manualOnly && !found.has('manual')) ||
+      const uncertain = (startField && !simple) || restriction || (declaration && !found.size) || (manualOnly && !found.has('manual')) ||
         (found.size>0 && (line.length>360 || /\b(?:no|not|never|without|avoid|except|instead|optional|disabled|formerly|used to|don['’]t|can['’]t|cannot)\b/i.test(line)))
       if (!found.size && !uncertain) continue
-      const ref = source.title.slice(0, 90) + ' · line ' + (i + 1)
+      const ref = source.title.slice(0, 90) + ' · ' + position + 'line ' + (i + 1)
       if (uncertain || (candidates.size && [...found].some(kind=>!candidates.has(kind)))) cautions.add(ref)
       refs.add(ref)
       for (const kind of found) candidates.add(kind)
