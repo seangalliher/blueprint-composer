@@ -307,6 +307,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       status = { ...selected, environment: developer }
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(readiness.locator('li').nth(1)).toContainText('Maker Dev (Developer).')
+      await uiExpect(environment).toHaveValue(developer.id)
       expect((await checks())[6]).toBe(unread)
       await uiExpect(readiness.getByRole('status')).not.toContainText('Not ready yet')
       status = { ...selected, account: 'someone.else@example.test' }
@@ -320,6 +321,18 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await page.getByRole('button', { name: 'Check environment workflows (read-only)' }).click()
       await uiExpect(readiness.getByRole('status')).toHaveText('Connected to Finance Demo. Its Copilot Credit capacity has not been read.')
       await uiExpect(readiness.locator('li').nth(6)).toContainText('16 workflows are in Finance Demo.')
+
+      // A different sign-in may still use the same sandbox. Discard the previous inventory itself.
+      const inspected = page.getByRole('button',{name:'Inspect as blueprint (read-only)'})
+      await uiExpect(inspected).toHaveCount(16)
+      status = { ...selected, account: 'another.maker@example.test' }
+      await page.getByRole('button',{name:'Refresh',exact:true}).click()
+      await uiExpect(readiness.locator('li').first()).toContainText('another.maker@example.test')
+      await uiExpect(inspected).toHaveCount(0)
+      status = selected
+      await page.getByRole('button',{name:'Refresh',exact:true}).click()
+      await uiExpect(readiness.locator('li').first()).toContainText(account)
+      await uiExpect(inspected).toHaveCount(0)
 
       // The read is for the environment that the page shows, and the service reads nothing when another tab has selected another since.
       // Nothing is then recorded for the environment that the page shows, not the failure that was recorded before and not a list, and

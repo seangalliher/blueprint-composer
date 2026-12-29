@@ -683,13 +683,27 @@ export function StudioMcpPanel({
       setEnvironments([])
       searchEnvironments('')
       setSelectedEnvId('')
+    } else if (previous?.environment?.id !== value?.environment?.id) {
+      // Refresh can discover a target selected in a different window.
+      envAbortRef.current?.abort()
+      setSelectedEnvId(value?.environment?.id ?? '')
     }
     statusRef.current = value
     setStatusState(value)
     // What was read of the workflows is true of one sign-in in one environment. Once this page shows anything else it is gone, so a
     // connection that only looks the same later does not bring it back.
     const scope = connectionScope(value)
-    if (scope !== connectionScope(previous)) setReadinessCapacity(null)
+    if (scope !== connectionScope(previous)) {
+      setReadinessCapacity(null)
+      setProbeSummary(null)
+      setInventory(null)
+      setInventoryError(error => error === CONNECTION_CHANGED_WHILE_READING ? error : null)
+      importAbortRef.current?.abort()
+      setImportedInspection(null)
+      setImportingWorkflowId(null)
+      setImportError(null)
+      setShowAllUnrepresented(false)
+    }
     if (scope !== connectionScope(previous) && abandonInventoryRead()) {
       // A read that was started for another connection is not an answer for this one, and it does not keep holding the connection either.
       setInventoryError(CONNECTION_CHANGED_WHILE_READING)
@@ -1124,10 +1138,17 @@ export function StudioMcpPanel({
                 </p>
               )}
               {pendingTarget && (
-                <p role="status" className="boundary-note">
-                  Still connected to {active.name} ({active.id}). Select Use environment to switch to {listedTarget.name} ({listedTarget.id}).
-                  Checks below apply to the connected environment.
-                </p>
+                <div className="boundary-note boundary-note-stack">
+                  <span role="status" className="studio-env-id">
+                    Still connected to {active.name} ({active.id}). Select Use environment to switch to {listedTarget.name} ({listedTarget.id}).
+                    Checks are paused until you choose.
+                  </span>
+                  {activeListed && <button type="button" className="button button-secondary" disabled={anythingBusy}
+                    onClick={() => {
+                      setSelectedEnvId(activeListed.id)
+                      document.getElementById('studio-mcp-environment')?.focus()
+                    }}>Keep current environment</button>}
+                </div>
               )}
               {environments.length>0&&<details className="environment-comparison">
                 <summary>Compare environments · {environments.length}</summary>
@@ -1165,7 +1186,7 @@ export function StudioMcpPanel({
                   <span>Environment type &ldquo;{status.environment.type ?? 'unknown'}&rdquo; is not allowed for authoring. Choose a sandbox, developer, or trial environment.</span>
                 </div>
               )}
-              {status.ready && !conflict && (
+              {status.ready && !conflict && !pendingTarget && (
                 <div className="tool-group">
                   {status.contractVerified === false ? (
                     <button type="button" className="button button-primary" disabled={anythingBusy} onClick={() => void handleVerifyContract()}>
@@ -1189,7 +1210,7 @@ export function StudioMcpPanel({
               )}
             </>
           )}
-          <StudioReadiness heading={Heading==='h3'?'h4':'h5'} readiness={readiness} />
+          {!pendingTarget && <StudioReadiness heading={Heading==='h3'?'h4':'h5'} readiness={readiness} />}
           {deployment && status.ready && !conflict && (
             <div className="tool-group">
               <button type="button" className="button button-secondary"
@@ -1208,9 +1229,11 @@ export function StudioMcpPanel({
             </div>
           )}
           {status.ready && !conflict && status.signInKey && status.environment?.type?.toLowerCase() === 'sandbox' && (
-            <ProcessInspection key={JSON.stringify([status.signInKey, status.environment.id])} environment={status.environment.id} signInKey={status.signInKey} disabled={anythingBusy} />
+            <div hidden={pendingTarget}>
+              <ProcessInspection key={JSON.stringify([status.signInKey, status.environment.id])} environment={status.environment.id} signInKey={status.signInKey} disabled={anythingBusy || pendingTarget} />
+            </div>
           )}
-          {status.ready && !conflict && (
+          {status.ready && !conflict && !pendingTarget && (
             <div className="tool-group">
               <button type="button" className="text-button" disabled={anythingBusy} onClick={() => void handleCheckCapacity()}>
                 {busyAction === 'capacity' ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
@@ -1250,7 +1273,7 @@ export function StudioMcpPanel({
         />
       )}
 
-      {!deployment && status?.ready && !conflict && (
+      {!deployment && status?.ready && !conflict && !pendingTarget && (
         <div className="studio-mcp-retained">
           <div className="tool-group">
             <button

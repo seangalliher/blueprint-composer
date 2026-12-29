@@ -843,6 +843,10 @@ another draft. Changing the environment clears the comparison.
    **Compare environments**. Search by name, type, region or environment ID.
    **Choose target** returns focus to the picker. Check the ID, especially
    when names repeat. Only **Use environment** switches the connection.
+   While you choose, Composer hides the previous target's readiness checks.
+   **Keep current environment** returns to the connected entry without
+   reconnecting when it is still listed. Review and confirm publishing again
+   if you changed the selection.
    If Studio and the directory report different environment types for the
    same ID, Composer blocks authoring. Confirm the type with your administrator,
    refresh the list and select **Use environment** again. A matching name
