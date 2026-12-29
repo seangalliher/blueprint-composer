@@ -74,7 +74,8 @@ const invoiceId = 'process-invoice-exception-triage'
 const example = 'invoice-exception-triage'
 const qty = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : word === 'process' ? 'es' : 's')
 const start = { layer:'Processes' as CompanyLayer, stage:'Design' as Stage, homeRevision:'', homeOrigin:false, homeTarget:'', homeLibrary:false, homeProcess:'', invoiceExample:false, summitTour:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
-type View = typeof start
+type LibraryOrigin = { company:string; process:string; revision:string; stage:Stage; layer:CompanyLayer }
+type View = typeof start & { libraryOrigin?:LibraryOrigin }
 function initial(): View {
   const url = new URLSearchParams(location.search)
   const page = url.get('section') as Page
@@ -172,11 +173,33 @@ export function Portfolio() {
   function revisionKey(p:ManagedProcess){
     return JSON.stringify([companyOf(p),p.id,p.version,p.blueprintId,blueprints.find(b=>b.id===p.blueprintId)?.version])
   }
+  function browseFromCompany():LibraryOrigin|undefined {
+    if (sample || page!=='Home' || !view.company) return
+    if (view.homeLibrary) return view.libraryOrigin
+    const selected=records.find(p=>p.id===view.homeProcess && companyOf(p)===view.company)
+    return {company:view.company,process:selected?.id ?? '',revision:selected?revisionKey(selected):'',
+      stage:view.stage,layer:view.layer}
+  }
+  function returnToCompany(company:string) {
+    if (busy) return
+    const origin=view.libraryOrigin
+    if (!origin || origin.company!==company) return go({page:'Home',company})
+    const selected=records.find(p=>p.id===origin.process && companyOf(p)===company)
+    const changed=!!origin.process && (!selected || revisionKey(selected)!==origin.revision)
+    const layer=changed?'Processes':origin.layer
+    go({page:'Home',company,homeProcess:selected?.id ?? '',layer,stage:changed?'Design':origin.stage})
+    if (changed) feedback('This design changed. Review the current revision before continuing.')
+    requestAnimationFrame(()=>{
+      const target=document.querySelector<HTMLElement>(layer==='Processes' && selected
+        ? '.studio-home .studio-cycle button[aria-pressed=true]' : '.studio-home > .studio-switch button[aria-pressed=true]')
+      target?.focus()
+    })
+  }
   function returnMap(p:ManagedProcess){
     if (view.homeOrigin) {
       const unchanged=view.homeRevision===revisionKey(p)
       if(!unchanged) focus(old=>({...old,[p.id]:{}}))
-      go({page:'Home',company:companyOf(p)==='shared'?view.homeTarget:companyOf(p),homeLibrary:companyOf(p)==='shared',homeProcess:p.id,
+      go({page:'Home',company:companyOf(p)==='shared'?view.homeTarget:companyOf(p),homeLibrary:companyOf(p)==='shared',homeProcess:p.id,libraryOrigin:view.libraryOrigin,
         stage:unchanged?view.stage:'Design',layer:unchanged?view.layer:'Processes'},unchanged && modelVisit?'return':undefined)
       if(!unchanged) feedback('This design changed. Review the current revision before continuing.')
       return
@@ -261,7 +284,7 @@ export function Portfolio() {
   }
   function open(p: ManagedProcess, t: Tab = 'Overview', w?: WorkflowLink, source?: ModelPlace) {
     const resume=view.homeOrigin && p.id===id
-    go({homeTarget:page==='Home'?view.company:view.homeTarget,homeOrigin:(page==='Home'||resume) && !sample,
+    go({libraryOrigin:page==='Home'||resume?view.libraryOrigin:undefined,homeTarget:page==='Home'?view.company:view.homeTarget,homeOrigin:(page==='Home'||resume) && !sample,
       layer:view.layer,stage:view.stage,homeRevision:resume?view.homeRevision:revisionKey(p),
       company:sample?'':companyOf(p), page:'Processes',area:p.businessArea,id:p.id,drawing:t==='Blueprint',tab:t,workflow:w?.url ?? ''},
       source ?? (resume && modelVisit?'return':undefined))
@@ -644,7 +667,11 @@ export function Portfolio() {
                 trail(p).update({step,flow:false,lens:undefined})
                 open(p,'Blueprint',undefined,source)
               }}/>}
-            navigate={(company,homeLibrary=false,homeProcess='')=>go({page:'Home',company,homeLibrary,homeProcess})}
+            navigate={(company,homeLibrary=false,homeProcess='')=>{
+              if(view.homeLibrary && company && !homeLibrary && !homeProcess) return returnToCompany(company)
+              go({page:'Home',company,homeLibrary,homeProcess,
+                libraryOrigin:homeLibrary && company===view.company?browseFromCompany():undefined})
+            }}
             tools={(intent,focus)=><Companies key={[intent,focus?.id,view.company].join('/')} intent={intent} focus={focus}
               directory={directory} records={records} designs={blueprints} origins={data.origins} companyId={view.company}
               disabled={busy || !!error} refresh={()=>reload(x=>x+1)}
@@ -652,7 +679,7 @@ export function Portfolio() {
               open={(p,company)=>go({page:'Home',company:company ?? view.company,homeProcess:p.id})}/>}
             guide={guide} visit={visitSample} go={page=>{
               if(page==='Company model') setModelSelection({term:'',processId:view.homeProcess})
-              go({page})
+              go({page,libraryOrigin:page==='Blueprint library'?browseFromCompany():undefined})
             }} open={(p,tab,step)=>{
               if(step && tab==='Blueprint') trail(p).update({step,flow:false,lens:undefined})
               open(p,tab)
@@ -717,7 +744,10 @@ export function Portfolio() {
           </>}
           {!sample && page==='Business Process Catalog' && <p>{destination ? 'Save a shared design, then review it for '+companyLabel(destination)+'.' : 'These designs are shared across the workspace. Open a process overview to customize it for a company.'}</p>}
           {page === 'Business Process Catalog' && <BusinessCatalog initialQuery={search} processes={shared} visit={reviewShared} blueprints={templates} sample={sample} start={setCreate} guide={guide} saved={savedShared}/>}
-          {page === 'Blueprint library' && <>{!sample && <button onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true})}>Add a shared process to a company</button>}<BlueprintLibrary destination={{active:destination?destination.id:undefined,companies:directory.companies,refresh:()=>reload(x=>x+1),visit:company=>{reload(x=>x+1);go({page:'Home',company})}}} initialSummit={view.summitTour} initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
+          {page === 'Blueprint library' && <>
+            {destination && view.libraryOrigin?.company===destination.id &&
+              <button className="pf-link" onClick={()=>returnToCompany(destination.id)}><ArrowLeft/>Back to {companyLabel(destination)}</button>}
+            {!sample && <button onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true,libraryOrigin:view.libraryOrigin})}>Add a shared process to a company</button>}<BlueprintLibrary destination={{active:destination?destination.id:undefined,companies:directory.companies,refresh:()=>reload(x=>x+1),visit:company=>{reload(x=>x+1);go({page:'Home',company})}}} initialSummit={view.summitTour} initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
             ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
               <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
                 <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
