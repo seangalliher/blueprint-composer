@@ -23,11 +23,23 @@ describe('native draft creation worker', () => {
   function setup(author: StudioAuthor, accessEvidence?: () => StudioAccessEvidence) {
     const directory = mkdtempSync(join(tmpdir(), 'pbc-studio-jobs-'))
     const store = new BlueprintStore(directory, getSeedBlueprints())
-    cleanup.push(() => { store.close(); rmSync(directory, { recursive: true, force: true }) })
+    const stores = [store]
+    cleanup.push(() => {
+      for (const db of stores) db.close()
+      rmSync(directory, { recursive: true, force: true })
+    })
     const process = store.listProcesses()[2]
-    const worker = new StudioDraftWorker(store, { accessValidation: 'at-authoring', ...author }, { workflowUrl: TEST_WORKFLOW_URL, browserEndpoint: 'http://127.0.0.1:9223' }, undefined, accessEvidence)
+    const connect = (db: BlueprintStore) => new StudioDraftWorker(db, { accessValidation: 'at-authoring', ...author }, { workflowUrl: TEST_WORKFLOW_URL, browserEndpoint: 'http://127.0.0.1:9223' }, undefined, accessEvidence)
+    const worker = connect(store)
+    async function restart() {
+      await worker.close()
+      store.close()
+      const reopened = new BlueprintStore(directory, getSeedBlueprints())
+      stores.push(reopened)
+      return { store: reopened, worker: connect(reopened) }
+    }
     const request = { processId: process.id, processVersion: process.version, blueprintVersion: 1 }
-    return { store, worker, process, request }
+    return { store, worker, process, request, restart }
   }
 
   it('links a verified newly created draft to its exact process and source version', async () => {
@@ -57,21 +69,27 @@ describe('native draft creation worker', () => {
     await worker.close()
   })
 
-  it('verifies the same retained draft from its pinned plan without creating another workflow', async () => {
+  // Two SQLite sessions on hosted Windows. Keep the worker's real deadline.
+  it('verifies the same retained draft after restart without creating another workflow', { timeout: 60_000 }, async () => {
     const create = vi.fn<StudioAuthor['create']>(async (_plan, context) => { context.beforeCreate(accessFixture()); context.onCreated(target); throw new Error('Readback needs a retry') })
     const verifySaved: NonNullable<StudioAuthor['verifySaved']> = vi.fn(async (plan, url) => ({
       url, name: plan.name, kind: plan.kind, sourceNodeIds: plan.agents.map(agent => agent.sourceNodeId), verified: true, createdAt: new Date().toISOString(),
     }))
-    const { store, worker, request, process } = setup({ create, verifySaved })
-    const job = worker.enqueue(request)
-    await worker.waitForIdle()
-    expect(store.getStudioDraft(job.id)?.status).toBe('failed')
+    const initial = setup({ create, verifySaved })
+    const job = initial.worker.enqueue(initial.request)
+    await initial.worker.waitForIdle()
+    const { store, worker } = await initial.restart()
+    expect(store.getStudioDraft(job.id)).toMatchObject({ status: 'failed', workflowUrl: target })
+    expect(store.getProcess(job.processId)?.workflows).toHaveLength(0)
     expect(worker.verifyRetained(job.id).id).toBe(job.id)
     await worker.waitForIdle()
     expect(create).toHaveBeenCalledTimes(1)
     expect(verifySaved).toHaveBeenCalledTimes(1)
+    expect(verifySaved).toHaveBeenCalledWith(create.mock.calls[0][0], target, expect.anything())
     expect(store.getStudioDraft(job.id)).toMatchObject({ status: 'succeeded', workflowUrl: target })
-    expect(store.getProcess(process.id)?.workflows).toHaveLength(1)
+    expect(store.getProcess(job.processId)?.workflows).toEqual([
+      expect.objectContaining({ url: target, blueprintVersion: job.blueprintVersion, lifecycle: 'draft' }),
+    ])
     expect(() => worker.verifyRetained(job.id)).toThrow()
     await worker.close()
   })
