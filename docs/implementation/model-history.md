@@ -24,6 +24,14 @@ filter. A revision shows only the relationships that were saved with it.
   across the selected companies. Compare saved revisions and check each
   side for missing links or conflicting Studio checks before planning a
   rollout. Link numbers apply only to this comparison.
+* Open **Strategy and capabilities** to compare what each participating
+  company was aiming for at the time of each save. Expand a company and a
+  changed key result to see both targets, periods, owners and capabilities.
+  **Include unchanged goals** also shows the supporting process versions
+  saved with the goals. Compare them with **Process designs** to check for
+  later revisions. Earlier structure saves without goal history remain
+  unknown. An explicit **No goals saved** means there was no saved company
+  goal model at that point. These targets are plans, not measured results.
 * Expand **Process designs** to compare local processes at the two saves.
   Use **Company today** to focus on one participant. Open a process to see
   the owner, outcome, measure, blueprint revision, agent step count and

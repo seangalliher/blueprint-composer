@@ -37,10 +37,10 @@ export const designKey=(link:ProcessLink)=>JSON.stringify([
   link.processId,link.processVersion,link.blueprintId,link.blueprintVersion,
 ])
 
-type Item = { kind:string; label:string; details:string[]; identity?:string; unavailable?:boolean }
+export type GoalItem = { kind:string; label:string; details:string[]; identity?:string; unavailable?:boolean }
 
-function items({model,designs}:GoalSnapshot) {
-  const rows=new Map<string,Item>()
+export function goalItems({model,designs}:Pick<GoalSnapshot,'model'|'designs'>) {
+  const rows=new Map<string,GoalItem>()
   rows.set('strategy',{kind:'Strategy',label:model.strategy,details:[]})
   const labels=new Map(model.capabilities.map(c=>[c.id,c.name]))
   for(const o of model.objectives) {
@@ -81,7 +81,7 @@ function items({model,designs}:GoalSnapshot) {
 // Expand just the requested path. Related work does not inflate the change count.
 export function traceGoal(snapshot:GoalSnapshot,key:string) {
   const {model}=snapshot
-  const index=items(snapshot)
+  const index=goalItems(snapshot)
   const row=index.get(key)
   if(!row || (row.kind!=='Process' && row.kind!=='Key result')) return null
   const objectives=model.objectives.flatMap(o=>o.results.map(result=>({objective:o,result})))
@@ -103,7 +103,10 @@ export function traceGoal(snapshot:GoalSnapshot,key:string) {
 export function compareGoals(before:GoalSnapshot,after:GoalSnapshot) {
   if(before.model.companyId!==after.model.companyId || before.model.version>=after.model.version)
     throw Error('Choose two revisions of the same company in chronological order.')
-  const a=items(before), b=items(after)
+  return compareGoalItems(goalItems(before),goalItems(after))
+}
+
+export function compareGoalItems(a:Map<string,GoalItem>,b:Map<string,GoalItem>) {
   return Array.from(new Set([...a.keys(),...b.keys()]),key=>{
     const left=a.get(key), right=b.get(key)
     const status=left?.unavailable || right?.unavailable?'Unknown':!left?'Added':!right?'Removed':

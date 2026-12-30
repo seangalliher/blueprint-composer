@@ -1,3 +1,4 @@
+import type { GoalItem } from './goal-history.js'
 import type { Structure } from './ownership.js'
 
 export type Milestone = { version:number; effective:string; recorded:string|null }
@@ -31,7 +32,8 @@ type ProcessDesign = {
   version:number; revision:number; agents:number; assignments?:Assignment[]; links:number; workflows?:SavedWorkflow[]
 }
 type Portfolio = {items:ProcessDesign[]; incomplete:boolean}
-export type EnterpriseSnapshot = Structure & { labels:Record<string,string>; processes?:Record<string,Portfolio> }
+export type GoalRecord = {revision:number; rows:[string,GoalItem][]}
+export type EnterpriseSnapshot = Structure & { goals?:Record<string,GoalRecord|null>; labels:Record<string,string>; processes?:Record<string,Portfolio> }
 
 export function processDifferences(past:EnterpriseSnapshot|undefined,current:EnterpriseSnapshot,scope='') {
   const companies = new Set([...Object.keys(past?.processes ?? {}),...Object.keys(current.processes ?? {})])

@@ -174,6 +174,11 @@ try {
   await page.route(savedLinks,async route=>{
     const response=await route.fetch()
     const json=await response.json()
+    const venture=Object.keys(json.labels).find(id=>json.labels[id]==='Joint venture')
+    json.goals[venture]={revision:json.version,rows:[
+      ['target',{kind:'Key result',label:'Payment days',details:[json.version===3?'5 → 2':'5 → 3','Portfolio director','Capability · Payables']}],
+      ['strategy',{kind:'Strategy',label:'Regional growth',details:[]}]
+    ]}
     for(const group of Object.values(json.processes ?? {})) for(const p of group.items){
       if(json.version===3 && p.owner==='Joint venture finance'){
         p.revision++
@@ -201,6 +206,15 @@ try {
   await expect(timeline).toContainText('Changed · Ownership · Parent owns 50% of Joint venture')
   await timeline.locator('summary').filter({hasText:'Changed · Ownership'}).press('Enter')
   await expect(timeline).toContainText('Parent owns 80% of Joint venture')
+  const plans=timeline.locator('.enterprise-goals')
+  await plans.locator(':scope > summary').press('Enter')
+  await plans.locator('summary').filter({hasText:'Joint venture · 1 change'}).press('Enter')
+  await plans.locator('summary').filter({hasText:'Changed · Key result · Payment days'}).press('Enter')
+  await expect(plans.getByText('5 → 3')).toBeVisible()
+  await expect(plans.getByText('5 → 2')).toBeVisible()
+  await expect(plans).not.toContainText('Regional growth')
+  await plans.getByLabel('Include unchanged goals').check()
+  await expect(plans).toContainText('Unchanged · Strategy · Regional growth')
   await checkAccess(page,'Enterprise history')
   const designs=timeline.locator('.enterprise-processes')
   await designs.locator(':scope > summary').press('Enter')
@@ -241,6 +255,9 @@ try {
   await expect(designs).toContainText('Process designs · 1 · 0 revised')
   await designs.locator(':scope > summary').press('Enter')
   await designs.getByLabel('Include unchanged processes').check()
+  await expect(plans).not.toContainText('Regional growth')
+  await expect(plans).not.toContainText('Payment days')
+  await expect(plans).toContainText('No goals saved')
   await expect(designs).not.toContainText('Joint venture finance')
   await expect(designs).not.toContainText('Receiving desk')
   await expect(links).not.toContainText('Joint venture finance')

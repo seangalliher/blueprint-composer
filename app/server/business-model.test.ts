@@ -87,8 +87,10 @@ it('keeps historical company goals distinct and checks every link against its co
     invalid.capabilities = []
     expect(() => s.saveCompanyModel(invalid)).toThrow()
     const one = s.saveCompanyModel(draft(a.id, first))
+    const structure=s.saveOwnership({version:0,effective:'2026-04-01',edges:[{owner:a.id,child:b.id,basisPoints:6500}]})
     const other = s.saveCompanyModel(draft(b.id, second))
     const two = s.saveCompanyModel({ ...one, strategy: 'Improve cash flow' })
+    s.saveOwnership({...structure,edges:[{...structure.edges[0],basisPoints:7500}]})
     expect(() => s.saveCompanyModel(one)).toThrow()
     expect(two.objectives).toEqual(one.objectives)
     expect(two.objectives[0].id).not.toBe(two.objectives[1].id)
@@ -98,6 +100,15 @@ it('keeps historical company goals distinct and checks every link against its co
     expect(s.companyModel(a.id)).toEqual(two)
     expect(s.companyModel(b.id)).toEqual(other)
     expect(s.companyModel(b.id, 2)).toBeNull()
+    const earlier=s.enterpriseSnapshot(1).goals!
+    const later=s.enterpriseSnapshot(2).goals!
+    expect(earlier[b.id]).toBeNull()
+    expect(later[b.id]?.revision).toBe(1)
+    expect(earlier[a.id]?.rows[0][1].label).toBe(one.strategy)
+    expect(later[a.id]?.rows[0][1].label).toBe(two.strategy)
+    expect(later[a.id]?.rows.map(([,r])=>r.kind)).toContain('Process')
+    expect(JSON.stringify(earlier)).not.toContain(first.blueprintId)
+    expect(JSON.stringify(earlier)).not.toMatch(/readings|instructions|agentModel|https?:/)
     const initial=s.goalSnapshot(a.id,1)
     const next=s.goalSnapshot(a.id,2)
     expect(initial.company).toBe('Parent')
@@ -143,9 +154,14 @@ it('keeps historical company goals distinct and checks every link against its co
     const sql=new DatabaseSync(join(path,'blueprints.sqlite'))
     try {
       sql.prepare('DELETE FROM company_model_metadata WHERE company=? AND version=1').run(a.id)
+      sql.prepare('DELETE FROM ownership_goals WHERE version=1 AND company=?').run(a.id)
+      sql.prepare("UPDATE ownership_goals SET digest='invalid' WHERE version=2 AND company=?").run(a.id)
       // Simulate an older workspace without goal save metadata. Revision rows remain append-only.
     } finally { sql.close() }
     s=new BlueprintStore(path,seeds)
+    expect(s.enterpriseSnapshot(1).goals![a.id]).toBeUndefined()
+    expect(s.enterpriseSnapshot(2).goals![a.id]).toBeUndefined()
+    expect(s.enterpriseSnapshot(2).goals![b.id]?.revision).toBe(1)
     vi.spyOn(s,'getProcessRevision').mockReturnValueOnce(undefined)
     const partial=s.goalSnapshot(a.id,1)
     expect(partial.recorded).toBeNull()

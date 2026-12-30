@@ -44,7 +44,7 @@ import { ownershipProblem, responsibilityProblem, structure } from '../src/domai
 import { traceGoals } from '../src/domain/goal-trace.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
 import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
-import { designKey, type HistoricalReading, type GoalSnapshot } from '../src/domain/goal-history.js'
+import { designKey, goalItems, type HistoricalReading, type GoalSnapshot } from '../src/domain/goal-history.js'
 import { businessModel, type BusinessModel } from '../src/domain/business-model.js'
 import { comparisonInput, savedComparison, validEstimates } from '../src/domain/saved-comparison.js'
 import {strategy,current as currentStrategy} from '../src/domain/strategy.js'
@@ -298,6 +298,9 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_processes (
           version INTEGER PRIMARY KEY REFERENCES ownership_history(version), record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS ownership_goals (
+          version INTEGER NOT NULL REFERENCES ownership_history(version), company TEXT NOT NULL,
+          revision INTEGER NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(version,company));
         CREATE TABLE IF NOT EXISTS ownership_collections (
           version INTEGER NOT NULL REFERENCES ownership_history(version), pin TEXT NOT NULL,
           record TEXT NOT NULL, PRIMARY KEY(version,pin));
@@ -722,7 +725,27 @@ export class BlueprintStore {
           ? [{key:hash(n.id),kind:n.kind,label:n.label,lane:n.lane}] : []),
         links:workflows.length,workflows})
     }
-    return {...visible,processes}
+    const goals:NonNullable<EnterpriseSnapshot['goals']>={}
+    const records=this.database.prepare(`SELECT g.company,g.revision,g.digest,m.record FROM ownership_goals g
+      LEFT JOIN company_models m ON m.company=g.company AND m.version=g.revision WHERE g.version=?`).all(version)
+    for(const row of records){
+      const company=String(row.company)
+      if(!Object.hasOwn(processes,company)) continue
+      if(row.revision===0 && row.digest===hash(null)){
+        goals[company]=null
+        continue
+      }
+      if(typeof row.record!=='string') continue
+      let raw:unknown
+      try {raw=JSON.parse(row.record)} catch {continue}
+      const model=businessModel.safeParse(raw).data
+      if(!model || model.companyId!==company || model.version!==row.revision || hash(model)!==row.digest) continue
+      const designs=this.goalDesigns(model,adoptions)
+      const items=goalItems({model,designs})
+      goals[company]={revision:model.version,rows:Array.from(items,([key,item])=>
+        [hash(key),{...item,identity:item.identity && hash(item.identity)}])}
+    }
+    return {...visible,processes,goals}
   }
 
   saveOwnership(value: unknown) {
@@ -748,6 +771,12 @@ export class BlueprintStore {
       const labels=Object.fromEntries(companies.filter(c=>participants.has(c.id)).map(c=>[c.id,companyLabel(c)]))
       this.database.prepare('INSERT INTO ownership_metadata VALUES (?,?,?)')
         .run(saved.version,new Date().toISOString(),JSON.stringify(labels))
+      const goalPin=this.database.prepare('INSERT INTO ownership_goals VALUES (?,?,?,?)')
+      for(const id of participants){
+        const model=this.companyModel(id)
+        const digest=createHash('sha256').update(canonicalJson(model)).digest('hex')
+        goalPin.run(saved.version,id,model?.version ?? 0,digest)
+      }
       const pins=adoptions.filter(a=>participants.has(a.companyId)).map(a=>({
         company:a.companyId,process:a.processId,blueprint:a.blueprintId,
         version:this.getProcess(a.processId)?.version ?? 0,revision:this.getBlueprint(a.blueprintId)?.version ?? 0,
@@ -779,7 +808,13 @@ export class BlueprintStore {
       throw new ProcessCatalogError('invalid')
     const meta=this.database.prepare('SELECT recorded,label FROM company_model_metadata WHERE company=? AND version=?')
       .get(company,version)
-    const owned=new Map(directory.adoptions.filter(a=>a.companyId===company).map(a=>[a.processId,a.blueprintId]))
+    const designs=this.goalDesigns(model,directory.adoptions)
+    const readings=this.historicalReadings(model,designs)
+    return {model,designs,readings,recorded:meta?String(meta.recorded):null,company:meta?String(meta.label):null}
+  }
+
+  private goalDesigns(model:BusinessModel,adoptions:Directory['adoptions']) {
+    const owned=new Map(adoptions.filter(a=>a.companyId===model.companyId).map(a=>[a.processId,a.blueprintId]))
     const designs:GoalSnapshot['designs']={}
     const hash=(v:unknown)=>createHash('sha256').update(canonicalJson(v as JsonValue)).digest('hex')
     for(const c of model.capabilities) for(const link of c.processes) {
@@ -801,8 +836,7 @@ export class BlueprintStore {
         agents:b.snapshot.nodes.filter(n=>n.kind==='agent').map(n=>({id:n.id,label:n.label,lane:n.lane})),
       }
     }
-    const readings=this.historicalReadings(model,designs)
-    return {model,designs,readings,recorded:meta?String(meta.recorded):null,company:meta?String(meta.label):null}
+    return designs
   }
 
   private historicalReadings(model:BusinessModel,designs:GoalSnapshot['designs']):HistoricalReading[] {

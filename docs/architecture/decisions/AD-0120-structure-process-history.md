@@ -67,6 +67,19 @@ collection was recorded. Never substitute today's library entry. Show missing
 or incompatible steps for review. These are design dependencies and provide
 no evidence of installation, access, actual usage or performance.
 
+## Strategy and capability history
+
+In the same transaction pin each participating company's current goal
+model revision and content digest, including companies without processes.
+Record zero explicitly when there is no model. Resolve only a verified
+revision for the same company. Missing pins, unreadable models and digest
+mismatches remain gaps. Never backfill a structure with today's goals.
+
+Use the company goal history comparison and its verified process references
+at the goal revision, which may differ from the process portfolio at the
+structure save. Return display rows with opaque identity digests, without
+later operating reviews. A change in the target is not a measured outcome.
+
 ## Validation
 
 Compare two saves on one effective date with a changed owner, a new process,

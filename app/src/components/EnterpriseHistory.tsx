@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { compareGoalItems } from '../domain/goal-history'
 import { companyLabel, type Company } from '../domain/companies'
 import {
   assignmentDifferences, type Assignment, enterpriseDifferences, processDifferences, workflowDifferences, effectiveRevision, visibleRevisions,
@@ -83,6 +84,47 @@ function CollectionHistory({before,after,from,to}:{
   </details>
 }
 
+function EnterpriseGoals({past,current,scope}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string}) {
+  const [all,show]=useState(false)
+  const companies=[...new Set([...Object.keys(past?.processes ?? {}),...Object.keys(current.processes ?? {})])]
+    .filter(id=>!scope || scope===id)
+  if(!companies.length) return null
+  return <details className="enterprise-goals">
+    <summary>Strategy and capabilities · {companies.length} {companies.length===1?'company':'companies'}</summary>
+    <p>Compare goals as saved. Supporting processes reflect the versions linked to each goal.
+      Targets describe intended results, not actual performance.</p>
+    {past && <label><input type="checkbox" checked={all} onChange={e=>show(e.target.checked)}/> Include unchanged goals</label>}
+    {companies.map(id=>{
+      const a=past?.goals?.[id],b=current.goals?.[id]
+      const comparable=!!a && !!b
+      const rows=compareGoalItems(new Map(a?.rows),new Map(b?.rows))
+      const changes=rows.filter(r=>r.status!=='Unchanged' && r.status!=='Unknown').length
+      const unknown=rows.some(r=>r.status==='Unknown')
+      return <details key={id}>
+        <summary>{current.labels[id] ?? past?.labels[id]} · {comparable
+          ? changes+' '+(changes===1?'change':'changes') : past?'Comparison unavailable':'Saved goals'}
+          {unknown && ' · Check process links'}</summary>
+        {[past,current].map(s=>{
+          if(!s) return null
+          const record=s.goals?.[id]
+          return <p key={s.version}>Structure v{s.version} · {!s.processes?.[id]?'Outside recorded scope'
+            : record===undefined?'Goal history unavailable':record===null?'No goals saved':'Goals v'+record.revision}</p>
+        })}
+        {rows.filter(row=>!comparable || all || row.status!=='Unchanged').map(({key,status,left,right})=>{
+          const item=(right ?? left)!
+          return <details key={key}>
+            <summary>{comparable?status+' · ':''}{item.kind} · {item.label}</summary>
+            {[left,right].map((entry,i)=>entry && <div key={i}>
+              <strong>Structure v{i?current.version:past?.version} · {entry.label}</strong>
+              {entry.details.map((line,j)=><p key={j}>{line}</p>)}
+            </div>)}
+          </details>
+        })}
+      </details>
+    })}
+  </details>
+}
+
 function ProcessHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string}) {
   const [all,show]=useState(false)
   const rows=processDifferences(past,current,scope)
@@ -139,6 +181,7 @@ function Relationships({from,to,scope}:{from?:Milestone;to:Milestone;scope:strin
   return <>
     <h3>{from ? title(from)+' → '+title(to) : 'Structure '+title(to)}</h3>
     <p>{from && from.recorded!==to.recorded ? 'v'+from.version+' · '+saved(from)+' / v'+to.version+' · ' : ''}{saved(to)}</p>
+    <EnterpriseGoals past={view.past} current={view.current} scope={scope}/>
     <ProcessHistory past={view.past} current={view.current} scope={scope}/>
     <WorkflowHistory past={view.past} current={view.current} scope={scope}/>
     {from && <label><input type="checkbox" checked={all} onChange={e=>show(e.target.checked)}/> Include unchanged relationships</label>}
