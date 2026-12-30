@@ -1467,6 +1467,10 @@ download. Use **rehearsal** before the Actions artifact expires. It installs
 the study build on a clean Windows runner and checks portfolio startup, notices,
 the optional connector and workspace preservation. It publishes nothing.
 
+After timing, the offline study recorder compares the running copy's
+**Copy build details** text with the selected candidate. Missing checks
+and mismatches remain visible but do not count toward study totals.
+
 The separate Windows upgrade rehearsal checks a company-specific process
 against its shared source. With compatible installers it also checks a saved
 workflow link, moves it to another step in a new revision, reopens the workspace

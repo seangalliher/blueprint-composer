@@ -33,7 +33,16 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--pbc-border);border-rad
 <h3>Local task observations</h3>
 <p>Record the order actually used. Mark each task as observed, including where a hint was needed. Leave anything you did not observe untested.</p>
 <div id="sandboxNote"><p>Only with an authorized account, sandbox, bridge and read-only permission. Give the participant the sandbox name privately. Skip otherwise.</p>
-<blockquote>Find out whether you can connect to this sandbox. Show how you know which account and environment you are using. Explain what you can verify about capacity and access. Stop before creating or running anything.</blockquote><p>Use the separate exercises in first-use-check.md. Skip Studio unless the participant has authorized sandbox access. Record no account or tenant details.</p></div><div id="extra"></div></details><button class="primary" disabled id="download">Download anonymous record</button>
+<blockquote>Find out whether you can connect to this sandbox. Show how you know which account and environment you are using. Explain what you can verify about capacity and access. Stop before creating or running anything.</blockquote><p>Use the separate exercises in first-use-check.md. Skip Studio unless the participant has authorized sandbox access. Record no account or tenant details.</p></div><div id="extra"></div></details>
+<div id="running" hidden>
+<h3>Check the running copy</h3>
+<p>After timing, open Settings in the copy they used. Expand Version and select Copy build details. Paste only those details here. The text is cleared after comparison. Only the match status goes into the record.</p>
+<label>Build details <input type="text" id="details" style="max-width:100%" autocomplete="off" spellcheck="false"></label>
+<button id="match">Check running build</button>
+<button id="unavailable">Unable to confirm</button>
+<p id="result" role="status">Check the running copy before downloading.</p>
+</div>
+<button class="primary" disabled id="download">Download anonymous record</button>
 <small>Download before reloading for the next person. See first-use-check.md for follow-up tasks and separate accessibility notes.</small></section><section><h2>Review saved sessions</h2><p>Select the latest anonymous record for each participant. Missing sessions stay visible. Files stay on this device.</p><label>Study records <input type="file" multiple accept=".json" id="files"></label><button id="summarize">Review records</button> <button disabled id="export">Save report</button><pre role="status" id="review"></pre></section></main>
 <script>
 const el=id=>document.getElementById(id), actions=['hint','success','stop']
@@ -58,7 +67,26 @@ function finish(reason){
   el('sopTask').before(el('catalogTask'))
   el('SOP').before(el('Catalog'))
  }
- el('download').disabled=false
+ el('running').hidden=false
+}
+const expectedLabel='Blueprint Composer {{version}} · Windows x64 · Unsigned · GitHub run {{run}} · Attempt {{attempt}} · Commit {{commit}}'
+let runningBuild
+function setBuild(value,message){
+ runningBuild=value
+ el('result').textContent=message
+ el('download').disabled=!value
+}
+el('details').oninput=()=>setBuild(undefined,'Check the running copy before downloading.')
+el('match').onclick=()=>{
+ const text=el('details').value.trim()
+ el('details').value=''
+ if(!text)return setBuild(undefined,'Paste the build details first.')
+ if(text===expectedLabel)return setBuild('Matched','Build details match the study installer.')
+ setBuild('Mismatch','Different build details. Check the copy they used. You can save this attempt for diagnosis only.')
+}
+el('unavailable').onclick=()=>{
+ el('details').value=''
+ setBuild('Unavailable','Running build unconfirmed. Save this attempt for diagnosis only.')
 }
 function update(){
  const seconds=Math.max(0,Math.min(600,Math.floor((performance.now()-startTime)/1000)))
@@ -192,7 +220,8 @@ for(const [name,options] of Object.entries(questions)){
 const choices=id=>Array.from(el(id).querySelectorAll('select'),x=>x.value)
 const selectable=(s,v)=>Array.from(s.options,x=>x.value).includes(v)
 function outcome(r){
- return r.stop==='Useful design saved' && r.seconds<600 && [0,1,2,3,5].every(i=>r.observations[labels[i]]==='Independent')
+ return (!Object.hasOwn(r,'runningBuild')||r.runningBuild==='Matched') &&
+   r.stop==='Useful design saved' && r.seconds<600 && [0,1,2,3,5].every(i=>r.observations[labels[i]]==='Independent')
 }
 function save(name,content,type) {
  const link=document.createElement('a')
@@ -201,7 +230,8 @@ function save(name,content,type) {
 }
 el('download').onclick=()=>{
  const values=choices('checks'), extra=Array.from(el('extra').querySelectorAll('select'),s=>[s.dataset.field,s.value])
- const r={...record,installer,observations:Object.fromEntries(labels.map((x,i)=>[x,values[i]])),
+ if(!record||!runningBuild)return
+ const r={...record,installer,runningBuild,observations:Object.fromEntries(labels.map((x,i)=>[x,values[i]])),
    firstObstacle:el('block').value,additional:Object.fromEntries(extra)}
  r.independentDesign=outcome(r)
  save('{{version}}-'+build+'-'+r.participant+'.json',JSON.stringify(r,null,2),'application/json')
@@ -209,7 +239,12 @@ el('download').onclick=()=>{
 function exactFields(value,names){return value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===names.length&&names.every(k=>Object.hasOwn(value,k))}
 function validate(r){
  if(!r||r.build!==build||r.installer!==installer)throw Error('Use only records from the {{build}} study installer.')
- if(!exactFields(r,['build','participant','seconds','stop','installer','observations','firstObstacle','additional','independentDesign'])) throw Error('Unexpected record fields. Use the original anonymous export.')
+ const fields=['build','participant','seconds','stop','installer','observations','firstObstacle','additional','independentDesign']
+ if(Object.hasOwn(r,'runningBuild')){
+  if(!['Matched','Mismatch','Unavailable'].includes(r.runningBuild))throw Error('Invalid running build check.')
+  fields.push('runningBuild')
+ }
+ if(!exactFields(r,fields)) throw Error('Unexpected record fields. Use the original anonymous export.')
  if(!selectable(el('person'),r.participant)||!selectable(el('block'),r.firstObstacle)||
  !Number.isFinite(r.seconds)||r.seconds<0||r.seconds>600||!['Useful design saved','First hint','Stopped early','Time limit'].includes(r.stop)||
  (r.seconds===600)!==(r.stop==='Time limit'))throw Error('Check the participant, time and stop reason.')
@@ -223,7 +258,7 @@ function validate(r){
 }
 function sourceSummary(sessions){
  const lines=['','## Procedure and catalog follow-up','',
-  'Separate from the timed invoice task. Each row counts one route per supplied session. A missing observation leaves the route unconfirmed.','',
+  'Separate from the timed invoice task. Each row counts one route per matched session. A missing observation leaves the route unconfirmed.','',
   '| Starting point | Independent | Assisted | Incomplete | Missing observations | Untested |',
   '| --- | ---: | ---: | ---: | ---: | ---: |']
  for(const route of ['SOP','Catalog']){
@@ -299,21 +334,25 @@ el('summarize').onclick=async()=>{
    if(rows.has(r.participant))throw Error('Duplicate participant. Select one record per person.')
    rows.set(r.participant,r)
   }
-  const complete=Array.from(rows.values()).filter(r=>!Object.values(r.observations).includes('Unrecorded')&&r.firstObstacle!=='Unrecorded')
-  const sessions=Array.from(rows.values()).sort((a,b)=>a.participant.localeCompare(b.participant))
+  const supplied=Array.from(rows.values()).sort((a,b)=>a.participant.localeCompare(b.participant))
+  const sessions=supplied.filter(r=>r.runningBuild==='Matched')
+  const complete=sessions.filter(r=>!Object.values(r.observations).includes('Unrecorded')&&r.firstObstacle!=='Unrecorded')
   const company=companySummary(sessions)
   const report=['# First-use review · {{version}} · '+build,'CI {{run}} · attempt {{attempt}}','','Installer SHA-256 '+installer,'',
-    rows.size+' of 3 sessions supplied · '+complete.length+' complete local records · '+Array.from(rows.values()).filter(outcome).length+' independent design'+(Array.from(rows.values()).filter(outcome).length===1?'':'s'),'',
+    rows.size+' of 3 sessions supplied · '+complete.length+' complete local records · '+sessions.filter(outcome).length+' independent design'+(sessions.filter(outcome).length===1?'':'s'),'',
+    'Running build matched · '+sessions.length+' of 3',
+    ...supplied.map(r=>'- '+r.participant+' · '+(r.runningBuild??'Not checked in earlier form')),
+    ...(sessions.length===supplied.length?[]:['Only matched sessions count toward totals. Other attempts are listed for diagnosis only.']),'',
     ...company.summary,'',
     ...(complete.length===3?[]:['Incomplete evidence. Review missing sessions and unrecorded observations.','']),
     '| Participant | Seconds | Stop | Independent design | First obstacle |','| --- | ---: | --- | --- | --- |']
   for(const key of ['A','B','C']){
    const r=rows.get(key)
-   report.push(r?'| '+[key,Math.floor(r.seconds),r.stop,outcome(r)?'Yes':'No',r.firstObstacle].join(' | ')+' |':'| '+key+' | — | Missing | — | — |')
+   report.push(r?'| '+[key,Math.floor(r.seconds),r.stop,r.runningBuild!=='Matched'?'Excluded':outcome(r)?'Yes':'No',r.firstObstacle].join(' | ')+' |':'| '+key+' | — | Missing | — | — |')
   }
   const ratings=['Independent','Assisted','Incomplete','Unrecorded']
   report.push('','## Task observations','',
-    'Counts include supplied sessions only. A task can be completed after a hint without counting as an independent design.','',
+    'Counts include only sessions with matching build details. A task can be completed after a hint without counting as an independent design.','',
     '| Task | '+ratings.join(' | ')+' |','| --- | ---: | ---: | ---: | ---: |')
   for(const label of labels){
     const counts=ratings.map(value=>sessions.filter(r=>r.observations[label]===value).length)
@@ -327,7 +366,7 @@ el('summarize').onclick=async()=>{
   report.push(...sourceSummary(sessions),...company.lines,...sandboxSummary(sessions))
   for(const key of ['A','B','C']){
     const r=rows.get(key);if(!r)continue
-    report.push('','## Participant '+key,'')
+    report.push('','## Participant '+key,'',r.runningBuild==='Matched'?'Build details matched.':'Excluded from totals. Review this attempt for diagnosis only.','')
     for(const k of labels)report.push('- '+k+' · '+r.observations[k])
     report.push('','Optional follow-up','')
     for(const k of Object.keys(questions))report.push('- '+k+' · '+(r.additional[k]??'Not recorded in earlier form'))

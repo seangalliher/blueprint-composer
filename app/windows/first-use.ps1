@@ -19,7 +19,7 @@ $template = Get-Content -LiteralPath "$PSScriptRoot/first-use.template.html" -Ra
 $css = Get-Content -LiteralPath "$PSScriptRoot/../src/index.css" -Raw
 $theme = [regex]::Match($css,':root\s*\{[^}]+\}').Value
 if (!$theme -or $theme.Contains('<')) { throw 'Check the app theme' }
-$html = $template.Replace('{{theme}}',$theme).Replace('{{version}}',$version).Replace('{{build}}',$build).
+$html = $template.Replace('{{theme}}',$theme).Replace('{{version}}',$version).Replace('{{build}}',$build).Replace('{{commit}}',$run.head_sha).
   Replace('{{run}}',$RunId).Replace('{{attempt}}',"$($run.run_attempt)").Replace('{{digest}}',$Digest)
 if ($html.Contains('{{')) { throw 'Incomplete first-use template' }
 $out = New-Item -ItemType Directory -Path $Destination

@@ -24,16 +24,21 @@ Open **Session.html** in Edge on the facilitator's machine. Under **Confirm
 the installer**, compare the expected SHA-256 with the independent study
 record and select the exact Setup file you will use. The timer stays disabled
 until the local bytes match. The tool does not copy, upload or run Setup.
-This checks the selected file only. After timing, use **Settings → Diagnostics →
-Copy build details** to check the installed commit, run and attempt against the
-study record before including the session. Use the release review
+This checks the selected file only. After timing, open **Settings** in
+the same running copy, expand **Version** and use **Copy build details**.
+Paste those details into **Check the running copy** in the recorder and
+select **Check running build**. A different Start menu installation can
+have the same version. The check compares the full commit, run and attempt
+and clears the pasted text. It cannot authenticate a modified installation.
+If the copy cannot be checked, select **Unable to confirm**. Preserve the
+attempt for diagnosis and repeat with a verified copy and a fresh participant. Use the release review
 only for preparation. Keep the guide, answers and timer off the participant's
 screen. Give them Returns.txt only during the follow-up.
 
 Download each anonymous record before reloading. Review A, B and C together
 on the same page to save the report. It rejects mixed installers and duplicate
-participants. The task table counts observed work across the supplied
-sessions. Missing participants stay outside the totals. An unrecorded
+participants. Only sessions with matching build details count toward totals.
+Older forms, unavailable details and mismatches remain visible for diagnosis. Missing participants stay outside the totals. An unrecorded
 observation means the facilitator still needs evidence. An incomplete task
 means the participant tried it and could not finish. Use the first obstacle
 counts to prioritize fixes, then inspect individual records for context.
@@ -42,7 +47,7 @@ cannot verify participant identity or replace observation.
 
 To check the recorder with synthetic cases, run
 `node app/windows/first-use-smoke.mjs <path-to-Session.html> <path-to-installer>` after installing
-the app's test dependencies. This contributes zero participant sessions.
+the app's test dependencies. Keep composer.build.json beside the installer. This contributes zero participant sessions.
 
 ## Starting conditions
 

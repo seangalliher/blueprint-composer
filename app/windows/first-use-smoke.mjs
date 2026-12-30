@@ -1,9 +1,12 @@
 import {chromium,expect} from '@playwright/test'
 import {pathToFileURL} from 'node:url'
-import {resolve} from 'node:path'
+import {resolve,dirname} from 'node:path'
 import {readFile} from 'node:fs/promises'
 if(!process.argv[2]||!process.argv[3])throw Error('Expected Session.html and the reviewed installer path')
 const setupPath=resolve(process.argv[3])
+const meta=JSON.parse(await readFile(resolve(dirname(setupPath),'composer.build.json'),'utf8'))
+const buildLabel='Blueprint Composer '+meta.version+' · Windows x64 · Unsigned · GitHub run '+meta.runId+
+ ' · Attempt '+meta.attempt+' · Commit '+meta.commit
 const records=[];const browser=await chromium.launch({channel:'msedge'})
 try {
  for(const action of ['hint','success','stop','timeout']){
@@ -33,6 +36,7 @@ try {
   await page.locator('#person').selectOption(['A','B','C','A'][records.length]); await page.locator('#start').click()
   await expect(setup).toBeDisabled()
   await expect(page.locator('#followup')).toBeHidden()
+  await expect(page.locator('#running')).toBeHidden()
   await page.clock.fastForward(action==='timeout'?601000:32000)
   if(action!=='timeout')await page.locator('#'+action).click()
   await page.locator('#followup > summary').click()
@@ -66,6 +70,35 @@ try {
    }
   }
   for(const select of await page.locator('#checks select').all())await select.selectOption('Independent')
+  const details=page.getByLabel('Build details',{exact:true})
+  const match=page.getByRole('button',{name:'Check running build'})
+  await expect(page.locator('#download')).toBeDisabled()
+  await match.click()
+  await expect(page.locator('#download')).toBeDisabled()
+  await page.getByRole('button',{name:'Unable to confirm'}).click()
+  await expect(page.locator('#result')).toContainText('unconfirmed')
+  const capture=async()=>{
+   const pending=page.waitForEvent('download',{timeout:4000})
+   await page.locator('#download').click()
+   return JSON.parse(await readFile(await (await pending).path(),'utf8'))
+  }
+  expect((await capture()).runningBuild).toBe('Unavailable')
+  for(const wrong of [buildLabel+' private text',buildLabel.slice(0,-1),buildLabel.replace('Attempt ','Attempt 9'),buildLabel.replace('run ','run 9')]){
+   await details.fill(wrong)
+   await expect(page.locator('#download')).toBeDisabled()
+   await match.click()
+   await expect(details).toHaveValue('')
+   await expect(page.locator('#result')).toContainText('Different build')
+  }
+  const mismatch=await capture()
+  expect(mismatch.runningBuild).toBe('Mismatch')
+  expect(mismatch.independentDesign).toBe(false)
+  expect(JSON.stringify(mismatch)).not.toContain('GitHub run')
+  await details.fill(buildLabel)
+  await expect(page.locator('#download')).toBeDisabled()
+  await match.click()
+  await expect(details).toHaveValue('')
+  await expect(page.locator('#result')).toContainText('details match')
   const download=page.waitForEvent('download',{timeout:4000})
   await page.locator('#download').click()
   const data=JSON.parse(await readFile(await (await download).path(),'utf8'))
@@ -103,6 +136,18 @@ await check([{...a,extra:'unexpected'}],'Unexpected')
 await check([{...a,observations:{...a.observations,extra:'unexpected'}}],'Check the observation')
 await check([a,b,{...c,firstObstacle:'Unrecorded'}],'Incomplete evidence',true)
 await check([a,a],'Duplicate')
+await check([{...b,runningBuild:'other'}],'Invalid running build')
+const legacy={...b}
+delete legacy.runningBuild
+for(const row of [legacy,{...b,runningBuild:'Mismatch',independentDesign:false},{...b,runningBuild:'Unavailable',independentDesign:false}]){
+ await check([a,row,c],'2 complete local records · 0 independent designs',true)
+ await expect(page.locator('#review')).toContainText('Running build matched · 2 of 3')
+ await expect(page.locator('#review')).toContainText('B | 32 | Useful design saved | Excluded')
+ await expect(page.locator('#review')).toContainText('| SOP | 0 | 0 | 0 | 0 | 2 |')
+}
+await check([{...b,runningBuild:'Mismatch'}],'conflicts')
+await check([legacy],'Not checked in earlier form',true)
+await expect(page.locator('#review')).toContainText('Running build matched · 0 of 3')
 await check([a,{...b,installer:'other'}],a.build+' study installer')
 await check([{...a,independentDesign:true}],'conflicts')
 await check([{...b,participant:'D'}],'Check the participant')
