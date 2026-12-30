@@ -22,6 +22,13 @@ series baseline for later measurements. Keep earlier decisions visible when
 reports are superseded. Use the reporting cutoff on reads and reject historical
 cutoffs on writes. Keep these local records outside shared exports.
 
+Optional supporting versions belong to the dated owner report. Retain
+its source reference with each period. Show these labels as reported,
+without inferring run history or matching them to today's inventory by
+name. Keep references and labels local. A missing version remains unknown.
+Allow a reviewer to trace the confirmed group totals to each included
+site's numerator, denominator and supporting evidence.
+
 ## Validation
 
 Exercise stale or interrupted coverage, unknowns, conflicting saves,

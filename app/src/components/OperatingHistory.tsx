@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { SupportingVersions, VersionFields } from './SupportingVersions'
+import { operatingInput } from '../domain/operating-history'
 import { OperatingImpact } from './OperatingImpact'
 import { ProcessComponents } from './ProcessComponents'
 import { ReportDesign } from './ReportedDesign'
@@ -19,6 +21,7 @@ function Observation({ report: r }: { report: Report }) {
       <small>
         {r.start} to {r.end} UTC · {r.reference} · Recorded {new Date(r.recorded).toLocaleString()}
       </small>
+      {r.supportingVersions && <SupportingVersions entries={r.supportingVersions}/>}
     </div>
   )
 }
@@ -498,7 +501,17 @@ export function OperatingHistory({
           onSubmit={async (e) => {
             e.preventDefault()
             if (busy || !confirmed) return
-            const values = Object.fromEntries(new FormData(e.currentTarget))
+            const form = new FormData(e.currentTarget)
+            const versions = form.getAll('automationType').map((kind,i)=>({
+              kind,name:form.getAll('automationName')[i],version:form.getAll('automationVersion')[i],
+            }))
+            const supportingVersions = operatingInput.shape.supportingVersions.safeParse(versions.length?versions:undefined)
+            if (!supportingVersions.success) {
+              say('Enter a name and version for each component. List each agent or workflow only once.')
+              return
+            }
+            for(const key of ['automationType','automationName','automationVersion'])form.delete(key)
+            const values = Object.fromEntries(form)
             if (String(values.end) < String(values.start)) {
               say('The last confirmed day must be on or after the first day.')
               return
@@ -515,6 +528,7 @@ export function OperatingHistory({
                   method: 'POST',
                   body: JSON.stringify({
                     ...values,
+                    supportingVersions: supportingVersions.data,
                     process: process.source,
                     confirmed: true,
                     fingerprint: data.fingerprint,
@@ -576,6 +590,7 @@ export function OperatingHistory({
               Source reference
               <input name="reference" required maxLength={160} />
             </label>
+            <VersionFields changed={()=>{mark(true);confirm(false)}}/>
             <label>
               Confirm owner role · {fieldValue(process, 'owner')}
               <input name="owner" required maxLength={160} />

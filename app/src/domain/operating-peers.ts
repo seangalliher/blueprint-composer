@@ -56,6 +56,8 @@ export function peer(row:SavedImpact,company:string,rows:SavedImpact[],reports:R
   const stable=!row.plan && !row.rolloutEvidence && !transition && a.previous===b.previous && !reports.some(r=>
     reportKey(r)===reportKey(a) && r.previous>a.previous && r.end>=row.selection.compare && r.start<=row.selection.date)
   return {company,companyId:b.company,target:b.target,process:b.name,recorded:row.recorded,
+    evidence:[a,b].map(r=>({reference:r.reference,owner:r.owner,start:r.start,end:r.end,
+      supportingVersions:r.supportingVersions})),
     sources:[row.baseline.before.source,row.after.source],controls:[a.control,b.control],timing:timing(row),
     revisions:[a,b].map(r=>'Process v'+r.version+' · Blueprint v'+r.revision),
     stable,result,gaps}

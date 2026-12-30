@@ -111,7 +111,13 @@ it('separates site coverage from parallel plans and preserves reports without ER
     for(const patch of [{owner:'Other'},{confirmed:false},{end:'2024-01-01'},{end:'9999-01-01'},
       {process:shared.id},{fingerprint:'a'.repeat(64)},{revision:7}]) expect(()=>record({...base,...patch})).toThrow()
     expect(()=>db.confirmManualWork(other.id,base)).toThrow()
-    record(base)
+    const agent={kind:'Agent',name:'Triage',version:'v2'}
+    const supportingVersions=[agent,{kind:'Workflow',name:'Triage',version:'v4'}]
+    for(const invalid of [[],[agent,{...agent,name:' TRIAGE '}],[{...agent,version:' '}],[{...agent,kind:'Other'}],
+      [{...agent,secret:'excluded'}],Array.from({length:21},(_,i)=>({...agent,name:String(i)}))]){
+      expect(()=>record({...base,supportingVersions:invalid})).toThrow()
+    }
+    record({...base,supportingVersions})
     expect(()=>record(base)).toThrow()
     record({...base,previous:1,target:'South'})
     record({...base,previous:2,target:'NORTH',start:'2025-01-10',end:'2025-01-12',control:'Dual signature'})
@@ -125,6 +131,9 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(plans[0].schedule?.owner).toBe('Lead')
     expect(JSON.stringify(plans)).not.toContain('Local register')
     expect(reports).toHaveLength(3)
+    expect(reports[0].supportingVersions).toEqual(supportingVersions)
+    expect(reports[1].supportingVersions).toBeUndefined()
+    expect(JSON.stringify(plans)).not.toContain('supportingVersions')
     expect(db.companyChanges(other.id).reports).toEqual([])
     const at=(date:string)=>asOf(source,plans,reports,date)
     expect(at('2025-01-10')).toMatchObject({total:1,operating:1,proposed:1,unknown:0})

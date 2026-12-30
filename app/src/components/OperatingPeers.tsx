@@ -1,3 +1,4 @@
+import {SupportingVersions} from './SupportingVersions'
 import {SiteMix} from './SiteMix'
 import {useEffect,useState} from 'react'
 import {comparison,type Peer,type Role} from '../domain/operating-peers'
@@ -7,6 +8,20 @@ import {requestJson} from '../ui/workbench'
 type Props={row:SavedImpact;cutoff:string}
 type Options={selected:Peer;options:Peer[];relative:Peer[]}
 const n=(v:number)=>v.toLocaleString('en-US',{maximumFractionDigits:3})
+
+function Evidence({site:s}:{site:Peer}){
+  return <>
+    {s.evidence.map((entry,i)=>{
+      const totals=i?s.result?.after:s.result?.before
+      return <div key={i}>
+        <strong>{i?'Follow-up':'Baseline'} · {s.revisions[i]}</strong>
+        <p>{entry.owner} · {entry.start} to {entry.end} · {entry.reference} · {s.controls[i]}</p>
+        <SupportingVersions entries={entry.supportingVersions}/>
+        <p>{s.sources[i]}{totals && ' · '+n(totals.minutes)+' minutes · '+n(totals.reopened)+' reopened · '+n(totals.cases)+' cases'}</p>
+      </div>
+    })}
+  </>
+}
 
 function Site({site:s}:{site:Peer}){
   const r=s.result
@@ -19,7 +34,7 @@ function Site({site:s}:{site:Peer}){
       Baseline {start(s.timing.compare,s.timing.days)} – {s.timing.compare} · Follow-up {start(s.timing.date,s.timing.days)} – {s.timing.date}</p>}
     <details>
       <summary>Review evidence · {s.recorded.slice(0,10)} UTC</summary>
-      {s.sources.map((source,i)=><p key={i}>{i?'Follow-up':'Baseline'} · {source} · {s.revisions[i]} · {s.controls[i]}</p>)}
+      <Evidence site={s}/>
       <p>{s.timing?.began && 'Rollout began '+s.timing.began+' · '}{s.stable?'Same report throughout':'Unsuitable as a reference'}</p>
     </details>
   </div>
@@ -64,6 +79,13 @@ function Choose({selected,options,relative}:{selected:Peer;options:Peer[];relati
             </div>)}
           {group.filter(s=>s.result!.breach || s.result!.delta>0 || s.result!.percentagePoints>0).map((s,i)=>
             <p key={i}>Check {s.company} · {s.target} · {s.result!.breach?'Reopening ceiling exceeded':'Local regression'}</p>)}
+          <details>
+            <summary>Trace totals to site evidence</summary>
+            {group.map((s,i)=><details key={i}>
+              <summary>{s.company} · {s.target} · {s.process}</summary>
+              <Evidence site={s}/>
+            </details>)}
+          </details>
           {offset && <p>Beyond the change at {reference.target} · {n(Math.abs(offset.minutes))} min {offset.minutes<=0?'less':'more'} per case ·
             Reopening difference {n(offset.points)} percentage points.</p>}
           <small>Totals use case counts. A shift in volume between sites can change the trend.

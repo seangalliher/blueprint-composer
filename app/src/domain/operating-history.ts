@@ -2,6 +2,12 @@ import { z } from 'zod'
 import type { Baseline, CompanyChange, ChangeView } from './company-change.js'
 
 const text = z.string().trim().min(1).max(160)
+const support = z.strictObject({
+  kind: z.enum(['Agent','Workflow']),
+  name: text,
+  version: text,
+})
+export const supportLimit = 20
 export const operatingInput = z
   .strictObject({
     fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
@@ -13,6 +19,9 @@ export const operatingInput = z
     owner: text,
     control: z.string().trim().min(1).max(600),
     reference: text,
+    supportingVersions: z.array(support).min(1).max(supportLimit).refine(rows =>
+      new Set(rows.map(r=>JSON.stringify([r.kind,r.name.normalize('NFKC').toLowerCase()]))).size===rows.length
+    ).optional(),
     confirmed: z.literal(true),
   })
   .refine((x) => x.start <= x.end)

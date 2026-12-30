@@ -43,6 +43,14 @@ it('detects an apparent improvement caused by moving cases to the faster site',(
   expect(comparison([main,ref]).overall?.mix).toBeNull()
 })
 
+it('keeps each owner reference and version on the matching period without inventing earlier versions',()=>{
+  const supportingVersions=[{kind:'Agent' as const,name:'Review',version:'2025.2'}]
+  const site=peer({...row,beforeReport:{...report,reference:'Log A'},
+    afterReport:{...report,reference:'Log B',supportingVersions}},'North',[],[report])!
+  expect(site.evidence).toMatchObject([{reference:'Log A'},{reference:'Log B',supportingVersions}])
+  expect(site.evidence[0].supportingVersions).toBeUndefined()
+})
+
 it('weights by cases, preserving the smaller company regression',()=>{
   const small={...before,cases:100,eligible:100,minutes:2000,reopened:2}
   const local=peer({...row,beforeReport:other,afterReport:other,baseline:{...row.baseline,before:small},

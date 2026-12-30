@@ -409,6 +409,19 @@ Follow-ups against a planned baseline span changes of operating report.
 The trend respects corrections and reporting cutoffs. Historical reviews
 are retained even when later reports disqualify them from the trend.
 
+### Trace group results to a team
+
+When recording manual work, use **Add agent or workflow version** to list
+supporting automation documented in the team's source reference. Enter up
+to 20 distinct components, with one version each for the reported dates.
+Use separate reports when a version changes. These labels record what the
+owner reported. They cannot verify execution or establish cause.
+
+In **Compare sites across companies**, confirm the selection and expand
+**Trace totals to site evidence**. Choose a site to inspect both periods,
+including minutes, reopened cases, case counts and component versions.
+An unchanged reference site stays outside the total.
+
 ### Explain an unfair comparison
 
 If one team handled simpler cases this month, open **What could skew the
