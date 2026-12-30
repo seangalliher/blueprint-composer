@@ -27,6 +27,12 @@ portable designs. Opening history makes no changes to the workspace or Studio.
 
 ## Shared workflow evidence
 
+Compare participation independently from Studio revisions. Match the
+company and process identity on both sides. Infer a local link change
+only across the same blueprint revision with complete link inventories.
+A process missing from either snapshot or a different design revision
+requires review. Never infer a Studio deployment or retirement.
+
 Group links to each pinned design by a digest of the Studio environment
 and workflow identifier. Return the display name and, only for saved service
 checks, lifecycle and a digest of the known revision. Keep grouping local

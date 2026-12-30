@@ -36,6 +36,11 @@ filter. A revision shows only the relationships that were saved with it.
   owner, approval step, skill rule and business skill read step. A missing
   binding needs review. Older saves without this history stay unknown.
   These links describe the local design and cannot confirm installation.
+  In **Workflow links**, check which company processes gained or lost a
+  link even when the total stayed the same. Open a workflow to see the
+  process owners. **Check links** means that a changed blueprint or
+  incomplete history prevents confirming a difference. A local link
+  change does not tell you whether a workflow is running.
   **Include unchanged processes**
   lets you check what stayed the same during an ownership change. These are
   designs at save time. Their presence does not establish when a company

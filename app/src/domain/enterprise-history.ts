@@ -72,6 +72,16 @@ function conflict(uses:Use[]) {
     new Set(uses.map(u=>u.link.stage).filter(s=>s!=='unknown')).size>1
 }
 
+function participation(use:Use,other:EnterpriseSnapshot|undefined,later:boolean) {
+  if(!other) return ''
+  const peer=other.processes?.[use.company]?.items.find(p=>p.id===use.process.id)
+  if(peer?.workflows?.some(w=>w.id===use.link.id)) return 'Linked in both designs'
+  if(peer && peer.revision!==use.process.revision) return 'Check links · Blueprint revision changed'
+  if(!peer || peer.workflows?.length!==peer.links || use.process.workflows?.length!==use.process.links)
+    return 'Check links · Incomplete history'
+  return later?'Link added':'Link removed'
+}
+
 export function workflowDifferences(past:EnterpriseSnapshot|undefined,current:EnterpriseSnapshot,scope='') {
   const a=linkedProcesses(past,scope), b=linkedProcesses(current,scope)
   return [...new Set([...a.keys(),...b.keys()])].map(id=>{
@@ -84,7 +94,13 @@ export function workflowDifferences(past:EnterpriseSnapshot|undefined,current:En
       : before[0].link.revision!==after[0].link.revision ? 'Revision changed'
       : before[0].link.stage!==after[0].link.stage && [...before,...after].every(u=>u.link.stage!=='unknown') ?
         'Studio state changed' : 'Same revision'
-    return {id,before,after,status}
+    const earlier=before.map(use=>participation(use,current,false))
+    const later=after.map(use=>participation(use,past,true))
+    const changes=[...earlier,...later]
+    const added=changes.filter(c=>c==='Link added').length
+    const removed=changes.filter(c=>c==='Link removed').length
+    const check=changes.some(c=>c.startsWith('Check links'))
+    return {id,before,after,status,earlier,later,added,removed,check}
   })
 }
 

@@ -186,6 +186,10 @@ try {
       }
       p.links=1
       p.workflows=[{id:'shared',name:'Check invoice',stage:'draft',revision:'saved-'+json.version}]
+      if((json.version===3)===(p.owner==='Joint venture finance')){
+        p.workflows.push({id:'routing',name:'Route review',stage:'draft',revision:'constant'})
+        p.links++
+      }
     }
     await route.fulfill({response,json})
   })
@@ -227,6 +231,11 @@ try {
   await links.locator('summary').filter({hasText:'Revision changed · Check invoice'}).press('Enter')
   await expect(links.getByText('Structure v3 · 2 links')).toBeVisible()
   await expect(links).toContainText('Joint venture finance')
+  const routing=links.locator('details').filter({hasText:'Route review'})
+  await routing.locator('summary').press('Enter')
+  await expect(routing).toContainText('0 added · 1 removed · Check links')
+  await expect(routing).toContainText('Link removed · Parent')
+  await expect(routing).toContainText('Check links · Blueprint revision changed · Joint venture')
   await checkAccess(page,'Enterprise workflow evidence')
   await timeline.getByLabel('Company today').selectOption({label:'Parent'})
   await expect(designs).toContainText('Process designs · 1 · 0 revised')

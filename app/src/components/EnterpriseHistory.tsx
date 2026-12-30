@@ -17,13 +17,17 @@ function WorkflowHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:
     <summary>Workflow links · {rows.length}{past && ' · '+rows.filter(r=>r.status==='Revision changed').length+' revised'}</summary>
     <p>Only links saved against each blueprint revision are shown. Studio checks may be from different dates.
       A missing link does not establish removal. Check the process history for gaps.</p>
-    {rows.map(({id,before,after,status},i)=><details key={id}>
-      <summary>{status} · {(after[0] ?? before[0]).link.name} · Link {i+1}</summary>
+    {rows.map(({id,before,after,status,earlier,later,added,removed,check},i)=><details key={id}>
+      <summary>{status} · {(after[0] ?? before[0]).link.name} · Link {i+1}
+        {added+removed>0 && ` · ${added} added · ${removed} removed`}
+        {check && ' · Check links'}
+      </summary>
       {[before,after].map((uses,j)=>{
         const s=j?current:past
         return s && <div key={s.version}>
           <strong>Structure v{s.version} · {uses.length} {uses.length===1?'link':'links'}</strong>
           {uses.map(({company,process,link},k)=><p key={k}>
+            {past && <strong>{(j?later:earlier)[k]} · </strong>}
             {s.labels[company]} · {process.name} · Blueprint v{process.revision}<br/>
             Owner · {process.owner} · {process.metric}<br/>
             {link.name} · {link.stage==='unknown'?'Studio state unknown':'Saved as '+link.stage}

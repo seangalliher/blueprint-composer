@@ -103,7 +103,15 @@ it('compares saved workflow revisions across adopters only with consistent Studi
     link(1,'private-two',false)
     expect(workflowDifferences(first,capture())[0].status).toBe('Revision unconfirmed')
     link(1,'private-two',true,'b')
-    expect(workflowDifferences(first,capture()).map(r=>r.status).sort()).toEqual(['Later record only','Revision changed'])
+    const moved=capture()
+    expect(workflowDifferences(next,moved).find(r=>r.status==='Same revision')).toMatchObject({
+      added:0,removed:1,check:false,earlier:expect.arrayContaining(['Link removed','Linked in both designs'])})
+    expect(workflowDifferences(next,moved,buyer.id)[0]).toMatchObject({added:0,removed:0,check:false})
+    expect(workflowDifferences(next,moved).find(r=>r.status==='Later record only')).toMatchObject({added:1})
+    const legacy=structuredClone(moved)
+    delete legacy.processes![plant.id].items[0].workflows
+    expect(workflowDifferences(next,legacy)[0]).toMatchObject({removed:0,check:true})
+    expect(workflowDifferences(first,moved).map(r=>r.status).sort()).toEqual(['Later record only','Revision changed'])
   } finally {db.close();rmSync(path,{recursive:true,force:true})}
 })
 
