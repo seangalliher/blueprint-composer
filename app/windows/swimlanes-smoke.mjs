@@ -299,9 +299,14 @@ try {
     const entry=later.edges.find(e=>e.to===approval.id)
     const target=later.nodes.find(n=>n.kind==='action' && n.label.includes('Proposed AP resolution'))
     const reject=json.before.edges.find(e=>e.from===earlier && /reject/i.test(e.label))
-    later.nodes.push({...approval,id:'alternate',label:'Alternate reviewer'})
+    const end=later.edges.find(e=>e.from===target.id).to
+    later.nodes.push({...approval,id:'alternate',label:'Alternate reviewer'},
+      {...approval,id:'optional-note',kind:'decision',label:'Save a note?'})
     later.edges.push({from:entry.from,to:'alternate'},
-      {from:'alternate',to:target.id,label:reject.label})
+      {from:'alternate',to:target.id,label:reject.label},
+      {from:'alternate',to:'optional-note',label:'Approved'},
+      {from:'optional-note',to:target.id,label:'Yes'},
+      {from:'optional-note',to:end,label:'No'})
     await route.fulfill({response,json})
   },{times:1})
   await button('Trace changes').click()
@@ -316,10 +321,13 @@ try {
   await expect(stepPicker).toBeFocused()
   const skippedOutcome=comparison.locator('.step-map-review li').filter({hasText:/Alternate reviewer · .*reject.* cannot reach outcome/i})
   await expect(skippedOutcome.first()).toBeVisible()
+  const shortcut=comparison.locator('.step-map-review li').filter({hasText:/Alternate reviewer · Approved can now reach Resolution draft retained without action · Proposed AP resolution note/i})
+  await expect(shortcut).toBeVisible()
   await checkAccess(page,'Split approval decision')
   await button('Undo link').click()
   await expect(splitRisk).toHaveCount(0)
   await expect(skippedOutcome).toHaveCount(0)
+  await expect(shortcut).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(comparison).not.toBeVisible()
   await button('Edit diagram').click()

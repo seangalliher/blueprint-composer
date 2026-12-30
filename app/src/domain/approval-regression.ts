@@ -2,6 +2,8 @@ import type { adoptionImpact } from './adoption-impact'
 import { controlChanges, missingOwner } from './control-changes.js'
 import type { Blueprint } from './contracts.js'
 
+type Branch = {name:string; steps:Set<string>; ambiguous:boolean; entry:string; stopAt:Set<string>}
+
 // Follow every possible route, including retries. Conditions aren't evaluated here.
 export function controlGraph(b: Blueprint) {
   const nodes = new Map(b.nodes.map(n=>[n.id,n]))
@@ -34,11 +36,11 @@ export function controlGraph(b: Blueprint) {
   // A return to this approval starts a new decision. Do not count actions
   // reached after that decision against the original outcome.
   function branches(id:string, stopAt = new Set([id])) {
-    const result = new Map<string, {name:string, steps:Set<string>, ambiguous:boolean}>()
+    const result = new Map<string, Branch>()
     for (const exit of edges.get(id) ?? []) {
       const label=exit.label?.trim()
       const key=label ? 'label:'+label : 'step:'+exit.to
-      const branch=result.get(key) ?? {name:label || nodes.get(exit.to)!.label,steps:new Set<string>(),ambiguous:false}
+      const branch=result.get(key) ?? {name:label || nodes.get(exit.to)!.label,steps:new Set<string>(),ambiguous:false,entry:exit.to,stopAt}
       if (result.has(key)) branch.ambiguous=true
       for (const next of pathsAvoiding(stopAt,exit.to).keys()) branch.steps.add(next)
       result.set(key,branch)
@@ -74,9 +76,40 @@ export function controlGraph(b: Blueprint) {
 
 type Graph = NonNullable<ReturnType<typeof controlGraph>>
 
+type Exits = ReturnType<Graph['branches']>
+
+// Reachability alone misses shortcuts. Remove each earlier action in turn,
+// then all its mapped counterparts together. A common destination must have
+// required the action on this particular exit, even if another exit bypassed it.
+export function actionShortcuts(
+  before:Graph, prior:Branch, after:Graph, branch:Branch,
+  successors:(id:string)=>string[],
+) {
+  if(prior.ambiguous || branch.ambiguous)return []
+  const warnings:string[]=[]
+  for(const id of prior.steps){
+    const action=before.nodes.get(id)!
+    if(action.kind!=='action')continue
+    const mapped=successors(id).filter(key=>branch.steps.has(key) && after.nodes.get(key)?.kind==='action')
+    if(!mapped.length || mapped.includes(branch.entry))continue
+    const bypass=after.pathsAvoiding(new Set([...branch.stopAt,...mapped]),branch.entry)
+    if(!bypass.size)continue
+    const original=before.pathsAvoiding(new Set([...prior.stopAt,id]),prior.entry)
+    for(const key of prior.steps){
+      if(key===id || original.has(key))continue
+      const kind=before.nodes.get(key)!.kind
+      if(kind!=='action' && kind!=='end')continue
+      const target=successors(key).find(next=>bypass.has(next) && after.nodes.get(next)?.kind===kind)
+      if(!target)continue
+      warnings.push(branch.name+' can now reach '+after.nodes.get(target)!.label+' without action · '+action.label)
+      break
+    }
+  }
+  return warnings
+}
+
 // A changed label may mean a new route or a rename. Show both footprints
 // without inferring equivalence from the destination or the order of exits.
-type Exits = ReturnType<Graph['branches']>
 export function exitSummary(graph: Graph, exit: { name: string; steps: Set<string> }) {
   const targets = [...exit.steps].map(id => graph.nodes.get(id)!)
     .filter(n => n.kind === 'action' || n.kind === 'end')
@@ -160,6 +193,7 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
           if (!prior) continue
           if (branch.ambiguous || prior.ambiguous)
             review.push('Multiple exits named '+branch.name+'. Review each path.')
+          issues.push(...actionShortcuts(a,prior,b,branch,id=>[id]))
           for (const target of prior.steps) {
             const previous=a.nodes.get(target)!
             if ((previous.kind==='action' || previous.kind==='end') &&

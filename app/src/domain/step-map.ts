@@ -1,5 +1,5 @@
 import { sameEvidence, missingOwner } from './control-changes.js'
-import { controlGraph, exitSummary, finalReviewPaths } from './approval-regression.js'
+import { actionShortcuts, controlGraph, exitSummary, finalReviewPaths } from './approval-regression.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts.js'
 
@@ -99,6 +99,8 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
             concerns.push(prefix + 'Multiple exits named ' + exit.name + '. Review each path.')
             continue
           }
+          for (const warning of actionShortcuts(earlier,original,later,exit,id=>destinations.get(id) ?? []))
+            concerns.push(prefix + warning)
           const group = matched.get(previous) ?? []
           group.push({reviewer:check.label, steps:exit.steps})
           matched.set(previous,group)

@@ -1088,7 +1088,12 @@ For an approval mapped to one later approval, Trace changes compares matching
 outcome labels and follows mapped actions up to the next visit to that
 approval. Unlabeled exits need a one-to-one link between their destination
 steps. Review repeated labels and any new or missing action, even if the
-end result looks unchanged. If either a manager or a delegate could approve an action, a new
+end result looks unchanged. Check for shortcuts as well. For example, the
+Approve route might still offer to save a note but also reach the same end
+without saving it. Composer flags a newly optional action on that exit even
+if Reject always skipped it. The warning identifies a possible route in the
+diagram. Verify the condition and the actual workflow separately.
+If either a manager or a delegate could approve an action, a new
 route past both reviewers is flagged on each alternative. An earlier intake
 approval does not replace the final manager or delegate review. Trace changes
 shows one example path. A new reviewer on an alternate route gets a separate

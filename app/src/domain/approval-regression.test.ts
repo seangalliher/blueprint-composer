@@ -25,6 +25,39 @@ it.each([' TBD ', 'unknown', 'Unassigned', '  '])('treats a placeholder reviewer
   expect(inspectLinks(shared, next, initialLinks(shared, next)).forward[1].concerns).toContain('Missing owner')
 })
 
+it('warns when an approval exit can newly skip a still-reachable action on the way to the same end',()=>{
+  const before=structuredClone(shared)
+  before.nodes.push(node('route','decision'))
+  before.edges[1]={...edge('review','route'),label:'Approve'}
+  // Rejection already reaches the common end without saving. Only approval requires the action.
+  before.edges[2]={...edge('review','finish'),label:'Reject'}
+  before.edges.push(edge('route','save'))
+  const after=structuredClone(before)
+  after.edges.push(edge('route','finish'))
+  const warning='Approve can now reach finish without action · save'
+  expect(checkApprovals(before,after)?.[0].issues).toContain(warning)
+  expect(inspectLinks(before,after,initialLinks(before,after)).forward[1].concerns).toContain(warning)
+  expect(checkApprovals(after,after)?.[0].issues).not.toContain(warning)
+  expect(inspectLinks(after,after,initialLinks(after,after)).forward[1].concerns).not.toContain(warning)
+})
+
+it('checks a split reviewer by mapped identity and stops at a further approval',()=>{
+  const before=structuredClone(shared)
+  before.edges[1].label='Approve'
+  const after=structuredClone(before)
+  after.nodes[2].id='record'
+  after.edges=after.edges.map(e=>({...e,from:e.from==='save'?'record':e.from,to:e.to==='save'?'record':e.to}))
+  after.nodes.push(node('delegate','approval'),node('route','decision'))
+  after.edges.push(edge('start','delegate'),{...edge('delegate','route'),label:'Approve'},edge('route','record'),edge('route','review'))
+  const links=[...initialLinks(before,after),{from:'review',to:'delegate'},{from:'save',to:'record'}]
+  const review=()=>inspectLinks(before,after,links).forward[1].concerns.filter(s=>s.includes('without action'))
+  expect(review()).toEqual([])
+  after.edges.push(edge('route','finish'))
+  expect(review()).toEqual(['delegate · Approve can now reach finish without action · save'])
+  after.edges.push({...edge('delegate','finish'),label:'Approve'})
+  expect(review()).toEqual([])
+})
+
 it('surfaces both sides of an unmatched approval exit without guessing that it was renamed', () => {
   const before = structuredClone(shared)
   before.edges[1].label = 'Approved'
