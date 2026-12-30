@@ -1,7 +1,18 @@
 import { expect, it } from 'vitest'
-import { checkReceiptResponse } from './receipt-response'
+import { checkReceiptResponse, receiptSourceDifference } from './receipt-response'
 import examples from './split-receipts.json'
 import invoice from './invoice-lines.json'
+
+it('compares the complete inert source and reports only a line number',()=>{
+  const source='# template\ndef main(inputs):\n    return 1\n'
+  expect(receiptSourceDifference(source.replaceAll('\n','\r\n'),source)).toBeUndefined()
+  for(const text of [source.trimEnd(),source+'private',source.replace('    ','\t'),source.replace('1','0')]){
+    expect(receiptSourceDifference(text,source)).toMatch(/^First difference at line [34]\./)
+    expect(receiptSourceDifference(text,source)).not.toContain('private')
+  }
+  expect(receiptSourceDifference('',source)).toContain('Paste')
+  expect(receiptSourceDifference('x'.repeat(16385),source)).toContain('too long')
+})
 
 it('accepts every bundled result independent of object key order', () => {
   for (const {expected} of [...examples, ...invoice.cases]) {

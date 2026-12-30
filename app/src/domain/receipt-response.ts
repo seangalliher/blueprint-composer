@@ -4,6 +4,17 @@ import multiple from './invoice-lines.json'
 
 type Expected = (typeof single)[number]['expected'] | (typeof multiple.cases)[number]['expected']
 
+// Compare inert text only. Keep indentation, comments and final newlines significant.
+export function receiptSourceDifference(raw:string,expected:string) {
+  if(!raw.trim())return 'Paste the saved example to compare it.'
+  if(raw.length>16384)return 'Source too long. Use only the bundled example.'
+  const lines=(text:string)=>text.replaceAll('\r\n','\n').split('\n')
+  const actual=lines(raw), original=lines(expected)
+  for(let i=0;i<Math.max(actual.length,original.length);i++){
+    if(actual[i]!==original[i])return 'First difference at line '+(i+1)+'. Review the source before testing.'
+  }
+}
+
 // Traverse only the bundled contract. Never reflect pasted keys or values in feedback.
 function difference(expected: unknown, actual: unknown, field: string): string | undefined {
   if (expected === actual) return

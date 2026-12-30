@@ -1,28 +1,63 @@
 import { useState } from 'react'
-import { checkReceiptResponse } from '../domain/receipt-response'
+import { checkReceiptResponse, receiptSourceDifference } from '../domain/receipt-response'
 import invoiceSource from '../domain/invoice-lines.py?raw'
 import invoice from '../domain/invoice-lines.json'
 import lineSource from '../domain/split-receipts.py?raw'
 import cases from '../domain/split-receipts.json'
 
+function SourceCheck({source}:{source:string}){
+  const [text,setText]=useState('')
+  const [message,show]=useState('')
+  function clear(){setText('');show('')}
+  return <details onToggle={event=>{if(!event.currentTarget.open)clear()}}>
+    <summary>Compare saved source</summary>
+    <p>Reopen the test node and paste only this example. Composer compares text locally without running it.
+      Check the input mappings and review routes separately.</p>
+    <label>Saved example source<textarea rows={5} value={text} autoComplete="off" spellCheck={false}
+      onChange={e=>{setText(e.target.value);show('')}}/></label>
+    <button type="button" onClick={()=>show(receiptSourceDifference(text,source) ??
+      'Source text matches this example. Only line ending style is ignored.')}>Compare source</button>
+    <button type="button" disabled={!text && !message} onClick={clear}>Clear source</button>
+    <p role="status">{message}</p>
+  </details>
+}
+
 function SampleCheck({expected}: {expected: Parameters<typeof checkReceiptResponse>[1]}) {
   const [raw, edit] = useState('')
   const [feedback, say] = useState('')
+  const [firstMatched,match]=useState(false)
+  const [repeat,setRepeat]=useState('')
+  const [second,report]=useState('')
+  function reset(value:string){
+    edit(value);say('');match(false);setRepeat('');report('')
+  }
   return <details onToggle={event => {
-    if (!event.currentTarget.open) { edit(''); say('') }
+    if (!event.currentTarget.open) reset('')
   }}>
     <summary>Check a sample response</summary>
     <p>Use only the invented example above. The comparison runs locally. It cannot verify where a result came from or enforce an approval.</p>
     <label>Code response JSON
       <textarea rows={4} value={raw} autoComplete="off" spellCheck={false}
-        onChange={event => { edit(event.target.value); say('') }} />
+        onChange={event => reset(event.target.value)} />
     </label>
     <button type="button" onClick={() => {
       const problem = checkReceiptResponse(raw, expected)
+      match(!problem)
       say(problem ?? 'Matches this sample. Human review is still required.')
     }}>Check result</button>
-    <button type="button" disabled={!raw && !feedback} onClick={() => { edit(''); say('') }}>Clear result</button>
+    <button type="button" disabled={!raw && !feedback} onClick={() => reset('')}>Clear result</button>
     <p role="status">{feedback}</p>
+    {firstMatched && <>
+      <label>Second response JSON for the same inputs
+        <textarea rows={3} value={repeat} autoComplete="off" spellCheck={false}
+          onChange={event=>{setRepeat(event.target.value);report('')}}/>
+      </label>
+      <button type="button" onClick={()=>{
+        const issue=checkReceiptResponse(repeat,expected)
+        report(issue?'Second result · '+issue:'Both responses match the sample. This cannot verify two independent runs.')
+      }}>Compare second result</button>
+      <p role="status">{second}</p>
+    </>}
   </details>
 }
 
@@ -96,6 +131,7 @@ export function ReceiptCode() {
         Recheck the complete invoice before relying on any totals.</p>
       <label>Python source<textarea readOnly rows={8} value={source} spellCheck={false}/></label>
       <button type="button" onClick={()=>void copy(source,'Python source')}>Copy Python source</button>
+      <SourceCheck key={'source-'+index+'-'+policy} source={source}/>
       <label>Sample evidence<textarea readOnly rows={4} value={input}/></label>
       <button type="button" onClick={()=>void copy(input,'Sample evidence')}>Copy sample evidence</button>
       <p role="status">{message}</p>
