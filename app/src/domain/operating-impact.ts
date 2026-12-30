@@ -135,9 +135,16 @@ export function impactWarning(row:SavedImpact,rows:SavedImpact[],reports:Report[
 export function followUps(rows:SavedImpact[],selection:Measurement['selection'],reports:Report[],plan?:PerformancePlan){
   const visible=reports.filter(r=>r.recorded.slice(0,10)<=selection.cutoff)
   const reviews=rows.filter(r=>r.recorded.slice(0,10)<=selection.cutoff)
-  return reviews.filter(r=>(plan?r.plan?.id===plan.id:sameSeries(r,selection)) &&
-    !impactWarning(r,reviews,visible,false))
-    .sort((a,b)=>a.selection.date.localeCompare(b.selection.date))
+  const included:SavedImpact[]=[]
+  const excluded:{row:SavedImpact;reason:string}[]=[]
+  const series=reviews.filter(r=>plan?r.plan?.id===plan.id:sameSeries(r,selection))
+    .sort((a,b)=>a.selection.date.localeCompare(b.selection.date) || b.previous-a.previous)
+  for(const row of series){
+    const reason=impactWarning(row,reviews,visible,false)
+    if(reason)excluded.push({row,reason})
+    else included.push(row)
+  }
+  return {included,excluded}
 }
 
 export function sameSeries(row:SavedImpact, selection:ImpactInput['selection']){

@@ -175,7 +175,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
       <p>To measure results, select a covered follow-up day and use {p.selection.date} as the earlier day.</p>
     </details>)}
     <div role="status">{message}</div>
-    {trend && <OperatingTrend rows={trend} prefix={prefix}/>}
+    {trend && <OperatingTrend rows={trend.included} excluded={trend.excluded} prefix={prefix}/>}
     {history?.map((r,i)=>{
       const {beforeReport:a,afterReport:b,baseline:m,selection:s}=r
       const older=history.slice(0,i).some(x=>sameSeries(x,s)&&x.selection.date===s.date)
@@ -185,9 +185,11 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
         (current?.blueprint!==b.blueprint?'The reviewed blueprint is no longer assigned.':
           data.plans.length>=30?'Discard an unused plan to make room for another.':undefined)
       const id=prefix+'-'+r.previous
+      const excluded=trend?.excluded.find(item=>item.row===r)
       return <details key={r.previous} id={id}>
         <summary>{s.compare} → {s.date} · {impactResult(r).result?.status??'Insufficient evidence'} · {r.decision}{older?' · Earlier review':''}</summary>
-        {trend?.includes(r) && <BackToTrend id={id}/>}
+        {excluded && <p><strong>Excluded from trend.</strong> {excluded.reason}</p>}
+        {(excluded || trend?.included.includes(r)) && <BackToTrend id={id}/>}
         {r.selection.before!==before || r.selection.after!==after ? <p>Different report selection. Review the original dates below.</p> : null}
         {r.performancePlan?<PlanSummary plan={r.performancePlan} adopted={r.plan?.adopted}/>:<p>Retrospective baseline</p>}
         <Transition entry={r.rolloutEvidence}/>
@@ -202,7 +204,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
         {r.goalSnapshot && <Goal target={r.goalSnapshot} data={r} model={model} version={data.source.version}/>}
         <p>Recorded decision for {b.owner} · {r.reason} · Review again {r.revisit}</p>
         {cutoff===today && <>
-          {warning && <p>{warning}</p>}
+          {warning && warning!==excluded?.reason && <p>{warning}</p>}
           {existing ? <button type="button" className="button button-secondary" disabled={busy}
             onClick={()=>openPlan(existing.id)}>Open linked change plan</button> :
             !warning && current && <>

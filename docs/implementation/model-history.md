@@ -346,6 +346,14 @@ cases separately. The bars use a different scale for each measure. A
 faster process can still exceed the reopening ceiling. A missing reading
 leaves a gap. Choose **Open evidence** on a period to inspect its reports
 and decision, then **Back to trend** to return to that period.
+Each linked reading shows the goal saved at review time. Context-only
+links and unconfirmed measures cannot establish progress against a target.
+
+**Excluded reviews** explains which readings a newer review replaced or
+a later operating report interrupted. They stay outside the chart even
+when all follow-ups have been excluded. Open an excluded review to see
+the original evidence and decision. The recording cutoff limits which
+corrections were known at the time.
 
 The diamond marks the transition between the baseline and follow-ups.
 A plan shows planned and reported full adoption and how early or late

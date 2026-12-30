@@ -115,8 +115,17 @@ it('traces a pinned plan across revisions with corrections visible only after re
     afterReport:{...report,previous:1,start:'2025-03-20'}}
   const correction={...second,previous:2,recorded:'2025-03-25T00:00:00Z'}
   const rows=[correction,second,first]
-  expect(followUps(rows,{...row.selection,cutoff:'2025-03-24'},[],fixed)).toEqual([first,second])
-  expect(followUps(rows,{...row.selection,cutoff:'2025-03-26'},[],fixed)).toEqual([first,correction])
+  expect(followUps(rows,{...row.selection,cutoff:'2025-03-24'},[],fixed)).toEqual({included:[first,second],excluded:[]})
+  expect(followUps(rows,{...row.selection,cutoff:'2025-03-26'},[],fixed)).toEqual({
+    included:[first,correction],excluded:[{row:second,reason:'A newer review replaces this reading.'}],
+  })
   const later={...report,previous:2,recorded:'2025-03-27T00:00:00Z',start:'2025-03-21'}
-  expect(followUps(rows,{...row.selection,cutoff:'2025-03-28'},[later],fixed)).toEqual([first])
+  const trend=followUps(rows,{...row.selection,cutoff:'2025-03-28'},[later],fixed)
+  expect(trend.included).toEqual([first])
+  expect(trend.excluded.map(item=>item.row)).toEqual([correction,second])
+  const html=renderToStaticMarkup(createElement(OperatingTrend,{rows:[],prefix:'trend',excluded:trend.excluded}))
+  expect(html).toContain('No eligible follow-up')
+  expect(html).toContain('A later operating report changes coverage')
+  expect(html).toContain('Open excluded review 3')
+  expect(html).not.toMatch(/trend-values|14 min per case|Mixed/)
 })

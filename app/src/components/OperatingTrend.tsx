@@ -1,4 +1,4 @@
-import {impactResult,start,type SavedImpact} from '../domain/operating-impact'
+import {goalReading,impactResult,start,type SavedImpact,type followUps} from '../domain/operating-impact'
 import {rolloutMarker} from '../domain/operating-peers'
 import {RolloutMarker} from './RolloutMarker'
 
@@ -19,9 +19,38 @@ export function BackToTrend({id}:{id:string}) {
 
 const number=(value:number)=>value.toLocaleString(undefined,{maximumFractionDigits:3})
 
-export function OperatingTrend({rows,prefix}:{rows:SavedImpact[];prefix:string}) {
+function Target({row}:{row:SavedImpact}) {
+  const goal=row.goalSnapshot
+  if(!goal)return null
+  const reading=goalReading(row,goal)
+  const unit=row.baseline.goal?.measure==='reopened'?'%':' min per case'
+  return <p>Saved goal v{goal.revision} · {goal.objective} · {goal.metric} · {goal.period}<br/>
+    {reading ? <>Reported {number(reading.actual)}{unit} · Target {number(goal.target)}{unit}</>
+      : 'Context only. No comparable reading for this goal.'}
+  </p>
+}
+
+export function OperatingTrend({rows,prefix,excluded=[]}:{
+  rows:SavedImpact[];prefix:string;excluded?:ReturnType<typeof followUps>['excluded']
+}) {
   const first=rows[0]
-  if(!first)return null
+  const omitted=excluded.length>0 && <details>
+    <summary>Excluded reviews · {excluded.length}</summary>
+    <p>These historical readings do not contribute to the trend.</p>
+    {excluded.map(({row,reason})=>{
+      const id=prefix+'-'+row.previous
+      return <div key={id}>
+        <p>{row.selection.date} · Review {row.previous+1} · Process v{row.afterReport.version} · Blueprint v{row.afterReport.revision}<br/>{reason}</p>
+        <button type="button" className="button button-secondary" id={id+'-point'}
+          aria-label={'Open excluded review '+(row.previous+1)+' for '+row.selection.date}
+          onClick={()=>focusItem(id)}>Open excluded review</button>
+      </div>
+    })}
+  </details>
+  if(!first)return excluded.length ? <section aria-label="Rollout and results" className="operating-trend">
+    <strong>Rollout and results · {excluded[0].row.afterReport.target}</strong>
+    <p>No eligible follow-up remains for this selection.</p>{omitted}
+  </section> : null
   const {before,days,ceilingPercent,targetMinutes}=first.baseline
   const entries=rows.map(row=>({row,marker:rolloutMarker(row),...impactResult(row)}))
   const initial=entries.find(item=>item.result)?.result
@@ -57,11 +86,13 @@ export function OperatingTrend({rows,prefix}:{rows:SavedImpact[];prefix:string})
             {measures(result.to,result.rate)}
             <strong>{result.status}{result.breach?' · Reopening ceiling exceeded':''}</strong>
           </>:<p>Insufficient evidence · {gaps.join(' · ')}</p>}
+          <Target row={r}/>
           <p>{r.decision} · Review again {r.revisit}</p>
           <button type="button" className="button button-secondary" id={id+'-point'}
             aria-label={'Open evidence for '+r.selection.date} onClick={()=>focusItem(id)}>Open evidence</button>
         </li>
       })}
     </ol>
+    {omitted}
   </section>
 }
