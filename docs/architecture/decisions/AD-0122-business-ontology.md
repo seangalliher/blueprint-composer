@@ -91,6 +91,17 @@ currently requires read and write access and delegated `Item.ReadWrite.All`.
 Its response excludes the sensitivity label. Recheck the contract and permissions
 before implementation. Never infer permission to redistribute from that response.
 
+## Validation
+
+Use the offline Summit Pumps fixture to trace AG-104 to the review step in
+two companies with different approvers. Assert that identical role names
+cannot cross company boundaries and that a stale revision produces an
+explicit gap. Remove the observed evidence and confirm no actual savings
+are reported. Export twice and compare the results. Parse the file
+independently, check direction and identifiers, and prove that private
+bindings and unsupported actions cannot appear in the exported definitions.
+An offline pass is not evidence of a successful Fabric import.
+
 ## Consequences and roadmap
 
 - #157 defines and tests the vocabulary against existing company files.
