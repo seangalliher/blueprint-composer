@@ -817,6 +817,13 @@ without contacting Studio.
 
 ## Review several blueprints together
 
+From an open process, choose **Workflows → Plan deployment**. The current
+process starts selected for review. You can add other designs in the same
+company or remove the selection. Close the planner to return to the process.
+For a comparison across companies, go to the main **Workflows** page,
+choose **All companies** and open **Plan deployment** with an empty selection.
+Neither path creates a draft in Studio without separate confirmation.
+
 Search by company name, legal entity code, business area, process or start
 type. For example, search for **F&O business event** to find proposals
 that need a different start for rehearsal. Combine

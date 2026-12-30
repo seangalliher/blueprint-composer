@@ -42,6 +42,8 @@ import type { OutcomeSession } from '../ui/outcome-scorecard-helpers'
 import { InvoiceAlternative } from './InvoiceAlternative'
 import {WhatIf} from './WhatIf'
 import {InvoiceLab} from './InvoiceLab'
+import {revisionKey as deploymentPin} from '../ui/deployment-review'
+import type {Choice} from '../ui/deployment-selection'
 import {CompanyModel, type ModelPlace} from './CompanyModel'
 import {StrategyLink} from './Strategy'
 import {ProcessPurpose} from './ProcessPurpose'
@@ -104,7 +106,13 @@ export function Portfolio() {
   const [tour, teach] = useState(sample && new URLSearchParams(location.search).has('tour'))
   const [create, setCreate] = useState('')
   const [cadence, change] = useState<Cadence>('Recurring')
-  const [planning, planDeployment] = useState(false)
+  const [planning, planDeployment] = useState<{initial?:Choice} | false>(false)
+  function deploymentDesign(p:ManagedProcess) {
+    const companyId=companyOf(p)
+    const profile=directory.companies.find(c=>c.id===companyId)
+    return {process:p,blueprint:blueprints.find(b=>b.id===p.blueprintId),
+      company:label(p),companyId,companyVersion:profile?.version,entity:profile?.entity,origin:data.origins?.[p.blueprintId]}
+  }
   const [draft, setDraft] = useState(0)
   const [score, setScore] = useState(false)
   const [sessions, remember] = useState<Record<string, OutcomeSession>>({})
@@ -263,7 +271,7 @@ export function Portfolio() {
     const back = () => {
       const restored=history.state?.composer ?? initial()
       if(restored.returning) reload(x=>x+1)
-      holdWelcome(false); setView(restored); setDraft(0); setCreate(''); report(undefined)
+      planDeployment(false); holdWelcome(false); setView(restored); setDraft(0); setCreate(''); report(undefined)
     }
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
@@ -303,6 +311,7 @@ export function Portfolio() {
   }, [active,stage])
   function go(next: Partial<View>, source?: ModelPlace | 'return') {
     if (busy) return
+    planDeployment(false)
     if (source !== 'return') visitModel(source && modelOrigin(source))
     feedback('')
     if (next.id !== id) change('Recurring')
@@ -639,6 +648,9 @@ export function Portfolio() {
               <button onClick={()=>open(process,'Blueprint')}>Return to step</button></div>}
             {tab === 'Workflows' && !flow && <><h2>Linked workflows</h2>{process.workflows.map(w => workflowRow(process,w))}
               {!process.workflows.length && <p>No workflow linked to this process.</p>}
+              {!sample && <button className="pf-primary" onClick={()=>planDeployment({initial:{
+                id:process.id,name:process.name,pin:deploymentPin(deploymentDesign(process)),
+              }})}>Plan deployment <ArrowRight/></button>}
               {!sample && linkExisting(process)}
               {!sample && <ProcessGrouping key={JSON.stringify([process.id,process.version,companyOf(process),blueprint.version])} process={process} companyId={companyOf(process)} companyName={label(process)} blueprint={blueprint}/>}
               {!sample && <a href={workbench({ ...scope, view:'workflows' })}>Inspect run history <ArrowRight/></a>}</>}
@@ -771,7 +783,7 @@ export function Portfolio() {
               </>}
               {page==='Workflows' && <article><h2>Workflow inventory</h2>
                 {!sample && linkExisting()}
-                {!sample && <button className="pf-primary" onClick={() => planDeployment(true)}>Plan deployment <ArrowRight/></button>}
+                {!sample && <button className="pf-primary" onClick={() => planDeployment({})}>Plan deployment <ArrowRight/></button>}
                 <p>{!sample && 'Use Link an existing workflow to find unlinked or shared workflows in Studio. '}Select a local workflow to review its process and outcomes.</p>{rows.map(byProcess)}{!workflows.length && noRows}
                 <button onClick={() => go({page:'Processes',mode:'List'})}>Choose a process to create a workflow</button></article>}
               {page==='Agents' && <article><h2>Agent responsibilities by process</h2><p>Expand a step to see who is accountable and how quality is assessed.</p>{rows.map(byProcess)}{!roles.length && noRows}</article>}
@@ -835,7 +847,7 @@ export function Portfolio() {
       <label>Business goal<input name="goal" maxLength={480}/></label><label>Measure to reduce<input name="metric" maxLength={160} placeholder="Minutes per review"/></label>
       <button disabled={busy || create==='new'} className="pf-primary">Save process</button>{!sample && <button type="button" onClick={() => {setCreate('');go({page:'Blueprint library'})}}>Import a procedure instead</button>}
     </form></Modal>}
-    {planning && !sample && page==='Workflows' && <Modal title="Plan deployment" titleId="pf-deploy" className="pf-draft deploy-dialog"
+    {planning && !sample && <Modal title="Plan deployment" titleId="pf-deploy" className="pf-draft deploy-dialog"
       onClose={() => { if(!busy) planDeployment(false) }}>
       <Suspense fallback="Loading deployment review…">
         <Studio mode={data.mode} onBusyChange={lock} onProcessUpdated={updated} deployment={{
@@ -845,15 +857,11 @@ export function Portfolio() {
           },
           savedLink:(current,base)=>setData(old=>({...old,processes:old.processes.map(
             entry=>entry.id===base.id && entry.version===base.version ? current : entry)})),
-          designs:processes.map(p => {
-            const companyId=companyOf(p)
-            const profile=directory.companies.find(c=>c.id===companyId)
-            return {process:p,blueprint:blueprints.find(b=>b.id===p.blueprintId),
-              company:label(p),companyId,companyVersion:profile?.version,entity:profile?.entity,origin:data.origins?.[p.blueprintId]}
-          }),
+          initialChoice:planning.initial,
+          designs:processes.map(deploymentDesign),
           unused:view.company && view.company!=='shared' ? [] : templates.filter(b=>!records.some(p=>p.blueprintId===b.id)),
           assign:key=>{planDeployment(false);setCreate(key)},
-          visit:({process:p})=>{planDeployment(false);open(p,'Workflows')},
+          visit:({process:p})=>{planDeployment(false);if(p.id!==id) open(p,'Workflows')},
         }}/>
       </Suspense>
     </Modal>}

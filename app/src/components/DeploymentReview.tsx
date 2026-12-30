@@ -17,6 +17,7 @@ import { reconcileSelection, type LocalReview, type Choice } from '../ui/deploym
 import './DeploymentReview.css'
 
 export interface DeploymentChoices {
+  initialChoice?: Choice
   refreshDesigns: (snapshot: LocalReview) => void
   savedLink: (current: ManagedProcess, base: ManagedProcess) => void
   designs: Design[]
@@ -35,7 +36,7 @@ type Props = DeploymentChoices & {
 
 export function DeploymentReview(props: Props) {
   const { designs, status, selected, ready, disabled, unused, assign } = props
-  const [choices, choose] = useState<Choice[]>([])
+  const [choices, choose] = useState<Choice[]>(()=>props.initialChoice ? [props.initialChoice] : [])
   const [query, search] = useState('')
   const [loading, setLoading] = useState(false)
   const [notice, announce] = useState('')
