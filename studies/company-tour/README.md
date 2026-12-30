@@ -155,6 +155,12 @@ after seven days. **Access revoked** simulates hiding evidence, with no
 real permission check or service access. Never put real records into this
 standalone HTML. It includes all of its sample data.
 
+Select **Inspect case history** to see the seven entries in recorded order.
+The two receipt entries share a timestamp. They might reflect duplicate logging.
+The route matches after grouping consecutive repeats, yet the record is
+marked incorrect. Route conformance alone cannot establish quality or ROI.
+The timestamps indicate event order and cannot establish labor savings.
+
 The process owner sees an incomplete sample and a missing reporting link.
 Use **Trace to receipt checks** to inspect the repeated step. The second visit could be a necessary control. Test the idea before adopting it.
 

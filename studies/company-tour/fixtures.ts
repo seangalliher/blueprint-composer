@@ -198,6 +198,8 @@ function operation() {
   )
   const record = trace.records.find((r) => r.scenario === 'Short receipt')!
   const events = record.events
+  const path = summary.paths.find((p) => p.caseId === record.case)
+  if (!path) throw Error('Missing case comparison')
   const review = events.find((e) => e.step === stops[3].id)
   if (!review || events.at(-1)?.step !== 'invoice-stop' || trace.source !== 'synthetic')
     throw Error('Review sample route')
@@ -206,6 +208,10 @@ function operation() {
     environment: 'Training sandbox',
     source: 'Synthetic invoice replay',
     recorded: events.at(-1)!.at,
+    timeline: events.map(({ step, at }) => ({ step, at })),
+    quality: record.correct,
+    correct: summary.correct,
+    difference: path.difference?.description,
     count: summary.count,
     population: trace.population,
     goal: collection.assets.process.objective,
@@ -227,7 +233,6 @@ function operation() {
         'An independent reviewer is required.',
         'No reporting connection.',
       ][i],
-      events: events.filter((e) => e.step === s.id).map((e) => e.at),
     })),
   }
 }

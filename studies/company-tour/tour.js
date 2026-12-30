@@ -174,6 +174,21 @@ function choose(i, manual = true) {
       make('small', observed + ' · ' + mark),
       make('small', coverage + ' · ' + scope),
     )
+    const sequence = make('details', '')
+    const list = make('ol', '')
+    for (const event of observation.timeline) {
+      const item = make('li', '')
+      item.append(make(event.selected ? 'strong' : 'span', event.time + ' · ' + event.label))
+      if (event.selected) item.prepend('This step · ')
+      list.append(item)
+    }
+    sequence.append(
+      make('summary', 'Inspect case history'),
+      make('p', observation.result),
+      make('small', 'Recorded order · UTC. Timestamps show sequence, not labor time.'),
+      list,
+    )
+    $('evidence').append(sequence)
     if (!TRIAL && observation.canPropose) {
       const section = make('details', '')
       const download = make('button', 'Download proposed blueprint')

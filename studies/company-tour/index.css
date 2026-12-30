@@ -179,6 +179,16 @@ button[data-change='Added'] {
 #evidence small {
   display: block;
 }
+#evidence summary {
+  cursor: pointer;
+  padding-block: 10px;
+}
+#evidence ol {
+  padding-inline-start: 1.5rem;
+}
+#evidence li {
+  margin-block: 6px;
+}
 #evidence button {
   margin-top: 6px;
 }

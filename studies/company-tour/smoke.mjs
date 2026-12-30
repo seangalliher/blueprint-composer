@@ -87,6 +87,34 @@ for (const wrong of [{ allowed: false }, { environment: 'Other' }, { at: '2026-0
   assert.equal(operatingStop(first, study.operation, { ...context, ...wrong }, 0), undefined)
 for (const wrong of [study.companies[1], models[2]])
   assert.equal(operatingStop(wrong, study.operation, context, 0), undefined)
+const sample = study.operation
+const receipt = operatingStop(first, sample, context, 0)
+assert.equal(receipt.timeline.filter((e) => e.selected).length, 2)
+assert.equal(receipt.canPropose, true)
+for (const changes of [
+  { population: NaN },
+  { count: 0 },
+  { timeline: [] },
+  { timeline: sample.timeline.slice(1).reverse() },
+  { timeline: [{ step: 'unmapped', at: sample.recorded }] },
+  { timeline: [sample.timeline[3], ...sample.timeline] },
+])
+  assert.equal(operatingStop(first, { ...sample, ...changes }, context, 0), undefined)
+const single = operatingStop(
+  first,
+  {
+    ...sample,
+    timeline: sample.timeline.filter((_, i) => i !== 1),
+    quality: null,
+    correct: null,
+    difference: 'Different route.',
+  },
+  context,
+  0,
+)
+assert.equal(single.canPropose, false)
+assert.match(single.result, /Quality unknown. Different route/)
+assert.match(single.coverage, /quality incomplete/)
 const browser = await chromium.launch({
   channel: process.env.TOUR_CHROMIUM === '1' ? undefined : 'msedge',
   args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
@@ -212,6 +240,19 @@ try {
     assert.equal(await page.evaluate(() => window.utterance), null)
     await expect(at('evidence')).toContainText('2 recorded visits')
     await expect(at('evidence')).toContainText('6 of 20 cases')
+    await expect(at('evidence')).toContainText('5 of 6 marked correct')
+    await expect(at('story')).toContainText('duplicate logging')
+    const history = page.getByText('Inspect case history')
+    await history.focus()
+    await page.keyboard.press('Enter')
+    const log = at('evidence').locator('ol')
+    await expect(log).toBeVisible()
+    await expect(log.locator('li')).toHaveCount(7)
+    await expect(log.locator('strong')).toHaveText([/12:01:00.*Read invoice/, /12:01:00.*Read invoice/])
+    await expect(log.locator('li').last()).toContainText('Escalate unresolved exception')
+    await expect(at('evidence')).toContainText('Marked incorrect')
+    await checkAccess(page, 'Invoice event history')
+    await history.click()
     const proposal = page.getByText('Try a design change')
     await proposal.click()
     const pending = page.waitForEvent('download')
@@ -230,6 +271,9 @@ try {
     await at('next').click()
     await expect(at('story')).toContainText('outcome is unknown')
     await expect(at('evidence')).toContainText('Missing binding')
+    await expect(at('story')).toContainText('Marked incorrect')
+    await history.click()
+    await expect(log.locator('strong')).toHaveCount(0)
     await at('evidence').locator('button').click()
     await at('asof').selectOption({ index: 1 })
     await expect(at('evidence')).toContainText('Stale')
