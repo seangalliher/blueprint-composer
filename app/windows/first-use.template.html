@@ -7,13 +7,17 @@
 *{box-sizing:border-box}body{margin:auto;max-width:790px;padding:3vw 20px;background:var(--pbc-bg);color:var(--pbc-text);font:17px/1.5 system-ui}b,small{color:var(--pbc-link)}h1{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:6px 0}section,blockquote{margin:16px 0;background:var(--pbc-surface);border:1px solid var(--pbc-border);padding:20px;border-radius:12px}blockquote{border-left:5px solid var(--pbc-link)}button,select{font:inherit;border-radius:7px;background:var(--pbc-surface);border:1px solid var(--pbc-border-strong);padding:9px;color:inherit;margin:4px 0}button:enabled{cursor:pointer}button:disabled{opacity:.52}button:enabled:hover{box-shadow:0 0 0 2px var(--pbc-accent)}button.primary{color:var(--pbc-accent-fg);background:var(--pbc-accent)}label{display:block;padding:5px 0}input[type=checkbox]{width:18px;height:18px;vertical-align:middle;margin-right:10px}output{display:block;font: bold 46px monospace;margin:10px 0}p{margin:6px 0}h2{font-size:20px;margin:0 0 8px}small{display:block} :focus-visible{outline:3px solid var(--pbc-warning);outline-offset:3px}
 fieldset{min-width:0;margin:12px 0;border:1px solid var(--pbc-border);border-radius:8px}legend{font-weight:bold}select,input[type=file],button{max-width:100%}details{margin:16px 0}summary{cursor:pointer;font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 monospace}</style>
 <body><main><b>BLUEPRINT COMPOSER · {{version}} · {{build}}</b><h1>First ten minutes</h1>
-<details><summary>Confirm the installer</summary><p>CI run {{run}}, attempt {{attempt}}. Compare the entire SHA-256 before setup.</p><code style="overflow-wrap:anywhere">{{digest}}</code></details>
+<section aria-labelledby="verifyTitle"><h2 id="verifyTitle">Confirm the installer</h2>
+<p>Before setup, select the exact file you will use for this participant. The browser checks it locally without running or uploading it.</p>
+<label>Windows installer <input id="setup" type="file" accept=".exe"></label>
+<p role="status" id="identity">Choose a file to enable the timer.</p>
+<details><summary>Expected SHA-256</summary><p>CI run {{run}}, attempt {{attempt}}. Confirm against your independent study record.</p><code style="overflow-wrap:anywhere">{{digest}}</code></details></section>
 <p>Facilitator only. Obtain consent first. Use a fresh Windows profile. Keep this page open. It saves nothing until you download a record.</p>
 <blockquote>Your company received eight units and was billed for ten. Find an example that would help your team review this invoice. Make a copy your team can use. The regional controller should review exceptions. Decide what the agent should do and what you want a person to decide. Show me where you would check whether this change helped. Close the app and show me your work again.</blockquote>
 <section><label>Participant <select id="person"><option>A</option><option>B</option><option>C</option></select></label>
 <small>Start when Composer first opens. Stop at the first hint or when a useful design is saved. The independent attempt ends at ten minutes.</small>
 <output role="timer" aria-live="off" id="clock">00:00</output>
-<button class="primary" id="start">Start timer</button> <button disabled id="hint">First hint</button> <button disabled id="success">Useful design saved</button> <button disabled id="stop">Stopped early</button>
+<button class="primary" id="start" disabled>Start timer</button> <button disabled id="hint">First hint</button> <button disabled id="success">Useful design saved</button> <button disabled id="stop">Stopped early</button>
 <p id="status" role="status">Ready</p></section>
 <section><h2>What did they demonstrate?</h2>
 <p>Check that the reviewer changed, the person understands the two-unit difference and the human decision, and the saved copy reopens. Record assisted work separately. A sample change that disappears on exit does not count.</p>
@@ -61,14 +65,37 @@ function update(){
  el('clock').textContent=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
  if(seconds===600)finish('Time limit')
 }
+const build='{{build}}',installer='{{digest}}'
+const setup=el('setup'),identity=el('identity')
+let verified
+setup.onchange=async()=>{
+ const file=setup.files[0]
+ verified=undefined
+ el('start').disabled=true
+ if(!file){identity.textContent='Choose a file to enable the timer.';return}
+ if(!file.size||file.size>512*1024*1024){identity.textContent='Choose the study installer. This file is empty or too large.';return}
+ identity.textContent='Checking installer…'
+ try{
+  const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+  if(file!==setup.files[0])return
+  const actual=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')
+  if(actual!==installer){identity.textContent='Different installer. Do not run it for this study.';return}
+  verified=file
+  identity.textContent='Matches study build '+build+'. Start the timer when Composer opens.'
+  el('start').disabled=false
+ }catch{
+  if(file===setup.files[0])identity.textContent='Could not verify the file. Reopen this page in Edge and choose the installer again.'
+ }
+}
 el('start').onclick=()=>{
+ if(!verified||verified!==setup.files[0]||startTime!==undefined)return
+ setup.disabled=true
  startTime=performance.now();el('start').disabled=el('person').disabled=true
  for(const id of actions)el(id).disabled=false
  el('status').textContent='Independent attempt in progress'
  interval=setInterval(update,250)
 }
 for(const id of actions)el(id).onclick=()=>{update();finish(el(id).textContent)}
-const build='{{build}}',installer='{{digest}}'
 const localTasks={
  'First route':['Untested','Invoice example','Blueprint library','Procedure','Business Process Catalog','Sample tour','Other'],
  'Task order':['Untested','Procedure first','Catalog first'],

@@ -16,9 +16,17 @@ independently recorded installer SHA-256 and a new output folder when prompted.
 ./app/windows/first-use.ps1
 ```
 
-Open **Session.html** in Edge on the facilitator's machine. Check the build
-and digest under **Confirm the installer**. The tool does not copy Setup.
-Keep the verified installer available separately. Use the release review
+Keep the original verified installer and generated study folder together
+outside the participant workspace. Both work offline after the Actions
+artifact expires. The release rehearsal still requires an unexpired artifact.
+
+Open **Session.html** in Edge on the facilitator's machine. Under **Confirm
+the installer**, compare the expected SHA-256 with the independent study
+record and select the exact Setup file you will use. The timer stays disabled
+until the local bytes match. The tool does not copy, upload or run Setup.
+This checks the selected file only. After timing, use **Settings → Diagnostics →
+Copy build details** to check the installed commit, run and attempt against the
+study record before including the session. Use the release review
 only for preparation. Keep the guide, answers and timer off the participant's
 screen. Give them Returns.txt only during the follow-up.
 
@@ -33,7 +41,7 @@ Record installation and display details separately. The tool
 cannot verify participant identity or replace observation.
 
 To check the recorder with synthetic cases, run
-`node app/windows/first-use-smoke.mjs <path-to-Session.html>` after installing
+`node app/windows/first-use-smoke.mjs <path-to-Session.html> <path-to-installer>` after installing
 the app's test dependencies. This contributes zero participant sessions.
 
 ## Starting conditions

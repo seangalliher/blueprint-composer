@@ -2,17 +2,36 @@ import {chromium,expect} from '@playwright/test'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {readFile} from 'node:fs/promises'
-if(!process.argv[2])throw Error('Expected the generated Session.html path')
+if(!process.argv[2]||!process.argv[3])throw Error('Expected Session.html and the reviewed installer path')
+const setupPath=resolve(process.argv[3])
 const records=[];const browser=await chromium.launch({channel:'msedge'})
 try {
  for(const action of ['hint','success','stop','timeout']){
   const page=await browser.newPage({viewport:{width:390,height:844}})
+  await page.context().setOffline(true)
   await page.clock.install()
   const external=[]
   page.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url())})
   await page.goto(pathToFileURL(resolve(process.argv[2])).href)
   await expect(page.locator('main')).not.toContainText('{{')
+  const setup=page.getByLabel('Windows installer')
+  const start=page.locator('#start')
+  await expect(start).toBeDisabled()
+  await setup.setInputFiles(setupPath)
+  await expect(start).toBeEnabled({timeout:15000})
+  if(action==='hint'){
+   await setup.setInputFiles(process.argv[4]?resolve(process.argv[4]):{
+    name:'ProcessBlueprintComposer-0.1.0-alpha.34-win-x64.exe',mimeType:'application/octet-stream',buffer:Buffer.from('different build'),
+   })
+   await expect(page.locator('#identity')).toContainText('Different installer',{timeout:15000})
+   await expect(start).toBeDisabled()
+   await setup.setInputFiles([])
+   await expect(start).toBeDisabled()
+   await setup.setInputFiles(setupPath)
+   await expect(start).toBeEnabled({timeout:15000})
+  }
   await page.locator('#person').selectOption(['A','B','C','A'][records.length]); await page.locator('#start').click()
+  await expect(setup).toBeDisabled()
   await expect(page.locator('#followup')).toBeHidden()
   await page.clock.fastForward(action==='timeout'?601000:32000)
   if(action!=='timeout')await page.locator('#'+action).click()
@@ -50,7 +69,8 @@ try {
   const download=page.waitForEvent('download',{timeout:4000})
   await page.locator('#download').click()
   const data=JSON.parse(await readFile(await (await download).path(),'utf8'))
-  expect(data.installer).toMatch(/^[a-f0-9]{64}$/);records.push(data);expect(data.independentDesign).toBe(action==='success')
+  expect(JSON.stringify(data)).not.toContain('.exe')
+  expect(data.installer).toBe(await page.locator('code').first().textContent());records.push(data);expect(data.independentDesign).toBe(action==='success')
   expect(external).toEqual([])
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   if(action==='timeout')expect(data.seconds).toBe(600)
@@ -58,6 +78,7 @@ try {
   await page.close()
  }
 const page=await browser.newPage({viewport:{width:320,height:720}})
+await page.context().setOffline(true)
 page.setDefaultTimeout(3500)
 const network=[]
 page.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url())})

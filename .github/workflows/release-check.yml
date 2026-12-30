@@ -118,7 +118,7 @@ jobs:
       - name: Test the first-use recorder with synthetic sessions only
         if: inputs.mode == 'rehearsal'
         shell: pwsh
-        run: node app/windows/first-use-smoke.mjs "$env:RUNNER_TEMP/first-use/Session.html"
+        run: node app/windows/first-use-smoke.mjs "$env:RUNNER_TEMP/first-use/Session.html" "app/build/ProcessBlueprintComposer-$env:VERSION-win-x64.exe"
       - name: Verify exact reviewed bytes and test both installation modes
         shell: pwsh
         run: |
