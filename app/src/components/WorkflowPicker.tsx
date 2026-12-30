@@ -5,7 +5,7 @@ import { currentState, type CurrentState } from '../domain/current-state'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { revisionIssue, workflowCoverage, type WorkflowTarget as Target, type Category } from '../domain/workflow-coverage'
 import type { Blueprint } from '../domain/contracts'
-import { compareStart, linkedStart, type LinkedStart } from '../domain/observed-start'
+import { compareStart, financeVerdict, linkedStart, type LinkedStart } from '../domain/observed-start'
 import { starts } from '../domain/workflow-start'
 import { companyLabel, type Directory } from '../domain/companies'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
@@ -13,7 +13,7 @@ import { fetchStudioConnectionStatus, fetchStudioMcpInventory, type StudioInvent
 import { addProcessWorkflow, saveManagedProcess } from '../ui/process-links'
 import { Modal } from '../ui/Controls'
 import './ProcessCatalogView.css'
-import { requestJson } from '../ui/workbench'
+import { ApiResponseError, requestJson } from '../ui/workbench'
 
 type Choice = Pick<WorkflowLink, 'name' | 'url' | 'lifecycle'>
 
@@ -185,7 +185,7 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
       if (definition) {
         const result = linkedStart.parse(await requestJson('/api/studio/mcp/linked-start',{
           method:'POST',signal,body:JSON.stringify({processId:process.id,processVersion:process.version,
-            workflowId:identity.workflowId,environmentId:before.id,signInKey:before.key}),
+            blueprintVersion:blueprint.version,workflowId:identity.workflowId,environmentId:before.id,signInKey:before.key}),
         },60_000))
         if ((await scope(signal)).signature!==before.signature) throw Error()
         if (!signal.aborted) display(result)
@@ -210,7 +210,11 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
         ].filter(Boolean)
         setFeedback(prefix + (differences.join(' · ') || 'Name and status match.') + ' Definition and results were not checked.')
       }
-    } catch {
+    } catch (error) {
+      if (definition && error instanceof ApiResponseError && error.code==='VERSION_CONFLICT') {
+        if (!signal.aborted) setFeedback('The blueprint changed. Refresh the process before comparing starts again.')
+        return
+      }
       if (!signal.aborted) setFeedback(definition ? 'Definition unavailable. Check the saved link, permissions and Studio sign-in.' :
         'Could not check this link. Confirm your Studio account and environment.')
     } finally {
@@ -230,9 +234,10 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
         <p><strong>Studio · {labels[evidence.kind]}</strong>{evidence.interval && ' · '+evidence.interval} · {new Date(evidence.checkedAt).toLocaleString()}</p>
         {evidence.scheduleLimits?.length ? <p>Review in Studio · {evidence.scheduleLimits.join(' · ')}</p> : null}
         <p>Owner · {owner ? labels[owner]+' · '+compareStart(evidence,owner) : 'No start recorded.'}</p>
-        <p>Process design · {kind ? labels[kind]+' · '+compareStart(evidence,kind,plan) :
+        <p>Process design · {kind ? labels[kind]+' · '+(kind==='finance' && evidence.kind==='finance'
+          ? financeVerdict(evidence.financeComparison,blueprint.version) : compareStart(evidence,kind,plan)) :
           'Review the linked blueprint revision and its start.'}</p>
-        {evidence.kind==='finance' && kind==='finance' && (evidence.financeComparison?.version===blueprint.version ?
+        {evidence.kind==='finance' && kind==='finance' && evidence.financeComparison?.version===blueprint.version &&
           <div>
             <strong>Finance event compared with revision {blueprint.version}</strong>
             <ul>
@@ -241,9 +246,9 @@ export function InspectWorkflowLink({ link,process,blueprint }: { link: Workflow
               <li>Event · {evidence.financeComparison.event}</li>
               <li>Legal entity · {evidence.financeComparison.company}</li>
             </ul>
-            <p>Check missing or different values in Studio. Review expressions and company lists there.
-              Confirm payload version and permissions before use.</p>
-          </div> : <p>Finance settings unavailable. Refresh the process and check the linked revision.</p>)}
+            {!!evidence.financeComparison.limits?.length && <p>Review in Studio · {evidence.financeComparison.limits.join(' · ')}</p>}
+            <p>Confirm the event filters, company scope, payload version and permissions before use.</p>
+          </div>}
         {link.context?.stepId && <p>A workflow attached to one step can start differently from the whole process.</p>}
         <p>Recognized steps across branches · Inline agent {evidence.agents} · Finance GetItems {evidence.financeReads} · ERP MCP {evidence.erpMcp}</p>
         <small>Counts describe the definition. Activation, runs, event filters, task names and costs remain unverified.</small>

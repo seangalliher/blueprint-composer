@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { compareStart } from '../../src/domain/observed-start.js'
+import { compareStart,financeVerdict } from '../../src/domain/observed-start.js'
 import { inspectLinkedStart, readStart, type FinanceProposal } from './observed-start.js'
 
 const checkedAt = new Date().toISOString()
@@ -54,8 +54,8 @@ it('compares only static Finance event settings without returning connector data
     instance:'private.example',company:'north',category:'Accounts payable',event:'InvoiceSubmitted'}}
   const settings={dataset:'private.example',legalEntity:'NORTH',businesseventcategory:'Accounts payable',businessevent:'InvoiceSubmitted'}
   const {inputs}=connector('SubscribeOnABusinessEvent')
-  function check(patch:object,plan=proposal.plan) {
-    const event={type:'OpenApiConnectionWebhook',inputs:{...inputs,parameters:{...settings,...patch}}}
+  function check(patch:object,plan=proposal.plan,extra:object={}) {
+    const event={type:'OpenApiConnectionWebhook',inputs:{...inputs,parameters:{...settings,...patch}},...extra}
     const payload={environmentId,workflowId,definition:{triggers:{entry:event},actions:{}}}
     expect(readStart(payload,environmentId,workflowId,checkedAt)).not.toHaveProperty('financeComparison')
     const result=inspectLinkedStart(payload,environmentId,workflowId,checkedAt,{version:3,plan})
@@ -63,6 +63,14 @@ it('compares only static Finance event settings without returning connector data
     return 'financeComparison' in result ? result.financeComparison : undefined
   }
   expect(check({})).toEqual({version:3,instance:'Same',category:'Same',event:'Same',company:'Same'})
+  const restricted=check({privateFilter:'private'},proposal.plan,{
+    conditions:['private'],splitOn:'@private',runtimeConfiguration:{private:'setting'},privateRule:1})
+  expect(restricted?.limits).toEqual(['Trigger conditions','Batch splitting','Runtime settings','Additional parameters','Other settings'])
+  expect(financeVerdict(restricted,3)).toMatch(/Four settings match.*Confirm eligibility/)
+  expect(financeVerdict(restricted,4)).toMatch(/unavailable/)
+  expect(financeVerdict(check({legalEntity:'SOUTH',dataset:'other'}),3)).toMatch(/Different legal entity/)
+  expect(financeVerdict(check({businessevent:'other'}),3)).toMatch(/settings differ/)
+  expect(financeVerdict(check({dataset:null}),3)).toMatch(/need review/)
   expect(check({legalEntity:'SOUTH',dataset:'private2',businesseventcategory:'other',businessevent:'other'}))
     .toMatchObject({instance:'Different',category:'Different',event:'Different',company:'Different'})
   expect(check({legalEntity:undefined,dataset:'',businesseventcategory:null,businessevent:undefined}))

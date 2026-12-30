@@ -17,9 +17,19 @@ const field = z.enum(['Same','Different','Missing','Review'])
 export const linkedStart = observedStart.extend({
   financeComparison:z.strictObject({
     version:z.int().positive(), instance:field, category:field, event:field, company:field,
+    limits:z.array(z.enum(['Trigger conditions','Batch splitting','Runtime settings','Additional parameters','Other settings'])).max(5).optional(),
   }).optional(),
 })
 export type LinkedStart = z.infer<typeof linkedStart>
+
+export function financeVerdict(result:LinkedStart['financeComparison'],version:number) {
+  if(result?.version!==version) return 'Finance settings unavailable. Refresh the process and check the linked revision.'
+  const fields=[result.instance,result.category,result.event,result.company]
+  if(result.company==='Different') return 'Different legal entity. Check the intended company in Studio.'
+  if(fields.includes('Different')) return 'Finance event settings differ. Check the subscription in Studio.'
+  if(fields.some(field=>field!=='Same')) return 'Finance settings need review. Check missing or dynamic values in Studio.'
+  return 'Four settings match. Confirm eligibility and delivery in Studio.'
+}
 
 export function compareStart(observed:ObservedStart, kind:WorkflowStart['kind']|'manual'|undefined, plan?:WorkflowStart) {
   if (!kind) return 'No start recorded.'

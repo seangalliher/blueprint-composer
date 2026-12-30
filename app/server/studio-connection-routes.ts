@@ -386,11 +386,11 @@ export function registerStudioConnectionRoutes(
     response.setHeader('Cache-Control','no-store')
     request.socket.setTimeout(60_000)
     const parsed = z.strictObject({
-      processId:jobIdSchema,processVersion:z.int().positive(),workflowId:workflowGuidSchema,
+      processId:jobIdSchema,processVersion:z.int().positive(),blueprintVersion:z.int().positive(),workflowId:workflowGuidSchema,
       environmentId:environmentIdQuerySchema,signInKey:z.string().regex(/^[a-f0-9]{32}$/),
     }).safeParse(request.body)
     if (!parsed.success) throw new ApiError('INVALID_STUDIO_CONNECTION_REQUEST')
-    const {processId,processVersion,workflowId,environmentId,signInKey} = parsed.data
+    const {processId,processVersion,blueprintVersion,workflowId,environmentId,signInKey} = parsed.data
     const checkLink = () => {
       const process = store.getProcess(processId)
       if (!process || process.version!==processVersion) throw new ApiError('NOT_FOUND')
@@ -400,7 +400,8 @@ export function registerStudioConnectionRoutes(
       })
       if (!links.length) throw new ApiError('NOT_FOUND')
       const blueprint=store.getBlueprint(process.blueprintId)
-      if (!blueprint || links.length!==1 || links[0].blueprintVersion!==blueprint.version) return
+      if (!blueprint || blueprint.version!==blueprintVersion) throw new ApiError('VERSION_CONFLICT')
+      if (links.length!==1 || links[0].blueprintVersion!==blueprint.version) return
       const triggers=blueprint.nodes.filter(node=>node.kind==='trigger')
       const plan=triggers[0]?.startPlan
       if (triggers.length===1 && plan?.kind==='finance') return {version:blueprint.version,plan}

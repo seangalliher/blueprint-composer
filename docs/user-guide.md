@@ -1361,6 +1361,10 @@ keeps both strictly separate from **modeled economics**:
   once and compares its trigger with the owner description and process design.
   For a Finance event on the current revision, check **Instance**, **Category**,
   **Event** and **Legal entity**. Same and Different compare literal settings.
+  A different legal entity takes priority in the process summary. Extra
+  trigger conditions, batch splitting and runtime settings are flagged by
+  category only. A match on all four fields cannot confirm delivery. If the
+  blueprint changes before or during a check, refresh and inspect again.
   Missing means the inspected field was absent or empty. Review means the
   design or saved value needs interpretation, including expressions and
   multiple companies. Confirm the subscription, filters, payload version and

@@ -1039,7 +1039,7 @@ try {
   await page.route(startRoute,r=>{
     inspections++
     expect(r.request().postDataJSON()).toEqual({processId:local[1].id,processVersion:local[1].version,
-      workflowId:linkedId,environmentId:env.id,signInKey})
+      blueprintVersion:targetLink.blueprintVersion,workflowId:linkedId,environmentId:env.id,signInKey})
     return r.fulfill({json:{checkedAt:now,kind:'schedule',interval:'Every hour',scheduleLimits:['Calendar','Trigger conditions'],agents:1,financeReads:2,erpMcp:0}})
   })
   await page.getByText('Compare workflow starts',{exact:true}).click()
@@ -1051,6 +1051,10 @@ try {
   await expect(observed).toContainText('Finance GetItems 2')
   await expect(observed).toContainText('Review in Studio · Calendar · Trigger conditions')
   await checkAccess(page,'Compare workflow starts')
+  await page.route(startRoute,r=>r.fulfill({status:409,json:{code:'VERSION_CONFLICT',error:'Changed'}}),{times:1})
+  await button('Inspect Studio definition').click()
+  await expect(page.getByText(/Refresh the process before comparing starts again/)).toBeVisible()
+  await expect(observed).toHaveCount(0)
   await page.route(startRoute,r=>r.fulfill({status:403,json:{error:'Denied'}}),{times:1})
   await button('Inspect Studio definition').click()
   await expect(observed).toHaveCount(0)
@@ -1182,11 +1186,13 @@ try {
   await reviewPage.route('**/api/studio/connection',r=>r.fulfill({json:status()}))
   let revision=design.version+1
   await reviewPage.route(startRoute,r=>r.fulfill({json:{checkedAt:now,kind:'finance',agents:0,financeReads:0,erpMcp:0,
-    financeComparison:{version:revision,instance:'Same',category:'Same',event:'Review',company:'Different'}}}))
+    financeComparison:{version:revision,instance:'Same',category:'Same',event:'Review',company:'Different',limits:['Trigger conditions','Batch splitting']}}}))
   await reviewPage.getByRole('button',{name:'Compare workflow starts'}).click()
   const inspectFinance=reviewPage.getByRole('button',{name:'Inspect Studio definition'})
   await inspectFinance.click()
   const financeReview=reviewPage.getByRole('region',{name:'Studio definition comparison'})
+  await expect(financeReview).toContainText('Process design · F&O business event · Different legal entity')
+  await expect(financeReview).toContainText('Review in Studio · Trigger conditions · Batch splitting')
   await expect(financeReview).toContainText('Legal entity · Different')
   await expect(financeReview).toContainText('Event · Review')
   await checkAccess(reviewPage,'Finance event comparison')
@@ -1194,6 +1200,7 @@ try {
   await inspectFinance.click()
   await expect(financeReview).toContainText('Finance settings unavailable')
   await expect(financeReview).not.toContainText('Legal entity · Different')
+  await expect(financeReview).not.toContainText('Batch splitting')
   console.log('Finance comparison distinguished a different legal entity and withheld stale settings')
   await reviewPage.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
   await reviewPage.getByRole('button',{name:'Plan deployment'}).click()

@@ -65,7 +65,16 @@ export function inspectLinkedStart(payload:unknown, environmentId:string, workfl
     return (code ? value.toUpperCase() : value)===expected ? 'Same' : 'Different'
   }
   const codes=companyCodes(plan.company,plan.scope)
+  const limits:string[]=[]
+  if(trigger?.conditions!==undefined) limits.push('Trigger conditions')
+  if(trigger?.splitOn!==undefined) limits.push('Batch splitting')
+  if(trigger?.runtimeConfiguration!==undefined) limits.push('Runtime settings')
+  const known=['dataset','businesseventcategory','businessevent','legalEntity']
+  if(Object.keys(fields ?? {}).some(key=>!known.includes(key))) limits.push('Additional parameters')
+  if(Object.keys(trigger ?? {}).some(key=>!['type','inputs','conditions','splitOn','runtimeConfiguration','metadata'].includes(key)) ||
+     Object.keys(object(trigger?.inputs) ?? {}).some(key=>!['host','parameters'].includes(key))) limits.push('Other settings')
   return linkedStart.parse({...result,financeComparison:{
+    ...(limits.length ? {limits} : {}),
     version, instance:compare('dataset',plan.instance), category:compare('businesseventcategory',plan.category),
     event:compare('businessevent',plan.event), company:compare('legalEntity',codes?.length===1?codes[0]:undefined,true),
   }})

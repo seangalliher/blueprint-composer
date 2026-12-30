@@ -184,6 +184,20 @@ A missing company parameter requires review even for a single-company
 design. A single code cannot prove coverage of a list. Expressions, filters,
 payload schema, subscriptions and permissions require separate checks.
 
+## Bind inspection to the displayed revision
+
+For every trigger kind require the displayed blueprint version on the
+local request. Check it before contacting Studio and after the response,
+including when the process has no Finance proposal. Discard a result if
+the design changed. A historical link can still be inspected against a
+refreshed portfolio, but cannot establish a current trigger match.
+
+For Finance, surface differences ahead of a type match. Report only
+categories of extra trigger settings, never their values. Conditions,
+batch splitting and runtime settings may change which cases start or how
+often they run. Matching four literals does not verify behavior or grant
+permission to activate anything.
+
 ## Validation
 
 Check input shapes, revision editing, package round trips, unsupported

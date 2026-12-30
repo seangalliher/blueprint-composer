@@ -102,7 +102,7 @@ describe('Copilot Studio connection routes', () => {
       lifecycle:'draft',linkedAt:new Date().toISOString(),verification:'user-linked',blueprintVersion:saved.version}
     const p=(await send('/api/process-catalog','POST',{...source,workflows:[link]})).data as unknown as ManagedProcess
     const inspect=(extra:object={})=>send('/api/studio/mcp/linked-start','POST',{processId:p.id,processVersion:p.version,
-      workflowId,environmentId:developmentId,signInKey:'a'.repeat(32),...extra})
+      blueprintVersion:saved.version,workflowId,environmentId:developmentId,signInKey:'a'.repeat(32),...extra})
     const summary={kind:'finance' as const,checkedAt:new Date().toISOString(),agents:0,erpMcp:0,financeReads:0}
     const read=vi.spyOn(StudioMcpObserver.prototype,'inspectStart').mockResolvedValue(summary)
     try {
@@ -115,8 +115,19 @@ describe('Copilot Studio connection routes', () => {
         return summary
       })
       expect((await inspect()).status).toBe(409)
-      expect((await inspect()).status).toBe(200)
+      expect((await inspect()).status).toBe(409)
+      expect((await inspect({blueprintVersion:undefined})).status).toBe(400)
+      expect(read).toHaveBeenCalledTimes(2)
+      const fresh={blueprintVersion:saved.version+1}
+      expect((await inspect(fresh)).status).toBe(200)
       expect(read.mock.calls[2][4]).toBeUndefined()
+      // No Finance proposal on either side. A changed design still invalidates this read.
+      read.mockImplementationOnce(async()=>{
+        const next={...saved,version:fresh.blueprintVersion,summary:'Changed again'}
+        expect((await send('/api/blueprints','POST',next)).status).toBe(200)
+        return summary
+      })
+      expect((await inspect(fresh)).status).toBe(409)
     } finally { read.mockRestore() }
   })
 
@@ -293,7 +304,7 @@ describe('Copilot Studio connection routes', () => {
   it('reads the workflows only of the environment that the page asked about, and refuses a question that is not one environment (#108)', async () => {
     const { send, bridge } = await start({ signedIn: true })
     expect((await send('/api/studio/connection/environment', 'POST', { environment: 'Contoso Dev' })).status).toBe(200)
-    const selection={processId:'not-linked',processVersion:1,workflowId:'11111111-1111-4111-8111-111111111111',
+    const selection={processId:'not-linked',processVersion:1,blueprintVersion:1,workflowId:'11111111-1111-4111-8111-111111111111',
       environmentId:developmentId,signInKey:'a'.repeat(32)}
     expect((await send('/api/studio/mcp/linked-start','POST',selection)).data.code).toBe('NOT_FOUND')
     expect((await send('/api/studio/mcp/linked-start','POST',{...selection,signInKey:''})).data.code).toBe('INVALID_STUDIO_CONNECTION_REQUEST')
