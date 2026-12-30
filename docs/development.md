@@ -259,7 +259,18 @@ and on subsequent verification. The offline two- and four-role fixtures use
 `outputs('Review_0')?['body/reviewBrief']` and the corresponding paths for
 `missingFacts`, `requiresHumanReview` and `executionState`. A matching display
 label alone cannot verify a binding. Unrecognized expression formats stop
-verification. The live multi-agent editor check remains open in
+verification. Creation, reopening and retained draft checks use the same
+role panel reader. The role title must match before and after inspection.
+Each token and its expression are read together, and a selected file still
+counts as an attachment even without a visible removal button. Reopening
+after Save must preserve each role's node ID, regardless of canvas order.
+
+With Edge installed, set `PBC_STUDIO_MODEL_UI_TEST=1` and run
+`npx vitest run server/studio-author.test.ts` from `app`. The isolated
+retained-draft fixture exercises the browser adapter with synthetic two-
+and four-role pages, including distinct model choices and mismatched
+bindings. It does not connect to an account, create drafts or contact
+the live editor. The live multi-agent editor check remains open in
 [#4](https://github.com/seangalliher/blueprint-composer/issues/4). Record the
 editor date, number of roles, model choices and per-field match results
 without exporting tenant identifiers or instructions. Leave drafts unpublished.

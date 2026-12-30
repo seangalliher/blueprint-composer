@@ -166,9 +166,13 @@ export interface StudioDraftNode {
   type: 'trigger' | 'action'
 }
 
-export function verifyStudioDraftGraph(nodes: StudioDraftNode[], edges: string[], names: string[]): void {
+export function verifyStudioDraftGraph(nodes: StudioDraftNode[], edges: string[], names: string[], beforeSave?: StudioDraftNode[]): void {
   const expected = ['Start', ...names]
   requireSafe(nodes.length === expected.length && new Set(nodes.map(node => node.id)).size === nodes.length && nodes.every(node => node.id), 'unexpected or duplicate native nodes.')
+  if (beforeSave) {
+    requireSafe(beforeSave.length === nodes.length && nodes.every(node => beforeSave.some(prior => isDeepStrictEqual(prior, node))),
+      'native role or trigger identities changed after Save.')
+  }
   const ordered = expected.map((name, index) => {
     const matches = nodes.filter(node => node.name === name && node.type === (index === 0 ? 'trigger' : 'action'))
     requireSafe(matches.length === 1, `exact native role identity is missing: ${name}`)
@@ -325,10 +329,10 @@ export function studioTokenChips(instructions: Locator): Locator {
 
 export async function readStudioTokens(instructions: Locator, step: StudioStep): Promise<{ tokens: string[]; references: string[] }> {
   const chips = studioTokenChips(instructions)
-  return {
-    tokens: await step(() => chips.evaluateAll(elements => elements.map(element => (element.textContent ?? '').trim()))),
-    references: await step(() => chips.evaluateAll(elements => elements.map(element => element.getAttribute('title') ?? ''))),
-  }
+  return step(() => chips.evaluateAll(elements => ({
+    tokens: elements.map(element => (element.textContent ?? '').trim()),
+    references: elements.map(element => element.getAttribute('title') ?? ''),
+  })))
 }
 
 // The editor toolbar button that opens the "Insert dynamic content" dialog was renamed from that title to "Insert token".
@@ -394,6 +398,30 @@ function bindingsFor(plan: StudioDraftPlan, index: number): DynamicBinding[] {
   return bindings
 }
 
+async function readAgent(panel: Locator, roleName: string, step: StudioStep): Promise<AgentReadback> {
+  const role = panel.getByRole('button', { name: roleName, exact: true })
+  requireSafe(await step(() => role.count()) === 1, 'the current panel does not identify the exact planned role.')
+  const instructions = panel.getByRole('textbox', { name: 'Agent instructions', exact: true })
+  const schemaBox = panel.getByRole('textbox', { name: /^JSON Schema/ })
+  await step(() => schemaBox.waitFor({ state: 'visible' }))
+  const { tokens, references } = await readStudioTokens(instructions, step)
+  const agent = {
+    name: roleName,
+    modelLabel: nativeStudioModelLabel(await step(() => panel.getByRole('combobox', { name: 'Prompt model', exact: true }).innerText())),
+    instructions: await step(() => instructions.innerText()),
+    tokens,
+    references,
+    inline: (await step(() => panel.getByRole('combobox', { name: 'Agent', exact: true }).innerText())).trim() === 'New agent for this workflow',
+    schema: JSON.parse(await step(() => schemaBox.inputValue())),
+    webSearch: await step(() => panel.getByRole('switch', { name: 'Web search', exact: true }).isChecked()),
+    humanAssistance: await step(() => panel.getByRole('switch', { name: 'Request human assistance', exact: true }).isChecked()),
+    toolCount: await step(() => panel.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button').count()) + await step(() => panel.getByRole('switch', { name: /^Enable all tools$/i }).count()),
+    attachmentCount: await step(() => panel.getByRole('button', { name: /^(?:Remove|Delete) (?:attachment|file|tool|knowledge)/i }).count()) + await step(() => panel.locator('input[type="file"]').evaluateAll(elements => elements.reduce((count, element) => count + ((element as HTMLInputElement).files?.length ?? 0), 0))),
+  }
+  requireSafe(await step(() => role.count()) === 1, 'the selected role changed during readback.')
+  return agent
+}
+
 export class BrowserStudioAuthor implements StudioAuthor {
   readonly accessValidation = 'at-authoring' as const
   private browser?: Browser
@@ -457,24 +485,14 @@ export class BrowserStudioAuthor implements StudioAuthor {
       for (const [index, agent] of plan.agents.entries()) {
         await select(agent.name)
         await step(() => panel.getByRole('tab', { name: 'Configure', exact: true }).click())
-        const instructions = panel.getByRole('textbox', { name: 'Agent instructions', exact: true })
-        const actual = await step(() => instructions.innerText())
+        const role = await readAgent(panel, agent.name, step)
         const bindings = bindingsFor(plan, index)
-        verifyStudioDraftInstructions(actual, agent.instructions, bindings)
-        const { tokens, references } = await readStudioTokens(instructions, step)
-        verifyStudioBindings(plan, index, nodes, references)
-        const schemaBox = panel.getByRole('textbox', { name: /^JSON Schema/ })
-        await step(() => schemaBox.waitFor({ state: 'visible' }))
-        verifyStudioDraftAgent({
-          name: agent.name, instructions: actual, tokens, references,
-          modelLabel: nativeStudioModelLabel(await step(() => panel.getByRole('combobox', { name: 'Prompt model', exact: true }).innerText())),
-          schema: JSON.parse(await step(() => schemaBox.inputValue())),
-          inline: (await step(() => panel.getByRole('combobox', { name: 'Agent', exact: true }).innerText())).trim() === 'New agent for this workflow',
-          webSearch: await step(() => panel.getByRole('switch', { name: 'Web search', exact: true }).isChecked()),
-          humanAssistance: await step(() => panel.getByRole('switch', { name: 'Request human assistance', exact: true }).isChecked()),
-          toolCount: await step(() => panel.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button').count()) + await step(() => panel.getByRole('switch', { name: /^Enable all tools$/i }).count()),
-          attachmentCount: await step(() => panel.getByRole('button', { name: /^(?:Remove|Delete) (?:attachment|file|tool|knowledge)/i }).count()),
-        }, { name: agent.name, modelLabel: agent.model!.label, instructions: actual, tokens: bindings.map(binding => binding.label), references })
+        verifyStudioDraftInstructions(role.instructions, agent.instructions, bindings)
+        verifyStudioBindings(plan, index, nodes, role.references)
+        verifyStudioDraftAgent(role, {
+          name: agent.name, modelLabel: agent.model!.label, instructions: role.instructions,
+          tokens: bindings.map(binding => binding.label), references: role.references,
+        })
         context.onStage(`Verified retained inline role: ${agent.name}`)
       }
       return { url, name, kind: plan.kind, sourceNodeIds: plan.agents.map(agent => agent.sourceNodeId), verified: true, createdAt: new Date().toISOString() }
@@ -662,27 +680,6 @@ export class BrowserStudioAuthor implements StudioAuthor {
       await step(() => panel.getByRole('textbox', { name: 'Please enter your input', exact: true }).fill('Untrusted case details for review only. No execution or approval is authorized.'))
       await stage('Manual Case details input configured')
 
-      const readAgent = async (roleName: string): Promise<AgentReadback> => {
-        const role = panel.getByRole('button', { name: roleName, exact: true })
-        requireSafe(await step(() => role.count()) === 1, 'the current panel does not identify the exact planned role.')
-        const instructions = panel.getByRole('textbox', { name: 'Agent instructions', exact: true })
-        const schemaBox = panel.getByRole('textbox', { name: /^JSON Schema/ })
-        await step(() => schemaBox.waitFor({ state: 'visible' }))
-        const { tokens, references } = await readStudioTokens(instructions, step)
-        return {
-          name: roleName,
-          modelLabel: nativeStudioModelLabel(await step(() => panel.getByRole('combobox', { name: 'Prompt model', exact: true }).innerText())),
-          instructions: await step(() => instructions.innerText()),
-          tokens,
-          references,
-          inline: (await step(() => panel.getByRole('combobox', { name: 'Agent', exact: true }).innerText())).trim() === 'New agent for this workflow',
-          schema: JSON.parse(await step(() => schemaBox.inputValue())),
-          webSearch: await step(() => panel.getByRole('switch', { name: 'Web search', exact: true }).isChecked()),
-          humanAssistance: await step(() => panel.getByRole('switch', { name: 'Request human assistance', exact: true }).isChecked()),
-          toolCount: await step(() => panel.getByRole('toolbar', { name: 'Tools', exact: true }).getByRole('button').count()) + await step(() => panel.getByRole('switch', { name: /^Enable all tools$/i }).count()),
-          attachmentCount: await step(() => panel.getByRole('button', { name: /^(?:Remove|Delete) (?:attachment|file|tool|knowledge)/i }).count()) + await step(() => panel.locator('input[type="file"]').evaluateAll(elements => elements.reduce((count, element) => count + ((element as HTMLInputElement).files?.length ?? 0), 0))),
-        }
-      }
       const bind = async (instructions: Locator, binding: DynamicBinding) => {
         const chips = studioTokenChips(instructions)
         const existing = await step(() => chips.count())
@@ -740,7 +737,7 @@ export class BrowserStudioAuthor implements StudioAuthor {
         const bindings = bindingsFor(plan, index)
         for (const binding of bindings) await bind(instructions, binding)
         await selectNode(agent.name)
-        const readback = await readAgent(agent.name)
+        const readback = await readAgent(panel, agent.name, step)
         verifyStudioDraftInstructions(readback.instructions, agent.instructions, bindings)
         verifyStudioDraftAgent(readback, { name: agent.name, modelLabel: agent.model!.label, instructions: readback.instructions, tokens: bindings.map(binding => binding.label), references: readback.references })
         authored.push(readback)
@@ -767,15 +764,14 @@ export class BrowserStudioAuthor implements StudioAuthor {
       const statuses = await step(() => navigation.getByRole('status').allInnerTexts())
       requireSafe(statuses.some(status => /\bDraft\b/.test(status)) && !statuses.some(status => /\bPublished\b/.test(status)), 'the reopened workflow is not explicitly a draft.')
       const reopened = await graph()
-      verifyStudioDraftGraph(reopened.nodes, reopened.edges, plan.agents.map(agent => agent.name))
-      requireSafe(isDeepStrictEqual(reopened.nodes.map(node => node.id).sort(), beforeSave.nodes.map(node => node.id).sort()), 'native node identities changed after Save.')
+      verifyStudioDraftGraph(reopened.nodes, reopened.edges, plan.agents.map(agent => agent.name), beforeSave.nodes)
       await selectNode('Start')
       requireSafe(await step(() => panel.getByRole('button', { name: /^Trigger type: Manual\./ }).count()) === 1, 'the saved trigger is not manual.')
       requireSafe(await step(() => panel.getByRole('textbox', { name: 'Text label', exact: true }).count()) === 1 && await step(() => panel.getByRole('textbox', { name: 'Text label', exact: true }).inputValue()) === plan.inputName, 'the saved manual input differs from the plan.')
       for (const [index, expected] of authored.entries()) {
         await selectNode(expected.name)
         await step(() => panel.getByRole('tab', { name: 'Configure', exact: true }).click())
-        const saved = await readAgent(expected.name)
+        const saved = await readAgent(panel, expected.name, step)
         verifyStudioBindings(plan, index, reopened.nodes, saved.references)
         verifyStudioDraftAgent(saved, expected)
         await stage(`Saved role, model, schema and tokens verified: ${expected.name}`)

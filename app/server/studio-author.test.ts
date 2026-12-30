@@ -169,6 +169,89 @@ describe('retained draft verification wiring', () => {
   }
   const context = () => ({ signal: new AbortController().signal, onStage: vi.fn(), beforeCreate: vi.fn(), onCreated: vi.fn() })
 
+  it.skipIf(process.env.PBC_STUDIO_MODEL_UI_TEST !== '1')('reopens synthetic two- and four-agent drafts through the retained browser adapter', async () => {
+    const browser = await chromium.launch({ channel: 'msedge', headless: true })
+    const session = await browser.newContext({ offline: true, serviceWorkers: 'block' })
+    const page = await session.newPage()
+    const connect = vi.spyOn(chromium, 'connectOverCDP').mockResolvedValue({
+      isConnected: () => true, contexts: () => [session], close: async () => {},
+    } as unknown as Browser)
+    const saved = workflow('4')
+    let html = '<p>Generator</p>'
+    const unexpected: string[] = []
+    try {
+      await session.route('**/*', route => {
+        const url = route.request().url()
+        if (url === configuration.workflowUrl || url === saved) return route.fulfill({ contentType: 'text/html', body: html })
+        unexpected.push(url)
+        return route.abort()
+      })
+      await page.goto(configuration.workflowUrl)
+      const draft = plan()
+      const instructions = 'Check receipts.\nSOURCE_BLUEPRINT_JSON:\n{"sample":true}\nEND_SOURCE_BLUEPRINT_JSON.'
+      const roles = Array.from({ length: 4 }, (_, i) => ({
+        ...draft.agents[0]!, sourceNodeId: 'review-' + i, name: (i + 1) + '. Review ' + i, instructions,
+        model: i % 2 ? { ...draft.agents[0]!.model!, id: 'gpt-5-chat', label: 'GPT-5 Chat' } : draft.agents[0]!.model!,
+      }))
+      async function inspect(count: number, issue = '') {
+        draft.agents = roles.slice(0, count)
+        const outputs = [['Review Brief','reviewBrief'],['Missing Facts','missingFacts'],
+          ['Requires Human Review','requiresHumanReview'],['Execution State','executionState']]
+        const panels = draft.agents.map((agent,i) => {
+          const fault = i === count - 1 ? issue : ''
+          const chips = [['Start','Case details',"triggerBody()?['text']"]]
+          if (i) for (const [label,field] of outputs) {
+            const key = fault === 'field' && field === 'reviewBrief' ? 'missingFacts' : field
+            chips.push([roles[i-1]!.name,label!,`outputs('Review_${i-1}')?['body/${key}']`])
+          }
+          return `<button>${fault === 'role' ? roles[0]!.name : agent.name}</button>
+            <button role="tab">Configure</button>
+            <div role="textbox" aria-label="Agent instructions" style="white-space:pre-wrap">${instructions}${chips.map(([from,label,reference]) =>
+              `\n${from} / ${label} = \n<button title="${reference}">${label}</button>`).join('')}</div>
+            <textarea aria-label="JSON Schema">${JSON.stringify(agent.outputSchema)}</textarea>
+            <button role="combobox" aria-label="Prompt model">${fault === 'model' ? roles[0]!.model.label : agent.model.label}</button>
+            <button role="combobox" aria-label="Agent">New agent for this workflow</button>
+            <button role="switch" aria-checked="false">Web search</button>
+            <button role="switch" aria-checked="false">Request human assistance</button>
+            ${fault === 'file' ? '<input type="file" hidden>' : ''}`
+        })
+        panels.unshift('<button>Trigger type: Manual.</button><input aria-label="Text label" value="Case details">')
+        const nodes = ['Start',...draft.agents.map(a=>a.name)]
+        html = `<nav aria-label="Workflow actions"><button>${draft.name}</button><button disabled>Save</button><span role="status">Draft</span></nav>
+          <main role="application" aria-label="Workflow canvas">
+          ${nodes.map((name,i)=>`<button role="group" data-id="${i?'Review_'+(i-1):'start'}" aria-label="${i?'Action':'Trigger'} node: ${name}" onclick="openPanel(${i})">${name}</button>
+          ${i?`<div role="group" aria-label="Edge from ${i===1?'start':'Review_'+(i-2)} to Review_${i-1}">→</div>`:''}`).join('')}
+          </main><section id="config" hidden aria-label="Node configuration panel"></section>
+          <script>
+          function openPanel(i){
+            const p=document.querySelector('#config')
+            p.innerHTML='<button onclick="this.parentElement.hidden=true">Close node panel</button>'+(${JSON.stringify(panels)})[i]
+            p.hidden=false
+            const input=p.querySelector('input[type=file]')
+            if(input){const files=new DataTransfer();files.items.add(new File(['sample'],'example.txt'));input.files=files.files}
+          }
+          </script>`
+        const callbacks = context()
+        try { return await new BrowserStudioAuthor(configuration).verifySaved(draft, saved, callbacks) }
+        finally {
+          expect(callbacks.beforeCreate).not.toHaveBeenCalled()
+          expect(callbacks.onCreated).not.toHaveBeenCalled()
+        }
+      }
+      for (const count of [2,4]) {
+        await expect(inspect(count)).resolves.toMatchObject({ verified:true, sourceNodeIds:roles.slice(0,count).map(a=>a.sourceNodeId) })
+      }
+      await expect(inspect(2,'role')).rejects.toThrow('exact planned role')
+      await expect(inspect(2,'file')).rejects.toThrow('tool-free')
+      await expect(inspect(4,'field')).rejects.toThrow('preceding native agent and field')
+      await expect(inspect(4,'model')).rejects.toThrow('model differs')
+      expect(unexpected).toEqual([])
+    } finally {
+      connect.mockRestore()
+      await browser.close()
+    }
+  }, 45000)
+
   it('verifies an existing draft pinned to a superseded catalog and a retired model, but never creates one from it', async () => {
     const close = vi.fn(async () => {})
     const connect = vi.spyOn(chromium, 'connectOverCDP').mockResolvedValue({ isConnected: () => true, contexts: () => [], close } as unknown as Browser)
@@ -488,6 +571,14 @@ describe('Studio draft role verification', () => {
 
   it('verifies exact role labels and the one-way manual review sequence', () => {
     expect(() => verifyStudioDraftGraph(nodes, edges, ['1. Equipment review'])).not.toThrow()
+  })
+
+  it('allows reordered canvas elements but keeps each role bound to its original ID after saving', () => {
+    const names = ['1. Equipment review','2. Finance review']
+    const original = [...nodes, { id: 'finance', name: names[1]!, type: 'action' as const }]
+    const swapped = [nodes[0]!, { ...nodes[1]!, id: 'finance' }, { ...original[2]!, id: 'review' }]
+    expect(() => verifyStudioDraftGraph([...original].reverse(), [...edges, 'Edge from review to finance'], names, original)).not.toThrow()
+    expect(() => verifyStudioDraftGraph(swapped, ['Edge from start to finance', 'Edge from finance to review'], names, original)).toThrow('identities changed')
   })
 
   it('rejects substring roles, duplicate identities, wrong types, and extra nodes', () => {
