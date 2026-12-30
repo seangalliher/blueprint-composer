@@ -52,6 +52,31 @@ ERP legal entity check reads a specific record and is a separate operation.
    be able to identify what is configured and where a handoff is unknown.
    Only scoped, correlated case evidence can support an observed path.
 
+## Work IQ · A question for the owner
+
+[Microsoft's retrieve contract](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/mcp/retrieve)
+describes delegated `WorkIQAgent.Ask`, tenant policy, billing and discovery
+through `tools/list`. The returned tool schema is authoritative. The narrower
+candidate is `grounding` with one approved SharePoint location. Do not widen
+the search to mail, people, Teams or connected sources when results are
+missing. Access alone is insufficient justification for a query.
+
+Run `npx vitest run src/domain/search-clues.test.ts` from `app`. The disconnected
+fixture reads the `results` array under `structuredContent` for
+`application/vnd.ms-workiq.retrieval`. It accepts only authored sample text
+and one synthetic identity and scope. Two excerpts share a resource ID.
+Only counts and an owner question reach the view. The fixture rejects legacy
+responses, changed identities, unexpected sources, restricted content,
+duplicate IDs and incomplete counts. Closing the case clears the exercise.
+No search text, URL, author or retrieval result enters a process or export.
+
+There is no live client or real consent mechanism here. Before any live pilot,
+obtain organizational approval, define purpose, reviewer, source boundary,
+data minimization, retention and credit limit, inspect the actual tool
+schema, and verify effective user access before and after retrieval. Stop on
+permission changes or missing protection evidence. Treat results as search
+leads only. No employee scoring, inference of frequency, or cross-user reuse.
+
 ## Offline contract checks
 
 Run `npx vitest run server/metadata-review.test.ts` in `app`. The server

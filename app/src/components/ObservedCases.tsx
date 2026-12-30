@@ -1,7 +1,26 @@
 import { useState } from 'react'
+import { assessClues, syntheticSearch } from '../domain/search-clues'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint } from '../domain/contracts'
 import { caseObservations, sampleObservations, reviewExample } from '../domain/case-observations'
+
+function SearchClues(){
+  const [access,allow]=useState(true)
+  const {scope,reply}=syntheticSearch()
+  const clues=assessClues(scope,{...scope,sourceAllowed:access},reply)
+  return <details onToggle={event=>{if(!event.currentTarget.open)allow(true)}}>
+    <summary>Could a search explain the gap?</summary>
+    <p>Synthetic Work IQ example · One sample Finance procedure. No connected search.</p>
+    <label><input type="checkbox" checked={access} onChange={e=>allow(e.target.checked)}/> Reader can open the procedure</label>
+    <div role="status">
+      {clues?.question ? <>
+        <p>{clues.hits} excerpts · {clues.sources} document. The procedure asks for a review before drafting a note. It cannot tell us whether anyone reviewed this invoice.</p>
+        <p><strong>Ask the owner</strong> · {clues.question}</p>
+      </> : <p>Source unavailable. Leave the handoff unresolved.</p>}
+    </div>
+    <p>The search adds no events. Only case records can establish what ran.</p>
+  </details>
+}
 
 export function ObservedCases({company,p,b,sample}:{company:string;p:ManagedProcess;b:Blueprint;sample:boolean}) {
   const [text,change]=useState('')
@@ -31,6 +50,7 @@ export function ObservedCases({company,p,b,sample}:{company:string;p:ManagedProc
       {selected===0 ? <>
         <p>{lesson ? 'The AP owner reports reviewing A outside Studio. This explains the gap. It does not independently prove approval.' :
           'Invoice A jumps from preparation to a draft. Was the review skipped, or is the record incomplete?'}</p>
+        {!lesson && <SearchClues/>}
         <button className="button button-secondary" onClick={()=>example(!lesson)}>
           {lesson?'Hide the owner’s account':'Include the owner’s account'}
         </button>

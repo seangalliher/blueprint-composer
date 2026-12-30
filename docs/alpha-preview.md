@@ -668,7 +668,11 @@ retried, and the second invoice has only partial evidence. A different
 company's event is excluded even though its invoice alias matches.
 
 On the standard invoice blueprint, look at invoice A. The example jumps
-from preparing the review to drafting a note. Choose **Include the owner’s
+from preparing the review to drafting a note. Open **Could a search explain
+the gap?** to see why two excerpts from one procedure suggest a question
+for the owner. Clear the reader access checkbox to remove the suggestion.
+This example uses synthetic Work IQ data only. Neither search result adds an
+event or verifies approval. Choose **Include the owner’s
 account** to see a synthetic report of a review outside Studio. Hide it
 again to see why a gap cannot establish a skipped control. Switch to B.
 Even with the additional report, the evidence for B remains incomplete.
