@@ -1,3 +1,4 @@
+import { unusedSeed } from '../src/domain/company-examples.js'
 import { generateExamples,standard } from '../src/domain/invoice-examples.js'
 import { portableTrial, readTrial } from '../src/domain/invoice-trial.js'
 import { it,expect,vi } from 'vitest'
@@ -105,7 +106,14 @@ it('previews company samples, reconciles retries and refuses same-seed changes a
     db.close()
     db=new BlueprintStore(path,[])
     expect(db.companyExamples(confirm)).toMatchObject({unchanged:19,added:0,saved:[receipt]})
-    expect(db.companyExamples(alternate).conflicts).toHaveLength(17)
+    const diff=db.companyExamples(alternate)
+    expect(diff.conflicts).toHaveLength(17)
+    expect(diff.differences.flatMap(d=>d.ids)).toEqual(diff.conflicts)
+    expect(diff.differences[1]).toMatchObject({scenario:'Short receipt',changes:[
+      'Ordered and invoiced · 10 → 1000','Received · 8 → 800','Invoice total · USD 250.00 → USD 25000.00']})
+    expect(diff.differences[2].changes).toHaveLength(2)
+    expect(db.companyExamples(confirm).differences).toEqual([])
+    expect(unusedSeed(999998,[999998,999999,1,3])).toBe(2)
     expect(()=>db.companyExamples({...alternate,confirmCompanyVersion:1})).toThrow()
     expect(db.companyDesign(north.company)).toMatchObject({fingerprint:before,rehearsals:{packs:[{config:standard}],trials:[]}})
     expect(db.companyDesign(south.company).rehearsals).toEqual({packs:[],trials:[]})

@@ -289,8 +289,9 @@ To reuse a scenario in a company’s adopted invoice design, open **Compare** �
 **Sample records** → **Review company samples**. Check the company and record
 counts before saving. Each pack contains one vendor, six orders, five receipts,
 six invoices and one note. The missing receipt is deliberate. If you change
-items or quantities and keep the seed, expand the conflict list and choose a
-new seed. Another company can use that same seed independently.
+items, region or quantities and keep the seed, expand the conflicts to compare
+saved and proposed values by case. **Preview seed** keeps your proposed settings
+and generates new IDs. Check the new unit price and review again to save separately. Another company can use that same seed independently.
 
 Once saved, open **Practice recovering an interrupted setup**. Imagine losing
 the connection while loading the second receipt. Choose a simulated lookup

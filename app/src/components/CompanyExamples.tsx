@@ -1,7 +1,7 @@
 import { SampleRecovery } from './SampleRecovery'
 import { useState } from 'react'
 import { generateExamples, type Examples } from '../domain/invoice-examples'
-import type { SampleReview } from '../domain/company-examples'
+import { unusedSeed, type SampleReview } from '../domain/company-examples'
 import { requestJson } from '../ui/workbench'
 
 type Target = {company:string,process:string,processVersion:number,blueprint:string,revision:number}
@@ -28,6 +28,8 @@ export function CompanyExamples({target,examples,load}:{
       say('Could not verify the company and pack. Reopen Compare and try again.')
     } finally { wait(false) }
   }
+  const next=review?.conflicts.length && unusedSeed(examples.config.seed,review.saved.map(r=>r.config.seed))
+  const preview=next ? generateExamples({...examples.config,seed:next}) : undefined
   return <section aria-label="Company samples">
     <button className="button button-secondary" disabled={busy} onClick={()=>void check()}>Review company samples</button>
     {review && <>
@@ -37,12 +39,22 @@ export function CompanyExamples({target,examples,load}:{
       {review.existing && review.conflicts.length>0 && <p>
         Saved · {review.existing.config.specialty} · {review.existing.config.region} · {review.existing.config.scale}<br/>
         Proposed · {examples.config.specialty} · {examples.config.region} · {examples.config.scale}<br/>
-        Open the saved samples below or generate a pack with a different seed.
+        Your saved cases are unchanged.
       </p>}
-      {review.conflicts.length>0 ? <details>
+      {review.conflicts.length>0 ? <>
+      <details>
         <summary>{review.conflicts.length} conflicting records · {review.unchanged} unchanged. Choose another seed.</summary>
-        <p>{review.conflicts.join(', ')}</p>
-      </details> : review.existing ?
+        <p>Saved → Proposed</p>
+        {review.differences.map(({scenario,ids,changes})=><section key={scenario}>
+          <strong>{scenario}</strong>
+          <ul>{changes.map(change=><li key={change}>{change}</li>)}</ul>
+          <small>{ids.join(', ')}</small>
+        </section>)}
+      </details>
+      {preview && <p>Keep the proposed settings with new IDs. The new unit price will be {preview.currency} {(preview.rows[0].order.unitMinor/100).toFixed(2)}. Review before saving.<br/>
+        <button className="button button-secondary" disabled={busy} onClick={()=>load(preview)}>Preview seed {next}</button>
+      </p>}
+      </> : review.existing ?
         <p>Already saved · {review.existing.process===target.process ? 'Originally saved for blueprint v'+review.existing.revision : 'Saved from another process in this company'}. No duplicates added.</p> :
         <button disabled={busy} className="button button-primary" onClick={()=>void check(review.companyVersion)}>Save six cases for {review.label}</button>}
       {review.existing && !review.conflicts.length && <SampleRecovery pack={examples}/>}

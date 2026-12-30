@@ -1,4 +1,32 @@
-import type { Examples, Settings } from './invoice-examples'
+import { route, type Examples, type Settings } from './invoice-examples.js'
+
+export function unusedSeed(current:number, saved:number[]) {
+  const used=new Set(saved)
+  for(let i=1;i<999999 && i<=used.size+1;i++){
+    const next=(current+i-1)%999999+1
+    if(!used.has(next)) return next
+  }
+}
+
+function describeChanges(previous:Examples,pack:Examples,conflicts:string[]) {
+  const money=(value:number,currency:string)=>currency+' '+(value/100).toFixed(2)
+  return pack.rows.flatMap((row,index)=>{
+    const before=previous.rows[index]
+    const ids=[row.order,row.receipt,row.invoice,row.existingNote]
+      .flatMap(record=>record && conflicts.includes(record.id)?[record.id]:[])
+    if(!ids.length) return []
+    const changes:string[]=[]
+    function change(label:string,a:unknown,b:unknown){
+      if(a!==b) changes.push(label+' · '+a+' → '+b)
+    }
+    change('Item',before.order.item,row.order.item)
+    change('Ordered and invoiced',before.order.quantity,row.order.quantity)
+    change('Received',before.receipt?.quantity,row.receipt?.quantity)
+    change('Unit price',money(before.order.unitMinor,previous.currency),money(row.order.unitMinor,pack.currency))
+    change('Invoice total',money(before.invoice.totalMinor,previous.currency),money(row.invoice.totalMinor,pack.currency))
+    return [{scenario:route(row),ids,changes}]
+  })
+}
 
 export type SampleReceipt = {
   company:string
@@ -18,6 +46,7 @@ export type SampleReview = {
   added:number
   unchanged:number
   conflicts:string[]
+  differences:ReturnType<typeof describeChanges>
   existing?:SampleReceipt
 }
 
@@ -50,5 +79,5 @@ export function compareSamples(pack:Examples,previous?:Examples) {
     else if(prior.get(key)===value) unchanged++
     else conflicts.push(key)
   }
-  return {added,unchanged,conflicts}
+  return {added,unchanged,conflicts,differences:previous?describeChanges(previous,pack,conflicts):[]}
 }
