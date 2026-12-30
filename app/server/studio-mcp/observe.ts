@@ -8,7 +8,7 @@ import { assertPortableContent, portableSecretField, portableTextIssue } from '.
 import { environmentModelListSchema, type EnvironmentModelEntry, type EnvironmentModelList, type EnvironmentModelPublicStatus } from '../../src/domain/environment-models.js'
 import type { StudioDraftPlan } from '../../src/domain/studio-draft.js'
 import type { StudioConnection } from './connection.js'
-import { deliveryEvidence, examineCreation } from './collection-support.js'
+import { deliveryEvidence, examineCreation, inspectDeliveryInputs, type DescribeDelivery } from './collection-support.js'
 import { compareContracts, assertUsedToolsUnchanged, inlineResponseMode, unwrapMcpEnvelope, type ContractSnapshot } from './contract.js'
 import { agentSchemaName, type ToolDescriptor } from './policy.js'
 import { createHash } from 'node:crypto'
@@ -702,21 +702,24 @@ export class StudioMcpObserver {
       const sameAccount = async () => {
         if (account !== await identity()) throw new DetailedApiError('STUDIO_CALL_REFUSED', 'Studio account changed.')
       }
-      const check = (tool: Parameters<typeof examineCreation>[0]) => examineCreation(tool, tools, baseline, async target => {
+      const describe: DescribeDelivery = async (target, action) => {
         await sameAccount()
         const result = await this.connection.callOnlineTool('discover_resources', {
-          action: 'describe_actions', parameters: { tool: target, actions: ['create'] },
+          action: 'describe_actions', parameters: { tool: target, actions: [action] },
           ...inlineResponseMode(tools, 'discover_resources'),
         }, { timeoutMs: 30_000, signal })
         await sameAccount()
         return result.isError ? undefined : result.json
-      })
+      }
+      const check = (tool: Parameters<typeof examineCreation>[0]) =>
+        examineCreation(tool, tools, baseline, target => describe(target, 'create'))
       const workflow = await check('manage_workflows')
       const agent = await check('manage_agents')
       const process = await check('manage_processes')
+      const inputs = await inspectDeliveryInputs(tools, describe)
       await sameAccount()
       return { environment: environment.name, checkedAt: this.now().toISOString(), workflow, agent, process,
-        evidence: deliveryEvidence(tools) }
+        evidence: deliveryEvidence(tools), inputs }
     }, signal)
   }
 

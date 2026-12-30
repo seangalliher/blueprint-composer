@@ -11,7 +11,16 @@ const hint = {
   management: 'Management tool found without a recognized delivery action.',
   unseen: 'No recognized tool or delivery action in this sandbox.',
 }
+const inputSummary = z.object({
+  action: z.enum(['create', 'install', 'deploy', 'publish']),
+  required: z.number().int().positive(),
+  definition: z.boolean(),
+  reference: z.boolean(),
+}).optional()
 const support = z.object({
+  inputs: z.object({
+    app: inputSummary, runtime: inputSummary, skill: inputSummary, businessSkill: inputSummary,
+  }).optional(),
   environment: z.string().min(1),
   checkedAt: z.iso.datetime(),
   workflow: status,
@@ -101,7 +110,7 @@ function SupportCheck({target,disabled,children}:{target?:Target; disabled?:bool
           {report.environment} · Checked {new Date(report.checkedAt).toLocaleString()}. A matching schema
           confirms the service interface only. Permissions and connections still need review.{' '}
           {target && 'Expand each collection below for its results. '}
-          App, runtime and skill checks use tool and action names only. Composer cannot deploy these designs.
+          App, runtime and skill checks describe available actions. Composer cannot deploy these designs.
         </p>
       )}
       {target && (error || (report && report.workflow !== 'matched')) && (
@@ -117,6 +126,15 @@ function SupportCheck({target,disabled,children}:{target?:Target; disabled?:bool
 
 export function CollectionDependencies({assets,blueprint}:Design) {
   const report = useContext(Report)
+  function delivery(key: keyof z.infer<typeof support>['evidence']) {
+    if (!report) return
+    const inputs = report.inputs?.[key]
+    if (report.evidence[key] !== 'candidate' || !inputs) return hint[report.evidence[key]]
+    const action = { create: 'Create', install: 'Install', deploy: 'Deploy', publish: 'Publish' }[inputs.action]
+    const includes = [inputs.definition && 'a definition', inputs.reference && 'an ID'].filter(Boolean).join(' and ')
+    return action + ' lists ' + inputs.required + ' required input' + (inputs.required === 1 ? '' : 's') +
+      (includes ? ', including ' + includes : '') + '. Compatibility unverified.'
+  }
   const start = blueprint && draftStart(blueprint)
   const step = (id:string, kind:string) =>
     blueprint?.nodes.find(n => n.id === id && n.kind === kind)?.label || 'Review missing step binding'
@@ -145,18 +163,18 @@ export function CollectionDependencies({assets,blueprint}:Design) {
         </dd>
         <dt>App · {assets.app.name}</dt>
         <dd>
-          Design only. {report && hint[report.evidence.app]}
+          Design only. {delivery('app')}
           <div>Review screen · {step(assets.app.reviewStep,'approval')}</div>
         </dd>
         <dt>Managed runtime</dt>
         <dd>
-          Design only. Arrange hosting separately. {report && hint[report.evidence.runtime]}
+          Design only. Arrange hosting separately. {delivery('runtime')}
         </dd>
         <dt>Skill · {assets.skill.name}</dt>
-        <dd>Exportable instructions. {report && hint[report.evidence.skill]}
+        <dd>Exportable instructions. {delivery('skill')}
           <div>Rule · {step(assets.skill.ruleStep,'rule')}</div></dd>
         <dt>Business skill · {assets.businessSkill.name}</dt>
-        <dd>Exportable procedure. {report && hint[report.evidence.businessSkill]}
+        <dd>Exportable procedure. {delivery('businessSkill')}
           <div>Read · {step(assets.businessSkill.readStep,'read')}</div></dd>
         <dt>Company · {assets.company.name}</dt>
         <dd>Local configuration. Importing this design does not create a legal entity.</dd>

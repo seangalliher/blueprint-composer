@@ -73,6 +73,20 @@ are discovery hints. Never infer deployment, availability or permission,
 display service-supplied names or invoke a candidate. Contract drift still
 invalidates the whole report. Check account and sandbox around each read.
 
+### Inspect delivery inputs (#102)
+
+For each of the four design-only or exportable artifacts, allow one additional
+read through the same discover_resources describe_actions path. Use only a
+single recognized management surface with a reviewed name and explicit
+action enum. Prefer create, install, deploy, then publish. Never call that
+action. Keep ambiguous targets and unfamiliar operations at hint level.
+
+Show the action category, count of explicitly required inputs and whether a
+definition object or reference is required. Do not expose service strings,
+persist schemas or treat an input description as a supported implementation.
+Malformed, failed or mismatched responses provide no input evidence. A change
+of account or sandbox invalidates the entire check.
+
 ## App ownership (#102)
 
 A collection can name the role accountable for the app. Keep this optional

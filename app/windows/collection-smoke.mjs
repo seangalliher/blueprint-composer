@@ -540,7 +540,8 @@ try {
     if (checks === 1) await route.fulfill({ json: {
       environment: 'Sample sandbox', checkedAt: '2026-12-23T06:00:00.000Z',
       workflow: 'matched', agent: 'unverified', process: 'absent',
-      evidence: { app: 'candidate', runtime: 'management', skill: 'unseen', businessSkill: 'unseen' },
+      evidence: { app: 'candidate', runtime: 'management', skill: 'candidate', businessSkill: 'unseen' },
+      inputs: { app: { action: 'create', required: 2, definition: true, reference: true } },
     } })
     else await route.fulfill({ status: 502, json: { code: 'STUDIO_CONTRACT_CHANGED' } })
   })
@@ -550,9 +551,12 @@ try {
   await expect(support.getByText(/Create action unavailable/)).toBeVisible()
   await expect(support.getByText(/Possible delivery action found/)).toBeVisible()
   await expect(support.getByText(/Management tool found/)).toBeVisible()
-  await expect(support.getByText(/No recognized tool or delivery action/)).toHaveCount(2)
+  await expect(support.getByText(/No recognized tool or delivery action/)).toHaveCount(1)
+  await expect(support).toContainText('Design only. Create lists 2 required inputs, including a definition and an ID. Compatibility unverified.')
+  await checkAccess(page, 'Studio delivery inputs')
   await button('Check again').click()
   await expect(support.getByText(/Possible delivery action found/)).toHaveCount(0)
+  await expect(support).not.toContainText('including a definition')
   await expect(support.getByRole('alert')).toContainText('Verify the updated service contract')
   await expect(support.getByText(/Creation schema matches/)).toHaveCount(0)
   await page.getByText('Review access and deployment', { exact: true }).click()

@@ -54,7 +54,7 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
     const tool = (name: string, action: string): ToolDescriptor => ({
       name, inputSchema: { type: 'object', properties: { action: { type: 'string', enum: [action] } } },
     })
-    const onlineTools = [tool('discover_resources', 'describe_actions'), tool('manage_agents', 'create'), tool('manage_workflows', 'create')]
+    const onlineTools = [tool('discover_resources', 'describe_actions'), tool('manage_agents', 'create'), tool('manage_workflows', 'create'), tool('manage_apps', 'create')]
     const payload = (changed: boolean) => ({ actions: [{ action: 'create', inputSchema: {
       properties: { definition: { type: 'object', description: changed ? 'changed' : 'reviewed' } }, required: ['definition'],
     } }] })
@@ -92,19 +92,20 @@ describe('Copilot Studio MCP read-only observation (#44, #45, #78)', () => {
       expect(calls).toHaveLength(0)
       expect(await observer.collectionSupport(undefined,target)).toMatchObject({
         workflow: 'matched', agent: 'unverified', process: 'absent', environment: 'Finance',
+        inputs: {app:{action:'create',required:1,definition:true,reference:false}},
       })
-      expect(calls).toEqual(['manage_workflows', 'manage_agents'].map(tool => ({
+      expect(calls).toEqual(['manage_workflows', 'manage_agents', 'manage_apps'].map(tool => ({
         action: 'describe_actions', parameters: { tool, actions: ['create'] },
       })))
       contract.onlineTools.push({...contract.onlineTools[1]})
       await expect(observer.collectionSupport()).rejects.toMatchObject({code:'STUDIO_CONTRACT_CHANGED'})
-      expect(calls).toHaveLength(2)
+      expect(calls).toHaveLength(3)
       contract.onlineTools.pop()
       contract.calls = []
       expect(await observer.collectionSupport()).toMatchObject({ workflow: 'unverified', agent: 'unverified' })
       contract.onlineTools.pop()
       await expect(observer.collectionSupport()).rejects.toMatchObject({ code: 'STUDIO_CONTRACT_CHANGED' })
-      expect(calls).toHaveLength(2)
+      expect(calls).toHaveLength(4)
     } finally {
       await connection.close()
     }
