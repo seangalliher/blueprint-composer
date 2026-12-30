@@ -20,7 +20,7 @@ export function ControlChanges({ saved, draft, open }: {
       {paths && <section>
         <strong>Approval paths · v{saved.version} to draft</strong>
         {paths.blocked ? <p>{paths.blocked}</p> : <>
-          <small> Routes changed. Checked {paths.count} saved {paths.count===1?'approval':'approvals'} offline.
+          <small> Routes or roles changed. Checked {paths.count} saved {paths.count===1?'approval':'approvals'} offline.
             {paths.findings.length===0 && ' No approval gaps found in these checks.'}</small>
           {paths.findings.map(check=><article key={check.id}>
             <b>{check.label}</b>
@@ -46,7 +46,7 @@ export function ControlChanges({ saved, draft, open }: {
           )}
         </section>
       ))}
-      <small>Local design only. Check approvals and permissions separately before deployment.</small>
+      <small>Roles describe responsibilities. Confirm who can actually perform and approve the work before deployment.</small>
     </details>
   )
 }

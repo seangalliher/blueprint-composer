@@ -1,5 +1,5 @@
 import { sameEvidence, missingOwner } from './control-changes.js'
-import { actionShortcuts, controlGraph, exitSummary, finalReviewPaths } from './approval-regression.js'
+import { actionShortcuts, controlGraph, exitSummary, finalReviewPaths, reviewerOverlap } from './approval-regression.js'
 import { z } from 'zod'
 import type { Blueprint } from './contracts.js'
 
@@ -86,6 +86,8 @@ function routeReview(before: Blueprint, after: Blueprint, links: Links) {
         if (!later.all.has(check.id)) continue
         const exits = later.branches(check.id, split ? later.approvals : undefined)
         const prefix = split ? check.label + ' · ' : ''
+        for(const warning of reviewerOverlap(earlier,id,later,check.id,key=>sources.get(key) ?? []))
+          concerns.push(prefix+warning)
         for (const [key, exit] of exits) {
           const previous = priorExit(key)
           const original = previous && prior.get(previous)

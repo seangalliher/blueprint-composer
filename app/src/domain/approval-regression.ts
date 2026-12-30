@@ -8,6 +8,7 @@ type Branch = {name:string; steps:Set<string>; ambiguous:boolean; entry:string; 
 export function controlGraph(b: Blueprint) {
   const nodes = new Map(b.nodes.map(n=>[n.id,n]))
   const edges = new Map<string, Blueprint['edges']>()
+  const incoming = new Map<string,string[]>()
   const starts = b.nodes.filter(n=>n.kind==='trigger')
   if (nodes.size!==b.nodes.length || starts.length!==1) return
   for (const edge of b.edges) {
@@ -15,6 +16,9 @@ export function controlGraph(b: Blueprint) {
     const list = edges.get(edge.from) ?? []
     list.push(edge)
     edges.set(edge.from,list)
+    const parents=incoming.get(edge.to) ?? []
+    parents.push(edge.from)
+    incoming.set(edge.to,parents)
   }
   function pathsAvoiding(blocked: Set<string>, start = starts[0].id) {
     const paths = new Map<string, Blueprint['edges'][number] | undefined>()
@@ -71,12 +75,55 @@ export function controlGraph(b: Blueprint) {
     }
     return targets
   }
-  return { nodes, reachable, all, routes, pathsAvoiding, branches, unreviewed, alternativeTargets, approvals, last }
+  // Only consider work that can precede the first visit to this approval.
+  // A note written after approval on a retry loop cannot establish overlap.
+  const upstream=new Map<string,Set<string>>()
+  function upstreamWork(approval:string) {
+    const cached=upstream.get(approval)
+    if(cached) return cached
+    const possible=reachable(approval)
+    const seen=new Set([approval])
+    const work=new Set<string>()
+    for(const id of seen){
+      for(const parent of incoming.get(id) ?? []){
+        if(seen.has(parent) || !possible.has(parent)) continue
+        seen.add(parent)
+        const kind=nodes.get(parent)!.kind
+        if(kind==='action' || kind==='agent') work.add(parent)
+      }
+    }
+    upstream.set(approval,work)
+    return work
+  }
+  return { nodes, reachable, all, routes, pathsAvoiding, branches, unreviewed, alternativeTargets, approvals, last, upstreamWork }
 }
 
 type Graph = NonNullable<ReturnType<typeof controlGraph>>
 
 type Exits = ReturnType<Graph['branches']>
+
+const roleKey=(lane:string)=>lane.trim().replace(/\s+/g,' ').toLowerCase()
+
+// Lane labels describe responsibilities, not authenticated individuals.
+// Recheck merged work if even one earlier responsibility was separate.
+export function reviewerOverlap(
+  before:Graph,prior:string,after:Graph,current:string,predecessors:(id:string)=>string[],
+) {
+  const role=after.nodes.get(current)!.lane
+  if(missingOwner(role)) return []
+  const original=before.upstreamWork(prior)
+  const originalRole=roleKey(before.nodes.get(prior)!.lane)
+  const warnings:string[]=[]
+  for(const id of after.upstreamWork(current)){
+    const task=after.nodes.get(id)!
+    if(roleKey(task.lane)!==roleKey(role)) continue
+    const past=predecessors(id)
+    if(past.length && past.every(key=>original.has(key) && before.nodes.get(key)?.kind===task.kind &&
+      roleKey(before.nodes.get(key)!.lane)===originalRole && !missingOwner(originalRole))) continue
+    warnings.push('Verify independent review · '+role.trim()+' now covers approval and upstream '+task.kind+' · '+task.label)
+  }
+  return warnings
+}
 
 // Reachability alone misses shortcuts. Remove each earlier action in turn,
 // then all its mapped counterparts together. A common destination must have
@@ -185,6 +232,7 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
       if (match.label!==label || match.description!==step.description) review.push('Decision wording changed.')
       if (a.routes(id)!==b.routes(id)) review.push('Decision exits changed.')
       if (a.all.has(id) && b.all.has(id)) {
+        review.push(...reviewerOverlap(a,id,b,id,key=>[key]))
         const original=a.branches(id)
         const currentExits=b.branches(id)
         review.push(...unmatchedExits(a,original,b,currentExits,key => key))
@@ -235,8 +283,8 @@ export function checkApprovals(source: Blueprint, local: Blueprint) {
   })
 }
 
-// Select the complete local route suite on a graph edit, even when the
-// approval itself has no changed fields. Leave unrelated typing alone.
+// Route edits need the entire suite. For role-only edits the inspector
+// already shows the field changes. Surface only new independence concerns.
 export function draftApprovalChecks(saved:Blueprint, draft:Blueprint) {
   const count = saved.nodes.filter(n=>n.kind==='approval').length
   if (!count) return
@@ -246,10 +294,24 @@ export function draftApprovalChecks(saved:Blueprint, draft:Blueprint) {
       b.edges.map(e=>[e.from,e.to,e.label ?? '']),
     ])
   }
-  if (shape(saved)===shape(draft)) return
+  const sameRoutes=shape(saved)===shape(draft)
+  if (sameRoutes && !saved.nodes.some((n,i)=>['approval','action','agent'].includes(n.kind) &&
+    roleKey(n.lane)!==roleKey(draft.nodes[i].lane))) return
   // Keep comparison bounded on every edit. Never silently truncate a graph.
   if ([saved,draft].some(b=>b.nodes.length>200 || b.edges.length>600))
     return {count, blocked:'Design exceeds the local path check limit. Review approvals manually.', findings:[]}
+  if (sameRoutes) {
+    const prior=controlGraph(saved)
+    const next=controlGraph(draft)
+    if (prior && next) {
+      const findings=saved.nodes.flatMap(({id,label,lane:role,kind})=>{
+        if(kind!=='approval' || !prior.all.has(id)) return []
+        const review=reviewerOverlap(prior,id,next,id,key=>[key])
+        return review.length ? [{id,label,role,issues:[] as string[],review}] : []
+      })
+      return findings.length ? {count,blocked:'',findings} : undefined
+    }
+  }
   const checks=checkApprovals(saved,draft)
   if (!checks) return {count,blocked:'Check the start, end and route connections before comparing approvals.',findings:[]}
   return {count,blocked:'',findings:checks.filter(c=>c.issues.length || c.review.length)}

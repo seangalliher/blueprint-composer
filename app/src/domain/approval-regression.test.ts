@@ -25,6 +25,45 @@ it.each([' TBD ', 'unknown', 'Unassigned', '  '])('treats a placeholder reviewer
   expect(inspectLinks(shared, next, initialLinks(shared, next)).forward[1].concerns).toContain('Missing owner')
 })
 
+it.each(['action','agent'] as const)('checks a new shared role with upstream %s even without a route edit',kind=>{
+  const before=structuredClone(shared)
+  before.nodes.push({...node('prepare',kind),lane:'AP clerk'})
+  before.edges[0]=edge('start','prepare')
+  before.edges.push(edge('prepare','review'))
+  const draft=structuredClone(before)
+  draft.nodes.at(-1)!.lane='  MANAGER  '
+  const warning='Verify independent review · Manager now covers approval and upstream '+kind+' · prepare'
+  expect(draftApprovalChecks(before,draft)?.findings[0].review).toContain(warning)
+  expect(inspectLinks(before,draft,initialLinks(before,draft)).forward[1].concerns).toContain(warning)
+  expect(checkApprovals(draft,draft)?.[0].review).toEqual([])
+  draft.nodes.at(-1)!.lane='AP clerk'
+  expect(draftApprovalChecks(before,draft)).toBeUndefined()
+  draft.nodes[1].lane='AP   clerk'
+  expect(draftApprovalChecks(before,draft)?.findings[0].review).toContain(warning.replace('Manager','AP   clerk'))
+  draft.nodes[1].lane='Controller'
+  expect(draftApprovalChecks(before,draft)).toBeUndefined()
+  draft.nodes[1].lane='TBD'
+  expect(checkApprovals(before,draft)?.[0].review.join(' ')).not.toContain('Verify independent')
+})
+
+it('tracks merged preparation across renamed IDs without flagging a parallel branch or a retry-only action',()=>{
+  const before=structuredClone(shared)
+  before.nodes.push(node('first','action'),{...node('second','action'),lane:'Clerk'},node('parallel','action'))
+  before.edges[0]=edge('start','first')
+  before.edges.push(edge('first','second'),edge('second','review'),edge('start','parallel'),edge('parallel','finish'))
+  const after=structuredClone(before)
+  after.nodes=after.nodes.filter(n=>n.id!=='second')
+  after.nodes.find(n=>n.id==='first')!.id='merged'
+  after.edges=after.edges.filter(e=>e.to!=='second')
+  after.edges[0]=edge('start','merged')
+  after.edges.find(e=>e.from==='second')!.from='merged'
+  const links=[...initialLinks(before,after),{from:'first',to:'merged'},{from:'second',to:'merged'}]
+  const concerns=inspectLinks(before,after,links).forward[1].concerns
+  expect(concerns.filter(c=>c.includes('Verify independent'))).toEqual([
+    'Verify independent review · Manager now covers approval and upstream action · first'])
+  expect(inspectLinks(before,after,links.slice(0,-1)).forward[1].concerns.join(' ')).not.toContain('Verify independent')
+})
+
 it('warns when an approval exit can newly skip a still-reachable action on the way to the same end',()=>{
   const before=structuredClone(shared)
   before.nodes.push(node('route','decision'))
@@ -98,7 +137,8 @@ it('traces a new shortcut around a specific approval even when a different revie
   })
   const links = [...initialLinks(shared,next), {from:'save',to:'record'}]
   const review = () => inspectLinks(shared,next,links).forward.find(row=>row.step.id==='review')!
-  expect(review().concerns).toEqual(['Route skips this control'])
+  // Override → record → review now visits the action before the original reviewer.
+  expect(review().concerns).toEqual(['Verify independent review · Manager now covers approval and upstream action · save','Route skips this control'])
   expect(review().bypass).toMatchObject({count:2,steps:[{id:'start'},{id:'audit'},{id:'record',branch:'Override'}]})
   links.push({from:'review',to:'audit'})
   expect(review().bypass).toBeUndefined()

@@ -1078,7 +1078,7 @@ sign-in. The first catalog download and Studio connector require a connection.
 
 ## Check approval paths before saving
 
-When you insert a step or edit a route, expand the control review in the
+When you change a role, insert a step or edit a route, expand the control review in the
 inspector. Composer compares the draft with all approvals in the saved version.
 For example, a revision path may now reach a save action without going back to
 the reviewer. Check final outcomes too. A rejected request might now end at
@@ -1089,6 +1089,14 @@ Each lists up to three reachable actions or outcomes and counts any others.
 Follow the diagram to inspect additional destinations. A matching destination
 alone cannot establish that two labels mean the same thing. Blank roles,
 **Unassigned**, **TBD** and **Unknown** all need an owner.
+
+If an approval starts sharing a role with an upstream action or agent task,
+**Verify independent review** identifies that task. Trace changes also
+checks the earlier responsibilities of combined tasks. For example, if
+AP analysis prepares the proposed resolution and now also reviews it,
+verify the actual people and permissions before proceeding. Matching role
+names cannot prove who performed the work. This check covers possible paths
+before the first visit to a saved approval.
 
 Undo the edit to clear the comparison. The local check follows
 possible paths without evaluating live conditions or invoking any agent.
