@@ -10,6 +10,21 @@ company works. Its first implementation path is Dynamics 365 Finance and
 Supply Chain Management with Copilot Studio. A company can also model its
 processes without an ERP connection.
 
+## How people and agents can share a business vocabulary
+
+When a supplier bills for ten pumps and receiving records eight, an agent
+can explain the discrepancy. Who can release the hold? Which outcome should
+improve? The proposed **business ontology** defines the terms and relationships
+needed to answer those questions consistently across company blueprints.
+The company model supplies the local design. Operating evidence shows what
+actually happened.
+
+After Alpha, [AD-0122](architecture/decisions/AD-0122-business-ontology.md)
+proposes a shared vocabulary (#157), traceable answers (#158), optional
+Microsoft Fabric IQ export (#159) and private mapping comparisons (#160).
+Companies can keep working offline. These are roadmap items, with no new
+requirements for the first release.
+
 ## What you compose
 
 The **company model** shows how a particular company works. A **blueprint**
