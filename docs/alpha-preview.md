@@ -449,7 +449,16 @@ The local rules inspect the opening requirement, first numbered step and
 explicit start lines throughout linked requirements. Verified Word and PDF
 locations appear beside the line number. In a Word table, put **Workflow
 start** in the first cell and a value such as **Every weekday at 8** in
-the second. A start row with extra columns needs owner review. A notice
+the second. For a Markdown SOP, use a two-column table headed **Field** and
+**Value**, with a separator row and a **Trigger** or **Schedule** field.
+A start row with extra columns needs owner review. Expand **Review start
+evidence** while editing to compare the proposed start with the original
+recommendation and linked excerpts without clearing your changes.
+
+The import guide shows linked start instructions from the original file.
+**Correct steps and roles** saves only the reviewed table and excerpts.
+Recheck **Workflow start** after corrections. A trigger outside the selected
+passages stays in the original file. A notice
 such as “Only the AP manager may start this workflow” takes priority over
 a recurring intake. The same rules that exclude fenced examples, document
 headers and raw HTML from step extraction keep them out of start advice.

@@ -198,6 +198,11 @@ batch splitting and runtime settings may change which cases start or how
 often they run. Matching four literals does not verify behavior or grant
 permission to activate anything.
 
+For Markdown requirements, accept explicit start fields only in two-column
+field/value tables with a separator. Treat ambiguous start rows as a reason
+to ask the owner. Show short local excerpts with their references while
+editing. Suggestions never replace an existing proposal automatically.
+
 ## Validation
 
 Check input shapes, revision editing, package round trips, unsupported

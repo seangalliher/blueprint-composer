@@ -43,11 +43,14 @@ export function StartPlan({ model, plan, change }: { model: Blueprint; plan?: Wo
         {Object.entries(starts).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
     </label>
-    {!plan && <details className="start-advice">
-      <summary>Suggested start · {starts[advice.kind]}</summary>
+    {(!plan || advice.references.length>0) && <details key={plan?'review':'suggest'} className="start-advice">
+      <summary>{plan?'Review start evidence':'Suggested start'} · {starts[advice.kind]}</summary>
+      {plan && <p>Current proposal · {starts[plan.kind]}. Reviewing the source keeps your edits.</p>}
       <p>{advice.reason}</p>
-      {advice.references.map(ref => <small key={ref}><bdi>{ref}</bdi></small>)}
-      {advice.kind !== 'manual' && <button type="button" onClick={() => change(blank(advice.kind, ''))}>Draft this start</button>}
+      {advice.references.map((ref,index) => <small key={ref}><bdi>{ref}</bdi>
+        {advice.excerpts?.[index] && <><br/><q><bdi>{advice.excerpts[index]}</bdi></q></>}
+      </small>)}
+      {!plan && advice.kind !== 'manual' && <button type="button" onClick={() => change(blank(advice.kind, ''))}>Draft this start</button>}
     </details>}
     {plan && <>
       {Object.entries(labels).map(([key, label]) => {

@@ -1,4 +1,5 @@
 import { markLines } from './blueprint'
+import { splitTableRow } from './table-text'
 import { sourceRows } from './source-structure'
 import type { Blueprint, EvidenceSource } from './contracts'
 import type { starts } from './workflow-start'
@@ -8,6 +9,7 @@ export type StartAdvice = {
   kind: Kind
   reason: string
   references: string[]
+  excerpts?: string[]
 }
 
 const reasons: Record<Kind, string> = {
@@ -59,8 +61,12 @@ export function suggestStart(b: Blueprint): StartAdvice {
   const refs = new Set<string>()
   const cautions = new Set<string>()
   const candidates = new Set<Kind>()
-  const references = () => [...new Set([...cautions,...refs])].slice(0,3)
-  const fallback = (reason: string): StartAdvice => ({ kind: 'manual', reason, references: references() })
+  const excerpts = new Map<string,string>()
+  function evidence() {
+    const references = [...new Set([...cautions,...refs])].slice(0,3)
+    return { references, excerpts: references.map(ref=>excerpts.get(ref) ?? '') }
+  }
+  const fallback = (reason: string): StartAdvice => ({ kind: 'manual', reason, ...evidence() })
   for (const source of b.sources) {
     if (source.kind !== 'requirement' || !trigger?.evidenceIds.includes(source.id)) continue
     const lines = source.text.split(/\r\n?|\n/)
@@ -69,20 +75,34 @@ export function suggestStart(b: Blueprint): StartAdvice {
     let position = ''
     let intake = true
     let firstNumbered = true
+    let fields = false
+    let previous: string[] | undefined
     for (const [i, raw] of lines.entries()) {
       const marker = markers.get(i)
       if (marker) {
         position = marker + ' · '
         continue
       }
-      if (marks.raw[i] || marks.fenced[i]) continue
+      if (marks.raw[i] || marks.fenced[i]) {
+        fields=false
+        previous=undefined
+        continue
+      }
       const table = tables?.get(i)
-      const cells = table?.cells.slice(table.offset)
-      const field = cells?.[0]?.replace(/:$/, '').trim()
+      // Markdown needs a field/value header and a separator. An example
+      // column, a loose pipe or a pasted step matrix is not an intake form.
+      const row = !source.structure ? splitTableRow(raw,true) : undefined
+      const separator = row?.length && row.every(cell=>/^:?-+:?$/.test(cell))
+      if (!row) fields=false
+      else if (separator) fields=row.length===2 && previous?.length===2 &&
+        /^(?:field|property|setting|parameter)$/i.test(previous[0]) && /^value$/i.test(previous[1])
+      previous=row
+      const cells = table?.cells.slice(table.offset) ?? row
+      const field = cells?.[0]?.replaceAll('**','').replace(/:$/, '').trim()
       const startField = field && /^(?:trigger|schedule|workflow start|start condition)$/i.test(field)
       // Other cells can be headings, examples or reminders. Only a simple,
       // explicit key/value row can propose a start. Keep restrictions visible.
-      const simple = cells?.length === 2 && !table?.layout?.length && !table?.nested?.length
+      const simple = cells?.length === 2 && (table ? !table.layout?.length && !table.nested?.length : fields)
       const input = startField && simple ? field + ': ' + cells[1] : raw
       const line = input.trim().replace(/^(?:[-*]|\d+[.)])\s+/, '').replace(/^#{1,6}\s+/, '').replaceAll('**','')
       if (!line) continue
@@ -90,7 +110,7 @@ export function suggestStart(b: Blueprint): StartAdvice {
       const heading = raw.trimStart().startsWith('#')
       const numbered = firstNumbered && /^\s*1[.)]\s+/.test(raw)
       if (numbered) firstNumbered = false
-      const opening = !table && !heading && (intake || numbered)
+      const opening = !table && !row && !heading && (intake || numbered)
       if (!heading) intake = false
       // A later step can prohibit automation without defining a second trigger.
       // Keep ordinary reminder schedules and follow-up actions out of the intake.
@@ -106,13 +126,16 @@ export function suggestStart(b: Blueprint): StartAdvice {
       const ref = source.title.slice(0, 90) + ' · ' + position + 'line ' + (i + 1)
       if (uncertain || (candidates.size && [...found].some(kind=>!candidates.has(kind)))) cautions.add(ref)
       refs.add(ref)
+      const excerpt=line.length>220 ? line.slice(0,217)+'…' : line
+      if(!excerpts.has(ref)) excerpts.set(ref,excerpt)
+      else if(excerpts.get(ref)!==excerpt) excerpts.set(ref,'Multiple sources share this reference. Check the original documents.')
       for (const kind of found) candidates.add(kind)
     }
   }
   if (cautions.size || candidates.size > 1)
     return fallback('Check the start with the process owner. The source contains a restriction, conflicting instructions or an unclear trigger.')
   const [kind] = candidates
-  if (kind) return { kind, reason: reasons[kind], references: references() }
+  if (kind) return { kind, reason: reasons[kind], ...evidence() }
 
   const catalog = b.bpc
   if (catalog && trigger) {

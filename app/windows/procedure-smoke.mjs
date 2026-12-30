@@ -376,12 +376,19 @@ try {
   await library()
   await button('Start with a procedure').click()
   const action = 'Verify the price and quantity against the original purchase order'
-  const wrapped = '1. ' + action + '\ncontrols\n2. Confirm receipt.'
+  const intake = '| Field | Value |\n| --- | --- |\n| Trigger | Every weekday at 8 |\n\n'
+  const wrapped = intake + '1. ' + action + '\ncontrols\n2. Confirm receipt.'
   await field('Choose procedure').setInputFiles({
-    name: 'Joined lines.txt', mimeType: 'text/plain', buffer: Buffer.from(wrapped),
+    name: 'Joined lines.md', mimeType: 'text/markdown', buffer: Buffer.from(wrapped),
   })
   await expect(page.getByText('Check joined lines in step 1')).toBeVisible()
   await button('Correct steps and roles').click()
+  const advice=page.getByRole('region',{name:'Start in original procedure'})
+  await expect(advice).toContainText('Suggested start · Schedule')
+  await expect(advice).toContainText('The original start instructions may be left out.')
+  await advice.getByText('Check original start instructions').click()
+  await expect(advice).toContainText('Joined lines · line 3')
+  await expect(advice).toContainText('Trigger: Every weekday at 8')
   await expect(original).toHaveValue(wrapped)
   const boundary = page.getByRole('combobox', {name: /Where does the action end/})
   const first = field('Action').first()
@@ -401,6 +408,7 @@ try {
   await button('Save process').click()
   const saved = await saving
   expect(saved.ok()).toBe(true)
+  expect(saved.request().postDataJSON().source).not.toContain('Every weekday')
   expect(saved.request().postDataJSON().source).toContain('| ' + action + ' | Buyer | 1. ' + action + ' controls |')
   await expect(page.getByText('Process saved', { exact: true })).toBeVisible()
   console.log('Line boundary correction, confirmation reset and complete evidence passed')

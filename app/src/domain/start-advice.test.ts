@@ -121,6 +121,41 @@ it('ignores unrelated prohibitions on follow-up actions',()=>{
   expect(result.kind).toBe('schedule')
 })
 
+it.each([
+  ['| Field | Value |','| :--- | ---: |','| **Trigger:** | Agent call |','agent'],
+  ['Property | Value','--- | ---','Schedule | Every weekday at 8','schedule'],
+  ['Setting | Value','--- | ---','Workflow start | F&O business event','finance'],
+  ['Parameter | Value','--- | ---','Start condition | When an invoice is received','event'],
+])('recognizes explicit SOP fields in Markdown · %s',(header,divider,row,kind)=>{
+  const b=from(['# Invoice exceptions',header,divider,row,'','1. Review the matching result.'].join('\n'))
+  const advice=suggestStart(b)
+  expect(advice).toMatchObject({kind,references:['Warehouse intake · line 4']})
+  expect(advice.excerpts?.[0]).toContain(row.split('|').map(cell=>cell.trim()).filter(Boolean)[1])
+})
+
+it.each([
+  'Field | Example\n--- | ---\nTrigger | Every morning',
+  'Field | Value | Example\n--- | --- | ---\nTrigger | Agent call | Daily',
+  'Field | Value\nTrigger | Agent call',
+  'Field | Value\n--- | ---\nTrigger | TBD',
+  'Field | Value\n--- | ---\nSchedule | Daily\nTrigger | Manual only',
+  'Field | Value\n--- | ---\nTrigger | Agent call | Extra',
+  'Field | Value\n--- | ---\n\nTrigger | Agent call',
+])('requires review instead of catalog fallback for unclear start rows · %s',text=>{
+  const advice=suggestStart({...from(text),name:invoice.name,bpc:invoice.bpc})
+  expect(advice.kind).toBe('manual')
+  expect(advice.reason).toContain('process owner')
+})
+
+it('ignores sample tables and reports bounded excerpts only for linked intake evidence',()=>{
+  const example='Field | Value\n--- | ---\nSchedule | Every morning'
+  const source=from('~~~\n'+example+'\n~~~\nTrigger: Agent call '+'a'.repeat(250)+'\nPrivate follow-up.')
+  const advice=suggestStart(source)
+  expect(advice.kind).toBe('agent')
+  expect(advice.excerpts?.[0]).toHaveLength(218)
+  expect(JSON.stringify(advice)).not.toContain('Private')
+})
+
 it('ignores unlinked material, generated policies and instructions beyond the opening', () => {
   const b = from('1. Verify the invoice.\n2. When an email arrives, attach it.')
   b.sources.push({ ...b.sources[0], id:'other', text:'Trigger: When a file arrives.' })

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, FileText, Upload, ShieldCheck, Workflow, UserRound, Sparkles, LoaderCircle } from 'lucide-react'
 import returnsText from '../../../samples/walkthroughs/Returns.txt?raw'
+import { suggestStart, type StartAdvice } from '../domain/start-advice'
+import { starts } from '../domain/workflow-start'
 import { InvoiceRehearsal } from './InvoiceRehearsal'
 import { commentNotice, parseRequirementDocument, wrappedActions } from '../domain/blueprint'
 import { procedureDefaults, type ProcedureContext } from '../domain/process-catalog'
@@ -93,7 +95,7 @@ function Walkthrough({ destination, close, refresh, demo, blueprint, areas }: Na
   const [confirmed,confirmReview]=useState(false)
   const [diagram, displayDiagram]=useState<Blueprint>()
   const editor=useRef<HTMLDivElement>(null)
-  const [doc, setDoc] = useState({ title: '', source: '', commentOpen: false, structure: undefined as import('../domain/source-structure').SourceStructure | undefined, pilot: false, enabled: false, steps: [] as string[], approvalCount:0, restrictionCount:0, joined: [] as number[] })
+  const [doc, setDoc] = useState({ advice:undefined as StartAdvice | undefined, title: '', source: '', commentOpen: false, structure: undefined as import('../domain/source-structure').SourceStructure | undefined, pilot: false, enabled: false, steps: [] as string[], approvalCount:0, restrictionCount:0, joined: [] as number[] })
   const [strictPrice, setStrictPrice] = useState(false)
   const [signInKey, identify] = useState('')
   const [account, setAccount] = useState('')
@@ -135,7 +137,7 @@ function Walkthrough({ destination, close, refresh, demo, blueprint, areas }: Na
       setStrictPrice(false)
       const joined = extracted.flatMap((row, i) => wrappedActions(row.quote).length ? [i + 1] : [])
       const cues=procedureCues(source,extracted)
-      setDoc({ source, structure, commentOpen: parsed.summary.endsWith(commentNotice), pilot, title, steps, joined, approvalCount:cues.approvals.length, restrictionCount:cues.restrictions.length, enabled: config.enabled })
+      setDoc({ source, structure, advice:pilot?undefined:suggestStart(parsed), commentOpen: parsed.summary.endsWith(commentNotice), pilot, title, steps, joined, approvalCount:cues.approvals.length, restrictionCount:cues.restrictions.length, enabled: config.enabled })
       go(1)
     })
   }
@@ -282,6 +284,16 @@ function Walkthrough({ destination, close, refresh, demo, blueprint, areas }: Na
           <strong>Check restrictions ({doc.restrictionCount})</strong>
           Choose Correct steps and roles to review possible exceptions and limits before saving.
         </p>}
+        {!!doc.advice?.references.length && <section aria-label="Start in original procedure" className="guide-callout">
+          <strong>Suggested start · {starts[doc.advice.kind]}</strong>
+          <p>{doc.advice.reason}</p>
+          {editing && <p>Corrections save only your table and excerpts. Check Workflow start in the diagram editor after saving. The original start instructions may be left out.</p>}
+          <details><summary>Check original start instructions</summary>
+            {doc.advice.references.map((ref,i)=><p key={ref} style={{overflowWrap:'anywhere'}}><bdi>{ref}</bdi>
+              {doc.advice?.excerpts?.[i] && <><br/><q><bdi>{doc.advice.excerpts[i]}</bdi></q></>}
+            </p>)}
+          </details>
+        </section>}
         {!editing && !doc.pilot && suggestedRoles(rows).length>0 &&
           <p>Some steps name a responsible role. Choose <strong>Correct steps and roles</strong> to review suggestions.</p>}
         {!doc.pilot&&!!doc.steps.length&&<button type="button" className="button button-secondary" onClick={()=>{correct(!editing);confirmReview(false);warn('')}}>{editing?'Use original extraction':'Correct steps and roles'}</button>}
