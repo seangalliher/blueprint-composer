@@ -190,7 +190,7 @@ try {
         delete p.collection
       }
       p.links=1
-      p.workflows=[{id:'shared',name:'Check invoice',stage:'draft',revision:'saved-'+json.version}]
+      p.workflows=[{id:'shared',name:'Check invoice',stage:'draft',revision:p.owner==='Joint venture finance'?'saved-'+json.version:'saved-2'}]
       if((json.version===3)===(p.owner==='Joint venture finance')){
         p.workflows.push({id:'routing',name:'Route review',stage:'draft',revision:'constant'})
         p.links++
@@ -241,10 +241,14 @@ try {
   await expect(assets).toContainText('Read · Check step binding')
   await checkAccess(page,'Enterprise process evidence')
   const links=timeline.locator('.enterprise-workflows')
+  await expect(links.locator(':scope > summary')).toContainText('1 with conflicting records')
   await links.locator(':scope > summary').press('Enter')
-  await links.locator('summary').filter({hasText:'Revision changed · Check invoice'}).press('Enter')
+  await links.locator('summary').filter({hasText:'Conflicting records · Check invoice'}).press('Enter')
   await expect(links.getByText('Structure v3 · 2 links')).toBeVisible()
   await expect(links).toContainText('Joint venture finance')
+  await expect(links.locator('p').filter({hasText:'Joint venture finance'}).filter({hasText:'Revision differs from earlier record'})).toBeVisible()
+  await expect(links.locator('p').filter({hasText:'Parent'}).filter({hasText:'Revision matches earlier record'})).toBeVisible()
+  await expect(links).not.toContainText('saved-')
   const routing=links.locator('details').filter({hasText:'Route review'})
   await routing.locator('summary').press('Enter')
   await expect(routing).toContainText('0 added · 1 removed · Check links')
@@ -261,6 +265,8 @@ try {
   await expect(designs).not.toContainText('Joint venture finance')
   await expect(designs).not.toContainText('Receiving desk')
   await expect(links).not.toContainText('Joint venture finance')
+  await expect(links).not.toContainText('Revision differs from earlier record')
+  await expect(links).toContainText('Same revision · Check invoice')
   await expect(links).toContainText('Structure v3 · 1 link')
   await page.unroute(savedLinks)
   await expect(designs).toContainText('Unchanged · Parent')

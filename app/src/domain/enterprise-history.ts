@@ -84,15 +84,38 @@ function participation(use:Use,other:EnterpriseSnapshot|undefined,later:boolean)
   return later?'Link added':'Link removed'
 }
 
+// Matching the same Studio asset is insufficient when companies share it.
+// Index both saves so duplicate references cannot silently pick a winner.
+function compareRecords(before:Use[],after:Use[]) {
+  const key=(use:Use)=>JSON.stringify([use.company,use.process.id])
+  function index(uses:Use[]) {
+    const entries=new Map<string,string|undefined>()
+    for(const use of uses){
+      const id=key(use)
+      entries.set(id,entries.has(id)?undefined:use.link.revision)
+    }
+    return entries
+  }
+  const prior=index(before), current=index(after)
+  return after.map(use=>{
+    const id=key(use)
+    if(!prior.has(id))return undefined
+    const left=prior.get(id),right=current.get(id)
+    if(!left || !right)return 'Cannot compare saved revisions'
+    return left===right?'Revision matches earlier record':'Revision differs from earlier record'
+  })
+}
+
 export function workflowDifferences(past:EnterpriseSnapshot|undefined,current:EnterpriseSnapshot,scope='') {
   const a=linkedProcesses(past,scope), b=linkedProcesses(current,scope)
   return [...new Set([...a.keys(),...b.keys()])].map(id=>{
     const before=a.get(id) ?? [],after=b.get(id) ?? []
-    const paired=before.some(x=>after.some(y=>x.company===y.company && x.process.id===y.process.id))
+    const comparisons=compareRecords(before,after)
+    const paired=comparisons.some(Boolean)
     const status=conflict(before)||conflict(after) ? 'Conflicting records'
       : !past ? 'Recorded'
       : !before.length ? 'Later record only' : !after.length ? 'Earlier record only'
-      : !paired || [...before,...after].some(u=>!u.link.revision) ? 'Revision unconfirmed'
+      : !paired || comparisons.includes('Cannot compare saved revisions') || [...before,...after].some(u=>!u.link.revision) ? 'Revision unconfirmed'
       : before[0].link.revision!==after[0].link.revision ? 'Revision changed'
       : before[0].link.stage!==after[0].link.stage && [...before,...after].every(u=>u.link.stage!=='unknown') ?
         'Studio state changed' : 'Same revision'
@@ -102,7 +125,7 @@ export function workflowDifferences(past:EnterpriseSnapshot|undefined,current:En
     const added=changes.filter(c=>c==='Link added').length
     const removed=changes.filter(c=>c==='Link removed').length
     const check=changes.some(c=>c.startsWith('Check links'))
-    return {id,before,after,status,earlier,later,added,removed,check}
+    return {id,before,after,status,earlier,later,added,removed,check,comparisons}
   })
 }
 

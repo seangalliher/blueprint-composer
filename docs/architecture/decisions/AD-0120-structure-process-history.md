@@ -41,6 +41,12 @@ company and process, complete revisions and agreement within each save.
 A difference describes saved evidence. It cannot date an upgrade or prove
 that every adopter received it.
 
+When saved records conflict, keep that group warning. Compare each
+continuing company and process separately within the same workflow group.
+Describe whether its saved revision matches the earlier record only when
+each side supplies one link with a known revision. Do not resolve a group
+conflict by majority vote or count individual differences as upgrades.
+
 ## Agent and approval assignments
 
 Resolve approval and agent steps from the same verified blueprint revision

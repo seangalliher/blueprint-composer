@@ -92,6 +92,15 @@ it('compares saved workflow revisions across adopters only with consistent Studi
     link(0,'private-two')
     const mixed=capture()
     expect(workflowDifferences(first,mixed).map(r=>r.status)).toEqual(['Conflicting records'])
+    const conflict=workflowDifferences(first,mixed)[0]
+    const byCompany=new Map(conflict.after.map((use,i)=>[use.company,conflict.comparisons[i]]))
+    expect(byCompany.get(buyer.id)).toBe('Revision differs from earlier record')
+    expect(byCompany.get(plant.id)).toBe('Revision matches earlier record')
+    const duplicate=structuredClone(first)
+    const links=duplicate.processes![plant.id].items[0].workflows!
+    links.push({...links[0]})
+    expect(workflowDifferences(duplicate,mixed,plant.id)[0]).toMatchObject({
+      status:'Revision unconfirmed',comparisons:['Cannot compare saved revisions']})
     expect(workflowDifferences(first,mixed,plant.id).map(r=>r.status)).toEqual(['Same revision'])
     link(1,'private-two')
     const next=capture()
@@ -101,13 +110,15 @@ it('compares saved workflow revisions across adopters only with consistent Studi
     expect(JSON.stringify(rows)).not.toMatch(/private-|copilotstudio|123456789abc/)
     expect(JSON.stringify(workflowDifferences(first,next,buyer.id))).not.toContain('Mill AP')
     link(1,'private-two',false)
-    expect(workflowDifferences(first,capture())[0].status).toBe('Revision unconfirmed')
+    const unverified=workflowDifferences(first,capture())[0]
+    expect(unverified.status).toBe('Revision unconfirmed')
+    expect(unverified.comparisons).toContain('Cannot compare saved revisions')
     link(1,'private-two',true,'b')
     const moved=capture()
     expect(workflowDifferences(next,moved).find(r=>r.status==='Same revision')).toMatchObject({
       added:0,removed:1,check:false,earlier:expect.arrayContaining(['Link removed','Linked in both designs'])})
     expect(workflowDifferences(next,moved,buyer.id)[0]).toMatchObject({added:0,removed:0,check:false})
-    expect(workflowDifferences(next,moved).find(r=>r.status==='Later record only')).toMatchObject({added:1})
+    expect(workflowDifferences(next,moved).find(r=>r.status==='Later record only')).toMatchObject({added:1,comparisons:[undefined]})
     const legacy=structuredClone(moved)
     delete legacy.processes![plant.id].items[0].workflows
     expect(workflowDifferences(next,legacy)[0]).toMatchObject({removed:0,check:true})

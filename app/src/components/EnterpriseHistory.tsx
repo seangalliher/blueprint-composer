@@ -14,15 +14,19 @@ const saved=(r:Milestone)=>r.recorded ? 'Recorded '+r.recorded.slice(0,10)+' UTC
 function WorkflowHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string}) {
   const rows=workflowDifferences(past,current,scope)
   if(!rows.length) return null
+  const conflicts=rows.filter(r=>r.status==='Conflicting records').length
   return <details className="enterprise-workflows">
-    <summary>Workflow links · {rows.length}{past && ' · '+rows.filter(r=>r.status==='Revision changed').length+' revised'}</summary>
+    <summary>Workflow links · {rows.length}{past && ' · '+rows.filter(r=>r.status==='Revision changed').length+' revised'}
+      {conflicts>0 && ' · '+conflicts+' with conflicting records'}</summary>
     <p>Only links saved against each blueprint revision are shown. Studio checks may be from different dates.
       A missing link does not establish removal. Check the process history for gaps.</p>
-    {rows.map(({id,before,after,status,earlier,later,added,removed,check},i)=><details key={id}>
+    {rows.map(({id,before,after,status,earlier,later,added,removed,check,comparisons},i)=><details key={id}>
       <summary>{status} · {(after[0] ?? before[0]).link.name} · Link {i+1}
         {added+removed>0 && ` · ${added} added · ${removed} removed`}
         {check && ' · Check links'}
       </summary>
+      {status==='Conflicting records' && <p>Check each owner’s saved Studio evidence.
+        Different checks can describe the same workflow at different times. Confirm the current revision in Studio.</p>}
       {[before,after].map((uses,j)=>{
         const s=j?current:past
         return s && <div key={s.version}>
@@ -32,7 +36,8 @@ function WorkflowHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:
             {s.labels[company]} · {process.name} · Blueprint v{process.revision}<br/>
             Owner · {process.owner} · {process.metric}<br/>
             {link.name} · {link.stage==='unknown'?'Studio state unknown':'Saved as '+link.stage}
-            {!link.revision && ' · Revision unconfirmed'}
+            {j===1 && comparisons[k] ? <><br/><strong>{comparisons[k]}</strong></> :
+              !link.revision && ' · Revision unconfirmed'}
           </p>)}
         </div>
       })}

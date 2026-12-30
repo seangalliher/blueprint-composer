@@ -24,6 +24,11 @@ filter. A revision shows only the relationships that were saved with it.
   across the selected companies. Compare saved revisions and check each
   side for missing links or conflicting Studio checks before planning a
   rollout. Link numbers apply only to this comparison.
+  If two owners have conflicting records, expand the workflow and look
+  under the later structure. For example, a parent’s invoice check can
+  match its earlier record while a joint venture’s check differs. Follow
+  up with both owners before assuming a rollout. Missing revision evidence
+  or duplicate links prevent a reliable comparison for that process.
 * Open **Strategy and capabilities** to compare what each participating
   company was aiming for at the time of each save. Expand a company and a
   changed key result to see both targets, periods, owners and capabilities.
