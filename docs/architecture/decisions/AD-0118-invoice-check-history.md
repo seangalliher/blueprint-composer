@@ -24,6 +24,16 @@ switches. Never treat a failed check as a saved design, an execution in
 Studio or proof of a live regression. An unrelated save conflict or uncertain
 response cannot be reported as a confirmed failed check.
 
+## Before a switch
+
+Use the entire adopter report for an optional, temporary rehearsal, even
+when a display filter hides some companies. Apply the proposal only to the
+selected process. Compare all available copies using the same synthetic
+invoices at the 1% and 2% workflow boundaries and the proposed boundary.
+Check expected routes separately from saved approval paths. Missing designs
+and unknown rules are coverage gaps. Never persist this exploratory run as
+a successful switch or as evidence from Studio.
+
 ## Validation
 
 Inject a wrong route, unsupported syntax and reversed decision. Check rollback,

@@ -1279,6 +1279,18 @@ A mismatch offers sample cases at both limits. Missing
 or stale links cannot establish alignment. This comparison runs locally and
 does not read the deployed company or change its rules.
 
+For an invoice pilot, open **Try an invoice rule across companies**.
+Choose one workflow. A linked company limit fills the proposed tolerance
+when available. Edit it to try a different percentage and choose **Run all
+invoice cases**. Expand each result to inspect the same synthetic invoices
+on both sides of the current and proposed limits. Other adopters keep their
+own limits, including those hidden by your filters. Skipped designs and
+approval gaps require separate follow-up. Changing the proposal or rerunning
+the adopter checks clears the results.
+
+This is a temporary simulation of the local price rule. It does not save a
+policy, change a blueprint or establish that a deployed workflow follows it.
+
 Open **What else should I check?** to trace edits since the first local copy.
 Review company settings and workflow links pinned to earlier versions. For a
 collection, follow both downstream steps and assets that use a changed skill.

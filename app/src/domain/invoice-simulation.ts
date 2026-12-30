@@ -38,7 +38,7 @@ type Sample = {
 
 // With a $100 order, a cent is one basis point. Include every policy boundary
 // before comparing routes so each version sees the exact same invoices.
-function invoiceCases(limits:number[]) {
+export function invoiceCases(limits:number[]) {
   const samples:Sample[] = [
     {title:'$101.50 invoice', fields:{}},
     {title:'Lower invoice price',fields:{invoice:'98.50'}},

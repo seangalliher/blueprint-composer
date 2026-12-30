@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ImpactReport } from '../domain/approval-regression'
 import { requestJson } from '../ui/workbench'
+import { AdopterRehearsal } from './AdopterRehearsal'
 import { InvoiceSimulation } from './InvoiceSimulation'
 
 function Dependencies({impact,shared=false}:{shared?:boolean;impact:NonNullable<ImpactReport['rows'][number]['impact']>}){
@@ -92,6 +93,7 @@ export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:
       <p role="status">{report.name} · {report.rows.length} local designs · {report.excluded} companies without this process</p>
       <p>Latest shared blueprint · {report.latest ? 'v'+report.latest : 'Unavailable'}. Rerun after edits. These checks follow saved paths and step IDs. Each decision branch is checked up to its next visit to the same approval. They cannot verify runtime conditions, access, agent behavior or external dependencies.</p>
       {report.rows.some(row=>row.update) && <p><strong>Newer shared blueprint · {report.rows.filter(row=>row.update).length} local designs to review</strong>. Check changes before adopting. Local copies are unchanged.</p>}
+      <AdopterRehearsal report={report}/>
       {report.rows.length>1 && <label>Filter check results
         <select value={filter} onChange={event=>select(event.target.value)}>
           {Array.from(groups, ([status,rows])=><option key={status} value={status}>{status} ({rows.length})</option>)}
