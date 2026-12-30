@@ -134,6 +134,18 @@ jobs:
             Confirm-ComposerReferences $notes $run.head_sha $run -Complete
             '# Draft release notes for maintainer review' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
             'Rehearsal only. No public download has been verified.' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            $draft = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+            Set-Content -LiteralPath $draft -Value $notes -Encoding utf8NoBOM -NoNewline
+            if ([IO.File]::ReadAllText($draft) -cne $notes) {throw 'Draft notes changed during export'}
+            'Download the draft-notes artifact for the original Markdown. Keep it separate from the three release assets.' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
             $notes | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
           }
           Write-Output "Passed $env:MODE check for $env:VERSION at $($run.head_sha) SHA-256 $env:DIGEST"
+      - name: Save reviewed Markdown for the maintainer
+        if: inputs.mode == 'rehearsal'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: draft-notes-${{ inputs.version }}-build-${{ inputs.candidate }}-review-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+          retention-days: 14

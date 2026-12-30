@@ -1531,6 +1531,13 @@ release notes with an installer check for that exact build. Review the
 setup directions and links against the candidate. Confirm the digest
 independently in #21. The draft does not create a release.
 
+For 14 days, the successful rehearsal also offers a `draft-notes` artifact.
+Match the version, candidate CI run and rehearsal attempt in its name.
+Open `release-notes.md` in a text editor and check the source commit,
+build attempt and installer digest against your review. Use the raw Markdown
+for the release description to preserve the links and PowerShell block.
+Keep the draft out of the three public assets.
+
 Both checks read the setup guide and walkthrough at the reviewed commit.
 They check the installer name, local walkthrough images and linked Alpha
 guide sections. Rehearsal requires all generated review, build, source
