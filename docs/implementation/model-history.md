@@ -409,6 +409,21 @@ Follow-ups against a planned baseline span changes of operating report.
 The trend respects corrections and reporting cutoffs. Historical reviews
 are retained even when later reports disqualify them from the trend.
 
+### Revisit the original plan
+
+Record one plan for each participating company and site before rollout.
+Select the company key result to pin the strategic objective. Expand
+**How results are calculated** to see the definitions for handling time,
+reopening rate and case coverage. New plans keep the rules in force at
+the time of planning. Changing a field clears confirmation.
+
+In goal history, open a result's operating review and choose **What
+changed?** to check for changes in revisions, responsibilities, controls
+and supporting automation. Use the dated owner reports for details.
+In site comparisons, check each site's calendar warnings and the unchanged
+reference site's trend. Even similar movements across two dates cannot
+establish what would have happened without the rollout.
+
 ### Check how current the source is
 
 Use **Source current through** for the last UTC day covered by each

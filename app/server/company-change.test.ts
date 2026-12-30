@@ -348,7 +348,8 @@ it('separates site coverage from parallel plans and preserves reports without ER
       {result:resultId,number:6,comparison:null,warning:null},
       {result:resultId,number:5,comparison:{from:20,to:14,percent:false,breach:true},decision:'Tune'},
     ])
-    expect(JSON.stringify(evidence)).not.toMatch(/Register|Review reopening|All cases including/)
+    expect(evidence[1].change.changes).toContain('Process owner changed')
+    expect(JSON.stringify(evidence)).not.toMatch(/Register|Review reopening|All cases including|Two reviewers|Triage/)
     expect(db.goalSnapshot(company.id,2).readings).toEqual([])
     const forecast={selection:{date:'2025-01-20',cutoff:req.cutoff,compare:'',after:4},process:p.id,
       owner:'Finance',hypothesis:'Reduce handling time without extra corrections',
@@ -361,7 +362,13 @@ it('separates site coverage from parallel plans and preserves reports without ER
       {selection:{...forecast.selection,after:0}},{currency:'$'},{hourly:-1}])
       expect(()=>pin(patch)).toThrow()
     expect(()=>db.savePerformancePlan(other.id,forecast)).toThrow()
+    expect(()=>pin({scope:{company:'Unverified'}})).toThrow()
     const fixed=pin()
+    expect(fixed.scope).toMatchObject({company:company.name,version:company.version,
+      measures:{handling:expect.stringContaining('total staff minutes divided by measured cases'),
+        reopening:expect.stringContaining('reopened cases divided by measured cases'),
+        coverage:expect.stringContaining('manual work and failures')}})
+    expect(fixed.goalSnapshot).toMatchObject({objective:'Speed up review',revision:2,target:15})
     expect(()=>pin()).toThrow()
     expect(db.performancePlans(company.id,p.id,'2001-01-01')).toEqual([])
     db.close()

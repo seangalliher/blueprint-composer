@@ -1,3 +1,4 @@
+import {periodSignals} from './period-comparison.js'
 import {pool,siteMix} from './invoice-impact.js'
 import {impactResult,impactWarning,start,validTransition,type SavedImpact} from './operating-impact.js'
 import {reportKey,type Report} from './operating-history.js'
@@ -56,6 +57,8 @@ export function peer(row:SavedImpact,company:string,rows:SavedImpact[],reports:R
   const stable=!row.plan && !row.rolloutEvidence && !transition && a.previous===b.previous && !reports.some(r=>
     reportKey(r)===reportKey(a) && r.previous>a.previous && r.end>=row.selection.compare && r.start<=row.selection.date)
   return {company,companyId:b.company,target:b.target,process:b.name,recorded:row.recorded,
+    signals:periodSignals({start:start(row.selection.compare,row.baseline.days),end:row.selection.compare,eligible:row.baseline.before.eligible},
+      {start:start(row.selection.date,row.baseline.days),end:row.selection.date,eligible:row.after.eligible}),
     evidence:[a,b].map(r=>({reference:r.reference,owner:r.owner,start:r.start,end:r.end,
       supportingVersions:r.supportingVersions})),
     through:[row.baseline.before.through??null,row.after.through??null],

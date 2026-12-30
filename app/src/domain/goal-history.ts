@@ -9,6 +9,7 @@ export type GoalProcess = {
 }
 
 export type HistoricalReading = {
+  change:ReturnType<typeof import('./operating-impact').reportedChanges>
   rollout:ReturnType<typeof import('./operating-peers').rolloutMarker>
   result:string
   process:string

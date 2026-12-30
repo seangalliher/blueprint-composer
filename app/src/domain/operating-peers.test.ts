@@ -4,7 +4,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {SiteMix} from '../components/SiteMix'
 import {OperatingTrend} from '../components/OperatingTrend'
 import {aligned,comparison,peer,timing,rolloutMarker} from './operating-peers'
-import {followUps,type SavedImpact,type PerformancePlan} from './operating-impact'
+import {reportedChanges,followUps,type SavedImpact,type PerformancePlan} from './operating-impact'
 import type {Report} from './operating-history'
 
 const report={company:'North',target:'West',process:'invoice',name:'Exceptions',previous:0,
@@ -41,6 +41,21 @@ it('detects an apparent improvement caused by moving cases to the faster site',(
   expect(renderToStaticMarkup(createElement(SiteMix,{mix:mix!}))).toContain('reverse the trend for handling time and reopening rate')
   expect(comparison([slow,fast]).overall?.mix).toEqual(mix)
   expect(comparison([main,ref]).overall?.mix).toBeNull()
+})
+
+it('surfaces case mix concerns and reports version changes without copying component identities',()=>{
+  const agent={name:'Private agent',kind:'Agent' as const,version:'v1'}
+  const changed={...row,beforeReport:{...report,supportingVersions:[agent]},
+    afterReport:{...report,previous:1,supportingVersions:[{...agent,version:'v2'}]}}
+  expect(reportedChanges(changed)).toEqual({sameReport:false,versionsKnown:true,
+    changes:['Reported agent or workflow versions changed']})
+  for(const issue of ['mix','definition','timing','adoption','overlap'] as const){
+    const site=peer({...row,issues:[issue],comparable:false},'North',[],[report])!
+    expect(site.result).toBeNull()
+    expect(site.gaps).toHaveLength(1)
+    expect(comparison([site],ref).gap).toBeTruthy()
+  }
+  expect(main.signals.join(' ')).toContain('Days of the week differ')
 })
 
 it('keeps each owner reference and version on the matching period without inventing earlier versions',()=>{

@@ -19,6 +19,13 @@ function OperatingReadings({snapshot,id}:{snapshot:GoalSnapshot;id:string}) {
         {result?<p><strong>Reported {result.from.toLocaleString()} → {result.to.toLocaleString()}{unit}</strong>
           {result.breach && ' Reopening ceiling exceeded.'}</p>:
           <p>{row.warning??'Context only. No comparable reading confirmed for this target.'}</p>}
+        <details>
+          <summary>What changed?</summary>
+          <p>{row.change.sameReport?'Both periods use the same operating report.':
+            row.change.changes.length?row.change.changes.join(' · '):'No reported difference in revisions, roles or controls.'}</p>
+          {!row.change.versionsKnown && <p>Component versions are missing for at least one period.</p>}
+          <p>These reports cannot establish what caused the result.</p>
+        </details>
         <RolloutMarker marker={row.rollout}/>
         <p>Periods of {row.days} {row.days===1?'day':'days'} ending on</p>
         <p>{row.baseline} · {row.before}</p>

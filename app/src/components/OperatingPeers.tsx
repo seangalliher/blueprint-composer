@@ -31,6 +31,7 @@ function Site({site:s}:{site:Peer}){
     <p>{r?r.status+' · '+n(r.from)+' → '+n(r.to)+' min per case · Reopened '+n(r.prior)+'% → '+n(r.rate)+'%'+
       (r.breach?' · Reopening ceiling exceeded':''):s.gaps.join(' · ')}</p>
     {r && <p>{r.before.cases} → {r.after.cases} cases{r.before.cases!==r.after.cases?' · Volume changed':''}</p>}
+    {!!s.signals.length && <p>Check the comparison · {s.signals.join(' · ')}</p>}
     {s.timing && <p>Full adoption {s.timing.adopted} · {s.timing.source?'Retrospective · '+s.timing.source:'Planned baseline'}<br/>
       Baseline {start(s.timing.compare,s.timing.days)} – {s.timing.compare} · Follow-up {start(s.timing.date,s.timing.days)} – {s.timing.date}</p>}
     <details>
@@ -87,10 +88,12 @@ function Choose({selected,options,relative}:{selected:Peer;options:Peer[];relati
               <Evidence site={s}/>
             </details>)}
           </details>
+          {offset && reference.result && <p>Reference trend · {reference.company} · {reference.target} · {n(reference.result.from)} → {n(reference.result.to)} min per case · Reopened {n(reference.result.prior)}% → {n(reference.result.rate)}%</p>}
           {offset && <p>Beyond the change at {reference.target} · {n(Math.abs(offset.minutes))} min {offset.minutes<=0?'less':'more'} per case ·
             Reopening difference {n(offset.points)} percentage points.</p>}
           <small>Totals use case counts. A shift in volume between sites can change the trend.
-            This assumes similar underlying trends. These differences do not establish cause.</small>
+            This assumes similar underlying trends. Two periods cannot verify that assumption.
+            These differences do not establish cause.</small>
         </div>}
       </>}
     </>}

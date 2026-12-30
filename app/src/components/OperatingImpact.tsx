@@ -7,7 +7,7 @@ import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change
 import type {BusinessModel} from '../domain/business-model'
 import {performanceInput,validPlan,validTransition,type PerformancePlan,operatingTargets,validMeasure,goalReading,type OperatingTarget,type TargetLink} from '../domain/operating-impact'
 import {OperatingTrend,BackToTrend} from './OperatingTrend'
-import {comparisonIssues,decisions,followUps,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
+import {caseMeasures,comparisonIssues,decisions,followUps,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
 import {reportKey,type Report} from '../domain/operating-history'
 import {requestJson} from '../ui/workbench'
 
@@ -130,10 +130,22 @@ export function ImpactOrigin({source,data}:{source:ImpactSource;data:ChangeView}
   </div>
 }
 
+function Definitions({measures}:{measures:Record<keyof typeof caseMeasures,string>}){
+  return <details>
+    <summary>How results are calculated</summary>
+    <p>{measures.handling}</p>
+    <p>{measures.reopening}</p>
+    <p>{measures.coverage}</p>
+  </details>
+}
+
 function PlanSummary({plan:p,adopted}:{plan:PerformancePlan;adopted?:string}){
   return <div>
     <strong>Planned before rollout · {p.owner}</strong>
     <p>{p.hypothesis}</p>
+    {p.scope?<><p>{p.scope.company} · Company v{p.scope.version} · {p.report.target} · {p.report.name}</p>
+      <Definitions measures={p.scope.measures}/></>:<p>Calculation rules were not captured with this plan.</p>}
+    {!p.goalSnapshot && <p>No strategic objective linked at planning.</p>}
     <p>Baseline {start(p.selection.date,p.baseline.days)} – {p.selection.date} · Process v{p.report.version} · Blueprint v{p.report.revision} · Saved {p.recorded.slice(0,10)} UTC</p>
     <p>Baseline source · {p.baseline.before.source} · Current through (UTC) {p.baseline.before.through??'unknown'}</p>
     <p>Planned adoption {p.rollout} · First measurement {start(p.followUp,p.baseline.days)} – {p.followUp} · Review {p.review}</p>
@@ -253,6 +265,8 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
       !planning && (before===undefined||after===undefined)?<p>Select two covered dates for the same team to compare case handling.</p>:
       <form key={rows.length} onChange={e=>{
         if(!(e.target instanceof HTMLElement && e.target.closest('[data-decision]')))preview(undefined)
+        const confirmation=e.currentTarget.elements.namedItem('confirmed')
+        if(confirmation instanceof HTMLInputElement && e.nativeEvent.target!==confirmation)confirmation.checked=false
         say('')
       }} onSubmit={e=>{
         e.preventDefault()
@@ -315,6 +329,8 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
           <legend>{planning?'Plan before rollout · Baseline ending '+date:'Case handling · '+compare+' → '+date}</legend>
           {planning && <>
             <p>Expect faster case handling without more rework? Record the expected change before adoption, or select an earlier day to review past results.</p>
+            <p>{data.source.name} · {report.target} · {report.name}</p>
+            <Definitions measures={caseMeasures}/>
             <label>Expected improvement<input name="hypothesis" required maxLength={600}/></label>
             <label>Accountable owner<input name="owner" defaultValue={report.owner} required maxLength={160}/></label>
             <div className="timeline-dates">

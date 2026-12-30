@@ -35,7 +35,7 @@ import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-de
 import {aligned,grouped,peer,rolloutMarker,type Peer} from '../src/domain/operating-peers.js'
 import {operatingRequest,periodScope,receiptScope,reconcileReceipt} from './operating-receipt.js'
 import {spendingInput,spendingScope,type Statement} from '../src/domain/operating-spending.js'
-import { goalReading, impactResult, covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
+import { caseMeasures, reportedChanges, goalReading, impactResult, covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import { saveCollectionSummary, readCollectionSummary } from './structure-collections.js'
@@ -866,7 +866,7 @@ export class BlueprintStore {
       const reading=!warning && goalReading(row,target)
       const result=reading && impactResult(row).result
       const percent=link.measure==='reopened'
-      readings.push({rollout:rolloutMarker(row),result:target.result,process:design.name,number:row.previous+1,recorded:row.recorded,
+      readings.push({change:reportedChanges(row),rollout:rolloutMarker(row),result:target.result,process:design.name,number:row.previous+1,recorded:row.recorded,
         baseline:row.selection.compare,followUp:row.selection.date,days:row.baseline.days,
         before:version(before),after:version(after),decision:row.decision,revisit:row.revisit,
         warning:warning??null,comparison:reading && result?{
@@ -3012,7 +3012,8 @@ export class BlueprintStore {
       const goalSnapshot=link && operatingTargets(model,report).find(t=>t.result===link.result)
       if(link && (!goalSnapshot || model?.companyVersion!==source.version || link.company!==company ||
         goalSnapshot.revision!==link.revision || !validMeasure(goalSnapshot,link.measure))) throw new ProcessCatalogError('conflict')
-      const plan:PerformancePlan={...input,id:randomUUID(),report,recorded,...(goalSnapshot?{goalSnapshot}:{})}
+      const plan:PerformancePlan={...input,id:randomUUID(),report,recorded,
+        scope:{company:source.name,version:source.version,measures:caseMeasures},...(goalSnapshot?{goalSnapshot}:{})}
       this.database.prepare('INSERT INTO performance_plans VALUES (?,?,?,?,?,?)')
         .run(company,process,report.previous,selection.date,recorded,JSON.stringify(plan))
       return plan

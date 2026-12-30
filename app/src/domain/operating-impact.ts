@@ -79,8 +79,31 @@ export const performanceInput=z.strictObject({
   currency:z.string().regex(/^[A-Z]{3}$/),hourly:rate,credit:rate,
   confirmed:z.literal(true),
 }).refine(coveredBaseline)
+export const caseMeasures={
+  handling:'Handling time = total staff minutes divided by measured cases. Lower is better.',
+  reopening:'Reopening rate = reopened cases divided by measured cases × 100. Lower is better.',
+  coverage:'Count all eligible cases, including manual work and failures. Count each reopened case once.',
+} as const
+
+// Only categorical differences cross into goal history. Keep owner notes and labels local to the report.
+export function reportedChanges(row:SavedImpact){
+  const {beforeReport:a,afterReport:b}=row
+  const changes:string[]=[]
+  if(a.version!==b.version)changes.push('Process revision changed')
+  if(a.blueprint!==b.blueprint || a.revision!==b.revision)changes.push('Blueprint changed')
+  if(a.owner!==b.owner)changes.push('Process owner changed')
+  if(a.reviewer!==b.reviewer)changes.push('Reviewer changed')
+  if(a.control!==b.control)changes.push('Reported control changed')
+  const versions=(r:Report)=>r.supportingVersions?.map(v=>JSON.stringify([v.kind,v.name,v.version])).sort()
+  if(a.supportingVersions && b.supportingVersions && JSON.stringify(versions(a))!==JSON.stringify(versions(b)))
+    changes.push('Reported agent or workflow versions changed')
+  return {changes,versionsKnown:!!a.supportingVersions && !!b.supportingVersions,
+    sameReport:a.previous===b.previous}
+}
+
 export type PerformancePlan=z.infer<typeof performanceInput> & {
   id:string;recorded:string;report:Report;goalSnapshot?:OperatingTarget
+  scope?:{company:string;version:number;measures:Record<keyof typeof caseMeasures,string>}
 }
 export type SavedImpact=ImpactInput & {performancePlan?:PerformancePlan;goalSnapshot?:OperatingTarget;beforeReport:Report;afterReport:Report;recorded:string}
 export function start(end:string,days:number){

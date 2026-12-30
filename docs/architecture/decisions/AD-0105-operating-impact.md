@@ -35,6 +35,17 @@ the reporting cutoff and baselines known to end early. Keep incomplete
 follow-ups as evidence without deriving impact. Missing dates remain
 unknown, preserving the interpretation of earlier reviews.
 
+Store a company label, company revision and explicit measure definitions
+from the server with each new prospective plan. The planned process,
+blueprint and site come from the checked report. Keep one baseline per
+site, allowing distinct rollout schedules. Never substitute today's rules
+for an earlier plan missing definitions. A linked company result pins its
+objective and target. Unlinked plans remain visibly unlinked.
+
+Project only categorical report differences into goal history. Compare
+component names and versions only if both reports supply them. Different
+operating reports alone do not establish a changed implementation.
+
 ## Validation
 
 Exercise stale or interrupted coverage, unknowns, conflicting saves,
