@@ -409,6 +409,15 @@ Follow-ups against a planned baseline span changes of operating report.
 The trend respects corrections and reporting cutoffs. Historical reviews
 are retained even when later reports disqualify them from the trend.
 
+### Explain an unfair comparison
+
+If one team handled simpler cases this month, open **What could skew the
+comparison?** and select **Case mix or complexity changed**. Select any
+other concerns that apply. Preview the impact and save the review with
+the owner's next action. The trend keeps the reasons and withholds an
+estimate. These are reviewer observations. Composer cannot infer the
+difficulty of individual cases from totals.
+
 ### Check independent case records
 
 [Compare staff time and rework against signed case records](operating-receipts.md) for a closed review. This optional check requires a separate organization-managed reviewer and leaves the original report unchanged.

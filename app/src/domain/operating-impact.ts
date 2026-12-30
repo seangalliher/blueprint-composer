@@ -34,7 +34,19 @@ export function validMeasure(target:OperatingTarget,measure:TargetLink['measure'
     (measure==='reopened'?target.baseline<=100:target.baseline<=1e12))
 }
 
-export const impactInput=z.strictObject({
+export const comparisonIssues={
+  mix:'Case mix or complexity changed',
+  definition:'The measure or population changed',
+  timing:'Seasonal demand or timing differs',
+  adoption:'Only part of the team adopted the change',
+  overlap:'Other changes went live at the same time',
+} as const
+const issue=z.enum(Object.keys(comparisonIssues) as [keyof typeof comparisonIssues,...(keyof typeof comparisonIssues)[]])
+function consistent(data:{comparable:boolean;issues?:string[]}){
+  return !data.issues || (!data.comparable && new Set(data.issues).size===data.issues.length)
+}
+const review=z.strictObject({
+  issues:z.array(issue).min(1).max(Object.keys(comparisonIssues).length).optional(),
   selection:reportedDesignRequest, process:z.string().min(1).max(1500),
   previous:z.int().nonnegative(),
   baseline:z.strictObject({
@@ -47,7 +59,8 @@ export const impactInput=z.strictObject({
   scopeConfirmed:z.boolean().optional(),after:reading,comparable:z.boolean(),decision:z.enum(decisions),reason:text,
   revisit:z.iso.date(),confirmed:z.literal(true),
 })
-export const measurement=impactInput.omit({decision:true,reason:true,revisit:true,confirmed:true})
+export const impactInput=review.refine(consistent)
+export const measurement=review.omit({decision:true,reason:true,revisit:true,confirmed:true}).refine(consistent)
 export type Measurement=z.infer<typeof measurement>
 export type ImpactInput=z.infer<typeof impactInput>
 const rate=z.number().nonnegative().max(1e9).nullable()
@@ -91,7 +104,8 @@ export function covers(report:Report,end:string,days:number,reports:Report[]) {
 export function impactResult(input:Measurement){
   const {baseline:b,after,comparable}=input
   const gaps:string[]=[]
-  if(!comparable)gaps.push('Check case mix and concurrent changes')
+  if(input.issues?.length)gaps.push(...input.issues.map(key=>comparisonIssues[key]))
+  else if(!comparable)gaps.push('Check case mix and concurrent changes')
   function totals(row:ImpactInput['after'],name:string){
     const {eligible,cases,minutes,reopened}=row
     if(!cases || !eligible || minutes===null || reopened===null){

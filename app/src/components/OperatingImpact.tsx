@@ -7,7 +7,7 @@ import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change
 import type {BusinessModel} from '../domain/business-model'
 import {performanceInput,validPlan,validTransition,type PerformancePlan,operatingTargets,validMeasure,goalReading,type OperatingTarget,type TargetLink} from '../domain/operating-impact'
 import {OperatingTrend,BackToTrend} from './OperatingTrend'
-import {decisions,followUps,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
+import {comparisonIssues,decisions,followUps,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
 import {reportKey,type Report} from '../domain/operating-history'
 import {requestJson} from '../ui/workbench'
 
@@ -43,6 +43,22 @@ function Goal({target,data,model,version}:{target:OperatingTarget;data?:Measurem
 }
 function Transition({entry}:{entry:ImpactInput['rolloutEvidence']}){
   return entry?<p>Reported rollout · {entry.began} to {entry.adopted} · Full adoption {entry.adopted} · {entry.source}</p>:null
+}
+function Comparison(){
+  const [checked,confirm]=useState(false)
+  const [issues,setIssues]=useState<string[]>([])
+  return <>
+    <label><input type="checkbox" name="comparable" checked={checked} disabled={!!issues.length}
+      onChange={e=>confirm(e.target.checked)}/> Comparable case mix without overlapping changes</label>
+    <details>
+      <summary>What could skew the comparison?{issues.length?' ('+issues.length+')':''}</summary>
+      <p>{checked?'Clear the comparison check to flag a concern.':'Flag any differences to keep the evidence without estimating impact.'}</p>
+      {Object.entries(comparisonIssues).map(([key,label])=><label key={key}>
+        <input type="checkbox" name="issues" value={key} checked={issues.includes(key)} disabled={checked}
+          onChange={e=>setIssues(e.target.checked?[...issues,key]:issues.filter(i=>i!==key))}/> {label}
+      </label>)}
+    </details>
+  </>
 }
 function Result({data}:{data:Measurement}){
   const {selection:{compare,date},baseline:{days,before},after}=data
@@ -269,6 +285,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
           {began:f.get('began'),adopted:f.get('fullAdoption'),source:f.get('rolloutSource')}:undefined)
         const parsed=measurement.safeParse({selection,process:report.process,previous:rows.length,baseline,rolloutEvidence,
           plan:plan?{id:plan.id,adopted:adoption??f.get('adopted')}:undefined,
+          ...(f.has('issues')?{issues:f.getAll('issues')}:{}),
           after:read('b'),comparable:f.has('comparable'),scopeConfirmed:f.has('scopeConfirmed')})
         if(entered && (!f.get('began') || !f.get('fullAdoption') || !String(f.get('rolloutSource')??'').trim())){
           say('Complete both rollout dates and the source, or leave all three blank.')
@@ -353,7 +370,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
             {!planning&&<fieldset><legend>Follow-up totals</legend><Fields prefix="b"/></fieldset>}
           </div>
           {planning?<label><input type="checkbox" name="confirmed" required/> I checked this baseline. Save it permanently in this workspace.</label>:<>
-          <label><input type="checkbox" name="comparable"/> Comparable case mix without overlapping changes</label>
+          <Comparison/>
           {link && link.measure!=='context' && <label key={link.result+link.measure}>
             <input type="checkbox" name="scopeConfirmed"/> I checked that {link.measure==='minutes'?'minutes per case':'reopening percentage'}, population and reporting period match this company target and lower is better.
           </label>}

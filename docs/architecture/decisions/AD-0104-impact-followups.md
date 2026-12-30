@@ -22,6 +22,12 @@ versions visible even when later results improve.
 This is a review of supplied totals only. No automatic deployment, saved
 company change, verified operating claim or cumulative ROI follows from it.
 
+Keep comparison concerns on the individual review. A reviewer can identify
+changes in case mix, definitions, seasonality, adoption or other releases.
+Any concern excludes that reading from impact estimates, including the
+target, peer and spending calculations. Reject contradictory confirmation.
+Older unconfirmed reviews keep their generic warning.
+
 ## Validation
 
 Exercise missing readings, reordered and duplicate sites, changing versions,

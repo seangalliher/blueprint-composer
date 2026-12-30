@@ -17,6 +17,10 @@ it('derives the mixed outcome and suppresses incomplete and confounded compariso
       minimumMinutes:1,targetMinutes:15,ceilingPercent:3},after:{...before,reopened:50,minutes:14000},comparable:true})
   expect(impactResult(data).result).toMatchObject({status:'Mixed',breach:true,percentagePoints:3,grossCapacityHours:100})
   expect(impactResult({...data,comparable:false}).result).toBeNull()
+  const flagged=measurement.parse({...data,comparable:false,issues:['mix','definition']})
+  expect(impactResult(flagged)).toEqual({result:null,gaps:['Case mix or complexity changed','The measure or population changed']})
+  expect(measurement.safeParse({...flagged,comparable:true}).success).toBe(false)
+  for(const issues of [[],['mix','mix'],['other']])expect(measurement.safeParse({...flagged,issues}).success).toBe(false)
   const target={company:'North',revision:1,result:'time',owner:'Controller',period:'March',metric:'Case time',
     objective:'Reduce effort',strategy:'Service',baseline:20,target:15,capabilities:['AP']}
   const goal={company:target.company,revision:1,result:target.result,measure:'minutes' as const}
