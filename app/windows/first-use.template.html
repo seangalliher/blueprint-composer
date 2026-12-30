@@ -285,7 +285,20 @@ function companySummary(sessions){
   '| Participant | Controls | Coverage | First action | First detour | Hints | Wrong company | Thought draft live |',
   '| --- | --- | --- | --- | --- | --- | --- | --- |']
  const blockers=[]
- let complete=0
+ const tasks=[
+  ['Identified owner, measure and agent','Find the owner, measure and agent in North'],
+  ['Cancelled and checked West','Cancel the addition and verify West is unchanged'],
+  ['Verified separate reviewers','Assign West a different reviewer and check North'],
+  ['Returned to the same process','Return from the diagram to the same company and process'],
+  ['Explained the next step','Explain the current company, deployment status and next step']
+ ]
+ const retest=new Map()
+ function include(group,task,mode,id){
+  const key=group+' · '+task+' · '+mode
+  if(!retest.has(key))retest.set(key,[])
+  retest.get(key).push(id)
+ }
+ let complete=0,independent=0
  for(const session of sessions)for(const mode of modes){
   const answer=name=>session.additional[field(mode,name)]??'Untested'
   const values=Object.keys(companyFields).map(answer)
@@ -293,13 +306,35 @@ function companySummary(sessions){
   if(coverage==='Recorded')complete++
   const id=session.participant
   const risks=['Wrong company','Thought the draft was live']
-  for(const risk of risks)if(answer(risk)==='Yes')blockers.push('- '+id+' · '+mode+' · '+risk)
+  for(const risk of risks){
+   if(answer(risk)==='Yes')blockers.push('- '+id+' · '+mode+' · '+risk)
+   if(answer(risk)==='Unclear')include('Clarify',risk,mode,id)
+  }
+  if(coverage!=='Untested'){
+   for(const [name,task] of tasks){
+    const result=answer(name)
+    if(result!=='Independent')include(result==='Untested'?'Missing observation':result,task,mode,id)
+   }
+   const hints=answer('Hints given')
+   if(hints==='One'||hints==='Two or more')include('Needed hints','Repeat the company exercise without prompts',mode,id)
+   if(coverage==='Recorded' && hints==='None' && risks.every(key=>answer(key)==='No') &&
+      tasks.every(([key])=>answer(key)==='Independent'))independent++
+  }
   lines.push('| '+[id,mode,coverage,...['First action','First detour','Hints given',...risks].map(answer)].join(' | ')+' |')
  }
  lines.push('',complete+' of 6 attempts fully recorded. Coverage counts observations, including failed tasks.')
- const summary=blockers.length?['Release blockers observed. Fix and retest before promotion.',...blockers]:
-  [complete===6?'No company or deployment mistakes reported. Review task outcomes separately.':
-    'Company evidence incomplete. Review missing or unclear observations before promotion.']
+ const summary=[]
+ if(blockers.length)summary.push('Release blockers observed. Fix and retest before promotion.',...blockers)
+ if(complete!==6)summary.push('Company evidence incomplete. Review missing or unclear observations before promotion.')
+ if(independent===6)summary.push('No company or deployment mistakes reported. All six attempts completed independently.')
+ else summary.push(independent+' of 6 company attempts completed independently. See Company context for follow-up.')
+ if(retest.size){
+  lines.push('','### Company tasks to revisit','',
+   'Review each observation. After a fix, repeat the affected task with a fresh participant using the same controls. Keep the original report.','')
+  for(const group of ['Incomplete','Assisted','Needed hints','Clarify','Missing observation']){
+   for(const [key,ids] of retest)if(key.startsWith(group+' · '))lines.push('- [ ] '+key+' · '+ids.join(', '))
+  }
+ }
  return {lines,summary}
 }
 function sandboxSummary(sessions){
@@ -343,7 +378,10 @@ el('summarize').onclick=async()=>{
     'Running build matched · '+sessions.length+' of 3',
     ...supplied.map(r=>'- '+r.participant+' · '+(r.runningBuild??'Not checked in earlier form')),
     ...(sessions.length===supplied.length?[]:['Only matched sessions count toward totals. Other attempts are listed for diagnosis only.']),'',
-    ...company.summary,'',
+    ...company.summary,
+    ...supplied.filter(r=>r.runningBuild!=='Matched' && modes.some(mode=>
+      ['Wrong company','Thought the draft was live'].some(key=>r.additional[field(mode,key)]==='Yes')))
+      .map(r=>'Excluded attempt '+r.participant+' reported a company or deployment mistake. Verify the build and investigate separately.'),'',
     ...(complete.length===3?[]:['Incomplete evidence. Review missing sessions and unrecorded observations.','']),
     '| Participant | Seconds | Stop | Independent design | First obstacle |','| --- | ---: | --- | --- | --- |']
   for(const key of ['A','B','C']){

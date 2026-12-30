@@ -199,6 +199,27 @@ for(const name of Object.keys(completeCompany.additional)){
 }
 await check(['C','A','B'].map(participant=>({...completeCompany,participant})),'6 of 6 attempts fully recorded',true)
 await expect(page.locator('#review')).toContainText('No company or deployment mistakes reported')
+const reviewText=page.locator('#review')
+await expect(reviewText).not.toContainText('Company tasks to revisit')
+const companyAttempt=(participant,changes)=>({...completeCompany,participant,additional:{...completeCompany.additional,...changes}})
+const retry=[
+ companyAttempt('B',{'Usual controls · Verified separate reviewers':'Incomplete'}),
+ companyAttempt('A',{'Usual controls · Verified separate reviewers':'Incomplete','Keyboard at 200% · Hints given':'One'}),
+ companyAttempt('C',{'Keyboard at 200% · Returned to the same process':'Assisted'})
+]
+await check(retry,'6 of 6 attempts fully recorded',true)
+await expect(reviewText).not.toContainText('No company or deployment mistakes reported')
+await expect(reviewText).toContainText('2 of 6 company attempts completed independently')
+await expect(reviewText).toContainText('- [ ] Incomplete · Assign West a different reviewer and check North · Usual controls · A, B')
+await expect(reviewText).toContainText('Assisted · Return from the diagram to the same company and process · Keyboard at 200% · C')
+await expect(reviewText).toContainText('Needed hints · Repeat the company exercise without prompts · Keyboard at 200% · A')
+await check([companyAttempt('A',{'Usual controls · Wrong company':'Unclear','Keyboard at 200% · Explained the next step':'Untested'})],
+ 'Clarify · Wrong company · Usual controls · A',true)
+await expect(reviewText).toContainText('Missing observation · Explain the current company, deployment status and next step · Keyboard at 200% · A')
+await check([{...b,runningBuild:'Mismatch',independentDesign:false}],'Excluded attempt B reported a company or deployment mistake',true)
+await expect(reviewText).not.toContainText('Release blockers observed')
+await expect(reviewText).not.toContainText('Company tasks to revisit')
+await expect(reviewText).toContainText('0 of 6 attempts fully recorded')
 const previous=structuredClone(ready)
 const companyKeys=Object.keys(previous.additional).filter(k=>/^(Usual controls|Keyboard at 200%) · /.test(k))
 expect(companyKeys).toHaveLength(20)

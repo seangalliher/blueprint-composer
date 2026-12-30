@@ -126,7 +126,19 @@ a local copy for a deployment. Keep Yes even after recovery. Either error
 blocks promotion pending a fix and retest. Use Unclear for ambiguous answers
 and Untested for skipped checks. A fully recorded attempt can still fail.
 Older exports without these observations provide no company evidence.
-Keep the original report and compare against a separate report after fixes.
+The report separates coverage from independent completion. An independent
+attempt requires every company task completed independently, no hints,
+both risks answered No and all observations recorded. Review **Company
+tasks to revisit** in the saved Markdown for incomplete or assisted steps,
+hints and missing evidence, grouped by control mode. If an excluded session
+reports a company or deployment mistake, investigate it separately before
+repeating the exercise on the correct build. A fully skipped mode remains
+untested. Never infer that the person failed a task they did not try.
+
+After each fix, repeat the task with a fresh participant in the affected
+mode. Keep the original report and compare against a separate report after
+fixes. Do not combine records from different builds or count follow-up
+tasks toward the timed invoice score.
 
 ## Separate sandbox readiness exercise
 
