@@ -82,15 +82,16 @@ export function handoffDescription(use:AssetUse,workflows:WorkflowLink[]) {
 }
 
 // Resolve only current owner descriptions attached to this exact workflow.
-export function relatedHandoffs(list:AssetList,use:AssetUse) {
+export function relatedHandoffs(list:AssetList,use:AssetUse,current:(use:AssetUse)=>boolean) {
   const h=use.handoff
   if(!h)return []
   return list.items.flatMap(asset=>asset.uses.flatMap(other=>
     other.id!==use.id && other.company===use.company && other.companyVersion===use.companyVersion &&
     other.process===use.process && other.processVersion===use.processVersion &&
     other.blueprint===use.blueprint && other.blueprintVersion===use.blueprintVersion &&
-    other.handoff?.index===h.index && other.handoff.linkedAt===h.linkedAt
-      ? [{id:asset.id,use:other.id,name:asset.name,role:handoffLabels[other.handoff.direction]}] : []))
+    other.handoff?.index===h.index && other.handoff.linkedAt===h.linkedAt && current(other)
+      ? [{id:asset.id,use:other.id,name:asset.name,role:handoffLabels[other.handoff.direction],
+        direction:other.handoff.direction,owner:other.owner,step:other.step}] : []))
 }
 
 export function validUse(use:Omit<AssetUse,'id'>,company?:{id:string;version:number},

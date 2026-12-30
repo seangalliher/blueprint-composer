@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { WorkflowGoals } from './WorkflowGoals'
 import { HandoffEvidence } from './HandoffEvidence'
-import { Blocks } from 'lucide-react'
+import { ArrowDown, Blocks } from 'lucide-react'
 import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
 import { studioWorkflowIdentity } from '../domain/process-catalog'
@@ -34,10 +34,47 @@ function AssetContribution({entry,use}:{entry:Entry;use:AssetUse}) {
   </div>
 }
 
+function HandoffPath({list,item,use,entry,follow}:{
+  list:AssetList;item:AssetList['items'][number];use:AssetUse;entry:Entry
+  follow:(id:string,assignment:string)=>void
+}){
+  const h=use.handoff
+  if(!h)return null
+  const peers=relatedHandoffs(list,use,u=>validUse(u,entry.org,entry.p,entry.b))
+  if(!peers.length)return <strong>{handoffDescription(use,entry.p.workflows)}</strong>
+  const points=[{id:item.id,use:use.id,name:item.name,role:handoffLabels[h.direction],
+    direction:h.direction,owner:use.owner,step:use.step},...peers]
+  function group(incoming:boolean){
+    const members=points.filter(p=>(p.direction==='agent-starts')===incoming)
+    if(!members.length)return null
+    const arrow=<ArrowDown size={16} aria-hidden="true"/>
+    return <>
+      {!incoming && arrow}
+      {members.map(p=>{
+        const step=p.step?entry.b?.nodes.find(node=>node.id===p.step)?.label:'Whole process'
+        const content=<><b>{p.name}</b><small>{p.owner} · {step}</small></>
+        return p.use===use.id
+          ? <div key={p.use} className="handoff-current"><small>{p.role} · Selected</small>{content}</div>
+          : <button type="button" key={p.use} onClick={()=>follow(p.id,p.use)}>
+              <small>{p.role}</small>{content}<small>Open assignment · {p.id.slice(0,8)}</small>
+            </button>
+      })}
+      {incoming && arrow}
+    </>
+  }
+  return <div className="handoff-path" role="group" aria-label="Workflow handoffs described by owners">
+    {group(true)}
+    <strong>Workflow · {entry.p.workflows[h.index].name} · Link {h.index+1}</strong>
+    {group(false)}
+  </div>
+}
+
 function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>void}) {
   const panel=useRef<HTMLDivElement>(null)
   const [list,set]=useState<AssetList>()
   const [id,select]=useState('')
+  const [destination,locate]=useState('')
+  const selected=useRef<HTMLElement>(null)
   const [term,search]=useState('')
   const [review,filter]=useState('')
   const [process,pick]=useState(current ?? '')
@@ -54,9 +91,14 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
   },[update])
   useEffect(()=>{
     if(!list || busy)return
+    if(destination && selected.current){
+      selected.current.focus({preventScroll:true})
+      selected.current.scrollIntoView({block:'center'})
+      return
+    }
     const first=panel.current?.querySelector<HTMLElement>(edit ? 'fieldset :is(input,select,button):not(:disabled)' : 'button')
     first?.focus()
-  },[edit,id,list,busy])
+  },[edit,id,list,busy,destination])
   const item=list?.items.find(a=>a.id===id)
   const available=entries.filter(e=>e.org && e.b)
   const entry=available.find(e=>e.p.id===process)
@@ -76,6 +118,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
     return !validUse(u,e?.org,e?.p,e?.b)
   }
   function start(mode?:typeof edit,use?:AssetUse){
+    locate('')
     form(mode)
     choose(use)
     pickHandoff(use?.handoff?'':'none')
@@ -174,7 +217,8 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
         {item.uses.map(u=>{
           const e=find(u)
           const stale=outdated(u)
-          return <article key={u.id}>
+          return <article key={u.id} tabIndex={-1} ref={destination===u.id?selected:null}
+            aria-label={[item.name,e?.name,e?.p.name,u.owner].filter(Boolean).join(' · ')}>
             <strong>{e?.name ?? 'Company unavailable'}</strong>
             <small>Process v{u.processVersion} · Blueprint v{u.blueprintVersion}</small>
             <div><b>{e?.p.name ?? 'Process unavailable'}</b>
@@ -184,11 +228,10 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
             {!stale && (needsOwner(u.owner)||needsOwner(u.responsibility)) && <small>Check responsibility</small>}
             <p>{stale?'Earlier expectation':'Expected result'} · {u.goal}</p>
             {u.handoff && (stale || !e ? <small>Review the earlier workflow handoff.</small> : <>
-              <strong>{handoffDescription(u,e.p.workflows)}</strong>
+              <HandoffPath list={list!} item={item} use={u} entry={e}
+                follow={(asset,assignment)=>{start();select(asset);locate(assignment)}}/>
               <small>Owner description only. The definition and actual use are unverified.</small>
               <HandoffEvidence use={u} link={e.p.workflows[u.handoff.index]}/>
-              {relatedHandoffs(list!,u).map(peer=><button type="button" key={peer.use}
-                onClick={()=>{select(peer.id);start()}}>{peer.role} · {peer.name} · {peer.id.slice(0,8)}</button>)}
             </>)}
             {!stale && <small>{e?.valid && e.s ? e.s.objective+' · Target · '+e.s.metric+' · '+e.s.direction+' to '+e.s.target+' · '+e.s.period : 'Check the process objective and key result'}</small>}
             {e && !stale && <AssetContribution key={JSON.stringify(u)} entry={e} use={u}/>}

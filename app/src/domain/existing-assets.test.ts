@@ -14,7 +14,12 @@ it('keeps like-named linked workflows and companies separate across owner descri
   const list:AssetList={revision:2,items:[{kind:'Cowork task',id:'ref',technicalOwner:'AP',provider:'Owner',name:'Brief',environment:'Demo',
     uses:[task,{...task,id:'elsewhere',company:'South'},{...task,id:'previous',processVersion:1},
       {...task,id:'similar',handoff:{...task.handoff,index:0}}]}]}
-  expect(relatedHandoffs(list,caller)).toEqual([{id:'ref',use:'task',name:'Brief',role:'Workflow starts Cowork task'}])
+  expect(relatedHandoffs(list,caller,()=>true)).toEqual([{id:'ref',use:'task',name:'Brief',role:'Workflow starts Cowork task',
+    direction:'starts-task',owner:'Buyer',step:undefined}])
+  expect(relatedHandoffs(list,caller,()=>false)).toEqual([])
+  const additional={...task,id:'second',step:'explain',owner:'Controller'}
+  list.items[0].uses.push(additional)
+  expect(relatedHandoffs(list,caller,u=>u.step==='explain')).toMatchObject([{use:'second',owner:'Controller'}])
   expect(handoffDescription(caller,workflows)).toBe('Agent starts workflow · Review · Link 2')
   const company={id:'north',version:1},blueprint={id:'b',version:1,nodes:[]}
   const process={id:'p',version:2,blueprintId:'b',workflows}

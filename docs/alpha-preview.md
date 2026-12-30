@@ -607,7 +607,12 @@ If the process has a linked Studio workflow, choose **Workflow handoff**
 when linking an agent or Cowork task. For example, choose **Agent starts
 workflow** for a supplier agent. Link a Cowork task to the same workflow
 with **Workflow starts Cowork task**. Open either reference to follow the
-handoff to the other. Check both IDs when names repeat. An agent called by
+handoff to the other. Read from top to bottom. The starting agents appear
+above the workflow and the tasks or agents it calls appear below. Choose
+**Open assignment** to focus that exact company, process and step on the
+other asset. Use the return link in the same diagram to go back. Multiple
+entries on one side show separate descriptions, with no implied ordering.
+Check both IDs when names repeat. An agent called by
 the workflow uses **Workflow calls external agent**. Inline agents remain
 steps inside a workflow.
 
