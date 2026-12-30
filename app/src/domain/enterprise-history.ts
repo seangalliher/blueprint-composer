@@ -4,9 +4,25 @@ export type Milestone = { version:number; effective:string; recorded:string|null
 export type NameChange = { company:string; version:number; recorded:string; prior:string|null; label:string }
 export type EnterpriseIndex = { revisions:Milestone[]; names:NameChange[] }
 export type SavedWorkflow = {id:string; name:string; stage:string; revision?:string}
+export type Assignment = {key:string; kind:'agent'|'approval'; label:string; lane:string}
+
+export function assignmentDifferences(before:Assignment[] | undefined, after:Assignment[] | undefined) {
+  const a=new Map(before?.map(step=>[step.key,step]))
+  const b=new Map(after?.map(step=>[step.key,step]))
+  return [...new Set([...a.keys(),...b.keys()])].map(key=>{
+    const left=a.get(key), right=b.get(key)
+    const status=!before || !after ? 'Recorded'
+      : !left ? 'Later design only' : !right ? 'Earlier design only'
+      : left.kind!==right.kind ? 'Step type changed'
+      : left.lane!==right.lane ? 'Role changed'
+      : left.label!==right.label ? 'Step renamed' : 'Unchanged'
+    return {key,status,left,right}
+  })
+}
+
 type ProcessDesign = {
   id:string; name:string; area:string; owner:string; metric:string; goal:string
-  version:number; revision:number; agents:number; links:number; workflows?:SavedWorkflow[]
+  version:number; revision:number; agents:number; assignments?:Assignment[]; links:number; workflows?:SavedWorkflow[]
 }
 type Portfolio = {items:ProcessDesign[]; incomplete:boolean}
 export type EnterpriseSnapshot = Structure & { labels:Record<string,string>; processes?:Record<string,Portfolio> }

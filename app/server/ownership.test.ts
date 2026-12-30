@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
-import { effectiveRevision, enterpriseDifferences, processDifferences, workflowDifferences, visibleRevisions } from '../src/domain/enterprise-history.js'
+import { assignmentDifferences, effectiveRevision, enterpriseDifferences, processDifferences, workflowDifferences, visibleRevisions } from '../src/domain/enterprise-history.js'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -107,6 +107,16 @@ it('compares saved workflow revisions across adopters only with consistent Studi
   } finally {db.close();rmSync(path,{recursive:true,force:true})}
 })
 
+it('compares assignments by step identity and keeps unavailable evidence distinct from an empty design',()=>{
+  const agent={key:'a',kind:'agent' as const,label:'Explain',lane:'AP'}
+  const statuses=(other:typeof agent[])=>assignmentDifferences([agent],other).map(r=>r.status)
+  expect(statuses([{...agent,key:'b'}])).toEqual(['Earlier design only','Later design only'])
+  expect(statuses([{...agent,label:'Ask'}])).toEqual(['Step renamed'])
+  expect(assignmentDifferences([agent],[{...agent,kind:'approval'}])[0].status).toBe('Step type changed')
+  expect(assignmentDifferences(undefined,[agent])[0].status).toBe('Recorded')
+  expect(assignmentDifferences([],[agent])[0].status).toBe('Later design only')
+})
+
 it('pins participating process owners at each save and withholds inaccessible details',()=>{
   const path=mkdtempSync(join(tmpdir(),'structure-process-'))
   let db=new BlueprintStore(path,getSeedBlueprints())
@@ -119,13 +129,30 @@ it('pins participating process owners at each save and withholds inaccessible de
     const first=adopt(plant.id,'Mill AP')
     adopt(other.id,'Outside AP')
     const one=db.saveOwnership({version:0,effective:'2026-04-01',edges:[{owner:buyer.id,child:plant.id,basisPoints:6000}]})
+    const design=db.getBlueprint(first.blueprintId)!
+    const agent=design.nodes.find(node=>node.kind==='agent')!
+    const originalLane=agent.lane
+    agent.lane='Shared services'
+    db.saveEditedBlueprint(design)
     const next=db.saveProcess({...first,ownerRole:'Regional AP'})
     adopt(buyer.id,'Central AP')
     const two=db.saveOwnership({...one,edges:[{...one.edges[0],basisPoints:7500}]})
     db.saveProcess({...next,ownerRole:'Future owner'})
+    const later=db.getBlueprint(first.blueprintId)!
+    later.nodes.find(node=>node.kind==='agent')!.lane='Future team'
+    db.saveEditedBlueprint(later)
     db.close()
     db=new BlueprintStore(path,getSeedBlueprints())
     const a=db.enterpriseSnapshot(one.version),b=db.enterpriseSnapshot(two.version)
+    const [process]=processDifferences(a,b,plant.id)
+    const old=process.before!.assignments!, updated=process.after!.assignments!
+    expect(old).toHaveLength(2)
+    expect(process.before!.agents).toBe(process.after!.agents)
+    expect(assignmentDifferences(old,updated.slice().reverse())).toMatchObject([
+      {status:'Role changed',left:{lane:originalLane},right:{lane:'Shared services'}},
+      {status:'Unchanged',right:{kind:'approval'}},
+    ])
+    expect(JSON.stringify([a,b])).not.toMatch(/Future team|invoice-explain|instructions|agentModel|evidenceIds/)
     expect(processDifferences(a,b,plant.id)).toMatchObject([{status:'Changed',before:{owner:'Mill AP'},after:{owner:'Regional AP',metric:'Days'}}])
     expect(processDifferences(a,b,buyer.id)).toMatchObject([{status:'Added to design',after:{owner:'Central AP'}}])
     expect(processDifferences(a,b,other.id)).toEqual([])
@@ -134,7 +161,7 @@ it('pins participating process owners at each save and withholds inaccessible de
     db['database'].prepare('DELETE FROM company_adoptions WHERE id=?').run(first.id)
     const restricted=db.enterpriseSnapshot(two.version)
     expect(restricted.processes?.[plant.id]).toEqual({items:[],incomplete:true})
-    expect(JSON.stringify(restricted)).not.toMatch(/Regional AP|Mill AP/)
+    expect(JSON.stringify(restricted)).not.toMatch(/Regional AP|Mill AP|Shared services/)
     db['database'].exec('DELETE FROM ownership_processes WHERE version=1')
     expect(db.enterpriseSnapshot(one.version).processes).toBeUndefined()
     expect(db.ownership()).toEqual(two)

@@ -35,6 +35,17 @@ company and process, complete revisions and agreement within each save.
 A difference describes saved evidence. It cannot date an upgrade or prove
 that every adopter received it.
 
+## Agent and approval assignments
+
+Resolve approval and agent steps from the same verified blueprint revision
+as the process summary. Project the step kind, display label, lane and a digest
+of the step ID. Scope comparisons to one adoption across its two saves.
+Never match by wording, array position or lane. A step newly visible in this
+subset may have changed kind. Describe its presence in the design only.
+Absence of a saved projection leaves comparison unavailable. Role labels
+describe intended assignments and confer no authority. Omit instructions,
+source text, credentials, model settings and raw IDs from this projection.
+
 ## Validation
 
 Compare two saves on one effective date with a changed owner, a new process,

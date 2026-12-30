@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { companyLabel, type Company } from '../domain/companies'
 import {
-  enterpriseDifferences, processDifferences, workflowDifferences, effectiveRevision, visibleRevisions,
+  assignmentDifferences, type Assignment, enterpriseDifferences, processDifferences, workflowDifferences, effectiveRevision, visibleRevisions,
   type EnterpriseIndex, type EnterpriseSnapshot, type Milestone,
 } from '../domain/enterprise-history'
 import { requestJson } from '../ui/workbench'
@@ -35,6 +35,27 @@ function WorkflowHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:
   </details>
 }
 
+function Assignments({before,after,from,to}:{
+  before?:Assignment[]; after?:Assignment[]; from?:number; to:number
+}) {
+  const rows=assignmentDifferences(before,after)
+  const compare=!!from && !!before && !!after
+  const changes=rows.filter(r=>r.status!=='Unchanged')
+  return <details className="enterprise-assignments">
+    <summary>Agents and approvals · {rows.length}{compare && ' · '+changes.length+(changes.length===1?' difference':' differences')}</summary>
+    <p>Roles come from the blueprint lanes. Check actual permissions and staffing separately.</p>
+    {from && !compare && <p>Assignments are available for only one design or neither. Changes cannot be confirmed.</p>}
+    {!rows.length && <p>No recorded agent or approval steps.</p>}
+    <ul>{rows.map(({key,status,left,right})=><li key={key}>
+      <strong>{status} · {(right ?? left)?.label}</strong>
+      {[left,right].map((step,i)=>step && <p key={i}>
+        Structure v{i?to:from} · {step.kind==='agent'?'Agent':'Approval'} · {step.lane || 'Unassigned'}
+        {left && right && left.label!==right.label && ' · '+step.label}
+      </p>)}
+    </li>)}</ul>
+  </details>
+}
+
 function ProcessHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string}) {
   const [all,show]=useState(false)
   const rows=processDifferences(past,current,scope)
@@ -58,6 +79,7 @@ function ProcessHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:E
     {!!rows.length && !visible.length && <p>No changes among the available processes.</p>}
     {visible.map(r=><details key={JSON.stringify([r.company,r.id])}>
       <summary>{r.status} · {(r.after ? current : past)?.labels[r.company]} · {(r.after ?? r.before)?.name}</summary>
+      <Assignments before={r.before?.assignments} after={r.after?.assignments} from={past?.version} to={current.version}/>
       {[r.before,r.after].map((p,i)=>{
         const snapshot=i?current:past
         return p && snapshot && <div key={snapshot.version}>

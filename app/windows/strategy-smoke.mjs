@@ -175,6 +175,10 @@ try {
     const response=await route.fetch()
     const json=await response.json()
     for(const group of Object.values(json.processes ?? {})) for(const p of group.items){
+      if(json.version===3 && p.owner==='Joint venture finance'){
+        p.revision++
+        p.assignments.find(step=>step.kind==='agent').lane='Shared services'
+      }
       p.links=1
       p.workflows=[{id:'shared',name:'Check invoice',stage:'draft',revision:'saved-'+json.version}]
     }
@@ -191,12 +195,20 @@ try {
   await checkAccess(page,'Enterprise history')
   const designs=timeline.locator('.enterprise-processes')
   await designs.locator(':scope > summary').press('Enter')
-  await expect(designs).toContainText('Process designs · 2 · 0 revised')
+  await expect(designs).toContainText('Process designs · 2 · 1 revised')
   await designs.getByLabel('Include unchanged processes').check()
-  await designs.locator('summary').filter({hasText:'Unchanged · Joint venture'}).press('Enter')
+  await designs.locator('summary').filter({hasText:'Changed · Joint venture'}).press('Enter')
   await expect(designs.getByText(/Owner · Joint venture finance/)).toHaveCount(2)
   await expect(designs).toContainText('Structure v2 · Joint venture')
   await expect(designs).toContainText('Structure v3 · Joint venture')
+  const assignments=designs.locator('.enterprise-assignments').filter({visible:true})
+  await assignments.locator('summary').press('Enter')
+  await expect(assignments).toContainText('Agents and approvals · 2 · 1 difference')
+  await expect(assignments).toContainText('Role changed')
+  await expect(assignments).toContainText('Structure v3 · Agent · Shared services')
+  await expect(assignments).toContainText('Structure v2 · Agent')
+  await expect(assignments).toContainText('Structure v3 · Approval')
+  await expect(assignments).not.toContainText('Explain the exact invoice mismatch')
   await checkAccess(page,'Enterprise process evidence')
   const links=timeline.locator('.enterprise-workflows')
   await links.locator(':scope > summary').press('Enter')

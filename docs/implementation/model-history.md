@@ -27,7 +27,12 @@ filter. A revision shows only the relationships that were saved with it.
 * Expand **Process designs** to compare local processes at the two saves.
   Use **Company today** to focus on one participant. Open a process to see
   the owner, outcome, measure, blueprint revision, agent step count and
-  number of workflow links for that revision. **Include unchanged processes**
+  number of workflow links for that revision. Expand **Agents and approvals**
+  to compare who handles each step even if the agent count stayed the same.
+  Composer matches steps by identity within that process. It shows both roles
+  when a lane changes. A step seen on one side may have changed type or been
+  replaced. A lane describes the design and cannot establish access rights.
+  **Include unchanged processes**
   lets you check what stayed the same during an ownership change. These are
   designs at save time. Their presence does not establish when a company
   started operating or whether ownership affected its performance.

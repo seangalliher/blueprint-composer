@@ -712,6 +712,8 @@ export class BlueprintStore {
       group.items.push({id:process.id,name:process.name,area:process.businessArea,owner:process.ownerRole,
         metric:process.outcome.metric,goal:process.outcome.description,version:pin.version,revision:pin.revision,
         agents:b.snapshot.nodes.filter(n=>n.kind==='agent').length,
+        assignments:b.snapshot.nodes.flatMap(n=>n.kind==='agent' || n.kind==='approval'
+          ? [{key:hash(n.id),kind:n.kind,label:n.label,lane:n.lane}] : []),
         links:workflows.length,workflows})
     }
     return {...visible,processes}
