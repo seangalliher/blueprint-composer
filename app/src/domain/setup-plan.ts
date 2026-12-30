@@ -57,7 +57,7 @@ function stepReasons(process:FocusProcess,
       reasons.set(key,rows)
     }
   }
-  return {reasons,unmapped,stale:local.length-current.length,pending:pending.length,unresolved}
+  return {reasons,unmapped,stale:local.filter(link=>(!stepId || link.step===stepId) && !current.includes(link)).length,pending:pending.length,unresolved}
 }
 
 export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, process:FocusProcess,

@@ -30,6 +30,7 @@ function Prerequisites({ row }: {
 }
 
 export function ImplementationReview({
+  selectedStep,
   requirements,
   onComparison,
   onTrial,
@@ -43,6 +44,7 @@ export function ImplementationReview({
   open,
   change,
 }: {
+  selectedStep?:string
   requirements?:NonNullable<CompanyView['linkedRequirements']>[number]
   onComparison?:(result:import('../domain/company-design').StudioComparison)=>void
   onTrial?:(summary:import('../domain/invoice-trial').TrialSummary)=>void
@@ -65,8 +67,13 @@ export function ImplementationReview({
   const links = all.filter(link => currentStep([p], link))
   const available = (step: string, key: string, except?: Requirement) =>
     !all.some(r => r !== except && r.process === p.id && r.step === step && r.setting === key)
-  const next = p.steps.find(s => setup.some(([key]) => available(s.id, key)))
-  const setting = next && setup.find(([key]) => available(next.id, key))?.[0]
+  const next = p.steps.find(s => (!selectedStep || selectedStep === s.id) &&
+    setup.some(([key]) => available(s.id, key)))
+  const suggested = selectedStep && next
+    ? p.foundation.find(item => item.stepId === next.id)?.requires ?? []
+    : []
+  const choices = next && setup.filter(([key]) => available(next.id, key))
+  const setting = (choices?.find(([key]) => suggested.includes(key)) ?? choices?.[0])?.[0]
   function replace(link: Requirement, patch: Partial<Requirement>) {
     change?.(all.map(r => r === link ? { ...r, ...patch } : r))
   }
@@ -206,6 +213,11 @@ export function ImplementationReview({
               </fieldset>
             )
           })}
+          {selectedStep && all.length < 200 && (
+            <p>{next
+              ? <>New link for <strong>{next.label}</strong> · {setup.find(([key]) => key === setting)?.[1]}. Review the setting and enter a reason.</>
+              : 'No more settings available for this step. Check existing and outdated links.'}</p>
+          )}
           {next && setting && all.length < 200 && (
             <button type="button" onClick={() => change([...all, {
               process: p.id, blueprint: p.blueprint, revision: p.revision,

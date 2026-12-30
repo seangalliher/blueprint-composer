@@ -58,6 +58,8 @@ describe('Dynamics company foundation', () => {
     expect(first.first.map(s=>s.key)).toEqual(['entity','currency','calendar','ledger'])
     const second=processSetup(plan,process,links,'two')
     expect(second.reasons.get('procurement')).toEqual(['Suggested · Review · Review order'])
+    expect(second.stale).toBe(0)
+    expect(processSetup(plan,process,links,'').stale).toBe(1)
     expect(second.unmapped).toEqual(['Review'])
     expect(second.steps.some(s=>s.key==='payables')).toBe(false)
     expect(processSetup(plan,process,links,'').steps).toHaveLength(11)

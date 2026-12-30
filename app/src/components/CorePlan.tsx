@@ -233,6 +233,7 @@ export function CorePlan({
       {!view.current.processes.length && <p>No processes assigned yet.</p>}
       {((process && subset) ? [process] : view.current.processes).map((p) => (
         <ImplementationReview
+          selectedStep={subset ? stepId : undefined}
           requirements={view.linkedRequirements?.find(r=>r.process===p.id)}
           onComparison={onComparison}
           onTrial={onTrial}

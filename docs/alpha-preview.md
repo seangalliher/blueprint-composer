@@ -1989,6 +1989,12 @@ to see where the owner should check coverage. A blank list cannot establish
 that a step requires no ERP setup. Choose **Show whole company** to restore
 the full checklist. Changing this view leaves the company design unchanged.
 
+With one step selected, **Link a core setting** starts a draft link for that
+step and offers unused invoice suggestions first. Check the setting and
+supply a reason before saving. Switching the filter leaves existing links
+on their original steps. If every setting is taken, review those links or
+choose another step.
+
 Independent companies can keep their own configuration. For Dynamics 365,
 use **Compare core settings** to specify the company and environment,
 then enter proposed values and optional manual observations. A blank recorded
