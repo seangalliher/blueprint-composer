@@ -1164,6 +1164,7 @@ try {
   await button('Preview impact').press('Enter')
   await expect(impactForm).toContainText('Mixed · 20 → 14 minutes per case')
   await expect(impactForm).toContainText('100 hours freed')
+  await expect(impactForm).toContainText('Days of the week differ (Sun 1 → 0, Fri 0 → 1)')
   await expect(impactForm).toContainText('1 min per case below the company target')
   await expect(impactForm).toContainText('Above the 3% ceiling')
   await checkAccess(page,'Operating impact preview')

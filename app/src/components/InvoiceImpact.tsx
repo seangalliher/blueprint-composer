@@ -1,3 +1,4 @@
+import { PeriodSignals } from './PeriodSignals'
 import { SiteMix } from './SiteMix'
 import { useRef, useState } from 'react'
 import { invoiceImpact } from '../domain/invoice-impact'
@@ -79,7 +80,8 @@ function Evidence({ site, basis }: { site: Site; basis: Report['basis'] }) {
       ) : (
         result && <Measures result={result} basis={basis} />
       )}
-      {site.volumeChanged && <p>Volume changed. Check the case mix before drawing conclusions.</p>}
+      <PeriodSignals before={{...row.before,eligible:row.before.versions.at(-1)?.eligible ?? null}}
+        after={{...row.after,eligible:row.after.versions.at(-1)?.eligible ?? null}}/>
       {[row.before, row.after].map((p, i) => (
         <div key={i}>
           <strong>

@@ -1,3 +1,4 @@
+import {PeriodSignals} from './PeriodSignals'
 import {OperatingReceipt} from './OperatingReceipt'
 import {OperatingPeers} from './OperatingPeers'
 import {OperatingSpending} from './OperatingSpending'
@@ -44,6 +45,14 @@ function Transition({entry}:{entry:ImpactInput['rolloutEvidence']}){
   return entry?<p>Reported rollout · {entry.began} to {entry.adopted} · Full adoption {entry.adopted} · {entry.source}</p>:null
 }
 function Result({data}:{data:Measurement}){
+  const {selection:{compare,date},baseline:{days,before},after}=data
+  return <>
+    {compare && <PeriodSignals before={{start:start(compare,days),end:compare,eligible:before.eligible}}
+      after={{start:start(date,days),end:date,eligible:after.eligible}}/>}
+    <ResultValues data={data}/>
+  </>
+}
+function ResultValues({data}:{data:Measurement}){
   const {result:r,gaps}=impactResult(data)
   if(!r)return <p>Insufficient evidence · {gaps.join(' · ')}</p>
   return <div>

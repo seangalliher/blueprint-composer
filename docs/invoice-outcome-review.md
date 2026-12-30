@@ -250,6 +250,14 @@ file. Each company and site pair should occur once. Include manual and
 failed cases. Count each reopened case once. Supply total human minutes,
 never elapsed workflow duration. Allow the full rework window to finish
 before reporting. Confirm comparable case mix and seasonality yourself.
+
+**Check the comparison** flags changes in eligible volume, period length,
+weekday counts and calendar month, quarter or year ends. For example, a
+Saturday–Sunday baseline compared with Friday–Saturday includes one fewer
+Sunday and one more Friday. Check the staffing schedule, holidays, seasonal
+demand and actual fiscal close before interpreting a faster average.
+These hints appear in site evidence and operating impact reviews. They do
+not adjust the results or establish that two periods are comparable.
 Mark overlapping changes and use null for unknown counts or minutes.
 Append corrections in order with a later UTC timestamp and a reason.
 Keep the original file privately for comparison. File history is not
