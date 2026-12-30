@@ -248,7 +248,7 @@ async function checkApiPort(mode: 'cli' | 'api', port: number, checkPortAvailabl
     required: true,
     status: 'fail',
     summary: `API port ${port} on 127.0.0.1 is already in use.`,
-    fix: `Stop the process listening on port ${port} (or check if the Composer API is already running).`,
+    fix: `Check whether Composer is already running. If needed, choose a free API port with PORT in the root .env or shell, then restart npm run dev.`,
   }
 }
 

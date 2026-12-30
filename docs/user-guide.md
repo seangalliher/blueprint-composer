@@ -911,8 +911,7 @@ information), and consequential actions remain unconfigured and listed under
 omitted controls. No workflow is run or published by this authoring path. Creation
 and document generation are serialized against the same browser.
 
-With the Copilot Studio MCP transport, the panel under **Workflows** (and
-**Observations**) signs in with your Microsoft account and lists the environments you
+With the Copilot Studio MCP transport, **Settings → Connections** signs in with your Microsoft account and lists the environments you
 can reach. It suggests where to start: a Developer environment if you have one, otherwise
 a Sandbox, then a trial, and never a Production or the organization's default
 environment. A sentence under the list says why the environment you have selected is or

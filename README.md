@@ -53,7 +53,7 @@ a separate Microsoft connector download, sandbox and permissions.
   and search for `75.50.020.000` to customize supplier invoice processing.
   The first load downloads the workbook from Microsoft.
 
-Both paths let you reopen the design and inspect the workflow before
+All three paths let you reopen the design and inspect the workflow before
 connecting to Studio. Deployment requires a separate sign-in and review.
 
 **Already have a Studio workflow?** Open [Map existing work](docs/alpha-preview.md#generate-a-blueprint-from-existing-work)
@@ -177,8 +177,10 @@ npm run dev --prefix app
 `npm run setup --prefix app` creates a local `.env` from `.env.example` only if
 one does not already exist (existing settings are never overwritten), runs the
 read-only prerequisite check (`npm run setup:check --prefix app`), and prints
-the next step. The workbench opens at <http://127.0.0.1:5173> and works
-completely offline with all 16 October 2026 Dynamics 365 BPC templates.
+the next step. Open the local URL printed by Vite, usually
+<http://127.0.0.1:5173>. You can use the 16 bundled October 2026 templates
+offline. If setup reports that API port 4174 is busy, check whether Composer
+is already running or [choose another port](docs/development.md#ports-and-origins).
 
 ### Connect to Copilot Studio via MCP (optional)
 
@@ -187,18 +189,17 @@ review drafts in a Sandbox or Developer environment:
 
 ```sh
 npm run studio:install --prefix app
-npm run studio:probe --prefix app -- --sign-in
 ```
 
-Then open **Processes → Workflows** (or **Observations**) in the workbench to
+Then open **Settings → Connections** in your own workspace to
 sign in, choose a Sandbox or Developer environment, validate or create a review
 draft, and inspect read-only workflow runs and credit consumption. To try it end
 to end without any data of your own, follow
 [Try It From A Sample Document To A Copilot Studio Draft](docs/user-guide.md#try-it-from-a-sample-document-to-a-copilot-studio-draft).
-The CLI probe
-signs in with its own bridge process; to record the service contract with the
-session the workbench is already signed in with, select **Verify service contract**
-in the same panel instead. To validate all 16 BPC templates against a live Sandbox
+For a separate CLI diagnostic, run
+`npm run studio:probe --prefix app -- --sign-in`. The probe has its own bridge
+process. To record the service contract with the current workbench session,
+select **Verify service contract** in the same panel. To validate all 16 BPC templates against a live Sandbox
 environment via CLI (each is compiled the way the app does, with its decision
 conditions and the environment's model list):
 

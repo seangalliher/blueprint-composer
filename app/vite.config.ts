@@ -1,12 +1,15 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { devApiTarget } from './server/dev-proxy.js'
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [react()],
   server: {
     host: '127.0.0.1',
     port: 5173,
-    proxy: { '/api': 'http://127.0.0.1:4174' },
+    proxy: command === 'serve'
+      ? { '/api': devApiTarget(new URL('../.env', import.meta.url), process.env.PORT) }
+      : undefined,
   },
   build: {
     rolldownOptions: {
@@ -22,4 +25,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

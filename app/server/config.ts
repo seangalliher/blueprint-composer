@@ -1,3 +1,4 @@
+import { apiPort } from './api-port.js'
 import { existsSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { APP_DIRECTORY, DEFAULT_DATA_DIRECTORY } from './paths.js'
@@ -134,11 +135,7 @@ export function resolveConfiguredDataDirectory(value: string | undefined): strin
 }
 
 export function createConfiguration(env: NodeJS.ProcessEnv = process.env, dataDirectory?: string): ServerConfiguration {
-  const configuredPort = env.PORT ?? '4174'
-  if (!/^[1-9][0-9]{0,4}$/.test(configuredPort) || Number(configuredPort) > 65535) {
-    throw new Error('PORT must be an integer between 1 and 65535.')
-  }
-  const port = Number(configuredPort)
+  const port = apiPort(env.PORT)
   const deprecations: string[] = []
   let devOriginsName = DEV_ORIGINS_VARIABLE
   let devOriginsValue = env[DEV_ORIGINS_VARIABLE]

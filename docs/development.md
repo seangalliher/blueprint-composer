@@ -79,10 +79,13 @@ does not mean its write requests will pass the origin check. The setting was
 called `COPILOT_DEV_ORIGINS`; that name still works while the new one is unset, and
 the API prints a notice asking you to rename it.
 
-Keep `PORT=4174` for the supplied dev command:
-[app/vite.config.ts](../app/vite.config.ts) proxies `/api` to that fixed backend port.
-Changing `PORT` alone does not update the proxy. Do not start a second API on the
-same port or terminate an existing session just to follow the setup steps.
+The API and [Vite proxy](../app/vite.config.ts) use port 4174 by default.
+If setup reports a conflict, check whether Composer is already running.
+To use another free API port, set `PORT=4199` in the root `.env`, run
+`npm run setup:check --prefix app`, then restart both halves with
+`npm run dev --prefix app`. A shell value for `PORT` takes precedence.
+Keep the API and web ports distinct. Changing ports alone does not isolate
+the workspace. Use the frontend URL printed by Vite.
 
 ### Optional Copilot Studio Authoring
 
