@@ -810,6 +810,7 @@ export function registerStudioConnectionRoutes(
         decisionCount: plan.decisions?.length ?? 0,
         includedDecisions: (plan.decisions ?? []).map(decision => ({
           sourceNodeId: decision.sourceNodeId,
+          ...(decision.rule ? {rule:decision.rule} : {}),
           label: decision.label,
           trueBranchLabel: decision.trueBranchLabel,
           falseBranchLabel: decision.falseBranchLabel,

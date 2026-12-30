@@ -101,6 +101,7 @@ export const studioMcpValidationSchema = z.object({
     coverage: coverageSchema.optional(),
     includedDecisions: z.array(z.object({
       sourceNodeId: z.string().min(1),
+      rule: z.enum(['invoice-line-v1','invoice-line-strict-v1']).optional(),
       label: z.string().min(1),
       trueBranchLabel: z.string().min(1),
       falseBranchLabel: z.string().min(1),

@@ -91,6 +91,7 @@ it('reflects the generated catalog plan in the Studio review without claiming a 
       },
     }),
   )
+  expect(html).toContain('Approvals outside this draft')
   expect(html).toContain('No approval is requested')
   expect(html).toContain('No data is retrieved')
   expect(html).toContain('Manual start')

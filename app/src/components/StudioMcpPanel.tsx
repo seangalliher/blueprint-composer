@@ -4,6 +4,7 @@ import { CheckCircle2, CircleAlert, Cloud, ExternalLink, LoaderCircle, LogIn, Lo
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
 import type { StudioDraftJob } from '../domain/studio-draft'
+import { matchesValidationPlan } from '../domain/studio-coverage'
 import { draftStart } from '../domain/studio-draft'
 import { reviewAgentGuidance } from '../domain/review-agents'
 import { ApprovalRehearsal } from './ApprovalRehearsal'
@@ -283,6 +284,7 @@ function StudioMcpAuthoringSection({
   async function handleValidate() {
     if (draftBlock) return
     const requestContext = contextKey
+    setValidationState(null)
     setBusyAction('validate')
     onBusyChange?.(true)
     setError(null)
@@ -303,6 +305,8 @@ function StudioMcpAuthoringSection({
         processVersion: process.version,
         blueprintVersion: blueprint.version,
       })
+      if (next.valid && !matchesValidationPlan(process,blueprint,next.plan))
+        throw new Error('Could not verify step coverage for this revision. Reload the process and validate again before creating a draft.')
       let nextCapacity: StudioCreditCapacity | null = null
       try {
         nextCapacity = await fetchStudioMcpCapacity(fetch,undefined,status.environment?.id,status.signInKey)
@@ -402,7 +406,7 @@ function StudioMcpAuthoringSection({
             Environment: {validation.environmentName} / {validation.plan.agentCount} inline agent(s){validation.plan.decisionCount ? ` / ${validation.plan.decisionCount} decision condition(s)` : ''} / {validation.plan.unconfiguredNodeCount} unconfigured control(s) / Fingerprint <code className="mono">{validation.ownedFieldsHash.slice(0, 12)}</code>
           </p>
           <WorkflowCoverage blueprint={blueprint} plan={validation.plan} />
-          {gate && validation.valid && status.environment?.type?.toLowerCase() === 'sandbox' &&
+          {gate && matchedValidation && status.environment?.type?.toLowerCase() === 'sandbox' &&
             status.signInKey && status.account && !dirty && (
             <ApprovalRehearsal key={JSON.stringify([contextKey,status.signInKey,validation.ownedFieldsHash])}
               process={process} manual={blueprint.nodes.filter(n=>n.kind==='rule')} validation={validation} role={gate.lane} identity={status.signInKey} account={status.account}

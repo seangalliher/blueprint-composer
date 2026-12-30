@@ -3,7 +3,8 @@ import {
   parseResponse,
   type publishStudioMcpWorkflow,
 } from '../ui/studio-mcp-client'
-import { coverageSchema } from '../domain/studio-coverage'
+import { procedureCategory } from '../domain/procedure-category'
+import { coverageSchema, matchesCoverage } from '../domain/studio-coverage'
 import type { Blueprint } from '../domain/contracts'
 import type { StudioMcpValidation } from '../ui/studio-mcp-client'
 
@@ -27,6 +28,8 @@ export function WorkflowCoverage({
       </p>
     )
   const nodes = new Map(blueprint.nodes.map((n) => [n.id, n]))
+  const sources = new Map(blueprint.sources.map(s=>[s.id,s]))
+  const approvals = blueprint.nodes.filter(n=>n.kind==='approval' || procedureCategory(n,sources)==='Approval')
   const gaps = steps.filter(
     (s) => s.status === 'Missing' || s.status === 'Review check',
   )
@@ -37,6 +40,11 @@ export function WorkflowCoverage({
         Agents run in sequence. A branch note does not control which agent runs
         next.
       </p>
+      {approvals.length>0 && <>
+        <strong>Approvals outside this draft</strong>
+        <p>The review workflow won’t ask these roles for a decision or wait for their response.</p>
+        <ul>{approvals.map(step=><li key={step.id}>{step.lane} · {step.label}</li>)}</ul>
+      </>}
       {plan.handoffs && plan.handoffs.length > 1 && (
         <details>
           <summary>Review handoffs between {plan.handoffs.length} agents</summary>
@@ -125,11 +133,7 @@ export function RetainedReview({
   if (!load || load.body !== body)
     return <p role="status">Checking the saved workflow…</p>
   const coverage = load.rows
-  if (
-    !coverage ||
-    coverage.length !== blueprint.nodes.length ||
-    coverage.some((s, i) => s.id !== blueprint.nodes[i].id)
-  )
+  if (!matchesCoverage(blueprint,coverage))
     return (
       <p role="alert">
         The saved steps could not be verified. Reload the process before

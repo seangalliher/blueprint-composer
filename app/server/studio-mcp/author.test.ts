@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as domain from '../../src/domain/index.js'
 import { initialProcessCatalog } from '../../src/domain/process-catalog.js'
 import { addReviewAgent } from '../../src/domain/review-agents.js'
+import { studioMcpValidationSchema } from '../../src/ui/studio-mcp-client.js'
+import { matchesCoverage, matchesValidationPlan } from '../../src/domain/studio-coverage.js'
 import { getSeedBlueprints } from '../../src/domain/seeds.js'
 import { BlueprintStore } from '../store.js'
 import { reviewForCreation } from './process-recovery.js'
@@ -576,6 +578,7 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
     const p = db.adoptProcess({companyId:company.id,companyVersion:1,processId:process.id,
       processVersion:1,blueprintVersion:1,owner:'AP',reviewer:'Controller',metric:'Minutes',
       direction:'reduce',goal:'Review promptly',today:'Manual',changes:'Price check'})
+    const adopted=db.getBlueprint(p.blueprintId)!
     db.close()
     const h = makeMcpHarness({grouping:true,publishing:{grants:approvedPublishGrants,tool:publishableManageWorkflowsTool}})
     await h.connection.selectEnvironment(SANDBOX_ENV_ID)
@@ -609,6 +612,23 @@ describe('Copilot Studio MCP draft authoring (#25)', () => {
       expect(await groupPolicy()).toMatchObject({design:2,percent:1,linked:1,blocked:false})
       const valid = await api.postJson('/api/studio/mcp/validate',{...data,deployment})
       expect(valid.status).toBe(200)
+      const reviewed=studioMcpValidationSchema.parse(valid.json).plan
+      expect(reviewed.includedDecisions?.[0].rule).toBe('invoice-line-strict-v1')
+      expect(matchesValidationPlan(p,adopted,reviewed)).toBe(true)
+      expect(matchesCoverage(adopted,reviewed.coverage)).toBe(true)
+      for(const changes of [
+        {coverage:undefined},{coverage:reviewed.coverage!.slice(1)},{coverage:[...reviewed.coverage!].reverse()},
+        {omittedControls:[]},{unconfiguredNodeCount:0},{includedDecisions:[]},{agentCount:3},{handoffs:[]},
+        {handoffs:[{...reviewed.handoffs![0],previous:'wrong'}]},
+        {handoffs:[{...reviewed.handoffs![0],fields:['reviewBrief']}]},
+        {includedDecisions:[{...reviewed.includedDecisions![0],rule:'invoice-line-v1' as const}]},
+        {includedDecisions:[{...reviewed.includedDecisions![0],rule:undefined}]},
+        {blueprintVersion:2},{processVersion:2},
+      ]) expect(matchesValidationPlan(p,adopted,{...reviewed,...changes})).toBe(false)
+      const shifted=structuredClone(reviewed)
+      shifted.coverage!.find(row=>row.status==='Missing')!.status='Agent review'
+      expect(matchesCoverage(adopted,shifted.coverage)).toBe(false)
+      expect(matchesValidationPlan(p,adopted,shifted)).toBe(false)
       expect(valid.json.plan.coverage).toContainEqual(expect.objectContaining({
         id:'step-4',status:'Price rule',behavior:expect.stringContaining('1% or $100.00'),
       }))

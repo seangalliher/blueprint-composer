@@ -185,7 +185,11 @@ the generated review workflow step by step. For example, a generic decision
 may test whether case details contain text or whether a reviewer reported
 missing facts. Its label can still describe a price threshold. Such a check
 does not enforce that threshold or direct the remaining agents. Review every
-missing control before using a draft. Treat an incomplete process as a rehearsal.
+missing control before using a draft. **Approvals outside this draft** lists
+the roles and decisions the review workflow skips. If the step list, agent
+handoffs, branches or omitted controls disagree with the saved design,
+Composer withholds confirmation. Reload the process and validate again.
+Treat an incomplete process as a rehearsal.
 
 For a reviewed SOP with a single review agent immediately before the last
 human approval, try **Check Teams approval** after validating in a sandbox.

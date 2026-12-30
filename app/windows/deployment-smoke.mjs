@@ -84,6 +84,13 @@ try {
 
   const source = (await (await page.request.get('http://127.0.0.1:48965/api/process-catalog')).json()).find(p=>p.ownerRole==='Finance')
   expect(source).toBeDefined()
+  const diagram=await (await page.request.get('http://127.0.0.1:48965/api/blueprints/'+source.blueprintId)).json()
+  const agents=diagram.nodes.filter(n=>n.kind==='agent')
+  const decisions=diagram.nodes.filter(n=>n.kind==='decision')
+  const omitted=diagram.nodes.filter(n=>['approval','action','rule','read'].includes(n.kind))
+  const coverage=diagram.nodes.map(n=>({id:n.id,status:({trigger:'Manual start',end:'Goal',agent:'Agent review',decision:'Review check'})[n.kind] ?? 'Missing',
+    behavior:'Simulated review coverage for '+n.kind}))
+  let incompleteCoverage=false
   const records = [source,{...source,id:'local-two',name:'Regional invoice review'}]
   const envs = ['West','East'].map((name,i)=>({id:'11111111-1111-4111-8111-11111111111'+i, name, type:'Sandbox',canAuthor:true}))
   const maker={...envs[0],name:'Maker',type:'Developer',id:'41111111-1111-4111-8111-111111111111'}
@@ -158,7 +165,15 @@ try {
       validations.push(input)
       return reply({valid:true,environmentId:env.id,environmentName:env.name,displayName:'Invoice review',ownedFieldsHash:'f'.repeat(64),findings:[],
         plan:{name:'Invoice review',processId:input.processId,processVersion:input.processVersion,blueprintId:source.blueprintId,
-          blueprintVersion:input.blueprintVersion,agentCount:1,unconfiguredNodeCount:0}})
+          blueprintVersion:input.blueprintVersion,agentCount:agents.length,unconfiguredNodeCount:omitted.length,
+          coverage:incompleteCoverage?coverage.slice(1):coverage,
+          handoffs:agents.map((n,i)=>({step:n.id,previous:agents[i-1]?.id ?? null,model:'demo',label:'Demo model',
+            fields:['reviewBrief','missingFacts','requiresHumanReview','executionState']})),
+          decisionCount:decisions.length,includedDecisions:decisions.map(n=>{
+            const exits=diagram.edges.filter(e=>e.from===n.id)
+            return {sourceNodeId:n.id,label:n.label,trueBranchLabel:exits[0].label,falseBranchLabel:exits[1].label}
+          }),
+          omittedControls:omitted.map(n=>({nodeId:n.id,label:n.label,kind:n.kind}))}})
     }
     if(path.endsWith('/drift')){
       const input=req.postDataJSON()
@@ -364,8 +379,17 @@ try {
         expect(validations.splice(0).map(v=>v.deployment.environmentId)).toEqual(endpoint==='capacity'?[env.id]:[])
         expect(writes).toEqual([])
       }
+      incompleteCoverage=true
+      await button('Validate draft (read-only)').click()
+      await expect(page.getByText(/Could not verify step coverage/)).toBeVisible()
+      await expect(page.getByLabel(/Confirm creating one unpublished/)).toHaveCount(0)
+      await expect(button('Create draft in Copilot Studio')).toHaveCount(0)
+      expect(validations.splice(0)).toHaveLength(1)
+      expect(writes).toEqual([])
+      incompleteCoverage=false
     }
     await button('Validate draft (read-only)').click()
+    await expect(page.getByText('Approvals outside this draft')).toBeVisible()
     await expect(button('Create draft in Copilot Studio')).toBeDisabled()
     await page.getByLabel(/Confirm creating one unpublished/).check()
   }
