@@ -409,6 +409,19 @@ Follow-ups against a planned baseline span changes of operating report.
 The trend respects corrections and reporting cutoffs. Historical reviews
 are retained even when later reports disqualify them from the trend.
 
+### Check how current the source is
+
+Use **Source current through** for the last UTC day covered by each
+register. For a period ending March 15, a March 14 register leaves a
+one-day gap even if someone uploads it on March 20. Composer will let you
+record that follow-up but withholds impact estimates. Add a new review for
+the same period when the complete counts arrive. The earlier version stays
+in history. Wait for complete baseline data before fixing the baseline.
+
+A blank date shows as unknown. Composer retains estimates from otherwise
+comparable undated totals. Check the underlying source before relying on
+them. The reported date alone does not establish completeness.
+
 ### Trace group results to a team
 
 When recording manual work, use **Add agent or workflow version** to list

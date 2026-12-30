@@ -29,6 +29,12 @@ name. Keep references and labels local. A missing version remains unknown.
 Allow a reviewer to trace the confirmed group totals to each included
 site's numerator, denominator and supporting evidence.
 
+The source coverage date is the last UTC day represented by the totals.
+It is separate from the date the owner saved the report. Reject dates past
+the reporting cutoff and baselines known to end early. Keep incomplete
+follow-ups as evidence without deriving impact. Missing dates remain
+unknown, preserving the interpretation of earlier reviews.
+
 ## Validation
 
 Exercise stale or interrupted coverage, unknowns, conflicting saves,

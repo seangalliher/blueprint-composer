@@ -1180,6 +1180,13 @@ try {
   await mix.uncheck()
   await expect(impactForm.locator('[data-decision]')).toHaveCount(0)
   await impactForm.locator('[name="comparable"]').check()
+  await impactForm.locator('[name="athrough"]').fill('2025-03-02')
+  await impactForm.locator('[name="bthrough"]').fill('2025-03-14')
+  await button('Preview impact').press('Enter')
+  await expect(impactForm).toContainText('Follow-up source ends 1 day before the period closes')
+  await expect(impactForm).not.toContainText('100 hours freed')
+  await impactForm.locator('[name="bthrough"]').fill('2025-03-15')
+  await expect(impactForm.locator('[data-decision]')).toHaveCount(0)
   await button('Preview impact').press('Enter')
   await expect(impactForm).toContainText('Mixed · 20 → 14 minutes per case')
   await expect(impactForm).toContainText('100 hours freed')
@@ -1555,7 +1562,7 @@ try {
       reference:'South register',target:'South office',confirmed:true})
     await write(orgPath+'/impact',{selection:{...selection,compare:'2025-03-09',date:'2025-03-22',before:southSeq,after:southSeq},
       process,previous:priorReviews.length+1,rolloutEvidence:{began:'2025-03-10',adopted:'2025-03-12',source:'South deployment log'},
-      baseline:{...eastBaseline,before:{...baseline.before,source:'South A'}},after:{...after,cases:500,eligible:500,minutes:6000,reopened:5,source:'South B'},
+      baseline:{...eastBaseline,before:{...baseline.before,source:'South A',through:'2025-03-09'}},after:{...after,cases:500,eligible:500,minutes:6000,reopened:5,source:'South B',through:'2025-03-22'},
       comparable:true,decision:'Keep',reason:'Second rollout',revisit:'2099-01-01',confirmed:true})
     await page.goto(api.replace('/api/','/?view=portfolio'))
     await field('Company').selectOption({label:'Northwind · NW01'})
@@ -1599,6 +1606,7 @@ try {
     await westEvidence.locator('summary').press('Enter')
     await expect(westEvidence.getByText('Agent · Exception helper · Release 18').first()).toBeVisible()
     await expect(westEvidence).toContainText('March review log')
+    await expect(westEvidence).toContainText('Source current through (UTC) · 2025-03-15')
     await expect(westEvidence).toContainText('Register B · 14,000 minutes · 50 reopened · 1,000 cases')
     await expect(trace.locator('..')).not.toContainText('South deployment log')
     await checkAccess(page,'Operating site totals')

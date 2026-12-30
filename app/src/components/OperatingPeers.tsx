@@ -17,6 +17,7 @@ function Evidence({site:s}:{site:Peer}){
         <strong>{i?'Follow-up':'Baseline'} · {s.revisions[i]}</strong>
         <p>{entry.owner} · {entry.start} to {entry.end} · {entry.reference} · {s.controls[i]}</p>
         <SupportingVersions entries={entry.supportingVersions}/>
+        <p>Source current through (UTC) · {s.through[i]??'unknown'}</p>
         <p>{s.sources[i]}{totals && ' · '+n(totals.minutes)+' minutes · '+n(totals.reopened)+' reopened · '+n(totals.cases)+' cases'}</p>
       </div>
     })}

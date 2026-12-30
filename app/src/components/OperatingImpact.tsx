@@ -65,6 +65,7 @@ function Result({data}:{data:Measurement}){
   return <>
     {compare && <PeriodSignals before={{start:start(compare,days),end:compare,eligible:before.eligible}}
       after={{start:start(date,days),end:date,eligible:after.eligible}}/>}
+    <p>Source coverage through (UTC) · Baseline {before.through??'unknown'} · Follow-up {after.through??'unknown'}</p>
     <ResultValues data={data}/>
   </>
 }
@@ -83,9 +84,10 @@ function ResultValues({data}:{data:Measurement}){
 function Totals({name,reading}:{name:string;reading:ImpactInput['after']}){
   return <p>{name} · {reading.source} · {reading.cases??'?'} of {reading.eligible??'?'} cases · {reading.minutes??'?'} minutes · {reading.reopened??'?'} reopened</p>
 }
-function Fields({prefix}:{prefix:string}){
+function Fields({prefix,cutoff,minimum}:{prefix:string;cutoff:string;minimum?:string}){
   return <>
     <label>Source<input name={prefix+'source'} maxLength={160} required/></label>
+    <label>Source current through (UTC, optional)<input type="date" name={prefix+'through'} min={minimum} max={cutoff}/></label>
     {Object.entries({eligible:'Eligible cases',cases:'Measured cases',minutes:'Total handling minutes',reopened:'Cases reopened'}).map(([key,label])=>
       <label key={key}>{label}<input name={prefix+key} type="number" min="0" step={key==='minutes'?'any':1}/></label>)}
   </>
@@ -133,6 +135,7 @@ function PlanSummary({plan:p,adopted}:{plan:PerformancePlan;adopted?:string}){
     <strong>Planned before rollout · {p.owner}</strong>
     <p>{p.hypothesis}</p>
     <p>Baseline {start(p.selection.date,p.baseline.days)} – {p.selection.date} · Process v{p.report.version} · Blueprint v{p.report.revision} · Saved {p.recorded.slice(0,10)} UTC</p>
+    <p>Baseline source · {p.baseline.before.source} · Current through (UTC) {p.baseline.before.through??'unknown'}</p>
     <p>Planned adoption {p.rollout} · First measurement {start(p.followUp,p.baseline.days)} – {p.followUp} · Review {p.review}</p>
     {adopted && <p>Reported adoption {adopted}{adopted!==p.rollout?' · Different from plan':''}</p>}
     <p>Assumptions in {p.currency} · Per labor hour {p.hourly??'unknown'} · Per credit {p.credit??'unknown'}</p>
@@ -263,7 +266,8 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
           return
         }
         const num=(key:string)=>f.get(key)?Number(f.get(key)):null
-        const read=(prefix:string)=>({source:f.get(prefix+'source'),eligible:num(prefix+'eligible'),
+        const read=(prefix:string)=>({source:f.get(prefix+'source'),
+          ...(f.get(prefix+'through')?{through:f.get(prefix+'through')}:{}),eligible:num(prefix+'eligible'),
           cases:num(prefix+'cases'),minutes:num(prefix+'minutes'),reopened:num(prefix+'reopened')})
         const baseline=pinned??{
           goal:link,population:f.get('population'),days:num('days'),minimumCases:num('minimumCases'),ceilingPercent:num('ceiling'),
@@ -365,9 +369,10 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
               <label>Reopening ceiling (%)<input type="number" min="0" max="100" step="any" name="ceiling" required/></label>
             </div>
           </>}
+          <p>Use the last day covered by the source, even if you saved it later. A baseline must cover its full period. Leave unknown dates blank.</p>
           <div className="timeline-dates">
-            {!pinned&&<fieldset><legend>Baseline totals</legend><Fields prefix="a"/></fieldset>}
-            {!planning&&<fieldset><legend>Follow-up totals</legend><Fields prefix="b"/></fieldset>}
+            {!pinned&&<fieldset><legend>Baseline totals</legend><Fields prefix="a" minimum={compare||date} cutoff={cutoff}/></fieldset>}
+            {!planning&&<fieldset><legend>Follow-up totals</legend><Fields prefix="b" cutoff={cutoff}/></fieldset>}
           </div>
           {planning?<label><input type="checkbox" name="confirmed" required/> I checked this baseline. Save it permanently in this workspace.</label>:<>
           <Comparison/>

@@ -115,6 +115,27 @@ it('shows the planned and reported transition once with an evidence link for eve
   expect(render([row])).toContain('Adoption date unknown')
   expect(render([])).toBe('')
 })
+it('holds back a stale day 60 reading between day 30 and day 90 until corrected',()=>{
+  const observed={...report,end:'2025-06-30'}
+  const periods=['2025-04-04','2025-05-04','2025-06-03']
+  const rows=periods.map((date,i)=>({...row,previous:i,recorded:date+'T18:00:00Z',
+    selection:{...row.selection,date,cutoff:date},afterReport:observed,beforeReport:observed,
+    rolloutEvidence:{began:'2025-03-03',adopted:'2025-03-05',source:'Site'},
+    after:{...row.after,through:i===1?'2025-05-03':date}}))
+  expect(rows.map(r=>timing(r)?.afterEnd)).toEqual([30,60,90])
+  const correction={...rows[1],previous:3,recorded:'2025-06-05T12:00:00Z',
+    selection:{...rows[1].selection,cutoff:'2025-06-05'},after:{...row.after,through:periods[1]}}
+  const at=(cutoff:string)=>followUps([correction,...rows],{...row.selection,cutoff},[])
+  const initial=at('2025-06-04')
+  expect(initial.included).toEqual(rows)
+  expect(peer(rows[1],'North',rows,[])?.result).toBeNull()
+  expect(renderToStaticMarkup(createElement(OperatingTrend,{rows:initial.included,prefix:'trend',excluded:[]})))
+    .toContain('Follow-up source ends 1 day before the period closes')
+  expect(at('2025-06-05')).toEqual({included:[rows[0],correction,rows[2]],
+    excluded:[{row:rows[1],reason:'A newer review replaces this reading.'}]})
+  expect(peer(correction,'North',[correction,...rows],[])?.result?.to).toBe(14)
+})
+
 it('traces a pinned plan across revisions with corrections visible only after recording',()=>{
   const fixed={id:'p'} as PerformancePlan
   const first={...row,recorded:'2025-03-16T00:00:00Z',plan:{id:'p',adopted:'2025-03-05'}}

@@ -8,7 +8,7 @@ import { reportedDesignRequest } from './reported-design.js'
 const text=z.string().trim().min(1).max(160)
 const count=z.int().min(0).max(1e9)
 const reading=z.strictObject({
-  source:text,eligible:count.nullable(),cases:count.nullable(),
+  source:text,through:z.iso.date().optional(),eligible:count.nullable(),cases:count.nullable(),
   minutes:z.number().min(0).max(1e12).nullable(),reopened:count.nullable(),
 })
 export const decisions=['Investigate','Keep','Tune','Expand','Propose reversal'] as const
@@ -59,8 +59,16 @@ const review=z.strictObject({
   scopeConfirmed:z.boolean().optional(),after:reading,comparable:z.boolean(),decision:z.enum(decisions),reason:text,
   revisit:z.iso.date(),confirmed:z.literal(true),
 })
-export const impactInput=review.refine(consistent)
-export const measurement=review.omit({decision:true,reason:true,revisit:true,confirmed:true}).refine(consistent)
+// A baseline is immutable after saving. Never pin one known to end early.
+function coveredBaseline(row:Pick<z.infer<typeof review>,'selection'|'baseline'>){
+  const through=row.baseline.before.through
+  return !through || (through>=(row.selection.compare || row.selection.date) && through<=row.selection.cutoff)
+}
+function reviewDates(row:Pick<z.infer<typeof review>,'selection'|'baseline'|'after'>){
+  return coveredBaseline(row) && (!row.after.through || row.after.through<=row.selection.cutoff)
+}
+export const impactInput=review.refine(consistent).refine(reviewDates)
+export const measurement=review.omit({decision:true,reason:true,revisit:true,confirmed:true}).refine(consistent).refine(reviewDates)
 export type Measurement=z.infer<typeof measurement>
 export type ImpactInput=z.infer<typeof impactInput>
 const rate=z.number().nonnegative().max(1e9).nullable()
@@ -70,7 +78,7 @@ export const performanceInput=z.strictObject({
   rollout:z.iso.date(),followUp:z.iso.date(),review:z.iso.date(),
   currency:z.string().regex(/^[A-Z]{3}$/),hourly:rate,credit:rate,
   confirmed:z.literal(true),
-})
+}).refine(coveredBaseline)
 export type PerformancePlan=z.infer<typeof performanceInput> & {
   id:string;recorded:string;report:Report;goalSnapshot?:OperatingTarget
 }
@@ -88,7 +96,7 @@ export function validTransition(row:Measurement){
 export function validPlan(input:z.infer<typeof performanceInput>,today:string){
   const {selection,rollout,followUp,review,baseline}=input
   const {eligible,cases,reopened,minutes}=baseline.before
-  return selection.cutoff===today && !selection.compare && selection.before===undefined &&
+  return coveredBaseline(input) && selection.cutoff===today && !selection.compare && selection.before===undefined &&
     selection.after!==undefined && selection.date<=today && rollout>today &&
     start(followUp,baseline.days)>rollout && review>followUp &&
     cases!==null && cases===eligible && cases>=baseline.minimumCases &&
@@ -104,6 +112,12 @@ export function covers(report:Report,end:string,days:number,reports:Report[]) {
 export function impactResult(input:Measurement){
   const {baseline:b,after,comparable}=input
   const gaps:string[]=[]
+  if(!coveredBaseline(input))gaps.push('Baseline source does not cover the period at this cutoff')
+  if(after.through && after.through<input.selection.date){
+    const days=(Date.parse(input.selection.date)-Date.parse(after.through))/86400000
+    gaps.push('Follow-up source ends '+days+(days===1?' day':' days')+' before the period closes')
+  }
+  if(after.through && after.through>input.selection.cutoff)gaps.push('Follow-up source exceeds the reporting cutoff')
   if(input.issues?.length)gaps.push(...input.issues.map(key=>comparisonIssues[key]))
   else if(!comparable)gaps.push('Check case mix and concurrent changes')
   function totals(row:ImpactInput['after'],name:string){
