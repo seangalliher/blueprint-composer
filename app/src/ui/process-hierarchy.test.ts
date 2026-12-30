@@ -288,6 +288,18 @@ describe('process hierarchy retained history', () => {
     expect(processHistoryComplete(history)).toBe(true)
   })
 
+  it('rejects an empty nonterminal page and missing scope on a later page', async () => {
+    const page = { limit: 50, offset: 0, total: 2, hasMore: false }
+    const first = jobFixture()
+    const later = historyFixture([jobFixture({ id: 'later' })], { ...page, offset: 1 })
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(historyFixture([], { ...page, hasMore: true }))))
+      .mockResolvedValueOnce(new Response(JSON.stringify(historyFixture([first], { ...page, hasMore: true }))))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...later, processId: undefined }))))
+    await expect(loadProcessHistory(process.id)).rejects.toThrow('History changed or paging is incomplete')
+    await expect(loadProcessHistory(process.id, 2)).rejects.toThrow('History changed or paging is incomplete')
+  })
+
   it('keeps paging unknown when the total changes between reads', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(historyFixture([jobFixture()], { limit: 50, offset: 0, total: 2, hasMore: true }))))

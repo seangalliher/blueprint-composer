@@ -64,21 +64,27 @@ it('distinguishes process-wide interruptions from a missing link in one destinat
   const job:StudioDraftJob={id:'example',processId:invoice.id,processVersion:1,blueprintId:blueprint.id,blueprintVersion:1,
     createdAt:now,updatedAt:now,status:'succeeded',stage:'Done',sourceNodeIds:[],unconfiguredNodeIds:[],workflowUrl}
   const empty={...invoice,workflows:[]}
+  const complete = {processId:invoice.id,page:{limit:50,offset:0,total:1,hasMore:false}}
+  expect(attemptReview(empty,{jobs:[]})).toBe('incomplete')
+  expect(attemptReview(empty,{...complete,processId:'other',jobs:[job]})).toBe('incomplete')
+  expect(attemptReview(empty,{...complete,jobs:[]})).toBe('incomplete')
+  expect(attemptReview(empty,{...complete,jobs:[job,job],page:{...complete.page,total:2}})).toBe('incomplete')
+  expect(attemptReview(empty,{...complete,jobs:[],page:{...complete.page,total:0}})).toBe('clear')
   const other='22222222-2222-4222-8222-222222222222'
-  expect(attemptReview(empty,{jobs:[job]},env.id)).toBe('detached')
-  expect(attemptReview(empty,{jobs:[job]},other)).toBe('clear')
-  expect(attemptReview(empty,{jobs:[job]})).toBe('detached')
-  expect(attemptReview(empty,{jobs:[{...job,workflowUrl:undefined}]},other)).toBe('detached')
+  expect(attemptReview(empty,{...complete,jobs:[job]},env.id)).toBe('detached')
+  expect(attemptReview(empty,{...complete,jobs:[job]},other)).toBe('clear')
+  expect(attemptReview(empty,{...complete,jobs:[job]})).toBe('detached')
+  expect(attemptReview(empty,{...complete,jobs:[{...job,workflowUrl:undefined}]},other)).toBe('detached')
   const link={url:workflowUrl,verification:'service-verified' as const,lifecycle:'draft' as const,
     name:'Recorded draft',blueprintVersion:1,linkedAt:now}
-  expect(attemptReview({...empty,workflows:[link]},{jobs:[job]},env.id)).toBe('clear')
-  expect(attemptReview({...empty,workflows:[{...link,url:workflowUrl.replace(env.id,other)}]},{jobs:[job]},env.id)).toBe('detached')
-  expect(attemptReview(empty,{jobs:[{...job,status:'running'}]},other)).toBe('active')
-  expect(attemptReview(empty,{jobs:[{...job,status:'failed'}]},other)).toBe('uncertain')
-  expect(attemptReview(empty,{jobs:[{...job,status:'failed',workflowUrl:undefined,
+  expect(attemptReview({...empty,workflows:[link]},{...complete,jobs:[job]},env.id)).toBe('clear')
+  expect(attemptReview({...empty,workflows:[{...link,url:workflowUrl.replace(env.id,other)}]},{...complete,jobs:[job]},env.id)).toBe('detached')
+  expect(attemptReview(empty,{...complete,jobs:[{...job,status:'running'}]},other)).toBe('active')
+  expect(attemptReview(empty,{...complete,jobs:[{...job,status:'failed'}]},other)).toBe('uncertain')
+  expect(attemptReview(empty,{...complete,jobs:[{...job,status:'failed',workflowUrl:undefined,
     reconciliation:{outcome:'no-draft-found',note:'Checked',reconciledAt:now}}]},other)).toBe('clear')
-  expect(attemptReview(empty,{jobs:[],page:{hasMore:true}},other)).toBe('incomplete')
-  expect(attemptReview(empty,{jobs:Array(1001).fill(job)},other)).toBe('incomplete')
+  expect(attemptReview(empty,{...complete,jobs:[],page:{...complete.page,hasMore:true}},other)).toBe('incomplete')
+  expect(attemptReview(empty,{...complete,jobs:Array.from({length:1001},(_,i)=>({...job,id:String(i)})),page:{...complete.page,total:1001}},other)).toBe('incomplete')
 })
 
 const status:StudioConnectionStatus = {

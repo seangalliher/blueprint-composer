@@ -60,6 +60,15 @@ export function resolveProcessWorkflow(process: ManagedProcess | undefined, blue
   })
 }
 
+export type AttemptHistory = Pick<ProcessHistory, 'processId' | 'jobs' | 'page'>
+
+export function processHistoryComplete(history?: AttemptHistory): boolean {
+  return !!history?.processId && !!history.page && history.page.offset === 0 &&
+    !history.page.hasMore && history.page.total === history.jobs.length &&
+    history.jobs.every(job => job.processId === history.processId) &&
+    new Set(history.jobs.map(job => job.id)).size === history.jobs.length
+}
+
 export function parseProcessHistory(value: unknown, processId: string): ProcessHistory {
   const history = z.strictObject({
     jobs: z.array(studioDraftJobSchema),
@@ -80,14 +89,14 @@ export function parseProcessHistory(value: unknown, processId: string): ProcessH
 export async function loadProcessHistory(processId: string, pages = 1, signal?: AbortSignal): Promise<ProcessHistory> {
   const readPage = async (limit: number, offset: number) => parseProcessHistory(await requestJson<unknown>(`/api/processes/${encodeURIComponent(processId)}/history?limit=${limit}&offset=${offset}`, { signal, cache: 'no-store' }), processId)
   let history = await readPage(50, 0)
-  if (history.page && (history.page.offset !== 0 || history.jobs.length > history.page.limit || history.jobs.length > history.page.total
+  if (history.page && (history.page.offset !== 0 || history.page.hasMore && !history.jobs.length || history.jobs.length > history.page.limit || history.jobs.length > history.page.total
     || !history.page.hasMore && history.jobs.length !== history.page.total || history.page.hasMore && history.jobs.length >= history.page.total)) {
     throw new Error('History changed or paging is incomplete. Refresh retained history before drawing conclusions.')
   }
   for (let pageIndex = 1; pageIndex < pages && history.page?.hasMore; pageIndex += 1) {
     const next = await readPage(100, history.jobs.length)
     const jobs = [...history.jobs, ...next.jobs]
-    if (!next.page || next.page.offset !== history.jobs.length || next.page.total !== history.page.total || !next.jobs.length
+    if (!next.page || next.processId !== processId || next.page.offset !== history.jobs.length || next.page.total !== history.page.total || !next.jobs.length
       || new Set(jobs.map(job => job.id)).size !== jobs.length || next.jobs.length > next.page.limit || jobs.length > next.page.total
       || !next.page.hasMore && jobs.length !== next.page.total || next.page.hasMore && jobs.length >= next.page.total) {
       throw new Error('History changed or paging is incomplete. Refresh retained history before drawing conclusions.')

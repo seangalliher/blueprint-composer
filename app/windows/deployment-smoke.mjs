@@ -95,7 +95,11 @@ try {
     environment:env,environmentAllowed:true,onlineToolCount:12,ready:true,contractVerified:true,checkedAt:now})
   const writes=[], validations=[], reads=[], support=[], inventoryChecks=[]
   let partialRead=false
-  await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{jobs:[],artifacts:[],entries:[]}}))
+  let incompleteHistory = true
+  await page.route('**/api/processes/local-two/history*',route=>route.fulfill({json:{
+    jobs:[],artifacts:[],entries:[],
+    ...(!incompleteHistory && {processId:'local-two',page:{limit:50,offset:0,total:0,hasMore:false}}),
+  }}))
   await page.route('**/api/process-catalog',route=>route.fulfill({json:records}))
   const company={id:'55555555-5555-4555-8555-555555555555',name:'North Ltd',version:1,entity:'NTH'}
   let designReads=0
@@ -224,6 +228,10 @@ try {
     await page.unroute('**/api/processes/local-two/history*',slow)
   }
   await button('Check saved attempts').click()
+  await expect(attempts).toContainText('1 of 2 need attention')
+  await expect(attempts).toContainText('History unavailable or incomplete')
+  incompleteHistory=false
+  await button('Check saved attempts').click()
   await expect(attempts).toContainText('0 of 2 need attention')
   await plan.getByRole('checkbox').last().uncheck()
   await expect(attempts).toHaveCount(0)
@@ -283,9 +291,15 @@ try {
   // Another selected design changes at the same version while the owner
   // reviews the regional design. A search filter must not hide this change.
   await searchBox.fill('Regional')
+  incompleteHistory=true
+  await regional.getByRole('button',{name:'Review in Studio'}).click()
+  await expect(regional).toContainText('Could not verify the complete draft history')
+  await expect(button('Validate draft (read-only)')).toHaveCount(0)
+  expect([...validations,...writes]).toHaveLength(0)
+  incompleteHistory=false
   const prior=records[0]
   records[0]={...prior,ownerRole:'Group controller'}
-  await regional.getByRole('button',{name:'Review in Studio'}).click()
+  await button('Check history again').click()
   await expect(plan).toContainText('Changed during review')
   await expect(plan).toContainText('Process details or revision')
   await expect(regional).not.toContainText('Changed during review')

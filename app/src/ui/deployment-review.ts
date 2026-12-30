@@ -1,5 +1,6 @@
 import { navigationSearch } from './navigation'
-import { draftStart, missingDraftLink, type StudioDraftJob } from '../domain/studio-draft'
+import { processHistoryComplete, type AttemptHistory } from './process-catalog-helpers'
+import { draftStart, missingDraftLink } from '../domain/studio-draft'
 import type { Blueprint } from '../domain/contracts'
 import type { Origin } from '../domain/lineage'
 import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
@@ -12,9 +13,9 @@ export function historyPath(d:Design) {
     blueprint:b?{id:b.id,version:b.version}:undefined},location.search+'&from=portfolio')+'#generation-history'
 }
 
-export function attemptReview(process:ManagedProcess,history:{jobs:StudioDraftJob[];page?:{hasMore:boolean}},environment?:string) {
+export function attemptReview(process:ManagedProcess,history:AttemptHistory,environment?:string) {
   const jobs=history.jobs
-  if (history.page?.hasMore || jobs.length>1000) return 'incomplete'
+  if (history.processId !== process.id || !processHistoryComplete(history) || jobs.length>1000) return 'incomplete'
   if (jobs.some(j=>j.status==='running' || j.status==='queued')) return 'active'
   if (jobs.some(j=>j.status==='failed' && (!j.reconciliation || j.workflowUrl))) return 'uncertain'
   if (missingDraftLink(process,jobs,environment)) return 'detached'

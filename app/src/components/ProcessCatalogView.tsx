@@ -2,10 +2,11 @@
 import { useDeferredValue, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, CircleAlert, ClipboardCheck, ExternalLink, GitBranch, Link2, List, ListTree, LoaderCircle, Network, Pause, Pencil, Play, Plus, RefreshCw, RotateCcw, Save, Search, Target, Unlink, Workflow, X } from 'lucide-react'
 import { z } from 'zod'
+import { loadProcessHistory, parseProcessHistory, processHistoryComplete, type ProcessHistory } from '../ui/process-catalog-helpers'
 import type { Blueprint } from '../domain/contracts'
-import { buildStudioDraftHistory, canonicalArtifactJson, generationArtifactSchema, generationPreflightSchema, studioDraftHistoryEntrySchema, type ArtifactObservation, type GenerationArtifact, type GenerationPreflight, type GenerationPreflightRequest, type StudioDraftHistoryEntry } from '../domain/capabilities'
+import { canonicalArtifactJson, generationPreflightSchema, type ArtifactObservation, type GenerationPreflight, type GenerationPreflightRequest, type StudioDraftHistoryEntry } from '../domain/capabilities'
 import { managedProcessSchema, studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
-import { studioDraftJobSchema, type StudioDraftJob } from '../domain/studio-draft'
+import type { StudioDraftJob } from '../domain/studio-draft'
 import { Badge, EmptyState, IconButton, Modal } from '../ui/Controls'
 import { resolveRevision, sameRevision, type RevisionReference, type WorkflowReference } from '../ui/navigation'
 import { dateTime, errorMessage, requestJson } from '../ui/workbench'
@@ -22,12 +23,7 @@ const StudioMcpPanel = retryableLazy(() => import('./StudioMcpPanel').then(modul
 
 export { addProcessWorkflow, saveManagedProcess } from '../ui/process-links'
 type ProcessFeedback = { id: string; message: string }
-export type ProcessHistory = {
-  jobs: StudioDraftJob[]; artifacts: GenerationArtifact[]; entries: StudioDraftHistoryEntry[]
-  processId?: string
-  page?: { limit: number; offset: number; total: number; hasMore: boolean }
-  executionClaim?: 'NOT_INFERRED'
-}
+export { loadProcessHistory, parseProcessHistory, processHistoryComplete, type ProcessHistory } from '../ui/process-catalog-helpers'
 
 export const studioOperationSchema = z.strictObject({
   processId: z.string().min(1), pending: z.boolean(), monitoring: z.boolean().optional(), rechecking: z.boolean().optional(),
@@ -136,21 +132,6 @@ export function parseProcessCatalogResponse(value: unknown): ManagedProcess[] {
   return result.data
 }
 
-export function parseProcessHistory(value: unknown, processId: string): ProcessHistory {
-  const history = z.strictObject({
-    jobs: z.array(studioDraftJobSchema), artifacts: z.array(generationArtifactSchema), entries: z.array(studioDraftHistoryEntrySchema),
-    processId: z.literal(processId).optional(),
-    page: z.strictObject({ limit: z.number().int().min(1).max(100), offset: z.number().int().nonnegative(), total: z.number().int().nonnegative(), hasMore: z.boolean() }).optional(),
-    executionClaim: z.literal('NOT_INFERRED').optional(),
-  }).parse(value)
-  if (history.jobs.some(job => job.processId !== processId)
-    || history.artifacts.some(artifact => artifact.manifest.process.id !== processId || !history.jobs.some(job => job.id === artifact.jobId))
-    || canonicalArtifactJson(history.entries) !== canonicalArtifactJson(buildStudioDraftHistory(history.jobs, history.artifacts))) {
-    throw new Error('The API returned history for a different process or inconsistent retained records.')
-  }
-  return history
-}
-
 export function historyForBlueprint(history: ProcessHistory | undefined, process?: ManagedProcess, blueprint?: Blueprint): StudioDraftHistoryEntry[] {
   if (!process || !blueprint || process.blueprintId !== blueprint.id) return []
   return history?.entries.filter(entry => entry.job.processId === process.id && entry.job.blueprintId === blueprint.id && entry.job.blueprintVersion === blueprint.version) ?? []
@@ -160,10 +141,6 @@ export function historyForBlueprint(history: ProcessHistory | undefined, process
 export function reconcileDetails(history: ProcessHistory | undefined, job: StudioDraftJob): ReconcileTarget {
   const artifact = history?.artifacts.find(candidate => candidate.jobId === job.id)
   return { job, draftName: artifact?.snapshot.plan.name, environmentId: artifact?.manifest.targetScope?.environmentId }
-}
-
-export function processHistoryComplete(history?: ProcessHistory): boolean {
-  return !!history?.processId && !!history.page && history.page.offset === 0 && !history.page.hasMore && history.page.total === history.jobs.length
 }
 
 export function latestWorkflowHistory(history: ProcessHistory | undefined, process: ManagedProcess | undefined, blueprint: Blueprint | undefined, link: WorkflowLink | undefined): { job?: StudioDraftJob; observation?: ArtifactObservation } {
@@ -179,27 +156,6 @@ export function latestWorkflowHistory(history: ProcessHistory | undefined, proce
     job: [...entries].sort((left, right) => Date.parse(right.job.updatedAt) - Date.parse(left.job.updatedAt))[0]?.job,
     observation: observations.sort((left, right) => Date.parse(right.checkedAt) - Date.parse(left.checkedAt))[0],
   }
-}
-
-export async function loadProcessHistory(processId: string, pages = 1, signal?: AbortSignal): Promise<ProcessHistory> {
-  const readPage = async (limit: number, offset: number) => parseProcessHistory(await requestJson<unknown>(`/api/processes/${encodeURIComponent(processId)}/history?limit=${limit}&offset=${offset}`, { signal, cache: 'no-store' }), processId)
-  let history = await readPage(50, 0)
-  if (history.page && (history.page.offset !== 0 || history.jobs.length > history.page.limit || history.jobs.length > history.page.total
-    || !history.page.hasMore && history.jobs.length !== history.page.total || history.page.hasMore && history.jobs.length >= history.page.total)) {
-    throw new Error('History changed or paging is incomplete. Refresh retained history before drawing conclusions.')
-  }
-  for (let pageIndex = 1; pageIndex < pages && history.page?.hasMore; pageIndex += 1) {
-    const next = await readPage(100, history.jobs.length)
-    const jobs = [...history.jobs, ...next.jobs]
-    if (!next.page || next.page.offset !== history.jobs.length || next.page.total !== history.page.total || !next.jobs.length
-      || new Set(jobs.map(job => job.id)).size !== jobs.length || next.jobs.length > next.page.limit || jobs.length > next.page.total
-      || !next.page.hasMore && jobs.length !== next.page.total || next.page.hasMore && jobs.length >= next.page.total) {
-      throw new Error('History changed or paging is incomplete. Refresh retained history before drawing conclusions.')
-    }
-    const artifacts = [...history.artifacts, ...next.artifacts]
-    history = { ...history, jobs, artifacts, entries: buildStudioDraftHistory(jobs, artifacts), page: { ...next.page, offset: 0 } }
-  }
-  return history
 }
 
 export function studioOperationFromJob(current: ProcessCatalogCreationState, job: StudioDraftJob): ProcessCatalogCreationState {

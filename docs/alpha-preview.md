@@ -820,6 +820,11 @@ process leaves the selection. Check the company before adding it again.
 Use **Retry local check** if local records could not be read. None of
 these checks create a draft.
 
+If Composer cannot confirm the process or the full count of saved attempts,
+review pauses even when no attempts are visible. **Check history again**
+rereads local records. It never retries a Studio write. For an interrupted
+attempt, open process history and confirm the outcome in Studio first.
+
 A selection can mix manual and automatic starts. Event, schedule and
 agent-call proposals show **Design only**. You can inspect a linked
 workflow, but Composer cannot create that automatic start. To rehearse,
