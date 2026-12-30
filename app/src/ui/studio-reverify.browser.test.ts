@@ -10,6 +10,8 @@ import { expect, it } from 'vitest'
 import { initialProcessCatalog, type ManagedProcess } from '../domain/process-catalog'
 import { parseRequirementDocument } from '../domain/blueprint'
 import type { Blueprint } from '../domain/contracts'
+import { studioCoverage } from '../domain/studio-coverage'
+import { buildStudioDraftPlan } from '../domain/studio-draft'
 import { getSeedBlueprints } from '../domain/seeds'
 import type { StudioConnectionStatus } from './studio-mcp-client'
 import { expectNoAccessibilityViolations } from './test-accessibility'
@@ -32,6 +34,7 @@ const draft = (revision: string) => ({
   ownedFieldsHash: 'a'.repeat(64),
 })
 const process0: ManagedProcess = { ...initialProcessCatalog([blueprint])[0], version: 4, workflows: [draft('rev-1')] }
+const savedRows=studioCoverage(blueprint,buildStudioDraftPlan(process0,blueprint,{includeDecisions:true,pinModels:false}))
 const moved: ManagedProcess = { ...process0, version: 5, workflows: [draft('rev-2')] }
 const published: ManagedProcess = { ...moved, version: 6, workflows: [{ ...draft('rev-2'), lifecycle: 'published' }] }
 
@@ -98,6 +101,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       let conflict = false
       let waitForList: Promise<void> | undefined
       let missingCoverage = true
+      let inconsistentCoverage = true
       const reverifyBodies: unknown[] = []
       const publishBodies: unknown[] = []
       const context = await browser.newContext({ viewport, colorScheme: 'light', reducedMotion: 'reduce', serviceWorkers: 'block' })
@@ -117,7 +121,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
         if (request.method() === 'GET' && url.pathname === '/api/studio/mcp/publish/unresolved') { await route.fulfill({ json: { attempts: [] } }); return }
         if (request.method() === 'POST' && url.pathname === '/api/studio/mcp/draft-coverage') {
           if (missingCoverage) { await route.fulfill({json:[]}); return }
-          await route.fulfill({json:blueprint.nodes.map(n=>({id:n.id,status:'Missing',behavior:'Requires separate configuration.'}))})
+          await route.fulfill({json:inconsistentCoverage ? savedRows.map(row=>({...row,status:'Missing'})) : savedRows})
           return
         }
         if (request.method() === 'POST' && url.pathname === '/api/studio/mcp/reverify') {
@@ -153,6 +157,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('verifies a draft again after
       await uiExpect(publish).toHaveCount(0)
       await uiExpect(verifyAgain).toBeEnabled()
       missingCoverage = false
+      await retryCoverage.click()
+      // Every ID is present, but even the start and agents claim to be omitted.
+      await uiExpect(retryCoverage).toBeVisible()
+      await uiExpect(confirm).toHaveCount(0)
+      await uiExpect(publish).toHaveCount(0)
+      inconsistentCoverage = false
       await retryCoverage.click()
       await uiExpect(confirm).toBeVisible()
       await uiExpect(page.getByText('What will run in Studio')).toBeVisible()
