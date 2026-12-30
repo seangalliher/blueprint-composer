@@ -3,6 +3,9 @@
 .cs-history .pc-picker { grid-template-columns: minmax(0,1fr); }
 .cs-history :is(button,select) { max-width: 100%; min-width: 0; white-space: normal; }
 .cs-history .field { min-width: 0; }
+.cs-comparison { overflow-wrap: anywhere; min-width: 0; padding: 12px; background: var(--pbc-surface-soft); border-radius: 8px; }
+.cs-comparison summary { padding-block: 10px; cursor: pointer; border-top: 1px solid var(--pbc-border); }
+.cs-comparison p { margin: 6px 0; }
 .modal.process-link-modal:has(.cs-proposal, .cs-map) { width: 960px; }
 .cs-proposal .cs-fields, .cs-proposal .cs-columns { display: grid; gap: 14px; min-width: 0; }
 .cs-proposal :is(h3, p, ol) { margin: 0; }

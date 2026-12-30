@@ -71,6 +71,21 @@ unlink. Keep up to ten revisions per link with explicit deletion of the set.
 The user can review and save separately for each company. A saved projection
 is evidence of configured structure only. It cannot prove execution.
 
+## Compare saved workflow maps
+
+Offer a local comparison from any earlier save to the selected save on
+the same company, process, blueprint, environment, workflow and link.
+Order by the existing local save sequence, including equal timestamps.
+Reject mixed histories and duplicate save identities. Keep Studio preview
+comparisons anchored to the newest save. Do not request a definition when
+the owner changes either local selection.
+
+Show the previous and next operation and predecessor outcomes behind a
+difference. Match using scoped paths, not display numbers. Flag repeated
+paths and ambiguous dependencies for review. Keep personal annotations
+outside the structure comparison. Never infer operational impact from
+structural changes alone.
+
 ## Validation
 
 Tests cover parallel and nested actions, failure paths, malformed references,

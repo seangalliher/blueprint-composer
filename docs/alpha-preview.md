@@ -736,6 +736,13 @@ and step names before choosing **Save reviewed map**. Review within five
 minutes using the same Studio account. A new read is required after expiry
 or a conflicting edit. Closing or discarding the preview leaves history alone.
 
+To compare two saves offline, choose the later **Saved map** and then
+**Compare with earlier map**. Expand a change to review the earlier and
+later operations, predecessor steps and required outcomes. The save
+numbers preserve order even if two reviews have the same timestamp.
+Only the saved structure is compared. Notes and handoffs stay with each
+map. **Compare with Studio** always uses the newest save as its reference.
+
 The local workspace retains up to ten reviewed maps per link, including
 internal names, IDs, timestamps and revision references. Older company,
 process and design contexts are marked historical. Renames and moves can

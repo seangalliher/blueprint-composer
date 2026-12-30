@@ -984,6 +984,37 @@ try {
   await checkAccess(page,'Compare a reviewed local map with Studio')
   await button('Discard preview').click()
   await expect(page.getByText('Escalate short receipt')).toHaveCount(0)
+  // Two older saves at the same displayed time. Explore them without a Studio read.
+  await baselineTitle.click()
+  const priorMap=structuredClone(baselineRows[0])
+  priorMap.id='81000000-0000-4000-8000-000000000002'
+  priorMap.map.steps[0].role='Inline agent'
+  priorMap.map.start.agents=1
+  const firstMap=structuredClone(priorMap)
+  firstMap.id='81000000-0000-4000-8000-000000000003'
+  firstMap.map.start.kind='schedule'
+  firstMap.map.start.interval='Every hour'
+  baselineRows.push(priorMap,firstMap)
+  await baselineTitle.click()
+  const earlierMap=page.getByRole('combobox',{name:'Compare with earlier map'})
+  await earlierMap.selectOption(priorMap.id)
+  const comparison=page.getByRole('region',{name:'Saved map #2 → #3'})
+  await comparison.getByText('Operation or dependency changed · Compare delivery quantities').press('Enter')
+  await expect(comparison).toContainText('Earlier · Inline agent')
+  await expect(comparison).toContainText('Later · Action')
+  await checkAccess(page,'Compare two local workflow maps')
+  const savedMap=page.getByRole('combobox',{name:'Saved map',exact:true})
+  await savedMap.selectOption(priorMap.id)
+  await expect(comparison).toHaveCount(0)
+  await expect(earlierMap).toHaveValue('')
+  await earlierMap.selectOption(firstMap.id)
+  const schedule=page.getByRole('region',{name:'Saved map #1 → #2'})
+  await schedule.getByText('Start or schedule summary changed').press('Enter')
+  await expect(schedule).toContainText('Earlier · Schedule · Every hour')
+  await expect(schedule).toContainText('Later · Manual')
+  await savedMap.selectOption(firstMap.id)
+  await expect(earlierMap).toHaveCount(0)
+  expect(mapReads).toBe(2)
   await button('Clear saved maps').click()
   await button('Confirm removal').click()
   await expect(button('Read current Studio map')).toBeVisible()
