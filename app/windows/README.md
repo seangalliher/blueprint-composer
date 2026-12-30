@@ -236,6 +236,12 @@ company records, then renames the test company. After moving that workspace
 aside it restores the original backup and repeats the launch, data and
 SQLite checks. The workflow does not sign in or connect to Studio.
 
+On that disposable runner the test then opens the registered removal
+command twice. It cancels first, then confirms removal and checks that
+the runtime, registration and shortcuts are gone. Workspace files must
+stay byte-identical. It reinstalls the same candidate, checks that Setup
+did not opt in to remembered sign-in and reopens the saved designs.
+
 For manual recovery, close Composer and its browser fallback. Copy the whole
 workspace to a private folder before upgrading. Keep the backup untouched.
 To restore, close Composer, move the current workspace aside and copy the

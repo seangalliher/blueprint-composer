@@ -4,10 +4,11 @@ $root = Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer'
 $workspace = Join-Path $root 'workspace'
 $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Company Composer.lnk'
+$studioEntry = Join-Path ([Environment]::GetFolderPath('Programs')) 'Composer Studio sign-in.lnk'
 $previous = Join-Path ([Environment]::GetFolderPath('Programs')) 'Blueprint Composer.lnk'
 $legacy = Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk'
 if (!$IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
-    (Test-Path $root) -or (Test-Path $registration) -or (Test-Path $shortcut) -or (Test-Path $previous) -or (Test-Path $legacy)) {
+    (Test-Path $root) -or (Test-Path $studioEntry) -or (Test-Path $registration) -or (Test-Path $shortcut) -or (Test-Path $previous) -or (Test-Path $legacy)) {
   throw 'Requires an empty profile on a hosted Windows runner'
 }
 . "$PSScriptRoot/release-check.ps1"
@@ -119,3 +120,61 @@ if ((Get-WorkspaceManifest $workspace) -cne $before) { throw 'Restored workspace
 Test-DesktopLaunch
 Test-Workspace 'verify'
 Write-Output 'Restored pre-upgrade workspace and verified portfolio and records on the newer desktop'
+
+# Exercise the real uninstaller only in the empty hosted profile checked above.
+# No generic key presses or silent removal option. Only invoke a button inside
+# the exact dialog owned by the verified child process on this test runner.
+Add-Type -AssemblyName UIAutomationClient
+function Test-RegisteredRemoval([ValidateSet('Yes','No')][string]$choice) {
+  $exe = Join-Path $root 'Remove.exe'
+  $registered = Get-ItemPropertyValue -LiteralPath $registration -Name UninstallString
+  if ($registered -cne ('"' + $exe + '" /remove') -or
+      (Get-FileHash -LiteralPath $exe).Hash -cne (Get-FileHash -LiteralPath "$root/current/Composer.exe").Hash) {
+    throw 'Unexpected uninstaller registration or launcher'
+  }
+  $child = Start-Process -FilePath $exe -ArgumentList '/remove' -WindowStyle Hidden -PassThru
+  $byProcess = [System.Windows.Automation.PropertyCondition]::new(
+    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $child.Id)
+  $deadline = [DateTime]::UtcNow.AddSeconds(30)
+  do {
+    Start-Sleep -Milliseconds 250
+    if ($child.HasExited) { throw 'Uninstaller exited before confirmation' }
+    $dialog = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
+      [System.Windows.Automation.TreeScope]::Children, $byProcess)
+  } until ($dialog -or [DateTime]::UtcNow -ge $deadline)
+  if (!$dialog -or $dialog.Current.Name -cne 'Company Composer' -or $dialog.Current.ClassName -cne '#32770') {
+    throw 'Expected Company Composer removal dialog'
+  }
+  $controls = $dialog.FindAll([System.Windows.Automation.TreeScope]::Children, $byProcess)
+  $message = "Remove Company Composer? Your processes will stay in $workspace"
+  $prompt = @($controls | Where-Object { $_.Current.Name -ceq $message })
+  $id = if ($choice -ceq 'Yes') { '6' } else { '7' }
+  $button = @($controls | Where-Object {
+    $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+    $_.Current.AutomationId -ceq $id -and $_.Current.Name.Replace('&','') -ceq $choice
+  })
+  if ($prompt.Count -ne 1 -or $button.Count -ne 1 -or $child.HasExited) {
+    throw "Unrecognized removal prompt or missing $choice button"
+  }
+  $button[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  if (!$child.WaitForExit(90000) -or $child.ExitCode) { throw "Removal response $choice failed" }
+}
+
+$preserved = Get-WorkspaceManifest $workspace
+Test-RegisteredRemoval 'No'
+if (!(Test-Path $shortcut) -or !(Test-Path $studioEntry) -or
+    (Get-ItemPropertyValue $registration RememberStudio) -ne 1 -or
+    (Get-WorkspaceManifest $workspace) -cne $preserved) { throw 'Cancellation changed the installation' }
+Write-Output 'Verified cancellation kept registration, shortcuts, preference and workspace'
+Test-RegisteredRemoval 'Yes'
+foreach ($path in $registration,$shortcut,$studioEntry,$previous,$legacy,"$root/current") {
+  if (Test-Path -LiteralPath $path) { throw "Uninstall left $path" }
+}
+if ((Get-WorkspaceManifest $workspace) -cne $preserved) { throw 'Uninstall changed workspace files' }
+Write-Output 'Registered removal cleared runtime, shortcuts and registration with byte-identical workspace'
+Install-Candidate $next
+if ((Get-Item $registration).GetValue('RememberStudio') -ne $null -or
+    (Get-WorkspaceManifest $workspace) -cne $preserved) { throw 'Reinstall changed workspace or opted in to sign-in' }
+Test-DesktopLaunch
+Test-Workspace 'verify'
+Write-Output 'Reinstalled and reopened saved designs after registered removal'

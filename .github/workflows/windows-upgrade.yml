@@ -63,7 +63,7 @@ jobs:
             gh run download $id -n composer-windows-preview --dir "$env:RUNNER_TEMP/$folder"
             if ($LASTEXITCODE) { throw 'Download failed. Check artifact retention.' }
           }
-      - name: Install, upgrade, restore and reopen
+      - name: Install, upgrade, restore, uninstall and reopen after reinstall
         shell: pwsh
         env:
           BASELINE_ID: ${{ inputs.baseline }}
