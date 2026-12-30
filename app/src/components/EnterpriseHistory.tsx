@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import type {Structure} from '../domain/ownership'
 import { compareGoalItems } from '../domain/goal-history'
 import { companyLabel, type Company } from '../domain/companies'
 import {
-  assignmentDifferences, type Assignment, enterpriseDifferences, processDifferences, workflowDifferences, effectiveRevision, visibleRevisions,
+  deriveStructure, assignmentDifferences, type Assignment, enterpriseDifferences, processDifferences, workflowDifferences, effectiveRevision, visibleRevisions,
   type CollectionSummary, type EnterpriseIndex, type EnterpriseSnapshot, type Milestone,
 } from '../domain/enterprise-history'
 import { requestJson } from '../ui/workbench'
@@ -168,7 +169,33 @@ function ProcessHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:E
   </details>
 }
 
-function Relationships({from,to,scope}:{from?:Milestone;to:Milestone;scope:string}) {
+type DraftContext={
+  companies:Company[]
+  latest?:Structure
+  stage:(proposal:Structure,company:string)=>void
+}
+function StructureProposal({source,scope,companies,latest,stage}:DraftContext & {source:EnterpriseSnapshot;scope:string}){
+  if(!latest)return <p>Open History from the latest structure without a recording cutoff to start a draft.</p>
+  if(!scope)return <p>Choose one company under Company today to start a draft from this revision.</p>
+  const result=deriveStructure(source,latest,companies,scope)
+  const {proposed,differences}=result
+  if(!proposed)return <p>{result.problem}</p>
+  return <details>
+    <summary>Preview structure draft · {source.labels[scope]} · From v{source.version}</summary>
+    <p>Compare the latest structure v{latest.version} with the proposed direct owners and responsibilities.
+      Other companies keep their arrangements. Names below are current.</p>
+    {!source.responsibilities && <p>This revision lacks assignment records. Current responsibilities stay in place.</p>}
+    <ul>{differences.map(row=><li key={row.key}>
+      <strong>{row.status} · {(row.after ?? row.before)?.type}</strong>
+      {row.before && <div>Latest · {row.before.detail}</div>}
+      {row.after && <div>Proposed · {row.after.detail}</div>}
+    </li>)}</ul>
+    <p>Review and edit before saving. No approvals, access, workflows or ERP settings are restored.</p>
+    <button type="button" onClick={()=>stage(proposed,scope)}>Start structure draft</button>
+  </details>
+}
+
+function Relationships({from,to,scope,draft}:{from?:Milestone;to:Milestone;scope:string;draft?:DraftContext}) {
   const [view,set]=useState<{past?:EnterpriseSnapshot; current:EnterpriseSnapshot}|'error'>()
   const [all,show]=useState(false)
   useEffect(()=>{
@@ -186,6 +213,8 @@ function Relationships({from,to,scope}:{from?:Milestone;to:Milestone;scope:strin
   return <>
     <h3>{from ? title(from)+' → '+title(to) : 'Structure '+title(to)}</h3>
     <p>{from && from.recorded!==to.recorded ? 'v'+from.version+' · '+saved(from)+' / v'+to.version+' · ' : ''}{saved(to)}</p>
+    {view.current.derivedFrom && <p>Started from structure v{view.current.derivedFrom} · Later edits may differ.</p>}
+    {draft && <StructureProposal {...draft} source={view.current} scope={scope}/>}
     <EnterpriseGoals past={view.past} current={view.current} scope={scope}/>
     <ProcessHistory past={view.past} current={view.current} scope={scope}/>
     <WorkflowHistory past={view.past} current={view.current} scope={scope}/>
@@ -206,7 +235,7 @@ function Relationships({from,to,scope}:{from?:Milestone;to:Milestone;scope:strin
   </>
 }
 
-export function EnterpriseHistory({companies,asOf}:{companies:Company[];asOf:string}) {
+export function EnterpriseHistory({companies,asOf,latest,stage}:DraftContext & {asOf:string}) {
   const [index,set]=useState<EnterpriseIndex|'error'>()
   const [scope,select]=useState('')
   const [cutoff,limit]=useState('')
@@ -267,7 +296,9 @@ export function EnterpriseHistory({companies,asOf}:{companies:Company[];asOf:str
     </>}
     {!to ? <p role="status">No structure is documented for these dates.</p> :
       invalid ? <p role="status">Choose an earlier documented design or clear the comparison date.</p> :
-      <Relationships key={[from?.version,to.version,cutoff,scope].join(':')} from={from} to={to} scope={scope}/>}
+      <Relationships key={[from?.version,to.version,cutoff,scope].join(':')} from={from} to={to} scope={scope}
+        draft={to.version<index.revisions.at(-1)!.version?{companies,stage,
+          latest:!asOf && !cutoff && latest?.version===index.revisions.at(-1)?.version?latest:undefined}:undefined}/>}
     {index.revisions.some(r=>!r.recorded) && <p>Older revisions lack recording dates. A recording cutoff excludes them.</p>}
     <details>
       <summary>Company names · {names.length} records</summary>

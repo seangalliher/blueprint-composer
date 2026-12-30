@@ -18,6 +18,7 @@ export type Responsibility = z.infer<typeof responsibility>
 export const structure = z.strictObject({
   version: z.number().int().nonnegative(),
   effective: z.iso.date(),
+  derivedFrom: z.number().int().positive().optional(),
   edges: z.array(edge).max(4000),
   responsibilities: z.array(responsibility).max(4000).optional(),
 })

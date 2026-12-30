@@ -1,5 +1,6 @@
 import type { GoalItem } from './goal-history.js'
-import type { Structure } from './ownership.js'
+import {ownershipProblem, responsibilityProblem, type Structure} from './ownership.js'
+import {companyLabel, type Company} from './companies.js'
 
 export type Milestone = { version:number; effective:string; recorded:string|null }
 export type NameChange = { company:string; version:number; recorded:string; prior:string|null; label:string }
@@ -33,7 +34,28 @@ type ProcessDesign = {
 }
 type Portfolio = {items:ProcessDesign[]; incomplete:boolean}
 export type GoalRecord = {revision:number; rows:[string,GoalItem][]}
-export type EnterpriseSnapshot = Structure & { goals?:Record<string,GoalRecord|null>; labels:Record<string,string>; processes?:Record<string,Portfolio> }
+export type EnterpriseSnapshot = Structure & { relationshipsComplete?:boolean; goals?:Record<string,GoalRecord|null>; labels:Record<string,string>; processes?:Record<string,Portfolio> }
+
+export function deriveStructure(source:EnterpriseSnapshot,latest:Structure,companies:Company[],company:string) {
+  if(source.version>=latest.version || !source.relationshipsComplete)
+    return {problem:'Choose an earlier revision with complete relationships.'}
+  const labels=Object.fromEntries(companies.map(c=>[c.id,companyLabel(c)]))
+  if(!labels[company] || !source.labels[company])
+    return {problem:'This company has no recorded participation in that design.'}
+  const owners=source.edges.filter(e=>e.child===company)
+  const duties=source.responsibilities?.filter(r=>r.company===company)
+  if(!owners.length && !duties?.length)
+    return {problem:'No direct owners or responsibilities were recorded for this company.'}
+  const current=latest.responsibilities ?? []
+  const edges=[...latest.edges.filter(e=>e.child!==company),...owners]
+  const responsibilities=duties ? [...current.filter(r=>r.company!==company),...duties] : current
+  const problem=ownershipProblem(companies,edges) || responsibilityProblem(companies,responsibilities)
+  if(problem)return {problem}
+  const proposed={edges,responsibilities,version:latest.version,effective:latest.effective,derivedFrom:source.version}
+  const differences=enterpriseDifferences({...latest,labels},{...proposed,labels}).filter(r=>r.status!=='Unchanged')
+  if(!differences.length)return {problem:'These relationships already match the latest design.'}
+  return {proposed,differences}
+}
 
 export function processDifferences(past:EnterpriseSnapshot|undefined,current:EnterpriseSnapshot,scope='') {
   const companies = new Set([...Object.keys(past?.processes ?? {}),...Object.keys(current.processes ?? {})])

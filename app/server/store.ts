@@ -698,7 +698,8 @@ export class BlueprintStore {
     const {companies,adoptions}=this.directory()
     const labels=Object.fromEntries(companies.filter(c=>participants.has(c.id))
       .map(c=>[c.id,names[c.id] ?? companyLabel(c)+' (current name)']))
-    const visible={...saved,labels,edges:saved.edges.filter(e=>labels[e.child] && labels[e.owner]),
+    const visible={...saved,labels,relationshipsComplete:participants.size===Object.keys(labels).length,
+      edges:saved.edges.filter(e=>labels[e.child] && labels[e.owner]),
       responsibilities:saved.responsibilities?.filter(r=>labels[r.company] && labels[r.responsible])}
     const pins=this.database.prepare('SELECT record FROM ownership_processes WHERE version=?').get(version)
     if (!pins || row.labels===null) return visible
@@ -779,6 +780,9 @@ export class BlueprintStore {
       if ((previous?.version ?? 0) !== draft.version || (previous && previous.effective > draft.effective))
         throw new ProcessCatalogError('conflict')
       const { companies,adoptions } = this.directory()
+      if(draft.derivedFrom!==undefined && (draft.derivedFrom>=draft.version ||
+          !this.enterpriseSnapshot(draft.derivedFrom).relationshipsComplete))
+        throw new ProcessCatalogError('invalid')
       // An ownership-only update from an earlier client must preserve assignments.
       if (!draft.responsibilities && previous?.responsibilities) draft.responsibilities = previous.responsibilities
       const prior = new Map(previous?.responsibilities?.map(r => [r.id, r.company]))

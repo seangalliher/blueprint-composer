@@ -77,6 +77,9 @@ function StructureEditor({
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const [effective, when] = useState(today)
   const [draft, change] = useState<Holding[]>()
+  const [source, derive] = useState<number>()
+  const draftNotice = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(()=>{if(source)draftNotice.current?.focus()},[source])
   const ids = new Map(companies.map((c) => [c.id, c]))
   const label = (c: Company) =>
     companyLabel(c) + (c.entity ? ' · ' + c.entity : '')
@@ -142,6 +145,7 @@ function StructureEditor({
         body: JSON.stringify({
           effective,
           version: data.version,
+          derivedFrom: source,
           edges: values,
           responsibilities: restoring ? restoring.responsibilities ?? [] : duties,
         }),
@@ -149,6 +153,7 @@ function StructureEditor({
       remember(restoring ? undefined : data)
       assign(undefined)
       set(saved)
+      derive(undefined)
       change(undefined)
     } catch {
       warn(
@@ -218,7 +223,18 @@ function StructureEditor({
         )}
         </>}
       </div>
-      {history && <EnterpriseHistory companies={companies} asOf={asOf}/>}
+      {history && <EnterpriseHistory companies={companies} asOf={asOf} latest={data}
+        stage={(proposal,id)=>{
+          if(busy || asOf || !data || proposal.version!==data.version || draft || assignments)return
+          pick(id)
+          search('')
+          change(proposal.edges)
+          assign(proposal.responsibilities)
+          derive(proposal.derivedFrom)
+          when(data.effective>today?data.effective:today)
+          warn('')
+          browse(false)
+        }}/>}
       {!history && error && <p role="alert">{error}</p>}
       {!history && data && (
         <>
@@ -229,6 +245,7 @@ function StructureEditor({
               : 'No relationships recorded'}
             {draft ? ' · Unsaved changes' : ''}
           </p>
+          {source && <p tabIndex={-1} ref={draftNotice}>Draft from structure v{source} · Review changes and the effective date before saving a new local revision.</p>}
           {tree && !asOf && (
             <p>
               Drag a company onto its owner or edit direct owners. For joint
@@ -436,6 +453,7 @@ function StructureEditor({
                         disabled={busy}
                         onClick={() => {
                           change(undefined)
+                          derive(undefined)
                           assign(undefined)
                           warn('')
                         }}

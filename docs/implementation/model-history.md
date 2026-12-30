@@ -20,6 +20,18 @@ filter. A revision shows only the relationships that were saved with it.
   been saved through that day. Older installations did not record save
   dates. Those revisions remain available without a cutoff, with any
   fallback label marked as the current name.
+* To reuse relationships, open History from the latest structure, leave
+  the recording cutoff blank, move to an earlier revision and choose one
+  company under **Company today**. Expand **Preview structure draft**.
+  Check every proposed addition, change and removal against the latest
+  version. The preview uses current names. It changes only that company's
+  direct owners and the services and decisions assigned for it. Missing
+  historical assignment data leaves current responsibilities in place.
+  A restricted directory or circular ownership prevents reuse.
+  **Start structure draft** opens an editable local proposal. Discard it
+  or choose an effective date and **Save structure** to append a revision.
+  History shows which revision you started from. No deployed system, access
+  right, approval, process or workflow is restored.
 * Expand **Workflow links** to see which owners share a Studio workflow
   across the selected companies. Compare saved revisions and check each
   side for missing links or conflicting Studio checks before planning a

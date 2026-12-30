@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
-import { assignmentDifferences, effectiveRevision, enterpriseDifferences, processDifferences, workflowDifferences, visibleRevisions } from '../src/domain/enterprise-history.js'
+import { deriveStructure, assignmentDifferences, effectiveRevision, enterpriseDifferences, processDifferences, workflowDifferences, visibleRevisions } from '../src/domain/enterprise-history.js'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,6 +8,41 @@ import { join } from 'node:path'
 import { BlueprintStore } from './store.js'
 import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { ownershipRows, ownershipProblem, visibleResponsibilities } from '../src/domain/ownership.js'
+
+it('stages one past company design on the latest structure and appends only after review',()=>{
+  const path=mkdtempSync(join(tmpdir(),'structure-draft-'))
+  let db=new BlueprintStore(path,getSeedBlueprints())
+  try{
+    const companies=['Group','Plant','Other'].map(name=>db.saveCompany({name,entity:'',version:1}))
+    const [group,plant,other]=companies.map(c=>c.id)
+    const edge={owner:group,child:plant,basisPoints:8000}
+    const service={id:randomUUID(),company:plant,responsible:group,kind:'service',activity:'Check invoices'}
+    const peer={id:randomUUID(),company:other,responsible:plant,kind:'decision',activity:'Decide exceptions'}
+    const first=db.saveOwnership({version:0,effective:'2026-01-01',edges:[edge],responsibilities:[service]})
+    const current=db.saveOwnership({...first,effective:'2026-05-01',
+      edges:[{...edge,basisPoints:5000},{...edge,child:other}],responsibilities:[peer]})
+    const prior=db.enterpriseSnapshot(1)
+    expect(deriveStructure(prior,current,companies,other).proposed).toBeUndefined()
+    expect(deriveStructure(prior,{...current,edges:[{owner:plant,child:group,basisPoints:5000}]},companies,plant).problem)
+      .toContain('circular')
+    expect(deriveStructure({...prior,responsibilities:undefined},current,companies,plant).proposed?.responsibilities).toEqual([peer])
+    const plan=deriveStructure(prior,current,companies,plant)
+    expect(plan.differences?.map(d=>d.status)).toEqual(['Changed','Added'])
+    expect(db.ownership()).toEqual(current)
+    expect(plan.proposed).toMatchObject({version:2,derivedFrom:1,effective:current.effective,
+      edges:[{...edge,child:other},edge],responsibilities:[peer,service]})
+    expect(()=>db.saveOwnership({...plan.proposed,derivedFrom:2})).toThrow()
+    expect(()=>db.saveOwnership({...plan.proposed,effective:first.effective})).toThrow()
+    const saved=db.saveOwnership(plan.proposed)
+    expect(saved.version).toBe(3)
+    expect(()=>db.saveOwnership(plan.proposed)).toThrow()
+    db.close()
+    db=new BlueprintStore(path,getSeedBlueprints())
+    expect(db.enterpriseSnapshot(3)).toMatchObject(saved)
+    expect(db.enterpriseSnapshot(1)).toEqual(prior)
+    expect(db.enterpriseSnapshot(2)).toMatchObject(current)
+  }finally{db.close();rmSync(path,{recursive:true,force:true})}
+})
 
 it('compares enterprise revisions without backdating a rename, correction or legacy save', () => {
   const path=mkdtempSync(join(tmpdir(),'enterprise-history-'))
@@ -53,7 +88,9 @@ it('compares enterprise revisions without backdating a rename, correction or leg
     expect(reopened.revisions[0].recorded).toBeNull()
     expect(visibleRevisions(reopened.revisions,'9999-12-31')).toEqual(revisions.slice(1))
     expect(db.enterpriseSnapshot(1).labels[plant.id]).toBe('New Plant (current name)')
-    expect(db.enterpriseSnapshot(3)).toMatchObject({edges:[],responsibilities:[]})
+    expect(db.enterpriseSnapshot(3)).toMatchObject({edges:[],responsibilities:[],relationshipsComplete:false})
+    expect(deriveStructure(db.enterpriseSnapshot(1),correction,[plant,other],plant.id).proposed).toBeUndefined()
+    expect(()=>db.saveOwnership({...correction,edges:[],responsibilities:[],derivedFrom:1})).toThrow()
     expect(JSON.stringify([reopened,db.enterpriseSnapshot(3)])).not.toContain('Buyer')
     expect(db.ownership()).toEqual(correction)
   } finally {

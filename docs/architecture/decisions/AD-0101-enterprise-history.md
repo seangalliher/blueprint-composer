@@ -28,6 +28,19 @@ remain in the current local directory. Omit inaccessible profile records.
 Read only the selected structure snapshots. Keep this local history out
 of portable blueprints. No connected tenant authorization is implied.
 
+## Start a new structure draft
+
+In History, explicitly select one company and a past revision. Compare
+the direct owners and responsibilities assigned to that company with
+the latest structure, using current company identities. Require a complete
+directory and an unfiltered recording date. Keep unrelated relationships
+and keep current assignments if the older record lacks assignment evidence.
+Do not infer an empty company from a missing participant. Reject cycles,
+identifier collisions and stale base revisions. This action only stages
+editor inputs. A separate save appends a dated structure with the source
+revision as design provenance. Later edits can differ from that source.
+Do not reuse past approvals, authorizations, goals, deployments or results.
+
 ## Validation
 
 Exercise a partial acquisition, a shared service, a same-day correction,
