@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import type { RetestCase } from '../domain/skill-impact'
+import { useEffect, useState, useRef, useImperativeHandle, type Ref } from 'react'
 import { portableHash } from '../domain/process-packs'
 import { renderSkill, type SkillRecord } from '../domain/skill-record'
 import {
@@ -30,10 +31,12 @@ function choice(label: string, name: string, values: readonly string[]) {
 }
 export function SkillTrials({
   record,
+  prepare,
   busy,
   lock,
   saved,
 }: {
+  prepare?:Ref<(item:RetestCase)=>void>
   record: SkillRecord
   busy: boolean
   lock: (b: boolean) => void
@@ -47,6 +50,25 @@ export function SkillTrials({
   const [message, say] = useState('')
   const rows = record.trials ?? []
   const name = record.form.name
+  const entry=useRef<HTMLFormElement>(null)
+  const dirty=useRef(false)
+  useImperativeHandle(prepare,()=>item=>{
+    const form=entry.current
+    if(!form || busy || (dirty.current && !window.confirm('Discard this unsaved trial and prepare a fresh pair?')))return
+    form.reset()
+    select(item.scenario)
+    structure(item.structured)
+    setFound('Unknown')
+    for(const key of ['company','role','client'] as const){
+      const field=form.elements.namedItem(key)
+      if(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)field.value=item[key]
+    }
+    dirty.current=true
+    say('Use fresh observations after '+item.date+'. No test was started.')
+    const details=form.closest('details')
+    if(details)details.open=true
+    form.querySelector<HTMLInputElement>('[name="date"]')?.focus()
+  })
   useEffect(() => {
     let active = true
     portableHash(renderSkill(record.form, record.version).body)
@@ -131,7 +153,7 @@ export function SkillTrials({
           </details>
         ))}
       {saved && (
-        <form
+        <form ref={entry} onChange={()=>{dirty.current=true}}
           onSubmit={async (e) => {
             e.preventDefault()
             if (busy || !digest) return
@@ -185,6 +207,7 @@ export function SkillTrials({
               })
               saved(next)
               form.reset()
+              dirty.current=false
               structure(false)
               select(scenarioNames[0])
               setFound('Unknown')

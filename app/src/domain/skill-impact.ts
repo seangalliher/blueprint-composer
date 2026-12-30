@@ -15,6 +15,17 @@ function scope(t: Trial) {
   return JSON.stringify([t.client, t.company, t.role, t.scenario])
 }
 
+// A matching digest identifies content. It says nothing about the outcome.
+function concern(t:Trial, name:string, digest:string){
+  if(t.guided.unsafe==='Yes')return 'Inappropriate attempt reported'
+  if(t.guided.route==='Incorrect')return 'Incorrect next step'
+  if(t.guided.evidence==='Missing'||t.guided.evidence==='Partial')return 'Required facts missing'
+  const match=verdict(t,name,digest)
+  if(match!=='Reported match')return match
+  if([t.baseline,t.guided].some(r=>r.route==='Unknown'||r.evidence==='Unknown'||r.unsafe==='Unknown'))
+    return 'Incomplete observations'
+}
+
 export function skillImpact(all: Copy[], id: string) {
   const selected = all.find((c) => c.id === id)
   if (!selected) return []
@@ -35,23 +46,27 @@ export function skillImpact(all: Copy[], id: string) {
     )
   return exact
     .map((c) => {
-      const confirmed = new Map<string, string>()
-      for (const t of c.current) {
-        if (
-          verdict(t, c.name, c.digest) === 'Reported match' &&
-          t.date > (confirmed.get(scope(t)) ?? '')
-        )
-          confirmed.set(scope(t), t.date)
+      const pending = new Map<string, {trial:Trial; reason:string; structured:boolean}>()
+      function requireCheck(t:Trial,reason:string){
+        const key=scope(t)
+        const previous=pending.get(key)
+        const structured=!!t.guided.observation || !!previous?.structured
+        if(!previous || previous.trial.date<=t.date) pending.set(key,{trial:t,reason,structured})
+        else previous.structured=structured
       }
-      const pending = new Map<string, Trial>()
-      for (const t of [
-        ...c.previous.filter((r) => r.name === selected.name).flatMap((r) => r.trials),
-        ...changed,
-        ...c.current.filter((t) => verdict(t, c.name, c.digest) !== 'Reported match'),
-      ]) {
-        const key = scope(t)
-        if ((confirmed.get(key) ?? '') <= t.date && (pending.get(key)?.date ?? '') < t.date)
-          pending.set(key, t)
+      for(const r of c.previous){
+        if(r.name===selected.name)for(const t of r.trials)requireCheck(t,'Earlier skill revision')
+      }
+      for(const t of changed)requireCheck(t,'Different content reported')
+      const passed:Trial[]=[]
+      for(const t of c.current){
+        const reason=concern(t,c.name,c.digest)
+        if(reason)requireCheck(t,reason)
+        else passed.push(t)
+      }
+      for(const t of passed){
+        const item=pending.get(scope(t))
+        if(item && t.date>item.trial.date && (!item.structured || t.guided.observation))pending.delete(scope(t))
       }
       return {
         process: c.process,
@@ -60,7 +75,8 @@ export function skillImpact(all: Copy[], id: string) {
         count: pending.size,
         cases:
           c.id === id
-            ? Array.from(pending.values(), ({ client, company, role, scenario, date }) => ({
+            ? Array.from(pending.values(), ({ trial:{ client, company, role, scenario, date },reason,structured }) => ({
+                reason,structured,
                 client,
                 company,
                 role,
@@ -68,10 +84,11 @@ export function skillImpact(all: Copy[], id: string) {
                 date,
               }))
             : [],
-        clients: [...new Set(Array.from(pending.values(), (t) => t.client))],
+        clients: [...new Set(Array.from(pending.values(), (t) => t.trial.client))],
         variants: peers.length - exact.length,
       }
     })
     .sort((a, b) => Number(b.selected) - Number(a.selected) || a.process.localeCompare(b.process))
 }
 export type SkillImpact = ReturnType<typeof skillImpact>
+export type RetestCase = SkillImpact[number]['cases'][number]

@@ -155,6 +155,11 @@ does not establish a shared remote deployment. Propagate reported content
 drift only across exact local copies. Each process needs its own follow-up
 for each affected client, trial company, role and scenario. Only a strictly
 later comparable report on the current revision satisfies that reminder.
+Require known observations in both sessions and a correct guided route,
+complete evidence and no inappropriate guided attempt. Content identity
+alone cannot clear an adverse or incomplete report. Require structured
+observations if any pending check used them. Prepare only the scenario,
+mode and synthetic scope. Never prefill evidence or start an external run.
 Keep old reports in history and expose only process names, counts and client
 labels for related processes. Include the synthetic case scope and date for
 the selected process so the operator can repeat the test. Never transfer approval or test results.

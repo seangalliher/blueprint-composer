@@ -3,7 +3,8 @@ import type { Origin } from '../domain/lineage'
 import { SkillImpactPanel } from './SkillImpactPanel'
 import { SkillTrials } from './SkillTrials'
 import { KitDownloads } from './KitDownloads'
-import { useState, useEffect } from 'react'
+import type { RetestCase } from '../domain/skill-impact'
+import { useState, useEffect, useRef } from 'react'
 import { requestJson, downloadBytes } from '../ui/workbench'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint } from '../domain/contracts'
@@ -41,6 +42,7 @@ export function SkillEditor({ p, b, origin }: { p: ManagedProcess; b: Blueprint;
   const [tested, check] = useState(false)
   const [busy, lock] = useState(true)
   const [message, tell] = useState('')
+  const prepare=useRef<((item:RetestCase)=>void)|null>(null)
   const current = history[0]
   const source = b.sources.find((s) => s.id === f.source)
   const same =
@@ -131,7 +133,8 @@ export function SkillEditor({ p, b, origin }: { p: ManagedProcess; b: Blueprint;
             (same && current.reviewer ? ' · Reviewed' : ' · Review needed')
           : 'Draft from a document'}
       </summary>
-      {current && <SkillImpactPanel id={p.id} key={current.hash + (current.trials?.length ?? 0)} />}
+      {current && <SkillImpactPanel id={p.id} prepare={same && current.reviewer && proposal && !busy && (current.trials?.length??0)<200
+        ? item=>prepare.current?.(item) : undefined} key={current.hash + (current.trials?.length ?? 0)} />}
       <div className="pf-form">
         {proposal && origin?.collection && (
           <details>
@@ -337,7 +340,7 @@ export function SkillEditor({ p, b, origin }: { p: ManagedProcess; b: Blueprint;
                   )}
                 </details>
                 <p>{losses}</p>
-                {proposal && <SkillTrials key={current.hash} record={current} busy={busy} lock={lock}
+                {proposal && <SkillTrials prepare={prepare} key={current.hash} record={current} busy={busy} lock={lock}
                   saved={(r) => show([r, ...history.slice(1)])} />}
                 <KitDownloads
                   key={current.hash}

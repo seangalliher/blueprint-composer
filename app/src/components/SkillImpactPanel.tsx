@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { SkillImpact } from '../domain/skill-impact'
+import type { SkillImpact, RetestCase } from '../domain/skill-impact'
 import { requestJson } from '../ui/workbench'
 
-export function SkillImpactPanel({ id }: { id: string }) {
+export function SkillImpactPanel({ id, prepare }: { id: string; prepare?:(item:RetestCase)=>void }) {
   const [rows, set] = useState<SkillImpact>()
   const [error, fail] = useState(false)
   useEffect(() => {
@@ -65,6 +65,8 @@ export function SkillImpactPanel({ id }: { id: string }) {
                 {r.cases.map((item, index) => (
                   <li key={index}>
                     {item.scenario} · {item.client} · {item.company} · {item.role} · after {item.date}
+                    <p>{item.reason}{item.structured?' · Repeat scenario checks':''}</p>
+                    {prepare && !r.stale && <button type="button" onClick={()=>prepare(item)}>Prepare retest · {item.scenario}</button>}
                   </li>
                 ))}
               </ul>
@@ -80,9 +82,9 @@ export function SkillImpactPanel({ id }: { id: string }) {
       )}
       <p>
         Repeat earlier cases after a revision or uncertain result. A reported content change flags
-        matching copies. Record a matching pair on a later date in each affected process using the same
-        client, test company, role and scenario. A match identifies content only. Check the outcome
-        separately.
+        matching copies. Use the same client, test company, role and scenario on a later date.
+        Record both sessions fully. The matching skill session needs the expected route, complete
+        evidence and no inappropriate attempt. Previous failures stay in history.
       </p>
     </details>
   )

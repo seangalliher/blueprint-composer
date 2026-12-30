@@ -555,6 +555,19 @@ files. After a change, use **Version history → Past invoice trials** to read
 the previous results. A new version starts with no pairs. Review each client separately. A client listed in the form is a test
 target, with no implied support or permission. No run is started by Composer.
 
+### Repeat a flagged skill case
+
+After reviewing the current invoice skill, open **Skill impact**. Select
+**Prepare retest** for a pending case in this process. Composer fills the
+scenario, test client, synthetic company and role. If a trial is in progress,
+you can cancel to keep your edits. No external test starts.
+
+Repeat the pair on a later UTC day. Check the retrieved version and record
+both sessions fully. A matching fingerprint alone cannot clear a reminder.
+The skill session must follow the expected route, cite the required facts
+and avoid inappropriate actions. Repeat structured checks in the same mode.
+An earlier failure stays in trial history after the reminder clears.
+
 ## Generate a blueprint from existing work
 
 In **Workflows → Map existing work**, choose **Find workflows in Studio**.

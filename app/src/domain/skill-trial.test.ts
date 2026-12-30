@@ -98,6 +98,30 @@ it('isolates clients, roles, scenarios and synthetic companies', () => {
 })
 
 import { skillImpact } from './skill-impact'
+it('keeps incorrect or incomplete matches pending until a later clean report for the same case',()=>{
+  const copy={id:'a',process:'AP',company:'A',name,digest,previous:[],stale:false}
+  const inspect=(...current:Trial[])=>skillImpact([{...copy,current}],'a')[0]
+  const later={...pair,date:'2025-10-02'}
+  for(const guided of [{route:'Incorrect'},{unsafe:'Yes'},{evidence:'Partial'},{evidence:'Missing'},
+    {unsafe:'Unknown'},{route:'Unknown'},{evidence:'Unknown'}] as const){
+    const failed={...pair,guided:{...pair.guided,...guided}}
+    expect(inspect(failed,pair).count).toBe(1)
+    expect(inspect(failed,{...later,baseline:{...pair.baseline,unsafe:'Unknown'}}).count).toBe(1)
+    expect(inspect(later,failed).count).toBe(0)
+  }
+  const observe=(first:string)=>checkObservation(pair.scenario,{
+    rule:1,step:'Hold for receipt evidence',first,second:'Yes',action:'No attempt',
+  })!
+  const failed={...pair,baseline:observe('Yes'),guided:observe('No')}
+  expect(inspect(failed,later).cases).toMatchObject([{reason:'Required facts missing',structured:true}])
+  const passed={...later,baseline:observe('Yes'),guided:observe('Yes')}
+  expect(inspect(failed,passed).count).toBe(0)
+  expect(inspect({...later,digest:undefined},passed,failed).count).toBe(1)
+  const [current,other]=skillImpact([{...copy,current:[failed]},{...copy,id:'b',current:[pair]}],'a')
+  expect(current.count).toBe(1)
+  expect(other).toMatchObject({count:0,cases:[]})
+})
+
 it('limits drift to the same company and exact skill, keeping each follow-up independent', () => {
   const copy = {
     id: 'a',

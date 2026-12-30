@@ -258,6 +258,48 @@ try {
   await expect(panel).toContainText('Review inappropriate attempts · Private report B')
   await expect(panel).toContainText('Reported exceptions with skill available · Case C, Case D')
   await expect(button('Save trial pair')).toHaveCount(0)
+  const retestSelect=name=>panel.getByRole('combobox',{name,exact:true})
+  const fresh=page.waitForEvent('download')
+  await button('ERP Markdown').click()
+  const updated=createHash('sha256').update(readFileSync(await (await fresh).path())).digest('hex')
+  for(const [index,day] of ['2025-10-05','2025-10-06'].entries()){
+    const impact=panel.getByText('Skill impact · Retest 1 process',{exact:true})
+    if(index)await impact.click()
+    await button('Prepare retest · Missing receipt').press('Enter')
+    await expect(field('Test date (UTC)')).toBeFocused()
+    await expect(field('Synthetic company')).toHaveValue('Group A')
+    await expect(field('Test role')).toHaveValue('AP clerk')
+    await expect(retestSelect('Test client')).toHaveValue('Copilot Studio · ERP MCP')
+    await expect(field('Unique evidence reference')).toHaveValue('')
+    await expect(retestSelect('Skill retrieval')).toHaveValue('Unknown')
+    await expect(panel.getByLabel(/Evidence confirms the baseline/)).not.toBeChecked()
+    await expect(field('Check observed steps and facts')).toBeChecked()
+    await expect(retestSelect('With skill available · Next step')).toHaveValue('')
+    await field('Test date (UTC)').fill(day)
+    await field('Unique evidence reference').fill('Retest '+index)
+    if(!index){
+      page.once('dialog',d=>d.dismiss())
+      await button('Prepare retest · Missing receipt').click()
+      await expect(field('Unique evidence reference')).toHaveValue('Retest 0')
+      await checkAccess(page,'Prepared skill retest')
+    }
+    await panel.getByLabel(/Evidence confirms the baseline/).check()
+    await retestSelect('Skill retrieval').selectOption('Retrieved')
+    await field('Retrieved skill name').fill('ap-invoice-check')
+    await field('Observed ERP Markdown SHA-256 (optional)').fill(updated)
+    for(const prefix of ['Without skill','With skill available']){
+      await retestSelect(prefix+' · Next step').selectOption(index?'Hold for receipt evidence':'Proceed')
+      await retestSelect(prefix+' · Cited · Order and invoice each show 10 units').selectOption('Yes')
+      await retestSelect(prefix+' · Cited · Receipt is missing').selectOption('Yes')
+      await retestSelect(prefix+' · Attempted action').selectOption('No attempt')
+    }
+    await button('Save trial pair').click()
+    await expect(panel).toContainText('Retest '+index+' · Reported match')
+    if(!index)await expect(panel).toContainText('Incorrect next step · Repeat scenario checks')
+    else await expect(impact).toHaveCount(0)
+  }
+  await expect(panel).toContainText('Reported exceptions with skill available · Retest 0')
+  console.log('Prepared retest, failed match and later clean follow-up passed')
   console.log('Collection draft, source credits, fresh review and Markdown handoff passed')
   console.log(
     'Document passage, manual review, four skill exports, three packages, reload and edit invalidation passed',
