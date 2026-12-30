@@ -22,8 +22,22 @@ it('requires one scoped receipt for the original run and keeps later changes sep
   }
 })
 
+it('requires distinct people even under different role labels and rejects incomplete identity evidence',()=>{
+  const match=controlExample('uncertain','none','matched')
+  for (const example of ['denied','unidentified'] as const){
+    const {reviewed,dispatch,decision}=controlExample(example,'none')
+    expect(decision).toBe('Approval attempt blocked')
+    expect(dispatch).toBe(false)
+    expect(reconcileNote(match.run,reviewed,[{...match.records[0],scope:reviewed}])).toContain('independent review')
+  }
+  for (const key of ['requesterId','reviewerId','connectorId']){
+    const scope={...match.reviewed,[key]:' '}
+    expect(reconcileNote(match.run,scope,[{...match.records[0],scope}])).toContain('identity')
+  }
+})
+
 const outcomes:Record<Example,string>={
-  held:'Held', denied:'Denied', rejected:'Rejected', changed:'Stale evidence',
+  held:'Held', denied:'Denied', unidentified:'Control unavailable', rejected:'Rejected', changed:'Stale evidence',
   duplicate:'Duplicate', uncertain:'Unknown result', unavailable:'Control unavailable',
   revoked:'Denied', recorded:'Note confirmed in example',
 }

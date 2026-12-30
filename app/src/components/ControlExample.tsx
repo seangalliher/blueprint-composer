@@ -48,15 +48,16 @@ export function ControlExample({node}:{node:Blueprint['nodes'][number]}) {
             <strong>{r.result}</strong>
             <p>{r.reason}</p>
             {r.confirmedOriginal && <p>Original request confirmed in the simulation. Do not send it again. Payment remains on hold.</p>}
-            {r.records.map(record=><p key={record.ref}>{record.ref} · {record.run} · {record.scope.company} · {record.scope.invoice} · “{record.scope.note}”</p>)}
+            {r.records.map(record=><p key={record.ref}>{record.ref} · {record.run} · {record.scope.company} · {record.scope.invoice} · AP owner {record.scope.reviewerId} · Connector {record.scope.connectorId} · “{record.scope.note}”</p>)}
             {r.drift.map(d=><p key={d.field}>{d.field} · {d.before} → {d.after}</p>)}
           </section>
           <section>
             <h3>Original request · {r.run}</h3>
             <p>{b.company} · {b.environment} · {b.invoice} v{b.invoiceVersion} · {r.received} received of 10 billed</p>
             <p>{b.operation} · “{b.note}”</p>
-            <p>{b.requester} · {b.delegate} · Access {r.access.toLowerCase()}</p>
-            <p>{r.reviewer} · {r.decision}{r.reviewer===b.requester?' (invalid self-review)':''}</p>
+            <p>{b.requester} · {b.requesterId}</p>
+            <p>AP owner · {b.reviewerId || 'Identity unknown'} · {r.decision}{b.reviewerId===b.requesterId?' (invalid self-review)':''}</p>
+            <p>Connector · {b.connectorId} · {b.delegate} · Access {r.access.toLowerCase()}</p>
             <p>{r.dispatch?'Simulated request sent':'No request sent'} · {r.receipt
               ? r.receipt.source+' '+r.receipt.ref+(r.receiptMatches?' · Match':' · Different scope')
               : 'No verified receipt'}</p>

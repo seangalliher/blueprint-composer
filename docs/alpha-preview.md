@@ -2153,6 +2153,11 @@ Add the vendor invoice exception collection to your library. On its process map,
 select **Controls**, choose the AP approval step and select **Test controls**.
 Try **Same note already exists**, then **Switch company**. The old receipt
 stays with its original request. It cannot confirm a note in another company.
+Try **One person holds both roles**. The AP clerk and AP owner have the same
+user ID, so the workflow denies self-review. An unknown reviewer also stops
+the request. Assigning another owner or changing the connector account
+invalidates the evidence for the new request even when the roles stay the same.
+
 Try **Connector timed out** and change the policy. You still need to find out
 what happened to the original request before considering another attempt.
 Use **Simulated ERP readback** to compare a prior note, a different company,
