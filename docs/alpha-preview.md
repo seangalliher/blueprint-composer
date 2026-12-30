@@ -894,8 +894,13 @@ another draft. Changing the environment clears the comparison.
    or an earlier credit check cannot resolve the conflict.
    The company is the owner of the process. The environment is the Studio
    destination. Changing the destination clears the active review.
-   Suggestions prioritize reported maker access in developer environments
-   and sandboxes. A trial comes last. Selecting a different row previews
+   In **Settings → Connections**, suggestions favor reported maker access
+   in developer environments and sandboxes. A trial comes last. When reviewing
+   several blueprints, Composer suggests a sandbox first so you can check
+   collection support and linked workflows. A developer environment can
+   support draft review. Trials are excluded from deployment review.
+   If no target qualifies and you have no current selection or connection,
+   **Use environment** stays disabled until you explicitly select a target. Selecting a different row previews
    the destination. The connected environment stays active until you choose
    **Use environment**. Verify the account and destination after signing in
    again. A new sign-in clears earlier confirmations even on the same sandbox.
@@ -1594,7 +1599,7 @@ unpublished process draft in a sandbox after review. This uses workflows
 already verified for the current blueprint. One invoice workflow with an inline review agent passed sandbox readback and local recovery. Standalone agent grouping has simulated coverage. See the [draft and recovery guide](user-guide.md) before
 trying this with any connected environment.
 
-In a source build with the Studio support check, open the saved process
+For an invoice collection, open the saved process
 under **Blueprint → Review access and deployment → Check Studio support**.
 The optional check compares the selected sandbox's workflow, standalone
 agent and process creation schemas with the reviewed service snapshot.
@@ -1604,9 +1609,13 @@ workflow separately to review deployment requirements. The app and managed
 runtime remain design targets. The two skill designs travel as instructions.
 For apps, managed runtime, skills and business skills the check looks for
 explicit management names and create, install, deploy or publish operations.
-A possible action needs contract review. An unrecognized name can also mean
-that the service uses different terminology. Composer never calls these
-candidate operations. Closing the panel discards the check.
+When a recognized management tool describes its inputs, Composer shows
+the number required and whether they include a definition or ID. For
+example, a publish action that requires an ID may depend on an app you
+already created. Check that prerequisite separately. A missing input
+summary means the details could not be confirmed. An unfamiliar name may
+also mean the service uses different terminology. Composer never invokes
+these candidate operations. Closing the panel discards the check.
 
 Use **Process details → Overview → Step assignments → Review step assignments**.
 Expand a step and open **Design assistant**. Compare the suggested assignment,

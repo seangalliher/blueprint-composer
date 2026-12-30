@@ -185,7 +185,9 @@ is already running or [choose another port](docs/development.md#ports-and-origin
 ### Connect to Copilot Studio via MCP (optional)
 
 Copilot Studio MCP is the default transport. To validate, create, and monitor
-review drafts in a Sandbox or Developer environment:
+review drafts in a Sandbox or Developer environment, install the bridge
+below. Choose a **Sandbox** for [collection support and linked workflow
+checks](docs/alpha-preview.md#review-several-blueprints-together).
 
 ```sh
 npm run studio:install --prefix app

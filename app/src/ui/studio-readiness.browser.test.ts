@@ -71,6 +71,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       let capacityMode: 'known' | 'exhausted' | 'payg' | 'error' | 'held' = 'known'
       let inventoryMode: 'known' | 'error' | 'incomplete' | 'held' = 'known'
       const inventoryAsked: (string | null)[] = []
+      let onlyProduction = true
       let inventoryAnswered = 0
       let inspectionChanged = false
       const heldInventory: (() => void)[] = []
@@ -95,7 +96,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
           if (!statusReadable) { await route.fulfill({ status: 503, json: { code: 'STUDIO_CALL_TIMEOUT', error: 'The connection could not be read.' } }); return }
           await route.fulfill({ json: status }); return
         }
-        if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await route.fulfill({ json: { environments: listed.map(row=>row.id===status.environment?.id ? {...row,id:row.id.toUpperCase(),...(directoryChanged?{type:'Production'}:{})} : row) } }); return }
+        if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await route.fulfill({ json: { environments: (onlyProduction ? [production] : listed).map(row=>row.id===status.environment?.id ? {...row,id:row.id.toUpperCase(),...(directoryChanged?{type:'Production'}:{})} : row) } }); return }
         if (request.method() === 'POST' && url.pathname === '/api/studio/connection/environment') {
           const chosen = listed.find(environment => environment.id === (request.postDataJSON() as { environment: string }).environment)!
           const allowed = base.allowedEnvironmentTypes.includes(chosen.type!.toLowerCase())
@@ -196,6 +197,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
 
       // Signed in with no environment: a developer environment is suggested and chosen, and each choice says why.
       status = { ...base, signedIn: true, account, onlineToolCount: 0, ready: false }
+      await page.getByRole('button', { name: 'Refresh' }).click()
+      await uiExpect(note).toContainText('No suggested target')
+      await uiExpect(environment).toHaveValue('')
+      await uiExpect(environment.locator('option:checked')).toHaveText('Choose an environment')
+      await uiExpect(page.getByRole('button', { name: 'Use environment', exact: true })).toBeDisabled()
+      onlyProduction = false
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(environment).toHaveValue('dev-1')
       await uiExpect(environment.locator('option:checked')).toHaveText('Maker Dev (Developer) — unitedstates — suggested')

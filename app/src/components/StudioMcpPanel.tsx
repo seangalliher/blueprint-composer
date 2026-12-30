@@ -763,6 +763,7 @@ export function StudioMcpPanel({
 
   // Load environments once signed in (independent of local dropdown selection changes).
   const activeEnvironmentId = status?.environment?.id
+  const reviewingDeployment = !!deployment
   const allowedTypesKey = status?.allowedEnvironmentTypes?.join(',')
   useEffect(() => {
     if (!mcpEnabled || !status?.signedIn) return
@@ -780,8 +781,8 @@ export function StudioMcpPanel({
         setEnvironments(list)
         if (list.length > 0) {
           const preferred = (activeEnvironmentId && list.some(env => env.id === activeEnvironmentId) ? activeEnvironmentId : undefined)
-            ?? adviseEnvironments(list, allowedTypesKey?.split(',')).recommended?.id
-            ?? list[0].id
+            ?? adviseEnvironments(list, allowedTypesKey?.split(','), undefined, undefined, reviewingDeployment).recommended?.id
+            ?? ''
           setSelectedEnvId(current => list.find(env => env.id.toLowerCase() === current.toLowerCase())?.id ?? preferred)
         } else {
           setSelectedEnvId('')
@@ -794,7 +795,7 @@ export function StudioMcpPanel({
         setError(failure instanceof Error ? failure.message : 'Could not list Copilot Studio environments.')
       })
     return () => controller.abort()
-  }, [mcpEnabled, status?.signedIn, status?.account, status?.signInKey, activeEnvironmentId, allowedTypesKey, refreshTick, directoryRevision])
+  }, [mcpEnabled, status?.signedIn, status?.account, status?.signInKey, activeEnvironmentId, allowedTypesKey, refreshTick, directoryRevision, reviewingDeployment])
 
   // The capacity that the readiness list shows is read only by a person's own action, so that no read of it runs in the background
   // holding the connection: as the last step of selecting an environment, and by Check capacity. It is cleared when the connection
@@ -1044,7 +1045,7 @@ export function StudioMcpPanel({
   const failed=readiness.checks.find(c=>c.state==='fail')
   const blocks=new Map<string,string>()
   if(failed && status?.environment)blocks.set(status.environment.id,failed.next??failed.detail)
-  const advice = adviseEnvironments(candidates, status?.allowedEnvironmentTypes, selectedEnvId,blocks)
+  const advice = adviseEnvironments(candidates, status?.allowedEnvironmentTypes, selectedEnvId,blocks,reviewingDeployment)
   const directory = environmentDirectory(candidates, environmentQuery)
   const listedTarget = candidates.find(e => e.id === selectedEnvId)
   const pendingTarget = !!active && !!listedTarget && active.id !== listedTarget.id
@@ -1130,14 +1131,16 @@ export function StudioMcpPanel({
                     disabled={anythingBusy || environments.length === 0}
                     onChange={event => setSelectedEnvId(event.target.value)}
                   >
-                    {environments.length === 0 && <option value="">No environments loaded</option>}
+                    {environments.length === 0 ? <option value="">No environments loaded</option> :
+                      !selectedEnvId && <option value="" disabled>Choose an environment</option>}
                     {environments.map(env => (
                       <option key={env.id} value={env.id}>
                         {directory.label(env)}{env.type ? ` (${env.type})` : ''}{env.location ? ` — ${env.location}` : ''}{advice.recommended?.id === env.id ? ' — suggested' : ''}
                       </option>
                     ))}
                   </select>
-                  <span id="studio-mcp-environment-note" className="studio-env-note">{advice.notes.get(selectedEnvId) ?? ''}</span>
+                  <span id="studio-mcp-environment-note" className="studio-env-note">{advice.notes.get(selectedEnvId) ??
+                    (environments.length && !selectedEnvId ? 'No suggested target. Compare environments or ask your administrator for a dedicated sandbox.' : '')}</span>
                   <span id="studio-mcp-environment-id" className="studio-env-id">{listedTarget ? 'Target ID · '+listedTarget.id : ''}</span>
                 </div>
                 <button type="button" className="button button-secondary" disabled={anythingBusy || !selectedEnvId || environments.length === 0} onClick={() => void handleSelectEnvironment()}>
@@ -1166,7 +1169,8 @@ export function StudioMcpPanel({
               )}
               {environments.length>0&&<details className="environment-comparison">
                 <summary>Compare environments · {environments.length}</summary>
-                <p>Suggestions favor reported maker access in sandbox and developer environments. Trials come last. Choose a target here, then select Use environment above to connect. Reading workflows does not prove maker access.</p>
+                <p>{deployment ? 'Sandbox is preferred for collection and linked workflow checks. Developer environments support draft review. Trials are excluded from deployment review.' :
+                  'Suggestions favor reported maker access in sandbox and developer environments. Trials come last.'} Choose a target here, then select Use environment above to connect. Reading workflows does not prove maker access.</p>
                 <label className="field">Find an environment
                   <input type="search" placeholder="Name, ID, region or type" value={environmentQuery}
                     onChange={event=>searchEnvironments(event.target.value)} />

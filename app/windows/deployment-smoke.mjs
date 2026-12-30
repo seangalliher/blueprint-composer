@@ -86,6 +86,7 @@ try {
   expect(source).toBeDefined()
   const records = [source,{...source,id:'local-two',name:'Regional invoice review'}]
   const envs = ['West','East'].map((name,i)=>({id:'11111111-1111-4111-8111-11111111111'+i, name, type:'Sandbox',canAuthor:true}))
+  const maker={...envs[0],name:'Maker',type:'Developer',id:'41111111-1111-4111-8111-111111111111'}
   const twin={...envs[1],id:'31111111-1111-4111-8111-111111111111'}
   let env=envs[0]
   const signInKey='a'.repeat(32)
@@ -129,7 +130,7 @@ try {
         evidence:{app:'candidate',runtime:'management',skill:'unseen',businessSkill:'unseen'}})
     }
     if(path.endsWith('/connection'))return reply(status())
-    if(path.endsWith('/environments'))return reply({environments:[...envs,twin]})
+    if(path.endsWith('/environments'))return reply({environments:[maker,...envs,twin]})
     if(path.endsWith('/environment')){
       env=envs.find(e=>e.id===req.postDataJSON().environment)
       return reply(status())
@@ -375,6 +376,11 @@ try {
   const directory=page.locator('.environment-comparison')
   await directory.locator('summary').click()
   const search=directory.getByRole('searchbox',{name:'Find an environment'})
+  await expect(picker.locator('option:checked')).toContainText('suggested')
+  await picker.selectOption(maker.id)
+  await expect(page.locator('#studio-mcp-environment-note')).toContainText('Choose a sandbox for collection support')
+  expect(env.id).toBe(envs[0].id)
+  await button('Keep current environment').click()
   await search.fill('missing')
   await expect(directory).toContainText('No matches')
   await search.fill('EAST '+envs[1].id)

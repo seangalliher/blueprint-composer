@@ -26,6 +26,20 @@ const standard = environment('def-1', 'Contoso (default)', 'Default')
 const unknown = environment('unk-1', 'Mystery')
 
 describe('environment advice', () => {
+  it('prefers a sandbox for deployment checks without bypassing target restrictions', () => {
+    const maker = { ...developer, canAuthor: true }
+    const targets = [maker, production, trial, sandbox]
+    const deploy = adviseEnvironments(targets, undefined, maker.id, undefined, true)
+    expect(deploy.recommended).toBe(sandbox)
+    expect(deploy.notes.get(maker.id)).toContain('Choose a sandbox')
+    expect(deploy.notes.get(trial.id)).toContain('cannot be used')
+    expect(adviseEnvironments(targets, ['developer'], undefined, undefined, true).recommended).toBe(maker)
+    expect(adviseEnvironments(targets, undefined, undefined, new Map([[sandbox.id, 'Denied']]), true).recommended).toBe(maker)
+    for (const restriction of [{canAuthor:false}, {isDefault:true}, {typeConflict:true}] as const) {
+      expect(adviseEnvironments([production, trial, {...sandbox, ...restriction}], ['any'], undefined, undefined, true).recommended).toBeUndefined()
+    }
+    expect(adviseEnvironments(targets).recommended).toBe(maker)
+  })
   it('suggests a developer environment over a sandbox and a sandbox over a trial, and says why for each of the others', () => {
     const advice = adviseEnvironments([production, trial, sandbox, developer, standard, unknown])
     expect(advice.recommended).toBe(developer)

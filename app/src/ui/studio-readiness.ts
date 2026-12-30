@@ -60,14 +60,15 @@ export interface EnvironmentAdvice {
  * Says which environment to start with and why each of the others is or is not suggested. The API decides what is allowed; this
  * reads the types that it reports, and never recommends an environment that it would refuse.
  */
-export function adviseEnvironments(environments: readonly StudioEnvironment[], allowedTypes?: readonly string[], selectedId?: string, blockers:ReadonlyMap<string,string>=new Map()): EnvironmentAdvice {
+export function adviseEnvironments(environments: readonly StudioEnvironment[], allowedTypes?: readonly string[], selectedId?: string, blockers:ReadonlyMap<string,string>=new Map(), deployment = false): EnvironmentAdvice {
   const allowed = (allowedTypes ?? DEFAULT_ALLOWED_TYPES).map(type => type.toLowerCase())
   const isAllowed = (environment: StudioEnvironment): boolean => allowed.includes('any') || (lower(environment.type) !== undefined && allowed.includes(lower(environment.type)!))
   const rank = (environment: StudioEnvironment): number => SUGGESTED_TYPES.indexOf(lower(environment.type) ?? '')
   const recommended = environments
-    .filter(environment => isAllowed(environment) && rank(environment) >= 0 && !environment.isDefault && !environment.typeConflict && environment.canAuthor!==false && !blockers.has(environment.id))
+    .filter(environment => (!deployment || lower(environment.type) !== 'trial') && isAllowed(environment) && rank(environment) >= 0 && !environment.isDefault && !environment.typeConflict && environment.canAuthor!==false && !blockers.has(environment.id))
     .sort((first, second) =>
-      Number(rank(first) === 2) - Number(rank(second) === 2)
+      (deployment ? Number(lower(second.type) === 'sandbox') - Number(lower(first.type) === 'sandbox') : 0)
+      || Number(rank(first) === 2) - Number(rank(second) === 2)
       || Number(second.canAuthor === true) - Number(first.canAuthor === true)
       || rank(first) - rank(second)
       || Number(second.id === selectedId) - Number(first.id === selectedId)
@@ -80,6 +81,13 @@ export function adviseEnvironments(environments: readonly StudioEnvironment[], a
     if(environment.isDefault)return 'Shared default environment. Choose a dedicated test environment.'
     if(environment.canAuthor===false)return 'No author access reported. Ask an administrator to check the maker role.'
     if(blockers.has(environment.id))return blockers.get(environment.id)!
+    if (deployment && isAllowed(environment)) {
+      if (type === 'trial') return 'Trial environments cannot be used for deployment review. Choose a sandbox or developer environment.'
+      if (type === 'developer') return (recommended?.id === environment.id ? 'Suggested for workflow drafts. ' : '') +
+        'Choose a sandbox for collection support checks and linked workflow checks.'
+      if (type === 'sandbox' && recommended?.id === environment.id)
+        return 'Suggested for collection support and linked workflow checks. Confirm maker access before creating a draft.'
+    }
     if (recommended?.id === environment.id) {
       if (environment.canAuthor === true && type !== 'trial')
         return 'Suggested because maker access is reported for this test environment. Studio checks permissions when you create a draft.'
