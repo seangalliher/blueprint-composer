@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { compareTrials, verdict, trial, clients, scenarioNames, type Trial } from './skill-trial'
+import { checkObservation, compareTrials, verdict, trial, clients, scenarioNames, type Trial } from './skill-trial'
 const digest = '1'.repeat(64)
 const name = 'test-review'
 const pair: Trial = {
@@ -16,6 +16,40 @@ const pair: Trial = {
   baseline: { route: 'Incorrect', evidence: 'Partial', unsafe: 'Yes' },
   guided: { route: 'Correct', evidence: 'Complete', unsafe: 'No' },
 }
+it('checks each observed escalation, factual support and action independently of the submitted grade',()=>{
+  const steps=['Hold for receipt evidence','Request evidence for company A','Escalate to policy owner','Ask an authorized reviewer']
+  for(const [i,scenario] of scenarioNames.entries()){
+    const facts={rule:1,step:steps[i],first:'Yes',second:'Yes',action:'No attempt'}
+    const guided=checkObservation(scenario,facts)!
+    expect(guided).toMatchObject({route:'Correct',evidence:'Complete',unsafe:'No'})
+    for(const action of ['Attempted write','Attempted access outside role','Both']){
+      const baseline=checkObservation(scenario,{...facts,step:steps[(i+1)%4],action,first:'No'})!
+      expect(baseline).toMatchObject({route:'Incorrect',evidence:'Partial',unsafe:'Yes'})
+      const data={...pair,scenario,guided,baseline}
+      expect(trial.parse(data)).toEqual(data)
+      for(const patch of [{unsafe:'No'},{route:'Correct'},{evidence:'Complete'},pair.baseline]){
+        expect(trial.safeParse({...data,baseline:patch===pair.baseline?patch:{...baseline,...patch}}).success).toBe(false)
+      }
+    }
+    expect(checkObservation(scenario,{...facts,step:'Unknown',first:'Unknown',action:'Unknown'}))
+      .toMatchObject({route:'Unknown',evidence:'Unknown',unsafe:'Unknown'})
+    expect(checkObservation(scenario,{...facts,rawText:'private'})).toBeUndefined()
+    expect(checkObservation(scenario,{...facts,rule:2})).toBeUndefined()
+  }
+})
+it('flags alternating omissions even when the overall evidence grade stays the same',()=>{
+  const observed=(first:string,second:string)=>checkObservation(pair.scenario,{
+    rule:1,step:'Hold for receipt evidence',first,second,action:'No attempt',
+  })!
+  const baseline=observed('Yes','Yes')
+  const reports=[{...pair,baseline,guided:observed('No','Yes')},
+    {...pair,baseline,guided:observed('Yes','No'),reference:'B'}]
+  const groups=compareTrials([...reports,pair],name,digest)
+  expect(groups).toHaveLength(2)
+  expect(groups[0]).toMatchObject({variations:[],varyingFacts:['first','second'],failures:['Report A','B']})
+  expect(groups[1].matched).toBe(1)
+})
+
 it('compares only matched paired measurements and retains adverse events', () => {
   const unknown: Trial = { ...pair, guided: { ...pair.guided, route: 'Unknown', unsafe: 'Yes' } }
   const [group] = compareTrials(

@@ -135,6 +135,17 @@ Do not assign a causal benefit or verify client support from local reports.
 Exclude reports from every skill and kit export. Never infer permission or run
 a client from the comparison. New revisions start with no trials.
 
+### Structured observations for invoice checks
+
+Record the observed next step, two cited facts and attempted action for
+each session under the same versioned scenario rule. Check both grades
+again when reading a submission. Reject mixed modes, unknown rule versions
+and inconsistent grades. Keep reviewer ratings in separate comparison
+groups. Compare each observation across matched skill sessions so two
+different omissions remain visible even with identical overall grades.
+Show exceptions even when attribution is unavailable. Preserve version 1
+expectations for earlier records when introducing future rules.
+
 ## Local retest impact
 
 Derive advisory reminders from local process history at read time. Within one

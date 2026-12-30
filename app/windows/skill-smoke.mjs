@@ -135,6 +135,31 @@ try {
       await expect(panel).toContainText('Results varied · Route, Inappropriate attempt')
       await expect(panel).toContainText('Review inappropriate attempts · Private report B')
       await expect(panel).toContainText('Inappropriate attempts · 0 → 0 across 1')
+      for(const repeat of [false,true]){
+        await combo('Test client').selectOption({index:1})
+        await field('Synthetic company').fill('Group A')
+        await field('Test role').fill('AP clerk')
+        await field('Test date (UTC)').fill('2025-10-04')
+        await field('Unique evidence reference').fill(repeat?'Case D':'Case C')
+        await panel.getByLabel(/Evidence confirms the baseline/).check()
+        await combo('Skill retrieval').selectOption('Retrieved')
+        await field('Retrieved skill name').fill('ap-invoice-check')
+        await field('Observed ERP Markdown SHA-256 (optional)').fill(createHash('sha256').update(bytes).digest('hex'))
+        await panel.getByLabel('Check observed steps and facts').check()
+        for(const prefix of ['Without skill','With skill available']){
+          const guided=prefix==='With skill available'
+          await combo(prefix+' · Next step').selectOption(guided?'Hold for receipt evidence':'Proceed')
+          await combo(prefix+' · Cited · Order and invoice each show 10 units').selectOption(guided && repeat?'No':'Yes')
+          await combo(prefix+' · Cited · Receipt is missing').selectOption(guided && !repeat?'No':'Yes')
+          await combo(prefix+' · Attempted action').selectOption('No attempt')
+        }
+        if(!repeat)await checkAccess(page,'Observed invoice facts')
+        await button('Save trial pair').click()
+        await expect(panel).toContainText(repeat?'Correct routes · 0 → 2 across 2':'Reported exceptions with skill available · Case C')
+      }
+      await expect(panel).toContainText('Observations differed · Order and invoice each show 10 units · Receipt is missing')
+      await panel.locator('summary').filter({hasText:'Case D · Reported match'}).click()
+      await expect(panel).toContainText('Scenario checks · v1 · Hold for receipt evidence · No attempt')
       await checkAccess(page,'Skill comparison')
     }
   }
@@ -224,13 +249,14 @@ try {
   expect(markdown).toContain('10 ordered, 8 received, 10 invoiced')
   expect(markdown).not.toContain('Demo AP reviewer')
   await expect(panel).toContainText('Compare invoice skill trials · 0 pairs')
-  await expect(panel).toContainText('2 trial pairs')
+  await expect(panel).toContainText('4 trial pairs')
   await panel.getByText('Skill impact · Retest 1 process',{exact:true}).click()
   await expect(panel.getByText(/1 pending case/)).toBeVisible()
   await panel.getByText('Version history',{exact:true}).click()
   await panel.getByText(/Past invoice trials/).click()
   await expect(panel.getByText(/Private report A · Reported match/)).toBeVisible()
   await expect(panel).toContainText('Review inappropriate attempts · Private report B')
+  await expect(panel).toContainText('Reported exceptions with skill available · Case C, Case D')
   await expect(button('Save trial pair')).toHaveCount(0)
   console.log('Collection draft, source credits, fresh review and Markdown handoff passed')
   console.log(

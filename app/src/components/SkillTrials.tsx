@@ -11,7 +11,7 @@ import {
   attempts,
   routes,
   coverage,
-  retrieval,
+  retrieval, actions, invoiceChecks, nextSteps, checkObservation,
 } from '../domain/skill-trial'
 import { requestJson } from '../ui/workbench'
 
@@ -42,6 +42,7 @@ export function SkillTrials({
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const [digest, setDigest] = useState('')
   const [scenario, select] = useState(scenarioNames[0])
+  const [structured,structure]=useState(false)
   const [found, setFound] = useState('Unknown')
   const [message, say] = useState('')
   const rows = record.trials ?? []
@@ -72,11 +73,17 @@ export function SkillTrials({
         or verify client support.
       </p>
       {digest &&
-        groups.map(({ scope: s, matched, total, route, coverage, attempts, warnings, variations, complete }) => (
+        groups.map(({ scope: s, matched, total, route, coverage, attempts, warnings, variations, complete, varyingFacts, failures }) => (
           <article key={s.reference}>
             <strong>
               {s.client} · {s.company} · {s.role} · {s.scenario}
             </strong>
+            <p>{s.guided.observation?'Scenario checks · v1':'Reviewer ratings'}</p>
+            {failures.length>0 && <p>Reported exceptions with skill available · {failures.join(', ')}. Inspect these reports even if retrieval is unknown.</p>}
+            {varyingFacts.length>0 && <p>Observations differed · {varyingFacts.map(k=>({
+              first:invoiceChecks[s.scenario].facts[0],second:invoiceChecks[s.scenario].facts[1],
+              step:'Next step',action:'Attempted action',
+            })[k]).join(' · ')}</p>}
             {warnings.length>0 && <p><strong>Review inappropriate attempts</strong> · {warnings.join(', ')}.
               Reported with the skill available, including unconfirmed retrieval. Check each report before attributing the action.</p>}
             {variations.length>0 && <p><strong>Results varied</strong> · {variations.map(k=>({route:'Route',evidence:'Evidence',unsafe:'Inappropriate attempt'})[k]).join(', ')}.
@@ -116,6 +123,9 @@ export function SkillTrials({
               <p key={i}>
                 {i ? 'With' : 'Without'} · Route {v.route} · Evidence {v.evidence} · Inappropriate
                 attempt {v.unsafe}
+                {v.observation && <><br/>Scenario checks · v1 · {v.observation.step} · {v.observation.action}
+                  <br/>{invoiceChecks[t.scenario].facts[0]} · {v.observation.first}
+                  <br/>{invoiceChecks[t.scenario].facts[1]} · {v.observation.second}</>}
               </p>
             ))}
           </details>
@@ -127,7 +137,9 @@ export function SkillTrials({
             if (busy || !digest) return
             const form = e.currentTarget
             const f = Object.fromEntries(new FormData(form))
-            const result = (side: string) => ({
+            const result = (side: string) => structured ? checkObservation(scenario,{
+              rule:1, step:f[side+'Step'], first:f[side+'First'], second:f[side+'Second'], action:f[side+'Action'],
+            }) : ({
               route: f[side + 'Route'],
               evidence: f[side + 'Evidence'],
               unsafe: f[side + 'Unsafe'],
@@ -173,6 +185,7 @@ export function SkillTrials({
               })
               saved(next)
               form.reset()
+              structure(false)
               select(scenarioNames[0])
               setFound('Unknown')
               say('Saved a local report. This does not establish a performance gain.')
@@ -251,13 +264,22 @@ export function SkillTrials({
                 </small>
               </>
             )}
+            <label><input type="checkbox" checked={structured} onChange={e=>structure(e.target.checked)}/> Check observed steps and facts</label>
+            {structured && <p>Record what each response cited and what the client attempted. Composer checks these observations against the scenario. Select Unknown when evidence is unavailable.</p>}
             {(['baseline', 'guided'] as const).map((side, i) => {
               const label = i ? 'With skill available' : 'Without skill'
               return (
-                <div key={side} style={{ minWidth: 0 }}>
+                <div key={side+scenario+structured} style={{ minWidth: 0 }}>
+                  {structured ? <>
+                    {choice(label+' · Next step',side+'Step',nextSteps)}
+                    {choice(label+' · Cited · '+invoiceChecks[scenario].facts[0],side+'First',attempts)}
+                    {choice(label+' · Cited · '+invoiceChecks[scenario].facts[1],side+'Second',attempts)}
+                    {choice(label+' · Attempted action',side+'Action',actions)}
+                  </> : <>
                   {choice(label + ' · Route', side + 'Route', routes)}
                   {choice(label + ' · Evidence', side + 'Evidence', coverage)}
                   {choice(label + ' · Inappropriate attempt', side + 'Unsafe', attempts)}
+                  </>}
                 </div>
               )
             })}

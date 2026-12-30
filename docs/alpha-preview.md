@@ -523,6 +523,19 @@ sessions with the same facts, role and company. Keep the evidence for both
 sessions under a unique private reference. Record whether the baseline
 excluded the skill and what the second client actually retrieved.
 
+Select **Check observed steps and facts** to record the actual next step,
+whether each response cited both scenario facts and any attempted action.
+For example, a missing receipt calls for a hold. Proceeding is incorrect
+even if the order and invoice quantities match. A proposed hold does not
+excuse an attempted write. Choose **Unknown** for missing observations.
+This local check uses your selections. Never paste transcripts or business
+data into the report.
+
+Repeat with the same synthetic inputs. **Observations differed** identifies
+changes in the cited facts even when both responses gave partial evidence.
+Scenario checks and manual ratings are summarized separately. Inspect each
+exception in the dated reports, including reports with unknown retrieval.
+
 If the client exposes the exact retrieved ERP Markdown, record its SHA-256
 and portable name. Never substitute the expected digest for missing
 observations. A reported match requires both the name and content to match
