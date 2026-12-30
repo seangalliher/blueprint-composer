@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { compareRetest, firstReviewTimes, inspectSuggestion, portableTrial, readTrial, shareQuestions, shareRequest, trialInput, openTrials, trialCase, trialSummary, trialPolicy, type Trial } from './invoice-trial'
+import { reconcileFeedback, compareRetest, firstReviewTimes, inspectSuggestion, portableTrial, readTrial, shareQuestions, shareRequest, trialInput, openTrials, trialCase, trialSummary, trialPolicy, type Trial, type Topic } from './invoice-trial'
 
 const initial:Trial={
   id:'first',company:'A',process:'p',version:1,processVersion:1,revision:1,blueprint:'design',
@@ -8,6 +8,23 @@ const initial:Trial={
   expected:'AP - routine review',result:'Buyer - verify price',action:'Request a revision',
 }
 const pass:Trial={...initial,id:'second',action:'Accept local result',previous:initial.id,result:initial.expected}
+it('recovers only a matching trial appended after the original history',()=>{
+  const company='16b53cb6-5754-4a4f-8403-451b981b8371'
+  const before={...initial,company,id:'36b53cb6-5754-4a4f-8403-451b981b8371'}
+  const input={company,process:'p',version:2,fingerprint:'a'.repeat(64),previous:before.id,retry:before.id,
+    expected:initial.expected,action:pass.action,owner:' Controller ',feedback:' Same case ',topics:['evidence'] as Topic[]}
+  const row={...pass,...input,owner:'Controller',feedback:'Same case'}
+  const check=(...history:Trial[])=>reconcileFeedback(input,[before],history)
+  expect(check(row,before)).toBe('found')
+  expect(check(before)).toBe('missing')
+  expect(check(row)).toBe('changed')
+  expect(check(row,row,before)).toBe('changed')
+  for(const change of [{previous:null},{retry:null},{topics:undefined},{feedback:'Other'},{owner:'Buyer'},
+    {action:'Investigate' as const},{fingerprint:'b'.repeat(64)},{company:before.id},{version:3},{process:'other'},{id:before.id}])
+    expect(check({...row,...change},before)).toBe('changed')
+  expect(check({...before,feedback:'Edited'})).toBe('changed')
+})
+
 it('compares against the selected rehearsal and separates policy from expectations',()=>{
   const revised={...pass,version:4,processVersion:3,percent:2,revision:2}
   expect(compareRetest(initial,revised)).toEqual({

@@ -56,6 +56,20 @@ export type Trial = z.infer<typeof trialInput> & {
   result:string; source:string; sourceVersion:number
 }
 
+// A lost response is not permission to submit another review. Only accept a
+// single matching append to the journal the reviewer actually saw.
+export function reconcileFeedback(input:unknown,before:Trial[],after:Trial[]) {
+  const attempted=trialInput.safeParse(input)
+  if(!attempted.success || attempted.data.previous!==(before[0]?.id ?? null)) return 'changed'
+  const offset=after.length-before.length
+  if((offset!==0 && offset!==1) || before.some((row,i)=>JSON.stringify(row)!==JSON.stringify(after[i+offset]))) return 'changed'
+  if(!offset) return 'missing'
+  const row=after[0]
+  if(!row?.id || row.scenario!==trialCase || before.some(item=>item.id===row.id)) return 'changed'
+  const recorded=trialInput.safeParse(Object.fromEntries(Object.keys(trialInput.shape).map(key=>[key,row[key as keyof Trial]])))
+  return recorded.success && JSON.stringify(recorded.data)===JSON.stringify(attempted.data) ? 'found' : 'changed'
+}
+
 // Both lists come from the same local journal. A clock correction must
 // never turn a later review into the first one.
 export function firstReviewTimes(history:Trial[], designs:Pick<import('./company-design').Proposal,'company'|'version'|'fingerprint'|'date'>[]) {

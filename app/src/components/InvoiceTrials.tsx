@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { checkPriceRule, currentStep, type CompanyView } from '../domain/company-design'
-import { compareRetest, firstReviewTimes, openTrials, trialSummary, trialPolicy, type TrialSummary, portableTrial, inspectSuggestion, questions, shareQuestions, shareRequest, type ReviewRequest, topics, type Topic, type TrialSuggestion, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
+import { reconcileFeedback, compareRetest, firstReviewTimes, openTrials, trialSummary, trialPolicy, type TrialSummary, portableTrial, inspectSuggestion, questions, shareQuestions, shareRequest, type ReviewRequest, topics, type Topic, type TrialSuggestion, trialActions, trialResult, trialRoutes, type Trial } from '../domain/invoice-trial'
 import { downloadText, requestJson } from '../ui/workbench'
 import './InvoiceTrials.css'
 
@@ -63,6 +63,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
   const [action,decide]=useState('')
   const [busy,wait]=useState(false)
   const [message,say]=useState('')
+  const [pendingSave,hold]=useState('')
   const [imported,preview]=useState<TrialSuggestion>()
   const [selected,pick]=useState<Topic[]>([])
   const [reference,attach]=useState<ReviewRequest>()
@@ -87,20 +88,41 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
     preview(undefined)
     say('')
   }
-  async function save() {
+  function confirm(items:Trial[],message:string) {
+    scope.onTrial?.(trialSummary(items))
+    saved(items)
+    reset('')
+    hold('')
+    say(message)
+  }
+  async function checkHistory(body:string) {
     wait(true)
+    hold(body)
+    say('Checking saved feedback…')
     try {
-      const items=await requestJson<Trial[]>('/api/invoice-trials',{method:'POST',body:JSON.stringify({
-        company:scope.company,process:scope.process,version:latest.version,fingerprint:view.fingerprint,
-        topics:selected.length ? selected : undefined,
-        previous:history[0]?.id ?? null,retry:retry?.id ?? null,owner,feedback,action,expected,reference,
-      })})
-      scope.onTrial?.(trialSummary(items))
-      saved(items)
-      reset('')
-      say('Feedback saved to this company. The design and services stayed unchanged.')
-    } catch { say('Save unconfirmed. Reopen the company and check the history and original invoice steps before retrying.') }
+      const items=await requestJson<Trial[]>('/api/invoice-trials/'+encodeURIComponent(scope.company)+'/'+encodeURIComponent(scope.process))
+      const outcome=reconcileFeedback(JSON.parse(body),history,items)
+      if(outcome==='found') confirm(items,'Found matching feedback in local history. No second review was sent.')
+      else if(outcome==='missing'){
+        hold('')
+        say('No new review found. Your notes are here. Check the current design and try saving again.')
+      } else say('The trial history changed. Copy your notes and reopen the company to review the latest decisions before saving.')
+    } catch { say('Could not check local history. Your notes are here. Check again before saving.') }
     finally { wait(false) }
+  }
+  async function save() {
+    if(pendingSave || busy) return
+    wait(true)
+    const body=JSON.stringify({
+      company:scope.company,process:scope.process,version:latest.version,fingerprint:view.fingerprint,
+      topics:selected.length ? selected : undefined,
+      previous:history[0]?.id ?? null,retry:retry?.id ?? null,owner,feedback,action,expected,reference,
+    })
+    try {
+      const items=await requestJson<Trial[]>('/api/invoice-trials',{method:'POST',body})
+      confirm(items,'Feedback saved to this company. The design and services stayed unchanged.')
+      wait(false)
+    } catch { await checkHistory(body) }
   }
   async function inspect(file:File) {
     wait(true)
@@ -114,7 +136,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
   }
   return <>
     <p>Local simulation · Order and receive one unit at $100. The supplier bills $101.50. Nothing was posted. Who should check the price?</p>
-    {ready && result ? <fieldset disabled={busy}>
+    {ready && result ? <fieldset disabled={busy || !!pendingSave}>
       <legend>{p.owner} · {links[0].label}</legend>
       <p ref={heading} tabIndex={-1}>Saved company design v{latest.version} · Target {price.points===100?1:2}% · Adopted blueprint v{p.revision} · {p.priceRule}%</p>
       {retry ? <>
@@ -175,6 +197,10 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
       </>}
     </fieldset> : <p>Save a current Dynamics 365 company design with a 1% or 2% tolerance linked to the invoice price decision. Reopen the process to rehearse it.</p>}
     {message && <p role="status">{message}</p>}
+    {pendingSave && !busy && <>
+      <label>Notes to copy<textarea readOnly value={feedback} onFocus={e=>e.target.select()}/></label>
+      <button type="button" onClick={()=>void checkHistory(pendingSave)}>Check saved feedback</button>
+    </>}
     {history.length>0 && <p><strong>Local rehearsal history</strong> · Open follow-ups · {pending.length}</p>}
     {pending.length>0 && <p>Open trial {pending.map(x=>x.number).join(', ')} and choose Retest this case. A separate passing trial leaves earlier feedback open.</p>}
     {history.map((item,index)=>{
@@ -206,7 +232,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
             <button type="button" onClick={()=>downloadText('invoice-feedback.json',shareRequest(item))}>Export feedback request</button>
           </details>}
         </>}
-        {ready && <button type="button" disabled={busy || unsaved} onClick={()=>{reset(item.expected,item);heading.current?.focus()}}>Retest this case</button>}
+        {ready && <button type="button" disabled={busy || !!pendingSave || unsaved} onClick={()=>{reset(item.expected,item);heading.current?.focus()}}>Retest this case</button>}
         <button type="button" onClick={()=>downloadText('invoice-expectation.json',portableTrial(item))}>Export expectation only</button>
       </details>
     })}

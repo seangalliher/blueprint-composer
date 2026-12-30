@@ -1711,6 +1711,11 @@ Use the supplied invoice workflow with a current 1% or 2% company tolerance
 linked to the price decision. The simulation uses the adopted rule. A new
 company setting alone leaves the workflow unchanged.
 
+If a confirmation is lost, Composer checks local history. **Check saved feedback**
+repeats only that lookup. If another review arrived, copy your notes before
+reopening the company to compare decisions. If no review arrived, check the
+design and save again.
+
 1. With a 2% workflow, expect the buyer to check $101.50 against $100.
    Routine AP review is the simulated result. Enter a role, explain the
    mismatch and choose **Request a revision**. Save before leaving.

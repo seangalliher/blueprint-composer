@@ -25,6 +25,11 @@ a decision, reviewer, target, free text or reported execution result.
 Connected trials require separate authorization and evidence. Local results
 cannot establish sandbox readiness, approve a change or trigger deployment.
 
+After a lost save response, read the local journal without resubmitting.
+Only confirm a single matching append after the same prior review IDs.
+Compare all normalized input fields including the original request and retry.
+Keep notes visible while history is unavailable or has diverged.
+
 ## Validation
 
 Rehearse one unit at $101.50 against $100. Preserve the original 2% result
