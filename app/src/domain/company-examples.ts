@@ -43,6 +43,7 @@ export type SampleReview = {
   label:string
   companyVersion:number
   saved:SampleReceipt[]
+  unavailable:number[]
   added:number
   unchanged:number
   conflicts:string[]

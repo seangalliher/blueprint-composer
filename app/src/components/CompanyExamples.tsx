@@ -28,21 +28,24 @@ export function CompanyExamples({target,examples,load}:{
       say('Could not verify the company and pack. Reopen Compare and try again.')
     } finally { wait(false) }
   }
-  const next=review?.conflicts.length && unusedSeed(examples.config.seed,review.saved.map(r=>r.config.seed))
+  const blocked=review?.unavailable.includes(examples.config.seed)
+  const next=review && (blocked || review.conflicts.length) &&
+    unusedSeed(examples.config.seed,[...review.unavailable,...review.saved.map(r=>r.config.seed)])
   const preview=next ? generateExamples({...examples.config,seed:next}) : undefined
   return <section aria-label="Company samples">
     <button className="button button-secondary" disabled={busy} onClick={()=>void check()}>Review company samples</button>
     {review && <>
       <p><strong>{review.label} · Local rehearsal</strong> · Blueprint v{target.revision}<br/>
         {examples.config.specialty} · Seed {examples.config.seed} · Six cases. No connection to Dynamics 365.</p>
-      {!review.existing && <p>{review.added} new records including the vendor, orders, receipts, invoices and sample note.</p>}
+      {review.unavailable.length>0 && <p role="status">Could not verify saved samples for seeds {review.unavailable.join(', ')}. These records remain untouched. Check your workspace backup or use a different seed.</p>}
+      {!blocked && !review.existing && <p>{review.added} new records including the vendor, orders, receipts, invoices and sample note.</p>}
       {review.existing && review.conflicts.length>0 && <p>
         Saved · {review.existing.config.specialty} · {review.existing.config.region} · {review.existing.config.scale}<br/>
         Proposed · {examples.config.specialty} · {examples.config.region} · {examples.config.scale}<br/>
         Your saved cases are unchanged.
       </p>}
-      {review.conflicts.length>0 ? <>
-      <details>
+      {blocked || review.conflicts.length>0 ? <>
+      {!blocked && <details>
         <summary>{review.conflicts.length} conflicting records · {review.unchanged} unchanged. Choose another seed.</summary>
         <p>Saved → Proposed</p>
         {review.differences.map(({scenario,ids,changes})=><section key={scenario}>
@@ -50,7 +53,7 @@ export function CompanyExamples({target,examples,load}:{
           <ul>{changes.map(change=><li key={change}>{change}</li>)}</ul>
           <small>{ids.join(', ')}</small>
         </section>)}
-      </details>
+      </details>}
       {preview && <p>Keep the proposed settings with new IDs. The new unit price will be {preview.currency} {(preview.rows[0].order.unitMinor/100).toFixed(2)}. Review before saving.<br/>
         <button className="button button-secondary" disabled={busy} onClick={()=>load(preview)}>Preview seed {next}</button>
       </p>}

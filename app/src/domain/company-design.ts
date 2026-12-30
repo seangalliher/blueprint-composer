@@ -392,6 +392,7 @@ export type CompanyView = {
   history: Proposal[]
   observations: Record<string, number>
   rehearsals?: {
+    unavailable?:number[]
     packs:Pick<import('./company-examples').SampleReceipt,'config'|'process'|'revision'|'time'>[]
     trials:import('./invoice-trial').TrialSummary[]
   }

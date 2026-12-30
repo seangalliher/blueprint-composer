@@ -196,10 +196,11 @@ export function ImplementationProgress({view,draft,dirty,go,inspect,selectedSett
       </div>)}
       <button type="button" onClick={()=>go('Business Core')}>Inspect process dependencies</button>
     </Stage>
-    {view.rehearsals && (view.rehearsals.packs.length>0 || view.rehearsals.trials.length>0) &&
+    {view.rehearsals && (view.rehearsals.packs.length>0 || view.rehearsals.trials.length>0 || !!view.rehearsals.unavailable?.length) &&
       <Stage icon={<FlaskConical/>} title="Local rehearsals" owner={owner}
         status={'Saved packs · '+view.rehearsals.packs.length+' / Processes tested · '+view.rehearsals.trials.length+(pending?' / Open follow-ups · '+pending:'')}>
         <p>These examples stay in Composer. They do not confirm sandbox data, workflow runs or deployment.</p>
+        {!!view.rehearsals.unavailable?.length && <p>Could not verify saved samples for seeds {view.rehearsals.unavailable.join(', ')}. These packs are excluded from the count. Check your workspace backup before reusing them.</p>}
         {view.rehearsals.packs.length>0 && <>
           <strong>Saved sample packs</strong>
           <p>Open the invoice process and choose Compare → Sample records → Review company samples to replay six cases.</p>

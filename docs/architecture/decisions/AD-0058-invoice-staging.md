@@ -19,6 +19,12 @@ Regenerate canonical data on the server, compare again in a transaction
 and reject collisions. Retrying identical data reuses the original receipt.
 Opening a pack changes only the examples in the local lab.
 
+Before listing or comparing a pack, check the stored records against the
+generator, receipt, company, seed and original process and blueprint revisions.
+Exclude inconsistent entries from rehearsal counts and replay, preserve their
+seeds and allow the remaining samples to open. Local consistency checks cannot
+prove authorship or replace a workspace backup.
+
 ## Validation
 
 Check independent companies, invalid inputs, stale revisions, retry after

@@ -85,6 +85,22 @@ try {
   await expect(samples.getByText(/19 new records/)).toBeVisible()
   await button('Save six cases for Joint venture').click()
   await expect(samples.getByText(/Already saved/)).toBeVisible()
+  // The store test exercises actual damaged rows. Simulate its response for one UI review.
+  await page.route('**/api/company-invoice-samples',async route=>{
+    const response=await route.fetch()
+    const review=await response.json()
+    await route.fulfill({response,json:{...review,existing:undefined,saved:[],unavailable:[review.existing.config.seed]}})
+  },{times:1})
+  {
+    await button('Review company samples').click()
+    await expect(samples.getByText(/Could not verify saved samples/)).toBeVisible()
+    await expect(samples.getByLabel('Open saved samples')).toHaveCount(0)
+    await expect(button('Save six cases for Joint venture')).toHaveCount(0)
+    await expect(button('Preview seed 2')).toBeVisible()
+    await checkAccess(page,'Unavailable company sample')
+  }
+  await button('Review company samples').click()
+  await expect(samples.getByText(/Already saved/)).toBeVisible()
   await samples.getByText('Practice recovering an interrupted setup').click()
   const lookup = samples.getByLabel('Simulated receipt lookup')
   const retry = button('Simulate retry of missing records')

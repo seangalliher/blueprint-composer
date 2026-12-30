@@ -1660,6 +1660,32 @@ export class BlueprintStore {
     return companyInvoicePlan(source, base, process, blueprint, options)
   }
 
+  private companySampleHistory(company:string,seed?:number) {
+    const saved:SampleReceipt[]=[]
+    const unavailable:number[]=[]
+    let previous:ReturnType<typeof readExamples>|undefined
+    const positive=z.number().int().positive()
+    const schema=z.object({
+      company:z.literal(company),companyVersion:positive,process:z.string().min(1),processVersion:positive,
+      blueprint:z.string().min(1),revision:positive,format:z.string(),config:z.unknown(),time:z.string().datetime(),
+    }).strict()
+    for(const row of this.database.prepare('SELECT seed,receipt,pack FROM company_invoice_samples WHERE company=? ORDER BY rowid DESC').iterate(company)){
+      try {
+        const receipt=schema.parse(JSON.parse(String(row.receipt)))
+        const pack=readExamples(String(row.pack))
+        if(row.seed!==pack.config.seed || receipt.format!==pack.format || !isDeepStrictEqual(receipt.config,pack.config) ||
+          this.getProcessRevision(receipt.process,receipt.processVersion)?.snapshot.blueprintId!==receipt.blueprint ||
+          !this.getBlueprintRevision(receipt.blueprint,receipt.revision)) throw Error('Inconsistent local sample')
+        saved.push({...receipt,config:pack.config})
+        if(row.seed===seed) previous=pack
+      } catch {
+        // A damaged entry still owns its seed. Never regenerate it from the receipt alone.
+        unavailable.push(Number(row.seed))
+      }
+    }
+    return {saved,unavailable,previous}
+  }
+
   companyExamples(value:unknown):SampleReview {
     const positive=z.number().int().positive()
     const input=z.object({
@@ -1684,23 +1710,21 @@ export class BlueprintStore {
         if(!last?.changeReason.startsWith('Owner review recorded · Prevention · ') ||
           !parent || !invoiceRoles(parent.snapshot,collection)) throw new ApiError('VERSION_CONFLICT')
       }
-      const row=this.database.prepare('SELECT pack, receipt FROM company_invoice_samples WHERE company=? AND seed=?')
-        .get(company.id,seed)
-      const previous=row && readExamples(String(row.pack))
+      const {saved,unavailable,previous}=this.companySampleHistory(company.id,seed)
+      const blocked=unavailable.includes(seed)
       const diff=compareSamples(pack,previous)
-      let existing=row && JSON.parse(String(row.receipt)) as SampleReceipt
+      let existing=saved.find(item=>item.config.seed===seed)
       if(input.confirmCompanyVersion!==undefined){
-        if(previous && JSON.stringify(previous)!==JSON.stringify(pack)) throw new ApiError('VERSION_CONFLICT')
+        if(blocked || (previous && JSON.stringify(previous)!==JSON.stringify(pack))) throw new ApiError('VERSION_CONFLICT')
         if(!existing){
           existing={company:company.id,companyVersion:company.version,process:p.id,processVersion:p.version,
             blueprint:b.id,revision:b.version,format:pack.format,config:pack.config,time:new Date().toISOString()}
           this.database.prepare('INSERT INTO company_invoice_samples (company,seed,receipt,pack) VALUES (?,?,?,?)')
             .run(company.id,seed,JSON.stringify(existing),JSON.stringify(pack))
+          saved.unshift(existing)
         }
       }
-      const saved=this.database.prepare('SELECT receipt FROM company_invoice_samples WHERE company=? ORDER BY rowid DESC')
-        .all(company.id).map(r=>JSON.parse(String(r.receipt)) as SampleReceipt)
-      return {label:companyLabel(company),companyVersion:company.version,...diff,saved,existing}
+      return {label:companyLabel(company),companyVersion:company.version,...diff,added:blocked?0:diff.added,saved,existing,unavailable}
     })
   }
 
@@ -3376,11 +3400,8 @@ export class BlueprintStore {
     }
     // Local rehearsal history belongs outside the design fingerprint. Saving a
     // sample must never invalidate a plan or turn it into deployment evidence.
-    const packs=this.database.prepare('SELECT receipt FROM company_invoice_samples WHERE company=? ORDER BY rowid DESC')
-      .all(id).map(row=>{
-        const {config,process,revision,time}=JSON.parse(String(row.receipt)) as SampleReceipt
-        return {config,process,revision,time}
-      })
+    const {saved:verifiedSamples,unavailable}=this.companySampleHistory(id)
+    const packs=verifiedSamples.map(({config,process,revision,time})=>({config,process,revision,time}))
     const byProcess=new Map<string,Trial[]>()
     for (const row of this.database.prepare('SELECT record FROM invoice_trials WHERE company=? ORDER BY rowid DESC').iterate(id)) {
       const trial=JSON.parse(String(row.record)) as Trial
@@ -3403,7 +3424,7 @@ export class BlueprintStore {
         .map(a=>this.getProcess(a.processId)?.name ?? a.processId)
       return processes.length ? [{id:t.id,name:t.name,finance:t.finance,processes}] : []
     })
-    return {current,...(linkedRequirements.length?{linkedRequirements}:{}),...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
+    return {current,...(linkedRequirements.length?{linkedRequirements}:{}),...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials,...(unavailable.length?{unavailable}:{})},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
   recordFinanceCheck(value:unknown) {
     const receipt = financeReceipt.parse(value)

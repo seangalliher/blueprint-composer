@@ -120,6 +120,27 @@ it('previews company samples, reconciles retries and refuses same-seed changes a
     expect(db.companyExamples(south).saved).toEqual([])
     expect(db.companyExamples({...south,pack:alternate.pack,confirmCompanyVersion:1}).existing?.company).toBe(south.company)
     expect(db.companyExamples(north).saved).toEqual([receipt])
+    const other={...confirm,pack:JSON.stringify(generateExamples({...standard,seed:2}))}
+    const intact=db.companyExamples(other).existing
+    {
+      const replace=db['database'].prepare('UPDATE company_invoice_samples SET receipt=?,pack=? WHERE company=? AND seed=1')
+      for(const [source,data] of [
+        ['{',north.pack],[JSON.stringify(receipt),'{'],[JSON.stringify(receipt),alternate.pack],
+        [JSON.stringify({...receipt,company:south.company}),north.pack],
+        [JSON.stringify({...receipt,process:south.process}),north.pack],
+        [JSON.stringify({...receipt,revision:999}),north.pack],
+        [JSON.stringify(intact),other.pack],
+      ]){
+        replace.run(source,data,north.company)
+        expect(db.companyExamples(north)).toMatchObject({added:0,saved:[intact],unavailable:[1]})
+        expect(()=>db.companyExamples(confirm)).toThrow()
+        expect(db.companyDesign(north.company)).toMatchObject({fingerprint:before,rehearsals:{unavailable:[1],packs:[{config:{seed:2}}]}})
+        expect(db.companyExamples(south).unavailable).toEqual([])
+        expect(db.companyExamples(other).existing).toEqual(intact)
+      }
+      replace.run(JSON.stringify(receipt),north.pack,north.company)
+      expect(db.companyExamples(north).saved).toEqual([intact,receipt])
+    }
   } finally {
     db.close()
     rmSync(path,{recursive:true,force:true})
