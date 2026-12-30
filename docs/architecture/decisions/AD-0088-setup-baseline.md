@@ -59,3 +59,12 @@ the last thirty revisions. A new draft never designates itself. Apply the
 later of review and effective date to observations. Retain earlier decisions
 and follow-ups, without carrying exceptions into a new approval. This record
 is workspace-only. Do not export it or change any external system.
+
+## Recheck evidence across consecutive saves (#139)
+
+Use one review and effective date for both sides. Compare adjacent saved
+designs only within the same company, entity and environment. A later save
+or paste is not a later observation. Compare reported read instants from
+the same ledger host or calendar days from the same manual source. Keep
+mixed sources and uncertain timing separate. Show missing coverage and
+retain prior discrepancies without inferring deletion or closing a decision.

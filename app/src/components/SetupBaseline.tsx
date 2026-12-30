@@ -5,7 +5,18 @@ import { followUpLabel, useSetupJournal } from './useSetupJournal'
 import { useState } from 'react'
 import type { CompanyView, Design } from '../domain/company-design'
 import { eligibleBaseline, baselineReport } from '../domain/setup-baseline'
+import { recheckSetup } from '../domain/setup-recheck'
+import type { SetupFinding } from '../domain/setup-follow-up'
 import { settingUsage } from '../domain/setup-plan'
+
+function SavedReading({version,row}:{version:number;row:SetupFinding}){
+  return <p>
+    <strong>v{version} · {row.finding}</strong>
+    {row.manual && <><br/>Entry · <bdi>{row.manual.value ?? 'Reported absent'}</bdi> · {row.manual.date} · <bdi>{row.manual.source}</bdi></>}
+    {row.imported && <><br/>Ledger · <bdi>{row.imported.value}</bdi> · {row.imported.readAt ?? 'Read time unknown'} · {row.imported.host}</>}
+    {!row.manual && !row.imported && ' · No observation'}
+  </p>
+}
 
 export function SetupBaseline({
   view,
@@ -37,6 +48,7 @@ export function SetupBaseline({
   const base = choices.find((r) => String(r.version) === selected)
   const historical=!!prior&&prior.baseline!==base?.version
   const rows = base && baselineReport(company, draft, base, historical?undefined:prior?.effective)
+  const pair = base && !dirty && recheckSetup(view,base,historical?undefined:prior?.effective)
   const coverage = rows?.filter((r) => r.comparable).length
   const differences = rows?.filter(
     (r) => r.comparable && r.finding !== 'Matches baseline' && r.finding !== 'Design change only',
@@ -95,6 +107,17 @@ export function SetupBaseline({
               <p>
                 Local comparison only. A review cannot prove deployment. Entries have day precision. A reported ledger read must be on or after review. Import time alone cannot establish drift.
               </p>
+              {pair && <details className="setup-recheck">
+                <summary>Compare saved evidence · v{pair.previous} → v{pair.current}</summary>
+                <p>Both saves use the selected baseline v{base.version}. A new save alone cannot confirm a fresh check.
+                  Missing evidence does not mean a setting was removed. Follow-ups stay open for review.</p>
+                {pair.rows.map(({before,after,status})=><details key={after.key}>
+                  <summary>{after.label} · {status}</summary>
+                  Reviewed · <bdi>{after.expected || 'Unset'}</bdi>
+                  <SavedReading version={pair.previous} row={before}/>
+                  <SavedReading version={pair.current} row={after}/>
+                </details>)}
+              </details>}
               {journal.error && (
                 <p role="alert">
                   Follow-up status is uncertain. Reopen the company design and check decision history before

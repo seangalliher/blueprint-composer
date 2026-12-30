@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { recheckSetup } from './setup-recheck'
 import { baselineReport } from './setup-baseline'
 import { emptyFoundation } from './core-foundation'
 import type { Design, Proposal } from './company-design'
@@ -105,6 +106,32 @@ it('requires matching reviewed company and environment', () => {
   for (const next of [{ entity: 'S2' }, { environmentId: crypto.randomUUID() }, { environmentId: '' }]) {
     expect(baselineReport(company, { ...draft, core: { ...core, ...next } }, base)).toBeUndefined()
   }
+})
+
+it('distinguishes later ledger reads from pastes, changed sources and incomplete scans',()=>{
+  function saved(version:number,calendar:string,day:number,host='example.operations.dynamics.com'){
+    const ledgerImport={host,environmentId,readAt:'2025-01-0'+day+'T13:00:00Z',importedAt:'2025-01-0'+version+'T14:00:00Z',
+      values:{calendar,ledger:'Main',currency:'USD',entity:'S1',companyLedger:'Books'}}
+    return {...base,version,draft:{...draft,core:{...core,ledgerImport}}}
+  }
+  const current={company:{...company,name:'Buyer',version:1}}
+  const a=saved(4,'Retail',3)
+  function compare(b:Proposal,previous:Proposal=a,effective?:string){
+    return recheckSetup({current,history:[b,previous]},base,effective)?.rows.find(r=>r.after.key==='calendar')?.status
+  }
+  expect(compare(saved(5,'Annual',4))).toBe('Now matches')
+  expect(compare(saved(5,'Retail',4))).toBe('Still differs')
+  expect(compare(saved(5,'Retail',4),saved(4,'Annual',3))).toBe('New difference')
+  expect(compare(saved(5,'Annual',4),saved(4,'Annual',3))).toBe('Still matches')
+  expect(compare(saved(5,'Retail',3))).toBe('No newer evidence')
+  expect(compare(saved(5,'Annual',3))).toBe('Sequence unconfirmed')
+  expect(compare(saved(5,'Annual',2))).toBe('Latest save has older evidence')
+  expect(compare(saved(5,'Annual',4,'other.operations.dynamics.com'))).toBe('Source changed')
+  expect(compare(saved(5,'Annual',4),a,'2025-01-04')).toBe('Check coverage')
+  expect(compare({...base,version:5})).toBe('Evidence missing from latest save')
+  expect(compare({...base,version:5,company:crypto.randomUUID()})).toBeUndefined()
+  expect(compare({...base,version:5,draft:{...draft,core:{...core,environmentId:crypto.randomUUID()}}})).toBeUndefined()
+  expect(compare(saved(6,'Retail',4))).toBeUndefined()
 })
 
 it('uses the reported read instant even if a ledger was pasted after review',()=>{

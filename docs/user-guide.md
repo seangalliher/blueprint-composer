@@ -222,6 +222,15 @@ Compare with a reviewed design**. Choose a local owner review from the
 last 30 versions for this company, legal entity and environment. Review
 the recorded values and dates against that version and the current design.
 
+Open **Compare saved evidence** to check the latest two consecutive saves
+against the same review. Both must be saved for this target at or after
+the reviewed version. At least one must contain evidence. A later reading
+from the same source can show a new difference or a return to the reviewed
+value. Saving the same observation again cannot confirm a repeat check.
+If the source changes, a reported value disappears or two different
+manual values share a date, inspect both records before deciding what to do.
+The comparison never closes a follow-up or changes the baseline.
+
 - **Design change only** means the recorded setting still matches the
   reviewed design.
 - **Possible drift** means the recorded value differs while the design
