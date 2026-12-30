@@ -95,6 +95,30 @@ it('imports the complete sample, forks it, reopens and adopts it without an ERP'
     expect(fit(company.id,[])).toMatchObject({uses:[{comparison:undefined}]})
     const other=s.saveCompany({name:'West',entity:'',version:1})
     expect(fit(other.id)).toMatchObject({uses:[]})
+    const edges = [{owner: other.id, child: company.id, basisPoints: 6000}]
+    s.saveOwnership({version:0,effective:'2026-04-01',edges})
+    s.saveOwnership({version:1,effective:'2026-05-01',edges})
+    s.close()
+    s = new BlueprintStore(path, seeds)
+    const saved = (v:number) => s.enterpriseSnapshot(v).processes![company.id].items[0].collection
+    expect(saved(1)).toMatchObject({
+      name:c.name,revision:2,
+      app:{ name:'Receiving desk', owner:'Finance systems lead', step:expect.stringContaining('Controller') },
+      skill:{ name:c.assets.skill.name, step:expect.any(String) },
+      businessSkill:{ name:c.assets.businessSkill.name, step:expect.any(String) },
+    })
+    expect(s.enterpriseSnapshot(1).processes![other.id].items).toEqual([])
+    const sql=s['database']
+    const row=sql.prepare('SELECT record FROM ownership_collections WHERE version=2').get()!
+    expect(row.record).not.toMatch(/prompt|procedure|instructions|warehouse|cases/)
+    const changed=JSON.parse(String(row.record))
+    changed.app.step=changed.skill.step
+    sql.prepare('UPDATE ownership_collections SET record=? WHERE version=2').run(JSON.stringify(changed))
+    expect(saved(2)?.app.step).toBeUndefined()
+    expect(saved(1)?.app.step).toContain('Controller')
+    sql.exec('DELETE FROM ownership_collections WHERE version=1')
+    expect(saved(1)).toBeUndefined()
+    expect(saved(2)?.app.owner).toBe('Finance systems lead')
     expect(collectionFit(company.id,{...b,nodes:[]},s.directory(),s.listProcesses(),s.listBlueprints(),s.blueprintOrigins()))
       .toEqual({invalid:true})
     await expect(

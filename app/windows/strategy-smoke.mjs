@@ -178,6 +178,11 @@ try {
       if(json.version===3 && p.owner==='Joint venture finance'){
         p.revision++
         p.assignments.find(step=>step.kind==='agent').lane='Shared services'
+        p.collection={name:'Regional review',revision:2,
+          app:{name:'Receiving desk',owner:'Regional systems lead',step:'Review exception'},
+          skill:{name:'Match receipts',step:'Compare lines'},businessSkill:{name:'Read purchase order'}}
+      } else if (p.owner==='Joint venture finance') {
+        delete p.collection
       }
       p.links=1
       p.workflows=[{id:'shared',name:'Check invoice',stage:'draft',revision:'saved-'+json.version}]
@@ -209,6 +214,13 @@ try {
   await expect(assignments).toContainText('Structure v2 · Agent')
   await expect(assignments).toContainText('Structure v3 · Approval')
   await expect(assignments).not.toContainText('Explain the exact invoice mismatch')
+  const assets=designs.locator('.enterprise-collections').filter({visible:true})
+  await assets.locator('summary').press('Enter')
+  await expect(assets).toContainText('Collection history unavailable for this save')
+  await expect(assets).toContainText('Regional review · Collection v2')
+  await expect(assets).toContainText('App · Receiving desk · Owner · Regional systems lead')
+  await expect(assets).toContainText('Rule · Compare lines')
+  await expect(assets).toContainText('Read · Check step binding')
   await checkAccess(page,'Enterprise process evidence')
   const links=timeline.locator('.enterprise-workflows')
   await links.locator(':scope > summary').press('Enter')
@@ -221,6 +233,7 @@ try {
   await designs.locator(':scope > summary').press('Enter')
   await designs.getByLabel('Include unchanged processes').check()
   await expect(designs).not.toContainText('Joint venture finance')
+  await expect(designs).not.toContainText('Receiving desk')
   await expect(links).not.toContainText('Joint venture finance')
   await expect(links).toContainText('Structure v3 · 1 link')
   await page.unroute(savedLinks)

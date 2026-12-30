@@ -20,7 +20,13 @@ export function assignmentDifferences(before:Assignment[] | undefined, after:Ass
   })
 }
 
+type LinkedAsset = { name:string; step?:string }
+export type CollectionSummary = {
+  name:string; revision:number; app:LinkedAsset & {owner?:string}; skill:LinkedAsset; businessSkill:LinkedAsset
+}
+
 type ProcessDesign = {
+  collection?:CollectionSummary|null
   id:string; name:string; area:string; owner:string; metric:string; goal:string
   version:number; revision:number; agents:number; assignments?:Assignment[]; links:number; workflows?:SavedWorkflow[]
 }
@@ -38,7 +44,9 @@ export function processDifferences(past:EnterpriseSnapshot|undefined,current:Ent
       const status=!past?'Recorded'
         : !a ? !left || left.incomplete ? 'Earlier evidence unavailable' : 'Added to design'
         : !b ? !right || right.incomplete ? 'Later evidence unavailable' : 'Absent from later design'
-        : a.version!==b.version || a.revision!==b.revision ? 'Changed' : 'Unchanged'
+        : a.version!==b.version || a.revision!==b.revision ||
+          (a.collection!==undefined && b.collection!==undefined &&
+            JSON.stringify(a.collection)!==JSON.stringify(b.collection)) ? 'Changed' : 'Unchanged'
       return {company,id,before:a,after:b,status}
     })
   })

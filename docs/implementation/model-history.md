@@ -32,6 +32,10 @@ filter. A revision shows only the relationships that were saved with it.
   Composer matches steps by identity within that process. It shows both roles
   when a lane changes. A step seen on one side may have changed type or been
   replaced. A lane describes the design and cannot establish access rights.
+  Expand **Apps and skills** to check the saved collection revision, app
+  owner, approval step, skill rule and business skill read step. A missing
+  binding needs review. Older saves without this history stay unknown.
+  These links describe the local design and cannot confirm installation.
   **Include unchanged processes**
   lets you check what stayed the same during an ownership change. These are
   designs at save time. Their presence does not establish when a company

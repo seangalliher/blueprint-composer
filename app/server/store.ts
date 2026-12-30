@@ -38,6 +38,7 @@ import {spendingInput,spendingScope,type Statement} from '../src/domain/operatin
 import { goalReading, impactResult, covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
 import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
+import { saveCollectionSummary, readCollectionSummary } from './structure-collections.js'
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
 import { traceGoals } from '../src/domain/goal-trace.js'
@@ -297,6 +298,9 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS ownership_history (version INTEGER PRIMARY KEY, effective TEXT NOT NULL, record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_processes (
           version INTEGER PRIMARY KEY REFERENCES ownership_history(version), record TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS ownership_collections (
+          version INTEGER NOT NULL REFERENCES ownership_history(version), pin TEXT NOT NULL,
+          record TEXT NOT NULL, PRIMARY KEY(version,pin));
         CREATE TABLE IF NOT EXISTS ownership_metadata (
           version INTEGER PRIMARY KEY REFERENCES ownership_history(version), recorded TEXT NOT NULL, labels TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS existing_assets (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
@@ -686,6 +690,7 @@ export class BlueprintStore {
     const hash=(value:unknown)=>createHash('sha256').update(canonicalJson(value as JsonValue)).digest('hex')
     const references=z.array(z.strictObject({company:z.uuid(),process:z.string(),blueprint:z.string(),
       version:z.number().int().nonnegative(),revision:z.number().int().nonnegative()})).parse(JSON.parse(String(pins.record)))
+    const summaries = this.database.prepare('SELECT record FROM ownership_collections WHERE version=? AND pin=?')
     for(const pin of references) {
       const group=processes[pin.company]
       if (!group) continue
@@ -712,6 +717,7 @@ export class BlueprintStore {
       group.items.push({id:process.id,name:process.name,area:process.businessArea,owner:process.ownerRole,
         metric:process.outcome.metric,goal:process.outcome.description,version:pin.version,revision:pin.revision,
         agents:b.snapshot.nodes.filter(n=>n.kind==='agent').length,
+        collection:readCollectionSummary(summaries.get(version,hash(pin))?.record,b.snapshot),
         assignments:b.snapshot.nodes.flatMap(n=>n.kind==='agent' || n.kind==='approval'
           ? [{key:hash(n.id),kind:n.kind,label:n.label,lane:n.lane}] : []),
         links:workflows.length,workflows})
@@ -747,6 +753,14 @@ export class BlueprintStore {
         version:this.getProcess(a.processId)?.version ?? 0,revision:this.getBlueprint(a.blueprintId)?.version ?? 0,
       }))
       this.database.prepare('INSERT INTO ownership_processes VALUES (?,?)').run(saved.version,JSON.stringify(pins))
+      if (pins.length) {
+        const origins = this.blueprintOrigins()
+        const save = this.database.prepare('INSERT INTO ownership_collections VALUES (?,?,?)')
+        for (const pin of pins) {
+          const key = createHash('sha256').update(canonicalJson(pin)).digest('hex')
+          save.run(saved.version,key,saveCollectionSummary(origins[pin.blueprint]?.collection))
+        }
+      }
       return saved
     })
   }

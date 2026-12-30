@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { companyLabel, type Company } from '../domain/companies'
 import {
   assignmentDifferences, type Assignment, enterpriseDifferences, processDifferences, workflowDifferences, effectiveRevision, visibleRevisions,
-  type EnterpriseIndex, type EnterpriseSnapshot, type Milestone,
+  type CollectionSummary, type EnterpriseIndex, type EnterpriseSnapshot, type Milestone,
 } from '../domain/enterprise-history'
 import { requestJson } from '../ui/workbench'
 
@@ -56,6 +56,29 @@ function Assignments({before,after,from,to}:{
   </details>
 }
 
+function CollectionHistory({before,after,from,to}:{
+  before?:CollectionSummary|null; after?:CollectionSummary|null; from?:number; to:number
+}) {
+  const sides = [{version:from,collection:before},{version:to,collection:after}]
+  if (after===null && (!from || before===null)) return <p>No linked collection recorded.</p>
+  return <details className="enterprise-collections">
+    <summary>Apps and skills</summary>
+    <p>These links describe the design at each save. Check installation and permissions separately.</p>
+    {sides.map(({version,collection:c})=>version && <div key={version}>
+      <strong>Structure v{version}</strong>
+      {c ? <>
+        <p>{c.name} · Collection v{c.revision}</p>
+        <ul>
+          <li>App · {c.app.name} · Owner · {c.app.owner || 'Unassigned'}<br/>
+            Approval · {c.app.step || 'Check step binding'}</li>
+          <li>Skill · {c.skill.name}<br/>Rule · {c.skill.step || 'Check step binding'}</li>
+          <li>Business skill · {c.businessSkill.name}<br/>Read · {c.businessSkill.step || 'Check step binding'}</li>
+        </ul>
+      </> : <p>{c===null ? 'No linked collection recorded.' : 'Collection history unavailable for this save.'}</p>}
+    </div>)}
+  </details>
+}
+
 function ProcessHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string}) {
   const [all,show]=useState(false)
   const rows=processDifferences(past,current,scope)
@@ -80,6 +103,7 @@ function ProcessHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:E
     {visible.map(r=><details key={JSON.stringify([r.company,r.id])}>
       <summary>{r.status} · {(r.after ? current : past)?.labels[r.company]} · {(r.after ?? r.before)?.name}</summary>
       <Assignments before={r.before?.assignments} after={r.after?.assignments} from={past?.version} to={current.version}/>
+      <CollectionHistory before={r.before?.collection} after={r.after?.collection} from={past?.version} to={current.version}/>
       {[r.before,r.after].map((p,i)=>{
         const snapshot=i?current:past
         return p && snapshot && <div key={snapshot.version}>

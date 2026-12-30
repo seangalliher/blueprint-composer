@@ -46,6 +46,21 @@ Absence of a saved projection leaves comparison unavailable. Role labels
 describe intended assignments and confer no authority. Omit instructions,
 source text, credentials, model settings and raw IDs from this projection.
 
+## Collection dependencies
+
+Save a separate local collection summary alongside the existing structure
+pins in the same transaction. Keep the old pin format readable. For each
+participating process, bind the summary to its company, process and blueprint
+versions. Retain the collection name and revision, app name and owner role,
+skill names and references to the approval, rule and read steps. Resolve the
+labels only from the verified historical blueprint. Never retain prompts,
+procedures, records or connection details in this summary.
+
+A missing summary means unknown. An explicit empty selection means no linked
+collection was recorded. Never substitute today's library entry. Show missing
+or incompatible steps for review. These are design dependencies and provide
+no evidence of installation, access, actual usage or performance.
+
 ## Validation
 
 Compare two saves on one effective date with a changed owner, a new process,
