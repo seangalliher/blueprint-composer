@@ -37,6 +37,8 @@ try {
   browser = await chromium.launch({ channel: 'msedge' })
   const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
   page.setDefaultTimeout(4000)
+  // Allow Edge to load the packaged app on a cold Windows runner.
+  page.setDefaultNavigationTimeout(15000)
   page.on('pageerror', (e) => console.error(e.message))
   page.on('response', (r) => {
     if (r.status() >= 400) console.error(r.status(), r.url())
