@@ -1,3 +1,4 @@
+import { studioWorkflowIdentity } from './process-catalog'
 import { cases, type Scenario } from './invoice-replay'
 import type { Trace } from './invoice-trace'
 
@@ -17,6 +18,43 @@ function group(trace: Trace, scenario: Scenario) {
   }
 }
 
+type Group = NonNullable<ReturnType<typeof group>>
+type Row = { prior?: Group; later?: Group }
+
+// Direct standardization. Use the original case distribution, never extrapolate
+// a missing scenario or silently drop cases with incomplete measurements.
+function standardized(rows: Row[], before: Trace, after: Trace) {
+  if (before.source === 'observed') {
+    const environment = studioWorkflowIdentity(before.deployment)?.environmentId
+    if (!environment || environment !== studioWorkflowIdentity(after.deployment)?.environmentId)
+      return { reason: 'Confirm both samples come from the same Studio environment.' } as const
+  }
+  if (rows.some(row => !row.prior || !row.later))
+    return { reason: 'Each scenario needs cases in both samples. Compare individual scenarios below.' } as const
+
+  function mean(field: 'minutes' | 'credits' | 'incorrect', period: 'prior' | 'later', fixed: boolean) {
+    let total = 0
+    let count = 0
+    for (const row of rows) {
+      const group = row[period]!
+      const weight = fixed ? row.prior!.count : group.count
+      const value = field === 'incorrect'
+        ? group.unknown ? null : 100 * group.incorrect / group.count
+        : group[field]
+      if (value === null) return null
+      total += value * weight
+      count += weight
+    }
+    return total / count
+  }
+  const compare = (field: Parameters<typeof mean>[0]) => ({
+    before: mean(field, 'prior', false),
+    after: mean(field, 'later', false),
+    fixed: mean(field, 'later', true),
+  })
+  return { minutes: compare('minutes'), credits: compare('credits'), incorrectPercent: compare('incorrect') }
+}
+
 export function invoiceMix(before: Trace, after: Trace) {
   if (before.company !== after.company || before.process !== after.process ||
       before.blueprint !== after.blueprint || before.source !== after.source ||
@@ -24,10 +62,12 @@ export function invoiceMix(before: Trace, after: Trace) {
   const rows = cases.map(scenario => ({
     scenario, prior: group(before, scenario), later: group(after, scenario),
   })).filter(row => row.prior || row.later)
+  const changed = rows.some(({ prior, later }) =>
+    (prior?.count ?? 0) * after.records.length !== (later?.count ?? 0) * before.records.length)
   return {
     rows,
-    changed: rows.some(({ prior, later }) =>
-      (prior?.count ?? 0) * after.records.length !== (later?.count ?? 0) * before.records.length),
+    changed,
+    comparison: changed ? standardized(rows, before, after) : undefined,
     partial: [before, after].some(t => t.records.length !== t.population),
     synthetic: before.source === 'synthetic',
   }

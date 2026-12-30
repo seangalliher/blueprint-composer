@@ -1756,7 +1756,15 @@ Clearing browser storage removes them. They are outside the workspace backup.
    separately reviewed deployment, use a later sample of the same evidence
    class with distinct case IDs. The synthetic example works offline.
    Compare coverage, case mix, repeated work and correctness before drawing
-   conclusions. Missing measurements remain unknown. Each event is a visit,
+   conclusions. Expand **Compare by scenario** when the mix changes. If
+   both samples cover the same scenarios, **After with original mix**
+   weights each later scenario average by its share of the earlier sample.
+   For example, if matched cases take one minute and shortages ten, moving
+   from one matched case in three to two in three cuts the average from
+   seven minutes to four. With the original mix it stays at seven. Neither
+   scenario got faster. Check credits and the share marked incorrect too.
+   The estimate requires the same Studio environment for observed records.
+   Missing measurements remain unknown. Each event is a visit,
    even with zero or missing minutes and credits. Consecutive visits count
    as repeats without changing the route. Expand the case details to see
    the first expected and recorded steps that differ. An early end can

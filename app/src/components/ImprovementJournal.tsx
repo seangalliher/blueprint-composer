@@ -66,6 +66,27 @@ function CaseMix({ before, after }: { before: Sample; after: Sample }) {
         {mix.changed && ' A different share of difficult cases can change the overall average.'}
         {' '}Check effort and credits per case alongside reported errors. Missing values stay unknown.
       </p>
+      {mix.comparison && ('reason' in mix.comparison
+        ? <p>Original mix unavailable. {mix.comparison.reason}</p>
+        : <section aria-label="Original case mix">
+          <p><b>What if the mix had stayed the same?</b></p>
+          <p>Weight the later results by the original share of each scenario.
+            This estimate cannot establish savings or explain the cause of a change.</p>
+          <div className="journal-results">
+            {([
+              ['Minutes per case', mix.comparison.minutes],
+              ['Credits per case', mix.comparison.credits],
+              ['Marked incorrect (%)', mix.comparison.incorrectPercent],
+            ] as const).map(([label, values]) => (
+              <p key={label}>
+                <b>{label}</b><br />
+                Before · {measure(values.before)}<br />
+                After · {measure(values.after)}<br />
+                After with original mix · {measure(values.fixed)}
+              </p>
+            ))}
+          </div>
+        </section>)}
       {mix.rows.map(({ scenario, prior, later }) => (
         <div key={scenario}>
           <strong>{scenario}</strong>
