@@ -305,6 +305,12 @@ that released hours reduced payroll.
 
 ### Propose a change from a review
 
+Record **Keep** to leave the process in place. **Tune**, **Investigate**,
+**Expand** and **Propose reversal** each allow a separate local proposal.
+All five decisions require a future review date. Saving a decision alone
+never creates a plan. A proposal keeps a reference to the original decision
+and its next review date, even if the owner later records a correction.
+
 Expand a saved impact review with today's reporting cutoff. Choose **Create
 linked change plan** to compare a local change against the current process.
 The plan starts with current fields even for a proposed reversal. Review the

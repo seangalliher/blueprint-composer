@@ -1,3 +1,4 @@
+import { spendingComparison, spendingInput } from '../src/domain/operating-spending.js'
 import { rollout } from '../src/domain/group-coverage.js'
 import { asOf } from '../src/domain/operating-history.js'
 import { it, expect, vi } from 'vitest'
@@ -270,6 +271,16 @@ it('separates site coverage from parallel plans and preserves reports without ER
       {before:{...expense,implementation:'45'}},{after:{...spending.after,currency:'CAD'}},
       {after:{...spending.after,allocation:'ap-a'}},{before:{...expense,reviewed:false}},{roi:100}])
       expect(()=>spend(patch)).toThrow()
+    const statement=spendingInput.parse(spending)
+    expect(spendingComparison(decision,statement).result).toMatchObject({
+      operatingReduction:0,investment:500,net:-500,roiPercent:-100,
+    })
+    for(const category of ['labor','credits','licenses','operations','implementation']){
+      const missing={...statement,after:{...statement.after,[category]:null}}
+      expect(spendingComparison(decision,missing).result).toBeNull()
+    }
+    expect(spendingComparison(decision,{...statement,after:{...statement.after,implementation:'0'}}).result)
+      .toMatchObject({net:0,roiPercent:null})
     expect(spend().entries).toHaveLength(1)
     expect(()=>spend()).toThrow()
     expect(spend({previous:1,reason:'Reconcile licenses',after:{...spending.after,licenses:null}}).entries)
@@ -369,6 +380,33 @@ it('separates site coverage from parallel plans and preserves reports without ER
       expect(submit(past)[0].rolloutEvidence).toEqual(past.rolloutEvidence)
       for(const evidence of [undefined,{...past.rolloutEvidence,source:'Other'}])
         expect(()=>submit({...past,previous:9,rolloutEvidence:evidence})).toThrow()
+
+      // Each owner decision is a new review. Even proposing a reversal starts from today's design.
+      const untouched=view()
+      for(const [i,choice] of ['Keep','Tune','Investigate','Expand','Propose reversal'].entries()){
+        const [row]=submit({...past,decision:choice,previous:9+i})
+        expect(row).toMatchObject({decision:choice,revisit:past.revisit,baseline:impact.baseline,
+          afterReport:{owner:'Acquisition AP'}})
+        expect(view().plans).toEqual(untouched.plans)
+        const source={company:company.id,process:p.id,previous:row.previous,recorded:row.recorded}
+        const propose=()=>create({fingerprint:view().fingerprint,impact:source})
+        if(choice==='Keep')expect(propose).toThrow()
+        else {
+          const plan=propose().plans.find(item=>item.impact?.previous===row.previous)!
+          expect(plan).toMatchObject({impact:source,edits:[],baseline:{processes:[
+            {source:p.id,version:current.version,revision:currentDesign.version},
+          ]}})
+          expect(plan.schedule).toBeUndefined()
+          db.changeCompanyPlan(company.id,{action:'discard',id:plan.id,version:plan.version})
+        }
+        expect(view().reports).toEqual(untouched.reports)
+        expect(db.performancePlans(company.id,p.id,past.selection.cutoff)).toEqual([fixed])
+      }
+      db.close()
+      db=new BlueprintStore(path,seeds)
+      const retained=db.operatingImpacts(company.id,p.id,past.selection.cutoff).slice(0,5)
+      expect(retained.map(r=>r.decision)).toEqual(['Propose reversal','Expand','Investigate','Tune','Keep'])
+      expect(retained.every(r=>r.revisit===past.revisit)).toBe(true)
     }finally{vi.useRealTimers()}
     expect(view().reports.slice(0,5)).toEqual(saved.reports)
     expect(db.getProcess(p.id)).toEqual(current)

@@ -206,6 +206,9 @@ try {
   await expect(impact).toContainText('Above the 3% ceiling')
   await expect(impact).toContainText('100 hours freed')
   await expect(impact).toContainText('3 minutes better')
+  await expect(impact).toContainText('-6 min per case · -30%')
+  await expect(impact).toContainText('1 min below')
+  await expect(impact).toContainText('3 percentage points')
   const recordsSummary=impact.getByText('Measurement rules and site records (1)',{exact:true})
   await recordsSummary.press('Enter')
   const northEvidence=impact.locator('summary').filter({hasText:'North · Main'})
@@ -243,6 +246,22 @@ try {
   await expect(impact).toContainText('Local file · Unverified · Improved')
   await expect(impact).toContainText('10.1 → 10 min')
   await checkAccess(page,'Inclusive handling time threshold')
+  boundary.sites[0].after.versions[0].minutes=10050
+  await importTotals(boundary)
+  await expect(impact).toContainText('Local file · Unverified · No meaningful change')
+  await expect(impact).toContainText('10.1 → 10.05 min')
+  boundary.sites[0].before.versions[0].minutes=0
+  boundary.sites[0].after.versions[0].cash.implementation='0'
+  await importTotals(boundary)
+  await expect(impact).toContainText('Local file · Unverified · Worse')
+  await expect(impact).toContainText('No relative change available at zero baseline')
+  await expect(impact).toContainText('ROI unavailable at zero investment')
+  await expect(impact).not.toContainText('Single-period ROI')
+  boundary.sites[0].after.versions[0].cash.licenses=null
+  await importTotals(boundary)
+  await expect(impact).toContainText('Supply every cost or confirm zero')
+  await expect(impact).not.toContainText('Net change after investment')
+  await expect(impact).not.toContainText('Single-period ROI')
   totals.sites[0].after.versions[0].reopened=10
   await importTotals(totals)
   await expect(impact).toContainText('Local file · Unverified · Improved')
