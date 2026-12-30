@@ -2,7 +2,12 @@ import type { ImpactReport } from './approval-regression'
 import { invoiceCases } from './invoice-simulation'
 import { tolerancePoints } from './invoice-price'
 
-type Copy = Pick<ImpactReport['rows'][number],'company'|'process'|'price'|'local'|'checks'|'label'>
+export function replayWarning(row:Copy){
+  if(!row.price || row.replay?.result==='Matched')return ''
+  return row.replay?.result==='Route mismatch'?'Saved route mismatch':'Saved decision unverified'
+}
+
+type Copy = Pick<ImpactReport['rows'][number],'company'|'process'|'price'|'local'|'checks'|'label'|'replay'>
 
 export function rehearseAdopters(rows:Copy[], selected:string, proposed:string){
   const draft=tolerancePoints(proposed)

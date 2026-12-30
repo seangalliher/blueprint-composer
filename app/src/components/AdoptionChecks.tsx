@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { ImpactReport } from '../domain/approval-regression'
 import { requestJson } from '../ui/workbench'
-import { AdopterRehearsal } from './AdopterRehearsal'
+import { replayWarning } from '../domain/adoption-rehearsal'
+import { AdopterRehearsal, SavedDecision } from './AdopterRehearsal'
 import { InvoiceSimulation } from './InvoiceSimulation'
 
 function Dependencies({impact,shared=false}:{shared?:boolean;impact:NonNullable<ImpactReport['rows'][number]['impact']>}){
@@ -55,7 +56,7 @@ function approvalStatus(row: Adoption) {
 function checkGroups(rows: Adoption[]) {
   const groups = new Map<string, Adoption[]>([['All designs', rows]])
   for (const row of rows) {
-    for (const status of [policyStatus(row), approvalStatus(row)]) {
+    for (const status of [policyStatus(row), approvalStatus(row), replayWarning(row)]) {
       if (!status) continue
       if (!groups.has(status)) groups.set(status, [])
       groups.get(status)!.push(row)
@@ -102,11 +103,12 @@ export function AdoptionChecks({source,go}:{source:string;go:(company:string,id:
       {visible.map(row=>{
         const policy=policyStatus(row)
         return <details key={row.process}>
-          <summary>{row.label} · {approvalStatus(row)}{policy?' · '+policy:''}</summary>
+          <summary>{row.label} · {approvalStatus(row)}{policy?' · '+policy:''}{replayWarning(row) && ' · '+replayWarning(row)}</summary>
           <p>Adopted v{row.adopted} → Local {row.local ? 'v'+row.local : 'unavailable'}</p>
           {row.price && <section aria-label={'Invoice policy for '+row.label}>
             <h3>Invoice policy{row.price.design?' · Company design v'+row.price.design:''}</h3>
             <p>{row.price.percent && <strong>Local workflow · {row.price.percent}% </strong>}{row.price.message}</p>
+            <SavedDecision row={row}/>
             {row.price.percent && row.price.linked!==undefined && row.price.percent!==row.price.linked &&
               <><p>What changes if the workflow follows the linked company limit?</p>
               <InvoiceSimulation source={row.price.percent+'%'} draft={row.price.linked+'%'}/></>}

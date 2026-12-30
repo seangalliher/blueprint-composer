@@ -208,6 +208,28 @@ interface JobRow {
   updated_at: string
 }
 
+function compiledInvoiceDecision(plan:Parameters<typeof compileStudioWorkflowDefinition>[0]){
+  const payload=compileStudioWorkflowDefinition(plan,EMBEDDED_AGENT_NODE_BINDING)
+  const decisions=Object.values(payload.definition.actions).filter(a=>a.type==='If')
+  if(decisions.length!==1 || !plan.decisions?.[0]?.sourceNodeId ||
+      decisions[0].metadata.pbcSourceNodeId!==plan.decisions[0].sourceNodeId)
+    throw new ApiError('VERSION_CONFLICT')
+  return decisions[0]
+}
+
+type SavedReplay=NonNullable<ImpactReport['rows'][number]['replay']>
+function replaySavedInvoice(plan:Parameters<typeof compiledInvoiceDecision>[0],percent:1|2):SavedReplay{
+  try {
+    const sample=simulateTolerance('2%','1%')
+    if(!sample || sample.broken)return {result:'Check incomplete'}
+    checkInvoiceDecision(compiledInvoiceDecision(plan),sample.rows,percent===1?'expected':'expectedBefore')
+    return {result:'Matched',cases:sample.rows.length}
+  } catch(error) {
+    if(!(error instanceof InvoiceCaseError))return {result:'Check incomplete'}
+    return {result:error.mismatch?'Route mismatch':'Check incomplete',example:error.example,expected:error.expected}
+  }
+}
+
 export class BlueprintStore {
   private readonly database: DatabaseSync
   private closed = false
@@ -1871,11 +1893,7 @@ export class BlueprintStore {
       // rolls back the switch and cannot generate a passing history entry.
       for(const [plan,side] of [[prior,'expectedBefore'],[updatedPlan,'expected']] as const){
         try {
-          const payload=compileStudioWorkflowDefinition(plan,EMBEDDED_AGENT_NODE_BINDING)
-          const decisions=Object.values(payload.definition.actions).filter(a=>a.type==='If')
-          if(decisions.length!==1 || decisions[0].metadata.pbcSourceNodeId!==plan.decisions?.[0]?.sourceNodeId)
-            throw new ApiError('VERSION_CONFLICT')
-          checkInvoiceDecision(decisions[0],sample.rows,side)
+          checkInvoiceDecision(compiledInvoiceDecision(plan),sample.rows,side)
         } catch(error) {
           const test=error instanceof InvoiceCaseError ? error : undefined
           throw new SwitchCheckError({
@@ -2798,15 +2816,18 @@ export class BlueprintStore {
       const saved=lastDesign.get(a.companyId)
       const proposal=saved?JSON.parse(String(saved.data)) as Proposal:undefined
       const requirements=proposal?.draft.requirements
+      let replay:SavedReplay|undefined=strict===undefined?undefined:{result:'Unavailable'}
       const pricePreview = ():ImpactReport['rows'][number]['price'] => {
         if(strict===undefined)return
         const design=proposal?.version
         const unavailable={design,blocked:true,message:'Cannot reproduce this local invoice rule. Review the adopted steps before comparing routes.'}
         if(!company || !local || !process || process.blueprintId!==a.blueprintId)return unavailable
         try {
-          const rule=this.adoptedInvoicePlan(a,process,local,{includeDecisions:true}).decisions?.[0]?.rule
+          const plan=this.adoptedInvoicePlan(a,process,local,{includeDecisions:true})
+          const rule=plan.decisions?.[0]?.rule
           const percent=rule==='invoice-line-strict-v1'?1:rule==='invoice-line-v1'?2:undefined
-          if(percent!==(strict?1:2))return unavailable
+          if(!percent || percent!==(strict?1:2))return unavailable
+          replay=replaySavedInvoice(plan,percent)
           const comparison=checkPriceRule({id:process.id,blueprint:local.id,revision:local.version,
             steps:local.nodes,priceRule:percent},proposal?.draft??{})
           if(!comparison?.linked)return {design,percent,blocked:false,message:'No linked company tolerance. Check the policy separately.'}
@@ -2824,8 +2845,9 @@ export class BlueprintStore {
       const sharedImpact = update && company && process && originalLocal && local && adopted && shared
         ? adoptionImpact(originalLocal,local,process,requirements??[],origins[a.blueprintId]?.collection,
             {company,record:process,list:assetRecords},{adopted,latest:shared}) : undefined
+      const price=pricePreview()
       return {company:a.companyId, label:company ? companyLabel(company) : 'Unknown company',
-        process:a.processId, adopted:a.baseVersion, local:local?.version, checks, review, update, impact,sharedImpact,price:pricePreview()}
+        process:a.processId, adopted:a.baseVersion, local:local?.version, checks, review, update, impact,sharedImpact,price,replay}
     })
     return {source,name:p?.name ?? 'Unavailable source',latest:shared?.version,
       percent:strict===undefined ? undefined : strict ? 1 : 2,

@@ -34,6 +34,13 @@ Check expected routes separately from saved approval paths. Missing designs
 and unknown rules are coverage gaps. Never persist this exploratory run as
 a successful switch or as evidence from Studio.
 
+During adopter checks compile each reproducible saved invoice plan locally.
+Replay the fixed 1% and 2% boundary suite with the switch checker. Report
+the first failed example and expected route or an incomplete check beside
+the saved revision. Keep this result separate from arbitrary proposed
+percentages, which only exercise the simulator. Do not retain generated
+expressions or treat this read-only report as a saved switch.
+
 ## Validation
 
 Inject a wrong route, unsupported syntax and reversed decision. Check rollback,

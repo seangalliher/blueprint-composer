@@ -1288,6 +1288,13 @@ own limits, including those hidden by your filters. Skipped designs and
 approval gaps require separate follow-up. Changing the proposal or rerunning
 the adopter checks clears the results.
 
+**Check all adopters** also rebuilds the saved invoice decision for each
+eligible copy and tests its branches locally using 13 fixed examples. Look
+for **Saved decision** under each company. A mismatch shows the first
+failing case and expected route. An incomplete or unavailable check needs
+review even when the hypothetical routes look correct. Rerun the checks
+after editing. Extra cases for custom percentages test the proposal only.
+
 This is a temporary simulation of the local price rule. It does not save a
 policy, change a blueprint or establish that a deployed workflow follows it.
 

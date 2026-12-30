@@ -250,6 +250,19 @@ it('adopts required and optional references atomically across independent compan
     const [a,b] = db.applyCompanyTemplate(input)
     const [c] = db.applyCompanyTemplate({ ...input, companyId: second.id, selected: [selected[0]] })
     const impact = db.checkAdopters(selected[0])
+    expect(impact.rows.map(r=>r.replay)).toEqual(Array(2).fill({result:'Matched',cases:13}))
+    const expressions=invoiceRule.invoiceExpressions
+    for(const fault of ['route','syntax']){
+      const mock=vi.spyOn(invoiceRule,'invoiceExpressions').mockImplementation(()=>fault==='route'?
+        expressions(false):{...expressions(true),invoiceRoute:'private invalid expression'})
+      try{
+        const replay=db.checkAdopters(selected[1]).rows[0].replay
+        expect(replay).toMatchObject({result:fault==='route'?'Route mismatch':'Check incomplete',
+          example:'$101.50 invoice',expected:'Buyer - verify price'})
+        expect(JSON.stringify(replay)).not.toContain('private')
+      }finally{mock.mockRestore()}
+    }
+    expect(db.checkAdopters(selected[1]).rows[0].replay).toEqual({result:'Matched',cases:13})
     expect(impact).toMatchObject({percent:2,excluded:1})
     expect(impact.rows.map(r=>r.process).sort()).toEqual([a.id,c.id].sort())
     for(const row of impact.rows) {
@@ -292,6 +305,8 @@ it('adopts required and optional references atomically across independent compan
     edited.nodes.find(n=>n.kind==='approval')!.lane='Controller'
     db.saveEditedBlueprint(edited)
     const compared=db.checkAdopters(selected[0]).rows
+    expect(compared.find(row=>row.process===a.id)?.replay).toEqual({result:'Unavailable'})
+    expect(compared.find(row=>row.process===c.id)?.replay).toEqual({result:'Matched',cases:13})
     expect(compared.find(row=>row.process===a.id)?.price).toMatchObject({blocked:true})
     expect(compared.find(row=>row.process===a.id)?.price?.percent).toBeUndefined()
     expect(compared.find(row=>row.process===c.id)?.price).toMatchObject({blocked:false,percent:2})

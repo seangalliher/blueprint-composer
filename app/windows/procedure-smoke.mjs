@@ -633,6 +633,8 @@ try {
   await expect(rehearsal).toContainText('13 scenarios per available rule · 0 skipped designs')
   await rehearsal.locator('summary').filter({hasText:'West operations'}).press('Enter')
   await rehearsal.locator('summary').filter({hasText:'East operations'}).press('Enter')
+  await expect(rehearsal).toContainText('Saved decisions · 2 of 2 matched')
+  await expect(rehearsal.getByText('Saved decision · 13 local cases matched')).toHaveCount(2)
   await expect(rehearsal).toContainText('1% → 2% · 5 of 13 routes changed')
   await expect(rehearsal).toContainText('1% → 1% · 0 of 13 routes changed')
   await expect(rehearsal).toContainText('Buyer - verify price → AP - routine review · Expected change')

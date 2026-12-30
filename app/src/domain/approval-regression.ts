@@ -362,6 +362,12 @@ export type ImpactReport = {
     process:string
     adopted:number
     local?:number
+    replay?:{
+      result:'Matched'|'Route mismatch'|'Check incomplete'|'Unavailable'
+      cases?:number
+      example?:string
+      expected?:string
+    }
     price?:{
       design?:number
       percent?:number
