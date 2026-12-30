@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { selectedSandbox as target } from '../ui/selected-sandbox'
 import { requestJson } from '../ui/workbench'
 
-import {compareCatalog,filterEvents,type FinanceStart,type PayablesCatalog as Report} from '../domain/payables-catalog'
+import {compareCatalog,filterEvents,sameCatalogSelection,type FinanceStart,type PayablesCatalog as Report} from '../domain/payables-catalog'
 
 export function PayablesEvents({plan}:{plan:FinanceStart}) {
   const [query,search]=useState('')
   const [scope,select] = useState<Awaited<ReturnType<typeof target>>>()
   const [report,show] = useState<Report>()
   const [choice,choose] = useState('')
-  const [error,fail] = useState(false)
+  const [error,fail] = useState('')
   const [busy,wait] = useState(false)
   const active = useRef<AbortController | null>(null)
   useEffect(()=>()=>active.current?.abort(),[])
@@ -19,7 +19,7 @@ export function PayablesEvents({plan}:{plan:FinanceStart}) {
     select(undefined)
     choose('')
     show(undefined)
-    fail(false)
+    fail('')
     wait(false)
   }
   function changeChoice(value:string) {
@@ -33,7 +33,7 @@ export function PayablesEvents({plan}:{plan:FinanceStart}) {
     const signal = controller.signal
     search('')
     wait(true)
-    fail(false)
+    fail('')
     show(undefined)
     choose('')
     try {
@@ -45,13 +45,21 @@ export function PayablesEvents({plan}:{plan:FinanceStart}) {
       const result = await requestJson<Report>('/api/finance/payables-events',{
         method:'POST',signal,body:JSON.stringify({environment,account,signInKey,event}),
       },90000)
-      if (JSON.stringify(await target(signal))!==JSON.stringify(before) || result.event!==event) throw Error()
-      if (!signal.aborted) {
-        show(result)
-        choose(event ?? '')
+      if (JSON.stringify(await target(signal))!==JSON.stringify(before)) throw Error()
+      if (signal.aborted) return
+      if (event && (!report || !sameCatalogSelection(report,result,event))) {
+        select(undefined)
+        fail('The Finance event selection changed. Check the sandbox and select the event again.')
+        return
       }
+      if (result.event!==event) throw Error()
+      show(result)
+      choose(event ?? '')
     } catch {
-      if (!signal.aborted) { select(undefined); fail(true) }
+      if (!signal.aborted) {
+        select(undefined)
+        fail('Could not verify this catalog. Check your guided sandbox sign-in and Finance connection. You can still rehearse locally.')
+      }
     } finally {
       if (!signal.aborted) wait(false)
     }
@@ -64,7 +72,7 @@ export function PayablesEvents({plan}:{plan:FinanceStart}) {
     {scope && <p>Sandbox · {scope.name}</p>}
     <button type="button" disabled={busy} onClick={()=>check()}>{scope?'Read event list':'Check selected sandbox'}</button>
     {busy && <p role="status">Checking Studio…</p>}
-    {error && <p role="alert">Could not verify this catalog. Check your guided sandbox sign-in and Finance connection. You can still rehearse locally.</p>}
+    {error && <p role="alert">{error}</p>}
     {report && comparison && <>
       <p>{report.instance} · {report.category}</p>
       <label>Find an event by name or ID

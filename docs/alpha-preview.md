@@ -359,6 +359,11 @@ event. Compare the ID and check every proposed company against the
 selected event. A missing code could reflect limited visibility. A
 returned code does not grant subscription rights. The last catalog read
 stays local and your search and draft fields never drive a lookup.
+Returned codes describe the selected event. Composer only compares them
+with the draft scope when the Finance host, category and event ID match.
+An instance nickname leaves draft coverage unconfirmed. Keep private hosts
+out of shared designs. If the event label or identity changes between reads,
+select the event again from a fresh list.
 Changing the search or event clears the company check.
 Closing the panel clears the results. The lookup leaves your draft unchanged.
 Confirm when the event fires and inspect the actual payload before relying

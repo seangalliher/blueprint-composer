@@ -14,6 +14,15 @@ export function filterEvents(catalog:PayablesCatalog,query:string) {
   return catalog.events.filter(e=>e.value.toLowerCase().includes(term)||e.displayName.toLowerCase().includes(term))
 }
 
+// Finance resolves companies against a fresh catalog. Do not attribute the
+// result to a selection that changed meaning between these two reads.
+export function sameCatalogSelection(before:PayablesCatalog,after:PayablesCatalog,id:string) {
+  const original=before.events.filter(e=>e.value===id)
+  const refreshed=after.events.filter(e=>e.value===id)
+  return !!id && after.event===id && before.instance===after.instance && before.category===after.category &&
+    original.length===1 && refreshed.length===1 && original[0].displayName===refreshed[0].displayName
+}
+
 // Only compare metadata already on screen. A proposal never drives a connector request.
 export function compareCatalog(plan:FinanceStart,catalog:PayablesCatalog,choice:string) {
   const instance=plan.instance?.trim()
@@ -27,9 +36,12 @@ export function compareCatalog(plan:FinanceStart,catalog:PayablesCatalog,choice:
   const available=new Set(codes?.map(code=>code.toUpperCase()))
   const missing=requested?.filter(code=>!available.has(code))
   const identity=exact && selected && exact.value===selected.value
+  const sameHost=instance?.toLowerCase()===catalog.instance.toLowerCase()
+  const gaps=[...(!sameHost?['Finance instance']:[]),...(category!==catalog.category?['category']:[]),
+    ...(!identity?['event ID']:[])]
   return {
     instance:!instance?'Enter the Finance instance label.':
-      instance.toLowerCase()===catalog.instance.toLowerCase()?'Host matches.':
+      sameHost?'Host matches.':
       'Confirm that “'+instance+'” refers to this host.',
     category:!category?'Enter the business event category.':
       category===catalog.category?'Category matches.':'Different category. This list covers Accounts payable only.',
@@ -43,8 +55,9 @@ export function compareCatalog(plan:FinanceStart,catalog:PayablesCatalog,choice:
       !selected?'Select a listed event to check the proposed companies.':
       !codes?'Choose Check legal entities for this selection.':
       !codes.length?'No company codes returned. Coverage is unknown.':
+      gaps.length?'Draft coverage unconfirmed. Check '+gaps.join(', ')+'.':
       missing?.length?'Not returned for this selection · '+missing.join(', '):
-      'All proposed codes returned for this selection · '+requested.join(', '),
+      'All proposed codes listed for this event · '+requested.join(', '),
     filter:plan.filter?.trim()?'Filter behavior unverified.':'Define which records qualify.',
     payload:plan.payloadVersion?.trim()?'Payload version '+plan.payloadVersion.trim()+' unverified.':'Specify the expected payload version.',
   }

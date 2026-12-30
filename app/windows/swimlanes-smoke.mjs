@@ -410,6 +410,7 @@ try {
   const eventsUrl = '**/api/finance/payables-events'
   let account = 'owner@example.org'
   let catalogConflict=true
+  let eventTitle='Invoice matched'
   const requests = []
   const mockSandbox = ()=>page.route(statusUrl,r=>r.fulfill({json:{transport:'mcp',bridgeVersion:'test',ring:'test',
     signedIn:true,signingIn:false,account,signInKey:'a'.repeat(32),environment:{id:'test',name:'West',type:'Sandbox',typeConflict:catalogConflict||undefined},
@@ -419,7 +420,7 @@ try {
     const body = r.request().postDataJSON()
     requests.push(body)
     return r.fulfill({json:{instance:'west.operations.dynamics.com',category:'Accounts payable',
-      events:[{value:'Matched',displayName:'Invoice matched'}],event:body.event,companies:body.event?['Demo']:undefined}})
+      events:[{value:'Matched',displayName:eventTitle}],event:body.event,companies:body.event?['Demo']:undefined}})
   })
   await catalogPanel.locator('summary').click()
   await button('Check selected sandbox').click()
@@ -437,10 +438,17 @@ try {
   await expect(catalogPanel).toContainText('Returned company codes · Demo')
   const comparisonPanel=catalogPanel.getByRole('region',{name:'Finance start comparison'})
   await expect(comparisonPanel).toContainText('Proposed event not listed')
-  await expect(comparisonPanel).toContainText('All proposed codes returned for this selection · DEMO')
+  await expect(comparisonPanel).toContainText('Draft coverage unconfirmed. Check Finance instance, event ID.')
+  await expect(comparisonPanel).not.toContainText('All proposed codes')
   await expect(comparisonPanel).toContainText('Payload version v2 unverified')
   await field('Event name').fill('Matched')
   await expect(comparisonPanel).toContainText('Selected ID matches')
+  await expect(comparisonPanel).toContainText('Draft coverage unconfirmed. Check Finance instance.')
+  await field('Finance instance label').fill('west.operations.dynamics.com')
+  await expect(comparisonPanel).toContainText('All proposed codes listed for this event · DEMO')
+  await field('Business event category').fill('Other')
+  await expect(comparisonPanel).toContainText('Draft coverage unconfirmed. Check category.')
+  await field('Business event category').fill('Accounts payable')
   await field('Company scope').selectOption('Named legal entities')
   await field('Legal entity').fill('Demo, NORTH')
   await expect(comparisonPanel).toContainText('Not returned for this selection · NORTH')
@@ -457,15 +465,23 @@ try {
   await catalogPanel.getByRole('combobox',{name:'Available business events'}).selectOption('Matched')
   await expect(comparisonPanel).toContainText('Choose Check legal entities')
   await expect(catalogPanel).not.toContainText('Returned company codes')
+  eventTitle='Invoice posted'
+  await button('Check legal entities').click()
+  await expect(catalogPanel.getByRole('alert')).toContainText('Finance event selection changed')
+  await expect(comparisonPanel).toHaveCount(0)
+  await expect(catalogPanel).not.toContainText('Returned company codes')
+  await button('Check selected sandbox').click()
+  await expect(catalogPanel).toContainText('Sandbox · West')
+  await field('Finance instance label').fill('Training')
   await field('Event name').fill('Synthetic exception')
   await field('Legal entity').fill('Demo')
   await field('Company scope').selectOption('One legal entity')
-  expect(requests).toEqual([undefined,'Matched'].map(event=>({environment:'test',account,signInKey:'a'.repeat(32),...(event?{event}:{})})))
+  expect(requests).toEqual([undefined,'Matched','Matched'].map(event=>({environment:'test',account,signInKey:'a'.repeat(32),...(event?{event}:{})})))
   account = 'another@example.org'
   await button('Read event list').click()
   await expect(catalogPanel.getByRole('alert')).toBeVisible()
   await expect(comparisonPanel).toHaveCount(0)
-  expect(requests).toHaveLength(2)
+  expect(requests).toHaveLength(3)
   await expect(field('Event name')).toHaveValue('Synthetic exception')
   await catalogPanel.locator('summary').click()
   await page.unroute(statusUrl)

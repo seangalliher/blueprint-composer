@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {compareCatalog,filterEvents,type FinanceStart,type PayablesCatalog} from './payables-catalog'
+import {compareCatalog,filterEvents,sameCatalogSelection,type FinanceStart,type PayablesCatalog} from './payables-catalog'
 
 const catalog:PayablesCatalog={
   instance:'west.operations.dynamics.com',category:'Accounts payable',
@@ -23,6 +23,27 @@ it('compares exact IDs and all requested codes without treating a catalog as a p
   expect(compareCatalog({...plan,scope:'One legal entity'},catalog,'Matched').scope).toContain('Choose a scope')
   expect(compareCatalog({...plan,company:'Demo,demo'},catalog,'Matched').scope).toContain('distinct')
 })
+it('never reports draft coverage for another instance, category or event',()=>{
+  for(const patch of [{event:'Posted'},{event:'Invoice matched'},{category:'Receivables'},
+    {instance:'Training'},{instance:undefined},{event:''}]){
+    const draft=compareCatalog({...plan,...patch},catalog,'Matched')
+    expect(draft.scope).toContain('Draft coverage unconfirmed')
+    expect(draft.scope).not.toContain('DEMO')
+  }
+  expect(compareCatalog(plan,{...catalog,event:'Posted'},'Posted').scope).toContain('event ID')
+  expect(compareCatalog(plan,catalog,'Matched').scope).toContain('All proposed codes listed')
+})
+
+it('accepts reordering but refuses changed event identities on the company read',()=>{
+  const selected=catalog.events[0]
+  expect(sameCatalogSelection(catalog,{...catalog,events:[...catalog.events].reverse()},'Matched')).toBe(true)
+  for(const change of [{instance:'east'},{category:'Something else'},{event:'Posted'},{event:undefined},
+    {events:[]},{events:[selected,selected]},{events:[{...selected,displayName:'Invoice posted'}]}]){
+    expect(sameCatalogSelection(catalog,{...catalog,...change},'Matched')).toBe(false)
+  }
+  expect(sameCatalogSelection({...catalog,events:[]},catalog,'Matched')).toBe(false)
+})
+
 it('keeps ID and label matches separate, including duplicate display names',()=>{
   const label={...plan,event:'Invoice matched'}
   expect(compareCatalog(label,catalog,'Matched').event).toContain('Display name only')
