@@ -10,7 +10,9 @@ $ErrorActionPreference='Stop'
 $root=Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer'
 if ($env:GITHUB_ACTIONS -ne 'true' -or (Test-Path $root)) {throw 'Requires a clean Windows Actions worker'}
 $installer=(Resolve-Path 'build/ProcessBlueprintComposer-*-win-x64.exe').Path
-if ([Diagnostics.FileVersionInfo]::GetVersionInfo($installer).ProductName -cne 'Blueprint Composer') {throw 'Installer name mismatch'}
+. "$PSScriptRoot/release-check.ps1"
+$product = Get-ComposerProductName $ExpectedCommit
+if ([Diagnostics.FileVersionInfo]::GetVersionInfo($installer).ProductName -cne $product) {throw 'Installer name mismatch'}
 $release=[Diagnostics.FileVersionInfo]::GetVersionInfo($installer).ProductVersion
 if ($release -cnotmatch '^\d+\.\d+\.\d+-alpha\.\d+$') {throw 'Invalid installer product version'}
 $name="ProcessBlueprintComposer-$release-win-x64.exe"
@@ -29,11 +31,13 @@ try {
 }
 Get-Content "$env:RUNNER_TEMP/setup-out.log","$env:RUNNER_TEMP/setup-err.log"
 if ($run.ExitCode) {throw "Setup failed with exit $($run.ExitCode)"}
-$link=Join-Path ([Environment]::GetFolderPath('Programs')) 'Blueprint Composer.lnk'
+$link=Join-Path ([Environment]::GetFolderPath('Programs')) "$product.lnk"
 $exe=(New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
 if ($exe -ne (Join-Path $root 'current\Composer.exe')) {throw 'Start menu target mismatch'}
 
-if (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk')) { throw 'Duplicate Start entry' }
+foreach ($entry in 'Process Blueprint Composer','Blueprint Composer','Company Composer') {
+  if ($entry -cne $product -and (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) "$entry.lnk"))) { throw 'Duplicate Start entry' }
+}
 $studioLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'Composer Studio sign-in.lnk'
 $settings = (New-Object -ComObject WScript.Shell).CreateShortcut($studioLink)
 if (!(Test-Path $studioLink) -or $settings.TargetPath -ne $exe -or $settings.Arguments -cne '/studio') {throw 'Studio preference shortcut mismatch'}
@@ -60,6 +64,7 @@ if ($ExpectedRun -ceq $env:GITHUB_RUN_ID) {
   Write-Output 'Verified installed walkthrough links against the build commit'
 }
 $registration='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer'
+if ((Get-ItemPropertyValue -LiteralPath $registration -Name DisplayName) -cne "$product Alpha") {throw 'Installed name mismatch'}
 if ((Get-ItemPropertyValue -LiteralPath $registration -Name DisplayVersion) -cne $release) {throw 'Installed version mismatch'}
 if ((Get-Content -Raw -LiteralPath "$root/current/composer.install") -cne $release) {throw 'Install marker mismatch'}
 if ([Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion -cne $release) {throw 'Installed launcher mismatch'}

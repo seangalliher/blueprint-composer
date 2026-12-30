@@ -3,10 +3,11 @@ $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:LOCALAPPDATA 'ProcessBlueprintComposer'
 $workspace = Join-Path $root 'workspace'
 $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer'
-$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Blueprint Composer.lnk'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Company Composer.lnk'
+$previous = Join-Path ([Environment]::GetFolderPath('Programs')) 'Blueprint Composer.lnk'
 $legacy = Join-Path ([Environment]::GetFolderPath('Programs')) 'Process Blueprint Composer.lnk'
 if (!$IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
-    (Test-Path $root) -or (Test-Path $registration) -or (Test-Path $shortcut) -or (Test-Path $legacy)) {
+    (Test-Path $root) -or (Test-Path $registration) -or (Test-Path $shortcut) -or (Test-Path $previous) -or (Test-Path $legacy)) {
   throw 'Requires an empty profile on a hosted Windows runner'
 }
 . "$PSScriptRoot/release-check.ps1"
@@ -55,7 +56,7 @@ function Install-Candidate($item) {
   Write-Output "Verified installed $($item.version) at $($item.commit)"
 }
 function Test-DesktopLaunch {
-  $entry = if (Test-Path $shortcut) { $shortcut } else { $legacy }
+  $entry = if (Test-Path $shortcut) { $shortcut } elseif (Test-Path $previous) { $previous } else { $legacy }
   $target = (New-Object -ComObject WScript.Shell).CreateShortcut($entry).TargetPath
   if ($target -ne (Join-Path $root 'current\Composer.exe')) { throw 'Shortcut mismatch' }
   $app = Start-Process -FilePath $target -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
@@ -89,9 +90,17 @@ $before = Get-WorkspaceManifest $workspace
 if (!$before.Contains('blueprints.sqlite ')) { throw 'Workspace missing database' }
 Copy-Item -LiteralPath $workspace -Destination "$test/backup" -Recurse -Force
 if ((Get-WorkspaceManifest "$test/backup") -cne $before) { throw 'Backup mismatch' }
+# Also exercise both historical managed names on the disposable runner.
+# Seed the preference only. This runner has no account or Studio credentials.
+$owned = if (Test-Path $shortcut) { $shortcut } elseif (Test-Path $previous) { $previous } else { $legacy }
+foreach ($name in $previous,$legacy) {
+  if (!(Test-Path $name)) { Copy-Item -LiteralPath $owned -Destination $name }
+}
+New-ItemProperty -LiteralPath $registration -Name RememberStudio -PropertyType DWord -Value 1 -Force | Out-Null
 Install-Candidate $next
-if (!(Test-Path $shortcut) -or (Test-Path $legacy) -or
-    (Get-ItemPropertyValue $registration DisplayName) -cne 'Blueprint Composer Alpha') {
+if ((Get-ItemPropertyValue $registration RememberStudio) -ne 1) { throw 'Setup changed Studio preference' }
+if (!(Test-Path $shortcut) -or (Test-Path $previous) -or (Test-Path $legacy) -or
+    (Get-ItemPropertyValue $registration DisplayName) -cne 'Company Composer Alpha') {
   throw 'Start menu or installed name migration failed'
 }
 if ((Get-WorkspaceManifest $workspace) -cne $before) { throw 'Setup changed workspace files' }

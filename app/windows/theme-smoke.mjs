@@ -66,11 +66,16 @@ try {
   const record = installed ? JSON.parse(readFileSync(join(root,'composer.build.json'),'utf8')) :
     {version:'0.1.0-alpha.34',commit:'c'.repeat(40)}
   if (!installed) await page.route('**/api/build-reference',route=>route.fulfill({json:{
-    packaged:true,build:{...record,label:'Blueprint Composer '+record.version+' · Commit '+record.commit},
+    packaged:true,build:{...record,label:'Company Composer '+record.version+' · Commit '+record.commit},
   }}))
   const buildText = 'Version '+record.version+' · '+(record.commit?'Build '+record.commit.slice(0,7):'Local build')
   const version = page.getByText(buildText,{exact:true})
   await button('Settings').click()
+  const about=page.getByText('About Company Composer',{exact:true})
+  await about.press('Enter')
+  await expect(page.getByRole('link',{name:'Company Composer ↗',exact:true})).toHaveAttribute('href','https://companycomposer.com/')
+  await expect(page.getByRole('link',{name:'Composer Blueprints ↗',exact:true})).toHaveAttribute('href','https://composerblueprints.com/#explorer')
+  await about.press('Enter')
   await expect(version).toBeVisible()
   await version.press('Enter')
   await expect(page.locator('.settings-heading .boundary-note')).toContainText(record.commit ?? 'Local build')

@@ -1,10 +1,10 @@
 ---
 title: Status and limitations
-description: What Blueprint Composer does today, what it does not do yet, and how each claim is checked in the 0.1 developer preview.
+description: What Company Composer does today, what it does not do yet, and how each claim is checked in the 0.1 developer preview.
 ms.date: 2026-12-24
 ---
 
-Blueprint Composer is a developer preview for one person working on one
+Company Composer is a developer preview for one person working on one
 machine. It turns structured process text into reviewed, evidence-linked blueprints,
 and it can hand those blueprints to Copilot Studio as review drafts. Several larger
 pieces are planned and not built. The sections below keep the two apart, so you can

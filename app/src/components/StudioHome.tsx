@@ -90,7 +90,7 @@ export function StudioHome({layer,stage,structure,workspace,showLayer,phase,simu
   if (!company && !library) return <div className="studio-home">
     <div className="studio-intro">
       <div>
-        <strong><Layers/> Blueprint Composer</strong>
+        <strong><Layers/> Company Composer</strong>
         <h1>{companies.length?'Your companies':'Design your company'}</h1>
         <p>{companies.length?'Open a model to explore its processes, review the work people and agents share, or plan a change.':
           'Connect business goals to the people, agents and workflows that deliver them. Start locally, with or without Dynamics 365.'}</p>

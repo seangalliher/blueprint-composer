@@ -79,7 +79,7 @@ try {
       const copy=setupPage.getByRole('button',{name:'Copy build details'})
       await copy.click()
       await expect(panel).toContainText('Build details copied')
-      const label='Blueprint Composer '+meta.version+' · Windows x64 · Unsigned · '+
+      const label=(meta.commit==='cae92cb876870be0abb7bf686e6f0335a61fd069'?'Blueprint Composer ':'Company Composer ')+meta.version+' · Windows x64 · Unsigned · '+
         (meta.source==='local'?'Local build':(meta.tag?'Verification build · ':'')+
         'GitHub run '+meta.runId+' · Attempt '+meta.attempt+' · Commit '+meta.commit)
       expect(await setupPage.evaluate(()=>window.copied)).toBe(label)

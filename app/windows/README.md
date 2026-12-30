@@ -1,4 +1,4 @@
-# Blueprint Composer for Windows
+# Company Composer for Windows
 
 Public Alpha candidate · Windows x64 · Apache 2.0
 
@@ -54,12 +54,12 @@ To identify a Windows build, open **Settings → Diagnostics → Copy build deta
 includes the version and, for official GitHub builds, the commit, run and attempt.
 It excludes the workspace and account. Compare the installer checksum separately.
 
-Upgrading from Process Blueprint Composer keeps your workspace and Studio preferences.
+Upgrading from Blueprint Composer or Process Blueprint Composer keeps your workspace and Studio preferences.
 The installer filename and local folder still use `ProcessBlueprintComposer`.
 Setup replaces the old Start entry only if it points to this installation. If
 Setup reports a conflict, check the shortcut target before renaming it.
 
-Open **Blueprint Composer** from Start. On your first visit, choose
+Open **Company Composer** from Start. On your first visit, choose
 **Try the invoice example** for a guided case, **Browse blueprints** to adapt a template, **Start with a procedure** to use
 your own document or **Explore Northwind** for a sample tour. You can also
 browse the Dynamics 365 catalog. You can design locally without signing in.

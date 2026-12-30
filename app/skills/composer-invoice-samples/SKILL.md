@@ -1,6 +1,6 @@
 ---
 name: "composer-invoice-samples"
-description: "Generate a reproducible synthetic supplier invoice pack for a live demo or offline rehearsal in Blueprint Composer’s invoice design lab. Use for sample records and expected review routes."
+description: "Generate a reproducible synthetic supplier invoice pack for a live demo or offline rehearsal in Company Composer’s invoice design lab. Use for sample records and expected review routes."
 license: "Apache-2.0"
 ---
 

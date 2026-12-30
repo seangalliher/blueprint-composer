@@ -49,7 +49,7 @@ try {
   await page.goto('http://127.0.0.1:48977/?view=portfolio')
   const field = (name) => page.getByLabel(name, { exact: true })
   const library = () => button('Blueprint library').click()
-  const add = async () => {
+  const add = async (capture=false) => {
     await field('Local owner role').fill('Finance')
     await page.getByRole('checkbox').check()
     // A slow database write and a failed navigation need separate diagnostics.
@@ -63,11 +63,15 @@ try {
     expect(result).toMatchObject({persisted:true,replayed:false,externalCalls:0})
     const process = result.pack.processes[0].process
     // The earlier study build has a document title but no diagram heading.
-    await expect(page).toHaveTitle(process.name+' · Blueprint Composer',{timeout:15000})
+    await expect(page).toHaveTitle(process.name+' · Company Composer',{timeout:15000})
     await expect(page.locator('main.drawing-room')).toBeVisible({timeout:15000})
     const matches = (await catalog()).filter(row=>row.id===process.id)
     expect(matches).toHaveLength(1)
     expect(matches[0].blueprintId).toBe(process.blueprintId)
+    if(capture){
+      await expect(page.locator('.lane-card').filter({hasText:'AP owner'}).first()).toBeVisible()
+      await page.screenshot({path:'build/invoice-blueprint.png'})
+    }
     await button('Process details').click()
     await expect(page.getByText('Open blueprint editor')).toBeVisible()
   }
@@ -96,6 +100,10 @@ try {
   await button('Browse blueprints').click()
   const findDesign=field('Find a blueprint')
   const typeFilter=page.getByRole('combobox',{name:'Design type'})
+  if(process.argv.includes('--screens')){
+    await expect(starter).toBeVisible()
+    await page.screenshot({path:'build/community-starter.png'})
+  }
   await typeFilter.selectOption('company')
   await expect(page.getByRole('button',{name:/Wholesale distribution.*Preview template/})).toBeVisible()
   await expect(starter).toHaveCount(0)
@@ -261,6 +269,7 @@ try {
   expect(saved[0].workflows).toEqual([])
   await button('Open blueprint').click()
   await expect(page.locator('.lane-card').filter({hasText:'Regional controller'})).toBeVisible()
+  if(process.argv.includes('--screens'))await page.screenshot({path:'build/regional-review.png'})
   console.log('First local draft retained reviewer and measure after restart.')
   await button('Process details').click()
   await button('Create workflow').click()
@@ -416,7 +425,7 @@ try {
   await expect(page.getByText(/Quantities match/)).toBeVisible()
   await button('Keep draft').click()
   await expect(page.getByText(/Simulation only/)).toBeVisible()
-  await add()
+  await add(process.argv.includes('--screens'))
   await library()
   await button('My library').click()
   await button('Customize & export Invoice exception triage').click()

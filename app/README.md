@@ -1,6 +1,6 @@
 ---
-title: Blueprint Composer app
-description: React workbench and Node.js API package for Blueprint Composer.
+title: Company Composer app
+description: React workbench and Node.js API package for Company Composer.
 ---
 
 This directory contains the React workbench (`src/`) and the Node.js API

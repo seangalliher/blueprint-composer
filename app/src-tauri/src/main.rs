@@ -105,12 +105,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .setup(|app| {
             let url = "http://127.0.0.1:48173/?view=portfolio&section=Home".parse()?;
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
-                .title("Blueprint Composer · Alpha")
+                .title("Company Composer · Alpha")
                 .inner_size(1360.0, 880.0)
                 .min_inner_size(850.0, 590.0)
                 .on_document_title_changed(|window, title| {
                     if env::args().any(|arg| arg == "--smoke")
-                        && title == "Home · Blueprint Composer"
+                        && title == "Home · Company Composer"
                     {
                         READY.store(true, std::sync::atomic::Ordering::Relaxed);
                         let _ = window.close();
@@ -120,6 +120,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if url.scheme() == "https"
                         && url.port().is_none()
                         && (library_links::allowed(url.as_str())
+                        || url.as_str() == "https://companycomposer.com/"
                         || url.as_str() == "https://creativecommons.org/licenses/by/4.0/"
                         || matches!(
                             url.host_str(),

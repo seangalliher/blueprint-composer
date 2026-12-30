@@ -47,6 +47,12 @@ if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -
   $block -f $Digest,$Name
 }
 
+# Only the previously selected first-use installer keeps the preview name.
+function Get-ComposerProductName([string]$Commit) {
+  if (Get-ComposerStudyChecks $Commit) { return 'Blueprint Composer' }
+  return 'Company Composer'
+}
+
 # Derive the copy for maintainers from the same installer and build record
 # that passed the rehearsal. Nothing is posted or uploaded here.
 function Get-ComposerReleaseNotes {
@@ -58,7 +64,10 @@ function Get-ComposerReleaseNotes {
   $tree = "$repo/blob/$($Run.head_sha)"
   $name = "ProcessBlueprintComposer-$Version-win-x64.exe"
   $copy = @'
-## Blueprint Composer {0} for Windows x64
+## Company Composer {0} for Windows x64
+
+Upgrading from Blueprint Composer or Process Blueprint Composer? Setup
+keeps your workspace. Open **Company Composer** from Start.
 
 Your supplier billed for ten units. The warehouse received eight. Use the
 [invoice example]({1}/docs/first-blueprint.md) to decide what an agent
@@ -90,6 +99,9 @@ connector downloads separately. A local design never activates a workflow.
 
 [Source commit]({4}/commit/{5}) · [Build {6}, attempt {7}]({4}/actions/runs/{6}/attempts/{7})
 '@
+  if (Get-ComposerStudyChecks $Run.head_sha) {
+    $copy = $copy.Replace('Company Composer','Blueprint Composer').Replace('Upgrading from Blueprint Composer or Process Blueprint Composer?', 'Upgrading from Process Blueprint Composer?')
+  }
   $instructions = Get-ComposerChecksumInstructions $Digest $name
   $copy -f $Version,$tree,$name,$instructions,$repo,$Run.head_sha,$RunId,$attempt
 }

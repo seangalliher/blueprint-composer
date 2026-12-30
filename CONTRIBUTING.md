@@ -1,9 +1,9 @@
 ---
-title: Contributing to Blueprint Composer
-description: How to set up, test, and submit changes to Blueprint Composer.
+title: Contributing to Company Composer
+description: How to set up, test, and submit changes to Company Composer.
 ---
 
-Thank you for your interest in Blueprint Composer. The project is
+Thank you for your interest in Company Composer. The project is
 pre-release, so interfaces and file formats can change between commits.
 
 ## Ground rules

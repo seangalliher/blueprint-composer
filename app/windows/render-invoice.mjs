@@ -44,7 +44,7 @@ for (const [i,[name,seconds,a,b,note]] of shots.entries()) {
   const label=(x,y,size,color,text,bold=1,spacing=0)=>{
     overlay+='Dialogue: 1,'+time(start)+','+time(end)+',Text,,0,0,0,,{\\pos('+x+','+y+')\\fs'+size+'\\b'+bold+'\\fsp'+spacing+'\\c&H'+color+'&}'+text+'\n'
   }
-  label(44,30,33,mint,'BLUEPRINT COMPOSER',1,3)
+  label(44,30,33,mint,'COMPANY COMPOSER',1,3)
   label(718,30,32,white,'LOCAL REHEARSAL',1,2)
   label(38,81,99,white,a)
   label(38,177,i===4?86:94,mint,b)

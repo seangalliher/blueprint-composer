@@ -46,14 +46,16 @@ class SetupMoveTests {
             string launcher=Path.Combine(runtime,"Composer.exe");
             File.WriteAllText(launcher,"fixture");
             string studio=Path.Combine(root,"studio.lnk"), legacy=Path.Combine(root,"legacy.lnk");
+            string previous=Path.Combine(root,"previous.lnk");
+            Composer.CreateLink(previous,launcher,"");
             Composer.CreateLink(link,launcher,"");
             Composer.CreateLink(studio,launcher,"/studio");
             Composer.CreateLink(legacy,target,"");
-            Composer.RemoveFiles(runtime,link,legacy,studio);
+            Composer.RemoveFiles(runtime,link,previous,legacy,studio);
             if (!File.Exists(link) || !File.Exists(launcher)) throw new Exception("Missing marker ignored");
             File.WriteAllText(Path.Combine(runtime,"composer.install"),"fixture");
-            Composer.RemoveFiles(runtime,link,legacy,studio);
-            if (Directory.Exists(runtime) || File.Exists(link) || File.Exists(studio) || !File.Exists(legacy))
+            Composer.RemoveFiles(runtime,link,previous,legacy,studio);
+            if (Directory.Exists(runtime) || File.Exists(previous) || File.Exists(link) || File.Exists(studio) || !File.Exists(legacy))
                 throw new Exception("Incorrect uninstall scope");
             string local=Path.Combine(root,"local");
             int downloads=0;

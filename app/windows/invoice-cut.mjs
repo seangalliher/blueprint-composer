@@ -90,7 +90,7 @@ section{height:638px;display:grid;place-items:center;overflow:hidden;border-radi
 #crop{position:relative;overflow:hidden}img{position:absolute}
 p{margin:38px 0 18px;height:193px;font-size:46px;line-height:1.25;font-weight:500;letter-spacing:-0.7px}
 footer{border-top:2px solid #406267;padding-top:23px;font-size:28px}aside{background:#31505b;height:7px;margin-top:30px}b{background:#82e3c3;display:block;height:100%}
-</style><header>Blueprint Composer<span>ALPHA 34 &nbsp; / &nbsp; SAMPLE DATA</span></header>
+</style><header>Company Composer<span>ALPHA 34 &nbsp; / &nbsp; SAMPLE DATA</span></header>
 <h1></h1><section><div id="crop"><img></div></section><p></p>
 <footer><span></span><div></div></footer><aside><b></b></aside>`)
   for (const [i, [seconds, source, [x, y, w, h], title, caption]] of shots.entries()) {

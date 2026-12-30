@@ -1,9 +1,11 @@
 ---
-title: Blueprint Composer
+title: Company Composer
 description: Turn enterprise process documentation into evidence-linked blueprints and reviewed agentic workflows.
 ---
 
-# Blueprint Composer
+# Company Composer
+
+[Company Composer](https://companycomposer.com/) · [Composer Blueprints](https://composerblueprints.com/#explorer)
 
 **Windows Alpha · Apache 2.0**
 
@@ -16,7 +18,7 @@ should an agent check, and who decides whether to accept the explanation?**
 visible on a process map. Change the reviewer, walk through the discrepancy
 and save a local blueprint. The example runs offline after setup.
 
-Blueprint Composer turns an SOP document or a Microsoft Business Process
+Company Composer turns an SOP document or a Microsoft Business Process
 Catalog process into an editable blueprint. Start with Dynamics 365 Finance
 and Supply Chain Management or bring your own procedure. You can deploy
 supported review workflows to Copilot Studio after checking the design.
@@ -64,7 +66,7 @@ the original workflow.
 
 ## Overview
 
-Blueprint Composer is a local React workbench and Node.js API that helps
+Company Composer is a local React workbench and Node.js API that helps
 teams turn existing workflows into agentic workflows. It converts business
 requirements, process documentation, catalogs, and automation definitions into
 evidence-linked process models, Mermaid diagrams, printable HTML reports, and JSON
@@ -74,11 +76,11 @@ Source passages, business rules, workflow steps, assumptions, and captured
 evidence remain distinguishable in the versioned model. A generated blueprint
 or authoring pack is not a deployed workflow or proof of ERP execution.
 
-Blueprint Composer is designed as a sister tool to
+Company Composer is designed as a sister tool to
 [Cowork Cookbook](https://coworkcookbook.com/), which catalogs interactive
 prompts and skills for Microsoft 365 Copilot Cowork aligned to the **Dynamics
 365 Business Process Catalog (BPC)**. Use Cowork Cookbook for interactive,
-one-off Dynamics 365 tasks; use Blueprint Composer when a business
+one-off Dynamics 365 tasks; use Company Composer when a business
 process needs a governed, repeatable Copilot Studio workflow with explicit
 approvals, modeled Copilot Credit and Dynamics 365 ERP MCP Server spend, and
 read-only execution observation. Both are independent community projects and are
@@ -262,7 +264,7 @@ described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Blueprint Composer is licensed under the [Apache License 2.0](LICENSE).
+Company Composer is licensed under the [Apache License 2.0](LICENSE).
 See [NOTICE](NOTICE) for attribution.
 
 The license covers the source code in this repository. Product documentation,
@@ -271,7 +273,7 @@ Apache License does not relicense them.
 
 ## Trademarks and Affiliation
 
-Sean Galliher is a Microsoft employee. Blueprint Composer is his independent personal project. Microsoft and GitHub do not sponsor or endorse it. Microsoft, Copilot, Copilot
+Sean Galliher is a Microsoft employee. Company Composer is his independent personal project. Microsoft and GitHub do not sponsor or endorse it. Microsoft, Copilot, Copilot
 Studio, Dynamics 365, and Agent 365 are trademarks of the Microsoft group of
 companies, and GitHub and GitHub Copilot are trademarks of GitHub, Inc. They
 appear here only to describe compatibility. Other product and company names

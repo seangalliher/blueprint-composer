@@ -9,19 +9,20 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using System.IO.Compression;
 
-[assembly: AssemblyTitle("Blueprint Composer")]
-[assembly: AssemblyProduct("Blueprint Composer")]
+[assembly: AssemblyTitle("Company Composer")]
+[assembly: AssemblyProduct("Company Composer")]
 [assembly: AssemblyCompany("Sean Galliher")]
 [assembly: AssemblyVersion("0.1.0.5")]
 [assembly: AssemblyInformationalVersion(Composer.ReleaseVersion)]
 
 partial class Composer {
-    const string Title = "Blueprint Composer";
+    const string Title = "Company Composer";
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ProcessBlueprintComposer";
     const string Url = "http://127.0.0.1:48173/?view=portfolio&section=Home";
     static string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProcessBlueprintComposer");
     static string Current = Path.Combine(Root, "current");
     static string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Title+".lnk");
+    static string PreviousShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Blueprint Composer.lnk");
     static string LegacyShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Process Blueprint Composer.lnk");
     static string StudioShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Composer Studio sign-in.lnk");
     static string Work = Path.Combine(Root, "workspace");
@@ -131,14 +132,15 @@ partial class Composer {
     }
     static void Remove() {
         if (!File.Exists(Path.Combine(Current, "composer.install"))) return;
-        if (MessageBox.Show("Remove Composer? Your processes will stay in "+Work, Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        RemoveFiles(Current,Shortcut,LegacyShortcut,StudioShortcut);
+        if (MessageBox.Show("Remove Company Composer? Your processes will stay in "+Work, Title, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        RemoveFiles(Current,Shortcut,PreviousShortcut,LegacyShortcut,StudioShortcut);
         Registry.CurrentUser.DeleteSubKeyTree(Key, false);
     }
-    internal static void RemoveFiles(string folder, string shortcut, string legacy, string studio) {
+    internal static void RemoveFiles(string folder, string shortcut, string previous, string legacy, string studio) {
         if (!File.Exists(Path.Combine(folder,"composer.install"))) return;
         string target = Path.Combine(folder,"Composer.exe");
         RemoveLink(shortcut,target,"");
+        RemoveLink(previous,target,"");
         RemoveLink(legacy,target,"");
         RemoveLink(studio,target,"/studio");
         Directory.Delete(folder, true);
@@ -223,6 +225,7 @@ partial class Composer {
         bool upgrading = File.Exists(Path.Combine(Current,"composer.install"));
         bool existing = CheckLink(Shortcut,Exe,"",upgrading);
         bool studio = CheckLink(StudioShortcut,Exe,"/studio",upgrading);
+        bool rename = upgrading && ManagedLink(PreviousShortcut,Exe,"");
         bool migrate = upgrading && ManagedLink(LegacyShortcut,Exe,"");
         bool created = false, createdStudio = false;
         Directory.CreateDirectory(Root);
@@ -265,6 +268,7 @@ partial class Composer {
                 if(createdStudio) RemoveLink(StudioShortcut,Exe,"/studio");
                 throw;
             }
+            if(rename) RemoveLink(PreviousShortcut,Exe,"");
             if(migrate) RemoveLink(LegacyShortcut,Exe,"");
             if(Directory.Exists(old)) Directory.Delete(old,true);
         } finally {
@@ -274,7 +278,7 @@ partial class Composer {
     static bool Setup() {
         bool launch=false, open=false;
         var form=new Form {Text=Title+" Setup",ClientSize=new Size(540,330),Font=new Font("Segoe UI",10),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,AutoScaleMode=AutoScaleMode.Dpi};
-        form.Controls.Add(new Label {Text="Blueprint Composer",Bounds=new Rectangle(26,22,490,46),Font=new Font("Segoe UI",21,FontStyle.Bold)});
+        form.Controls.Add(new Label {Text="Company Composer",Bounds=new Rectangle(26,22,490,46),Font=new Font("Segoe UI",21,FontStyle.Bold)});
         var message=new Label {Text="Windows Alpha  /  Install for your account\r\n\r\nStart offline with a sample or your own procedure. Design business processes and review workflows on this PC. You can add the Studio connector later by running Setup again.",Bounds=new Rectangle(30,78,476,112)};
         var bridge=new CheckBox {Text="Include Copilot Studio for sandbox testing",Bounds=new Rectangle(30,190,475,30),Checked=StudioInstalled(Current)};
         var note=new Label {Text="Optional download from npm. Leave unchecked to install offline.",Bounds=new Rectangle(30,222,475,26)};

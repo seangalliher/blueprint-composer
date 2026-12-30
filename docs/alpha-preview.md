@@ -1,4 +1,4 @@
-# Blueprint Composer Windows Alpha
+# Company Composer Windows Alpha
 
 **First visit?** [Set up Composer](#local-setup), then [walk through a
 short delivery](first-blueprint.md). The included example lets you change

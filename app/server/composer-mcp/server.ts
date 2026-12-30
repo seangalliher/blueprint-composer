@@ -153,7 +153,7 @@ export function handleComposerMcpMessage(store: BlueprintStore, message: unknown
         protocolVersion: COMPOSER_MCP_PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: COMPOSER_MCP_SERVER_INFO,
-        instructions: 'Blueprint Composer MCP server is strictly read-only and propose-only. Agents may inspect blueprints/processes and stage edit proposals; a person must review and apply or reject every proposal.',
+        instructions: 'Company Composer MCP server is strictly read-only and propose-only. Agents may inspect blueprints/processes and stage edit proposals; a person must review and apply or reject every proposal.',
       })
     case 'ping':
       return ok(id, {})

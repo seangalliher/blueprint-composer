@@ -437,13 +437,13 @@ directory, run `node --import tsx scripts/index-cookbook.mjs <recipes-directory>
 The index matches full catalog tags plus reviewed supplier invoice selections.
 Availability and plugin requirements can change, so check the original recipe.
 
-Blueprint Composer is a sister tool to
+Company Composer is a sister tool to
 [Cowork Cookbook](https://coworkcookbook.com/), which shares the same BPC
 taxonomy slugs:
 
 * Use **Cowork Cookbook** when an operator wants interactive Microsoft 365
   Copilot Cowork prompts and skills for ad-hoc Dynamics 365 tasks.
-* Use **Blueprint Composer** when a business process requires a
+* Use **Company Composer** when a business process requires a
   versioned blueprint, explicit human approval gates, modeled Copilot Credit and
   ROI economics, and a governed Copilot Studio workflow draft.
 

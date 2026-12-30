@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises'
 if(!process.argv[2]||!process.argv[3])throw Error('Expected Session.html and the reviewed installer path')
 const setupPath=resolve(process.argv[3])
 const meta=JSON.parse(await readFile(resolve(dirname(setupPath),'composer.build.json'),'utf8'))
-const buildLabel='Blueprint Composer '+meta.version+' · Windows x64 · Unsigned · GitHub run '+meta.runId+
+const buildLabel=(meta.commit==='cae92cb876870be0abb7bf686e6f0335a61fd069'?'Blueprint Composer ':'Company Composer ')+meta.version+' · Windows x64 · Unsigned · GitHub run '+meta.runId+
  ' · Attempt '+meta.attempt+' · Commit '+meta.commit
 const records=[];const browser=await chromium.launch({channel:'msedge'})
 try {

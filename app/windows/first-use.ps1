@@ -16,6 +16,8 @@ $version = (Get-Content -LiteralPath "$Folder/composer.build.json" -Raw | Conver
 $notes = Get-ComposerReleaseNotes $run $RunId $Digest $version $Folder
 $build = $run.head_sha.Substring(0,12)
 $template = Get-Content -LiteralPath "$PSScriptRoot/first-use.template.html" -Raw
+$product = Get-ComposerProductName $run.head_sha
+$template = $template.Replace('Company Composer',$product).Replace('COMPANY COMPOSER',$product.ToUpperInvariant())
 $css = Get-Content -LiteralPath "$PSScriptRoot/../src/index.css" -Raw
 $theme = [regex]::Match($css,':root\s*\{[^}]+\}').Value
 if (!$theme -or $theme.Contains('<')) { throw 'Check the app theme' }

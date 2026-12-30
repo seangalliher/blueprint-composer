@@ -1,11 +1,11 @@
 ---
 title: Security Policy
-description: How to report vulnerabilities in Blueprint Composer.
+description: How to report vulnerabilities in Company Composer.
 ---
 
 ## Supported versions
 
-Blueprint Composer is pre-release. Only the `main` branch receives
+Company Composer is pre-release. Only the `main` branch receives
 security fixes.
 
 ## Reporting a vulnerability

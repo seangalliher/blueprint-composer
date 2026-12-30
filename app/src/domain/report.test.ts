@@ -48,7 +48,7 @@ describe('blueprint report', () => {
     for (const assumption of blueprint.assumptions) expect(html).toContain(escape(assumption))
     expect(html).toContain(`<dt>Steps</dt><dd>${blueprint.nodes.length}</dd>`)
     expect(html).toContain(`<dt>Sources</dt><dd>${blueprint.sources.length}</dd>`)
-    expect(html).toContain(`Generated ${generatedAt} by Blueprint Composer`)
+    expect(html).toContain(`Generated ${generatedAt} by Company Composer`)
   })
 
   it('is one self-contained page with no script, no external resource and no literal color', () => {

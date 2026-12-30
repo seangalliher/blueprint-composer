@@ -128,7 +128,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0093](AD-0093-cash-impact.md) | Compare reported cash spending with invoice outcomes | P2 | Proposed |
 | [AD-0094](AD-0094-variant-source.md) | Trace Finance variants in the local plan | P2 | Proposed |
 | [AD-0098](AD-0098-company-home.md) | Start with a company and preserve context | P1 | Proposed |
-| [AD-0099](AD-0099-product-name.md) | Blueprint Composer product name | P1 | Proposed |
+| [AD-0099](AD-0099-product-name.md) | Company Composer product name | P1 | Proposed |
 | [AD-0100](AD-0100-reported-plan.md) | Propose responsibilities from history | P1 | Proposed |
 | [AD-0101](AD-0101-enterprise-history.md) | Enterprise structure history | P1 | Proposed |
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | Proposed |

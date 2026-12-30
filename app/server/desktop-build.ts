@@ -22,7 +22,7 @@ export function buildReference(root=REPO_ROOT) {
     if (file.length>2048) return
     const record = metadata.parse(JSON.parse(file))
     if (record.version!==readFileSync(join(root,'composer.install'),'utf8')) return
-    const label = 'Blueprint Composer '+record.version+' · Windows x64 · Unsigned'
+    const label = 'Company Composer '+record.version+' · Windows x64 · Unsigned'
     if (record.source==='local') return {version:record.version, label:label+' · Local build'}
     if (record.tag!==undefined) {
       const start = 'checks/windows/'+record.version+'/'

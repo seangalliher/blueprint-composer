@@ -94,7 +94,7 @@ export function Study() {
   return (
     <main className="impact">
       <header>
-        <span>BLUEPRINT COMPOSER / DESIGN STUDY 25</span>
+        <span>COMPANY COMPOSER / DESIGN STUDY 25</span>
         <small>Synthetic data · Local only</small>
       </header>
       <h1 tabIndex={-1} ref={title}>

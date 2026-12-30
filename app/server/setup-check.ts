@@ -631,7 +631,7 @@ const statusTag: Record<SetupCheckStatus, string> = {
 }
 
 export function formatSetupCheckReport(report: SetupCheckReport): string {
-  const lines: string[] = ['Blueprint Composer — First-run setup check', '']
+  const lines: string[] = ['Company Composer — First-run setup check', '']
   for (const check of report.checks) {
     lines.push(`${statusTag[check.status]} ${check.label}: ${check.summary}`)
     if (check.fix) lines.push(`       Fix: ${check.fix}`)

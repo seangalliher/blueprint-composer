@@ -1,8 +1,10 @@
 .pf{display:grid;grid-template-columns:230px minmax(0,1fr);height:100dvh;background:var(--pbc-bg);font-size:15px;line-height:1.5}
+.pf .pf-library-add{margin-inline-end:10px;margin-block:6px;vertical-align:middle}
+.pf .pf-library-add + button{vertical-align:middle}
 .pf-main{overflow:auto;min-width:0}
 .pf>aside{display:flex;flex-direction:column;gap:20px;padding:22px 15px;overflow:auto;border-right:1px solid var(--pbc-border);background:var(--pbc-surface);color:var(--pbc-text)}
-.pf .pf-brand{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:700;letter-spacing:-.8px;padding-left:12px}
-.pf .pf-brand svg{color:var(--pbc-link);width:30px;height:30px;transform:none}
+.pf .pf-brand{display:flex;align-items:center;gap:10px;font-size:18px;line-height:1.1;font-weight:700;letter-spacing:-.4px;padding-left:12px}
+.pf .pf-brand svg{flex:none;color:var(--pbc-link);width:30px;height:30px;transform:none}
 .pf svg:not(:where(.blueprint-canvas *)){width:18px;height:18px;vertical-align:middle;flex-shrink:0}
 .pf nav{display:flex;flex-direction:column;gap:6px;flex:1}
 .pf :is(button,a):not(.modal *,.blueprint-canvas *){display:inline-flex;gap:9px;align-items:center;justify-content:center;text-decoration:none;padding:10px 15px;min-height:42px;border-radius:9px;font-weight:600;border:1px solid var(--pbc-border);background:var(--pbc-surface);color:var(--pbc-text-muted);transition:background .16s,border-color .16s}

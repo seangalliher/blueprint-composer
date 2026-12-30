@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>First use · Blueprint Composer · {{build}}</title>
+<title>First use · Company Composer · {{build}}</title>
 <style>
 {{theme}}
 *{box-sizing:border-box}body{margin:auto;max-width:790px;padding:3vw 20px;background:var(--pbc-bg);color:var(--pbc-text);font:17px/1.5 system-ui}b,small{color:var(--pbc-link)}h1{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:6px 0}section,blockquote{margin:16px 0;background:var(--pbc-surface);border:1px solid var(--pbc-border);padding:20px;border-radius:12px}blockquote{border-left:5px solid var(--pbc-link)}button,select{font:inherit;border-radius:7px;background:var(--pbc-surface);border:1px solid var(--pbc-border-strong);padding:9px;color:inherit;margin:4px 0}button:enabled{cursor:pointer}button:disabled{opacity:.52}button:enabled:hover{box-shadow:0 0 0 2px var(--pbc-accent)}button.primary{color:var(--pbc-accent-fg);background:var(--pbc-accent)}label{display:block;padding:5px 0}input[type=checkbox]{width:18px;height:18px;vertical-align:middle;margin-right:10px}output{display:block;font: bold 46px monospace;margin:10px 0}p{margin:6px 0}h2{font-size:20px;margin:0 0 8px}small{display:block} :focus-visible{outline:3px solid var(--pbc-warning);outline-offset:3px}
 fieldset{min-width:0;margin:12px 0;border:1px solid var(--pbc-border);border-radius:8px}legend{font-weight:bold}select,input[type=file],button{max-width:100%}details{margin:16px 0}summary{cursor:pointer;font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 monospace}</style>
-<body><main><b>BLUEPRINT COMPOSER · {{version}} · {{build}}</b><h1>First ten minutes</h1>
+<body><main><b>COMPANY COMPOSER · {{version}} · {{build}}</b><h1>First ten minutes</h1>
 <section aria-labelledby="verifyTitle"><h2 id="verifyTitle">Confirm the installer</h2>
 <p>Before setup, select the exact file you will use for this participant. The browser checks it locally without running or uploading it.</p>
 <label>Windows installer <input id="setup" type="file" accept=".exe"></label>
@@ -69,7 +69,7 @@ function finish(reason){
  }
  el('running').hidden=false
 }
-const expectedLabel='Blueprint Composer {{version}} · Windows x64 · Unsigned · GitHub run {{run}} · Attempt {{attempt}} · Commit {{commit}}'
+const expectedLabel='Company Composer {{version}} · Windows x64 · Unsigned · GitHub run {{run}} · Attempt {{attempt}} · Commit {{commit}}'
 let runningBuild
 function setBuild(value,message){
  runningBuild=value

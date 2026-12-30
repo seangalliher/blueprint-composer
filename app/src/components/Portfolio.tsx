@@ -298,7 +298,7 @@ export function Portfolio() {
     return () => observer.disconnect()
   }, [page, ready, view.drawing])
   useEffect(() => {
-    if (ready) document.title = (process?.name ?? (page === 'Portfolio' ? 'Process portfolio' : page)) + ' · Blueprint Composer'
+    if (ready) document.title = (process?.name ?? (page === 'Portfolio' ? 'Process portfolio' : page)) + ' · Company Composer'
   }, [ready, page, process])
 
   useEffect(() => {
@@ -569,7 +569,7 @@ export function Portfolio() {
         <path d="m3 12 15-8 15 8-15 8zM3 18l15 8 15-8M3 24l15 8 15-8"/>
         <path d="M18 4v16M3 12v12M33 12v12" strokeDasharray="2 3"/>
         <circle cx="18" cy="4" r="2.5" fill="currentColor"/>
-      </svg> Composer</div>
+      </svg><span>Company Composer</span></div>
       <nav aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={name} disabled={busy} aria-current={name === page || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
         go({ page: name, ...(name==='Home'?{company:''}:{}), mode: name === 'Processes' ? 'List' : 'Map' })
         if(!event.detail && name==='Blueprint library') requestAnimationFrame(()=>document.getElementById('library-heading')?.focus())
@@ -795,7 +795,7 @@ export function Portfolio() {
           {page === 'Blueprint library' && <>
             {destination && view.libraryOrigin?.company===destination.id &&
               <button className="pf-link" onClick={()=>returnToCompany(destination.id)}><ArrowLeft/>Back to {companyLabel(destination)}</button>}
-            {!sample && <button onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true,libraryOrigin:view.libraryOrigin})}>Add a shared process to a company</button>}<BlueprintLibrary destination={{active:destination?destination.id:undefined,companies:directory.companies,refresh:()=>reload(x=>x+1),visit:company=>{reload(x=>x+1);go({page:'Home',company})}}} initialSummit={view.summitTour} initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
+            {!sample && <button className="pf-library-add" onClick={()=>go({page:'Home',company:view.company==='shared'?'':view.company,homeLibrary:true,libraryOrigin:view.libraryOrigin})}>Add a shared process to a company</button>}<BlueprintLibrary destination={{active:destination?destination.id:undefined,companies:directory.companies,refresh:()=>reload(x=>x+1),visit:company=>{reload(x=>x+1);go({page:'Home',company})}}} initialSummit={view.summitTour} initialInvoice={view.invoiceExample} openTemplate={showLibraryView} companyDesigns={(community,matches,pending)=>community
             ? starterKeys.filter(key=>matches(['Industry company template',starters[key].label,starters[key].reference,starters[key].template,starters[key].process,'Source to pay invoice'].join(' '))).map(key=>
               <button key={key} className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView(key)}>
                 <Building2/><span>{starters[key].label}<small>{starters[key].process} and invoice exception review</small></span>Preview template
@@ -822,7 +822,14 @@ export function Portfolio() {
                 {section==='Settings'?'Appearance':section}
               </button>)}
           </div><InstalledVersion/></div>}
-          {page === 'Settings' && <Appearance/>}
+          {page === 'Settings' && <><Appearance/>
+            <article><details>
+              <summary>About Company Composer</summary>
+              <p>Design a company, map its processes and adapt shared blueprints in one workspace.</p>
+              <p><a href="https://companycomposer.com/" target="_blank" rel="noreferrer">Company Composer ↗</a>
+                {' · '}<a href="https://composerblueprints.com/#explorer" target="_blank" rel="noreferrer">Composer Blueprints ↗</a></p>
+              <p>Previously Blueprint Composer and Process Blueprint Composer. Your existing files still use the same workspace.</p>
+            </details></article></>}
           {page === 'Connections' && <article><h2>Connections</h2><p>Copilot Studio</p>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode}/></Suspense>}</article>}
           {page === 'Diagnostics' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
           {page === 'Help & tours' && <article><h2>Explore Northwind</h2><p>Follow an invoice exception through a sample company. No sign-in required.</p><button className="pf-primary" onClick={visitSample}>Start tour</button>

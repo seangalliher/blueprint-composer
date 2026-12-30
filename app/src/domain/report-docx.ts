@@ -351,7 +351,7 @@ export async function buildBlueprintDocxReport(
 
   parts.push(paragraph('About This Report', 'Heading2'))
   parts.push(paragraph(
-    `Generated ${options.generatedAt} by Blueprint Composer from blueprint ${blueprint.id} version ${blueprint.version}. It describes what the blueprint says and the sources linked to each step. It does not verify the sources, and it is not an approval, an audit, or a record that any step ran.`,
+    `Generated ${options.generatedAt} by Company Composer from blueprint ${blueprint.id} version ${blueprint.version}. It describes what the blueprint says and the sources linked to each step. It does not verify the sources, and it is not an approval, an audit, or a record that any step ran.`,
   ))
 
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -365,7 +365,7 @@ export async function buildBlueprintDocxReport(
   const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <dc:title>${xmlEscape(blueprint.name)} — Blueprint Report</dc:title>
-  <dc:creator>Blueprint Composer</dc:creator>
+  <dc:creator>Company Composer</dc:creator>
   <dc:language>en-US</dc:language>
   <dcterms:created xsi:type="dcterms:W3CDTF">${xmlEscape(options.generatedAt)}</dcterms:created>
 </cp:coreProperties>`

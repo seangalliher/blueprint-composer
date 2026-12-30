@@ -5,7 +5,7 @@ description: How to connect a business goal to an implementation and learn from 
 
 # The Infinite Company Factory
 
-Blueprint Composer is an open-source design tool for people who know how their
+Company Composer is an open-source design tool for people who know how their
 company works. Its first implementation path is Dynamics 365 Finance and
 Supply Chain Management with Copilot Studio. A company can also model its
 processes without an ERP connection.

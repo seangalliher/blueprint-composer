@@ -80,7 +80,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('creates an environment only 
       configureServer(server) {
         server.middlewares.use((request, response, next) => {
           if (request.url?.split('?')[0] !== '/__provisioning.html') { next(); return }
-          void server.transformIndexHtml('/__provisioning.html', '<!doctype html><html lang="en" data-theme="light"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Isolated Copilot Studio panel</title></head><body><main><h1>Blueprint Composer</h1><h2>Workflows</h2><h3>Copilot Studio</h3><div id="root"></div></main><script type="module" src="/@id/virtual:provisioning-harness"></script></body></html>')
+          void server.transformIndexHtml('/__provisioning.html', '<!doctype html><html lang="en" data-theme="light"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Isolated Copilot Studio panel</title></head><body><main><h1>Company Composer</h1><h2>Workflows</h2><h3>Copilot Studio</h3><div id="root"></div></main><script type="module" src="/@id/virtual:provisioning-harness"></script></body></html>')
             .then(html => { response.setHeader('Content-Type', 'text/html'); response.end(html) })
             .catch(next)
         })
