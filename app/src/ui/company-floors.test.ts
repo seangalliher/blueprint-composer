@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companyFloors, sceneWindow } from './company-floors'
+import { companyFloors, roomCenters, sceneWindow } from './company-floors'
 
 describe('company cutaway',()=>{
   const areas=['Sales','Supply','Finance','Operations','Support']
@@ -14,6 +14,16 @@ describe('company cutaway',()=>{
     expect(visible[1].rooms[0].matched).toBe(false)
     expect(JSON.stringify(visible)).not.toContain('do not render')
     expect(sceneWindow(companyFloors(areas,local,new Set(),[]))).toEqual([])
+  })
+  it('gives two processes in Finance distinct stable rooms on one floor',()=>{
+    const floors=companyFloors(areas,local,new Set(['Finance1','Finance0']),[])
+    const visible=sceneWindow(floors,'Finance1').filter(f=>f.name==='Finance')
+    expect(visible.map(f=>f.level)).toEqual([3])
+    const places=roomCenters(visible[0])
+    expect(places.map(p=>p.room.id)).toEqual(['Finance0','Finance1'])
+    expect(places[0].x).not.toBe(places[1].x)
+    const filtered=companyFloors(areas,local,new Set(['Finance1']),[])
+    expect(roomCenters(filtered[2])[1]).toEqual(places[1])
   })
   it('keeps every selected room reachable in a bounded window',()=>{
     const floors=companyFloors(areas,local,new Set(local.map(p=>p.id)),[])

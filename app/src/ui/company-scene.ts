@@ -2,10 +2,12 @@ import {
   AmbientLight, BoxGeometry, Color, DirectionalLight, InstancedMesh, Matrix4, MeshStandardMaterial,
   OrthographicCamera, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three'
-import type { Floor } from './company-floors'
+import { Box3, DoubleSide, Group, Mesh, Texture, TextureLoader, type Material } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { roomCenters, type Floor } from './company-floors'
 
 type Part = { position:Vector3; size:Vector3; color:Color; id?:string }
-export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, hint:(text:string)=>void) {
+export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, hint:(text:string)=>void, showFloors:(ready:boolean)=>void) {
   const renderer=new WebGLRenderer({canvas,antialias:true,alpha:true})
   const scene=new Scene()
   const camera=new OrthographicCamera(-1,1,1,-1,.1,150)
@@ -33,13 +35,80 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     camera.updateProjectionMatrix()
     renderer.render(scene,camera)
   }
+  const building=new Group()
+  scene.add(building)
+  const interiors:Group[]=[]
+  let asset:Group|undefined, requested=false, disposed=false
+  let latest:{floors:Floor[];selected?:string}|undefined
+  function release(root:Group){
+    const materials=new Set<Material>()
+    const textures=new Set<Texture>()
+    root.traverse(node=>{
+      if(!(node instanceof Mesh))return
+      node.geometry.dispose()
+      for(const m of [node.material].flat())materials.add(m)
+    })
+    for(const m of materials){
+      for(const v of Object.values(m))if(v instanceof Texture)textures.add(v)
+      m.dispose()
+    }
+    for(const t of textures){t.dispose();if(t.image instanceof ImageBitmap)t.image.close()}
+  }
+  function load(){
+    requested=true
+    // Load embedded textures as images under the desktop app's existing img-src policy.
+    const loader=new GLTFLoader()
+    loader.register(parser=>{
+      parser.textureLoader=new TextureLoader()
+      return {name:'CompanyInteriors'}
+    })
+    loader.loadAsync(new URL('./summit.glb',import.meta.url).href).then(({scene:root})=>{
+      if(disposed || ![0,1,2].every(i=>root.getObjectByName('Storey'+i)))return release(root)
+      asset=root
+      root.traverse(node=>{
+        if(!(node instanceof Mesh))return
+        // Cut away the ceiling in the bundled storeys, including its hit surface.
+        const geometry=node.geometry
+        const index=geometry.index, pos=geometry.attributes.position
+        if(index && geometry.boundingBox?.max.y>2.9){
+          const faces=[]
+          for(let i=0;i<index.count;i+=3){
+            const a=index.getX(i), b=index.getX(i+1), c=index.getX(i+2)
+            if(Math.min(pos.getY(a),pos.getY(b),pos.getY(c))<2.9)faces.push(a,b,c)
+          }
+          geometry.setIndex(faces)
+        }
+        if(node.material.transparent)node.material.depthWrite=false
+        if(node.name.startsWith('Glass'))node.material.side=DoubleSide
+      })
+      for(const kind of [0,1,2]){
+        const interior=new Group()
+        const source=root.getObjectByName('Storey'+kind)!.clone()
+        source.children.filter(n=>/^(Mechanical|Digital)/.test(n.name)).forEach(n=>source.remove(n))
+        const bounds=new Box3().setFromObject(source)
+        const center=bounds.getCenter(new Vector3())
+        source.position.sub(center.setY(bounds.min.y))
+        interior.add(source)
+        interior.scale.setScalar(.289)
+        interiors.push(interior)
+      }
+      if(latest)update(latest.floors,latest.selected)
+    }).catch(()=>{ /* The interactive room model remains usable offline. */ })
+  }
   function clear(){
+    building.clear()
+    if(!disposed)hint('')
     for(const mesh of batches.keys()){scene.remove(mesh);mesh.dispose()}
     batches.clear()
     names.clear()
   }
   function update(floors:Floor[],selected?:string) {
     clear()
+    latest={floors,selected}
+    if(!requested)load()
+    const furnished=interiors.length===3
+    showFloors(furnished)
+    canvas.dataset.interiors=furnished?'summit':'rooms'
     const css=getComputedStyle(canvas)
     const token=(name:string)=>new Color(css.getPropertyValue('--pbc-'+name).trim())
     const shell=token('border'),paper=token('surface'),steel=token('border-strong'),ink=token('text')
@@ -64,17 +133,26 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
       for(const x of [-1,1])for(const z of [-1,1]){
         put(x*(width/2+.1),.64,z*(depth/2+.1),.12,1.4,.12,steel)
       }
-      floor.rooms.forEach((room,j)=>{
+      const kind=/manufactur|production|warehouse|inventory|plan to produce|source to stock/i.test(floor.name)?0:
+        /leadership|strategy|governance/i.test(floor.name)?2:1
+      roomCenters(floor).forEach(({room,x,z})=>{
         const id=room.matched?room.id:undefined
         const selectedRoom=id!==undefined && id===selected
-        if(id) names.set(id,floor.name+' · '+room.name)
-        const x=(j%3-(columns-1)/2)*3.8,z=(Math.floor(j/3)-(rows-1)/2)*3
+        if(id) names.set(id,'Floor '+floor.level+' · '+floor.name+' / Room '+room.number+' · '+room.name)
         const base=selectedRoom?teal:id?paper:shell
         const detail=selectedRoom?gold:teal
         const part=(dx:number,dy:number,dz:number,w:number,h:number,d:number,c:Color,round=false)=>
           put(x+dx,dy,z+dz,w,h,d,c,id,round)
         part(0,.03,0,3.76,.08,2.96,base)
         if(!id) return
+        if(furnished){
+          const interior=interiors[kind].clone()
+          interior.position.set(x,y+.08,z)
+          interior.traverse(n=>{n.userData.roomId=id})
+          building.add(interior)
+          part(0,.11,1.42,3.7,selectedRoom?.18:.07,.08,detail)
+          return
+        }
         // Glazed perimeter, partitions and an open aisle at the front.
         part(0,.28,-1.43,3.74,.42,.08,shell)
         part(0,1.4,-1.43,3.74,.1,.08,steel)
@@ -140,8 +218,10 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
   function pick(e:PointerEvent){
     const rect=canvas.getBoundingClientRect()
     ray.setFromCamera(new Vector2((e.clientX-rect.left)*2/rect.width-1,1-(e.clientY-rect.top)*2/rect.height),camera)
-    const hit=ray.intersectObjects([...batches.keys()],false)[0]
-    return hit && batches.get(hit.object as InstancedMesh)?.[hit.instanceId!]?.id
+    const hit=ray.intersectObjects([building,...batches.keys()],true)[0]
+    if(!hit)return
+    if(hit.object instanceof InstancedMesh)return batches.get(hit.object)?.[hit.instanceId!]?.id
+    return hit.object.userData.roomId as string|undefined
   }
   let drag:{x:number;y:number;angle:number;pointer:number;moved:boolean}|undefined
   canvas.onpointerdown=e=>{
@@ -171,6 +251,8 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
   const observer=new ResizeObserver(draw)
   observer.observe(canvas)
   return {update,rotate(){angle+=Math.PI/2;draw()},dispose(){
+    disposed=true
+    if(asset)release(asset)
     observer.disconnect()
     canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointerleave=null
     clear()

@@ -301,7 +301,7 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
               <XRay value={mode.lens} change={lens=>{update({lens,object:''});focusArea('');navigate(company)}}/>
             </div>
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
-              : spatial ? <CompanyCutaway local={scope} designs={blueprints} areas={areaList} visible={scopedMatches} selected={current?.id} select={select} inspect={overview}/>
+              : spatial ? <CompanyCutaway area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={overview}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>

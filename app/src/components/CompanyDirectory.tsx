@@ -63,7 +63,7 @@ export function ObjectInspector({item,select,step}:{
 
 export function XRay({value,change}:{value:Lens;change:(value:Lens)=>void}) {
   return <label className="desk-xray">X-Ray
-    <select value={value} onChange={e=>change(e.target.value as Lens)}>
+    <select aria-label="X-Ray" value={value} onChange={e=>change(e.target.value as Lens)}>
       {types.map(([name,key])=><option value={key} key={key}>{key==='All'?'All processes':name}</option>)}
     </select>
   </label>

@@ -24,6 +24,15 @@ export function companyFloors(areas:string[],local:Process[],matches:Set<string>
   return floors
 }
 
+// Every business area owns a slab. Filtering never moves a process into another room.
+export function roomCenters(floor:Floor) {
+  const columns=Math.min(3,floor.rooms.length)
+  const rows=Math.ceil(floor.rooms.length/3)
+  return floor.rooms.map((room,j)=>({
+    room,x:(j%3-(columns-1)/2)*3.8,z:(Math.floor(j/3)-(rows-1)/2)*3,
+  }))
+}
+
 // Keep large organizations navigable without shrinking every room to a pixel.
 export function sceneWindow(floors:Floor[],selected?:string) {
   const hits=floors.filter(f=>f.rooms.some(r=>r.matched))

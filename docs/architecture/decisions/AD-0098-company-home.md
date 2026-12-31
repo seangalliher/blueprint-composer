@@ -53,7 +53,8 @@ one object can appear in several views. Keep authoritative identifiers and
 scoped revisions, with independent lifecycle states for related objects.
 #148 tracks the deeper design, simulation, build, operation and improvement
 views. A link alone cannot establish deployment or operational performance.
-The optional 3D study remains separate.
+Optional 3D navigation follows [AD-0084](AD-0084-company-view.md).
+Operations playback and simulation remain separate studies.
 
 ## Validation
 

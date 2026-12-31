@@ -7,8 +7,8 @@ import './CompanyCutaway.css'
 type Room = Pick<ManagedProcess, 'id' | 'businessArea' | 'name' | 'blueprintId' | 'workflows'>
 
 // Orthographic projection. A bay belongs to one process, never a physical address.
-function Bay({room,drawing,active,turned,choose}:{
-  room:Space; drawing:boolean; active:boolean; turned:boolean; choose:()=>void
+function Bay({room,level,drawing,active,turned,choose}:{
+  room:Space; level:number; drawing:boolean; active:boolean; turned:boolean; choose:()=>void
 }) {
   const face=active?'var(--pbc-link)':'var(--pbc-surface)'
   const ink=active?'var(--pbc-surface)':'var(--pbc-link)'
@@ -48,14 +48,15 @@ function Bay({room,drawing,active,turned,choose}:{
         <circle cx={point(75,67,23)[0]} cy={point(75,67,23)[1]} r="10" fill="var(--pbc-success)" stroke="var(--pbc-surface)" strokeWidth="2"/>
       </g>}
     </svg>}
-    <span>{number} · {room.name}</span>
+    <span>Floor {level} · Room {number} · {room.name}</span>
     <small>{revision!==undefined?'v'+revision+' · '+agents+(agents===1?' agent step':' agent steps'):'Design unavailable'} · {room.links} workflow {room.links===1?'link':'links'}</small>
   </button>
 }
 
 type SceneHandle=ReturnType<typeof import('../ui/company-scene').createScene>
 
-export function CompanyCutaway({areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({area,areas,local,visible,designs,selected,select,inspect}:{
+  area:string
   areas:string[]
   local:Room[]
   visible:Room[]
@@ -70,8 +71,9 @@ export function CompanyCutaway({areas,local,visible,designs,selected,select,insp
   const [large,enlarge]=useState(false)
   const canvas=useRef<HTMLCanvasElement>(null)
   const scene=useRef<SceneHandle | undefined>(undefined)
-  const floors=useMemo(()=>companyFloors(areas,local,new Set(visible.map(r=>r.id)),designs),[areas,local,visible,designs])
+  const floors=useMemo(()=>companyFloors(areas,local,new Set(visible.map(r=>r.id)),designs).filter(f=>!area || f.name===area),[area,areas,local,visible,designs])
   const levels=useMemo(()=>sceneWindow(floors,selected),[floors,selected])
+  const [furnished,showFloors]=useState(false)
   const pick=useRef(select)
   useLayoutEffect(()=>{pick.current=select},[select])
   const available=!!visible.length
@@ -89,7 +91,7 @@ export function CompanyCutaway({areas,local,visible,designs,selected,select,insp
     import('../ui/company-scene').then(({createScene})=>{
       if(disposed)return
       if(!target.getContext('webgl2',{alpha:true,antialias:true}))return fallback()
-      scene.current=createScene(target,id=>pick.current(id),describe)
+      scene.current=createScene(target,id=>pick.current(id),describe,showFloors)
       setMode('model')
     }).catch(fallback)
     return ()=>{
@@ -110,7 +112,7 @@ export function CompanyCutaway({areas,local,visible,designs,selected,select,insp
   if(!available)return null
   const model=mode==='model'
   return <div className="company-cutaway" data-scene={mode} data-large={large && model}>
-    <div className="pf-between"><small>Robot · Agent step　 Rack · Workflow link</small>
+    <div className="pf-between"><small>Floor = business area · Room = business process</small>
       {model && <button aria-pressed={large} onClick={()=>enlarge(!large)}>{large?'Fit panel':'Enlarge model'}</button>}
       <button onClick={()=>{if(model)scene.current?.rotate();else rotate(!turned)}}>{model?'Rotate 90°':'Reverse view'}</button>
     </div>
@@ -118,11 +120,11 @@ export function CompanyCutaway({areas,local,visible,designs,selected,select,insp
       <canvas ref={canvas} aria-hidden="true"/>
       <div className="scene-floors">
         {levels.map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.rooms.some(room=>room.id===selected && room.matched)}>
-          {floor.level} · {floor.name}
+          Floor {floor.level} · {floor.name}
         </button>)}
       </div>
     </div>
-    {model && <p className="scene-guide">{hover || 'Drag to rotate. Select a room or choose a process below.'}</p>}
+    {model && <p className="scene-guide">{hover || 'Drag to rotate. Select a room to explore a process.'}{furnished && !hover && ' Interiors are illustrative.'}</p>}
     {mode==='drawing' && <p>Showing a drawing because interactive 3D is unavailable.</p>}
     {floors.map(floor=>{
       const rooms=floor.rooms.filter(room=>room.matched)
@@ -130,7 +132,7 @@ export function CompanyCutaway({areas,local,visible,designs,selected,select,insp
       return <section key={floor.name} aria-label={floor.name}>
         <h3>Floor {floor.level} · {floor.name}</h3>
         <div className="room-grid">
-          {rooms.map(room=><Bay key={room.id} room={room} drawing={!model}
+          {rooms.map(room=><Bay key={room.id} level={floor.level} room={room} drawing={!model}
             active={room.id===selected} turned={turned} choose={()=>select(room.id)}/>)}
         </div>
       </section>

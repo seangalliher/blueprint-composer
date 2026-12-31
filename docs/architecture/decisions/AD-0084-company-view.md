@@ -21,6 +21,14 @@ Keep room positions stable during search. Use bounded views of large companies
 and preserve access to every room in the keyboard directory. Redraw only on
 interaction, resizing and theme changes. Floor order and positions
 are navigation aids only. Never imply physical sites or measured activity.
+Use the locally bundled Summit Blender asset from the Company Composer
+prototype as individual room interiors. Build one slab per business area
+and one room per process on that slab, including when several processes
+share an area. A floor label opens the area. A room opens the process.
+Preserve addresses when drilling in and filtering. Exclude baked signage
+and service overlays. Use procedural rooms if the asset cannot load.
+Furnishings never represent staffing, deployed hardware or integrations.
+
 Combine Portfolio and Processes in one process map with a list view.
 Retain prior route keys. Test whether people can locate a process and
 return from its blueprint before expanding the spatial view.
