@@ -65,16 +65,24 @@ your own document or **Explore Northwind** for a sample tour. You can also
 browse the Dynamics 365 catalog. You can design locally without signing in.
 
 Composer opens on **Home**. Open or create a local company, take a tour, or
-start from a procedure, catalog or blueprint. For the map choose **Portfolio**. Filter by company and business area, select a
+start from a procedure, catalog or blueprint. In a company with assigned
+processes, select **3D Explorer** beside **Hierarchy**. Each business area
+groups its process rooms on a floor. Choose a room to inspect the current
+design, then **Open blueprint** and **Back to model**. Markers describe
+agent steps and linked workflows in the design, without claiming live activity.
+Use **Hierarchy** for the same selection as a text tree.
+
+For the map across companies choose **Process map**. Map, Cards and List
+show the same processes. Filter by company and business area, select a
 process and choose **Open blueprint** to fill the window with the drawing.
 Select a step to see its details and follow a branch. Press Escape to dismiss
-the details. Use the title to switch processes or **Portfolio** to return
+the details. Use the title to switch processes or **Process map** to return
 to the map. Swimlanes show one row
 per responsible role. Use Flow for Stages, All steps and List. Choose
 **Process details** for context or **Edit diagram** to make changes.
 Open any process to inspect its blueprint, workflows, agents and outcomes.
 
-From **Portfolio**, search by company, business area, process, role or step.
+From **Process map**, search by company, business area, process, role or step.
 Choose a step and **View implementation** to inspect process-level workflow
 links. **Return to step** restores the selection. **Hide areas** widens the map.
 Use **More layers** to highlight controls, estimated credit and human time

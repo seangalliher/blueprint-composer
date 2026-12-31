@@ -558,7 +558,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('tours the actual portfolio a
     await uiExpect(page.locator('.pf-hint')).toContainText('8 of 8')
     await click('Finish tour')
     await uiExpect(page.getByRole('navigation', { name: 'Workspace' }).getByRole('button')).toHaveText([
-      'Home', 'Portfolio', 'Company model', 'Processes', 'Process catalog', 'Blueprint library', 'Workflows',
+      'Home', 'Process map', 'Company model', 'Process catalog', 'Blueprint library', 'Workflows',
       'Agents', 'Insights', 'Settings', 'Help & tours',
     ])
     await click('Home')
@@ -568,7 +568,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('tours the actual portfolio a
     await uiExpect(page.locator('h1')).toHaveText('Business Process Catalog')
     await click('Blueprint library')
     await uiExpect(page.locator('h1')).toHaveText('Blueprint library')
-    await click('Portfolio')
+    await click('Process map')
     await uiExpect(page.getByRole('button',{name:'Map',exact:true})).toHaveAttribute('aria-pressed','true')
     await uiExpect(page.locator('.pf-map .lane-card').first()).toBeVisible()
     await page.getByLabel('Business area',{exact:true}).selectOption('Source to pay')
@@ -587,7 +587,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('tours the actual portfolio a
     await click('Save sample draft')
     await uiExpect(page.locator('article')).toContainText('Draft 1')
     await page.setViewportSize({ width: 390, height: 844 })
-    await click('Portfolio')
+    await click('Process map')
     await uiExpect(page.locator('.pf-main')).toContainText('4 workflows')
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     await page.reload()

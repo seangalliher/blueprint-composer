@@ -6,8 +6,20 @@ status: Proposed
 # AD-0084 · Explore one company model across views
 
 - Human decision owner: Project maintainer
-- Delivery status: Proposed for #143, outside the initial Alpha
+- Delivery status: First-release navigation slice in #151. Guided operations and simulations remain separate in #143.
 - Dependencies: #25, #117, #118, #124 and #141
+
+## First-release scope
+
+Use Home → company as the entry to a single process selection. Present
+business areas as floors and processes as selectable rooms derived from
+the current company assignments. Keep the hierarchy, search, owner,
+revision and lifecycle actions available without 3D. The optional cutaway
+uses browser transforms and native controls. Floor order and positions
+are navigation aids only. Never imply physical sites or measured activity.
+Combine Portfolio and Processes in one process map with a list view.
+Retain prior route keys. Test whether people can locate a process and
+return from its blueprint before expanding the spatial view.
 
 ## Decision proposed
 

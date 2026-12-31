@@ -283,7 +283,7 @@ export function VisualEditor({
         {workspace && (
           <button disabled={editing} onClick={workspace.back}>
             <ArrowLeft />
-            {workspace.backLabel ?? 'Portfolio'}
+            {workspace.backLabel ?? 'Process map'}
           </button>
         )}
         {editing ? (

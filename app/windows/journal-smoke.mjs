@@ -355,7 +355,7 @@ try {
   await expect(page.getByText(/reported outcomes corroborated/)).toHaveCount(0)
   await page.unroute(matcher)
   await button('Close dialog').click()
-  await button('Portfolio').click()
+  await button('Process map').click()
   await field('Company').selectOption({ label: 'Parent' })
   await button('Open blueprint').click()
   await button('Compare').click()

@@ -63,7 +63,7 @@ try {
   await expect(preview.locator('.lane-card')).toHaveCount(0)
   await button('Choose or create a Copilot Studio environment').click()
   await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible()
-  await button('Portfolio').click()
+  await button('Process map').click()
   await button('Browse blueprints').click()
   await button('Community').click()
   await checkAccess(page, 'Community starters')
@@ -87,7 +87,7 @@ try {
       await page.screenshot({ path: 'build/' + name + '.png' })
     }
   }
-  await button('Portfolio').click()
+  await button('Process map').click()
   const overlay = page.getByRole('combobox', { name: 'Diagram overlay' })
   await field('Search portfolio').fill('AP owner reviews')
   await expect(page.locator('.diagram-detail strong')).toContainText('AP owner reviews')
@@ -128,7 +128,7 @@ try {
       const marker = path.closest('svg').querySelector('marker path')
       return getComputedStyle(path).stroke === foreground && getComputedStyle(marker).fill === foreground
     })).toBe(true)
-    await expect(button('Portfolio')).toHaveCSS('outline-style','solid')
+    await expect(button('Process map')).toHaveCSS('outline-style','solid')
   }
   await page.emulateMedia({forcedColors:'none',colorScheme:null})
   await page.locator('.area-heading').first().click()
@@ -207,7 +207,7 @@ try {
   await expect(page.locator('.map-step')).toContainText(chosen)
   await button('Return to step').click()
   await expect(page.locator('.lane-card[aria-pressed=true]')).toContainText(chosen)
-  await button('Portfolio').click()
+  await button('Process map').click()
   await expect(field('Search portfolio')).toHaveValue('invoice')
   await expect(field('Business area')).not.toHaveValue('')
   await expect(overlay).toHaveValue('Readiness')
@@ -243,7 +243,7 @@ try {
   await expect(before).toHaveAttribute('aria-label', selection)
   await page.setViewportSize({ width: 1280, height: 800 })
   await button('Pause').click()
-  await button('Portfolio').click()
+  await button('Process map').click()
   await button('Resume tour').click()
   await expect(page.getByText('Tour · 4 of 8')).toBeVisible()
   await page.locator('.pf-tabs button[data-focus=true]').click()

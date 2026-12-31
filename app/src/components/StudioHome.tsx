@@ -9,6 +9,7 @@ import { CompanyFit, CollectionRequirements } from './LayerReview'
 import { ProcessLifecycle, type Stage } from './ProcessLifecycle'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
+import { CompanyCutaway } from './CompanyCutaway'
 import './StudioHome.css'
 
 const layers=['Processes','Strategy','People and tools'] as const
@@ -41,7 +42,9 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open,visit,sample,blocked}:{
+export function StudioHome({spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open,visit,sample,blocked}:{
+  spatial:boolean
+  setSpatial:(on:boolean)=>void
   layer:CompanyLayer
   stage:Stage
   structure:ReactNode
@@ -137,6 +140,7 @@ export function StudioHome({layer,stage,structure,workspace,showLayer,phase,simu
   const groups=[...new Set(pool.map(p=>p.businessArea))].sort()
   const visible=pool.filter(p=>matches(p.name+' '+p.businessArea+' '+p.ownerRole))
   const select=(id:string)=>navigate(company,library,id)
+  const cutaway=spatial && !library && !!pool.length
   return <div className="studio-home">
     <section>{crumb}
       <div className="pf-between"><h1>{stepTitle}</h1>
@@ -157,11 +161,15 @@ export function StudioHome({layer,stage,structure,workspace,showLayer,phase,simu
       {layers.map(item=><button key={item} aria-pressed={item===layer} onClick={()=>showLayer(item)}>{item==='Strategy'?'Strategy and OKRs':item}</button>)}
       <button onClick={()=>go('Company model')}>Full model <ArrowRight/></button>
     </div>}
-    {!library && layer!=='Processes' ? workspace : <div className="studio-split">
+    {!library && layer!=='Processes' ? workspace : <div className="studio-split" data-cutaway={cutaway}>
       <section aria-label="Model explorer">
         <h2>{library?'Shared processes':'Business processes'}</h2>
         {pool.length>0 && <input type="search" aria-label="Find a process in this model" placeholder="Search by name or owner" value={term} onChange={e=>search(e.target.value)}/>}
-        {groups.map(area=>{
+        {!library && pool.length>0 && <div className="studio-switch" role="group" aria-label="Process view">
+          <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}>Hierarchy</button>
+          <button aria-pressed={spatial} onClick={()=>setSpatial(true)}>3D Explorer</button>
+        </div>}
+        {cutaway ? <CompanyCutaway designs={blueprints} areas={groups} visible={visible} selected={current?.id} select={select}/> : groups.map(area=>{
           const group=visible.filter(p=>p.businessArea===area)
           return group.length>0 && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea}>
             <summary>{area} · {group.length}</summary>
@@ -222,7 +230,7 @@ export function StudioHome({layer,stage,structure,workspace,showLayer,phase,simu
             <ol>{design.nodes.map(n=><li key={n.id}>{n.label}</li>)}</ol>
           </details>
         </> : selection ? <p role="status">This design is unavailable. Choose another process or refresh.</p> : <>
-          <Building/>
+          {!cutaway && <Building/>}
           <h2>{library ? 'Choose a shared blueprint' : pool.length?'Explore your company':'Add your first process'}</h2>
           <p>{library?'Review the design before creating an independent company draft. Find starter collections and import files in All library designs.':
             pool.length?'Select a process to see its owner, how success is measured and where agents participate.':'Start with an existing blueprint. You can tailor responsibilities and goals before building a workflow.'}</p>

@@ -272,7 +272,7 @@ try {
   await expect(grouping.getByText('Studio differs from the preview')).toHaveCount(0)
   await expect(grouping.getByText('No verified automation')).toHaveCount(0)
   expect(checks).toBe(3)
-  await button('Portfolio').click()
+  await button('Process map').click()
   await library()
   await button('Start with a procedure').click()
   await field('Choose procedure').setInputFiles({

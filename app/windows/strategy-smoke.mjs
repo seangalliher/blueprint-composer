@@ -539,7 +539,7 @@ try {
   await expect(field('Company').locator('option:checked')).toHaveText('Parent')
   await button('Company model').click()
   await expect(field('Search company model')).toHaveValue('Parent controller')
-  await button('Portfolio').click()
+  await button('Process map').click()
   await field('Search portfolio').fill('Pay suppliers on time')
   await page.getByRole('button',{name:/^Strategy( ·|$)/}).click()
   await expect(field('KPI target')).toHaveValue('8')
@@ -551,7 +551,7 @@ try {
   await page.getByRole('button',{name:/^Strategy( ·|$)/}).click()
   await expect(page.getByRole('textbox', { name: 'Agent objective' })).toHaveValue('Explain variances')
   await button('Close dialog').click()
-  await button('Portfolio').click()
+  await button('Process map').click()
   for(const part of ['East','West']){
    await button('Manage companies').click()
    await page.getByRole('dialog').getByText('Add company').click()
@@ -635,7 +635,7 @@ try {
   await expect(field('Activity').last()).toHaveValue('Approve exceptions')
   await expect(duties.getByRole('combobox',{name:'Responsible company'}).first().locator('option:checked')).toHaveText('Parent')
   await button('Close dialog').click()
-  await button('Portfolio').click()
+  await button('Process map').click()
   // Browser-only scale fixture. Persistence and scope are tested separately.
   const companies=Array.from({length:600},(_,i)=>({
     id:crypto.randomUUID(),name:'Example',qualifier:'Site '+String(i).padStart(3,'0'),entity:'',version:1

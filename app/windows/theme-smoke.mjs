@@ -138,7 +138,7 @@ try {
   await expect(page.locator('html')).toHaveAttribute('data-interface','forest')
   await checkAccess(page,'Matched dark canvas and app colors')
   await page.setViewportSize({width:1280,height:840})
-  await button('Portfolio').click()
+  await button('Process map').click()
   await page.emulateMedia({ forcedColors: 'active' })
   await page.getByRole('button',{name:/^Strategy( ·|$)/}).click()
   await expect(field('Company objective')).toBeVisible()

@@ -1,0 +1,12 @@
+.studio-split[data-cutaway=true]{grid-template-columns:minmax(0,55fr) minmax(0,45fr)}
+@media(max-width:1020px){.studio-split[data-cutaway=true]{grid-template-columns:minmax(0,1fr)}}
+.studio-split .studio-switch{margin-top:10px}
+.company-cutaway{margin-top:10px}
+.company-cutaway section{border-left:3px solid var(--pbc-border);padding-left:10px}
+.company-cutaway h3{margin:0;padding:12px 0;overflow-wrap:anywhere}
+.company-cutaway small{font-variant-numeric:tabular-nums}
+.room-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));background:var(--pbc-surface-soft);border-radius:12px}
+.company-cutaway .room-grid button:not(.modal *){display:flex;flex-direction:column;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;padding:8px 6px 16px;background:transparent;color:var(--pbc-text);height:auto;border-color:transparent;text-align:center}
+.company-cutaway .room-grid button:is([aria-pressed=true],:hover):not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link);box-shadow:inset 0 0 0 2px currentColor}
+.company-cutaway .room-grid button svg{width:min(100%,290px);height:auto;color:var(--pbc-link)}
+.room-grid button span{font-weight:650}

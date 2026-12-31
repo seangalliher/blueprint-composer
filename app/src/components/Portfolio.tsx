@@ -84,7 +84,7 @@ function designKey(company:string,p:ManagedProcess,blueprints:Blueprint[]) {
 function initial(): View {
   const url = new URLSearchParams(location.search)
   const page = url.get('section') as Page
-  return { ...start, page: page==='Connections' || page==='Diagnostics' || portfolioMenu.some(item => item.page === page) ? page : 'Portfolio' }
+  return { ...start, page: page==='Processes' || page==='Connections' || page==='Diagnostics' || portfolioMenu.some(item => item.page === page) ? page : 'Portfolio' }
 }
 function rehearsalResult() { return invoiceRehearsal(true, 10, 10) }
 
@@ -159,6 +159,7 @@ export function Portfolio() {
       }}
       jump={node=>{trail(p).update({step:node,flow:false,lens:undefined}); preview(p.id);go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'})}}/>
   }
+  const [spatialCompany,showSpatial]=useState('')
   const processes = view.company ? records.filter(p=>companyOf(p)===view.company) : records
   const shared = records.filter(p=>companyOf(p)==='shared')
   const templates = blueprints.filter(b=>!directory.adoptions.some(a=>a.blueprintId===b.id))
@@ -570,8 +571,8 @@ export function Portfolio() {
         <path d="M18 4v16M3 12v12M33 12v12" strokeDasharray="2 3"/>
         <circle cx="18" cy="4" r="2.5" fill="currentColor"/>
       </svg><span>Company Composer</span></div>
-      <nav aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={name} disabled={busy} aria-current={name === page || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
-        go({ page: name, ...(name==='Home'?{company:''}:{}), mode: name === 'Processes' ? 'List' : 'Map' })
+      <nav aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={menuLabel(name)} disabled={busy} aria-current={name === page || (name==='Portfolio' && page==='Processes') || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
+        go({ page: name, ...(name==='Home'?{company:''}:{}), mode: 'Map' })
         if(!event.detail && name==='Blueprint library') requestAnimationFrame(()=>document.getElementById('library-heading')?.focus())
       }}><Icon/>{menuLabel(name)}</button>)}</nav>
       <a href="https://coworkcookbook.com/" target="_blank" rel="noreferrer"><BookOpen/>Cowork Cookbook ↗</a>
@@ -615,7 +616,7 @@ export function Portfolio() {
         {error && <p role="alert">{error}</p>}
         {process && blueprint ? <>
           <div className="pf-between">
-            <div>{modelBack}<button className="pf-link" onClick={()=>returnMap(process)}><ArrowLeft/>{view.homeOrigin?'Back to model':'Process map'}</button>
+            <div>{modelBack}<button className="pf-link" onClick={()=>returnMap(process)}><ArrowLeft/>{view.homeOrigin?'Back to model':'Back to process map'}</button>
             <button className="pf-link" onClick={()=>{preview(process.id);go({company:sample?'':companyOf(process)})}}>{sample?'Northwind':label(process)}</button>
             <button className="pf-link" onClick={() => {preview(process.id);choose(process.businessArea)}}>{process.businessArea}</button></div>
             {process.bpc && <button className="pf-link" onClick={()=>go({page:'Business Process Catalog',search:process.bpc?.bpcRelease==='2026-11'?process.bpc?.bpcSequenceId??'':''})}>Catalog {process.bpc.bpcRelease} / {[process.bpc.bpcAreaTitle,process.bpc.bpcGroup,process.bpc.bpcProcess,process.bpc.bpcScenario].filter(Boolean).join(' / ')} · {process.bpc.bpcSequenceId}</button>}
@@ -692,7 +693,7 @@ export function Portfolio() {
           {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {page==='Home' && !view.returning && (ready ? <StudioHome key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
+          {page==='Home' && !view.returning && (ready ? <StudioHome spatial={!!view.company && spatialCompany===view.company} setSpatial={on=>showSpatial(on?view.company:'')} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
             build={p=>{open(p,'Workflows');setDraft(1)}}
@@ -803,6 +804,11 @@ export function Portfolio() {
             : matches('Company templates required optional shared processes') && <button className="pf-row" disabled={pending || busy} onClick={()=>showLibraryView('templates')}>
               <Building2/><span>Company templates<small>Group shared processes and tailor them for a company.</small></span>Browse
             </button>} guide={guide} origins={data.origins} processes={shared} blueprints={templates} sample={sample} start={setCreate} saved={savedShared}/></>}
+          {page === 'Company model' && !sample && ready && <div className="pf-actions">
+            <button onClick={()=>go({page:'Home',company:destination?destination.id:'',homeProcess:destination && processes.some(p=>p.id===modelSelection.processId && companyOf(p)===destination.id)?modelSelection.processId:''})}>
+              {destination?'Explore '+companyLabel(destination):'Choose a company to explore'} <ArrowRight/>
+            </button>
+          </div>}
           {page === 'Company model' && explain && <p role="status">{explain}</p>}
           {page === 'Company model' && ready && <CompanyModel
             restore={sameDesign && modelVisit?.company===view.company ? modelVisit.place : undefined}

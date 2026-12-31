@@ -123,7 +123,7 @@ try {
         .filter({ hasText: 'Check regional invoice reference' }),
     ).toBeVisible()
     await page.reload()
-    await button('Portfolio').click()
+    await button('Process map').click()
     await page
       .getByRole('button', { name: /Process supplier invoices/ })
       .first()
@@ -368,7 +368,7 @@ try {
     businessArea:'Order to cash',ownerRole:'Returns lead',
     outcome:{description:'Resolve returns earlier',metric:'First review resolution rate',direction:'increase'},
   })
-  await button('Portfolio').click()
+  await button('Process map').click()
   await page
     .getByRole('button', { name: /Returns/ })
     .first()
