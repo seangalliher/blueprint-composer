@@ -6,13 +6,13 @@ status: Proposed
 # AD-0109 · One reference company across the library, website and Composer
 
 - Human decision owner: Project maintainer
-- Delivery status: Planned for #150 through #155
+- Delivery status: Reference data and adoption work delivered in #150, #152 and #154. Cross-surface validation remains open.
 - Dependencies: AD-0098 and AD-0084
 
 The maintainer chose Summit Pumps as the shared company. Formal review
 of this document revision remains pending.
 
-**Delivery** — Direction accepted. The [public Explorer](https://composerblueprints.com/?explore=CO-101#model) is an illustrative prototype. A portable Summit Pumps company and a shared renderer are planned.
+**Delivery** — Direction accepted. The [public Explorer](https://companycomposer.com/?explore=CO-101#model) is an illustrative prototype. The [packaged Summit Pumps example](../../../samples/company-models/summit-pumps.blueprint.json) and the offline study provide evidence for separate parts of the design. Neither establishes that the installed app has the full public experience.
 
 ## Decision
 
@@ -47,9 +47,36 @@ Follow [AD-0098](AD-0098-company-home.md) for contextual adoption and [AD-0084](
 
 The website already demonstrates simulated activity. Its data is currently authored separately. The [invoice example](https://github.com/seangalliher/process-blueprints/tree/main/vendor-invoice-exceptions) and [tour study](../../../studies/company-tour/README.md) are inputs to reconcile. Do not claim that the full company can be downloaded, deployed or monitored until those paths pass their own checks.
 
-### Roadmap
+## Prototype-to-product process
 
-Start the UX checks alongside the identity work. Build the fixture and renderer in parallel, then test preview and adoption together.
+Use the website as a reference for the experience. The versioned blueprint remains the authority for business relationships. The website, library preview, Design Studio and operating view can offer different actions on the same model. Share the read-only projection and rendering logic where practical. Keep editing, environment access and deployment in the authorized host.
+
+This process applies to optional Explorer work after Alpha. The Alpha release path remains an SOP or Business Process Catalog process through a reviewed blueprint to a Copilot Studio workflow. It requires no 3D renderer, tour, media download, cloud analytics or new sign-in.
+
+1. **Capture the task.** When website behavior changes, the contributor records the public route, example revision, user question, expected result and a reproducible interaction in the relevant issue. Reuse an existing issue when its outcome matches. Link new work from [#143](https://github.com/seangalliher/blueprint-composer/issues/143).
+2. **Choose where it belongs.** The maintainer records adopt, adapt, defer or reject for each affected surface, with a reason. Identify the smallest useful 2D path. A marketing video may stay on the site while its underlying investigation becomes a product feature.
+3. **Reconcile the data.** Map website examples to the pinned fixture and identify missing objects, evidence and permissions. Test a second company with a different structure. Keep synthetic documents and optional narration separate from private operating evidence. A camera path cannot define a workflow.
+4. **Test the handoff.** Run the same task on the website, in library preview and in the offline study. Before shipping, repeat it in the installed app. Record revision, device, input method, failures and return path. Check keyboard use, reduced motion, missing audio and a usable 2D route when 3D is unavailable.
+5. **Decide and record.** Link the implementation and tests, summarize independent user results in [#155](https://github.com/seangalliher/blueprint-composer/issues/155), and record the maintainer's ship or defer decision. Identify which surfaces actually passed. Leave unverified work open or link a follow-up. Desktop telemetry requires separate opt-in and privacy review. Engagement alone cannot establish comprehension or business value.
+
+### First example
+
+Start at [Build Summit Pumps](https://companycomposer.com/?build=1#model). The eight construction stages explain how the company fits together. A visitor can finish them or skip straight to the operating model. The operating tour and BIM views answer different questions and remain independently accessible.
+
+Locate Finance (FL-102), inspect the discrepancy analyst (AG-104), open the sample receiving procedure and find the second slip for two pumps. Verify that the highlighted process step agrees with the evidence and that a person controls release. Return to the same revision before proposing earlier receipt capture. The test passes without writing to ERP or changing a deployed workflow.
+
+### Post-Alpha follow-ups
+
+- [#161 Assemble a company blueprint layer by layer in the Explorer](https://github.com/seangalliher/blueprint-composer/issues/161)
+- [#162 Carry the assembled model into an operating view without losing context](https://github.com/seangalliher/blueprint-composer/issues/162)
+- [#163 Guide first-time Explorer visitors with contextual, dismissible onboarding](https://github.com/seangalliher/blueprint-composer/issues/163)
+- [#164 Synchronize people, agents and work in motion across 2D and 3D](https://github.com/seangalliher/blueprint-composer/issues/164)
+- [#165 Let blueprint authors package reusable guided stories and narration](https://github.com/seangalliher/blueprint-composer/issues/165)
+- [#166 Measure Explorer discovery and completion with optional desktop analytics](https://github.com/seangalliher/blueprint-composer/issues/166)
+
+### Shared model roadmap
+
+Keep preview and adoption checks aligned with the fixture revision and renderer under test.
 
 - [#150 Define shared Business Information Model identities and a versioned company schema](https://github.com/seangalliher/blueprint-composer/issues/150)
 - [#151 Render one company model in the hierarchy, 2D blueprint and optional 3D Explorer](https://github.com/seangalliher/blueprint-composer/issues/151)
