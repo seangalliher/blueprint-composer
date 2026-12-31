@@ -1,9 +1,37 @@
 import { expect, it } from 'vitest'
-import { deliveryEvidence, inspectDeliveryInputs } from './collection-support.js'
+import { deliveryEvidence, examineCreation, inspectDeliveryInputs } from './collection-support.js'
 
 function tool(name: string, ...actions: unknown[]) {
   return { name, inputSchema: { properties: { action: { enum: actions } } } }
 }
+
+it('requires unambiguous creation evidence even when the saved and current descriptions agree', async () => {
+  const name = 'manage_workflows'
+  const properties = { definition: { type: 'object' } }
+  const valid = { properties, required: ['definition'] }
+  let reads = 0
+  async function check(actions: string[], inputSchema: unknown = valid) {
+    const response = { actions: [{ action: 'create', inputSchema }] }
+    return examineCreation(name, [tool(name, ...actions)], {
+      schemaVersion: 1, capturedAt: '', bridge: { version: '' }, ring: '', fingerprint: '',
+      localTools: [], onlineTools: [], calls: [{
+        tool: 'discover_resources', outcome: 'ok', text: JSON.stringify(response),
+        arguments: { action: 'describe_actions', parameters: { tool: name } },
+      }],
+    }, async () => { reads++; return response })
+  }
+  for (const actions of [[], ['create', 'create'], ['create', 'list', 'list'], ['create', ' ']]) {
+    expect(await check(actions)).toBe('unverified')
+  }
+  expect(await check(['list'])).toBe('absent')
+  for (const invalid of [{ ...valid, type: 'array' }, { properties, required: ['definition', 'definition'] },
+    { properties, required: ['definition', 'missing'] }]) {
+    expect(await check(['create'], invalid)).toBe('unverified')
+  }
+  expect(reads).toBe(0)
+  expect(await check(['list', 'create'])).toBe('matched')
+  expect(reads).toBe(1)
+})
 
 it('describes only fixed management actions and returns aggregate requirements', async () => {
   const calls: string[] = []

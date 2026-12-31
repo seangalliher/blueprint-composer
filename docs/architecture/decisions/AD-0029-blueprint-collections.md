@@ -85,7 +85,10 @@ Show the action category, count of explicitly required inputs and whether a
 definition object or reference is required. Do not expose service strings,
 persist schemas or treat an input description as a supported implementation.
 Malformed, failed or mismatched responses provide no input evidence. A change
-of account or sandbox invalidates the entire check.
+of account or sandbox invalidates the entire check. An empty, ambiguous or
+malformed action list cannot establish creation support. Even identical
+creation descriptions must declare each required field exactly once and
+include it in the object properties.
 
 ## App ownership (#102)
 

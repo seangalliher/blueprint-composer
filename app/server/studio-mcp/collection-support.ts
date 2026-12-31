@@ -6,10 +6,14 @@ import type { ToolDescriptor } from './policy.js'
 export const creationTools = ['manage_workflows', 'manage_agents', 'manage_processes'] as const
 type Tool = (typeof creationTools)[number]
 const schema = z.object({ actions: z.array(z.object({ action: z.string(), inputSchema: z.unknown() })) })
+const fieldName = z.string().min(1).refine(value => value.trim() === value)
 const definition = z.looseObject({
+  type: z.literal('object').optional(),
   properties: z.looseObject({ definition: z.looseObject({ type: z.literal('object') }) }),
-  required: z.array(z.string()).refine((items) => items.includes('definition')),
-})
+  required: z.array(fieldName).refine((items) => items.includes('definition')),
+}).refine(({ required, properties }) =>
+  new Set(required).size === required.length && required.every(key => Object.hasOwn(properties, key)),
+)
 
 function creation(value: unknown, single = false) {
   const envelope = unwrapMcpEnvelope(value)
@@ -34,7 +38,7 @@ export type DescribeDelivery = (target: Tool | Surface, action: Operation) => Pr
 const description = z.object({
   type: z.literal('object').optional(),
   properties: z.record(z.string(), z.object({ type: z.string().optional() })),
-  required: z.array(z.string().min(1)).min(1),
+  required: z.array(fieldName).min(1),
 })
 function inputs(response: unknown, action: Operation) {
   const envelope = unwrapMcpEnvelope(response)
@@ -72,14 +76,18 @@ export async function inspectDeliveryInputs(
     if (!parsed.success) continue
     const verbs = parsed.data.properties.action.enum
     const action = operations.find(v => verbs.includes(v))
-    if (!action || new Set(verbs).size !== verbs.length) continue
+    if (!action) continue
     const summary = inputs(await describe(surface, action), action)
     if (summary) result[key] = summary
   }
   return result
 }
 
-const actionsSchema = z.object({ properties: z.object({ action: z.object({ enum: z.array(z.string()) }) }) })
+const actionNames = z.array(fieldName).min(1)
+  .refine(items => new Set(items).size === items.length)
+const actionsSchema = z.object({ properties: z.object({ action: z.object({
+  type: z.literal('string').optional(), enum: actionNames,
+}) }) })
 // Passive inventory only. No discovered string becomes a call or a UI label.
 export function deliveryEvidence(tools: readonly ToolDescriptor[]) {
   const candidates = tools.map(({name,inputSchema}) => {
@@ -118,9 +126,7 @@ export async function examineCreation(
 ) {
   const descriptors = tools.filter((t) => t.name === tool)
   if (!descriptors.length) return 'absent'
-  const input = z
-    .object({ properties: z.object({ action: z.object({ enum: z.array(z.string()) }) }) })
-    .safeParse(descriptors[0].inputSchema)
+  const input = actionsSchema.safeParse(descriptors[0].inputSchema)
   if (descriptors.length !== 1 || !input.success) return 'unverified'
   if (!input.data.properties.action.enum.includes('create')) return 'absent'
   const recorded: unknown[] = []
