@@ -37,7 +37,8 @@ import {operatingRequest,periodScope,receiptScope,reconcileReceipt} from './oper
 import {spendingInput,spendingScope,type Statement} from '../src/domain/operating-spending.js'
 import { caseMeasures, reportedChanges, goalReading, impactResult, covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
 import { operatingInput, fieldValue, type Report } from '../src/domain/operating-history.js'
-import { planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
+import { reviewedRule } from '../src/domain/invoice-rule-file.js'
+import { invoiceRuleRequest, planCommand, reportedRoles, sourceDesign, selectedBaseline, compareChanges, validValue, type ChangeView, type CompanyChange } from '../src/domain/company-change.js'
 import { saveCollectionSummary, readCollectionSummary } from './structure-collections.js'
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
@@ -2939,6 +2940,28 @@ export class BlueprintStore {
     return {...baseline,plans,reports}
   }
 
+  private confirmPlanImpact(company:string,plan:CompanyChange,reports:Report[]){
+    const link=plan.impact
+    if(!link)return
+    if(link.company!==company)throw new ProcessCatalogError('conflict')
+    const rows=this.operatingImpacts(company,link.process,new Date().toISOString().slice(0,10))
+    const row=rows.find(r=>matchesReview(link,r))
+    if(!row || impactWarning(row,rows,reports))throw new ProcessCatalogError('conflict')
+  }
+
+  exportInvoiceRule(company:string,value:unknown){
+    const input=invoiceRuleRequest.safeParse(value)
+    if(!input.success)throw new ProcessCatalogError('invalid')
+    return this.transaction(()=>{
+      const view=this.companyChanges(company)
+      const plan=view.plans.find(p=>p.id===input.data.id)
+      const rule=reviewedRule(input.data,view)
+      if(!plan || !rule || input.data.fingerprint!==view.fingerprint)throw new ProcessCatalogError('conflict')
+      this.confirmPlanImpact(company,plan,view.reports)
+      return rule
+    })
+  }
+
   async checkOperatingReceipt(company:string,value:unknown){
     const parsed=operatingRequest.safeParse(value)
     if(!parsed.success)throw new ProcessCatalogError('invalid')
@@ -3264,8 +3287,10 @@ export class BlueprintStore {
           const changed=plan.fingerprint!==fingerprint
           if (changed && (command.action==='review' || !command.rebaseOwner)) throw new ProcessCatalogError('conflict')
           const next:CompanyChange={...plan,version:plan.version+1,updated}
-          if (command.action==='review') next.reviewedBy=command.owner
-          else {
+          if (command.action==='review') {
+            this.confirmPlanImpact(company,plan,reports)
+            next.reviewedBy=command.owner
+          } else {
             const processes=plan.copies.map(c=>c.source)
             if(processes.some(id=>!source.processes.some(p=>p.source===id))) throw new ProcessCatalogError('conflict')
             const baseline=selectedBaseline(source,processes)

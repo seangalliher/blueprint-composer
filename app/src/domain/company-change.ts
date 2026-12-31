@@ -17,6 +17,7 @@ const ids = z.array(key).min(1).max(100)
 const version = z.int().positive()
 const planId = z.uuid()
 const fingerprint = z.string().regex(/^[a-f0-9]{64}$/)
+export const invoiceRuleRequest=z.strictObject({id:planId,version,fingerprint})
 const schedule = z.strictObject({ owner:name, start:z.iso.date(), end:z.iso.date() }).refine(s=>s.start<=s.end)
 const reviewSource = z.strictObject({
   reference:z.uuid(), stage:z.enum(['baseline','later']), previous:z.int().nonnegative(),

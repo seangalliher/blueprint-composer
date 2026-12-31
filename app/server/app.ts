@@ -566,6 +566,8 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.setHeader('Cache-Control','no-store')
     res.json(store.reportedDesign(req.params.id,req.body))
   })
+  app.post('/api/company-changes/:id/invoice-rule',(req,res)=>
+    res.set('Cache-Control','no-store').json(store.exportInvoiceRule(req.params.id,req.body)))
   app.post('/api/company-changes/:id/manual', (req,res)=>res.json(store.confirmManualWork(req.params.id,req.body)))
   app.get('/api/company-changes/:id',(req,res)=>res.json(store.companyChanges(req.params.id)))
   app.post('/api/company-changes/:id',(req,res)=>res.json(store.changeCompanyPlan(req.params.id,req.body)))

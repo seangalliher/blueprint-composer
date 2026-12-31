@@ -54,7 +54,8 @@ export function ChangePlans({ company, origin, scope, edit }: {
       set({data,plan})
       mark(false)
     } catch {
-      warn(input?.action==='copy' && input.impact ? 'Could not confirm this impact review. Reopen Change plans to check for a correction or an existing plan.' :
+      warn(input?.action==='review' && state?.plan?.impact ? 'Could not confirm the plan and its evidence. Check Operating history for a corrected review or changed reporting coverage.' :
+        input?.action==='copy' && input.impact ? 'Could not confirm this impact review. Reopen Change plans to check for a correction or an existing plan.' :
         input?.action==='history' ? 'Could not confirm the report or its design. Reopen Change plans to check for corrections or an existing draft.' :
         origin ? 'Could not confirm this plan. Reopen the company model to check the latest decision and saved plans.' :
         'Could not confirm the plan. Reopen Change plans to check the latest saved version before trying again.')

@@ -43,13 +43,15 @@ export function InvoiceRuleExchange({plan,data,dirty,baseline,current,apply}:{
     wait(true)
     say('')
     try{
-      const fresh=await requestJson<ChangeView>('/api/company-changes/'+encodeURIComponent(data.source.source),{cache:'no-store'})
-      if(fresh.source.source!==data.source.source || fresh.fingerprint!==data.fingerprint ||
-        JSON.stringify(reviewedRule(plan,fresh))!==JSON.stringify(rule))throw Error()
+      const fresh=await requestJson<unknown>('/api/company-changes/'+encodeURIComponent(data.source.source)+'/invoice-rule',{
+        method:'POST',body:JSON.stringify({id:plan.id,version:plan.version,fingerprint:data.fingerprint}),
+      })
+      if(JSON.stringify(fresh)!==JSON.stringify(rule))throw Error()
       if(!preview.current?.open || !preview.current.closest('details[open]')?.parentElement?.closest('details[open]'))return
       downloadText('invoice-rule.json',JSON.stringify(rule,null,2))
       say('Invoice rule prepared. Nothing was published.')
-    }catch{say('Could not verify the saved review. Reopen Change plans before exporting.')}
+    }catch{say(plan.impact ? 'Could not confirm the plan and its evidence. Check Operating history for a corrected review or changed reporting coverage.' :
+      'Could not verify the saved review. Reopen Change plans before exporting.')}
     finally{wait(false)}
   }
   return <details>

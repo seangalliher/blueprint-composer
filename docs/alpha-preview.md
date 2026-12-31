@@ -1349,6 +1349,12 @@ a fixed $100 line limit and synthetic USD examples. The limit itself may be
 sensitive. The file omits the source threshold, other edits, company names,
 results and sign-off. It is a policy example, not a deployable workflow.
 
+If the plan came from an operating impact review, Composer checks that decision
+again when you record owner review and when you download. A correction may
+replace the decision or change the reporting period's coverage. Keep the old
+plan for reference. Open **Operating history**, review the latest measurement
+and start a new plan if the decision still calls for a change.
+
 In another current plan, open **Reuse an invoice rule** and choose the
 unchanged file. Check the same synthetic invoices against the destination
 company, your current proposal and the imported rule. For example, a $101.50
