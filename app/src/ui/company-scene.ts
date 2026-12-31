@@ -141,7 +141,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
       for(const x of [-1,1])for(const z of [-1,1]){
         put(x*(width/2+.1),.64,z*(depth/2+.1),.12,1.4,.12,steel)
       }
-      const kind=/manufactur|production|warehouse|inventory|plan to produce|source to stock/i.test(floor.name)?0:
+      const kind=/manufactur|production|warehouse|^operations$|inventory|plan to produce|source to stock/i.test(floor.name)?0:
         /leadership|strategy|governance/i.test(floor.name)?2:1
       roomCenters(floor).forEach(({room,x,z})=>{
         const id=room.matched?room.id:undefined

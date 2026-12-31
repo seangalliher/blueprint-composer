@@ -9,7 +9,8 @@ import './CompanyCutaway.css'
 type Room = Pick<ManagedProcess, 'id' | 'businessArea' | 'name' | 'blueprintId' | 'workflows'>
 
 // Orthographic projection. A bay belongs to one process, never a physical address.
-function Bay({room,level,badge,drawing,active,turned,choose}:{
+function Bay({room,level,badge,drawing,active,turned,choose,compact}:{
+  compact?:boolean
   room:Space; level:number; badge?:string; drawing:boolean; active:boolean; turned:boolean; choose:()=>void
 }) {
   const face=active?'var(--pbc-link)':'var(--pbc-surface)'
@@ -52,7 +53,7 @@ function Bay({room,level,badge,drawing,active,turned,choose}:{
     </svg>}
     <span>Floor {level} · Room {number} · {room.name}</span>
     {badge && <strong>{badge}</strong>}
-    <small>{revision!==undefined?'v'+revision+' · '+agents+(agents===1?' agent step':' agent steps'):'Design unavailable'} · {room.links} workflow {room.links===1?'link':'links'}</small>
+    {!compact && <small>{revision!==undefined?'v'+revision+' · '+agents+(agents===1?' agent step':' agent steps'):'Design unavailable'} · {room.links} workflow {room.links===1?'link':'links'}</small>}
   </button>
 }
 
@@ -81,7 +82,8 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
   return <circle className="route-transfer" ref={dot} r="8"/>
 }
 
-export function CompanyCutaway({company,angles,overlay,counts,routes,leg,shared,area,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg,shared,area,areas,local,visible,designs,selected,select,inspect}:{
+  compact?:boolean
   company:string
   angles:RefObject<Map<string,number>>
   overlay:ReturnType<typeof roomLayer>
@@ -201,7 +203,7 @@ export function CompanyCutaway({company,angles,overlay,counts,routes,leg,shared,
       return <section key={floor.name} aria-label={floor.name}>
         <h3>Floor {floor.level} · {floor.name}</h3>
         <div className="room-grid">
-          {rooms.map(room=><Bay key={room.id} level={floor.level} badge={badge(room.id)} room={room} drawing={!model}
+          {rooms.map(room=><Bay compact={compact} key={room.id} level={floor.level} badge={badge(room.id)} room={room} drawing={!model}
             active={room.id===selected} turned={turned} choose={()=>select(room.id)}/>)}
         </div>
       </section>

@@ -41,6 +41,20 @@ collection inspection, exclude it from exports and discard it on exit.
 The AP owner decides on the explanation. This sample contains no controller
 authorization or measured operating result.
 
+### Spatial walkthrough of the original sample
+
+Keep the original digest, collection, public routes and downloads unchanged.
+Bind separately versioned illustrative process designs for checking split
+deliveries and reviewing exception effort to the original dock supervisor
+and outcome. Validate both with the standard blueprint validator. Display
+their source explicitly. Neither is a deployable asset in the invoice pack.
+Project these designs and the actual invoice blueprint into the same
+floor and room renderer as the local company desk. Map the rehearsal by
+stable ID, independent of the preferred floor order. A visitor may inspect
+a different room without changing quantities or making a decision. A
+leadership review describes the evidence needed, never a measured result.
+Fail closed to the ordinary walkthrough if the source binding changes.
+
 ## First Implementation Slice
 
 | Moment | What a user should be able to do |

@@ -34,6 +34,22 @@ the invoice collection, choose **Back to company preview** and **Return to
 walkthrough**. The open example retains the selected document and moment.
 Leaving the example clears this rehearsal. Downloads exclude decisions.
 
+Choose **3D Explorer** inside the walkthrough to follow the case across
+three floors. Each room represents one process. Operations checks the
+delivery, Finance resolves the invoice exception and Leadership reviews
+the evidence needed to measure the effect. Selecting any floor or room
+lets you inspect its blueprint steps without acting on the case. **Follow
+current step** returns to the active room. The text and drawing work
+without WebGL.
+
+The Finance room uses the invoice blueprint in the pinned collection.
+The other two rooms use versioned illustrative designs defined in
+[summit-tour.ts](../../app/src/domain/summit-tour.ts). These reference
+the original dock supervisor and review metric. They are excluded from
+adoption and exported files. The original RM codes still identify the
+functional groups. The walkthrough never infers recorded results or
+authorizes a payment.
+
 See the [offline business vocabulary](business-vocabulary.md) for the meaning of each object, valid links and revision checks.
 
 ## Which file means what

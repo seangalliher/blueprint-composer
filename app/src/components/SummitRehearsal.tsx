@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState,type RefObject} from 'react'
+import {SummitRooms,type Tour} from './SummitRooms'
 import {advance,capacity,caseEvidence,compareMoments,snapshot,stages,type Example,type Stage} from '../domain/summit-scenario'
 
-export type CaseSession={path:Stage[];baseline:number;document:string;open:boolean;evidence:boolean}
-type Props={title:RefObject<HTMLHeadingElement|null>;session?:CaseSession;remember:(value:CaseSession)=>void;tour?:boolean;data:Example;select:(key:string)=>void;name:(key:string)=>string}
+export type CaseSession={spatial?:boolean;room?:string;path:Stage[];baseline:number;document:string;open:boolean;evidence:boolean}
+type Props={spatial?:Tour;title:RefObject<HTMLHeadingElement|null>;session?:CaseSession;remember:(value:CaseSession)=>void;tour?:boolean;data:Example;select:(key:string)=>void;name:(key:string)=>string}
 
-export default function SummitRehearsal({title,session,remember,tour,data,select,name}:Props){
+export default function SummitRehearsal({spatial,title,session,remember,tour,data,select,name}:Props){
   const state:CaseSession=session??{path:['hold'],baseline:0,document:'procedure',open:!!tour,evidence:false}
   const {path,baseline}=state
   const stage=path[path.length-1]
@@ -23,7 +24,7 @@ export default function SummitRehearsal({title,session,remember,tour,data,select
   const earlier=diff && caseEvidence(data,path[baseline]).find(d=>d.id===active.id)
   const now=snapshot(data,stage)
   const change=(next:Stage)=>{
-    remember({...state,path:next==='hold'?['hold']:[...path,next],open:true,
+    remember({...state,room:undefined,path:next==='hold'?['hold']:[...path,next],open:true,
       baseline:next==='hold'?0:path.length-1,document:next==='slip'?'second':next==='hold'?'procedure':state.document})
     title.current?.focus()
   }
@@ -33,6 +34,12 @@ export default function SummitRehearsal({title,session,remember,tour,data,select
       if(e.currentTarget.open!==state.open)remember({...state,open:e.currentTarget.open})
     }}>
       <summary>Walk through the invoice hold</summary>
+      {spatial?<button className="summit-view" aria-pressed={!!state.spatial}
+        onClick={()=>remember({...state,spatial:!state.spatial})}>3D Explorer</button>:
+        <p role="status">The 3D walkthrough is unavailable for this model revision.</p>}
+      <div className="summit-walk" data-spatial={!!(spatial && state.spatial)}>
+      {spatial && state.spatial && <SummitRooms tour={spatial} stage={stage} room={state.room}
+        choose={room=>remember({...state,room})} locate={select}/>}
       <div className="summit-case">
         <small>Simulation · {data.asOf} · No ERP changes or payments</small>
         <h3 tabIndex={-1} ref={title}>{name(now.step)}</h3>
@@ -84,6 +91,7 @@ export default function SummitRehearsal({title,session,remember,tour,data,select
           </div>}
           <button onClick={()=>select(diff.before.step)}>Locate earlier step</button>
         </details>}
+      </div>
       </div>
     </details>
     <details>

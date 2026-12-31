@@ -1,3 +1,4 @@
+import {summitTour} from '../domain/summit-tour'
 import {snapshot} from '../domain/summit-scenario'
 import {useEffect,useRef,useState} from 'react'
 import {ChevronRight,Layers,Building2} from 'lucide-react'
@@ -76,7 +77,7 @@ export default function SummitPreview({destination,example,remember,customize,pi
     {(modified||example.firstArea) && <p>Customized Summit Pumps example · Review the assumptions before sharing.</p>}
     <p>{momentState==='hold'?'Ten pumps billed. Eight recorded. Who can resolve the hold?':
       data.billed+' pumps billed. '+count+' recorded. Payment remains on hold.'}</p>
-    <SummitRehearsal session={example.session} remember={remember} title={moment} tour={example.tour} data={data} name={id=>get(id).name} select={id=>{
+    <SummitRehearsal spatial={summitTour(example)} session={example.session} remember={remember} title={moment} tour={example.tour} data={data} name={id=>get(id).name} select={id=>{
       navigate(id)
       if(id===selected)heading.current?.focus()
     }}/>
