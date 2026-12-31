@@ -44,6 +44,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     const token=(name:string)=>new Color(css.getPropertyValue('--pbc-'+name).trim())
     const shell=token('border'),paper=token('surface'),steel=token('border-strong'),ink=token('text')
     const teal=token('link'),gold=token('mark'),glass=token('wire'),green=token('mint')
+    const dark=token('drawing'),leaf=token('success'),frame=token('rail-ink')
     const boxes:Part[]=[],spheres:Part[]=[]
     const columns=Math.min(3,Math.max(1,...floors.map(f=>f.rooms.length)))
     const rows=floors.some(f=>f.rooms.length>3)?2:1
@@ -59,6 +60,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
       }
       put(0,-.19,0,width+.38,.26,depth+.38,steel)
       put(0,-.055,0,width+.4,.08,depth+.4,paper)
+      put(0,-.15,depth/2+.2,width+.28,.05,.05,green)
       for(const x of [-1,1])for(const z of [-1,1]){
         put(x*(width/2+.1),.64,z*(depth/2+.1),.12,1.4,.12,steel)
       }
@@ -80,13 +82,30 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
         for(let k=-1;k<=1;k++) part(k*1.18,.91,-1.43,1.12,.87,.04,glass)
         part(-1.83,.54,-.45,.09,1,2,shell)
         part(0,.1,1.42,3.7,.08,.08,detail)
-        part(-.52,.38,-.34,1.58,.62,.64,steel)
-        part(-.52,.72,-.34,1.86,.1,.83,paper)
-        part(-.52,.93,-.55,.08,.32,.08,ink)
-        part(-.52,1.16,-.55,.8,.42,.08,ink)
+        for(const leg of [-1.32,.28])part(leg,.38,-.34,.095,.64,.65,steel)
+        part(-.52,.72,-.34,1.86,.09,.83,gold)
+        part(-.52,.93,-.55,.08,.32,.08,dark)
+        part(-.52,1.16,-.55,.8,.42,.08,dark)
         part(-.52,1.16,-.5,.71,.33,.04,glass)
-        part(-.52,.35,.49,.57,.45,.52,detail)
-        part(-.52,.71,.73,.57,.5,.1,detail)
+        for(let k=0;k<5;k++){
+          const line=[.1,.06,.18,.12,.24][k]
+          part(-.77+k*.12,1.02+line/2,-.47,.075,line,.02,dark)
+        }
+        part(-.52,.78,-.12,.52,.035,.16,steel)
+        part(-.52,.34,.47,.12,.5,.12,steel)
+        part(-.52,.46,.47,.56,.09,.5,dark)
+        part(-.52,.7,.73,.56,.48,.1,dark)
+        part(-.52,.82,.4,.47,.64,.38,steel,true)
+        part(-.52,1.28,.4,.36,.43,.37,gold,true)
+        part(-.52,1.4,.42,.39,.26,.4,dark,true)
+        for(const sign of [-1,1]){
+          part(-.52+sign*.26,.89,.18,.14,.14,.47,steel)
+          part(-.52+sign*.26,.89,-.05,.12,.12,.14,gold,true)
+        }
+        part(-1.49,.27,.96,.36,.38,.36,frame)
+        for(const sign of [-1,0,1]){
+          part(-1.49+sign*.12,.63,.96,.13,.58-Math.abs(sign)*.16,.17,leaf,true)
+        }
         if(room.links){
           part(1.19,.69,-.87,.74,1.24,.65,ink)
           for(let k=0;k<4;k++)part(1.19,.31+k*.26,-.53,.56,.065,.04,green)
@@ -94,8 +113,15 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
         if(room.agents){
           part(1,.18,.39,.84,.2,.84,steel)
           part(1,.32,.39,.72,.08,.72,green)
-          part(1,.86,.39,.62,.62,.62,green,true)
-          part(1,.86,.65,.38,.14,.08,ink)
+          part(1,.66,.39,.46,.46,.46,frame,true)
+          part(1,1.04,.39,.63,.45,.44,frame)
+          part(1,1.04,.63,.55,.33,.06,dark)
+          part(1,1.34,.39,.035,.18,.035,dark)
+          part(1,1.45,.39,.1,.1,.1,green,true)
+          for(const sign of [-1,1]){
+            part(1+sign*.11,1.04,.67,.065,.13,.03,green)
+            part(1+sign*.29,.69,.4,.12,.24,.15,frame,true)
+          }
         }
       })
     }

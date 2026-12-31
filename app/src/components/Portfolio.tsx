@@ -22,6 +22,7 @@ import { InstalledVersion } from './InstalledVersion'
 import { StudioHome, type CompanyLayer } from './StudioHome'
 import type { Stage } from './ProcessLifecycle'
 import { Appearance } from './Appearance'
+import type { DirectoryChoice } from './CompanyDirectory'
 import { portfolioMenu, menuLabel, type PortfolioPage as Page } from '../ui/portfolio-navigation'
 import type { readCompanyFile } from '../domain/company-file'
 import { CompanyTemplates } from './CompanyTemplates'
@@ -159,7 +160,8 @@ export function Portfolio() {
       }}
       jump={node=>{trail(p).update({step:node,flow:false,lens:undefined}); preview(p.id);go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'})}}/>
   }
-  const [spatialCompany,showSpatial]=useState('')
+  const [directoryChoice,chooseDirectory]=useState<DirectoryChoice>()
+  const [flatCompany,showFlat]=useState('')
   const processes = view.company ? records.filter(p=>companyOf(p)===view.company) : records
   const shared = records.filter(p=>companyOf(p)==='shared')
   const templates = blueprints.filter(b=>!directory.adoptions.some(a=>a.blueprintId===b.id))
@@ -324,7 +326,7 @@ export function Portfolio() {
     history.replaceState({composer:view},'',location.href)
     history.pushState({ composer: v }, '', location.href)
     setView(v)
-    const pickingRoom = page==='Home' && v.page==='Home' && v.company===spatialCompany && !!spatialCompany &&
+    const pickingRoom = page==='Home' && v.page==='Home' && v.company===view.company && !!view.company &&
       !view.homeLibrary && !v.homeLibrary && v.homeProcess && view.layer==='Processes' && v.layer==='Processes'
     if(!pickingRoom) document.querySelector('.pf-main')?.scrollTo(0, 0)
   }
@@ -695,7 +697,7 @@ export function Portfolio() {
           {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {page==='Home' && !view.returning && (ready ? <StudioHome spatial={!!view.company && spatialCompany===view.company} setSpatial={on=>showSpatial(on?view.company:'')} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
+          {page==='Home' && !view.returning && (ready ? <StudioHome choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
             build={p=>{open(p,'Workflows');setDraft(1)}}

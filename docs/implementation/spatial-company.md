@@ -9,8 +9,7 @@ on turning a procedure or catalog process into a reviewed Studio workflow.
 
 ## In the desktop app
 
-On Home, open a company with assigned processes. Choose **3D Explorer** in
-Business processes. Search by owner, process or area. Drag to turn the
+On Home, open a company with assigned processes. The company tree opens alongside **3D Explorer**. Use **Process area** or **Object type** to browse the same company. With **X-Ray**, highlight processes that use a chosen type. Search by owner, process or area. Drag to turn the
 cutaway and select a room, or use the process buttons below. The company
 directory stays available with **Hierarchy**. **Open blueprint** takes
 you to the selected process. Choose a named agent step or expand the step list to open the exact action on the drawing. **Back to model** restores that selection.

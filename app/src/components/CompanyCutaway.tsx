@@ -55,12 +55,13 @@ function Bay({room,drawing,active,turned,choose}:{
 
 type SceneHandle=ReturnType<typeof import('../ui/company-scene').createScene>
 
-export function CompanyCutaway({areas,local,visible,designs,selected,select}:{
+export function CompanyCutaway({areas,local,visible,designs,selected,select,inspect}:{
   areas:string[]
   local:Room[]
   visible:Room[]
   designs:Blueprint[]
   selected?:string
+  inspect:(area:string)=>void
   select:(id:string)=>void
 }) {
   const [turned,rotate]=useState(false)
@@ -109,16 +110,16 @@ export function CompanyCutaway({areas,local,visible,designs,selected,select}:{
   if(!available)return null
   const model=mode==='model'
   return <div className="company-cutaway" data-scene={mode} data-large={large && model}>
-    <div className="pf-between"><small>● Agent step · ▤ Linked workflow</small>
+    <div className="pf-between"><small>Robot · Agent step　 Rack · Workflow link</small>
       {model && <button aria-pressed={large} onClick={()=>enlarge(!large)}>{large?'Fit panel':'Enlarge model'}</button>}
       <button onClick={()=>{if(model)scene.current?.rotate();else rotate(!turned)}}>{model?'Rotate 90°':'Reverse view'}</button>
     </div>
     <div className="scene-window" hidden={!model}>
       <canvas ref={canvas} aria-hidden="true"/>
-      <div className="scene-floors" aria-hidden="true">
-        {levels.map(floor=><span key={floor.level} data-selected={floor.rooms.some(room=>room.id===selected && room.matched)}>
+      <div className="scene-floors">
+        {levels.map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.rooms.some(room=>room.id===selected && room.matched)}>
           {floor.level} · {floor.name}
-        </span>)}
+        </button>)}
       </div>
     </div>
     {model && <p className="scene-guide">{hover || 'Drag to rotate. Select a room or choose a process below.'}</p>}

@@ -65,12 +65,22 @@ your own document or **Explore Northwind** for a sample tour. You can also
 browse the Dynamics 365 catalog. You can design locally without signing in.
 
 Composer opens on **Home**. Open or create a local company, take a tour, or
-start from a procedure, catalog or blueprint. In a company with assigned
-processes, select **3D Explorer** beside **Hierarchy**. Each business area
-groups its process rooms on a floor. Choose a room to inspect the current
-design, then **Open blueprint** and **Back to model**. Markers describe
-agent steps and linked workflows in the design, without claiming live activity.
-Use **Hierarchy** for the same selection as a text tree.
+start from a procedure, catalog or blueprint. Open a company to see its tree, model and selection together. The company
+icon in the upper left returns to Home. Start an empty model with your
+procedure, the catalog or **Add from library**.
+
+* **Process area** is the default tree. A floor represents a business
+  area. Select a floor label to isolate that area or the company name in
+  the tree to return. Select a process to inspect its blueprint.
+* **Object type** groups Processes, People, AI agents, Workflows, Apps and
+  Skills. Select an entry to see its process uses. Named responsibilities
+  describe roles. Agent steps describe the design. Neither is a headcount.
+* **X-Ray** narrows the visible rooms to processes using a particular kind
+  of object. Choose **All processes** to clear it. A workflow link alone
+  does not prove a deployment.
+* Use **Hierarchy** for a flat process map or **3D Explorer** for the
+  interactive model. Choose **Open blueprint** and **Back to model** to
+  return to the selected process.
 
 For the map across companies choose **Process map**. Map, Cards and List
 show the same processes. Filter by company and business area, select a

@@ -28,6 +28,24 @@ from the library or the company. Show the target, source, local matches and
 required review. A company draft has independent steps. Never inherit a
 deployment, an approval or an environment binding. No new remote operations.
 
+## Company workspace · #147 and #151
+
+Use the CO-101 web Explorer as the reference for desktop navigation.
+After a company is chosen, replace the general tool menu with the company
+tree. Give the center to the model and the right pane to the selected
+company, area or process. Keep Home, search, the library and company layers
+reachable. A company starts with its own design, even when empty. Never
+populate an empty company with the reference company's processes, metrics
+or ERP connections. A floor represents a business area in this model.
+
+The tree defaults to process area. Object type is a second grouping over
+the same company index, in order: Processes, People, AI agents, Workflows,
+Apps and Skills. Preserve the index's revision and identity rules. Show all
+uses for an object, and distinguish owner roles and agent steps from
+verified individuals or deployed agents. X-ray filters the highlighted
+rooms independently of how the directory is grouped. No environment
+discovery or mutation is triggered by grouping or selecting.
+
 ## Direction
 
 Treat the company as a business information model. As in a building project,

@@ -1,4 +1,4 @@
-import { Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
 import { companyLabel, type Directory } from '../domain/companies'
 import { useState, type ReactNode } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -9,8 +9,14 @@ import { CompanyFit, CollectionRequirements } from './LayerReview'
 import { ProcessLifecycle, type Stage } from './ProcessLifecycle'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
+import { companyIndex } from '../ui/company-index'
+import { ObjectDirectory, ObjectInspector, XRay, type DirectoryChoice } from './CompanyDirectory'
+import { matchingObjects } from '../domain/object-tree'
+import type { Strategy } from '../domain/strategy'
+import { useExistingAssets } from '../ui/use-existing-assets'
 import { CompanyCutaway } from './CompanyCutaway'
 import './StudioHome.css'
+import './CompanyDesk.css'
 
 const layers=['Processes','Strategy','People and tools'] as const
 export type CompanyLayer=typeof layers[number]
@@ -42,7 +48,11 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open,visit,sample,blocked}:{
+export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open,visit,sample,blocked}:{
+  choice?:DirectoryChoice
+  setChoice:(value:DirectoryChoice)=>void
+  plans:Strategy[]
+  refresh:()=>void
   spatial:boolean
   setSpatial:(on:boolean)=>void
   layer:CompanyLayer
@@ -70,12 +80,16 @@ export function StudioHome({spatial,setSpatial,layer,stage,structure,workspace,s
   blocked:boolean
 }) {
   const [term,search]=useState('')
+  const [areaFocus,focusArea]=useState('')
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
   const goals=useCompanyGoals(!library && layer==='Processes' && selection?org?.id:undefined)
   const adopted=(p:ManagedProcess)=>adoptions.find(a=>a.processId===p.id)
   const shared=records.filter(p=>!adopted(p))
   const local=org ? records.filter(p=>adopted(p)?.companyId===org.id) : []
+  const assets=useExistingAssets(sample || !org || library)
+  const mode:DirectoryChoice=choice?.company===company && !library ? choice : {company,object:'',byType:false,lens:'All'}
+  const update=(patch:Partial<DirectoryChoice>)=>setChoice({...mode,...patch})
   const matches=(s:string)=>s.toLowerCase().includes(term.trim().toLowerCase())
   const companyName=org && companyLabel(org)
   const stepTitle=library?'Add a blueprint':companyName
@@ -103,7 +117,7 @@ export function StudioHome({spatial,setSpatial,layer,stage,structure,workspace,s
     </div>
     {companies.length>0 && <section>
       <div className="pf-between"><h2>Open a company</h2>
-        {companies.length>4 && <input type="search" aria-label="Find a company" placeholder="Name or entity" value={term} onChange={e=>search(e.target.value)}/>}
+        {companies.length>4 && <input type="search" aria-label="Find a company" placeholder="Name or entity" value={term} onChange={e=>{search(e.target.value);focusArea('')}}/>}
         <button className="pf-link" onClick={()=>go('Company model')}>Enterprise view <ArrowRight/></button>
       </div>
       <div className="studio-paths">
@@ -138,52 +152,31 @@ export function StudioHome({spatial,setSpatial,layer,stage,structure,workspace,s
   const fit=org && design && bundle ? collectionFit(company,design,directory,records,blueprints,origins) : undefined
   const existing=current && org && adoptions.find(a=>a.companyId===company && a.sourceId===current.id)
   const groups=[...new Set(pool.map(p=>p.businessArea))].sort()
-  const visible=pool.filter(p=>matches(p.name+' '+p.businessArea+' '+p.ownerRole))
-  const select=(id:string)=>navigate(company,library,id)
-  const cutaway=spatial && !library && !!pool.length
-  return <div className="studio-home">
-    <section>{crumb}
-      <div className="pf-between"><h1>{stepTitle}</h1>
-        <div className="pf-actions">{library ? <>{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button>{browse}</> : <>
-          {structure}
-          {tools('core')}
-          <button className="pf-primary" onClick={()=>navigate(company,true)}><Plus/>Add from library</button>
-        </>}</div>
-      </div>
-      {library ? <label className="studio-destination">Destination company
-        <select value={company} onChange={e=>navigate(e.target.value,true,selection)}>
-          <option value="">Choose a company</option>
-          {companies.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}{c.entity && ' · '+c.entity}</option>)}
-        </select>
-      </label>:<p>{org?.entity ? 'Legal entity · '+org.entity : 'Local model'} · {groups.length} {groups.length===1?'business area':'business areas'} · {local.length} {local.length===1?'process':'processes'}</p>}
-    </section>
-    {!library && <div className="studio-switch" role="group" aria-label="Company model views">
-      {layers.map(item=><button key={item} aria-pressed={item===layer} onClick={()=>showLayer(item)}>{item==='Strategy'?'Strategy and OKRs':item}</button>)}
-      <button onClick={()=>go('Company model')}>Full model <ArrowRight/></button>
-    </div>}
-    {!library && layer!=='Processes' ? workspace : <div className="studio-split" data-cutaway={cutaway}>
-      <section aria-label="Model explorer">
-        <h2>{library?'Shared processes':'Business processes'}</h2>
-        {pool.length>0 && <input type="search" aria-label="Find a process in this model" placeholder="Search by name or owner" value={term} onChange={e=>search(e.target.value)}/>}
-        {!library && pool.length>0 && <div className="studio-switch" role="group" aria-label="Process view">
-          <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}>Hierarchy</button>
-          <button aria-pressed={spatial} onClick={()=>setSpatial(true)}>3D Explorer</button>
-        </div>}
-        {cutaway ? visible.length>0 && <CompanyCutaway local={local} designs={blueprints} areas={groups} visible={visible} selected={current?.id} select={select}/> : groups.map(area=>{
-          const group=visible.filter(p=>p.businessArea===area)
-          return group.length>0 && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea}>
-            <summary>{area} · {group.length}</summary>
-            {group.map(p=>{
-              const collection=origins?.[p.blueprintId]?.collection
-              return <button key={p.id} aria-pressed={current?.id===p.id} onClick={()=>select(p.id)}>
-                <span>{p.name}<small>{p.ownerRole}{collection?' · '+collection.name+' · v'+collection.revision:library?' · Process only':''}</small></span>
-              </button>
-            })}
-          </details>
-        })}
-        {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
-      </section>
-      <section aria-label="Selected design">
+  const index=companyIndex(library?undefined:org,local,blueprints,plans,origins,assets.items)
+  const allObjects=[...index.objects.values()]
+  const object=index.objects.get(mode.object)
+  const matchesProcess=(p:ManagedProcess)=>matches(p.name+' '+p.businessArea+' '+p.ownerRole)
+  const objects=allObjects.filter(o=>matches(o.title+' '+o.kind) || o.uses.some(u=>matchesProcess(u.entry.p)))
+  const searchHits=new Set(objects.flatMap(o=>o.uses.map(u=>u.entry.p.id)))
+  const visible=pool.filter(p=>matchesProcess(p) || searchHits.has(p.id))
+  const related=new Set((object?[object]:matchingObjects(allObjects,mode.lens)).flatMap(o=>o.uses.map(u=>u.entry.p.id)))
+  const select=(id:string)=>{if(!library)update({object:'',lens:related.has(id)?mode.lens:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
+  const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);focusArea('');if(!library)update({object:''})}}/>
+  const tree=groups.map(area=>{
+    const group=visible.filter(p=>p.businessArea===area)
+    return group.length>0 && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea || area===areaFocus}>
+      <summary onClick={library?undefined:event=>{
+        if(!event.currentTarget.parentElement?.hasAttribute('open'))overview(area)
+      }}><Layers/> {area} · {group.length}</summary>
+      {group.map(p=>{
+        const collection=origins?.[p.blueprintId]?.collection
+        return <button key={p.id} aria-pressed={current?.id===p.id} onClick={()=>select(p.id)}>
+          <span>{p.name}{library && <small>{p.ownerRole}{collection?' · '+collection.name+' · v'+collection.revision:' · Process only'}</small>}</span>
+        </button>
+      })}
+    </details>
+  })
+  const inspector=<section aria-label="Selected design">
         {current && design ? <>
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           <h2>{current.name}</h2>
@@ -232,7 +225,7 @@ export function StudioHome({spatial,setSpatial,layer,stage,structure,workspace,s
             <ol>{design.nodes.map(n=><li key={n.id}><button className="pf-link" onClick={()=>open(current,'Blueprint',n.id)}>{n.label} <ArrowRight/></button></li>)}</ol>
           </details>
         </> : selection ? <p role="status">This design is unavailable. Choose another process or refresh.</p> : <>
-          {!cutaway && <Building/>}
+          <Building/>
           <h2>{library ? 'Choose a shared blueprint' : pool.length?'Explore your company':'Add your first process'}</h2>
           <p>{library?'Review the design before creating an independent company draft. Find starter collections and import files in All library designs.':
             pool.length?'Select a process to see its owner, how success is measured and where agents participate.':'Start with an existing blueprint. You can tailor responsibilities and goals before building a workflow.'}</p>
@@ -240,6 +233,106 @@ export function StudioHome({spatial,setSpatial,layer,stage,structure,workspace,s
           {library && !pool.length && <button onClick={()=>go('Blueprint library')}>Find starter designs</button>}
         </>}
       </section>
-    </div>}
+  if(library) return <div className="studio-home">
+    <section>{crumb}
+      <div className="pf-between"><h1>{stepTitle}</h1>
+        <div className="pf-actions">{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button>{browse}</div>
+      </div>
+      <label className="studio-destination">Destination company
+        <select value={company} onChange={e=>navigate(e.target.value,true,selection)}>
+          <option value="">Choose a company</option>
+          {companies.map(c=><option key={c.id} value={c.id}>{companyLabel(c)}{c.entity && ' · '+c.entity}</option>)}
+        </select>
+      </label>
+    </section>
+    <div className="studio-split">
+      <section aria-label="Model explorer">
+        <h2>Shared processes</h2>
+        {pool.length>0 && searchField}
+        {tree}
+        {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
+      </section>
+      {inspector}
+    </div>
+  </div>
+  const floor=groups.includes(areaFocus)?areaFocus:''
+  const scope=floor?local.filter(p=>p.businessArea===floor):local
+  const scopedMatches=visible.filter(p=>(!floor || p.businessArea===floor) && (!object && mode.lens==='All' || related.has(p.id)))
+  const areaList=floor?[floor]:groups
+  const linked=scope.reduce((total,p)=>total+p.workflows.length,0)
+  const steps=scope.reduce((total,p)=>total+(blueprints.find(b=>b.id===p.blueprintId)?.nodes.filter(n=>n.kind==='agent').length??0),0)
+  const overview=(area='')=>{focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
+  const chooseObject=(id:string)=>{focusArea('');update({object:id,lens:'All'});navigate(company)}
+  return <div className="studio-home model-desk">
+    <div className="desk-bar">
+      <nav aria-label="Workspace"><button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><Boxes/></button><h1>{companyName}</h1></nav>
+      {searchField}
+      <div><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
+      <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button></div>
+    </div>
+    <div className="studio-split desk-body" data-layer={layer}>
+      <section className="desk-tree" aria-label="Model explorer">
+        <h2>Company model</h2>
+        <div className="desk-grouping" role="group" aria-label="Group company tree by">
+          <button aria-pressed={!mode.byType} onClick={()=>update({byType:false})}>Process area</button>
+          <button aria-pressed={mode.byType} onClick={()=>update({byType:true})}>Object type</button>
+        </div>
+        <button className="desk-root" aria-pressed={!current && !floor && !object && layer==='Processes'} onClick={()=>overview()}><Building2/>{companyName}</button>
+        {mode.byType?<ObjectDirectory processes={visible} objects={objects} selected={selection} active={mode.object} term={term} choose={chooseObject} select={select}/>:tree}
+        {assets.failed && <p role="status">Existing asset links unavailable. Showing saved designs.</p>}
+        {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
+        <h2>Company design</h2>
+        {structure}
+        {tools('core')}
+        <button onClick={()=>go('Company model')}><Network/>Full model <ArrowRight/></button>
+      </section>
+      {layer!=='Processes'? <section className="desk-layer">{workspace}</section> : <>
+        <div className="desk-canvas">
+          <div className="desk-path">
+            <button onClick={()=>overview()}>{companyName}</button>
+            {(current || floor) && <><ChevronRight/><button onClick={()=>overview(current?.businessArea || floor)}>{current?.businessArea || floor}</button></>}
+            {current && <><ChevronRight/><span>{current.name}</span></>}
+            {object && <><ChevronRight/><span>{object.title}</span></>}
+          </div>
+          {local.length>0 ? <>
+            <div className="desk-modes" role="group" aria-label="Process view">
+              <button aria-pressed={spatial} onClick={()=>setSpatial(true)}><Box/>3D Explorer</button>
+              <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}><ListTree/>Hierarchy</button>
+              <XRay value={mode.lens} change={lens=>{update({lens,object:''});focusArea('');navigate(company)}}/>
+            </div>
+            {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
+              : spatial ? <CompanyCutaway local={scope} designs={blueprints} areas={areaList} visible={scopedMatches} selected={current?.id} select={select} inspect={overview}/>
+              : <div className="desk-plan">{areaList.map(area=>{
+                const inArea=scopedMatches.filter(p=>p.businessArea===area)
+                return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
+                  <button key={p.id} aria-pressed={p.id===selection} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}</small></span></button>)}</section>
+              })}</div>}
+          </>:<div className="desk-empty">
+            <Building/><h2>Design your first process</h2>
+            <p>Choose a blueprint for {companyName}. Its business area becomes the first floor of your model.</p>
+            <div className="pf-actions">{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button></div>
+          </div>}
+        </div>
+        {object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:<section className="desk-overview" aria-label="Selected design">
+          <strong>{floor?'Business area':org?.entity?'Legal entity · '+org.entity:'Company · Local model'}</strong>
+          <h2>{floor || companyName}</h2>
+          <div className="desk-metrics">
+            <span>Processes<b>{scope.length}</b></span><span>Agent steps<b>{steps}</b></span><span>Workflow links<b>{linked}</b></span>
+          </div>
+          {local.length>0 && <><h3>{floor?'Processes':'Business areas'}</h3>
+            {floor?scope.map(p=><button key={p.id} onClick={()=>select(p.id)}><Network/>{p.name}<ArrowRight/></button>):
+              groups.map(a=><button key={a} onClick={()=>overview(a)}><Layers/>{a}<ArrowRight/></button>)}</>}
+          {mode.lens!=='All' && <p role="status">{scopedMatches.length} of {scope.length} processes match X-Ray.</p>}
+          <h3>Business direction</h3>
+          <button onClick={()=>showLayer('Strategy')}><Target/>View company strategy <ArrowRight/></button>
+        </section>}
+      </>}
+    </div>
+    <div className="studio-switch desk-layers" role="group" aria-label="Company model views">
+      {layers.map((item,i)=>{
+        const Icon=[Box,Target,Users][i]
+        return <button key={item} aria-pressed={item===layer} onClick={()=>showLayer(item)}><Icon/>{item==='Strategy'?'Strategy and OKRs':item}</button>
+      })}
+    </div>
   </div>
 }
