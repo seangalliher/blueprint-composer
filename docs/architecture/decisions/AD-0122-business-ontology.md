@@ -91,6 +91,17 @@ currently requires read and write access and delegated `Item.ReadWrite.All`.
 Its response excludes the sensitivity label. Recheck the contract and permissions
 before implementation. Never infer permission to redistribute from that response.
 
+## Offline vocabulary boundary
+
+For #157 the developer command may derive a read-only design view from the
+original manifest bytes and exact process packs. Use the v1 validator for
+endpoint rules. Keep the alias table, typed relationships, containment and
+pinned execution nodes distinct. Qualify all object references by the
+manifest source, revision and digest. An incompatible revision requires
+explicit reconciliation. Local bindings may be resolved separately but
+must never enter this public vocabulary. This experiment does not enable
+Fabric exchange or change the Alpha user interface.
+
 ## Validation
 
 Use the offline Summit Pumps fixture to trace AG-104 to the review step in

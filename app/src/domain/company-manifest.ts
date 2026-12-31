@@ -37,6 +37,16 @@ const rules:Record<z.infer<typeof relation>['type'],[Kind[],Kind[]]>={
   optional:[['step','process','workflow','agent','businessSkill'],['agent','app','skill','businessSkill','connector']],
   approves:[['role'],['step']],guards:[['control'],['step','process']],measures:[['outcome'],['process']],
 }
+function allowedParents(key:Kind):Kind[]{
+  return key==='company'?[]:parents[key]??['company','area','room','process']
+}
+// Return copies so consumers cannot mutate the v1 validation rules.
+export function modelRules(){
+  return {
+    kinds:kind.options.map(key=>({kind:key,parents:[...allowedParents(key)]})),
+    relations:relation.shape.type.options.map(type=>({type,from:[...rules[type][0]],to:[...rules[type][1]]})),
+  }
+}
 const summit:Record<string,[string,Kind]>={
   'CO-101':['summit','company'],'FL-102':['finance','area'],'AG-104':['discrepancy-analyst','agent'],
 }
@@ -82,7 +92,7 @@ export async function openManifest(text:string,inputs:ProcessPack[]){
   ensure(roots.length===1)
   for(const o of objects){
     if(o.kind==='company')ensure(!o.parent)
-    else ensure(o.parent && (parents[o.kind]??['company','area','room','process']).includes(get(o.parent).kind))
+    else ensure(o.parent && allowedParents(o.kind).includes(get(o.parent).kind))
   }
   const needs=new Map<string,string[]>()
   for(const r of relations){
@@ -228,15 +238,17 @@ export async function draftModel(input:OpenModel,workspace:string,company:string
 
 export function checkSuccessor(previous:OpenModel,next:OpenModel){
   const prior=previous.model,model=next.model
-  ensure(prior.source===model.source && model.revision===prior.revision+1)
+  if(prior.source!==model.source)throw Error('Different model source. Open it separately.')
+  if(model.revision!==prior.revision+1)throw Error('Expected the next revision. Review intervening versions in order.')
   for(const old of prior.routes){
     const current=model.routes.find(r=>r.code===old.code)
-    ensure(current && (current.object===old.object || (current.object===null &&
-      !model.objects.some(n=>n.id===old.object))))
+    if(!current)throw Error('Missing alias '+old.code+'. Keep a retired alias with a null target.')
+    if(current.object!==old.object && !(current.object===null && !model.objects.some(n=>n.id===old.object)))
+      throw Error('Cannot redirect alias '+old.code+'. Assign a new code to a replacement.')
   }
   for(const node of model.objects){
     const earlier=prior.objects.find(n=>n.id===node.id)
-    if(earlier)ensure(node.kind===earlier.kind)
+    if(earlier && node.kind!==earlier.kind)throw Error('Object kind changed for '+node.id+'. Use a new object ID.')
   }
 }
 

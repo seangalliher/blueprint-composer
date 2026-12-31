@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {expect,it} from 'vitest'
+import {businessVocabulary,localTerm,resolveTerm} from './business-vocabulary.js'
 import {canonicalJson} from './process-packs.js'
 import {traceOperatingStep,checkSuccessor,draftModel,findInstanceObject,modelInputs,openManifest,readInstance,resolveObject,type CompanyManifest} from './company-manifest.js'
 
@@ -10,6 +11,31 @@ const contents=modelInputs(pack)
 const manifest=()=>JSON.parse(text) as CompanyManifest
 const parse=(m:unknown)=>openManifest(JSON.stringify(m),contents)
 const load=()=>openManifest(text,contents)
+
+it('projects a deterministic offline vocabulary from the original files without generating local IDs',async()=>{
+  const view=await businessVocabulary(text,contents)
+  const {origin}=view
+  const source=await load()
+  expect(origin).toEqual({source:'summit-pumps',revision:1,digest:source.digest})
+  expect(canonicalJson(await businessVocabulary(source.encoded,modelInputs(pack)))).toBe(canonicalJson(view))
+  expect(view.kinds).toHaveLength(15)
+  expect(view.predicates).toHaveLength(6)
+  expect(view.objects).toHaveLength(29)
+  expect(view.relations).toHaveLength(19)
+  expect(view.containment).toHaveLength(28)
+  expect(view.containment).toContainEqual({parent:'payables',child:'resolve'})
+  expect(view.predicates.find(p=>p.type==='approves')).toMatchObject({from:['role'],to:['step']})
+  expect(view.designs[0].digest).toBe(source.sources[0].hash)
+  expect(view.designs[0].steps.find(s=>s.object==='invoice-approval')?.kind).toBe('approval')
+  const key={...origin,code:'AG-104'}
+  const hit=resolveTerm(view,key)
+  expect(hit).toMatchObject({status:'found',identity:{...origin,object:'discrepancy-analyst'},term:{kind:'agent'}})
+  expect(resolveTerm(view,{...origin,object:'Discrepancy analyst'}).status).toBe('missing')
+  expect(resolveTerm(view,{...key,source:'other'}).status).toBe('different source')
+  expect(resolveTerm(view,{...key,revision:2}).status).toBe('stale revision')
+  expect(resolveTerm(view,{...key,digest:'other'}).status).toBe('digest mismatch')
+  expect(await load()).toEqual(source)
+})
 
 it('checks the library digest, process pack, company adapter and both revisions independently',async()=>{
   const model=await load()
@@ -35,6 +61,14 @@ it('keeps local identities independent through copies, renames, shared use and h
   const [a,b]=await Promise.all([draft(),draft()])
   const copies=[a,b].map(d=>readInstance(source,canonicalJson(d.local)))
   expect(copies[0].origin).toEqual(copies[1].origin)
+  const role={...copies[0].origin,object:'ap-owner'}
+  const [north,south]=copies.map(c=>localTerm(source,c,c,role)!)
+  expect(north.name).toBe(south.name)
+  expect(north.local).not.toBe(south.local)
+  expect(localTerm(source,copies[0],copies[1],role)).toBeUndefined()
+  expect(localTerm(source,copies[0],{...copies[0],revision:2},role)).toBeUndefined()
+  expect(localTerm(source,copies[0],copies[0],{...role,revision:2})).toBeUndefined()
+  expect(canonicalJson(await businessVocabulary(text,contents))).not.toContain(north.local)
   expect(copies[0].company).not.toBe(copies[1].company)
   const process=a.drafts[0].pack.processes[0].process
   expect(process.workflows).toEqual([])
@@ -85,11 +119,23 @@ it('resolves exact public identities and never silently redirects an older link'
   changed.objects.find(o=>o.id==='effort')!.parent='summit'
   const retired=await parse(changed)
   checkSuccessor(first,retired)
+  const view=await businessVocabulary(retired.encoded,contents)
+  expect(resolveTerm(view,{...view.origin,code:'FL-103'}).status).toBe('retired')
   expect(resolveObject([retired],'summit-pumps',2,'FL-103').status).toBe('retired')
   changed.routes.find(r=>r.code==='FL-103')!.object='operations'
   expect(()=>checkSuccessor(first,second)).not.toThrow()
   const replaced=await parse(changed)
-  expect(()=>checkSuccessor(first,replaced)).toThrow()
+  expect(()=>checkSuccessor(first,replaced)).toThrow(/redirect alias FL-103/)
+  expect(()=>checkSuccessor(first,first)).toThrow(/next revision/)
+  const other=await parse({...changed,source:'other'})
+  expect(()=>checkSuccessor(first,other)).toThrow(/Different model source/)
+  const missing=await parse({...changed,routes:changed.routes.filter(r=>r.code!=='FL-103')})
+  expect(()=>checkSuccessor(first,missing)).toThrow(/Missing alias FL-103/)
+  const retyped=manifest()
+  retyped.revision++
+  retyped.objects.find(o=>o.id==='finance-access')!.kind='skill'
+  const incompatible=await parse(retyped)
+  expect(()=>checkSuccessor(first,incompatible)).toThrow(/Object kind changed/)
 })
 
 it('refuses private state, broken links, ambiguous IDs and invented authority',async()=>{
@@ -104,7 +150,12 @@ it('refuses private state, broken links, ambiguous IDs and invented authority',a
     {relations:r.filter(x=>x.type!=='approves')},{relations:r.filter(x=>x.type!=='requires')},
     {relations:r.map(x=>x.type==='approves'?{...x,from:'discrepancy-analyst'}:x)},
     {objects:m.objects.map(o=>({...o,connectionId:'private'}))},
-  ])await expect(parse({...m,...patch})).rejects.toThrow()
+    {extensions:{unsupported:true}},
+    {relations:[...r,{type:'approves',from:'ap-owner',to:'invoice-explain'}]},
+  ]){
+    await expect(parse({...m,...patch})).rejects.toThrow()
+    await expect(businessVocabulary(JSON.stringify({...m,...patch}),contents)).rejects.toThrow()
+  }
 })
 
 it('keeps two area-specific process copies linked to one shared analyst through a portable round trip',async()=>{
@@ -122,6 +173,9 @@ it('keeps two area-specific process copies linked to one shared analyst through 
   model.collections.push({...pin,slots:{...pin.slots,process:next(pin.slots.process),workflow:next(pin.slots.workflow)},
     steps:pin.steps.map(s=>({...s,object:next(s.object)}))})
   const source=await parse(model)
+  const view=await businessVocabulary(source.encoded,contents)
+  expect(view.objects.filter(o=>o.id===pin.slots.agent)).toHaveLength(1)
+  expect(view.designs.map(d=>d.slots.agent)).toEqual([pin.slots.agent,pin.slots.agent])
   const local=await draftModel(source,crypto.randomUUID(),crypto.randomUUID(),'Private branch','Local owner')
   const reopened=await openManifest(source.encoded,modelInputs(pack))
   const copy=await draftModel(reopened,crypto.randomUUID(),crypto.randomUUID(),'Another branch','Reviewer')

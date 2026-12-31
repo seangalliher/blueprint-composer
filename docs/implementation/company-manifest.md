@@ -23,6 +23,8 @@ contains no credentials. Changing what you copy clears that option. Check the
 destination and the proposed changes before confirming. The public Explorer consuming
 this format is separate work under #153.
 
+See the [offline business vocabulary](business-vocabulary.md) for the meaning of each object, valid links and revision checks.
+
 ## Which file means what
 
 | Input | Reader and boundary |
