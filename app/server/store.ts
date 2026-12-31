@@ -1,6 +1,6 @@
 import { baseline, baselineTarget, editHandoff, mapSummary, type BaselineTarget } from '../src/domain/workflow-baseline.js'
 import type { CurrentState } from '../src/domain/current-state.js'
-import { assetChange, assetList, directions, possibleTaskStep, validUse, type AssetList } from '../src/domain/existing-assets.js'
+import { assetChange, assetList, directions, externalAgentCall, possibleTaskStep, validUse, type AssetList } from '../src/domain/existing-assets.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -2129,9 +2129,13 @@ export class BlueprintStore {
         if(input.action==='forget') {
           if(item.uses.length)throw new ProcessCatalogError('conflict')
           list.items=list.items.filter(i=>i!==item)
-        } else if(input.action==='task-step') {
+        } else if(input.action==='task-step' || input.action==='agent-step') {
           const u=item.uses.find(a=>a.id===input.link)
-          if(item.kind!=='Cowork task' || u?.handoff?.direction!=='starts-task')throw new ProcessCatalogError('conflict')
+          const agent=input.action==='agent-step'
+          const field=agent?'agentStep':'taskStep'
+          const eligible=agent?externalAgentCall:possibleTaskStep
+          if(item.kind!==(agent?'Agent':'Cowork task') || u?.handoff?.direction!==(agent?'calls-agent':'starts-task'))
+            throw new ProcessCatalogError('conflict')
           if(input.value){
             const p=this.getProcess(u.process)
             const w=p?.workflows[u.handoff.index]
@@ -2143,9 +2147,9 @@ export class BlueprintStore {
             const pin=input.value
             if(!head || head.id!==pin.snapshot || head.target.companyVersion!==u.companyVersion ||
               head.target.processVersion!==u.processVersion || head.target.blueprintVersion!==u.blueprintVersion ||
-              !head.map.steps.some(s=>s.id===pin.step && possibleTaskStep(s.role)))throw new ProcessCatalogError('conflict')
-            u.taskStep=pin
-          }else delete u.taskStep
+              !head.map.steps.some(s=>s.id===pin.step && eligible(s.role)))throw new ProcessCatalogError('conflict')
+            u[field]=pin
+          }else delete u[field]
         } else if(input.action==='unlink') {
           if(!item.uses.some(u=>u.id===input.link))throw new ProcessCatalogError('conflict')
           item.uses=item.uses.filter(u=>u.id!==input.link)

@@ -329,6 +329,11 @@
   .asset-dialog .existing-assets fieldset > :is(div,small,p,.asset-target) { grid-column: 1/-1; }
   .asset-dialog .existing-assets fieldset > div:not(.pf-tools) { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+.existing-assets article summary {
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+}
 .existing-assets :is(fieldset, article, .asset-row) {
   display: grid;
   min-width: 0;

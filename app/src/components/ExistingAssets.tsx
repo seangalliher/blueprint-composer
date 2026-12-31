@@ -237,7 +237,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
                 follow={(asset,assignment)=>{start();select(asset);locate(assignment)}}/>
               <small>Owner description only. The definition and actual use are unverified.</small>
               <HandoffEvidence use={u} link={e.p.workflows[u.handoff.index]} disabled={busy || !!edit}
-                save={value=>void commit({action:'task-step',link:u.id,id:item.id,value},
+                save={value=>void commit({action:u.handoff?.direction==='calls-agent'?'agent-step':'task-step',link:u.id,id:item.id,value},
                   value?'Step reference saved locally.':'Step reference removed.')}/>
             </>)}
             {!stale && <small>{e?.valid && e.s ? e.s.objective+' · Target · '+e.s.metric+' · '+e.s.direction+' to '+e.s.target+' · '+e.s.period : 'Check the process objective and key result'}</small>}

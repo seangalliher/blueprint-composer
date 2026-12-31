@@ -681,6 +681,17 @@ possibilities only. The reference records your interpretation of one saved
 map. Check it again after a new snapshot. Editing the process assignment
 clears the reference. If the map is missing or inaccessible, use **Remove
 step reference** to clear only that assignment’s local step selection.
+
+For **Workflow calls external agent**, compare the definition and choose
+**Identify the external agent call**. Verify the agent in Studio, match the
+branch and wait behavior, then choose **Save step reference**. Only external
+calls qualify. A workflow started by an agent has a different direction.
+The reference records the owner's interpretation of one saved map. It does
+not confirm the agent identity or that a branch ran. A new map needs review.
+Earlier versions cannot read the existing asset list while it contains
+external call references. Before reverting, back up the workspace and use
+**Remove step reference** on each such assignment, or restore the matching
+pre-upgrade backup.
 The task and its process links remain. This does not start a task or verify
 its execution.
 

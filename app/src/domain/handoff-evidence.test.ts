@@ -16,7 +16,8 @@ const record:Baseline={id:crypto.randomUUID(),savedAt:linkedAt,target,
     start:{kind:'manual',checkedAt:linkedAt,agents:1,financeReads:0,erpMcp:0},
     steps:[{id:1,label:'Review',role:'Inline agent',after:[]}]}}
 it('separates trigger comparison, caller identity, inline logic and external task descriptions',()=>{
-  expect(handoffEvidence(target,'agent-starts',[record])).toMatchObject({trigger:'Manual',inline:1,result:expect.stringContaining('differs')})
+  expect(handoffEvidence(target,'agent-starts',[record])).toMatchObject({trigger:'Manual',candidates:[],
+    inline:1,result:expect.stringContaining('differs')})
   for(const [kind,message] of [['agent','identity is unknown'],['unknown','cannot confirm']] as const) {
     const next=structuredClone(record)
     next.map.start.kind=kind
@@ -32,12 +33,13 @@ it('identifies exact call sites without assigning an agent, a task or proof of u
     {id:4,label:'Route',role:'Choice',after:[],parent:2,branch:'No'},
     {id:5,label:'Review',role:'Agent call and wait',after:[],parent:4,branch:'Default'})
   expect(handoffEvidence(target,'calls-agent',[map])).toMatchObject({
+    candidates:[{step:3,role:'Agent call'},{step:5,role:'Agent call and wait'}],
     inline:1,result:expect.stringContaining('identity of the agent is unconfirmed'),
     calls:[{id:3,waits:false,path:'Step 2 · Exception → Yes → Step 3 · Review'},
       {id:5,waits:true,path:'Step 2 · Exception → No → Step 4 · Route → Default → Step 5 · Review'}],
   })
   expect(handoffEvidence(target,'starts-task',[map])).toMatchObject({result:expect.stringContaining('cannot verify')})
-  expect(handoffEvidence(target,'agent-starts',[map])).toMatchObject({result:expect.stringContaining('differs')})
+  expect(handoffEvidence(target,'agent-starts',[map])).toMatchObject({candidates:[],result:expect.stringContaining('differs')})
   expect(()=>handoffEvidence(target,'calls-agent',[record,map])).toThrow()
   expect(handoffEvidence(target,'calls-agent',[record,{...map,id:crypto.randomUUID()}])).toMatchObject({calls:[]})
 })

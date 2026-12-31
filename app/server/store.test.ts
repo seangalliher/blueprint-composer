@@ -818,9 +818,26 @@ describe('SQLite persistence', () => {
       expect(()=>reopened.changeAsset({...pin,revision:5})).toThrow()
       reopened.changeAsset({...pin,revision:5,value:{snapshot:newer.id,step:2}})
       expect(reopened.changeAsset({...pin,revision:6,value:null}).items[1]).toEqual(list.items[1])
+      const caller={action:'agent-step',revision:7,id:agent.id,link:saved.id,value:{snapshot:newer.id,step:2}}
+      expect(()=>reopened.changeAsset(caller)).toThrow()
+      const external={...link,replace:saved.id,revision:7,use:{...use,handoff:{...handoff,direction:'calls-agent'}}}
+      const assignment=reopened.changeAsset(external).items[0].uses[0]
+      const calls={...map,steps:[...map.steps,
+        {id:3,label:'Prepare',role:'Inline agent' as const,after:[]},
+        {id:4,label:'Prepare',role:'Agent call and wait' as const,after:[]}]}
+      const latest=reopened.saveWorkflowBaseline(target,calls,newer.id)
+      const reference={...caller,revision:8,value:{snapshot:latest.id,step:4}}
+      for(const step of [1,2,3,5])
+        expect(()=>reopened.changeAsset({...reference,value:{snapshot:latest.id,step}})).toThrow()
+      expect(()=>reopened.changeAsset({...reference,action:'task-step'})).toThrow()
+      expect(()=>reopened.changeAsset({...pin,revision:8,action:'agent-step',value:reference.value})).toThrow()
+      expect(reopened.changeAsset(reference).items[0].uses[0]).toEqual({...assignment,agentStep:reference.value})
+      reopened.saveWorkflowBaseline(target,calls,latest.id)
+      expect(()=>reopened.changeAsset({...reference,revision:9})).toThrow()
+      expect(reopened.changeAsset({...external,revision:9}).items[0].uses[0]).toEqual(assignment)
       const current=reopened.saveProcess({...p,workflows:[]})
-      expect(()=>reopened.changeAsset({...link,replace:saved.id,revision:7,use:{...use,processVersion:current.version}})).toThrow()
-      expect(reopened.changeAsset({action:'unlink',revision:7,id:agent.id,link:saved.id}).items[1]).toEqual(list.items[1])
+      expect(()=>reopened.changeAsset({...link,replace:saved.id,revision:10,use:{...use,processVersion:current.version}})).toThrow()
+      expect(reopened.changeAsset({action:'unlink',revision:10,id:agent.id,link:saved.id}).items[1]).toEqual(list.items[1])
     })
 
     it('reopens company maps offline, keeps old revisions and removes only the unlinked copy',()=>{

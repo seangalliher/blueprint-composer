@@ -21,19 +21,21 @@ const assignment=z.strictObject({
   owner:label,responsibility:label,goal:label,
 })
 const ref=z.uuid()
-const taskStep=z.strictObject({snapshot:ref,step:version.max(200)})
-export type TaskStep=z.infer<typeof taskStep>
+const referenceStep=z.strictObject({snapshot:ref,step:version.max(200)})
+export type ReferenceStep=z.infer<typeof referenceStep>
+export function externalAgentCall(role:string){return role==='Agent call' || role==='Agent call and wait'}
 export function possibleTaskStep(role:string){return role==='Connector' || role==='Other'}
 export const assetChange=z.discriminatedUnion('action',[
   z.strictObject({revision:z.int().nonnegative(),action:z.literal('add'),asset}),
   z.strictObject({revision:z.int().nonnegative(),action:z.literal('forget'),id:ref}),
   z.strictObject({revision:z.int().nonnegative(),action:z.literal('link'),id:ref,use:assignment,replace:ref.optional()}),
-  z.strictObject({revision:z.int().nonnegative(),action:z.literal('task-step'),id:ref,link:ref,value:taskStep.nullable()}),
+  z.strictObject({revision:z.int().nonnegative(),action:z.literal('task-step'),id:ref,link:ref,value:referenceStep.nullable()}),
+  z.strictObject({revision:z.int().nonnegative(),action:z.literal('agent-step'),id:ref,link:ref,value:referenceStep.nullable()}),
   z.strictObject({revision:z.int().nonnegative(),action:z.literal('unlink'),id:ref,link:ref}),
 ])
 export const assetList=z.strictObject({
   revision:z.int().nonnegative(),
-  items:z.array(asset.extend({id:ref,uses:z.array(assignment.extend({id:ref,taskStep:taskStep.optional()})).max(100)})).max(200),
+  items:z.array(asset.extend({id:ref,uses:z.array(assignment.extend({id:ref,taskStep:referenceStep.optional(),agentStep:referenceStep.optional()})).max(100)})).max(200),
 })
 export type AssetList=z.infer<typeof assetList>
 export type AssetUse=AssetList['items'][number]['uses'][number]

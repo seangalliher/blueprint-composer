@@ -365,7 +365,9 @@ try {
       start:{kind:'manual',checkedAt:linkedAt,agents:0,financeReads:0,erpMcp:0},
       steps:[{id:1,label:'Decision',role:'Decision',after:[]},
         {id:2,label:'Summary',role:'Connector',parent:1,branch:'Yes',after:[]},
-        {id:3,label:'Summary',role:'Other',parent:1,branch:'No',after:[]}]}}
+        {id:3,label:'Summary',role:'Other',parent:1,branch:'No',after:[]},
+        {id:4,label:'Review',role:'Agent call',parent:1,branch:'Yes',after:[]},
+        {id:5,label:'Review',role:'Agent call and wait',parent:1,branch:'No',after:[]}]}}
     const db=new DatabaseSync(join(dir,'blueprints.sqlite'))
     try{
       db.prepare('INSERT INTO workflow_baselines (id,company,process,workflow,record) VALUES (?,?,?,?,?)')
@@ -456,6 +458,29 @@ try {
   await expect(handoff).toHaveValue('')
   await checkAccess(page,'Review workflow handoff')
   expect(await assets.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true)
+  await assets.getByRole('combobox',{name:'Process step'}).selectOption({index:3})
+  await handoff.selectOption({label:'Workflow calls external agent · Review receipt · Link 2'})
+  await button('Save process link').click()
+  await expect(assets.getByRole('article')).toContainText('Workflow calls external agent')
+  await seedMap(snapshot)
+  await button('Compare with saved definition').press('Enter')
+  await assets.getByText('Identify the external agent call').press('Enter')
+  const call=assets.getByRole('combobox',{name:'External agent call',exact:true})
+  await expect(call.locator('option')).toHaveCount(3)
+  await call.selectOption('5')
+  await button('Save step reference').press('Enter')
+  const agentPath='Owner identified · Step 1 · Decision → No → Step 5 · Review · Agent call and wait'
+  await expect(assets).toContainText(agentPath)
+  await expect(assets).toContainText('identity of the agent is unconfirmed')
+  await checkAccess(page,'Owner identified external agent call')
+  await seedMap(newer)
+  await button('Hide comparison').click()
+  await button('Compare with saved definition').click()
+  await expect(assets).toContainText('Earlier step reference')
+  await expect(assets).not.toContainText(agentPath)
+  await button('Remove step reference').press('Enter')
+  await expect(assets).toContainText('Step reference removed.')
+  expect(await assignments()).toEqual(originalTasks)
   console.log('Two companies, adoption, edit, comparison and reload passed.')
 } finally {
   await browser?.close()

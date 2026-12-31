@@ -62,6 +62,16 @@ Do not classify a name as a Cowork invocation. A newer snapshot requires
 another review even if its steps look identical. Replacing the assignment
 drops the selection. Never export the selection as execution evidence.
 
+## Identify an external agent call locally (#134)
+
+An owner can identify a specific call in a workflow that calls an external
+agent. Use the same snapshot and assignment checks as the Cowork reference
+but a separate field and action. Only recognized external agent calls qualify.
+Show the branch and whether the workflow waits. Inline agents, generic
+connectors and agents that start the workflow cannot serve as that call.
+The owner supplies the association. The definition cannot confirm agent
+identity or execution. Recheck after each new snapshot.
+
 ## Validation
 
 - Map one agent across two companies with different goals and a namesake
