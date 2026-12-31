@@ -359,9 +359,13 @@ For an explicit public download check, add `--public-library`. This makes
 anonymous HTTPS reads from companycomposer.com and raw.githubusercontent.com.
 It compares the process and collection with the GitHub revision named in the
 public catalog, checks the GitHub company sample against the bundled file,
-and opens the three files through the local picker without saving them.
-The public sample comes directly from GitHub. This does not test a website
-company download button. Standard CI stays independent of these sites.
+and opens all twelve website selections through the local picker without
+saving. The file for each code must reproduce the public sample with only
+the selected ID and digest changed. Verify the AG-104 review and return
+before testing the process and collection separately. Add --local-preview
+to check the site build at http://127.0.0.1:49182/ against GitHub before
+deployment. This checks the download targets. The website's browser test
+exercises the buttons. Standard CI stays independent of these sites.
 
 ## Inspect a design over time
 

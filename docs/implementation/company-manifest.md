@@ -20,8 +20,11 @@ when you enter from Home. Change the destination or choose **Create a company**
 to start separately. The scope shows whether the copy includes an editable
 invoice process or design references only. The optional Finance reference
 contains no credentials. Changing what you copy clears that option. Check the
-destination and the proposed changes before confirming. The public Explorer consuming
-this format is separate work under #153.
+destination and the proposed changes before confirming. The [public preview](https://companycomposer.com/#summit-pumps)
+offers a download for each mapped object. It carries the reviewed invoice
+model and selected identity. The public tour illustrates additional processes
+which are outside this file. Website session state and what-if values stay
+in the browser.
 
 In **Walk through the invoice hold**, expand **Inspect case documents**.
 The sample receiving SOP, order, invoice and first slip describe the initial
@@ -86,7 +89,14 @@ and digest of the canonical pack. Compare adjacent revisions with
 in the route list with a null destination. When multiple candidates claim
 one revision, show ambiguity. With no match, report missing. Never select
 a similarly named object. Do not guess a revision for an unversioned URL.
-The website must supply its own reviewed release mapping.
+The website pins the reviewed release and supports the 12 codes in its
+manifest. CO-101 identifies the company. FL-101 through FL-103 are the three
+areas. RM-102 and RM-104 are Receiving and Accounts payable locations.
+PR-104 is the invoice process. HU-102, HU-104, AG-104, SK-104 and CN-104
+identify the dock supervisor, AP specialist, analyst, matching skill and
+Finance and Operations reference. The wider website scene uses departmental
+room labels. The desktop cutaway projects processes into rooms. A department
+code does not become a deployable process.
 
 Private keys use workspace, local company, local model revision and local
 object ID. A source lookup within a selected snapshot uses the source
@@ -108,8 +118,10 @@ AG-104 supports the explanation and preparation of review context. The
 latter is a model assignment and does not add an agent call to the workflow.
 The public supplier invoice route spans several processes. The sample
 intentionally maps just the exception process and its review workflow.
-A second receipt is a hypothesis until a person checks it. The complete
-scenario pack, reversals, public library publication and tour remain #152.
+A second receipt is a hypothesis until a person checks it. The packaged scenario includes reversals. The public company file and
+selected-object downloads use revision 1. The public tour has distinct
+sample document numbers. Only the selected model identity is portable,
+never the tour's simulated operating state.
 
 ### Guided invoice playback
 

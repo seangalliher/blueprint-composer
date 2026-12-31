@@ -97,14 +97,15 @@ try {
     await (await picker).setFiles({ name: 'public.blueprint.json', mimeType: 'application/json', buffer })
   }
   // Optional public reads run outside the browser. No workspace data leaves the device.
+  let publicSelection
   if (process.argv.includes('--public-library')) {
     const get = async (url) => {
       const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
       expect(response.status).toBe(200)
       return Buffer.from(await response.arrayBuffer())
     }
-    const origin = 'https://companycomposer.com'
-    const { sha, list } = JSON.parse(await get(origin + '/catalog.json'))
+    const origin = process.argv.includes('--local-preview') ? 'http://127.0.0.1:49182' : 'https://companycomposer.com'
+    const { sha, list, summit } = JSON.parse(await get(origin + '/catalog.json'))
     expect(sha).toMatch(/^[a-f0-9]{40}$/)
     const repo = 'https://raw.githubusercontent.com/seangalliher/process-blueprints/' + sha + '/'
     const slug = 'vendor-invoice-exceptions'
@@ -119,6 +120,49 @@ try {
     await preview(sample)
     await expect(page.getByRole('heading', { name: 'Summit Pumps', exact: true }).first()).toBeVisible()
     await expect(page.getByText(/Company model · Revision 1 · Illustrative data/)).toBeVisible()
+    const example = JSON.parse(sample)
+    const model = example.payload.original.manifest
+    expect(summit.revision).toBe(model.revision)
+    expect(summit.routes.map(r=>r.code)).toEqual(model.routes.map(r=>r.code))
+    for (const {code, object} of model.routes) {
+      const name = model.objects.find(o=>o.id===object).name
+      const file = object === 'summit' ? 'summit-pumps.blueprint.json' : 'summit-pumps-' + code + '.blueprint.json'
+      const bytes = await get(origin + '/library/company-models/' + file)
+      const payload = {...example.payload, selected:object}
+      const digest = 'sha256:' + createHash('sha256').update(JSON.stringify(payload)+'\n').digest('hex')
+      expect(summit.routes.find(r=>r.code===code)).toEqual({code,name,file,digest})
+      expect(bytes.toString()).toBe(JSON.stringify({...example,digest,payload})+'\n')
+      await preview(bytes)
+      await expect(page.getByRole('heading',{name:name+' '+code,exact:true})).toBeFocused()
+      if (code==='AG-104') {
+        await button('Review invoice collection').click()
+        await expect(page.getByText('Summit Pumps · Model v1 · AG-104 · Discrepancy analyst')).toBeVisible()
+        await button('← Back to company preview').click()
+        await expect(page.getByRole('heading',{name:name+' '+code,exact:true})).toBeVisible()
+      }
+    }
+    // Prove the visitor path is independent of the tour bundle and media.
+    const offlineTour = await browser.newPage({viewport:{width:390,height:820}})
+    await offlineTour.route('**/*',route=>{
+      const url = new URL(route.request().url())
+      if(url.origin!==origin || /summit\.js$|\.(mp4|glb|wav)$/.test(url.pathname))return route.abort()
+      return route.continue()
+    })
+    await offlineTour.goto(origin+'/#summit-pumps/FL-102')
+    await expect(offlineTour.locator('.sum-body h2')).toHaveText('Finance')
+    await offlineTour.getByLabel('Inspect a model item').selectOption('AG-104')
+    await expect(offlineTour.locator('.sum-body h2')).toHaveText('Discrepancy analyst')
+    await offlineTour.getByText('Compare receipt snapshots',{exact:true}).press('Enter')
+    await expect(offlineTour.getByText(/Finding slip R2/)).toBeVisible()
+    const getFile = offlineTour.waitForEvent('download')
+    await offlineTour.getByRole('link',{name:/Download for Composer/}).press('Enter')
+    const visitorFile = readFileSync(await (await getFile).path())
+    expect(visitorFile.equals(await get(origin+'/library/company-models/summit-pumps-AG-104.blueprint.json'))).toBe(true)
+    publicSelection = visitorFile
+    await preview(visitorFile)
+    await expect(page.getByRole('heading',{name:'Discrepancy analyst AG-104'})).toBeFocused()
+    await offlineTour.close()
+    console.log('Verified', model.routes.length, 'company selections at', origin)
     for (const file of ['blueprint.json', 'collection.json']) {
       expect(entry.files).toContain(file)
       const path = slug + '/' + file
@@ -154,6 +198,7 @@ try {
   const ordinary = visitor.waitForEvent('download')
   await press('save')
   const directBytes = readFileSync(await (await ordinary).path())
+  if(publicSelection)expect(publicSelection.equals(directBytes)).toBe(true)
   await visitor.locator('#review summary').click()
   await visitor.locator('#find').fill('')
   await press('space')
