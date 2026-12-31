@@ -563,7 +563,7 @@ el('save').onclick = () => {
           digest: record.digest,
           format: review.format,
           payload: { ...source.payload, selected: record.id },
-        })
+        }) + '\n'
   const file = new Blob([text], { type: 'application/json' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)

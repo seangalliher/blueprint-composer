@@ -350,6 +350,19 @@ The transfer is manual. The download includes a modified synthetic collection wi
 
 After building the app and running `npm test` here, run `node proposal-smoke.mjs` to import both designs, edit the proposal and check both after a local server restart. On Windows, add `--installed` to use the installed runtime with a disposable workspace.
 
+The same test takes a process from the AG-104 story selection without
+WebGL or the referenced recording. It cancels once, then confirms the
+process copy for a disposable company, excludes the optional Finance
+connector and verifies the original selection and mappings after restart.
+
+For an explicit public download check, add `--public-library`. This makes
+anonymous HTTPS reads from companycomposer.com and raw.githubusercontent.com.
+It compares the process and collection with the GitHub revision named in the
+public catalog, checks the GitHub company sample against the bundled file,
+and opens the three files through the local picker without saving them.
+The public sample comes directly from GitHub. This does not test a website
+company download button. Standard CI stays independent of these sites.
+
 ## Inspect a design over time
 
 Choose **Design history** in North Manufacturing. Move the slider with the

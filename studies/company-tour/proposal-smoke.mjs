@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
@@ -88,6 +89,56 @@ try {
     await expect(page.locator('main.drawing-room')).toBeVisible()
     return result.pack.blueprints[0].id
   }
+  async function preview(buffer) {
+    await page.goto(base + '/?view=portfolio')
+    await button('Blueprint library').click()
+    const picker = page.waitForEvent('filechooser')
+    await button('Import JSON').click()
+    await (await picker).setFiles({ name: 'public.blueprint.json', mimeType: 'application/json', buffer })
+  }
+  // Optional public reads run outside the browser. No workspace data leaves the device.
+  if (process.argv.includes('--public-library')) {
+    const get = async (url) => {
+      const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
+      expect(response.status).toBe(200)
+      return Buffer.from(await response.arrayBuffer())
+    }
+    const origin = 'https://companycomposer.com'
+    const { sha, list } = JSON.parse(await get(origin + '/catalog.json'))
+    expect(sha).toMatch(/^[a-f0-9]{40}$/)
+    const repo = 'https://raw.githubusercontent.com/seangalliher/process-blueprints/' + sha + '/'
+    const slug = 'vendor-invoice-exceptions'
+    const entry = list.find((item) => item.slug === slug)
+    const sample = await get(repo + 'company-models/summit-pumps.blueprint.json')
+    expect(sample.equals(readFileSync('../../samples/company-models/summit-pumps.blueprint.json'))).toBe(true)
+    const publicWrites = []
+    const trackPublic = (r) => {
+      if (r.method() !== 'GET' && r.url().includes('/api/')) publicWrites.push(r.url())
+    }
+    page.on('request', trackPublic)
+    await preview(sample)
+    await expect(page.getByRole('heading', { name: 'Summit Pumps', exact: true }).first()).toBeVisible()
+    await expect(page.getByText(/Company model · Revision 1 · Illustrative data/)).toBeVisible()
+    for (const file of ['blueprint.json', 'collection.json']) {
+      expect(entry.files).toContain(file)
+      const path = slug + '/' + file
+      const bytes = await get(origin + '/library/' + path)
+      expect(bytes.equals(await get(repo + path))).toBe(true)
+      if (file === 'collection.json')
+        expect(createHash('sha256').update(bytes).digest('hex')).toBe(entry.collection.digest)
+      await preview(bytes)
+      await expect(button('Add to my library')).toBeVisible()
+      const owner = page.getByLabel('Local owner role', { exact: true })
+      await button('Add to my library').click()
+      await expect(owner).toBeFocused()
+      await owner.fill('Finance')
+      await button('Add to my library').click()
+      await expect(page.getByRole('checkbox')).toBeFocused()
+    }
+    page.off('request', trackPublic)
+    expect(publicWrites).toEqual([])
+    console.log('Public files reviewed without saving at', sha)
+  }
   // Exercise the actual file picker with the selection downloaded by a visitor.
   const visitor = await browser.newPage()
   await visitor.addInitScript(() => {
@@ -108,7 +159,19 @@ try {
   await press('space')
   await expect(visitor.locator('#space')).toBeDisabled()
   await visitor.locator('#stories summary').press('Enter')
-  await press('exampleStory')
+  const story = JSON.parse(readFileSync('summit.story.json', 'utf8'))
+  story.stops[2].audio = {
+    file: 'unavailable.wav',
+    author: story.author,
+    license: story.license,
+    digest: 'sha256:' + '0'.repeat(64),
+  }
+  await visitor.locator('#storyFiles').setInputFiles({
+    name: 'silent.story.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(story)),
+  })
+  await expect(visitor.locator('#storyStatus')).toContainText('Missing or duplicate recording')
   await press('nextStop')
   await press('nextStop')
   await press('narrate')
@@ -158,6 +221,41 @@ try {
     expect(original).toBeTruthy()
     expect(new URLSearchParams(new URL(visitor.url()).hash.slice(1)).get(key)).toBe(original)
   }
+  // Copy only the process and required dependencies, without a live connection.
+  const model = page.getByRole('article', { name: 'Summit Pumps model' })
+  await model.locator('summary').filter({ hasText: 'Add to a company' }).press('Enter')
+  const field = (name) =>
+    name === 'What to copy' || name === 'Destination'
+      ? model.getByRole('combobox', { name, exact: true })
+      : model.getByLabel(name, { exact: true })
+  await expect(field('What to copy')).toHaveValue('discrepancy-analyst')
+  await field('What to copy').selectOption('resolve')
+  await expect(field('Include Finance connector reference')).not.toBeChecked()
+  await field('Destination').selectOption('')
+  await field('New company name').fill('Summit Trial')
+  await field('Process owner role').fill('Purchasing')
+  await field('Independent reviewer role').fill('Controller')
+  await button('Review company copy').press('Enter')
+  await expect(model).toContainText('Finance access excluded')
+  await button('Cancel review').press('Enter')
+  await expect(field('What to copy')).toHaveValue('resolve')
+  const unconfirmed = await page.request.get(base + '/api/companies/model-copies')
+  expect(await unconfirmed.json()).toEqual([])
+  await button('Review company copy').press('Enter')
+  const copied = page.waitForResponse(
+    (r) => r.url() === base + '/api/companies/model-copies' && r.request().method() === 'POST',
+  )
+  await button('Confirm local copy').press('Enter')
+  const receipt = await (await copied).json()
+  expect(receipt).toMatchObject({
+    root: 'resolve',
+    revision: 1,
+    connector: false,
+    process: expect.any(String),
+  })
+  expect(receipt.bindings.some((b) => b.kind === 'connector')).toBe(false)
+  expect(receipt.bindings.some((b) => b.object === 'discrepancy-analyst')).toBe(true)
+  await expect(model).toContainText('Invoice draft saved')
   await visitor.close()
   console.log('Company review preserved revision and selection without saving')
   const originalId = await add(baseline)
@@ -177,6 +275,11 @@ try {
   await page.goto('about:blank')
   await stop()
   await start()
+  const copies = await page.request.get(base + '/api/companies/model-copies')
+  expect(await copies.json()).toEqual([receipt])
+  const source = await page.request.get(base + '/api/companies/model-copies/' + receipt.id + '/source')
+  expect((await source.json()).content).toBe(directBytes.toString('utf8'))
+  console.log('Selective local copy preserved exact source and excluded Finance after restart')
   expect(await read(originalId)).toEqual(before)
   const saved = await read(draftId)
   expect(saved.reviewStatus).toBe('draft')
