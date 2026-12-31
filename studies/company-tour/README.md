@@ -77,6 +77,27 @@ the saved layer. Company and revision changes reset the return path.
 The comparison requires the exact source, revision, process and digest.
 No connected environment, deployed changes or observed metrics are present.
 
+## Follow the work (#164)
+
+Choose **Split delivery**, **Unconfirmed receipt** or **Analyst offline**
+on Summit Pumps revision 1. All three use synthetic invoice INV-S01. The
+clock shows illustrative elapsed minutes. The slip and confirmation share
+minute four and have different sequence numbers. A missing confirmation
+leads to investigation. An unavailable agent routes work to a person.
+Neither alternative borrows an approval from the completed example.
+
+Use the two buttons above the evidence IDs to inspect the participant and
+step independently. The timeline keeps both highlighted while you explore.
+In 3D the blue dot marks the participant and the gold dot marks the step.
+At angles where the trace would be clipped or covered, use the text pair
+or **Fit model**. Pause, switch views or enable reduced motion to stop the
+animated trace. The case clock alone advances the rehearsal.
+
+The browser checks report median and maximum elapsed milliseconds between
+a seek and the next animation frame over 14 seeks per view. This measures
+response on the test machine, including frame scheduling and rendering work
+in the event handler. It does not measure GPU completion or device FPS.
+
 ## Who wrote the explanation? (#141)
 
 Open **Company history** in the Summit Pumps Explorer. Choose January

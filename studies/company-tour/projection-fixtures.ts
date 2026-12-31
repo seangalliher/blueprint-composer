@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { readExample, encodeExample, exampleFormat } from '../../app/src/domain/company-example'
 import { capacity, snapshot, compareMoments, advance, type Stage } from '../../app/src/domain/summit-scenario'
 import { fixtures } from './fixtures'
+import { orderCase } from './case-track.mjs'
 import { projection } from './projection.mjs'
 
 const raw = readFileSync('../../samples/company-models/summit-pumps.blueprint.json', 'utf8')
@@ -77,6 +78,57 @@ const summit = projection({
     }
   }),
 })
+
+// Explicit assignments for this fictional case only. The clock is elapsed
+// simulation time in minutes. Receiving can find and confirm a slip in one minute.
+const [r1, r2] = data.receipts
+const refs = [data.invoice, data.order]
+const both = [...refs, r1.id, r2.id]
+const events = [
+  ['hold', 0, 'ap-specialist', 'invoice-check', [...refs, r1.id]],
+  ['slip', 4, 'dock-supervisor', 'invoice-evidence', [data.invoice, r2.id]],
+  ['recorded', 4, 'dock-supervisor', 'invoice-evidence', both],
+  ['proposed', 5, 'discrepancy-analyst', 'invoice-explain', both],
+  ['decision', 7, 'ap-owner', 'invoice-approval', both],
+  ['retained', 8, 'ap-owner', 'invoice-draft', both],
+  ['reversed', 12, 'dock-supervisor', 'invoice-stop', [data.invoice, r2.id]],
+] as const
+const timeline = events.map(([event, at, actor, step, evidence], order) => {
+  if (event !== path[order]) throw Error('Case order differs from the reviewed rehearsal')
+  return { ...summit.frames[order], event, at, order, actor, step, evidence }
+})
+const missing = snapshot(data, advance('slip', 'missing'))
+summit.frames = orderCase(summit, timeline)
+summit.alternatives = {
+  missing: orderCase(summit, [
+    ...timeline.slice(0, 2),
+    {
+      event: 'unconfirmed',
+      at: 5,
+      order: 2,
+      actor: 'dock-supervisor',
+      step: missing.step,
+      id: missing.step,
+      evidence: [data.invoice, r2.id],
+      text: missing.explanation,
+      metric: missing.received + ' of ' + data.billed + ' pumps recorded',
+    },
+  ]),
+  offline: orderCase(summit, [
+    ...timeline.slice(0, 3),
+    {
+      event: 'offline',
+      at: 5,
+      order: 3,
+      actor: 'ap-specialist',
+      step: 'invoice-route',
+      id: 'invoice-route',
+      evidence: both,
+      text: 'The analyst is offline. The AP specialist routes the receipts for manual review. No agent advice or approval. Payment stays on hold.',
+      metric: timeline[2].metric,
+    },
+  ]),
+}
 
 // A remote service has no physical rooms. Shared review serves more than one function.
 const { current, process, blueprint, stops } = fixtures[1]

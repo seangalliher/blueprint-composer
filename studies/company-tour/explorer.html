@@ -25,7 +25,7 @@
       <div class="line"><button id="guideAction" aria-describedby="guideText"></button><button id="guideExit"></button></div>
     </section>
     <div id="drawing" aria-label="Company plan" role="group"></div>
-    <div id="scene" hidden><canvas aria-hidden="true"></canvas><div id="pins"></div><div id="tip"></div></div>
+    <div id="scene" hidden><canvas aria-hidden="true"></canvas><svg id="handoff" aria-hidden="true" hidden><path/><circle r="7"/><circle r="7"/></svg><div id="pins"></div><div id="tip"></div></div>
     <button id="details" class="jump"></button>
     <div id="notice" role="status"></div>
     <section id="assembly" hidden aria-label="Build the company model">
@@ -33,9 +33,13 @@
       <div class="line"><button id="runBuild">Play build</button><button id="prevBuild">Back a layer</button><button id="nextBuild">Next layer</button><button id="skipBuild">Skip to case</button></div>
     </section>
     <section id="timeline" aria-label="Illustrative case">
-      <div class="line"><small id="clock"></small><strong id="metric"></strong></div>
+      <div class="line"><select id="caseChoice" aria-label="Simulated invoice case" hidden><option value="original">Split delivery</option><option value="missing">Unconfirmed receipt</option><option value="offline">Analyst offline</option></select><small id="clock"></small><strong id="metric"></strong></div>
+      <div id="work" hidden>
+        <div class="line"><button id="actor"></button><span aria-hidden="true">→</span><button id="workStep"></button></div>
+        <small id="proof"></small>
+      </div>
       <p id="story"></p>
-      <div class="line"><button id="play">Play case</button><button id="previous" aria-label="Previous moment">←</button><input type="range" aria-label="Case moment" min="0" value="0" id="time"><button id="next" aria-label="Next moment">→</button><button id="go">Locate event</button><button id="propose" hidden>Propose improvement</button></div>
+      <div class="line"><button id="play">Play case</button><button id="previous" aria-label="Previous moment">←</button><input type="range" aria-label="Case moment" aria-describedby="work" min="0" value="0" id="time"><button id="next" aria-label="Next moment">→</button><button id="go">Locate event</button><button id="propose" hidden>Propose improvement</button></div>
     </section>
   </section>
   <aside aria-label="Selected object">

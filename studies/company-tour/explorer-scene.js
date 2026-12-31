@@ -67,9 +67,47 @@ export function createScene(canvas, pins, pick) {
     const key = hitTest(e)
     if (key) pick(key)
   })
+  const handoff = canvas.nextElementSibling
+  let endpoints
+  function trace() {
+    if (!endpoints) {
+      handoff.setAttribute('hidden', '')
+      return
+    }
+    const points = endpoints.map((v) => {
+      const p = v.clone().project(camera)
+      return [((1 + p.x) * canvas.clientWidth) / 2, ((1 - p.y) * canvas.clientHeight) / 2]
+    })
+    const [[x, y], [u, v]] = points
+    if (
+      points.some(
+        ([cx, cy]) => cx < 9 || cy < 9 || cx > canvas.clientWidth - 9 || cy > canvas.clientHeight - 9,
+      ) ||
+      Math.hypot(x - u, y - v) < 17
+    ) {
+      handoff.setAttribute('hidden', '')
+      return
+    }
+    handoff.removeAttribute('hidden')
+    handoff.firstElementChild.setAttribute(
+      'd',
+      'M' + x + ' ' + y + ' Q' + (x + u) / 2 + ' ' + Math.max(6, Math.min(y, v) - 24) + ' ' + u + ' ' + v,
+    )
+    points.forEach(([cx, cy], i) => {
+      handoff.children[i + 1].setAttribute('cx', cx)
+      handoff.children[i + 1].setAttribute('cy', cy)
+    })
+    return {
+      left: Math.min(x, u) - 10,
+      right: Math.max(x, u) + 10,
+      top: Math.min(y, v) - 26,
+      bottom: Math.max(y, v) + 10,
+    }
+  }
   function render() {
     if (!model || !canvas.clientWidth) return
     renderer.render(scene, camera)
+    const route = trace()
     // Keep floor labels in vertical order even when the camera looks down or zooms in.
     const placed = labels
       .map(({ at, node }) => ({ node, p: at.clone().project(camera), height: node.offsetHeight }))
@@ -86,6 +124,15 @@ export function createScene(canvas, pins, pick) {
         top,
         Math.min(canvas.clientHeight - remaining, ((1 - p.y) * canvas.clientHeight) / 2 - h / 2),
       )
+      if (route && y < route.bottom && y + h > route.top) {
+        const w = node.offsetWidth / 2
+        const current = parseFloat(node.style.left)
+        if (current + w > route.left && current - w < route.right) {
+          if (route.left >= 2 * w + 4) node.style.left = route.left - w + 'px'
+          else if (canvas.clientWidth - route.right >= 2 * w + 4) node.style.left = route.right + w + 'px'
+          else handoff.setAttribute('hidden', '')
+        }
+      }
       node.style.top = y + h / 2 + 'px'
       top = y + h + 4
       remaining -= h + 4
@@ -109,7 +156,7 @@ export function createScene(canvas, pins, pick) {
     controls.update()
     resize()
   }
-  function draw(data, active) {
+  function draw(data, active, work) {
     const changed = model !== data
     model = data
     selected = active
@@ -257,7 +304,9 @@ export function createScene(canvas, pins, pick) {
       }
       positions.set(floor.id, new T.Vector3(0, y + 0.55, 1.9))
     }
+    endpoints = work ? [positions.get(work.actor), positions.get(work.step)] : null
     for (const edge of links) {
+      if (work && [edge.from, edge.to].every((id) => id === work.actor || id === work.step)) continue
       const a = positions.get(edge.from),
         b = positions.get(edge.to)
       if (!a || !b || a.equals(b)) continue

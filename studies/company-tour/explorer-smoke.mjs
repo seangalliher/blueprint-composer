@@ -4,12 +4,40 @@ import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
 import { assemble, supportsReview } from './assembly.mjs'
+import { orderCase } from './case-track.mjs'
 import { projection } from './projection.mjs'
 import { examples, readExample, review } from './dist/projection-fixtures.mjs'
 const { chromium, expect } = createRequire(new URL('../../app/package.json', import.meta.url))(
   '@playwright/test',
 )
 const [first, second] = examples
+assert.deepEqual(orderCase(first, [...first.frames].reverse()), first.frames)
+assert.equal(first.frames[1].at, first.frames[2].at)
+assert.equal(first.frames[1].event, 'slip')
+assert.equal(first.frames[2].event, 'recorded')
+assert.equal(first.frames[3].kind, 'Agent advice')
+assert.equal(first.frames[4].kind, 'Human action')
+assert.throws(() => orderCase(first, [first.frames[0], first.frames[0]]))
+assert.throws(() => orderCase(first, []))
+assert.throws(
+  () =>
+    orderCase(
+      first,
+      first.frames.filter((f) => f.event !== 'decision'),
+    ),
+  /Incomplete/,
+)
+assert.throws(
+  () =>
+    orderCase(
+      first,
+      first.frames.map((f) => (f.event === 'recorded' ? { ...f, order: 1 } : f)),
+    ),
+  /ambiguous/,
+)
+for (const change of [{ actor: 'unknown' }, { step: 'unknown' }, { evidence: [] }]) {
+  assert.throws(() => orderCase(first, [{ ...first.frames[0], ...change }]))
+}
 assert.ok(supportsReview(first, review))
 assert.ok(!supportsReview(first, {}))
 for (const key of ['source', 'revision', 'process', 'digest'])
@@ -185,6 +213,14 @@ try {
     await expect(loc('time')).toBeFocused({ timeout: 1000 })
     for (const [i, frame] of first.frames.entries()) {
       if (i) await loc('next').press('Enter')
+      for (const part of ['actor', 'step']) {
+        await expect(page.locator('#drawing [data-work="' + part + '"]')).toHaveAttribute(
+          'data-object',
+          frame[part],
+        )
+      }
+      await expect(loc('proof')).toContainText(frame.kind)
+      await expect(loc('proof')).toContainText(frame.evidence.join(' / '))
       const step = first.rows.find((row) => row.id === frame.id)
       await expect(loc('time')).toHaveAttribute(
         'aria-valuetext',
@@ -201,6 +237,80 @@ try {
       )
     }
     await expect(loc('time')).toBeFocused()
+    await expect(loc('story')).toContainText('reversed')
+    await expect(loc('proof')).toContainText('R2')
+    for (const view of ['plan', 'space']) {
+      await enter(view)
+      const timings = await page.evaluate(async () => {
+        const seek = document.getElementById('time')
+        const times = []
+        for (let n = 0; n < 14; n++) {
+          const start = performance.now()
+          seek.value = String(n % 7)
+          seek.dispatchEvent(new Event('input'))
+          await new Promise(requestAnimationFrame)
+          times.push(performance.now() - start)
+        }
+        return times.sort((a, b) => a - b)
+      })
+      console.log(view, 'seek to frame median/max ms', Math.round(timings[7]), Math.round(timings[13]))
+    }
+    await loc('time').press('Home')
+    await enter('next')
+    await expect(loc('handoff')).toBeVisible()
+    await expect(loc('handoff').locator('path')).toHaveCount(1)
+    await enter('play')
+    await expect(loc('handoff').locator('path')).toHaveCSS('animation-name', 'none')
+    await enter('plan')
+    await expect(loc('play')).toHaveText('Play case')
+    await expect(loc('actor')).toHaveText('Dock supervisor')
+    await expect(loc('time')).toHaveValue('1')
+    for (const variant of ['missing', 'offline']) {
+      await loc('caseChoice').selectOption(variant)
+      await loc('time').press('End')
+      const end = first.alternatives[variant].at(-1)
+      await expect(loc('story')).toContainText(variant === 'offline' ? 'analyst is offline' : 'unverified')
+      await expect(loc('metric')).toHaveText(
+        variant === 'offline' ? '10 of 10 pumps recorded' : '8 of 10 pumps recorded',
+      )
+      await expect(loc('proof')).toContainText('Human action')
+      await expect(loc('snapshots')).toBeHidden()
+      await expect(loc('propose')).toBeHidden()
+      await enter('space')
+      await page.reload()
+      await expect(loc('caseChoice')).toHaveValue(variant)
+      await expect(loc('name')).toHaveText(first.rows.find((r) => r.id === end.id).name)
+      await expect(loc('time')).toHaveValue(String(end.order))
+      await expect(loc('play')).toHaveText('Replay case')
+      await enter('play')
+      await expect(loc('time')).toHaveValue('0')
+      await enter('play')
+      await enter('plan')
+    }
+    await loc('caseChoice').selectOption('original')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await enter('space')
+    // Trace the cross-floor handoff. Close endpoints can hide the overlay.
+    await enter('next')
+    await expect(loc('handoff')).toBeVisible()
+    await enter('play')
+    await expect(loc('handoff').locator('path')).toHaveCSS('animation-name', 'travel')
+    const facts = () =>
+      page.evaluate(() =>
+        ['clock', 'metric', 'story', 'actor', 'workStep', 'proof'].map(
+          (key) => document.getElementById(key).textContent,
+        ),
+      )
+    const beforeMotion = await facts()
+    await loc('handoff')
+      .locator('path')
+      .evaluate((node) => {
+        node.getAnimations()[0].currentTime = 2750
+      })
+    assert.deepEqual(await facts(), beforeMotion)
+    await enter('play')
+    await expect(loc('handoff').locator('path')).toHaveCSS('animation-name', 'none')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     for (const mode of ['2d', '3d']) {
       const entry = new URLSearchParams({
         source: first.source,
@@ -233,6 +343,11 @@ try {
       await loc('tree').locator('[data-object="ap-owner"]').press('Enter')
       await enter('nextBuild')
       await expect(loc('name')).toHaveText('AP owner')
+      await expect(loc('story')).toContainText('As AP owner')
+      await expect(loc('actor')).toHaveText('AP owner')
+      await expect(loc('workStep')).toHaveText('AP owner reviews proposed resolution')
+      await enter('play')
+      await enter('play')
       await expect(loc('story')).toContainText('As AP owner')
       await enter('propose')
       await expect(loc('proposal')).toBeFocused()
@@ -433,6 +548,9 @@ try {
     assert.equal(pin.get('digest'), first.digest)
     for (const bad of [
       '#source=wrong&revision=5',
+      legacy + '&case=missing&moment=6',
+      legacy + '&case=invalid',
+      legacy + '&case=offline&moment=4&from=1',
       legacy + '&digest=wrong',
       legacy + '&digest=',
       legacy + '&digest=' + encodeURIComponent(first.digest) + '&digest=wrong',

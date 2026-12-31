@@ -22,6 +22,7 @@ let display,
   returnObject,
   restoreQuery
 let model,
+  frames,
   rows,
   active,
   index,
@@ -74,16 +75,20 @@ function button(parent, item, label) {
   b.onclick = () => select(item.id, true)
   return b
 }
+function original() {
+  return model.frames === frames && supportsReview(model, review)
+}
 function pause() {
+  el('center').removeAttribute('data-playing')
   clearInterval(timer)
   el('runBuild').textContent = stages && layer === stages.length - 1 ? 'Replay build' : 'Play build'
   timer = undefined
-  el('play').textContent = index === model.frames.length - 1 ? 'Replay case' : 'Play case'
+  el('play').textContent = index === frames.length - 1 ? 'Replay case' : 'Play case'
 }
 function tick(n, manual, event) {
   index = n
   time.value = String(index)
-  if (supportsReview(model, review)) {
+  if (original()) {
     el('earlier').replaceChildren()
     el('first').hidden = n > 0
     el('pair').hidden = n === 0
@@ -92,14 +97,22 @@ function tick(n, manual, event) {
     })
     if (n > 0) showComparison(n - 1)
   }
-  const frame = model.frames[index]
-  el('clock').textContent = 'Simulated · ' + (n + 1) + ' / ' + model.frames.length
+  const frame = frames[index]
+  el('work').hidden = !frame.actor
+  if (frame.actor) {
+    el('actor').textContent = rows.get(frame.actor).name
+    el('workStep').textContent = rows.get(frame.step).name
+    el('proof').textContent = frame.kind + ' · +' + frame.at + ' min · ' + frame.evidence.join(' / ')
+  } else {
+    for (const id of ['actor', 'workStep', 'proof']) el(id).textContent = ''
+  }
+  el('clock').textContent = 'Simulated · ' + (n + 1) + ' / ' + frames.length
   time.setAttribute(
     'aria-valuetext',
     'Moment ' +
       (n + 1) +
       ' of ' +
-      model.frames.length +
+      frames.length +
       ' · ' +
       rows.get(frame.id).name +
       ' · ' +
@@ -110,15 +123,15 @@ function tick(n, manual, event) {
   // Keep the keyboard on the timeline when its focused arrow becomes disabled.
   const focusTime =
     (n === 0 && document.activeElement === el('previous')) ||
-    (n === model.frames.length - 1 && document.activeElement === el('next'))
+    (n === frames.length - 1 && document.activeElement === el('next'))
   el('previous').disabled = n === 0
-  el('next').disabled = n === model.frames.length - 1
+  el('next').disabled = n === frames.length - 1
   el('metric').textContent = frame.metric
   el('story').textContent = frame.text
-  el('propose').hidden = !supportsReview(model, review) || n !== review.decision
+  el('propose').hidden = !original() || n !== review.decision
   select(frame.id, manual, event)
   if (focusTime) time.focus()
-  if (n === model.frames.length - 1) pause()
+  if (n === frames.length - 1) pause()
 }
 function filter() {
   const query = find.value.trim().toLowerCase()
@@ -136,11 +149,17 @@ function select(id, manual, event) {
   active = rows.get(id)
   const related = display.links.filter((edge) => edge.from === id || edge.to === id)
   const joined = new Set(related.flatMap((l) => [l.from, l.to]))
-  for (const b of document.querySelectorAll('[data-object]')) {
+  const work = layer < 0 && frames[index].actor ? frames[index] : null
+  for (const b of document.querySelectorAll('#drawing [data-object],#tree [data-object]')) {
     const key = b.dataset.object
-    b.setAttribute('aria-pressed', String(key === id))
-    b.dataset.linked = String(joined.has(key))
-    b.dataset.current = String(active.path.includes(key))
+    const pressed = String(key === id)
+    if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed)
+    if (work && [work.actor, work.step].includes(key)) b.dataset.work = key === work.actor ? 'actor' : 'step'
+    else delete b.dataset.work
+    const linked = String(joined.has(key))
+    const current = String(active.path.includes(key))
+    if (b.dataset.linked !== linked) b.dataset.linked = linked
+    if (b.dataset.current !== current) b.dataset.current = current
   }
   el('kind').textContent =
     (active.kind === 'businessSkill' ? 'Business skill' : active.kind) +
@@ -192,7 +211,7 @@ function select(id, manual, event) {
   const evidence = el('evidence')
   evidence.replaceChildren()
   if (layer < 0)
-    model.frames.forEach((frame, i) => {
+    frames.forEach((frame, i) => {
       if (frame.id !== id) return
       const b = add(evidence, 'button', 'Moment ' + (i + 1) + ' · ' + frame.metric)
       b.onclick = () => tick(i, true, 'evidence')
@@ -202,13 +221,13 @@ function select(id, manual, event) {
       layer >= 0
         ? 'Finish the build to explore case evidence.'
         : 'Design only. No case evidence for this object.'
-  if (spatial) renderer.draw(display, id)
+  if (spatial) renderer.draw(display, id, work)
   else locate()
   if (move) {
     el('name').tabIndex = -1
     el('name').focus({ preventScroll: true })
   }
-  el('go').hidden = model.frames[index].id === active.id
+  el('go').hidden = frames[index].id === active.id
   syncHash()
   guide.update(manual, event)
 }
@@ -221,8 +240,8 @@ function syncHash() {
     moment: index + 1,
     view: spatial ? '3d' : '2d',
   })
-  if (supportsReview(model, review) && index > 0 && el('snapshots').open)
-    hash.set('from', Number(el('earlier').value) + 1)
+  if (frames !== model.frames) hash.set('case', el('caseChoice').value)
+  if (original() && index > 0 && el('snapshots').open) hash.set('from', Number(el('earlier').value) + 1)
   if (returnLayer !== undefined) {
     hash.set('returnLayer', returnLayer + 1)
     hash.set('returnObject', returnObject)
@@ -274,6 +293,11 @@ scene.querySelector('canvas').addEventListener('webglcontextlost', unavailable)
 function load(next, params = new URLSearchParams()) {
   loading = true
   model = next
+  const choice = params.get('case')
+  frames = choice ? model.alternatives[choice] : model.frames
+  el('caseChoice').hidden = !model.alternatives
+  el('caseChoice').value = choice || 'original'
+  el('snapshots').hidden = !original()
   stages = assemble(model)
   returnLayer = params.has('returnLayer') ? Number(params.get('returnLayer')) - 1 : undefined
   returnObject = params.get('returnObject')
@@ -370,7 +394,7 @@ function drawModel() {
   }
 }
 function restoreCase(params) {
-  time.max = String(model.frames.length - 1)
+  time.max = String(frames.length - 1)
   el('process').textContent = rows.get(model.process).name
   el('stamp').textContent = model.company + ' · revision ' + model.revision
   el('credit').textContent = [model.credit, model.asOf, 'Illustrative only. No live activity.', model.digest]
@@ -381,7 +405,7 @@ function restoreCase(params) {
   const moment = Number(params.get('moment') || 1) - 1
   tick(moment, false)
   const earlier = Number(params.get('from')) - 1
-  if (supportsReview(model, review) && Number.isInteger(earlier) && earlier >= 0 && earlier < moment) {
+  if (original() && Number.isInteger(earlier) && earlier >= 0 && earlier < moment) {
     el('snapshots').open = true
     showComparison(earlier)
   }
@@ -395,7 +419,7 @@ function setLayer(n) {
   display = layer < 0 ? model : stages[layer].display
   el('build').textContent =
     layer >= 0 ? 'Exit build' : returnLayer === undefined ? 'Build the model' : 'Return to build'
-  guide.reset(layer < 0 && supportsReview(model, review))
+  guide.reset(layer < 0 && original())
   el('timeline').hidden = layer >= 0
   el('assembly').hidden = layer < 0
   el('period').hidden = layer >= 0 || model === models[1]
@@ -448,7 +472,7 @@ el('runBuild').onclick = () => {
   timer = setInterval(() => buildLayer(layer + 1, false), 6500)
 }
 function showComparison(from) {
-  if (!supportsReview(model, review)) return
+  if (!original()) return
   const diff = review.comparisons[index][from]
   el('earlier').value = String(from)
   el('impact').textContent = diff.impact + ' · Payment on hold'
@@ -466,7 +490,7 @@ el('earlier').onchange = () => {
   showComparison(Number(el('earlier').value))
   select(active.id, true)
 }
-el('inspect').onclick = () => select(model.frames[Number(el('earlier').value)].id, true)
+el('inspect').onclick = () => select(frames[Number(el('earlier').value)].id, true)
 function compare() {
   if (!supportsReview(model, review)) return
   const s = review.scenarios.find(
@@ -573,12 +597,20 @@ el('go').onclick = () => {
   time.focus()
 }
 time.oninput = () => tick(time.valueAsNumber, true)
+el('actor').onclick = () => select(frames[index].actor, true)
+el('workStep').onclick = () => select(frames[index].step, true)
+el('caseChoice').onchange = () => {
+  const choice = el('caseChoice').value
+  load(model, new URLSearchParams(choice === 'original' ? {} : { case: choice }))
+  el('caseChoice').focus()
+}
 el('play').onclick = () => {
   if (timer) {
     pause()
     return
   }
-  if (index === model.frames.length - 1) tick(0, false)
+  if (index === frames.length - 1) tick(0, false)
+  el('center').dataset.playing = 'true'
   el('play').textContent = 'Pause case'
   timer = setInterval(() => tick(index + 1, false), 5200)
 }
@@ -614,6 +646,13 @@ function resolve(params) {
   if (params.has('object') && (!key || entry.rows.filter((o) => o.id === key || o.code === key).length !== 1))
     return
   if (params.has('view') && !['2d', '3d'].includes(params.get('view'))) return
+  const choice = params.get('case')
+  if (
+    params.has('case') &&
+    (!choice || !entry.alternatives || !Object.hasOwn(entry.alternatives, choice) || params.has('from'))
+  )
+    return
+  const count = choice ? entry.alternatives[choice].length : entry.frames.length
   const moment = Number(params.get('moment') ?? 1)
   if (
     params.has('from') &&
@@ -623,7 +662,7 @@ function resolve(params) {
       Number(params.get('from')) >= moment)
   )
     return
-  if (Number.isInteger(moment) && moment >= 1 && moment <= entry.frames.length) return entry
+  if (Number.isInteger(moment) && moment >= 1 && moment <= count) return entry
 }
 function openLink(params) {
   handledHash = location.hash
@@ -638,7 +677,7 @@ function openLink(params) {
   }
   spatial = false
   load(next, params)
-  guide.reset(supportsReview(next, review), !params.size)
+  guide.reset(original(), !params.size)
 }
 el('restart').onclick = () => {
   openLink(new URLSearchParams())
