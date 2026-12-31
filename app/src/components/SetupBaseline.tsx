@@ -5,7 +5,7 @@ import { followUpLabel, useSetupJournal } from './useSetupJournal'
 import { useState } from 'react'
 import type { CompanyView, Design, Proposal } from '../domain/company-design'
 import { eligibleBaseline, baselineReport } from '../domain/setup-baseline'
-import { recheckSetup, settingHistory } from '../domain/setup-recheck'
+import { recheckSetup, settingEvidence, settingHistory } from '../domain/setup-recheck'
 import type { SetupFinding } from '../domain/setup-follow-up'
 import { settingUsage } from '../domain/setup-plan'
 
@@ -16,6 +16,22 @@ function SavedReading({version,row}:{version:number;row:SetupFinding}){
     {row.imported && <><br/>Ledger · <bdi>{row.imported.value}</bdi> · {row.imported.readAt ?? 'Read time unknown'} · {row.imported.host}</>}
     {!row.manual && !row.imported && ' · No observation'}
   </p>
+}
+
+function EvidenceSummary({entries,version}:{entries:ReturnType<typeof settingHistory>;version:number}) {
+  const evidence=settingEvidence(entries,version)
+  if(!evidence)return null
+  return <div role="status">
+    {evidence.kind==='missing'?<p>No observation in the latest save. {evidence.prior
+      ? <>Earlier evidence only · v{evidence.prior.version} · {evidence.prior.date} · <bdi>{evidence.prior.value}</bdi>. </>
+      : evidence.version ? <>Check the sources in v{evidence.version}. </> : null}
+      Recheck this setting before drawing a conclusion.</p>
+    : evidence.kind==='review'?<p>Review the latest evidence and its sources before comparing dates.</p>
+    : evidence.kind==='match'?<p>Latest saved observation matches the review · {evidence.last.date}</p>
+    : <p>Current difference first recorded in this sequence · v{evidence.first.version} · {evidence.first.date}<br/>
+      Latest saved observation · <bdi>{evidence.last.value}</bdi> · {evidence.last.date}<br/>
+      Distinct observation times · {evidence.observations}. Repeat saves do not count as new checks.</p>}
+  </div>
 }
 
 function SettingHistory({view,base,effective,rows}:{view:CompanyView;base:Proposal;effective?:string;rows:SetupFinding[]}){
@@ -34,6 +50,7 @@ function SettingHistory({view,base,effective,rows}:{view:CompanyView;base:Propos
       </select>
     </label>
     <p>Reviewed value · <bdi>{setting.expected || 'Unset'}</bdi></p>
+    <EvidenceSummary entries={entries} version={view.history[0].version}/>
     <ol aria-label="Setting revisions">
       {entries.map(({version,date,owner,row,gap,changed,status})=><li key={version}>
         {gap && <p>History gap · Earlier saves unavailable or outside this target. Comparison restarts here.</p>}

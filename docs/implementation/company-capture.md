@@ -148,7 +148,12 @@ After saving, open **Setting history** and select **Fiscal calendar** or another
 setting. Read the last 30 saves from the selected review onward in date order.
 For example, changing the design to Quarterly while a reviewer reports Retail
 leaves a conflict against an Annual baseline. Check the observation date and
-source separately from the save date. A gap restarts the comparison. Switching
+source separately from the save date. A gap restarts the comparison.
+For a difference, the summary shows the first save in the current sequence
+of matching observations, the latest reading and the number of distinct
+observation times. Repeated saves do not prove repeated checks. If the
+latest save has no observation, earlier evidence stays labeled separately.
+The dates cannot establish when a setting changed in Finance. Switching
 settings leaves approvals, follow-ups and Dynamics 365 unchanged.
 
 A **peer comparison** describes differences after explicit site, calendar and account mappings. A **change history** compares snapshots. **Drift** requires approved intent for this company and effective date. A first observation cannot approve itself.

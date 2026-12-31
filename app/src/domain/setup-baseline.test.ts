@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { recheckSetup, settingHistory } from './setup-recheck'
+import { recheckSetup, settingEvidence, settingHistory } from './setup-recheck'
 import { baselineReport } from './setup-baseline'
 import { emptyFoundation } from './core-foundation'
 import type { Design, Proposal } from './company-design'
@@ -150,6 +150,31 @@ it('traces settings across design revisions without bridging gaps or exposing ot
   expect(settingHistory(history,company,base,'calendar','2025-01-04')[2].status).toBe('Check coverage')
   expect(settingHistory(history.slice(0,1),company,base,'calendar')[0].gap).toBe(true)
   expect(history[0].version).toBe(9)
+})
+
+it('dates a difference from continuous observations rather than counting duplicate saves',()=>{
+  const save=(version:number,value:string|undefined,day:number,source='Controller'):Proposal=>({
+    ...base,version,previous:version-1,reviewed:false,draft:{...draft,core:{...core,
+      observation:{environmentId,entity:'S1',date:'2025-01-0'+day,source,values:value===undefined?{}:{calendar:value}}}},
+  })
+  const inspect=(...history:Proposal[])=>settingEvidence(settingHistory(history,company,base,'calendar'),history[0]?.version)
+  const latest=save(5,'Retail',6)
+  const earlier=save(4,'Retail',5)
+  const start=save(3,'Retail',5)
+  expect(inspect(latest,earlier,start,save(2,'Annual',4),base)).toMatchObject({
+    kind:'difference',first:{date:'2025-01-05',version:3},last:{date:'2025-01-06',version:5},observations:2,
+  })
+  for(const change of [save(4,'Retail',5,'Buyer'),save(4,'Retail',7),save(4,'Monthly',6),
+    save(4,undefined,5),save(4,'Monthly',5),save(4,'Retail',1),start])
+    expect(inspect(latest,change)).toMatchObject({kind:'difference',first:{version:5},observations:1})
+  expect(inspect(save(5,undefined,6),save(4,undefined,5),start)).toEqual({
+    kind:'missing',version:3,prior:{date:'2025-01-05',version:3,value:'Retail'},
+  })
+  expect(inspect(save(5,undefined,6),start)).toEqual({kind:'missing'})
+  expect(inspect(save(5,'Annual',6),earlier)).toMatchObject({kind:'match'})
+  expect(inspect(save(5,'Retail',1),earlier)).toEqual({kind:'review'})
+  expect(inspect({...latest,company:crypto.randomUUID()},earlier)).toBeUndefined()
+  expect(inspect()).toBeUndefined()
 })
 
 it('uses the reported read instant even if a ledger was pasted after review',()=>{

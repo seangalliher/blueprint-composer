@@ -40,6 +40,44 @@ export function settingHistory(history:Proposal[],company:Parameters<typeof base
   return entries
 }
 
+type SettingEntry=ReturnType<typeof settingHistory>[number]
+
+function reading(entry:SettingEntry) {
+  const {manual,imported,comparable}=entry.row
+  if(!comparable || (manual && imported))return
+  const date=manual?.date ?? imported?.readAt
+  const value=manual?.value ?? imported?.value
+  if(date && value)return {date,value,version:entry.version}
+}
+
+// Summarize recorded checks, never the duration of an ERP configuration.
+export function settingEvidence(entries:SettingEntry[],latestVersion:number){
+  const latest=entries.at(-1)
+  if(!latest || latest.version!==latestVersion)return
+  if(!latest.row.manual && !latest.row.imported){
+    for(let i=entries.length-1;i>0 && !entries[i].gap;i--){
+      const earlier=entries[i-1]
+      if(earlier.row.manual || earlier.row.imported)
+        return {kind:'missing' as const,prior:reading(earlier),version:earlier.version}
+    }
+    return {kind:'missing' as const}
+  }
+  const last=reading(latest)
+  if(!last)return {kind:'review' as const}
+  if(last.value===latest.row.expected)return {kind:'match' as const,last}
+  let first=last
+  let observations=1
+  for(let i=entries.length-1;i>0;i--){
+    const {gap,status}=entries[i]
+    if(gap || (status!=='Still differs' && status!=='No newer evidence'))break
+    const prior=reading(entries[i-1])
+    if(!prior || prior.value!==last.value)break
+    if(status==='Still differs')observations++
+    first=prior
+  }
+  return {kind:'difference' as const,first,last,observations}
+}
+
 export function recheckSetup(view:{history:Proposal[];current:Pick<CompanyView['current'],'company'>},base:Proposal,effective?:string){
   const [latest,prior]=view.history
   const {company}=view.current

@@ -78,3 +78,11 @@ that this review governed an earlier save. Mark excluded saves and missing
 versions as breaks. Never compare across a break, disclose excluded values
 or substitute the current value for a missing observation. Keep this view
 read-only and separate from current follow-up actions.
+
+Summarize only the latest uninterrupted target history. For a current
+difference, identify the earliest save in the continuous series with the
+same observed value and source. Repeated saves with the same observation
+date count once. Stop at coverage gaps, multiple sources, changed values,
+changed sources or uncertain ordering. When the latest observation is
+missing, identify the previous evidence separately. Never carry its value
+into the current comparison or infer how long the ERP setting was in effect.
