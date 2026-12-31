@@ -361,16 +361,25 @@ try {
     const {workflowId,environmentId,linkedAt}=target
     return route.fulfill({json:[{id:'10000000-0000-4000-8000-000000000002',savedAt:linkedAt,target,
       map:{workflowId,environmentId,start:{kind:'manual',checkedAt:linkedAt,agents:1,financeReads:0,erpMcp:0},
-        steps:[{id:1,role:'Inline agent',after:[],label:'Review'}]}}]})
+        steps:[{id:1,role:'Inline agent',after:[],label:'Review'},
+          {id:2,role:'Decision',after:[],label:'Exception'},
+          {id:3,role:'Agent call and wait',after:[],label:'Contact buyer',parent:2,branch:'Yes'},
+          {id:4,role:'Agent call',after:[],label:'Record outcome',parent:2,branch:'No'}]}}]})
   },{times:1})
   await button('Compare with saved definition').click()
   await expect(assets).toContainText('saved trigger differs')
   await expect(assets).toContainText('1 inline agent')
+  await assets.getByText('External agent calls · 2').press('Enter')
+  await expect(assets).toContainText('Step 2 · Exception → Yes → Step 3 · Contact buyer')
+  await expect(assets).toContainText('Wait for a response')
+  await expect(assets).toContainText('Send without waiting for a response')
+  await checkAccess(page,'External call branches')
   await button('Hide comparison').click()
   await page.route(endpoint,route=>route.abort('accessdenied'),{times:1})
   await button('Compare with saved definition').click()
   await expect(assets).toContainText('Could not check this link')
   await expect(assets).not.toContainText('saved trigger differs')
+  await expect(assets).not.toContainText('Contact buyer')
   await button('Review link').click()
   await expect(handoff).toHaveValue('')
   await checkAccess(page,'Review workflow handoff')

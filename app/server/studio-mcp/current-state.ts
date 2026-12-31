@@ -12,6 +12,13 @@ const roles = new Map<string,Step['role']>([
   ...['Compose','Select','ParseJson','Query','InitializeVariable','SetVariable'].map(t=>[t,'Action'] as const),
 ])
 function role(action:Dict):Step['role'] {
+  if (action.type==='OpenApiConnection' || action.type==='OpenApiConnectionWebhook') {
+    const host=(action.inputs as Dict | undefined)?.host as Dict | undefined
+    if(host?.apiId==='/providers/Microsoft.PowerApps/apis/shared_microsoftcopilotstudio'){
+      if(host.operationId==='ExecuteCopilot')return 'Agent call'
+      if(host.operationId==='ExecuteCopilotAsyncV2')return 'Agent call and wait'
+    }
+  }
   if (action.type === 'OpenApiConnection') {
     const h = (action.inputs as Dict | undefined)?.host as Dict | undefined
     if (h?.apiId===SHARED_AGENT_NODE_API_ID && h.operationId===SHARED_AGENT_NODE_OPERATION_ID) return 'Inline agent'

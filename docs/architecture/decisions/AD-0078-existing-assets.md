@@ -42,6 +42,16 @@ provider details, service credentials or responsibilities for unrelated
 companies. A proposed start change can affect downstream steps even when
 the process diagram still has the same arrows.
 
+## External agent steps on a saved workflow
+
+Recognize the [Studio connector](https://learn.microsoft.com/en-us/connectors/microsoftcopilotstudio/)
+by the exact provider and operation. Distinguish ExecuteCopilot and
+ExecuteCopilotAsyncV2 from inline agent definitions. Show the step number,
+branch and wait behavior in the local comparison. Do not retain invocation
+parameters, agent IDs, prompts or responses. Never match an asset by name.
+A connector step can be skipped. Its presence establishes neither a specific
+callee nor execution. Earlier generic connectors require a fresh map.
+
 ## Validation
 
 - Map one agent across two companies with different goals and a namesake

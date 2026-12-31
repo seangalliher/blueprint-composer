@@ -25,10 +25,27 @@ it('separates trigger comparison, caller identity, inline logic and external tas
   expect(handoffEvidence(target,'calls-agent',[record])).toMatchObject({result:expect.stringContaining('external agent')})
   expect(handoffEvidence(target,'starts-task',[record])).toMatchObject({result:expect.stringContaining('cannot verify')})
 })
+it('identifies exact call sites without assigning an agent, a task or proof of use',()=>{
+  const map=structuredClone(record)
+  map.map.steps.push({id:2,label:'Exception',role:'Decision',after:[]},
+    {id:3,label:'Review',role:'Agent call',after:[],parent:2,branch:'Yes'},
+    {id:4,label:'Route',role:'Choice',after:[],parent:2,branch:'No'},
+    {id:5,label:'Review',role:'Agent call and wait',after:[],parent:4,branch:'Default'})
+  expect(handoffEvidence(target,'calls-agent',[map])).toMatchObject({
+    inline:1,result:expect.stringContaining('identity of the agent is unconfirmed'),
+    calls:[{id:3,waits:false,path:'Step 2 · Exception → Yes → Step 3 · Review'},
+      {id:5,waits:true,path:'Step 2 · Exception → No → Step 4 · Route → Default → Step 5 · Review'}],
+  })
+  expect(handoffEvidence(target,'starts-task',[map])).toMatchObject({result:expect.stringContaining('cannot verify')})
+  expect(handoffEvidence(target,'agent-starts',[map])).toMatchObject({result:expect.stringContaining('differs')})
+  expect(()=>handoffEvidence(target,'calls-agent',[record,map])).toThrow()
+  expect(handoffEvidence(target,'calls-agent',[record,{...map,id:crypto.randomUUID()}])).toMatchObject({calls:[]})
+})
+
 it('does not fall back across revisions, companies, missing snapshots or a replacement link',()=>{
   expect(handoffEvidence(target,'agent-starts',[])).toContain('No definition')
   for(const key of ['companyVersion','processVersion','blueprintVersion']){
-    const previous={...record,target:{...target,[key]:1}}
+    const previous={...record,id:crypto.randomUUID(),target:{...target,[key]:1}}
     expect(handoffEvidence(target,'agent-starts',[previous,record])).toContain('earlier revision')
   }
   for(const key of ['company','process','blueprint','workflowId','environmentId','linkedAt']){

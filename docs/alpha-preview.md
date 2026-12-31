@@ -666,7 +666,11 @@ Choose **Compare with saved definition** to check the last locally saved
 Studio map for this company and workflow. For example, a manual start
 conflicts with a claim that an agent starts the workflow. An agent trigger
 alone cannot identify the caller. The comparison counts inline steps
-separately. It cannot verify an external agent or Cowork task by name.
+separately. Expand **External agent calls** to see where a Studio connector
+step appears, which branch leads to it and whether it waits for a response.
+The saved design cannot identify a specific external agent or Cowork task,
+or show which branch ran. Older maps can show generic connectors instead.
+Save a new map to check those steps.
 Check the snapshot date. An earlier revision needs a fresh definition
 before comparison. Opening the comparison never contacts Studio.
 

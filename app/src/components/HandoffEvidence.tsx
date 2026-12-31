@@ -38,6 +38,13 @@ function Evidence({target,direction}:{target:BaselineTarget;direction:NonNullabl
         <p>Start · {result.trigger} · {result.inline} inline agent steps out of {result.steps} steps</p>
         <strong>{result.result}</strong>
       </>}</div>
+      {result && typeof result!=='string' && result.calls.length>0 && <details>
+        <summary>External agent calls · {result.calls.length}</summary>
+        <p>These steps may be skipped. The saved definition cannot confirm which agent ran.</p>
+        <ul>{result.calls.map(call=><li key={call.id}>
+          {call.path}<br/><strong>{call.waits?'Wait for a response':'Send without waiting for a response'}</strong>
+        </li>)}</ul>
+      </details>}
       <small>Local snapshot only. No live refresh or run evidence.</small>
     </>}
   </div>
