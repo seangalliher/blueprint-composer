@@ -15,6 +15,51 @@ export function revisionIssue(link:WorkflowLink, revision?:string) {
   if (saved!==observed) return 'Service revision differs'
 }
 
+export type InventoryRead={report:StudioInventoryReport; signature:string; company:string; ownerId?:string}
+
+function indexed(report:StudioInventoryReport){
+  const items=new Map<string,StudioInventoryReport['workflows'][number] | null>()
+  let incomplete=report.truncated || report.skippedEntries>0
+  for(const item of report.workflows){
+    const id=item.workflowId.toLowerCase()
+    const key=studioWorkflowIdentity('https://copilotstudio.microsoft.com/environments/'+report.environmentId+'/flows/'+id)
+    if(!key || key.workflowId!==id || key.environmentId!==report.environmentId.toLowerCase()){
+      incomplete=true
+      continue
+    }
+    if(items.has(id) || !item.name.trim() || item.name.trim().length>500){
+      items.set(id,null)
+      incomplete=true
+    }else items.set(id,item)
+  }
+  return {items,incomplete}
+}
+
+// Visibility is session-specific. Registration is local and says nothing about service drift.
+export function inventoryChanges(previous:InventoryRead|undefined,current:InventoryRead){
+  if(!previous || !current.signature || previous.signature!==current.signature ||
+     previous.ownerId!==current.ownerId || previous.company!==current.company ||
+     previous.report.environmentId.toLowerCase()!==current.report.environmentId.toLowerCase())return
+  const old=indexed(previous.report)
+  const fresh=indexed(current.report)
+  const changes:{id:string;name:string;notes:string[];visible:boolean}[]=[]
+  for(const id of new Set([...old.items.keys(),...fresh.items.keys()])){
+    const a=old.items.get(id), b=fresh.items.get(id)
+    if(a===null || b===null)continue
+    const notes:string[]=[]
+    if(!a)notes.push('Newly visible')
+    else if(!b)notes.push('No longer listed')
+    else {
+      if(a.name!==b.name)notes.push('Previously named '+a.name)
+      if(a.lifecycle!==b.lifecycle)notes.push('Status · '+a.lifecycle+' → '+b.lifecycle)
+      const before=knownRevision(a.revision), after=knownRevision(b.revision)
+      if(before!==after)notes.push('Revision · '+(before ?? 'unconfirmed')+' → '+(after ?? 'unconfirmed'))
+    }
+    if(notes.length)changes.push({id,name:(b ?? a)!.name,notes,visible:!!b})
+  }
+  return {changes,incomplete:old.incomplete || fresh.incomplete,checkedAt:previous.report.checkedAt}
+}
+
 export function workflowCoverage(report:StudioInventoryReport,targets:WorkflowTarget[]) {
   const uses = new Map<string,Usage[]>()
   for (const target of targets) for (const link of target.process.workflows) {

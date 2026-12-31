@@ -828,7 +828,12 @@ not verify the workflow definition. In the process catalog, choose
 **Clear selection** to enter a link manually without a Studio connection.
 Manually entered links remain owner references.
 
-Use **Refresh workflows** to check the current inventory. A missing result
+Use **Refresh workflows** to check the current inventory. Open **Changes
+since last check** for differences in names, statuses, service revisions
+and visibility across all results, including workflows without links. Choose
+**Find in results** to locate the current entry by ID. Comparing consecutive
+reads is local to this session. A failed refresh or a change of account or
+environment clears the comparison. Duplicate IDs are excluded. A missing result
 can indicate limited access or an incomplete list. After revising the blueprint,
 use **Review link** to confirm the new step or the whole process.
 **Unlink from process** removes only that local association. None of these

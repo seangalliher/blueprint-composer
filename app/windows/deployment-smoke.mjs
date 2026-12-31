@@ -771,8 +771,31 @@ try {
   })
   await page.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
   await button('Map existing work').click()
+  await page.route('**/api/studio/mcp/inventory*',route=>route.fulfill({json:{
+    environmentId:env.id,environmentName:env.name,truncated:true,skippedEntries:0,checkedAt:now,
+    unregisteredCount:2,workflows:[
+      {workflowId:linkedId,name:'Legacy receipt check',lifecycle:'draft',registered:false},
+      {workflowId:'44444444-4444-4444-8444-444444444444',name:'Other review',lifecycle:'published',registered:false},
+    ]}}),{times:1})
   await button('Find workflows in Studio').click()
   const discovery=page.getByRole('dialog',{name:'Map existing work'})
+  await expect(discovery).toContainText('Legacy receipt check')
+  const lookup=discovery.getByRole('searchbox')
+  await lookup.fill('Other review')
+  await button('Refresh workflows').press('Enter')
+  await discovery.getByText('Changes since last check · 2').press('Enter')
+  await expect(discovery).toContainText('Previously named Legacy receipt check')
+  await expect(discovery).toContainText('Status · draft → published')
+  await expect(discovery).toContainText('No longer listed')
+  await expect(discovery).toContainText('At least one list was incomplete')
+  await checkAccess(page,'Workflow refresh comparison')
+  await discovery.getByRole('button',{name:/Find in results · Cowork investigation/}).press('Enter')
+  await expect(lookup).toBeFocused()
+  await expect(lookup).toHaveValue(linkedId)
+  await button('Refresh workflows').click()
+  await expect(discovery).toContainText('No visible changes')
+  await expect(discovery).not.toContainText('Legacy receipt check')
+  expect(localWrites).toHaveLength(0)
   await discovery.getByRole('button',{name:/Cowork investigation/}).click()
   expect(previews).toBe(0)
   await button('Generate current-state blueprint').click()

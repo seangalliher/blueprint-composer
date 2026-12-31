@@ -3,13 +3,13 @@ import type { discoveryDraft } from '../domain/discovery-draft'
 import { CurrentStateMap } from './CurrentStateMap'
 import { currentState, type CurrentState } from '../domain/current-state'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { revisionIssue, workflowCoverage, type WorkflowTarget as Target, type Category } from '../domain/workflow-coverage'
+import { inventoryChanges, type InventoryRead, revisionIssue, workflowCoverage, type WorkflowTarget as Target, type Category } from '../domain/workflow-coverage'
 import type { Blueprint } from '../domain/contracts'
 import { compareStart, financeVerdict, linkedStart, type LinkedStart } from '../domain/observed-start'
 import { starts } from '../domain/workflow-start'
 import { companyLabel, type Directory } from '../domain/companies'
 import { studioWorkflowIdentity, type ManagedProcess, type WorkflowLink } from '../domain/process-catalog'
-import { fetchStudioConnectionStatus, fetchStudioMcpInventory, type StudioInventoryReport } from '../ui/studio-mcp-client'
+import { fetchStudioConnectionStatus, fetchStudioMcpInventory } from '../ui/studio-mcp-client'
 import { addProcessWorkflow, saveManagedProcess } from '../ui/process-links'
 import { Modal } from '../ui/Controls'
 import './ProcessCatalogView.css'
@@ -48,7 +48,8 @@ export function WorkflowPicker({ process, blueprintVersion, choose, targets, ins
   const [error, setError] = useState(false)
   const [category, filter] = useState<Category>('All')
   const [query, setQuery] = useState('')
-  const [snapshot, show] = useState<{ report: StudioInventoryReport; company: string; ownerId?:string; signature: string }>()
+  const [snapshot, show] = useState<InventoryRead & {comparison?:ReturnType<typeof inventoryChanges>}>()
+  const searchField=useRef<HTMLInputElement>(null)
   useEffect(() => () => current.current?.abort(), [])
 
   async function read(choice?: Choice) {
@@ -90,10 +91,17 @@ export function WorkflowPicker({ process, blueprintVersion, choose, targets, ins
       }
       const owner = process ? await processOwner(process.id, signal) : {company:''}
       const report = await inventory(signal, before)
-      if (!signal.aborted) show({ report, ...owner, signature: before.signature })
+      if (!signal.aborted) {
+        const next={report,...owner,signature:before.signature}
+        const comparison=inventoryChanges(snapshot,next)
+        if(!comparison && snapshot){setQuery('');filter('All')}
+        show({...next,comparison})
+      }
     } catch {
       if (!signal.aborted) {
         show(undefined)
+        setQuery('')
+        filter('All')
         setError(true)
       }
     } finally {
@@ -101,7 +109,8 @@ export function WorkflowPicker({ process, blueprintVersion, choose, targets, ins
     }
   }
 
-  const report = snapshot?.report
+  const report = busy ? undefined : snapshot?.report
+  const comparison=snapshot?.comparison
   const coverage = useMemo(()=>snapshot && workflowCoverage(snapshot.report,targets ?? (process ? [{
     company:snapshot.company,companyId:snapshot.ownerId ?? 'shared',process,revision:blueprintVersion,
   }] : [])),[snapshot,targets,process,blueprintVersion])
@@ -111,10 +120,23 @@ export function WorkflowPicker({ process, blueprintVersion, choose, targets, ins
       {busy ? 'Checking Studio…' : report ? 'Refresh workflows' : 'Find workflows in Studio'}
     </button>
     {error && <p role="alert">Could not confirm the company and Studio connection. Check your account, environment and access, then try again{process && ' or paste a link'}.</p>}
-    {report && <>
+    {report && snapshot && <>
       {process && <p><strong>{snapshot.company}</strong> · {process.outcome.description}</p>}
       <p>Studio · {report.environmentName} <small>{report.environmentId} · Checked {new Date(report.checkedAt).toLocaleString()}</small></p>
       {(report.truncated || report.skippedEntries > 0) && <p>Some workflows may be missing.{process && ' You can still paste a link.'}</p>}
+      {comparison && (comparison.changes.length ? <details key={report.checkedAt}>
+        <summary>Changes since last check · {comparison.changes.length}</summary>
+        <p>Compared with {new Date(comparison.checkedAt).toLocaleString()} across all results.
+          {comparison.incomplete && ' At least one list was incomplete or had ambiguous entries.'}
+          {' '}Visibility can change with access. These results cannot confirm creation or deletion.</p>
+        <ul>{comparison.changes.map(row=><li key={row.id}>
+          <strong>{row.name}</strong> · {row.notes.join(' · ')}
+          <small>{row.id}</small>
+          {row.visible && <button type="button" className="pf-link" aria-label={'Find in results · '+row.name+' '+row.id}
+            onClick={()=>{filter('All');setQuery(row.id);searchField.current?.focus()}}>Find in results</button>}
+        </li>)}</ul>
+      </details> : <p role="status">No visible changes in comparable workflow names, statuses or revisions.
+        {comparison.incomplete && ' Some results were incomplete or ambiguous.'}</p>)}
       {targets && coverage && <>
         <div className="pc-coverage" role="group" aria-label="Workflow mapping">
           {coverage.counts.map(({category:item,count})=><button type="button" key={item}
@@ -128,7 +150,7 @@ export function WorkflowPicker({ process, blueprintVersion, choose, targets, ins
           {coverage.absent.map(({target:t,link})=>process ? <p key={link.url}>{link.name} · {studioWorkflowIdentity(link.url)?.workflowId}</p> : <button type="button" key={t.process.id+link.url}
             className="button button-secondary" onClick={()=>inspect?.(t.process,link)}>{t.company} / {t.process.name} · {link.name}</button>)}
         </details>}
-      <label className="field">{targets?'Search by workflow, ID, company, process or task':'Search by name or ID'}<input type="search" value={query} onChange={e => setQuery(e.target.value)}
+      <label className="field">{targets?'Search by workflow, ID, company, process or task':'Search by name or ID'}<input ref={searchField} type="search" value={query} onChange={e => setQuery(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}/></label>
       <div className="pc-picker-results">
         {!rows.length && <p role="status">No workflows found in these results.</p>}

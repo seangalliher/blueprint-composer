@@ -28,6 +28,16 @@ specific process link and blueprint revision. Preserve them with the local
 process history. Exclude links from portable blueprints. Never execute notes
 or treat them as Studio observations. Require goal review after a revision.
 
+## Comparing consecutive inventory reads
+
+Show transient differences for linked and unlinked workflows on explicit
+refresh. Match unique valid IDs only within the same account session,
+environment and company context. Reset on a failed read or changed scope.
+Never infer deletion from a missing row, creation from new visibility, or a
+service change from local registration. Mark incomplete inventories and
+unknown versions. Keep the comparison in the picker without storing a second
+inventory or changing assignments.
+
 ## Reviewing a link after blueprint changes
 
 An earlier owner link stays historical until a person chooses its new

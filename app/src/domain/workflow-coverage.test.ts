@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest'
-import { workflowCoverage, type WorkflowTarget } from './workflow-coverage'
+import { inventoryChanges, workflowCoverage, type WorkflowTarget } from './workflow-coverage'
 import { initialProcessCatalog } from './process-catalog'
 import { getSeedBlueprints } from './seeds'
 import type { StudioInventoryReport } from '../ui/studio-mcp-client'
@@ -17,6 +17,33 @@ function target(company:string):WorkflowTarget {
     linkedAt:report.checkedAt,context:{cowork:'Read receipts'},
   }]}}
 }
+
+it('compares consecutive reads by ID across unlinked, renamed and no longer visible results',()=>{
+  const original={company:'North',ownerId:'north',signature:'session',report}
+  const fresh={...original,report:{...report,truncated:true,workflows:[
+    {...item,workflowId:workflowId.toUpperCase(),name:'Updated',lifecycle:'draft' as const,registered:false,revision:'3'},
+    {...item,workflowId:crypto.randomUUID()},
+  ]}}
+  expect(inventoryChanges(original,fresh)).toMatchObject({incomplete:true,changes:[
+    {id:workflowId,name:'Updated',notes:['Previously named Prepare brief','Status · published → draft','Revision · 2 → 3']},
+    {name:'Prepare brief',notes:['Newly visible']},
+  ]})
+  expect(inventoryChanges(fresh,original)?.changes[1]).toMatchObject({notes:['No longer listed'],visible:false})
+  for(const change of [{signature:'other'},{company:'South'},{ownerId:'other'},
+    {report:{...report,environmentId:crypto.randomUUID()}}])
+    expect(inventoryChanges(original,{...fresh,...change})).toBeUndefined()
+})
+
+it('never treats ambiguous IDs, local registration or unknown revisions as a service update',()=>{
+  const prior={company:'',signature:'current',report}
+  const compare=(workflows:StudioInventoryReport['workflows'])=>inventoryChanges(prior,{...prior,report:{...report,workflows}})
+  expect(compare([item,{...item,name:'Duplicate'}])).toMatchObject({incomplete:true,changes:[]})
+  expect(compare([item,{...item,workflowId:'invalid'}])).toMatchObject({incomplete:true,changes:[]})
+  expect(compare([{...item,registered:false}])?.changes).toEqual([])
+  expect(compare([{...item,revision:'unknown'}])?.changes[0].notes).toEqual(['Revision · 2 → unconfirmed'])
+  const unknown={...prior,report:{...report,workflows:[{...item,revision:'unversioned'}]}}
+  expect(inventoryChanges(unknown,{...prior,report:{...report,workflows:[{...item,revision:undefined}]}})?.changes).toEqual([])
+})
 
 it('joins by environment and workflow identity, never name, and counts only visible usage',()=>{
   const north=target('North')
