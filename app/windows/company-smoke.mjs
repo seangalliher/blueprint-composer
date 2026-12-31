@@ -341,6 +341,41 @@ try {
   await expect(assets.getByRole('article').last()).toContainText('Summarize receipts')
   await expect(assets.getByRole('article').first()).not.toContainText('Supplier follow-up')
   await checkAccess(page,'Exact Cowork assignment')
+  const taskArticle=assets.getByRole('article').last()
+  const stubMap=async id=>page.route('**/api/workflow-baselines/history',route=>{
+    const target=route.request().postDataJSON()
+    const {workflowId,environmentId,linkedAt}=target
+    return route.fulfill({json:[{id,target,savedAt:linkedAt,map:{workflowId,environmentId,
+      start:{kind:'manual',checkedAt:linkedAt,agents:0,financeReads:0,erpMcp:0},
+      steps:[{id:1,label:'Decision',role:'Decision',after:[]},
+        {id:2,label:'Summary',role:'Connector',parent:1,branch:'Yes',after:[]},
+        {id:3,label:'Summary',role:'Other',parent:1,branch:'No',after:[]}]}}]})
+  },{times:1})
+  const snapshot='10000000-0000-4000-8000-000000000003'
+  await stubMap(snapshot)
+  await taskArticle.getByText('Compare with saved definition').press('Enter')
+  await taskArticle.getByText('Identify the Cowork step').press('Enter')
+  await taskArticle.getByRole('combobox',{name:'Cowork step',exact:true}).selectOption('3')
+  await expect(taskArticle).toContainText('No → Step 3 · Summary')
+  await checkAccess(page,'Owner identifies Cowork branch')
+  const localList=await page.evaluate(async()=>await (await fetch('/api/existing-assets')).json())
+  await page.route('**/api/existing-assets',route=>{
+    const request=route.request().postDataJSON()
+    expect(request.action).toBe('task-step')
+    expect(request.value).toEqual({snapshot,step:3})
+    const use=localList.items.find(i=>i.id===request.id).uses.find(u=>u.id===request.link)
+    expect(use.owner).toBe('Parent team')
+    use.taskStep=request.value
+    return route.fulfill({json:localList})
+  },{times:1})
+  await button('Save step reference').press('Enter')
+  await expect(taskArticle).toContainText('Owner identified · Step 1 · Decision → No → Step 3 · Summary')
+  await button('Hide comparison').click()
+  await stubMap('10000000-0000-4000-8000-000000000004')
+  await taskArticle.getByText('Compare with saved definition').press('Enter')
+  await expect(taskArticle).toContainText('Earlier step reference')
+  await expect(taskArticle).not.toContainText('Owner identified')
+  await button('Hide comparison').click()
   await pathView.getByRole('button',{name:/Supplier follow-up/}).press('Enter')
   await expect(assets.getByRole('article')).toBeFocused()
   await button('Trace business contribution').click()

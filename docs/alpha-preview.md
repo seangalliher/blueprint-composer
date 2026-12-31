@@ -674,6 +674,13 @@ Save a new map to check those steps.
 Check the snapshot date. An earlier revision needs a fresh definition
 before comparison. Opening the comparison never contacts Studio.
 
+For **Workflow starts Cowork task**, check the [Copilot node in Studio](https://learn.microsoft.com/en-us/microsoft-copilot-studio/microsoft-365-copilot-node-workflow).
+If you recognize the exact branch and step, choose **Cowork step** and
+**Save step reference**. Generic connectors and unrecognized actions are
+possibilities only. The reference records your interpretation of one saved
+map. Check it again after a new snapshot. Editing the process assignment
+clears the reference. This does not start a task or verify its execution.
+
 Use **Show assets** to find unassigned references, explicit placeholders
 like TBD, outdated links, missing process targets or reuse across companies.
 Each reference counts once per filter. Earlier revisions stay visible for

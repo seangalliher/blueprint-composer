@@ -1,4 +1,4 @@
-import type { AssetUse } from './existing-assets'
+import { possibleTaskStep, type AssetUse } from './existing-assets'
 import { studioWorkflowIdentity, type WorkflowLink } from './process-catalog'
 import { checkedHistory, baselineTarget, type BaselineTarget } from './workflow-baseline'
 import { starts } from './workflow-start'
@@ -40,6 +40,8 @@ export function handoffEvidence(target:BaselineTarget,direction:Direction,histor
       ? 'The design calls an external agent. The identity of the agent is unconfirmed.'
       : 'No recognized external agent call. Inline steps cannot establish a call to this external agent.'
       :'The saved map cannot verify which Cowork task the workflow starts.'
-  return {checkedAt:map.start.checkedAt,trigger:labels[kind],result,calls,
+  const candidates=direction==='starts-task'?map.steps.filter(s=>possibleTaskStep(s.role))
+    .map(s=>({step:s.id,path:paths.get(s.id)!,role:s.role})):[]
+  return {snapshot:latest.id,candidates,checkedAt:map.start.checkedAt,trigger:labels[kind],result,calls,
     inline:map.steps.filter(s=>s.role==='Inline agent').length,steps:map.steps.length}
 }

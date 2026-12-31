@@ -52,6 +52,16 @@ parameters, agent IDs, prompts or responses. Never match an asset by name.
 A connector step can be skipped. Its presence establishes neither a specific
 callee nor execution. Earlier generic connectors require a fresh map.
 
+## Identify a Cowork step locally (#134)
+
+Allow an owner to point a workflow-to-task assignment at a generic connector
+or unrecognized action after checking the step in Studio. Bind only the
+snapshot ID and step number to that assignment. Check the latest snapshot,
+current assignment, target and asset revision in the save transaction.
+Do not classify a name as a Cowork invocation. A newer snapshot requires
+another review even if its steps look identical. Replacing the assignment
+drops the selection. Never export the selection as execution evidence.
+
 ## Validation
 
 - Map one agent across two companies with different goals and a namesake

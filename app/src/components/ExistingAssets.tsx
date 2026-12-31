@@ -142,6 +142,10 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
         blueprint:entry.b.id,blueprintVersion:entry.b.version,
       },
     }
+    return commit(command)
+  }
+  async function commit(command:object,notice?:string){
+    if(!list || busy)return
     const check=assetChange.safeParse({...command,revision:list.revision})
     if(!check.success)return fail('Use plain business labels. Remove links, addresses and identifiers.')
     wait(true)
@@ -150,6 +154,7 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
       const next=assetList.parse(await requestJson(path,{method:'POST',body:JSON.stringify(check.data)}))
       set(next)
       update(next)
+      if(notice){tell(notice);return}
       if(edit==='add'){search('');filter('');select(next.items.at(-1)!.id)}
       if(edit==='forget')select('')
       start()
@@ -231,7 +236,9 @@ function AssetDialog({entries,current,visit,close,update}:Props & {close:()=>voi
               <HandoffPath list={list!} item={item} use={u} entry={e}
                 follow={(asset,assignment)=>{start();select(asset);locate(assignment)}}/>
               <small>Owner description only. The definition and actual use are unverified.</small>
-              <HandoffEvidence use={u} link={e.p.workflows[u.handoff.index]}/>
+              <HandoffEvidence use={u} link={e.p.workflows[u.handoff.index]} disabled={busy || !!edit}
+                save={value=>void commit({action:'task-step',link:u.id,id:item.id,value},
+                  value?'Step reference saved locally.':'Step reference removed.')}/>
             </>)}
             {!stale && <small>{e?.valid && e.s ? e.s.objective+' · Target · '+e.s.metric+' · '+e.s.direction+' to '+e.s.target+' · '+e.s.period : 'Check the process objective and key result'}</small>}
             {e && !stale && <AssetContribution key={JSON.stringify(u)} entry={e} use={u}/>}
