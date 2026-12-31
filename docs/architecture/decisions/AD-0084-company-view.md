@@ -15,7 +15,11 @@ Use Home → company as the entry to a single process selection. Present
 business areas as floors and processes as selectable rooms derived from
 the current company assignments. Keep the hierarchy, search, owner,
 revision and lifecycle actions available without 3D. The optional cutaway
-uses browser transforms and native controls. Floor order and positions
+loads Three.js locally on demand, with native room controls and a projected
+drawing when WebGL is unavailable. Both use the same scoped room summary.
+Keep room positions stable during search. Use bounded views of large companies
+and preserve access to every room in the keyboard directory. Redraw only on
+interaction, resizing and theme changes. Floor order and positions
 are navigation aids only. Never imply physical sites or measured activity.
 Combine Portfolio and Processes in one process map with a list view.
 Retain prior route keys. Test whether people can locate a process and

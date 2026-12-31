@@ -1,11 +1,28 @@
 # Take a tour of the company you are designing
 
-**Proposed for later releases** · [Roadmap #143](https://github.com/seangalliher/blueprint-composer/issues/143) · [Architecture proposal AD-0084](../architecture/decisions/AD-0084-company-view.md)
+**First Alpha navigation and later guided tour** · [Roadmap #143](https://github.com/seangalliher/blueprint-composer/issues/143) · [Architecture proposal AD-0084](../architecture/decisions/AD-0084-company-view.md)
 
 Can a finance leader walk through an unfamiliar company and explain where
 a supplier invoice stopped, who can release it and which outcome is at risk?
 That is the first job for the optional 3D view. Keep the Alpha focused
 on turning a procedure or catalog process into a reviewed Studio workflow.
+
+## In the desktop app
+
+On Home, open a company with assigned processes. Choose **3D Explorer** in
+Business processes. Search by owner, process or area. Drag to turn the
+cutaway and select a room, or use the process buttons below. The company
+directory stays available with **Hierarchy**. **Open blueprint** takes
+you to the selected process. Choose a named agent step or expand the step list to open the exact action on the drawing. **Back to model** restores that selection.
+
+Each floor groups one business area. The view shows up to three adjacent
+floors with six rooms each. The process list reaches the remaining rooms.
+A sphere marks a designed agent step. A cabinet means the process has
+a recorded workflow link. Neither indicates a live connection. Rooms
+outside the search results appear empty. No physical floor plan is implied.
+The local Three.js module loads on request. A drawing and the same process
+buttons remain usable without WebGL. Guided cases and time playback below
+are still part of the separate study.
 
 ## Local prototype
 

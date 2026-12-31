@@ -169,7 +169,7 @@ export function StudioHome({spatial,setSpatial,layer,stage,structure,workspace,s
           <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}>Hierarchy</button>
           <button aria-pressed={spatial} onClick={()=>setSpatial(true)}>3D Explorer</button>
         </div>}
-        {cutaway ? <CompanyCutaway designs={blueprints} areas={groups} visible={visible} selected={current?.id} select={select}/> : groups.map(area=>{
+        {cutaway ? visible.length>0 && <CompanyCutaway local={local} designs={blueprints} areas={groups} visible={visible} selected={current?.id} select={select}/> : groups.map(area=>{
           const group=visible.filter(p=>p.businessArea===area)
           return group.length>0 && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea}>
             <summary>{area} · {group.length}</summary>
@@ -222,12 +222,14 @@ export function StudioHome({spatial,setSpatial,layer,stage,structure,workspace,s
           <dl>
             <dt>Business owner</dt><dd>{current.ownerRole}</dd>
             <dt>Success measure</dt><dd>{current.outcome.metric}</dd>
-            <dt>Agent steps</dt><dd>{design.nodes.filter(n=>n.kind==='agent').map(n=>n.label).join(' · ') || 'None specified'}</dd>
+            <dt>Agent steps</dt><dd>{design.nodes.some(n=>n.kind==='agent') ? design.nodes.filter(n=>n.kind==='agent').map(n=>
+              <button key={n.id} className="pf-link" onClick={()=>open(current,'Blueprint',n.id)}>{n.label} <ArrowRight/></button>
+            ) : 'None specified'}</dd>
             <dt>Workflow links</dt><dd>{current.workflows.length ? current.workflows.length+' recorded · Deployment unverified' : 'No linked workflows'}</dd>
           </dl>
 
           <details><summary>Review {design.nodes.length} blueprint steps</summary>
-            <ol>{design.nodes.map(n=><li key={n.id}>{n.label}</li>)}</ol>
+            <ol>{design.nodes.map(n=><li key={n.id}><button className="pf-link" onClick={()=>open(current,'Blueprint',n.id)}>{n.label} <ArrowRight/></button></li>)}</ol>
           </details>
         </> : selection ? <p role="status">This design is unavailable. Choose another process or refresh.</p> : <>
           {!cutaway && <Building/>}

@@ -324,7 +324,9 @@ export function Portfolio() {
     history.replaceState({composer:view},'',location.href)
     history.pushState({ composer: v }, '', location.href)
     setView(v)
-    document.querySelector('.pf-main')?.scrollTo(0, 0)
+    const pickingRoom = page==='Home' && v.page==='Home' && v.company===spatialCompany && !!spatialCompany &&
+      !view.homeLibrary && !v.homeLibrary && v.homeProcess && view.layer==='Processes' && v.layer==='Processes'
+    if(!pickingRoom) document.querySelector('.pf-main')?.scrollTo(0, 0)
   }
   function open(p: ManagedProcess, t: Tab = 'Overview', w?: WorkflowLink, source?: ModelPlace) {
     const resume=view.homeOrigin && p.id===id

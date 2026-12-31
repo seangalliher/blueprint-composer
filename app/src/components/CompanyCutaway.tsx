@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useRef, useMemo, useEffect, useLayoutEffect } from 'react'
+import { companyFloors, sceneWindow, type Space } from '../ui/company-floors'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint } from '../domain/contracts'
 import './CompanyCutaway.css'
@@ -6,8 +7,8 @@ import './CompanyCutaway.css'
 type Room = Pick<ManagedProcess, 'id' | 'businessArea' | 'name' | 'blueprintId' | 'workflows'>
 
 // Orthographic projection. A bay belongs to one process, never a physical address.
-function Bay({room,number,design,active,turned,choose}:{
-  room:Room; number:number; design?:Blueprint; active:boolean; turned:boolean; choose:()=>void
+function Bay({room,drawing,active,turned,choose}:{
+  room:Space; drawing:boolean; active:boolean; turned:boolean; choose:()=>void
 }) {
   const face=active?'var(--pbc-link)':'var(--pbc-surface)'
   const ink=active?'var(--pbc-surface)':'var(--pbc-link)'
@@ -22,9 +23,9 @@ function Bay({room,number,design,active,turned,choose}:{
       <polygon points={b.join(' ')}/>
     </g>
   }
-  const agents=design?.nodes.filter(n=>n.kind==='agent').length
+  const {agents,revision,number}=room
   return <button onClick={choose} aria-pressed={active}>
-    <svg viewBox="0 0 252 160" aria-hidden="true" stroke="currentColor" strokeWidth=".8" strokeLinejoin="round">
+    {drawing && <svg viewBox="0 0 252 160" aria-hidden="true" stroke="currentColor" strokeWidth=".8" strokeLinejoin="round">
       {block(0,0,-7,100,100,7,face)}
       {block(0,0,0,100,3,38,'var(--pbc-accent-soft)')}
       {block(0,0,0,3,100,38,'var(--pbc-surface-soft)')}
@@ -38,7 +39,7 @@ function Bay({room,number,design,active,turned,choose}:{
       {block(20,21,17,24,3,14,'var(--pbc-link)')}
       {block(26,45,0,12,12,10,'var(--pbc-accent-soft)')}
       {block(26,56,9,12,2,12,'var(--pbc-accent-soft)')}
-      {room.workflows.length>0 && <g>
+      {room.links>0 && <g>
         {block(70,14,0,16,18,28,'var(--pbc-surface-soft)')}
         {[5,12,19].map(z=><g key={z}>{block(72,32,z,12,1,3,'var(--pbc-link)')}</g>)}
       </g>}
@@ -46,40 +47,90 @@ function Bay({room,number,design,active,turned,choose}:{
         {block(65,57,0,20,20,8,'var(--pbc-accent-soft)')}
         <circle cx={point(75,67,23)[0]} cy={point(75,67,23)[1]} r="10" fill="var(--pbc-success)" stroke="var(--pbc-surface)" strokeWidth="2"/>
       </g>}
-    </svg>
+    </svg>}
     <span>{number} · {room.name}</span>
-    <small>{design?'v'+design.version+' · '+agents+(agents===1?' agent step':' agent steps'):'Design unavailable'} · {room.workflows.length} workflow {room.workflows.length===1?'link':'links'}</small>
+    <small>{revision!==undefined?'v'+revision+' · '+agents+(agents===1?' agent step':' agent steps'):'Design unavailable'} · {room.links} workflow {room.links===1?'link':'links'}</small>
   </button>
 }
 
-export function CompanyCutaway({areas,visible,designs,selected,select}:{
+type SceneHandle=ReturnType<typeof import('../ui/company-scene').createScene>
+
+export function CompanyCutaway({areas,local,visible,designs,selected,select}:{
   areas:string[]
+  local:Room[]
   visible:Room[]
   designs:Blueprint[]
   selected?:string
   select:(id:string)=>void
 }) {
   const [turned,rotate]=useState(false)
-  const floors=new Map<string,Room[]>()
-  const revisions=new Map(designs.map(d=>[d.id,d]))
-  for(const room of visible) {
-    const group=floors.get(room.businessArea) ?? []
-    group.push(room)
-    floors.set(room.businessArea,group)
-  }
-  if(!visible.length) return null
-  return <div className="company-cutaway">
+  const [mode,setMode]=useState<'loading'|'drawing'|'model'>('loading')
+  const [hover,describe]=useState('')
+  const [large,enlarge]=useState(false)
+  const canvas=useRef<HTMLCanvasElement>(null)
+  const scene=useRef<SceneHandle | undefined>(undefined)
+  const floors=useMemo(()=>companyFloors(areas,local,new Set(visible.map(r=>r.id)),designs),[areas,local,visible,designs])
+  const levels=useMemo(()=>sceneWindow(floors,selected),[floors,selected])
+  const pick=useRef(select)
+  useLayoutEffect(()=>{pick.current=select},[select])
+  const available=!!visible.length
+  useEffect(()=>{
+    const target=canvas.current
+    if(!target || !available)return
+    let disposed=false
+    function fallback(){
+      if(disposed)return
+      scene.current?.dispose()
+      scene.current=undefined
+      setMode('drawing')
+    }
+    target.addEventListener('webglcontextlost',fallback)
+    import('../ui/company-scene').then(({createScene})=>{
+      if(disposed)return
+      if(!target.getContext('webgl2',{alpha:true,antialias:true}))return fallback()
+      scene.current=createScene(target,id=>pick.current(id),describe)
+      setMode('model')
+    }).catch(fallback)
+    return ()=>{
+      disposed=true
+      target.removeEventListener('webglcontextlost',fallback)
+      scene.current?.dispose()
+      scene.current=undefined
+    }
+  },[available])
+  useEffect(()=>{
+    if(mode!=='model' || !available)return
+    const redraw=()=>scene.current?.update(levels,selected)
+    redraw()
+    const observer=new MutationObserver(redraw)
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-palette','style']})
+    return ()=>observer.disconnect()
+  },[mode,levels,selected,available])
+  if(!available)return null
+  const model=mode==='model'
+  return <div className="company-cutaway" data-scene={mode} data-large={large && model}>
     <div className="pf-between"><small>● Agent step · ▤ Linked workflow</small>
-      <button aria-pressed={turned} onClick={()=>rotate(!turned)}>Reverse view</button>
+      {model && <button aria-pressed={large} onClick={()=>enlarge(!large)}>{large?'Fit panel':'Enlarge model'}</button>}
+      <button onClick={()=>{if(model)scene.current?.rotate();else rotate(!turned)}}>{model?'Rotate 90°':'Reverse view'}</button>
     </div>
-    {areas.map((area,index)=>{
-      const rooms=floors.get(area)
-      if(!rooms) return null
-      return <section key={area} aria-label={area}>
-        <h3>Floor {index+1} · {area}</h3>
+    <div className="scene-window" hidden={!model}>
+      <canvas ref={canvas} aria-hidden="true"/>
+      <div className="scene-floors" aria-hidden="true">
+        {levels.map(floor=><span key={floor.level} data-selected={floor.rooms.some(room=>room.id===selected && room.matched)}>
+          {floor.level} · {floor.name}
+        </span>)}
+      </div>
+    </div>
+    {model && <p className="scene-guide">{hover || 'Drag to rotate. Select a room or choose a process below.'}</p>}
+    {mode==='drawing' && <p>Showing a drawing because interactive 3D is unavailable.</p>}
+    {floors.map(floor=>{
+      const rooms=floor.rooms.filter(room=>room.matched)
+      if(!rooms.length)return null
+      return <section key={floor.name} aria-label={floor.name}>
+        <h3>Floor {floor.level} · {floor.name}</h3>
         <div className="room-grid">
-          {rooms.map((room,i)=><Bay key={room.id} room={room} design={revisions.get(room.blueprintId)}
-            number={i+1} active={room.id===selected} turned={turned} choose={()=>select(room.id)}/>)}
+          {rooms.map(room=><Bay key={room.id} room={room} drawing={!model}
+            active={room.id===selected} turned={turned} choose={()=>select(room.id)}/>)}
         </div>
       </section>
     })}

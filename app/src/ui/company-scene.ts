@@ -1,0 +1,156 @@
+import {
+  AmbientLight, BoxGeometry, Color, DirectionalLight, InstancedMesh, Matrix4, MeshStandardMaterial,
+  OrthographicCamera, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
+} from 'three'
+import type { Floor } from './company-floors'
+
+type Part = { position:Vector3; size:Vector3; color:Color; id?:string }
+export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, hint:(text:string)=>void) {
+  const renderer=new WebGLRenderer({canvas,antialias:true,alpha:true})
+  const scene=new Scene()
+  const camera=new OrthographicCamera(-1,1,1,-1,.1,150)
+  const sun=new DirectionalLight(undefined,2.3)
+  sun.position.set(3,8,5)
+  scene.add(new AmbientLight(undefined,1.65),sun)
+  const material=new MeshStandardMaterial({roughness:.78})
+  const cube=new BoxGeometry(),ball=new SphereGeometry(.5,18,12)
+  const ray=new Raycaster()
+  const batches=new Map<InstancedMesh,Part[]>()
+  const names=new Map<string,string>()
+  let angle=.61, span=1, height=1
+  function draw(){
+    const w=canvas.clientWidth,h=canvas.clientHeight
+    if(!w || !h || renderer.getContext().isContextLost()) return
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,2))
+    renderer.setSize(w,h,false)
+    const half=Math.max(span*h/w,height)*.54
+    camera.top=half
+    camera.bottom=-half
+    camera.right=half*w/h
+    camera.left=-camera.right
+    camera.position.set(Math.sin(angle)*32,14,Math.cos(angle)*32)
+    camera.lookAt(0,0,0)
+    camera.updateProjectionMatrix()
+    renderer.render(scene,camera)
+  }
+  function clear(){
+    for(const mesh of batches.keys()){scene.remove(mesh);mesh.dispose()}
+    batches.clear()
+    names.clear()
+  }
+  function update(floors:Floor[],selected?:string) {
+    clear()
+    const css=getComputedStyle(canvas)
+    const token=(name:string)=>new Color(css.getPropertyValue('--pbc-'+name).trim())
+    const shell=token('border'),paper=token('surface'),steel=token('border-strong'),ink=token('text')
+    const teal=token('link'),gold=token('mark'),glass=token('wire'),green=token('mint')
+    const boxes:Part[]=[],spheres:Part[]=[]
+    const columns=Math.min(3,Math.max(1,...floors.map(f=>f.rooms.length)))
+    const rows=floors.some(f=>f.rooms.length>3)?2:1
+    const width=columns*3.8,depth=rows*3
+    span=Math.hypot(width,depth)+.9
+    const pitch=span*.405+1.75
+    height=pitch*floors.length
+    for(const [i,floor] of floors.entries()){
+      const y=(i-(floors.length-1)/2)*pitch-.6
+      function put(x:number,dy:number,z:number,w:number,h:number,d:number,color:Color,id?:string,round=false) {
+        const list=round?spheres:boxes
+        list.push({position:new Vector3(x,y+dy,z),size:new Vector3(w,h,d),color,id})
+      }
+      put(0,-.19,0,width+.38,.26,depth+.38,steel)
+      put(0,-.055,0,width+.4,.08,depth+.4,paper)
+      for(const x of [-1,1])for(const z of [-1,1]){
+        put(x*(width/2+.1),.64,z*(depth/2+.1),.12,1.4,.12,steel)
+      }
+      floor.rooms.forEach((room,j)=>{
+        const id=room.matched?room.id:undefined
+        const selectedRoom=id!==undefined && id===selected
+        if(id) names.set(id,floor.name+' · '+room.name)
+        const x=(j%3-(columns-1)/2)*3.8,z=(Math.floor(j/3)-(rows-1)/2)*3
+        const base=selectedRoom?teal:id?paper:shell
+        const detail=selectedRoom?gold:teal
+        const part=(dx:number,dy:number,dz:number,w:number,h:number,d:number,c:Color,round=false)=>
+          put(x+dx,dy,z+dz,w,h,d,c,id,round)
+        part(0,.03,0,3.76,.08,2.96,base)
+        if(!id) return
+        // Glazed perimeter, partitions and an open aisle at the front.
+        part(0,.28,-1.43,3.74,.42,.08,shell)
+        part(0,1.4,-1.43,3.74,.1,.08,steel)
+        for(const post of [-1.79,-.59,.59,1.79])part(post,.91,-1.43,.055,.99,.07,steel)
+        for(let k=-1;k<=1;k++) part(k*1.18,.91,-1.43,1.12,.87,.04,glass)
+        part(-1.83,.54,-.45,.09,1,2,shell)
+        part(0,.1,1.42,3.7,.08,.08,detail)
+        part(-.52,.38,-.34,1.58,.62,.64,steel)
+        part(-.52,.72,-.34,1.86,.1,.83,paper)
+        part(-.52,.93,-.55,.08,.32,.08,ink)
+        part(-.52,1.16,-.55,.8,.42,.08,ink)
+        part(-.52,1.16,-.5,.71,.33,.04,glass)
+        part(-.52,.35,.49,.57,.45,.52,detail)
+        part(-.52,.71,.73,.57,.5,.1,detail)
+        if(room.links){
+          part(1.19,.69,-.87,.74,1.24,.65,ink)
+          for(let k=0;k<4;k++)part(1.19,.31+k*.26,-.53,.56,.065,.04,green)
+        }
+        if(room.agents){
+          part(1,.18,.39,.84,.2,.84,steel)
+          part(1,.32,.39,.72,.08,.72,green)
+          part(1,.86,.39,.62,.62,.62,green,true)
+          part(1,.86,.65,.38,.14,.08,ink)
+        }
+      })
+    }
+    for(const parts of [boxes,spheres]){
+      if(!parts.length) continue
+      const mesh=new InstancedMesh(parts===boxes?cube:ball,material,parts.length)
+      parts.forEach(({position,size,color},i)=>{
+        mesh.setMatrixAt(i,new Matrix4().makeScale(size.x,size.y,size.z).setPosition(position))
+        mesh.setColorAt(i,color)
+      })
+      batches.set(mesh,parts)
+      scene.add(mesh)
+    }
+    draw()
+  }
+  function pick(e:PointerEvent){
+    const rect=canvas.getBoundingClientRect()
+    ray.setFromCamera(new Vector2((e.clientX-rect.left)*2/rect.width-1,1-(e.clientY-rect.top)*2/rect.height),camera)
+    const hit=ray.intersectObjects([...batches.keys()],false)[0]
+    return hit && batches.get(hit.object as InstancedMesh)?.[hit.instanceId!]?.id
+  }
+  let drag:{x:number;y:number;angle:number;pointer:number;moved:boolean}|undefined
+  canvas.onpointerdown=e=>{
+    if(e.button!==0 || drag)return
+    drag={x:e.clientX,y:e.clientY,angle,pointer:e.pointerId,moved:false}
+    canvas.setPointerCapture(e.pointerId)
+  }
+  canvas.onpointermove=e=>{
+    if(!drag){
+      const id=pick(e)
+      hint(id?names.get(id)??'':'')
+      canvas.style.cursor=id?'pointer':'grab'
+    }else if(e.pointerId===drag.pointer && (drag.moved || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)){
+      drag.moved=true
+      angle=drag.angle-(e.clientX-drag.x)*.012
+      draw()
+    }
+  }
+  canvas.onpointerup=e=>{
+    if(drag?.pointer!==e.pointerId)return
+    const hit=!drag.moved && pick(e)
+    drag=undefined
+    if(hit)choose(hit)
+  }
+  canvas.onlostpointercapture=()=>{drag=undefined}
+  canvas.onpointerleave=()=>hint('')
+  const observer=new ResizeObserver(draw)
+  observer.observe(canvas)
+  return {update,rotate(){angle+=Math.PI/2;draw()},dispose(){
+    observer.disconnect()
+    canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointerleave=null
+    clear()
+    material.dispose()
+    cube.dispose()
+    ball.dispose()
+    renderer.dispose()
+  }}
+}
