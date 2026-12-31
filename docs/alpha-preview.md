@@ -1871,7 +1871,10 @@ design and save again.
    mismatch and choose **Request a revision**. Save before leaving.
 2. Have the owner review the proposed change. Save a 1% company requirement
    and use the local switch below if the draft is eligible.
-3. Reopen the rehearsal, expand trial 1 and choose **Retest this case**.
+3. Reopen the rehearsal and choose **Retest trial 1**. If several requests
+   are open, choose one in **Open follow-ups** to preview the route with
+   the loaded blueprint. The preview leaves the journal untouched. You can
+   also expand a historical trial and choose **Retest this case**.
    The same expectation now matches. Record the decision. The original
    feedback stays with the original revision.
 

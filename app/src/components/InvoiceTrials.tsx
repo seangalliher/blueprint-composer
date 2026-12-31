@@ -54,10 +54,41 @@ function RetestComparison({before,after}:{before:Trial; after:Parameters<typeof 
   </section>
 }
 
+function focusCancelChoice(button:HTMLButtonElement|null) {
+  button?.focus()
+}
+
+function FollowUp({pending,current,start,disabled}:{
+  pending:ReturnType<typeof openTrials>
+  current:Parameters<typeof compareRetest>[1]
+  start:(trial:Trial)=>void
+  disabled:boolean
+}) {
+  const [selected,select]=useState('')
+  const {trial,number}=pending.find(row=>row.trial.id===selected) ?? pending[0]
+  const preview=compareRetest(trial,current)
+  return <section className="trial-policy" aria-label="Open invoice feedback">
+    {pending.length>1 ? <label>Open follow-ups · {pending.length}
+      <select value={trial.id} onChange={e=>select(e.target.value)}>
+        {pending.map(row=><option key={row.trial.id} value={row.trial.id}>
+          Trial {row.number} · {row.trial.owner} · {row.trial.action}
+        </option>)}
+      </select>
+    </label> : <strong>Follow-up from trial {number}</strong>}
+    <p>{trial.owner} · {trial.action}<br/>Expected · {trial.expected}</p>
+    <p role="status">Simulation with blueprint v{current.revision} · {preview.verdict}<br/>
+      Reviewer · {preview.route}<br/>Policy alignment · {preview.policy}</p>
+    <button type="button" disabled={disabled} onClick={()=>start(trial)}>Retest trial {number}</button>
+    <p>Only a saved retest updates this follow-up.</p>
+  </section>
+}
+
 function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items:Trial[])=>void}) {
   const heading=useRef<HTMLParagraphElement>(null)
   const [expected,choose]=useState('')
   const [retry,retest]=useState<Trial>()
+  const notes=useRef<HTMLTextAreaElement>(null)
+  const [canceling,askCancel]=useState(false)
   const [owner,assign]=useState('')
   const [feedback,note]=useState('')
   const [action,decide]=useState('')
@@ -67,7 +98,9 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
   const [imported,preview]=useState<TrialSuggestion>()
   const [selected,pick]=useState<Topic[]>([])
   const [reference,attach]=useState<ReviewRequest>()
-  const unsaved=!!reference || !!feedback.trim() || !!action || selected.length>0
+  const unsaved=!!reference || !!owner.trim() || !!feedback.trim() || !!action || selected.length>0
+  const changedRetest=!!owner.trim() || !!feedback.trim() || !!action ||
+    JSON.stringify(selected)!==JSON.stringify(retry?.topics ?? [])
   const p=view.current.processes.find(item=>item.id===scope.process)
   const pending=openTrials(history)
   const elapsed=firstReviewTimes(history,view.history)
@@ -78,7 +111,11 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
     (!scope.fingerprint || (scope.fingerprint===view.fingerprint && scope.version===latest.version)) &&
     price && (price.points===100 || price.points===200) && links?.length===1 && links[0].step==='step-4' && currentStep([p],links[0])
   const result=ready ? trialResult(p.priceRule!) : undefined
+  const current=ready && result ? {version:latest.version,processVersion:p.version,
+    blueprint:p.blueprint,revision:p.revision,percent:p.priceRule!,companyPercent:price.points!/100,result:result.route} : undefined
   function reset(next:string,base?:Trial,items:Topic[]=base?.topics ?? []) {
+    askCancel(false)
+    assign('')
     attach(undefined)
     pick(items)
     retest(base)
@@ -87,6 +124,10 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
     decide('')
     preview(undefined)
     say('')
+  }
+  function startRetest(item:Trial) {
+    reset(item.expected,item)
+    heading.current?.focus()
   }
   function confirm(items:Trial[],message:string) {
     scope.onTrial?.(trialSummary(items))
@@ -136,14 +177,23 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
   }
   return <>
     <p>Local simulation · Order and receive one unit at $100. The supplier bills $101.50. Nothing was posted. Who should check the price?</p>
-    {ready && result ? <fieldset disabled={busy || !!pendingSave}>
+    {ready && result && current ? <fieldset disabled={busy || !!pendingSave}>
       <legend>{p.owner} · {links[0].label}</legend>
       <p ref={heading} tabIndex={-1}>Saved company design v{latest.version} · Target {price.points===100?1:2}% · Adopted blueprint v{p.revision} · {p.priceRule}%</p>
+      {!!pending.length && !retry && !expected && !imported &&
+        <FollowUp pending={pending} current={current} disabled={unsaved} start={startRetest}/>}
       {retry ? <>
-        <RetestComparison before={retry} after={{version:latest.version,processVersion:p.version,
-          blueprint:p.blueprint,revision:p.revision,percent:p.priceRule!,companyPercent:price.points!/100,result:result.route}}/>
-        <p>Retesting trial {history.length-history.indexOf(retry)} with the original expectation.
-        <button type="button" onClick={()=>reset('')}>Cancel retest</button></p></> : <>
+        <RetestComparison before={retry} after={current}/>
+        <p>Retesting trial {history.length-history.indexOf(retry)} with the original expectation.</p>
+        {canceling ? <div role="group" aria-label="Cancel this retest">
+          <p role="alert">Discard your unsaved retest notes and selections?</p>
+          <button type="button" ref={focusCancelChoice} onClick={()=>{askCancel(false);notes.current?.focus()}}>Keep editing</button>
+          <button type="button" onClick={()=>{reset('');heading.current?.focus()}}>Discard retest</button>
+        </div> : <button type="button" onClick={()=>{
+          if(changedRetest) askCancel(true)
+          else {reset('');heading.current?.focus()}
+        }}>Cancel retest</button>}
+      </> : <>
         <label>Import expectation<input type="file" accept=".json" onChange={e=>{
           const file=e.target.files?.[0]
           e.target.value=''
@@ -170,7 +220,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
         <button type="button" onClick={()=>attach(undefined)}>Detach request</button>
       </p>}
       <label>Expected reviewer<select disabled={!!retry || !!reference} value={expected} onChange={e=>{choose(e.target.value);decide('');say('')}}>
-        <option value="">Choose a route</option>{trialRoutes.map(route=><option key={route}>{route}</option>)}
+        <option value="" disabled={unsaved}>Choose a route</option>{trialRoutes.map(route=><option key={route}>{route}</option>)}
       </select></label>
       {expected && <>
         <p role="status"><strong>{expected===result.route?'Matches expectation':'Different route'} · {result.route}</strong><br/>{result.reason}</p>
@@ -188,12 +238,12 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
           </label>)}
         </details>
         <label>Feedback owner role<input value={owner} maxLength={100} onChange={e=>assign(e.target.value)}/></label>
-        <label>Trial feedback<textarea value={feedback} maxLength={600} onChange={e=>note(e.target.value)}/></label>
+        <label>Trial feedback<textarea ref={notes} value={feedback} maxLength={600} onChange={e=>note(e.target.value)}/></label>
         <label>Next action<select value={action} onChange={e=>decide(e.target.value)}>
           <option value="">Choose a next action</option>{trialActions.map(a=><option key={a} disabled={a==='Accept local result' && expected!==result.route}>{a}</option>)}
         </select></label>
         <p>Save before leaving. Keep private data out of notes. A local decision cannot authorize a deployment.</p>
-        <button type="button" disabled={!feedback.trim() || !owner.trim() || !action} onClick={save}>Save trial feedback</button>
+        <button type="button" disabled={canceling || !feedback.trim() || !owner.trim() || !action} onClick={save}>Save trial feedback</button>
       </>}
     </fieldset> : <p>Save a current Dynamics 365 company design with a 1% or 2% tolerance linked to the invoice price decision. Reopen the process to rehearse it.</p>}
     {message && <p role="status">{message}</p>}
@@ -202,7 +252,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
       <button type="button" onClick={()=>void checkHistory(pendingSave)}>Check saved feedback</button>
     </>}
     {history.length>0 && <p><strong>Local rehearsal history</strong> · Open follow-ups · {pending.length}</p>}
-    {pending.length>0 && <p>Open trial {pending.map(x=>x.number).join(', ')} and choose Retest this case. A separate passing trial leaves earlier feedback open.</p>}
+    {pending.length>0 && <p>A separate passing trial leaves earlier feedback open.</p>}
     {history.map((item,index)=>{
       const prior=history.find(h=>h.id===item.retry)
       return <details key={item.id}>
@@ -232,7 +282,7 @@ function Rehearsal({scope,view,history,saved}:State & {scope:Scope; saved:(items
             <button type="button" onClick={()=>downloadText('invoice-feedback.json',shareRequest(item))}>Export feedback request</button>
           </details>}
         </>}
-        {ready && <button type="button" disabled={busy || !!pendingSave || unsaved} onClick={()=>{reset(item.expected,item);heading.current?.focus()}}>Retest this case</button>}
+        {ready && <button type="button" disabled={busy || !!pendingSave || unsaved || !!retry || !!imported} onClick={()=>startRetest(item)}>Retest this case</button>}
         <button type="button" onClick={()=>downloadText('invoice-expectation.json',portableTrial(item))}>Export expectation only</button>
       </details>
     })}
