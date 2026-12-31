@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
+import {RolloutCalendar} from '../components/OperatingImpact'
 import {SiteMix} from '../components/SiteMix'
 import {OperatingTrend} from '../components/OperatingTrend'
 import {aligned,comparison,peer,timing,rolloutMarker} from './operating-peers'
@@ -17,6 +18,39 @@ const row={previous:0,decision:'Keep',process:'invoice',comparable:true,beforeRe
 const main=peer(row,'North',[row],[report])!
 const other={...report,company:'South'}
 const ref=peer({...row,beforeReport:other,afterReport:other,after:{...before,minutes:17000}},'South',[],[other])!
+
+it('keeps unreported sites visible and separates adoption from corrections and later evidence',()=>{
+  const saved={...report,version:1,revision:2,recorded:'2025-03-01T12:00:00Z'}
+  const plan={id:'p',process:'invoice',report:saved,selection:{date:'2025-03-02'},baseline:row.baseline,
+    recorded:'2025-03-03T10:00:00Z',rollout:'2025-03-04',followUp:'2025-03-15',owner:'Controller'} as PerformancePlan
+  const reading={...row,recorded:'2025-03-16T12:00:00Z',performancePlan:plan,beforeReport:saved,afterReport:saved,
+    plan:{id:'p',adopted:'2025-03-05'}}
+  const site={...plan,id:'q',report:{...saved,target:'East'}}
+  const later={...site,id:'r',rollout:'2025-03-20',followUp:'2025-03-26',report:{...saved,target:'Central'}}
+  const other={...plan,id:'s',report:{...saved,company:'South',target:'Restricted'}}
+  const future={...plan,id:'t',recorded:'2025-03-30',owner:'Future owner'}
+  const render=(cutoff:string,rows=[reading],reports=[saved])=>renderToStaticMarkup(createElement(RolloutCalendar,{
+    cutoff,plans:[later,other,site,plan,future],report:saved,rows,reports,
+  }))
+  expect(render('2025-03-02')).toBe('')
+  const prior=render('2025-03-15')
+  expect(prior).toContain('0 of 2 with reported adoption')
+  expect(prior).not.toContain('2025-03-05')
+  const html=render('2025-03-17')
+  expect(html).toContain('1 of 2 with reported adoption')
+  expect(html.indexOf('Planned for 2025-03-04')).toBeLessThan(html.indexOf('Planned for 2025-03-20'))
+  expect(html).toContain('East · Follow-up missing')
+  expect(html).toContain('Central · Awaiting follow-up')
+  expect(html).toContain('Mixed · Reopening ceiling exceeded')
+  expect(html).toContain('1 day late')
+  expect(html).not.toMatch(/Restricted|Future owner/)
+  const corrected=render('2025-03-17',[reading],[saved,{...saved,previous:1}])
+  expect(corrected).toContain('No eligible follow-up')
+  expect(corrected).not.toContain('1 day late')
+  const conflict=render('2025-03-17',[{...reading,afterReport:site.report}])
+  expect(conflict).toContain('Check adoption evidence')
+  expect(conflict).not.toContain('Mixed')
+})
 
 it('compares the difference of changes and keeps the reference outside the totals',()=>{
   expect(comparison([main],ref)).toMatchObject({offset:{minutes:-3,points:3},overall:{after:{cases:1000}}})

@@ -1,6 +1,6 @@
 import {periodSignals} from './period-comparison.js'
 import {pool,siteMix} from './invoice-impact.js'
-import {impactResult,impactWarning,start,validTransition,type SavedImpact} from './operating-impact.js'
+import {followUps,impactResult,impactWarning,start,validTransition,type PerformancePlan,type SavedImpact} from './operating-impact.js'
 import {reportKey,type Report} from './operating-history.js'
 
 export function grouped<T>(rows:T[],key:(row:T)=>string){
@@ -36,6 +36,32 @@ export function rolloutMarker(row:SavedImpact){
     shift:planned?(Date.parse(window.adopted)-Date.parse(planned))/86400000:null,
   }
 }
+// A calendar comparison, not a pooled impact estimate. Include plans with no readings.
+export function rolloutWaves(report:Report,cutoff:string,plans:PerformancePlan[],rows:SavedImpact[],reports:Report[]){
+  const visible=(r:Report)=>r.company===report.company && r.process===report.process && r.recorded.slice(0,10)<=cutoff
+  const scoped=reports.filter(visible)
+  const reviews=rows.filter(r=>r.process===report.process && visible(r.beforeReport) && visible(r.afterReport) &&
+    r.recorded.slice(0,10)<=cutoff)
+  const entries=plans.filter(p=>p.process===report.process && visible(p.report) && p.recorded.slice(0,10)<=cutoff)
+    .sort((a,b)=>a.rollout.localeCompare(b.rollout)||a.report.target.localeCompare(b.report.target))
+    .map(plan=>{
+      const series=reviews.filter(r=>r.plan?.id===plan.id)
+      const matches=series.filter(r=>r.performancePlan?.id===plan.id &&
+        r.performancePlan.rollout===plan.rollout && r.selection.compare===plan.selection.date &&
+        r.beforeReport.previous===plan.report.previous && reportKey(r.beforeReport)===reportKey(plan.report) &&
+        reportKey(r.afterReport)===reportKey(plan.report))
+      const {included,excluded}=followUps(matches,{...plan.selection,cutoff},scoped,plan)
+      const last=included.at(-1)
+      const conflict=series.length!==matches.length || new Set(included.map(r=>r.plan?.adopted)).size>1
+      const marker=last && !conflict ? rolloutMarker(last) : null
+      const status=conflict || (last && !marker)?'Check adoption evidence':
+        marker?'Reported':excluded.length?'No eligible follow-up':
+        cutoff>plan.followUp?'Follow-up missing':'Awaiting follow-up'
+      return {plan,marker,status,latest:marker?last:undefined,excluded}
+    })
+  return grouped(entries,e=>e.plan.rollout)
+}
+
 export function aligned(a:SavedImpact,b:SavedImpact,relative=false){
   if(a.baseline.days!==b.baseline.days || a.baseline.population!==b.baseline.population ||
     (a.process!==b.process && norm(a.afterReport.name)!==norm(b.afterReport.name)))return false

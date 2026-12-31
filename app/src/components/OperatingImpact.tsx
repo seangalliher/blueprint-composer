@@ -6,6 +6,8 @@ import {useEffect,useId,useState} from 'react'
 import type {ChangeView,ImpactSource,PlanCommand} from '../domain/company-change'
 import type {BusinessModel} from '../domain/business-model'
 import {performanceInput,validPlan,validTransition,type PerformancePlan,operatingTargets,validMeasure,goalReading,type OperatingTarget,type TargetLink} from '../domain/operating-impact'
+import {rolloutWaves} from '../domain/operating-peers'
+import {RolloutMarker} from './RolloutMarker'
 import {OperatingTrend,BackToTrend} from './OperatingTrend'
 import {caseMeasures,comparisonIssues,decisions,followUps,impactWarning,matchesReview,impactInput,measurement,type Measurement,impactResult,sameSeries,start,type ImpactInput,type SavedImpact} from '../domain/operating-impact'
 import {reportKey,type Report} from '../domain/operating-history'
@@ -154,6 +156,40 @@ function PlanSummary({plan:p,adopted}:{plan:PerformancePlan;adopted?:string}){
   </div>
 }
 
+export function RolloutCalendar({report,cutoff,plans,rows,reports}:{
+  report:Report;cutoff:string;plans:PerformancePlan[];rows:SavedImpact[];reports:Report[]
+}){
+  const waves=rolloutWaves(report,cutoff,plans,rows,reports)
+  if(!waves.size)return null
+  return <details className="operating-trend">
+    <summary>Rollout calendar · {waves.size} planned {waves.size===1?'date':'dates'}</summary>
+    <p>All sites for this process in this company through {cutoff} UTC. Shared dates do not establish a shared project.
+      Missing reports cannot tell you whether a site went live.</p>
+    {[...waves].map(([day,entries])=><div key={day}>
+      <strong>Planned for {day} · {entries.filter(e=>e.marker).length} of {entries.length} with reported adoption</strong>
+      {entries.map(({plan,marker,status,latest,excluded})=>{
+        const result=latest && impactResult(latest)
+        return <details key={plan.id}>
+          <summary>{plan.report.target} · {marker?'Reported '+marker.adopted:status} · {plan.owner}</summary>
+          {marker && <RolloutMarker marker={marker}/>}
+          <p>{plan.hypothesis}</p>
+          <p>Baseline ending {plan.selection.date} · Process v{plan.report.version} · Blueprint v{plan.report.revision}
+            <br/>First measurement due {plan.followUp} · Review {plan.review}</p>
+          <Totals name="Baseline" reading={plan.baseline.before}/>
+          {latest && result && <>
+            <p>Latest eligible reading · {latest.selection.date} · {result.result?.status??'Insufficient evidence'}
+              {result.result?.breach && ' · Reopening ceiling exceeded'}</p>
+            {result.gaps.length>0 && <p>{result.gaps.join(' · ')}</p>}
+            <Totals name="Follow-up" reading={latest.after}/>
+            <p>{latest.decision} · {latest.reason} · Review again {latest.revisit}</p>
+          </>}
+          {excluded.map(({row,reason})=><p key={row.previous}>Excluded {row.selection.date} · {reason}</p>)}
+        </details>
+      })}
+    </div>)}
+  </details>
+}
+
 function Review({report,selection,today,data,propose,openPlan}:Props){
   const {date,compare,cutoff,before,after}=selection
   const url='/api/company-changes/'+encodeURIComponent(report.company)+'/impact'
@@ -206,6 +242,7 @@ function Review({report,selection,today,data,propose,openPlan}:Props){
   }
   return <div>
     <p>Reported work cannot verify deployment, savings or causation.</p>
+    {plans && rows && <RolloutCalendar report={report} cutoff={cutoff} plans={plans} rows={rows} reports={data.reports}/>}
     {plans?.filter(p=>reportKey(p.report)===reportKey(report)).map(p=><details key={p.id}>
       <summary>Performance plan · {p.selection.date} · {p.owner}</summary>
       <PlanSummary plan={p}/>

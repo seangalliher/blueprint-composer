@@ -27,6 +27,16 @@ Exclude a site from reference use when another reported rollout intersects
 the period. Never infer rollout timing from scheduled dates or version
 timestamps.
 
+## Planned waves in operating history (#141)
+
+Show the sites of one process in one company as of the selected recording
+cutoff. Group by planned adoption date, without inferring a shared project.
+A plan must remain visible before a review exists. Show adoption only from
+a matching eligible follow-up to the pinned report. Withhold conflicting
+dates. A missed measurement date says nothing about whether a site went
+live. Keep excluded evidence separate and do not pool site results.
+This is a read-only projection of existing local plans and owner reports.
+
 ## Validation
 
 Test delayed adoption, partial rollout, changed sources, date offsets,

@@ -421,6 +421,19 @@ Follow-ups against a planned baseline span changes of operating report.
 The trend respects corrections and reporting cutoffs. Historical reviews
 are retained even when later reports disqualify them from the trend.
 
+### Check the rollout calendar
+
+In **Measure impact · Time and rework**, open **Rollout calendar** to
+compare sites for this process in the same company. The recording cutoff
+applies to plans and reviews alike. Each planned date shows how many plans
+have a reported adoption date. Expand a site for the owner, proposed change,
+baseline source, timing, latest eligible reading and decision.
+
+A missing follow-up means the first measurement date has passed without
+an eligible report. A later correction can exclude an earlier reading.
+Check the evidence before concluding that a site is late. Rollout dates
+come from owner reports and cannot verify a deployment or explain a result.
+
 ### Revisit the original plan
 
 Record one plan for each participating company and site before rollout.
