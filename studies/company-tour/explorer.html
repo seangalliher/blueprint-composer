@@ -19,7 +19,11 @@
     <div id="tree"></div><p id="empty" hidden>No matches in this model.</p>
   </nav>
   <section aria-label="Model and replay" id="center">
-    <div id="design"><div><small id="stamp"></small><h2 id="process"></h2></div><button id="build">Build the model</button><button id="fit">Fit model</button></div>
+    <div id="design"><div><small id="stamp"></small><h2 id="process"></h2></div><button id="guideLaunch" hidden>Invoice guide</button><button id="build">Build the model</button><button id="fit">Fit model</button></div>
+    <section id="guide" hidden aria-label="Invoice guide">
+      <div role="status" aria-atomic="true"><small id="guideCount"></small><p id="guideText"></p></div>
+      <div class="line"><button id="guideAction" aria-describedby="guideText"></button><button id="guideExit"></button></div>
+    </section>
     <div id="drawing" aria-label="Company plan" role="group"></div>
     <div id="scene" hidden><canvas aria-hidden="true"></canvas><div id="pins"></div><div id="tip"></div></div>
     <button id="details" class="jump"></button>

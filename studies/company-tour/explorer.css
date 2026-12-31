@@ -270,6 +270,20 @@ summary {
   color: var(--pbc-drawing) !important;
   background: var(--pbc-mark) !important;
 }
+#guide {
+  background: var(--pbc-rail);
+  padding: 0 18px 12px;
+}
+#guideText {
+  margin: 4px 0 10px;
+}
+[data-guided='true'] {
+  box-shadow: inset 0 0 0 3px var(--pbc-mark);
+}
+#center #guideAction {
+  background: var(--pbc-mark);
+  color: var(--pbc-drawing);
+}
 #drawing,
 #scene {
   position: relative;

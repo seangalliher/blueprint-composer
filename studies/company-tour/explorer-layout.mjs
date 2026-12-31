@@ -19,6 +19,26 @@ try {
     return route.abort()
   })
   await page.goto(pathToFileURL('dist/Explorer.html').href)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await at('guideAction').tap()
+  for (let n = 1; n <= 7; n++) {
+    await expect(at('guideCount')).toContainText(n + ' / 7')
+    await expect(at('guideAction')).toBeInViewport()
+    await at('guideAction').tap()
+    const target = page.locator('[data-guided=true]')
+    await expect(target).toBeInViewport()
+    if (n === 2) {
+      await expect(target).toHaveAttribute('placeholder', 'Search for invoice exceptions')
+      await target.fill('invoice exceptions')
+      await at('tree').locator('button:visible').first().tap()
+    } else await target.tap()
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await expect(at('guideCount')).toHaveText('Review traced')
+  await at('guideAction').tap()
+  await expect(at('guideLaunch')).toBeFocused()
+  await expect(at('name')).toHaveText('AP owner')
+  await expect(at('find')).toHaveAttribute('placeholder', 'Find a role, step or code')
   await at('space').tap()
   const colors = new Map()
   for (const [width, height, scheme] of [

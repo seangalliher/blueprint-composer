@@ -4,6 +4,36 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Trace the invoice (#163)
+
+On a first visit to **dist/Explorer.html**, choose **Trace the invoice**
+or dismiss the invitation. **Replay guide** starts it again. A single
+local preference remembers that choice when storage is available.
+Direct links, construction handoffs and other companies bypass the offer.
+
+Each hint highlights an actual control. The gold button moves focus
+to it. Use the control to advance. If you explore elsewhere, use the
+same button to find your place again. **Return to my view** restores
+the previous selection, moment, view, search and simulation settings.
+**Keep exploring** leaves you with the AP owner selected.
+
+### Independent first-use check
+
+Run separately from the timed 2D and 3D comparison. Use a fresh browser
+profile with the synthetic Summit Pumps revision 1 example and consent.
+Record input method, device, study commit and whether the guide was used.
+Ask without pointing at controls or providing the answer:
+
+> Why did this invoice stop? Show what changed, who can decide what happens
+> to the explanation and whether anyone here can release payment.
+
+Record unaided, guided or incomplete for each answer. Record any facilitator
+hint separately. A complete answer identifies ten billed against eight
+recorded, the confirmed split delivery, the analyst's recommendation and
+the AP owner's review of the draft. No payment release authority is shown.
+Do not count an automated check as an independent result. Report only
+anonymous findings under #155 and #163.
+
 ## Build the model (#161)
 
 In **dist/Explorer.html**, choose **Build the model**. Start in the 2D plan

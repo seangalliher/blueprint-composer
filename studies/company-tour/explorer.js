@@ -1,3 +1,4 @@
+import { invoiceGuide } from './invoice-guide.js'
 import { assemble, supportsReview } from './assembly.mjs'
 import { createScene } from './explorer-scene.js'
 
@@ -27,6 +28,38 @@ let model,
   timer,
   renderer,
   spatial = false
+const guide = invoiceGuide({
+  el,
+  inspect: () => ({ id: active.id, index, spatial }),
+  snapshot: () => ({
+    params: new URLSearchParams(location.hash.slice(1)),
+    query: find.value,
+    demand: el('demand').value,
+    outage: el('outage').checked,
+    open: ['period', 'compare', 'review', 'snapshots'].filter((id) => el(id).open),
+  }),
+  restore: (state) => {
+    spatial = false
+    load(model, state.params)
+    find.value = state.query
+    filter()
+    el('demand').value = state.demand
+    el('outage').checked = state.outage
+    compare()
+    for (const id of state.open) el(id).open = true
+  },
+  locate: ({ moment, object }) => {
+    pause()
+    if (moment !== undefined) tick(moment, false)
+    if (object) select(object, false)
+  },
+  begin: () => {
+    find.value = ''
+    filter()
+    for (const key of ['snapshots', 'period', 'review', 'compare']) el(key).open = false
+    return model.rows.find((row) => row.kind === 'company').id
+  },
+})
 function add(parent, tag, text) {
   const node = document.createElement(tag)
   if (text) node.textContent = text
@@ -47,7 +80,7 @@ function pause() {
   timer = undefined
   el('play').textContent = index === model.frames.length - 1 ? 'Replay case' : 'Play case'
 }
-function tick(n, manual) {
+function tick(n, manual, event) {
   index = n
   time.value = String(index)
   if (supportsReview(model, review)) {
@@ -83,7 +116,7 @@ function tick(n, manual) {
   el('metric').textContent = frame.metric
   el('story').textContent = frame.text
   el('propose').hidden = !supportsReview(model, review) || n !== review.decision
-  select(frame.id, manual)
+  select(frame.id, manual, event)
   if (focusTime) time.focus()
   if (n === model.frames.length - 1) pause()
 }
@@ -92,7 +125,7 @@ function filter() {
   for (const b of tree.querySelectorAll('button')) b.hidden = !b.textContent.toLowerCase().includes(query)
   el('empty').hidden = !!tree.querySelector('button:not([hidden])')
 }
-function select(id, manual) {
+function select(id, manual, event) {
   if (manual) {
     pause()
     if (layer >= 0) chosenId = id
@@ -162,7 +195,7 @@ function select(id, manual) {
     model.frames.forEach((frame, i) => {
       if (frame.id !== id) return
       const b = add(evidence, 'button', 'Moment ' + (i + 1) + ' · ' + frame.metric)
-      b.onclick = () => tick(i, true)
+      b.onclick = () => tick(i, true, 'evidence')
     })
   if (!evidence.children.length)
     evidence.textContent =
@@ -176,11 +209,15 @@ function select(id, manual) {
     el('name').focus({ preventScroll: true })
   }
   el('go').hidden = model.frames[index].id === active.id
+  syncHash()
+  guide.update(manual, event)
+}
+function syncHash() {
   const hash = new URLSearchParams({
     source: model.source,
     revision: model.revision,
     process: model.process,
-    object: active.code || id,
+    object: active.code || active.id,
     moment: index + 1,
     view: spatial ? '3d' : '2d',
   })
@@ -358,6 +395,7 @@ function setLayer(n) {
   display = layer < 0 ? model : stages[layer].display
   el('build').textContent =
     layer >= 0 ? 'Exit build' : returnLayer === undefined ? 'Build the model' : 'Return to build'
+  guide.reset(layer < 0 && supportsReview(model, review))
   el('timeline').hidden = layer >= 0
   el('assembly').hidden = layer < 0
   el('period').hidden = layer >= 0 || model === models[1]
@@ -421,7 +459,8 @@ function showComparison(from) {
 }
 el('snapshots').ontoggle = () => {
   if (el('snapshots').open) pause()
-  select(active.id, false)
+  // A deferred toggle must not redraw 3D markers and discard keyboard focus.
+  syncHash()
 }
 el('earlier').onchange = () => {
   showComparison(Number(el('earlier').value))
@@ -508,9 +547,11 @@ find.oninput = () => {
 }
 find.onkeydown = (e) => {
   if (e.key === 'Enter') {
+    // Enter must not activate the guide action that receives focus mid-keystroke.
+    e.preventDefault()
     const hit = tree.querySelector('button:not([hidden])')
     hit?.click()
-    hit?.focus()
+    if (document.activeElement === find) hit?.focus()
   }
 }
 el('details').onclick = () => {
@@ -591,11 +632,13 @@ function openLink(params) {
   document.querySelector('header').hidden = document.querySelector('main').hidden = !next
   el('missing').hidden = !!next
   if (!next) {
+    guide.reset(false)
     el('reason').focus()
     return
   }
   spatial = false
   load(next, params)
+  guide.reset(supportsReview(next, review), !params.size)
 }
 el('restart').onclick = () => {
   openLink(new URLSearchParams())
