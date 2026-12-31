@@ -2,7 +2,7 @@ import { prepareStory } from './story.mjs'
 import summit from './summit.story.json'
 import west from './west.story.json'
 
-export function storyPlayer(el, current, focusObject, stopCase) {
+export function storyPlayer(el, current, focusObject, stopCase, counts) {
   let generation = 0,
     story,
     index = 0,
@@ -96,6 +96,7 @@ export function storyPlayer(el, current, focusObject, stopCase) {
         url = URL.createObjectURL(story.audio.get(stop))
         audio = new Audio(url)
         audio.onerror = () => {
+          counts.failure()
           note.textContent = 'Recording unavailable. Read the caption.'
         }
       }
@@ -104,6 +105,7 @@ export function storyPlayer(el, current, focusObject, stopCase) {
       audio.currentTime = (duration - remaining) / 1000
       note.textContent = 'Local recording'
       audio.play().catch(() => {
+        if (player === audio && playing) counts.failure()
         if (player === audio && playing) note.textContent = 'Recording unavailable. Read the caption.'
       })
       return
@@ -127,6 +129,7 @@ export function storyPlayer(el, current, focusObject, stopCase) {
       utterance = null
     }
     utterance.onerror = () => {
+      counts.failure()
       utterance = null
       note.textContent = 'Local voice unavailable. Read the caption.'
     }
@@ -151,10 +154,12 @@ export function storyPlayer(el, current, focusObject, stopCase) {
     started = performance.now()
     playing = true
     run.textContent = 'Pause story'
+    counts.story(el('silent').checked)
     timer = setTimeout(finishStop, remaining / rate)
     try {
       sound()
     } catch {
+      counts.failure()
       clearMedia()
       note.textContent = 'Audio unavailable. Read the caption.'
     }
@@ -183,6 +188,7 @@ export function storyPlayer(el, current, focusObject, stopCase) {
         files?.filter((f) => f.name.endsWith('.wav')),
       )
       if (token !== generation || model !== current()) return
+      if (result.skipped.length) counts.failure()
       story = result
       el('storyStatus').textContent = result.skipped.join(' ')
       el('storyTitle').textContent = result.doc.title
@@ -190,6 +196,7 @@ export function storyPlayer(el, current, focusObject, stopCase) {
       show(0)
       run.focus()
     } catch (e) {
+      if (token === generation) counts.failure()
       if (token === generation)
         el('storyStatus').textContent = e.name === 'Error' ? e.message : 'Story unavailable.'
     }

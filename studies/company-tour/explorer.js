@@ -1,3 +1,4 @@
+import { participation } from './participation.js'
 import { storyPlayer } from './story-player.js'
 import { invoiceGuide } from './invoice-guide.js'
 import { assemble, supportsReview } from './assembly.mjs'
@@ -30,6 +31,7 @@ let model,
   timer,
   renderer,
   spatial = false
+const counts = participation(el)
 const player = storyPlayer(
   el,
   () => model,
@@ -39,9 +41,11 @@ const player = storyPlayer(
     if (spatial && stop.camera === 'fit') renderer.fit()
   },
   pause,
+  counts,
 )
 const guide = invoiceGuide({
   el,
+  counts,
   inspect: () => ({ id: active.id, index, spatial }),
   snapshot: () => ({
     params: new URLSearchParams(location.hash.slice(1)),
@@ -154,6 +158,7 @@ function select(id, manual, event) {
   if (manual) {
     pause()
     if (layer >= 0) chosenId = id
+    else if (!guide.active()) counts.explore()
   }
   const previous = document.activeElement
   const move =
@@ -297,12 +302,14 @@ function view(want3d, focus = true) {
   if (focus) el(spatial ? 'space' : 'plan').focus()
 }
 function unavailable() {
+  counts.failure()
   el('space').disabled = true
   view(false)
   el('notice').textContent = '3D unavailable. Continue with the same selection in the 2D plan.'
 }
 scene.querySelector('canvas').addEventListener('webglcontextlost', unavailable)
 function load(next, params = new URLSearchParams()) {
+  counts.exit(false, false)
   loading = true
   model = next
   const choice = params.get('case')
@@ -344,6 +351,7 @@ function load(next, params = new URLSearchParams()) {
   pause()
   drawModel()
   restoreCase(params)
+  counts.enter()
 }
 function drawModel() {
   tree.replaceChildren()
@@ -439,6 +447,8 @@ function setLayer(n) {
   el('package').hidden = layer >= 0 || !supportsReview(model, review)
 }
 function buildLayer(n, manual = true) {
+  if (n === 0 && (layer < 0 || layer === stages.length - 1)) counts.begin(stages.length)
+  else if (n === layer + 1) counts.complete(layer)
   setLayer(n)
   const stage = stages[layer]
   const end = n === stages.length - 1
@@ -454,6 +464,10 @@ function buildLayer(n, manual = true) {
 }
 function finishBuild(startCase) {
   pause()
+  const end = startCase && layer === stages.length - 1
+  if (end) counts.complete(layer)
+  counts.exit(end, startCase && !end)
+  if (startCase) counts.enter()
   if (startCase) {
     returnLayer = layer
     returnObject = chosenId
@@ -685,6 +699,7 @@ function openLink(params) {
   document.querySelector('header').hidden = document.querySelector('main').hidden = !next
   el('missing').hidden = !!next
   if (!next) {
+    counts.clear()
     guide.reset(false)
     el('reason').focus()
     return

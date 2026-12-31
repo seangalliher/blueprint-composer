@@ -4,6 +4,40 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Optional study counts (#166)
+
+In the Explorer sidebar under **Optional study counts**, check **Test session**
+for rehearsal or automation. Choose **Start local counts** to opt in. Anyone
+can use all features with counts off. The live report is the only output.
+**Stop and clear counts**, leaving the page or an invalid model link clears
+the session. Nothing is queued, stored, exported or transmitted. A separate
+privacy review is required before any transmission. The installed desktop
+app has no collector.
+
+Each row counts sessions reaching a milestone once, even after backtracking.
+One session begins at consent, with no earlier history. Open means open at
+consent. All denominators are consenting sessions except as follows.
+
+- Build starts at layer one. Count a layer on forward departure in order,
+  including timed progression. Count the last layer and full build only on
+  **Explore case** after a continuous attempt. Skips and new attempts can
+  coexist with completion. Count these against build starts. Omit a dash
+  from that layer's denominator when a design has fewer than eight layers.
+- Entering the twin means loading an operating view, moving into the case
+  or selecting something in the operating view. Among those sessions, count
+  independent exploration only for a manual selection outside the active
+  invoice guide. Automatic highlighting never qualifies.
+- Count guide steps on matched tasks. Completion requires seven in order.
+  Early departure and replay use guide starts as their denominator.
+  Muted playback uses story sessions. Technical fallback covers unavailable
+  3D or story failures, without recording the error, text or object.
+- For a facilitated study, read only the counts the participant chooses
+  to show. Add numerators and eligible denominators separately, excluding
+  test sessions. A zero denominator means no observation. Never infer
+  unique people, comprehension, productivity or ROI. Use the independent
+  task rubric in [#155](https://github.com/seangalliher/blueprint-composer/issues/155)
+  for understanding, including whether someone can explain the payment hold.
+
 ## Guided stories (#165)
 
 In **dist/Explorer.html**, dismiss the invoice invitation, choose Summit Pumps

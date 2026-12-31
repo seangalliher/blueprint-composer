@@ -106,6 +106,21 @@ fictional examples belong in this study. Authors must check rights and
 privacy of free text and speech before distribution. The player cannot
 verify authorship or detect every disclosure.
 
+## Offline study participation (#166)
+
+The study can show a participant the exact one-session counts a researcher
+would see. Require a deliberate choice per session, including an explicit
+test mode. Start empty on every load. Never reconstruct earlier activity,
+store participation, transmit data or identify a participant. Clear on
+withdrawal or page exit. Require separate privacy review before adding
+any transmission. Desktop Composer has no collector.
+
+Track fixed session milestones for assembly, handoff, independent selection
+and the optional invoice walkthrough. Separate skipped and repeated attempts,
+muted narration and technical problems. Only count a full sequence within
+one attempt. Report denominators and exclude test traffic from participant
+counts. Keep human comprehension assessment separate in #155.
+
 ## Optional floor plan for local examples (#138)
 
 Keep the original v1 download byte-for-byte stable. An explicit choice of

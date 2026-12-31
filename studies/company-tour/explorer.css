@@ -1,3 +1,6 @@
+#countReport { white-space: pre-line; overflow-wrap: anywhere; }
+#participation label {display:flex;align-items:center;min-height:44px;gap:10px}
+#countTest {min-width:20px;min-height:20px}
 #stories label, #stopNumber { display:block; margin:10px 0 6px }
 #stories input[type=file] {width:100%;font-size:14px}
 #stories label:has(input) {display:flex;align-items:center;min-height:44px;gap:10px}

@@ -1,5 +1,5 @@
 // Optional guidance for the pinned public invoice example only.
-export function invoiceGuide({ el, inspect, restore, locate, snapshot, begin }) {
+export function invoiceGuide({ el, counts, inspect, restore, locate, snapshot, begin }) {
   const panel = el('guide')
   const launch = el('guideLaunch')
   const action = el('guideAction')
@@ -94,6 +94,7 @@ export function invoiceGuide({ el, inspect, restore, locate, snapshot, begin }) 
     panel.scrollIntoView({ block: 'nearest' })
   }
   function hide() {
+    counts.guideExit()
     clear()
     panel.hidden = true
     step = -1
@@ -118,6 +119,7 @@ export function invoiceGuide({ el, inspect, restore, locate, snapshot, begin }) 
   }
   function start() {
     remember()
+    counts.guideStart()
     saved = snapshot()
     step = 0
     locate({ moment: 0, object: begin() })
@@ -143,6 +145,7 @@ export function invoiceGuide({ el, inspect, restore, locate, snapshot, begin }) 
     }
   })
   return {
+    active: () => step >= 0 && step < steps.length,
     reset(enabled, offer = false) {
       hide()
       launch.hidden = !enabled
@@ -165,6 +168,7 @@ export function invoiceGuide({ el, inspect, restore, locate, snapshot, begin }) 
         (step !== 5 || index === 4)
       if (manual && matched) {
         step++
+        counts.guideStep(step)
         render()
       } else mark()
     },
