@@ -15,6 +15,8 @@ import { roomLayer } from '../ui/room-layer'
 import { roomObjects } from '../domain/object-tree'
 import type { Strategy } from '../domain/strategy'
 import { useExistingAssets } from '../ui/use-existing-assets'
+import { useProcessHandoffs } from '../ui/use-process-handoffs'
+import { ProcessHandoffs } from './ProcessHandoffs'
 import { CompanyCutaway } from './CompanyCutaway'
 import './StudioHome.css'
 import './CompanyDesk.css'
@@ -88,6 +90,7 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
   const adopted=(p:ManagedProcess)=>adoptions.find(a=>a.processId===p.id)
   const shared=records.filter(p=>!adopted(p))
   const local=org ? records.filter(p=>adopted(p)?.companyId===org.id) : []
+  const handoffs=useProcessHandoffs(sample || library?undefined:org,local,blueprints)
   const assets=useExistingAssets(sample || !org || library)
   const mode:DirectoryChoice=choice?.company===company && !library ? choice : {company,object:'',byType:false,lens:'All'}
   const update=(patch:Partial<DirectoryChoice>)=>setChoice({...mode,...patch})
@@ -186,6 +189,9 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
           <h2>{current.name}</h2>
           {!library && related.has(current.id) && <RoomContents items={related.get(current.id)!} choose={chooseObject} lens={mode.lens}/>}
           <p>{current.outcome.description}</p>
+          {!library && org && <ProcessHandoffs key={JSON.stringify([company,current.id,current.version,design.version,org.version])}
+            org={org} model={handoffs} source={current} local={local} blocked={blocked}
+            select={id=>{search('');focusArea('');update({object:'',lens:'All'});navigate(company,false,id)}}/>}
           {goals.failed && <p role="status">Company targets unavailable. <button onClick={goals.retry}>Retry</button></p>}
           {trace?.outdated && <p role="status">Check company goals for this revision.</p>}
           {trace && trace.paths.length>0 && <details className="studio-targets" key={current.id}>
@@ -278,7 +284,7 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
       <section className="desk-tree" aria-label="Model explorer">
         <h2>Company model</h2>
         <div className="desk-grouping" role="group" aria-label="Group company tree by">
-          <button aria-pressed={!mode.byType} onClick={()=>update({byType:false})}>Process area</button>
+          <button aria-pressed={!mode.byType} onClick={()=>update({byType:false})}>Business area</button>
           <button aria-pressed={mode.byType} onClick={()=>update({byType:true})}>Object type</button>
         </div>
         <button className="desk-root" aria-pressed={!current && !floor && !object && layer==='Processes'} onClick={()=>overview()}><Building2/>{companyName}</button>
@@ -305,7 +311,8 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
               <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,object:''});navigate(company)}}/>
             </div>
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
-              : spatial ? <CompanyCutaway overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>
+              : spatial ? <CompanyCutaway routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
+                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>

@@ -669,6 +669,14 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.json(store.ownership(date))
   })
   app.post('/api/company-ownership', (req,res) => res.json(store.saveOwnership(req.body)))
+  app.get('/api/process-handoffs/:company',(req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    res.json(store.processHandoffs(req.params.company))
+  })
+  app.post('/api/process-handoffs/:company',(req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    res.json(store.changeProcessHandoff(req.params.company,req.body))
+  })
   app.get('/api/existing-assets',(_req,res)=>{
     res.setHeader('Cache-Control','no-store')
     res.json(store.existingAssets())

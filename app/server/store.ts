@@ -1,3 +1,4 @@
+import { currentRoute, endpoint, routeBook, routeChange, type RouteBook } from '../src/domain/process-handoffs.js'
 import { baseline, baselineTarget, editHandoff, mapSummary, type BaselineTarget } from '../src/domain/workflow-baseline.js'
 import type { CurrentState } from '../src/domain/current-state.js'
 import { assetChange, assetList, directions, externalAgentCall, possibleTaskStep, validUse, type AssetList } from '../src/domain/existing-assets.js'
@@ -335,6 +336,7 @@ export class BlueprintStore {
           version INTEGER PRIMARY KEY REFERENCES ownership_history(version), company TEXT NOT NULL, reason TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_metadata (
           version INTEGER PRIMARY KEY REFERENCES ownership_history(version), recorded TEXT NOT NULL, labels TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS process_handoffs (company TEXT PRIMARY KEY REFERENCES company_profiles(id), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS existing_assets (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS workflow_baselines (id TEXT PRIMARY KEY, company TEXT NOT NULL, process TEXT NOT NULL, workflow TEXT NOT NULL, record TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS workflow_baseline_lookup ON workflow_baselines(company,process,workflow);
@@ -2107,6 +2109,47 @@ export class BlueprintStore {
       if(head?.id!==latest || (head.review?.revision ?? 0)!==revision)throw new ProcessCatalogError('conflict')
       this.database.prepare('DELETE FROM workflow_baselines WHERE company=? AND process=? AND workflow=?')
         .run(target.company,target.process,target.environmentId+'/'+target.workflowId)
+    })
+  }
+
+  processHandoffs(company:string):RouteBook {
+    if(!this.directory().companies.some(c=>c.id===company))throw new ProcessCatalogError('invalid')
+    const row=this.database.prepare('SELECT record FROM process_handoffs WHERE company=?').get(company)
+    const book=row?routeBook.parse(JSON.parse(row.record as string)):{company,revision:0,items:[]}
+    if(book.company!==company)throw new ProcessCatalogError('invalid')
+    return book
+  }
+
+  changeProcessHandoff(company:string,value:unknown):RouteBook {
+    const parsed=routeChange.safeParse(value)
+    if(!parsed.success)throw new ProcessCatalogError('invalid')
+    const input=parsed.data
+    return this.transaction(()=>{
+      const book=this.processHandoffs(company)
+      if(input.revision!==book.revision)throw new ProcessCatalogError('conflict')
+      if(input.action==='remove'){
+        const i=book.items.findIndex(item=>item.id===input.id)
+        if(i<0)throw new ProcessCatalogError('conflict')
+        book.items.splice(i,1)
+      }else{
+        const {record,replace}=input
+        const {companies,adoptions}=this.directory()
+        const org=companies.find(c=>c.id===company)
+        const resolve=(id:string)=>{
+          if(!adoptions.some(a=>a.companyId===company && a.processId===id))return
+          const p=this.getProcess(id)
+          return p && endpoint(p,this.getBlueprint(p.blueprintId))
+        }
+        const same=book.items.find(item=>item.from.process===record.from.process && item.to.process===record.to.process)
+        if(!org || !currentRoute(record,org.version,resolve) || same?.id!==replace)
+          throw new ProcessCatalogError('conflict')
+        if(same)Object.assign(same,record)
+        else book.items.push({...record,id:randomUUID()})
+      }
+      book.revision++
+      if(!routeBook.safeParse(book).success)throw new ProcessCatalogError('invalid')
+      this.database.prepare('INSERT OR REPLACE INTO process_handoffs VALUES (?,?)').run(company,JSON.stringify(book))
+      return book
     })
   }
 

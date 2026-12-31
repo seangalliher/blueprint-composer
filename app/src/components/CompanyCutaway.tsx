@@ -58,9 +58,10 @@ function Bay({room,level,badge,drawing,active,turned,choose}:{
 
 type SceneHandle=ReturnType<typeof import('../ui/company-scene').createScene>
 
-export function CompanyCutaway({overlay,counts,shared,area,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({overlay,counts,routes,shared,area,areas,local,visible,designs,selected,select,inspect}:{
   overlay:ReturnType<typeof roomLayer>
   counts:Map<string,number>
+  routes:{from:string;to:string}[]
   shared:boolean
   area:string
   areas:string[]
@@ -120,6 +121,20 @@ export function CompanyCutaway({overlay,counts,shared,area,areas,local,visible,d
   const model=mode==='model'
   const {Icon,name}=overlay
   const rooms=new Map(levels.flatMap(f=>f.rooms.filter(r=>r.matched).map(r=>[r.id,r] as const)))
+  const arrows=routes.flatMap(({from,to})=>{
+    const a=anchors.find(p=>p.id===from)
+    const b=anchors.find(p=>p.id===to)
+    if(!a || !b || !rooms.has(from) || !rooms.has(to))return []
+    const dx=b.x-a.x,dy=b.y-a.y
+    if(Math.hypot(dx,dy)<45)return []
+    const x=a.x+dx/2-dy*.18,y=a.y+dy/2+dx*.18
+    const angle=Math.atan2(b.y-y,b.x-x)*180/Math.PI
+    return [<g key={JSON.stringify([from,to])}>
+      <path d={['M',a.x,a.y,'Q',x,y,b.x,b.y].join(' ')}/>
+      <circle cx={a.x} cy={a.y} r="5"/>
+      <polygon points="0,0 -15,-8 -15,8" transform={'translate('+b.x+' '+b.y+') rotate('+angle+')'}/>
+    </g>]
+  })
   const pins=anchors.filter(p=>counts.has(p.id) && rooms.has(p.id))
   const center=pins.reduce((a,p)=>({x:a.x+p.x/pins.length,y:a.y+p.y/pins.length}),{x:0,y:0})
   const badge=(id:string)=>counts.has(id)?name+' · '+counts.get(id):undefined
@@ -130,6 +145,7 @@ export function CompanyCutaway({overlay,counts,shared,area,areas,local,visible,d
     </div>
     <div className="scene-window" hidden={!model}>
       <canvas ref={canvas} aria-hidden="true"/>
+      {model && arrows.length>0 && <svg className="room-routes" aria-hidden="true">{arrows}</svg>}
       {model && shared && pins.length>1 && <svg className="room-trace" aria-hidden="true">
         {pins.map(p=><line key={p.id} x1={center.x} y1={center.y} x2={p.x} y2={p.y}/>)}
       </svg>}
@@ -148,7 +164,7 @@ export function CompanyCutaway({overlay,counts,shared,area,areas,local,visible,d
         </button>)}
       </div>
     </div>
-    {model && <p className="scene-guide">{hover || (shared?'Shared use across processes · Lines show where the same object is used.':pins.length?'Select a marker to see the mapped objects.':'Drag to rotate. Select a room to explore a process.')}{furnished && !hover && ' Interiors are illustrative.'}</p>}
+    {model && <p className="scene-guide">{hover || (arrows.length?'Arrows show proposed process handoffs.':shared?'Shared use across processes · Lines show where the same object is used.':pins.length?'Select a marker to see the mapped objects.':'Drag to rotate. Select a room to explore a process.')}{furnished && !hover && ' Interiors are illustrative.'}</p>}
     {mode==='drawing' && <p>Showing a drawing because interactive 3D is unavailable.</p>}
     {floors.map(floor=>{
       const rooms=floor.rooms.filter(room=>room.matched)

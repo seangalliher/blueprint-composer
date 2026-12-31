@@ -9,7 +9,7 @@ on turning a procedure or catalog process into a reviewed Studio workflow.
 
 ## In the desktop app
 
-On Home, open a company with assigned processes. The company tree opens alongside **3D Explorer**. Use **Process area** or **Object type** to browse the same company. With **X-Ray**, highlight processes that use a chosen type. Search by owner, process or area. Drag to turn the
+On Home, open a company with assigned processes. The company tree opens alongside **3D Explorer**. Use **Business area** or **Object type** to browse the same company. With **X-Ray**, highlight processes that use a chosen type. Search by owner, process or area. Drag to turn the
 cutaway and select a room, or use the process buttons below. The company
 directory stays available with **Hierarchy**. **Open blueprint** takes
 you to the selected process. Choose a named agent step or expand the step list to open the exact action on the drawing. **Back to model** restores that selection.
@@ -28,6 +28,19 @@ They say nothing about the direction of work, execution or deployment.
 The same controls work for People, Workflows, Apps and Skills. If markers
 overlap when you rotate, use the room list. **All processes** clears X-Ray.
 Rooms outside the search results appear empty.
+
+To describe a handoff, open a process and choose **Process handoffs → Add
+handoff**. Choose another process in this company and describe what passes
+between them, such as a receipt discrepancy report. Save the handoff. The
+receiving room lists the source, and either end lets you visit the other.
+Use **All processes** to see the direction arrow when both rooms are visible
+and sufficiently far apart. The same text is available in **Hierarchy**.
+Use the source process to edit or remove the handoff.
+
+This is a local design decision. It starts no workflow and sends no data.
+A change to the company, either process or either blueprint revision hides
+the arrow until you review and save the connection again. Handoffs stay
+in this workspace and are outside blueprint exports.
 
 The local Three.js module loads on request. A drawing and the same process
 buttons remain usable without WebGL. Guided cases and time playback below

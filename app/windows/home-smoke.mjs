@@ -695,7 +695,7 @@ try {
   await expect(page.locator('.desk-metrics')).toContainText('Processes2')
   if(process.argv.includes('--require-3d'))await expect(scene).toHaveAttribute('data-interiors','summit',{timeout:15000})
   await shot('Desktop-company-overview')
-  await expect(button('Process area')).toHaveAttribute('aria-pressed','true')
+  await expect(button('Business area')).toHaveAttribute('aria-pressed','true')
   await button('Object type').press('Enter')
   const types=page.locator('.desk-types')
   await expect(types.locator('summary')).toHaveText(['Processes 2','People 5','AI agents 1','Workflows 0','Apps 0','Skills 0'])
@@ -709,7 +709,7 @@ try {
   await expect(page.locator('.drawing-room .lane-card[aria-pressed=true]')).toContainText('Explain the invoice exception')
   await button('Back to model').click()
   await expect(types.locator('[aria-pressed=true]')).toContainText('Explain the invoice exception')
-  await button('Process area').press('Enter')
+  await button('Business area').press('Enter')
   await field('X-Ray').selectOption('Agents')
   await expect(room).toHaveCount(1)
   await expect(room).toContainText('Invoice exception triage')
@@ -744,6 +744,24 @@ try {
   await expect(room).toHaveCount(2)
   await expect(page.locator('.company-cutaway')).toHaveAttribute('data-scene',/^(model|drawing)$/)
   await expect(page.locator('.company-cutaway h3')).toHaveText(['Floor 1 · Order to cash','Floor 2 · Source to pay'])
+  await room.first().press('Enter')
+  const handoff=page.locator('.process-handoffs')
+  await handoff.locator('summary').click()
+  await button('Add handoff').click()
+  await handoff.locator('select').selectOption({label:'Source to pay / Invoice exception triage'})
+  await handoff.locator('input').fill('Return discrepancy report')
+  await button('Save handoff').click()
+  await expect(handoff).toContainText('Sends · Return discrepancy report')
+  if(await scene.isVisible())await expect(page.locator('.room-routes path')).toHaveCount(1)
+  await shot('Desktop-process-handoff')
+  await handoff.locator('.pf-link').click()
+  await expect(handoff).toContainText('Receives · Return discrepancy report')
+  await handoff.locator('.pf-link').click()
+  await button('Remove handoff').click()
+  await button('Confirm removal').click()
+  await expect(handoff).toContainText('Process handoffs · 0')
+  await expect(page.locator('.room-routes path')).toHaveCount(0)
+  await page.locator('.desk-root').press('Enter')
   if(process.argv.includes('--require-3d'))await expect(scene).toBeVisible()
   if(await scene.isVisible()){
     await button('Enlarge model').click()
@@ -767,6 +785,47 @@ try {
   }
   await room.first().press('Enter')
   await expect(page.getByRole('region',{name:'Selected design'})).toContainText('First review resolution rate')
+  await nav('Home')
+  // The same agent serves two processes. Sharing alone must never create a route.
+  await page.evaluate(async()=>{
+    const {companies,adoptions}=await (await fetch('/api/companies')).json()
+    const org=companies.find(c=>c.name==='West Advisory')
+    const local=(await (await fetch('/api/process-catalog')).json()).filter(p=>adoptions.some(a=>a.companyId===org.id && a.processId===p.id))
+    const {blueprints}=await (await fetch('/api/bootstrap')).json()
+    let assets=await (await fetch('/api/existing-assets')).json()
+    async function change(payload){
+      const response=await fetch('/api/existing-assets',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({...payload,revision:assets.revision})})
+      if(!response.ok)throw Error('Fixture failed: '+payload.action+' '+response.status)
+      assets=await response.json()
+    }
+    await change({action:'add',asset:{name:'Returns liaison',kind:'Agent',provider:'Partner',environment:'Test',technicalOwner:'Operations'}})
+    const id=assets.items.find(a=>a.name==='Returns liaison').id
+    for(const p of local){
+      const b=blueprints.find(b=>b.id===p.blueprintId)
+      await change({action:'link',id,use:{company:org.id,companyVersion:org.version,process:p.id,processVersion:p.version,
+        blueprint:b.id,blueprintVersion:b.version,owner:'Operations',responsibility:'Check receipts',goal:'Reduce delays'}})
+    }
+  })
+  await company('West Advisory')
+  await button('3D Explorer').click()
+  await button('Object type').click()
+  const agents=types.locator('summary').filter({hasText:'AI agents'})
+  await expect(agents).toContainText('AI agents 2')
+  if(!await types.getByRole('button',{name:/Returns liaison/}).isVisible())await agents.click()
+  await types.getByRole('button',{name:/Returns liaison/}).click()
+  await expect(page.locator('.desk-use')).toHaveCount(2)
+  await expect(room).toHaveCount(2)
+  if(process.argv.includes('--require-3d'))await expect(scene).toBeVisible()
+  if(await scene.isVisible()){
+    await expect(page.locator('.room-pin')).toHaveCount(2)
+    const traces=page.locator('.room-trace line')
+    await expect(traces).toHaveCount(2)
+    expect(await traces.evaluateAll(lines=>lines.every(line=>getComputedStyle(line).stroke!=='none' &&
+      line.getTotalLength()>0 && line.ownerSVGElement.clientHeight>100))).toBe(true)
+    await expect(page.locator('.room-routes path')).toHaveCount(0)
+    await shot('Desktop-shared-agent')
+  }
   expect(violations).toEqual([])
   console.log('Two independent local drafts, company and library entry, cancel, duplicate, drawing and reload passed')
 } finally {

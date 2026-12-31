@@ -69,9 +69,12 @@ start from a procedure, catalog or blueprint. Open a company to see its tree, mo
 icon in the upper left returns to Home. Start an empty model with your
 procedure, the catalog or **Add from library**.
 
-* **Process area** is the default tree. A floor represents a business
-  area. Select a floor label to isolate that area or the company name in
+* **Business area** is the default tree. Each business area occupies one floor.
+  Each business process occupies one room. Select a floor label to isolate that area or the company name in
   the tree to return. Select a process to inspect its blueprint.
+* **Process handoffs** records what one process passes to another.
+  An arrow shows a proposed handoff. An undirected line shows that two
+  processes use the same object. Neither starts work.
 * **Object type** groups Processes, People, AI agents, Workflows, Apps and
   Skills. Select an entry to see its process uses. Named responsibilities
   describe roles. Agent steps describe the design. Neither is a headcount.

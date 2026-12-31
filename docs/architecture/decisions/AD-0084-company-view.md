@@ -35,6 +35,15 @@ a process handoff or evidence of execution. Keep the names, counts and
 revision warnings available in the hierarchy and without WebGL. The
 renderer projects room coordinates only and never receives object records.
 
+Draw a directed process handoff only after an author names what passes
+from one adopted process to another in the same company. Pin the company,
+both process versions and both blueprint revisions. Local SQLite records
+use optimistic concurrency. After a change, retain the old description for
+review and suppress the arrow until an explicit confirmation. Show direction
+and endpoints in text even if a room is outside the visible window.
+Keep these design records out of deployment, discovery and shared exports.
+A proposed handoff does not establish a runtime connection.
+
 Combine Portfolio and Processes in one process map with a list view.
 Retain prior route keys. Test whether people can locate a process and
 return from its blueprint before expanding the spatial view.

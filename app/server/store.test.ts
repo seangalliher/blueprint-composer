@@ -728,6 +728,38 @@ describe('SQLite persistence', () => {
       expect(open().getBlueprintRevision(original.id, 4)?.snapshot).toEqual(reverted)
     })
 
+    it('pins process handoffs to two adopted designs and rejects stale, duplicate or cross-company links',()=>{
+      const store=open(getSeedBlueprints())
+      const [one,two]=store.listProcesses()
+      const a=store.saveCompany({name:'North',version:1,entity:''})
+      const b=store.saveCompany({name:'South',version:1,entity:''})
+      function adopt(c:typeof a,source:typeof one){
+        const p=store.adoptProcess({companyId:c.id,companyVersion:c.version,processId:source.id,processVersion:source.version,
+          blueprintVersion:store.getBlueprint(source.blueprintId)!.version,owner:'Buyer',reviewer:'Lead',metric:'Hours',
+          goal:'Fewer delays',today:'',changes:'',direction:'reduce'})
+        return {process:p.id,processVersion:p.version,blueprint:p.blueprintId,blueprintVersion:store.getBlueprint(p.blueprintId)!.version}
+      }
+      const from=adopt(a,one),to=adopt(a,two),other=adopt(b,two)
+      const record={companyVersion:a.version,from,to,output:'Receipt details'}
+      const save={action:'save',revision:0,record}
+      for(const patch of [{to:other},{to:from},{companyVersion:100},{from:{...from,processVersion:70}},
+        {to:{...to,blueprintVersion:99}},{output:'https://invalid.example'},{output:' '}])
+        expect(()=>store.changeProcessHandoff(a.id,{...save,record:{...record,...patch}})).toThrow()
+      const first=store.changeProcessHandoff(a.id,save)
+      expect(first.items).toHaveLength(1)
+      expect(store.processHandoffs(b.id).items).toEqual([])
+      const replace=first.items[0].id
+      expect(()=>store.changeProcessHandoff(a.id,{...save,revision:1})).toThrow()
+      expect(()=>store.changeProcessHandoff(a.id,{...save,replace})).toThrow()
+      expect(()=>store.changeProcessHandoff(a.id,{...save,replace,revision:1,record:{...record,from:to,to:from}})).toThrow()
+      const second=store.changeProcessHandoff(a.id,{...save,revision:1,replace,record:{...record,output:'Matched receipt'}})
+      expect(second.items[0]).toMatchObject({id:replace,output:'Matched receipt'})
+      store.close()
+      const reopened=open()
+      expect(reopened.processHandoffs(a.id)).toEqual(second)
+      expect(reopened.changeProcessHandoff(a.id,{action:'remove',revision:2,id:replace}).items).toEqual([])
+    })
+
     it('keeps local assets distinct, scoped and independent of deployment across restarts',()=>{
       const store=open(getSeedBlueprints())
       const [source]=store.listProcesses()
