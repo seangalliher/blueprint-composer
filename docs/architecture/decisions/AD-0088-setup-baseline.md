@@ -68,3 +68,13 @@ or paste is not a later observation. Compare reported read instants from
 the same ledger host or calendar days from the same manual source. Keep
 mixed sources and uncertain timing separate. Show missing coverage and
 retain prior discrepancies without inferring deletion or closing a decision.
+
+## Setting history (#139, #141)
+
+Read one setting across the local revision window from the selected review
+onward. Separate the proposed value, the date saved and the date read. Use
+the same review and cutoff throughout, even when looking back. Do not infer
+that this review governed an earlier save. Mark excluded saves and missing
+versions as breaks. Never compare across a break, disclose excluded values
+or substitute the current value for a missing observation. Keep this view
+read-only and separate from current follow-up actions.

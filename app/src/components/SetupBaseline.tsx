@@ -3,9 +3,9 @@ import { EffectiveBaseline } from './EffectiveBaseline'
 import { SetupFollowUp } from './SetupFollowUp'
 import { followUpLabel, useSetupJournal } from './useSetupJournal'
 import { useState } from 'react'
-import type { CompanyView, Design } from '../domain/company-design'
+import type { CompanyView, Design, Proposal } from '../domain/company-design'
 import { eligibleBaseline, baselineReport } from '../domain/setup-baseline'
-import { recheckSetup } from '../domain/setup-recheck'
+import { recheckSetup, settingHistory } from '../domain/setup-recheck'
 import type { SetupFinding } from '../domain/setup-follow-up'
 import { settingUsage } from '../domain/setup-plan'
 
@@ -16,6 +16,34 @@ function SavedReading({version,row}:{version:number;row:SetupFinding}){
     {row.imported && <><br/>Ledger · <bdi>{row.imported.value}</bdi> · {row.imported.readAt ?? 'Read time unknown'} · {row.imported.host}</>}
     {!row.manual && !row.imported && ' · No observation'}
   </p>
+}
+
+function SettingHistory({view,base,effective,rows}:{view:CompanyView;base:Proposal;effective?:string;rows:SetupFinding[]}){
+  const [open,show]=useState(false)
+  const [key,choose]=useState('')
+  const setting=rows.find(row=>row.key===key)??rows.find(row=>row.changed || row.manual || row.imported)??rows[0]
+  if(!setting)return null
+  const entries=open?settingHistory(view.history,view.current.company,base,setting.key,effective):[]
+  return <details onToggle={event=>show(event.currentTarget.open)}>
+    <summary>Setting history</summary>
+    <p>Last 30 saves from v{base.version} onward, oldest first. Each save is compared with the selected review.
+      The review may have taken effect later. Saving a design does not change Dynamics 365.</p>
+    <label>Trace setting
+      <select value={setting.key} onChange={event=>choose(event.target.value)}>
+        {rows.map(row=><option key={row.key} value={row.key}>{row.label}</option>)}
+      </select>
+    </label>
+    <p>Reviewed value · <bdi>{setting.expected || 'Unset'}</bdi></p>
+    <ol aria-label="Setting revisions">
+      {entries.map(({version,date,owner,row,gap,changed,status})=><li key={version}>
+        {gap && <p>History gap · Earlier saves unavailable or outside this target. Comparison restarts here.</p>}
+        <SavedReading version={version} row={row}/>
+        {status && <p>Since previous save · {status}</p>}
+        <p>{changed?'Design changed to':'Design'} · <bdi>{row.target || 'Unset'}</bdi><br/>
+          Saved {new Date(date).toLocaleString()} · Design owner · <bdi>{owner}</bdi></p>
+      </li>)}
+    </ol>
+  </details>
 }
 
 export function SetupBaseline({
@@ -107,6 +135,7 @@ export function SetupBaseline({
               <p>
                 Local comparison only. A review cannot prove deployment. Entries have day precision. A reported ledger read must be on or after review. Import time alone cannot establish drift.
               </p>
+              {!dirty && <SettingHistory key={'history-'+base.version} view={view} rows={rows} base={base} effective={historical?undefined:prior?.effective}/>}
               {pair && <details className="setup-recheck">
                 <summary>Compare saved evidence · v{pair.previous} → v{pair.current}</summary>
                 <p>Both saves use the selected baseline v{base.version}. A new save alone cannot confirm a fresh check.

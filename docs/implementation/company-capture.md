@@ -144,6 +144,13 @@ The [local review](../architecture/decisions/AD-0088-setup-baseline.md) compares
 
 In **Company design → Review → Compare with a reviewed design**, choose a reviewed revision. If the organization has approved that exact target, open **Record an existing approval**, identify the approver and decision, and confirm the effective UTC date. Composer stores a local attestation and uses that version when you return. The date cannot precede the review or an earlier designation. Existing follow-ups stay in history. Newer designs do not replace the baseline automatically. The active revision remains available beyond the 30 most recent designs. This local history cannot verify external authority.
 
+After saving, open **Setting history** and select **Fiscal calendar** or another
+setting. Read the last 30 saves from the selected review onward in date order.
+For example, changing the design to Quarterly while a reviewer reports Retail
+leaves a conflict against an Annual baseline. Check the observation date and
+source separately from the save date. A gap restarts the comparison. Switching
+settings leaves approvals, follow-ups and Dynamics 365 unchanged.
+
 A **peer comparison** describes differences after explicit site, calendar and account mappings. A **change history** compares snapshots. **Drift** requires approved intent for this company and effective date. A first observation cannot approve itself.
 
 Resolve the pinned revision, bindings and approved exceptions into expected values. Compare using typed equality, declared precision, business keys, effective dates and order only where significant. Ignore export order, transient IDs, timestamps and display labels unless explicitly governed. Distinguish null, empty, default and unknown. A renamed key requires confirmed mapping.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { recheckSetup } from './setup-recheck'
+import { recheckSetup, settingHistory } from './setup-recheck'
 import { baselineReport } from './setup-baseline'
 import { emptyFoundation } from './core-foundation'
 import type { Design, Proposal } from './company-design'
@@ -132,6 +132,24 @@ it('distinguishes later ledger reads from pastes, changed sources and incomplete
   expect(compare({...base,version:5,company:crypto.randomUUID()})).toBeUndefined()
   expect(compare({...base,version:5,draft:{...draft,core:{...core,environmentId:crypto.randomUUID()}}})).toBeUndefined()
   expect(compare(saved(6,'Retail',4))).toBeUndefined()
+})
+
+it('traces settings across design revisions without bridging gaps or exposing other targets',()=>{
+  const save=(version:number,value:string,day:number,patch:Partial<typeof core>={}):Proposal=>({
+    ...base,version,previous:version-1,reviewed:false,draft:{...draft,calendar:'Quarterly',core:{...core,
+      observation:{environmentId,entity:'S1',date:'2025-01-0'+day,source:'Controller',values:{calendar:value}},...patch}},
+  })
+  const history=[save(9,'Annual',9),save(7,'Annual',7),{...save(6,'Private',6),company:crypto.randomUUID()},
+    save(5,'Annual',5),save(4,'Private',4,{environmentId:crypto.randomUUID()}),save(3,'Annual',3),save(2,'Retail',3),base]
+  const trace=settingHistory(history,company,base,'calendar')
+  expect(trace.map(entry=>entry.version)).toEqual([1,2,3,5,7,9])
+  expect(trace[1]).toMatchObject({changed:true,status:'First evidence in this pair',row:{finding:'Competing changes'}})
+  expect(trace[2]).toMatchObject({changed:false,status:'Sequence unconfirmed'})
+  for(const entry of trace.slice(3))expect(entry).toMatchObject({gap:true,status:undefined,changed:false})
+  expect(JSON.stringify(trace)).not.toContain('Private')
+  expect(settingHistory(history,company,base,'calendar','2025-01-04')[2].status).toBe('Check coverage')
+  expect(settingHistory(history.slice(0,1),company,base,'calendar')[0].gap).toBe(true)
+  expect(history[0].version).toBe(9)
 })
 
 it('uses the reported read instant even if a ledger was pasted after review',()=>{

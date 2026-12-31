@@ -2,8 +2,8 @@ import { baselineReport } from './setup-baseline'
 import type { CompanyView, Proposal } from './company-design'
 import type { SetupFinding } from './setup-follow-up'
 
-function comparison(a:SetupFinding,b:SetupFinding){
-  if(!b.manual && !b.imported)return 'Evidence missing from latest save'
+function comparison(a:SetupFinding,b:SetupFinding,historical=false){
+  if(!b.manual && !b.imported)return historical?'Evidence missing from this save':'Evidence missing from latest save'
   if(!a.manual && !a.imported)return 'First evidence in this pair'
   if(!a.comparable || !b.comparable)return 'Check coverage'
   if((a.manual && a.imported) || (b.manual && b.imported))return 'Check multiple sources'
@@ -16,11 +16,28 @@ function comparison(a:SetupFinding,b:SetupFinding){
   const previous=a.manual?.value ?? a.imported?.value
   const current=b.manual?.value ?? b.imported?.value
   const interval=Date.parse(last)-Date.parse(first)
-  if(interval<0)return 'Latest save has older evidence'
+  if(interval<0)return historical?'This save has older evidence':'Latest save has older evidence'
   if(!interval)return previous===current?'No newer evidence':'Sequence unconfirmed'
   if(current===previous)return current===b.expected?'Still matches':'Still differs'
   if(current===b.expected)return 'Now matches'
   return previous===b.expected?'New difference':'Different again'
+}
+
+export function settingHistory(history:Proposal[],company:Parameters<typeof baselineReport>[0],base:Proposal,
+  key:SetupFinding['key'],effective?:string){
+  const entries:{version:number;date:string;owner:string;row:SetupFinding;gap:boolean;changed:boolean;status?:string}[]=[]
+  for(const record of [...history].reverse()){
+    if(record.version<base.version || record.company!==company.id)continue
+    const row=baselineReport(company,record.draft,base,effective)?.find(item=>item.key===key)
+    if(!row)continue
+    const previous=entries.at(-1)
+    const gap=previous?previous.version+1!==record.version:record.version!==base.version
+    const prior=gap?undefined:previous?.row
+    entries.push({version:record.version,date:record.date,owner:record.draft.owner,row,gap,
+      changed:!!prior && prior.target!==row.target,
+      status:prior && (prior.manual || prior.imported || row.manual || row.imported)?comparison(prior,row,true):undefined})
+  }
+  return entries
 }
 
 export function recheckSetup(view:{history:Proposal[];current:Pick<CompanyView['current'],'company'>},base:Proposal,effective?:string){
