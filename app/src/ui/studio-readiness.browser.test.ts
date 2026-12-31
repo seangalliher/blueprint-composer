@@ -66,6 +66,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
     for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
       let status: StudioConnectionStatus = { ...base, signedIn: false, onlineToolCount: 0, ready: false }
       let statusReadable = true
+      let directoryUnavailable=false
       let directoryChanged = false
       let tools = 12
       let capacityMode: 'known' | 'exhausted' | 'payg' | 'error' | 'held' = 'known'
@@ -95,6 +96,10 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
         if (request.method() === 'GET' && url.pathname === '/api/studio/connection') {
           if (!statusReadable) { await route.fulfill({ status: 503, json: { code: 'STUDIO_CALL_TIMEOUT', error: 'The connection could not be read.' } }); return }
           await route.fulfill({ json: status }); return
+        }
+        if (directoryUnavailable && url.pathname === '/api/studio/connection/environments') {
+          await route.fulfill({json:{environments:[sandbox,{...sandbox,id:sandbox.id.toUpperCase()}]}})
+          return
         }
         if (request.method() === 'GET' && url.pathname === '/api/studio/connection/environments') { await route.fulfill({ json: { environments: (onlyProduction ? [production] : listed).map(row=>row.id===status.environment?.id ? {...row,id:row.id.toUpperCase(),...(directoryChanged?{type:'Production'}:{})} : row) } }); return }
         if (request.method() === 'POST' && url.pathname === '/api/studio/connection/environment') {
@@ -269,6 +274,17 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await expectNoAccessibilityViolations(page, `ready at ${viewport.width}px`)
       await page.screenshot({ path: join(artifacts, `ready-${viewport.width}.png`) })
 
+      directoryUnavailable=true
+      await page.getByRole('button',{name:'Refresh'}).click()
+      await uiExpect(readiness.getByRole('status')).toContainText('Refresh to check the environment list')
+      await uiExpect(readiness).not.toContainText('539,624.28')
+      await uiExpect(page.getByRole('button',{name:'Check capacity'})).toHaveCount(0)
+      await noOverflow('unconfirmed target')
+      directoryUnavailable=false
+      await page.getByRole('button',{name:'Refresh'}).click()
+      await uiExpect(readiness).toContainText('Its Copilot Credit capacity has not been read')
+      await page.getByRole('button',{name:'Check capacity'}).click()
+      await uiExpect(readiness).toContainText('539,624.28')
       // The directory can change before the next status poll. Never present
       // cached sandbox checks as evidence for the conflicting entry.
       directoryChanged = true
@@ -328,12 +344,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(readiness.locator('li').nth(1)).toContainText('Maker Dev (Developer).')
       await uiExpect(environment).toHaveValue(developer.id)
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
       await uiExpect(readiness.getByRole('status')).not.toContainText('Not ready yet')
       status = { ...selected, account: 'someone.else@example.test' }
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(readiness.locator('li').nth(0)).toContainText('someone.else@example.test')
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
       await uiExpect(readiness.getByRole('status')).not.toContainText('Not ready yet')
       status = selected
       await page.getByRole('button', { name: 'Refresh' }).click()
@@ -367,12 +383,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await page.getByRole('button', { name: 'Check environment workflows (read-only)' }).click()
       await uiExpect(changedWhileReading).toBeVisible()
       await uiExpect(readiness.locator('li').nth(1)).toContainText('Maker Dev (Developer).')
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
       expect(inventoryAsked.at(-1)).toBe('sbx-1')
       status = selected
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(readiness.locator('li').nth(1)).toContainText('Finance Demo (Sandbox).')
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
 
       // What was recorded before is not kept either when the connection cannot be read again after the service refused the read.
       inventoryMode = 'error'
@@ -384,13 +400,16 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await page.getByRole('button', { name: 'Check environment workflows (read-only)' }).click()
       await uiExpect(changedWhileReading).toBeVisible()
       await uiExpect(page.getByRole('alert').filter({ hasText: 'The connection could not be read.' })).toBeVisible()
-      expect((await checks())[6]).toBe(unread)
-      await uiExpect(readiness.getByRole('status')).not.toContainText('Not ready yet')
+      await uiExpect(page.getByText('Connection unconfirmed',{exact:true})).toBeVisible()
+      await uiExpect(readiness).toHaveCount(0)
+      await uiExpect(page.getByRole('button',{name:'Check capacity'})).toHaveCount(0)
+      await uiExpect(page.getByRole('button',{name:'Use environment'})).toHaveCount(0)
+      await uiExpect(changedWhileReading).toBeVisible()
       statusReadable = true
       status = selected
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(readiness.locator('li').nth(1)).toContainText('Finance Demo (Sandbox).')
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
 
       // Another tab selected an environment whose tools are not online. The service says that the read was for another environment, which is
       // not the failure of the one that the page shows, and the page reads the connection again and shows what the new environment lacks.
@@ -402,12 +421,12 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await page.getByRole('button', { name: 'Check environment workflows (read-only)' }).click()
       await uiExpect(readiness.locator('li').nth(1)).toContainText('Maker Dev (Developer).')
       await uiExpect(readiness.getByRole('status')).toHaveText('Not ready yet: Check that you can make agents in this environment, then select Refresh.')
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
       expect(inventoryAsked.at(-1)).toBe('sbx-1')
       status = selected
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(readiness.locator('li').nth(1)).toContainText('Finance Demo (Sandbox).')
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
 
       status = { ...selected, signInKey: 'a'.repeat(32) }
       await page.getByRole('button', { name: 'Refresh' }).click()
@@ -424,7 +443,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       await inspected.first().click()
       await uiExpect(changedWhileReading).toBeVisible()
       await uiExpect(inspected).toHaveCount(0)
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
       const id = page.getByLabel('Process agent ID')
       const inspect = page.getByRole('button', {name:'Check performance'})
       await id.fill('invalid')
@@ -456,7 +475,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       status = selected
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(readiness.locator('li').nth(0)).toContainText(`Signed in as ${account}.`)
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
       await uiExpect(readiness.getByRole('status')).not.toContainText('Not ready yet')
 
       // A read that is still waiting when the page is shown another connection is given up, and what it would have said is not recorded
@@ -477,7 +496,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       status = selected
       await page.getByRole('button', { name: 'Refresh' }).click()
       await uiExpect(readiness.locator('li').nth(1)).toContainText('Finance Demo (Sandbox).')
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
 
       // The same when the page sees the connection end and begin again as the same account in the same environment: the read that was
       // waiting for the connection that ended does not say anything about the new one when it is answered.
@@ -496,7 +515,7 @@ it.skipIf(process.env.PBC_CATALOG_UI_TEST !== '1')('guides a person from sign-in
       heldInventory.splice(0).forEach(release => release())
       await expect.poll(() => inventoryAnswered).toBe(answeredAfterReconnect + 1)
       await page.evaluate(() => new Promise<void>(resolve => { setTimeout(resolve, 100) }))
-      expect((await checks())[6]).toBe(unread)
+      await uiExpect(readiness.locator('li').nth(6)).toHaveText(unread)
       await uiExpect(readiness.getByRole('status')).not.toContainText('Not ready yet')
       inventoryMode = 'known'
       await page.getByRole('button', { name: 'Check environment workflows (read-only)' }).click()

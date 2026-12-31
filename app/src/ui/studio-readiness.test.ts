@@ -145,6 +145,12 @@ it('prefers a reported maker role in a dedicated test environment while keeping 
 })
 
 describe('readiness', () => {
+  it('does not reuse capacity, author access or successful workflow reads when the connected target is absent',()=>{
+    const result=evaluateReadiness({...ready,environment:{...sandbox,canAuthor:true}},capacity,workflowsRead,false)
+    expect(result.ready).toBe(false)
+    expect(result.summary).toContain('Refresh to check the environment list')
+    expect(states(result)).toBe('signed-in:pass environment:pass allowed:fail tools:unknown contract:unknown capacity:unknown workflows:unknown')
+  })
   it('requires reselection when the same environment has conflicting types',()=>{
     const environment={...sandbox,typeConflict:true as const}
     const result=evaluateReadiness({...ready,environment},capacity,workflowsRead)

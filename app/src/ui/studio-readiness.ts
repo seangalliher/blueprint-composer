@@ -147,11 +147,11 @@ export function connectionScope(status: Pick<StudioConnectionStatus, 'ready' | '
  * does not block, because the service decides, and neither does an exhausted prepaid capacity when pay-as-you-go is on, which is the
  * rule that authoring itself applies. A list of workflows that could not be read does block: the environment did not answer.
  */
-export function evaluateReadiness(status: StudioConnectionStatus | null, capacity?: StudioCreditCapacity | null, workflows?: WorkflowsRead | null): Readiness {
+export function evaluateReadiness(status: StudioConnectionStatus | null, capacity?: StudioCreditCapacity | null, workflows?: WorkflowsRead | null, listed = true): Readiness {
   const signedIn = status?.signedIn === true
   const environment = status?.environment
   const allowedTypes = status?.allowedEnvironmentTypes ?? DEFAULT_ALLOWED_TYPES
-  const environmentOk = signedIn && environment !== undefined && !environment.typeConflict && status?.environmentAllowed === true
+  const environmentOk = signedIn && listed && environment !== undefined && !environment.typeConflict && status?.environmentAllowed === true
   const unknown = (id: ReadinessCheck['id'], label: string, detail: string, next?: string): ReadinessCheck => ({ id, label, state: 'unknown', detail, ...(next ? { next } : {}) })
   const checks: ReadinessCheck[] = []
 
@@ -165,6 +165,11 @@ export function evaluateReadiness(status: StudioConnectionStatus | null, capacit
   else checks.push({ id: 'environment', label: 'Environment selected', state: 'fail', detail: 'No environment is selected.', next: 'Choose an environment in the list and select Use environment.' })
 
   if (!signedIn || !environment) checks.push(unknown('allowed', 'Environment type allowed', 'Select an environment first.'))
+  else if (!listed) checks.push({
+    id:'allowed', label:'Environment list', state:'fail',
+    detail:'The current list has not confirmed this environment.',
+    next:'Select Refresh to check the environment list. If the target is still missing, check access or choose another sandbox.',
+  })
   else if (environment.typeConflict) checks.push({
     id: 'allowed', label: 'Environment type', state: 'fail',
     detail: 'Studio and the directory reported different types for this environment.',

@@ -692,6 +692,7 @@ export function StudioMcpPanel({
     } else if (previous?.environment?.id !== value?.environment?.id) {
       // Refresh can discover a target selected in a different window.
       envAbortRef.current?.abort()
+      setEnvironments([])
       setSelectedEnvId(value?.environment?.id ?? '')
     }
     statusRef.current = value
@@ -753,6 +754,7 @@ export function StudioMcpPanel({
           setError(null)
           return
         }
+        setStatus(null)
         setError(failure instanceof Error ? failure.message : 'Could not read Copilot Studio MCP status.')
       })
     return () => controller.abort()
@@ -764,6 +766,21 @@ export function StudioMcpPanel({
     const timer = window.setInterval(() => setRefreshTick(tick => tick + 1), 2500)
     return () => window.clearInterval(timer)
   }, [mcpEnabled, status?.signingIn])
+
+  function discardTargetReads(){
+    abandonInventoryRead()
+    capacityAbortRef.current?.abort()
+    importAbortRef.current?.abort()
+    setReadinessCapacity(null)
+    setWorkflowsOutcome(null)
+    setInventory(null)
+    setInventoryError(null)
+    setImportedInspection(null)
+    setImportingWorkflowId(null)
+    setImportError(null)
+    setShowAllUnrepresented(false)
+    setProbeSummary(null)
+  }
 
   // Load environments once signed in (independent of local dropdown selection changes).
   const activeEnvironmentId = status?.environment?.id
@@ -782,6 +799,7 @@ export function StudioMcpPanel({
         // credit evidence and deployment pins. Names never identify a target.
         const list = rows.map(row => activeEnvironmentId && row.id.toLowerCase() === activeEnvironmentId.toLowerCase()
           ? { ...row, id: activeEnvironmentId } : row)
+        if(activeEnvironmentId && !list.some(row=>row.id===activeEnvironmentId))discardTargetReads()
         setEnvironments(list)
         if (list.length > 0) {
           const preferred = (activeEnvironmentId && list.some(env => env.id === activeEnvironmentId) ? activeEnvironmentId : undefined)
@@ -794,6 +812,7 @@ export function StudioMcpPanel({
       })
       .catch(failure => {
         if (controller.signal.aborted || connectionEpochRef.current !== epoch) return
+        discardTargetReads()
         setEnvironments([])
         setSelectedEnvId('')
         setError(failure instanceof Error ? failure.message : 'Could not list Copilot Studio environments.')
@@ -856,7 +875,7 @@ export function StudioMcpPanel({
       const current = statusRef.current
       if (!scope || !current?.environment) return 'Select your Studio environment again.'
       const next = await fetchStudioMcpCapacity(fetch, controller.signal,current.environment.id,current.signInKey)
-      if (connectionEpochRef.current === epoch && scope && scope===connectionScope(statusRef.current)) setReadinessCapacity(next)
+      if (!controller.signal.aborted && connectionEpochRef.current === epoch && scope && scope===connectionScope(statusRef.current)) setReadinessCapacity(next)
       return undefined
     } catch (failure) {
       if (connectionEpochRef.current !== epoch || scope!==connectionScope(statusRef.current)) return undefined
@@ -1045,7 +1064,7 @@ export function StudioMcpPanel({
   const active = reconcileEnvironment(status?.environment, activeListed)
   const conflict = active?.typeConflict
   const candidates = environments.map(row => active && row === activeListed ? { ...row, ...active, name: row.name } : row)
-  const readiness = evaluateReadiness(status && active ? { ...status, environment: active } : status, capacityForEnvironment, workflowsRead)
+  const readiness = evaluateReadiness(status && active ? { ...status, environment: active } : status, capacityForEnvironment, workflowsRead, !!activeListed)
   const failed=readiness.checks.find(c=>c.state==='fail')
   const blocks=new Map<string,string>()
   if(failed && status?.environment)blocks.set(status.environment.id,failed.next??failed.detail)
@@ -1068,8 +1087,12 @@ export function StudioMcpPanel({
         <div className="tool-group">
           {bridgeMissing ? (
             <Badge tone="warning">Connector not installed</Badge>
+          ) : !status && error ? (
+            <Badge tone="warning">Connection unconfirmed</Badge>
           ) : conflict ? (
             <Badge tone="warning">Check environment type</Badge>
+          ) : status?.ready && !activeListed ? (
+            <Badge tone="warning">Check environment list</Badge>
           ) : status?.ready ? (
             <Badge tone="success">Connected ({status.environment?.name})</Badge>
           ) : status?.signingIn ? (
@@ -1093,6 +1116,8 @@ export function StudioMcpPanel({
 
       {error && <div className="inline-alert" role="alert"><CircleAlert size={16} /><span>{error}</span></div>}
 
+      {!status && error && <p>Select Refresh to check your Studio connection before continuing.</p>}
+      {!status && inventoryError===CONNECTION_CHANGED_WHILE_READING && <p role="alert">{inventoryError}</p>}
       {status && (
         <div className="studio-mcp-connection">
           {status.rememberStudio !== undefined && (
@@ -1208,7 +1233,7 @@ export function StudioMcpPanel({
                   <span>Environment type &ldquo;{status.environment.type ?? 'unknown'}&rdquo; is not allowed for authoring. Choose a sandbox, developer, or trial environment.</span>
                 </div>
               )}
-              {status.ready && !conflict && !pendingTarget && (
+              {status.ready && activeListed && !conflict && !pendingTarget && (
                 <div className="tool-group">
                   {status.contractVerified === false ? (
                     <button type="button" className="button button-primary" disabled={anythingBusy} onClick={() => void handleVerifyContract()}>
@@ -1233,7 +1258,7 @@ export function StudioMcpPanel({
             </>
           )}
           {!pendingTarget && <StudioReadiness heading={Heading==='h3'?'h4':'h5'} readiness={readiness} />}
-          {deployment && status.ready && !conflict && (
+          {deployment && status.ready && activeListed && !conflict && (
             <div className="tool-group">
               <button type="button" className="button button-secondary"
                 disabled={pendingTarget || inventoryBusy || anythingBusy}
@@ -1250,12 +1275,12 @@ export function StudioMcpPanel({
               </span>
             </div>
           )}
-          {status.ready && !conflict && status.signInKey && status.environment?.type?.toLowerCase() === 'sandbox' && (
+          {status.ready && activeListed && !conflict && status.signInKey && status.environment?.type?.toLowerCase() === 'sandbox' && (
             <div hidden={pendingTarget}>
               <ProcessInspection key={JSON.stringify([status.signInKey, status.environment.id])} environment={status.environment.id} signInKey={status.signInKey} disabled={anythingBusy || pendingTarget} />
             </div>
           )}
-          {status.ready && !conflict && !pendingTarget && (
+          {status.ready && activeListed && !conflict && !pendingTarget && (
             <div className="tool-group">
               <button type="button" className="text-button" disabled={anythingBusy} onClick={() => void handleCheckCapacity()}>
                 {busyAction === 'capacity' ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}
@@ -1295,7 +1320,7 @@ export function StudioMcpPanel({
         />
       )}
 
-      {!deployment && status?.ready && !conflict && !pendingTarget && (
+      {!deployment && status?.ready && activeListed && !conflict && !pendingTarget && (
         <div className="studio-mcp-retained">
           <div className="tool-group">
             <button

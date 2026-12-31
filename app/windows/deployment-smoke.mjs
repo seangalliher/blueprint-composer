@@ -95,6 +95,7 @@ try {
   const envs = ['West','East'].map((name,i)=>({id:'11111111-1111-4111-8111-11111111111'+i, name, type:'Sandbox',canAuthor:true}))
   const maker={...envs[0],name:'Maker',type:'Developer',id:'41111111-1111-4111-8111-111111111111'}
   const twin={...envs[1],id:'31111111-1111-4111-8111-111111111111'}
+  let listMissing=false
   let env=envs[0]
   const signInKey='a'.repeat(32)
   const now=new Date().toISOString()
@@ -141,7 +142,7 @@ try {
         evidence:{app:'candidate',runtime:'management',skill:'unseen',businessSkill:'unseen'}})
     }
     if(path.endsWith('/connection'))return reply(status())
-    if(path.endsWith('/environments'))return reply({environments:[maker,...envs,twin]})
+    if(path.endsWith('/environments'))return reply({environments:listMissing?[]:[maker,...envs,twin]})
     if(path.endsWith('/environment')){
       env=envs.find(e=>e.id===req.postDataJSON().environment)
       return reply(status())
@@ -426,6 +427,23 @@ try {
   await expect(readiness).toContainText('No workflows were found in what could be read of West.')
   await expect(readiness).toContainText('1 entry could not be read')
   expect(inventoryChecks).toEqual([['GET',env.id],['GET',env.id]])
+  listMissing=true
+  const refreshDirectory=page.locator('.studio-mcp-heading').getByRole('button',{name:'Refresh',exact:true})
+  await refreshDirectory.click()
+  await expect(readiness).toContainText('Refresh to check the environment list')
+  await expect(readiness).not.toContainText('1 entry could not be read')
+  await expect(workflowCheck).toHaveCount(0)
+  await expect(button('Check capacity')).toHaveCount(0)
+  await expect(button('Use environment')).toBeDisabled()
+  await checkAccess(page,'Missing Studio target')
+  listMissing=false
+  await refreshDirectory.click()
+  await expect(readiness).toContainText('Maker access reported')
+  await expect(readiness).toContainText('The workflows of this environment have not been read')
+  expect(inventoryChecks).toEqual([['GET',env.id],['GET',env.id]])
+  await workflowCheck.click()
+  await expect(readiness).toContainText('what could be read of West')
+  expect(inventoryChecks).toEqual([['GET',env.id],['GET',env.id],['GET',env.id]])
   expect(writes).toEqual([])
   await page.locator('.deploy-settings > summary').click()
   await validate()

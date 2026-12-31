@@ -960,6 +960,9 @@ another draft. Changing the environment clears the comparison.
 
 1. Expand environment settings and sign in. For a long list, open
    **Compare environments**. Search by name, type, region or environment ID.
+   If you see **Check environment list**, select **Refresh**. A missing entry
+   can reflect directory access or a temporary failure. Confirm the environment
+   ID before switching. Recheck capacity and workflows after access returns.
    **Choose target** returns focus to the picker. Check the ID, especially
    when names repeat. Only **Use environment** switches the connection.
    While you choose, Composer hides the previous target's readiness checks.

@@ -249,3 +249,12 @@ connection. Mark other entries as unchecked. If the bridge omits explicit defaul
 or author access information, display that gap. Treat a successful read as evidence
 of connectivity only. A suggested sandbox is a candidate for checking, never proof
 of write access. Suppress recommendations with known blockers.
+
+## Loss of the active target (#5)
+
+A connection status alone cannot establish that the current account can still
+see the environment. If the directory omits it or cannot be read, withhold
+readiness and discard cached capacity, workflow counts and inspection data.
+Do not interpret this as deletion or a particular permission change. Require
+a fresh directory result for the same ID and new explicit reads for counts.
+A failed connection refresh also invalidates the displayed session.
