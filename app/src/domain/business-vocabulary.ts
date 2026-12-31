@@ -30,7 +30,10 @@ const relationships:Record<Relation,string>={
 }
 
 export async function businessVocabulary(text:string,inputs:ProcessPack[]){
-  const source=await openManifest(text,inputs)
+  return vocabularyFor(await openManifest(text,inputs))
+}
+
+export function vocabularyFor(source:OpenModel){
   const {model,digest}=source
   const origin={source:model.source,revision:model.revision,digest}
   const rules=modelRules()

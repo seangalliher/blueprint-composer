@@ -1,11 +1,14 @@
 import {readFileSync,statSync} from 'node:fs'
 import {draftModel,modelInputs,openManifest,resolveObject} from '../src/domain/company-manifest.js'
+import {explainAgent} from '../src/domain/agent-explanation.js'
 import {businessVocabulary} from '../src/domain/business-vocabulary.js'
 import {canonicalJson,PACK_LIMITS} from '../src/domain/process-packs.js'
 
 async function inspect(){
   const vocabulary=process.argv[2]==='--vocabulary'
-  const [file,...inputs]=process.argv.slice(vocabulary?3:2)
+  const explain=process.argv[2]==='--explain'
+  const scenario=explain && process.argv[4]==='--scenario'
+  const [file,...inputs]=process.argv.slice(scenario?6:explain?4:vocabulary?3:2)
   if(!file || !inputs.length || inputs.length>50)throw Error()
   let total=0
   const read=(path:string)=>{
@@ -15,6 +18,11 @@ async function inspect(){
     return readFileSync(path,'utf8')
   }
   const text=read(file),packs=inputs.flatMap(path=>modelInputs(read(path)))
+  if(explain){
+    const report=await explainAgent(text,packs,process.argv[3],scenario?read(process.argv[5]):undefined)
+    console.log(JSON.stringify(report,null,2))
+    return
+  }
   if(vocabulary){
     console.log(canonicalJson(await businessVocabulary(text,packs)))
     return
@@ -32,6 +40,8 @@ async function inspect(){
   console.log('Design only. Review licensing and private information before sharing.')
 }
 inspect().catch(()=>{
-  console.error('Cannot resolve model. Check the manifest, permissions, relationships and exact public collection files.')
+  console.error(process.argv[2]==='--explain'
+    ? 'Cannot trace this agent. Check its code, model, exact collection and optional rehearsal revision.'
+    : 'Cannot resolve model. Check the manifest, permissions, relationships and exact public collection files.')
   process.exitCode=1
 })

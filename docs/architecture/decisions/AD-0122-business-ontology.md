@@ -102,6 +102,13 @@ explicit reconciliation. Local bindings may be resolved separately but
 must never enter this public vocabulary. This experiment does not enable
 Fabric exchange or change the Alpha user interface.
 
+For #158 derive the design explanation from that same validated view. Use
+workflow edges to find possible paths to human review and exact step IDs to
+identify the agent task. Do not infer permission or actual execution from
+a path. A rehearsal requires its separately validated scenario and may
+never fill in an operating result. Keep the public command free of private
+workspace inputs.
+
 ## Validation
 
 Use the offline Summit Pumps fixture to trace AG-104 to the review step in

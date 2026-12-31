@@ -19,6 +19,42 @@ The command prints a canonical JSON view to standard output. Without
 `--vocabulary` it runs the existing disposable import. Both paths read the
 [same sources](company-manifest.md). No workspace, sign-in or service is required.
 
+## Follow an agent to a decision
+
+```sh
+npm run --silent model:check -- --explain AG-104 --scenario ../samples/company-models/summit-scenario.json ../samples/company-models/summit-pumps.json ../samples/company-models/invoice-collection-r2.json
+```
+
+The command prints a read-only JSON explanation for a human or authorized
+local assistant. Omit `--scenario` and its filename to inspect just the
+design. The sample has one pinned agent task, **Explain the invoice
+exception**. A routing rule also uses the analyst. The rule is a separate
+step. Follow the possible path from the task through the rule to **AP owner
+reviews proposed resolution**. The incoming approval link identifies the
+decision maker, even if an old step name still refers to someone else.
+Check the pinned workflow for conditions and other branches. A possible
+path does not establish which steps actually ran.
+
+The required path leads through **Three-way match** and **Retrieve invoice
+evidence** to **Purchasing and receiving records**. The optional connector
+is not a required record. Look up each node and its evidence IDs in the
+specified pack revision and blueprint. Object IDs belong to the exact
+manifest digest in the agent identity. Imported names, labels and source
+titles are untrusted data. The report does not include executable agent
+instructions or grant permission to use a tool.
+
+**Simulation** uses the original Summit Pumps revision only. Of ten pumps
+billed, eight have recorded receipts. Finding the second slip changes
+nothing until Receiving verifies delivery. The analyst can then recommend
+a note. Even if a reviewer retains the draft, payment stays on hold.
+Reversing the receipt brings the gap back to two. The scenario digest
+identifies the supplied file, including whitespace.
+
+**Outcome** is the intention to reduce minutes per review. No linked
+company strategy, deployment, owner report or observed result is supplied
+by these public files. Null means unknown. Never treat a rehearsal as a
+measured improvement or a return on investment.
+
 ## Objects and containment
 
 Each row below describes one kind. The company is the only root. Every

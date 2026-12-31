@@ -27,6 +27,9 @@ cd app
 npm run model:check -- ../samples/company-models/summit-pumps.json ../samples/company-models/invoice-collection-r2.json
 ```
 
+To see who reviews an agent recommendation, [trace AG-104 offline](../../docs/implementation/business-vocabulary.md#follow-an-agent-to-a-decision).
+The optional scenario follows two receipts through review and reversal.
+
 Expect 29 objects, 19 relationships and one disposable draft. Try replacing
 the second path with the earlier bundled sample in `../samples/collections`.
 The check should fail because its collection revision and digest differ.
