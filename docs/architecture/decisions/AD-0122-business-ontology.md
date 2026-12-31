@@ -123,6 +123,18 @@ Require the review digest covering the entire proposed bundle before writing
 a new output directory. Test the bytes independently of the producer. This
 offline path makes no promise about a preview service's import result.
 
+### Private comparison decision for #160
+
+Retain manual exchange only. The [permission and format review](../../implementation/fabric-drift.md)
+rules out a connected client for this read-only purpose. Compare explicitly
+mapped concepts in two manually exported Turtle files with separately
+declared key and unit metadata. Require an approved baseline, exact private
+scope, current access, review rights, complete coverage and fresh evidence.
+Keep the offline checker independent of the app, telemetry, prompt assembly
+and shared pack publication. Emit only public vocabulary names and fixed
+diagnostic categories. A review token can request a local proposal. It
+cannot apply changes or confer any remote authority.
+
 ## Validation
 
 Use the offline Summit Pumps fixture to trace AG-104 to the review step in
