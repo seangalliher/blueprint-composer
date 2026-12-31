@@ -109,6 +109,13 @@ a path. A rehearsal requires its separately validated scenario and may
 never fill in an operating result. Keep the public command free of private
 workspace inputs.
 
+A separate in-process reader may join an authorized store's actual adoption
+receipt to the exact local company, process and blueprint versions. Never
+accept a caller's reported match as proof. Read the company's own operating
+review and use the existing independent receipt verifier. Recheck identity
+after asynchronous work. Leave private results outside the public command
+and all portable files.
+
 ## Validation
 
 Use the offline Summit Pumps fixture to trace AG-104 to the review step in

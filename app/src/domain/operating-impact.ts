@@ -17,7 +17,7 @@ const targetLink=z.strictObject({
   measure:z.enum(['context','minutes','reopened']),
 })
 export type TargetLink=z.infer<typeof targetLink>
-export function operatingTargets(model:BusinessModel|null,report:Report){
+export function operatingTargets(model:BusinessModel|null,report:Pick<Report,'company'|'process'|'version'|'blueprint'|'revision'>){
   if(!model || model.companyId!==report.company)return []
   const link={processId:report.process,processVersion:report.version,blueprintId:report.blueprint,blueprintVersion:report.revision}
   const capabilities=new Map(model.capabilities.filter(c=>c.processes.some(p=>sameRevision(p,link))).map(c=>[c.id,c.name]))

@@ -55,6 +55,49 @@ company strategy, deployment, owner report or observed result is supplied
 by these public files. Null means unknown. Never treat a rehearsal as a
 measured improvement or a return on investment.
 
+## Check a private company copy
+
+A developer with an already authorized [workspace store](../../app/server/store.ts)
+can call [companyAgentTrace](../../app/server/company-agent-trace.ts) in process.
+It has no HTTP endpoint and is deliberately absent from the public command.
+Do not send the private result to a hosted assistant or include it in a
+blueprint export.
+
+```ts
+const report = await companyAgentTrace(store, {
+  company: company.id, companyVersion: company.version,
+  copy: adoptionReceipt.id, code: 'AG-104',
+  process: process.id, processVersion: process.version,
+  blueprint: blueprint.id, blueprintVersion: blueprint.version,
+  // Optional. Use the existing independent case review request.
+  review: { process: process.id, review: row.previous, recorded: row.recorded,
+    cutoff: new Date().toISOString().slice(0,10), receipt },
+})
+```
+
+Use a process-bearing adoption from the same workspace. An asset-only copy
+does not establish a process assignment. Stale selections, missing agent
+tasks, wrong companies and superseded reviews require a fresh selection.
+
+- **design** describes the original model. **local** shows the company's
+  current task, process owner, reviewer, approval lanes, strategy objectives
+  and workflow links. Review current responsibilities separately from the
+  original AP owner role. A published label on a manually linked workflow
+  cannot establish verified publication. Saved checks are historical.
+- **ownerClaims** preserves the review's population, site, reporting windows,
+  coverage, original target and reported totals. Changes to today's strategy
+  do not rewrite a past target. Without a receipt these figures remain claims.
+- **observed** carries the [independent review](operating-receipts.md) when
+  available. Check status before relying on it. Only matching case totals
+  and comparable periods yield **change** in staff minutes per case. Disputes,
+  incomplete coverage and unavailable evidence suppress the change. An
+  invalid receipt stops the read. A step visit can repeat within a case
+  and does not identify who executed it or prove a financial return.
+
+Run `npx vitest run server/model-adoption.test.ts` from `app` for a disposable
+two-company example. The synthetic reviewer key is test-only. This is
+functional verification, not independent evidence of actual savings.
+
 ## Objects and containment
 
 Each row below describes one kind. The company is the only root. Every
