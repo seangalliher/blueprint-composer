@@ -1,3 +1,11 @@
+#stories label, #stopNumber { display:block; margin:10px 0 6px }
+#stories input[type=file] {width:100%;font-size:14px}
+#stories label:has(input) {display:flex;align-items:center;min-height:44px;gap:10px}
+#silent {min-width:20px;min-height:20px}
+#stories p {margin:10px 0}
+#caption {padding:10px;border-left:3px solid var(--pbc-link);background:var(--pbc-bg-elevated)}
+#stories .line {gap:5px}
+#storyCredit, #audioNote {font-size:14px;color:var(--pbc-text-muted)}
 #missing {
   max-width: 34rem;
   margin: 6vh auto;

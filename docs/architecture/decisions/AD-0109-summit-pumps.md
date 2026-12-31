@@ -89,6 +89,23 @@ Keep preview and adoption checks aligned with the fixture revision and renderer 
 
 Independent demo implementations are faster initially but allow labels, decisions and numbers to drift. Sharing a complete application would expose editing and runtime dependencies in the public preview. Sharing validated data and read-only rendering instead requires compatibility tests and version management, while letting each surface keep its own navigation and permissions.
 
+## Optional story beside a company example (#165)
+
+For the Explorer study, keep the story in a separate, versioned JSON file.
+Bind it to the public source, revision, process and model digest where present.
+Validate it against the open model before use. A stop can select an object
+and suggest a view. It cannot direct operations, change the blueprint or
+provide evidence. A missing object skips the stop with an explanation.
+A different revision rejects the whole story.
+
+Keep recordings separate and require explicit local selection. Check rights
+metadata, duration, digest and the PCM format before playback. Provide a
+caption and text alternative without media. No remote URLs, script, stored
+credentials, customer attachments or environment bindings. Only reviewed
+fictional examples belong in this study. Authors must check rights and
+privacy of free text and speech before distribution. The player cannot
+verify authorship or detect every disclosure.
+
 ## Optional floor plan for local examples (#138)
 
 Keep the original v1 download byte-for-byte stable. An explicit choice of

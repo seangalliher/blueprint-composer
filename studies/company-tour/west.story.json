@@ -1,0 +1,30 @@
+{
+  "format": "composer.story/v1",
+  "source": "018a023d-3bb0-42a1-8911-000000000001",
+  "revision": 1,
+  "process": "local-process-employee-equipment-request",
+  "title": "An equipment request across teams",
+  "language": "en-US",
+  "author": "Company Composer contributors",
+  "license": "CC-BY-4.0",
+  "stops": [
+    {
+      "object": "workplace",
+      "text": "West Advisory · Workplace services",
+      "caption": "A remote employee needs equipment. Workplace services starts with the request.",
+      "seconds": 7
+    },
+    {
+      "object": "equipment-catalog",
+      "text": "Business operations · Catalog check",
+      "caption": "Check the approved catalog and available stock before proposing what to supply.",
+      "seconds": 8
+    },
+    {
+      "object": "shared-review",
+      "text": "Shared services · Independent manager",
+      "caption": "Follow the request to the independent manager. This human review is shared across teams.",
+      "seconds": 9
+    }
+  ]
+}

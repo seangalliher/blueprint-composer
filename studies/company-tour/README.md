@@ -4,6 +4,42 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Guided stories (#165)
+
+In **dist/Explorer.html**, dismiss the invoice invitation, choose Summit Pumps
+or West Advisory and expand **Guided stories** beside the selected object.
+Choose **Open example story**, then **Play story**. Use the
+**Previous stop** and **Next stop** buttons to read at your own pace.
+Playback starts muted. Clear **Mute narration** to hear a supplied recording
+or, for stops with no recording specified, an available local voice matching
+the language. Slower voices get up to 30 extra seconds to finish. Changing speed
+restarts device speech for the current caption. All text works in the 2D plan.
+
+To write a story, choose **Save story JSON** and edit the downloaded copy.
+See [Summit Pumps](summit.story.json) and [West Advisory](west.story.json).
+Select your edited file with any recordings in the same file picker.
+The original blueprint and the story travel separately. Saving the story
+keeps credits, references and skipped stops, without bundling the recordings.
+
+- Keep the `composer.story/v1` format, source, revision, process and digest
+  (when present) matched to the preview. Set title, language (such as en-US),
+  author and license. Use CC-BY-4.0 or CC0-1.0 for both story and recording credits.
+- Supply 1–32 stops in order. Each needs an existing object ID, a plain text
+  alternative (`text`), a `caption` and whole `seconds` from 3 to 90. Optional
+  `camera` hints are `fit` for the spatial view and `plan` to switch to 2D.
+  Unknown objects are listed and skipped. A wrong revision or no matching
+  objects prevents playback. Limit prose fields to 500 characters each
+  and the UTF-8 JSON file to 64 KiB.
+- Optional `audio` needs `file` (for example `intro.wav`), `author`, `license`
+  and `digest` (prefix `sha256:` followed by the lowercase SHA-256 of the file).
+  Use a simple filename with letters, numbers, underscores or hyphens.
+  Supply mono 16-bit PCM WAV, 8000–48000 Hz, standard 44-byte header without
+  metadata, no longer than the stop, up to 32 MiB total. Missing or invalid
+  recordings leave captions available. No external audio is fetched.
+- Use only public synthetic examples. Check redistribution rights and review
+  all speech and text yourself. Format validation cannot detect private
+  information in a caption or recording.
+
 ## Trace the invoice (#163)
 
 On a first visit to **dist/Explorer.html**, choose **Trace the invoice**

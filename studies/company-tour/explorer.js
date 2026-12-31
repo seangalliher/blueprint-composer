@@ -1,3 +1,4 @@
+import { storyPlayer } from './story-player.js'
 import { invoiceGuide } from './invoice-guide.js'
 import { assemble, supportsReview } from './assembly.mjs'
 import { createScene } from './explorer-scene.js'
@@ -29,6 +30,16 @@ let model,
   timer,
   renderer,
   spatial = false
+const player = storyPlayer(
+  el,
+  () => model,
+  (stop) => {
+    if (stop.camera === 'plan') view(false, false)
+    select(stop.object, false)
+    if (spatial && stop.camera === 'fit') renderer.fit()
+  },
+  pause,
+)
 const guide = invoiceGuide({
   el,
   inspect: () => ({ id: active.id, index, spatial }),
@@ -79,6 +90,7 @@ function original() {
   return model.frames === frames && supportsReview(model, review)
 }
 function pause() {
+  player.pause()
   el('center').removeAttribute('data-playing')
   clearInterval(timer)
   el('runBuild').textContent = stages && layer === stages.length - 1 ? 'Replay build' : 'Play build'
@@ -419,6 +431,7 @@ function setLayer(n) {
   display = layer < 0 ? model : stages[layer].display
   el('build').textContent =
     layer >= 0 ? 'Exit build' : returnLayer === undefined ? 'Build the model' : 'Return to build'
+  player.reset(model, layer < 0 && frames === model.frames)
   guide.reset(layer < 0 && original())
   el('timeline').hidden = layer >= 0
   el('assembly').hidden = layer < 0
@@ -610,6 +623,7 @@ el('play').onclick = () => {
     return
   }
   if (index === frames.length - 1) tick(0, false)
+  player.pause()
   el('center').dataset.playing = 'true'
   el('play').textContent = 'Pause case'
   timer = setInterval(() => tick(index + 1, false), 5200)

@@ -1,0 +1,38 @@
+{
+  "format": "composer.story/v1",
+  "source": "summit-pumps",
+  "revision": 1,
+  "process": "resolve",
+  "digest": "sha256:f78bf1bc9c17787d215162d881a134c7e85e7eda0ee98c89d5598dd0023fd7a9",
+  "title": "Why the invoice stopped",
+  "language": "en-US",
+  "author": "Company Composer contributors",
+  "license": "CC-BY-4.0",
+  "stops": [
+    {
+      "object": "records",
+      "text": "Shared services · Purchasing and receiving records",
+      "caption": "Ten pumps were billed. Only eight appear in the first receipt. Finance puts the invoice on hold.",
+      "seconds": 10,
+      "camera": "fit"
+    },
+    {
+      "object": "dock-supervisor",
+      "text": "Operations · Receiving",
+      "caption": "The dock supervisor finds a second slip for two pumps. Receiving must confirm delivery before the count changes.",
+      "seconds": 11
+    },
+    {
+      "object": "discrepancy-analyst",
+      "text": "Finance · Discrepancy analyst",
+      "caption": "After confirmation, the analyst compares both receipts with the order and invoice and suggests an explanation.",
+      "seconds": 10
+    },
+    {
+      "object": "ap-owner",
+      "text": "Finance · Accounts payable owner",
+      "caption": "The owner can keep the draft or request an investigation. Neither action releases payment.",
+      "seconds": 9
+    }
+  ]
+}

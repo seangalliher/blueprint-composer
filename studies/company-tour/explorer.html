@@ -45,6 +45,24 @@
   <aside aria-label="Selected object">
     <button class="jump" id="back">↑ Back to model</button>
     <small id="kind"></small><h2 tabindex="-1" aria-live="polite" id="name"></h2><p id="path"></p>
+    <details id="stories">
+      <summary>Guided stories</summary>
+      <button id="exampleStory">Open example story</button>
+      <label for="storyFiles">Or select a story JSON and optional WAV files together</label>
+      <input type="file" accept=".json,.wav" id="storyFiles" multiple>
+      <p id="storyStatus" role="status"></p>
+      <div id="reader" hidden>
+        <strong id="storyTitle"></strong>
+        <div aria-live="polite" aria-atomic="true"><small id="stopNumber"></small><p id="stopText"></p><p id="caption"></p></div>
+        <div class="line"><button id="narrate">Play story</button><button id="priorStop">Previous stop</button><button id="nextStop">Next stop</button></div>
+        <label>Speed <select id="storyRate"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+        <label><input type="checkbox" id="silent" checked> Mute narration</label>
+        <p id="audioNote" role="status"></p>
+        <p id="storyCredit"></p>
+        <button id="storyExport">Save story JSON</button>
+        <button id="endStory">Close story</button>
+      </div>
+    </details>
     <details id="period">
       <summary>Company history</summary>
       <label for="when">Invoice team · illustrative designs</label>
