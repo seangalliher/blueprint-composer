@@ -9,6 +9,20 @@
   display: block;
   margin-bottom: 10px;
 }
+#compare p {
+  margin-bottom: 12px;
+}
+#projection {
+  display: grid;
+  gap: 3px;
+  background: var(--pbc-bg-elevated);
+  border-left: 3px solid var(--pbc-link);
+  padding: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#projection small {
+  margin-top: 8px;
+}
 #package input {
   accent-color: currentColor;
 }

@@ -1,4 +1,4 @@
-import { assemble } from './assembly.mjs'
+import { assemble, supportsReview } from './assembly.mjs'
 import { createScene } from './explorer-scene.js'
 
 const models = EXAMPLES
@@ -11,10 +11,15 @@ const company = el('company'),
   scene = el('scene'),
   time = el('time')
 let loading = false
+let handledHash = location.hash
 let display,
   stages,
   layer = -1,
-  restoreId
+  restoreId,
+  chosenId,
+  returnLayer,
+  returnObject,
+  restoreQuery
 let model,
   rows,
   active,
@@ -45,7 +50,7 @@ function pause() {
 function tick(n, manual) {
   index = n
   time.value = String(index)
-  if (model === models[0]) {
+  if (supportsReview(model, review)) {
     el('earlier').replaceChildren()
     el('first').hidden = n > 0
     el('pair').hidden = n === 0
@@ -55,7 +60,7 @@ function tick(n, manual) {
     if (n > 0) showComparison(n - 1)
   }
   const frame = model.frames[index]
-  el('clock').textContent = 'Sample · ' + (n + 1) + ' / ' + model.frames.length
+  el('clock').textContent = 'Simulated · ' + (n + 1) + ' / ' + model.frames.length
   time.setAttribute(
     'aria-valuetext',
     'Moment ' +
@@ -77,6 +82,7 @@ function tick(n, manual) {
   el('next').disabled = n === model.frames.length - 1
   el('metric').textContent = frame.metric
   el('story').textContent = frame.text
+  el('propose').hidden = !supportsReview(model, review) || n !== review.decision
   select(frame.id, manual)
   if (focusTime) time.focus()
   if (n === model.frames.length - 1) pause()
@@ -87,7 +93,10 @@ function filter() {
   el('empty').hidden = !!tree.querySelector('button:not([hidden])')
 }
 function select(id, manual) {
-  if (manual) pause()
+  if (manual) {
+    pause()
+    if (layer >= 0) chosenId = id
+  }
   const previous = document.activeElement
   const move =
     el('links').contains(previous) || el('evidence').contains(previous) || el('pins').contains(previous)
@@ -175,10 +184,19 @@ function select(id, manual) {
     moment: index + 1,
     view: spatial ? '3d' : '2d',
   })
-  if (model === models[0] && index > 0 && el('snapshots').open)
+  if (supportsReview(model, review) && index > 0 && el('snapshots').open)
     hash.set('from', Number(el('earlier').value) + 1)
+  if (returnLayer !== undefined) {
+    hash.set('returnLayer', returnLayer + 1)
+    hash.set('returnObject', returnObject)
+  }
   if (model.digest) hash.set('digest', model.digest)
-  if (layer < 0 && !loading && el('missing').hidden) history.replaceState(null, '', '#' + hash)
+  // A queued details toggle from the previous company can fire before hashchange.
+  // Never replace an incoming link until its revision and selection have been checked.
+  if (layer < 0 && !loading && el('missing').hidden && location.hash === handledHash) {
+    history.replaceState(null, '', '#' + hash)
+    handledHash = location.hash
+  }
 }
 function locate() {
   const selected = plan.querySelector('[aria-pressed=true]')
@@ -220,6 +238,8 @@ function load(next, params = new URLSearchParams()) {
   loading = true
   model = next
   stages = assemble(model)
+  returnLayer = params.has('returnLayer') ? Number(params.get('returnLayer')) - 1 : undefined
+  returnObject = params.get('returnObject')
   setLayer(-1)
   const period = models.indexOf(model)
   company.value = period >= 2 ? models[0].source : model.source
@@ -233,16 +253,19 @@ function load(next, params = new URLSearchParams()) {
     'January · The AP specialist writes the explanation. The AP owner decides.',
     'June · The specialist now checks the agent’s draft. The owner still decides. Missing review times prevent a savings estimate.',
   ][period]
-  el('package').hidden = model !== models[0]
+  for (const key of ['earlier', 'impact', 'counts', 'before', 'after', 'projection', 'terms'])
+    el(key).replaceChildren()
   el('snapshots').open = el('review').open = el('compare').open = false
   el('demand').value = '100'
   el('outage').checked = false
-  compare()
-  el('terms').textContent =
-    model.credit +
-    ' · Credit the author and indicate changes. File format ' +
-    review.format +
-    ' (.blueprint.json).'
+  if (supportsReview(model, review)) {
+    compare()
+    el('terms').textContent =
+      model.credit +
+      ' · Credit the author and indicate changes. File format ' +
+      review.format +
+      ' (.blueprint.json).'
+  }
   rows = new Map(model.rows.map((o) => [o.id, o]))
   index = 0
   pause()
@@ -321,7 +344,7 @@ function restoreCase(params) {
   const moment = Number(params.get('moment') || 1) - 1
   tick(moment, false)
   const earlier = Number(params.get('from')) - 1
-  if (model === models[0] && Number.isInteger(earlier) && earlier >= 0 && earlier < moment) {
+  if (supportsReview(model, review) && Number.isInteger(earlier) && earlier >= 0 && earlier < moment) {
     el('snapshots').open = true
     showComparison(earlier)
   }
@@ -333,11 +356,12 @@ function restoreCase(params) {
 function setLayer(n) {
   layer = n
   display = layer < 0 ? model : stages[layer].display
-  el('build').textContent = layer < 0 ? 'Build the model' : 'Exit build'
+  el('build').textContent =
+    layer >= 0 ? 'Exit build' : returnLayer === undefined ? 'Build the model' : 'Return to build'
   el('timeline').hidden = layer >= 0
   el('assembly').hidden = layer < 0
   el('period').hidden = layer >= 0 || model === models[1]
-  el('package').hidden = layer >= 0 || model !== models[0]
+  el('package').hidden = layer >= 0 || !supportsReview(model, review)
 }
 function buildLayer(n, manual = true) {
   setLayer(n)
@@ -355,16 +379,25 @@ function buildLayer(n, manual = true) {
 }
 function finishBuild(startCase) {
   pause()
+  if (startCase) {
+    returnLayer = layer
+    returnObject = chosenId
+  }
   setLayer(-1)
   drawModel()
-  if (startCase) tick(0, true)
-  else select(restoreId, false)
+  find.value = restoreQuery
+  filter()
+  // Layer highlights are explanatory. Only explicit picks replace the original selection.
+  select(startCase ? chosenId : restoreId, false)
   el(startCase ? 'play' : 'build').focus()
 }
 el('build').onclick = () => {
   if (layer >= 0) return finishBuild(false)
   restoreId = active.id
-  buildLayer(0)
+  restoreQuery = find.value
+  chosenId = returnObject ?? restoreId
+  buildLayer(returnLayer ?? 0)
+  if (returnLayer !== undefined && display.rows.some((row) => row.id === chosenId)) select(chosenId, false)
   el('runBuild').focus()
 }
 el('prevBuild').onclick = () => buildLayer(layer - 1)
@@ -377,6 +410,7 @@ el('runBuild').onclick = () => {
   timer = setInterval(() => buildLayer(layer + 1, false), 6500)
 }
 function showComparison(from) {
+  if (!supportsReview(model, review)) return
   const diff = review.comparisons[index][from]
   el('earlier').value = String(from)
   el('impact').textContent = diff.impact + ' · Payment on hold'
@@ -395,30 +429,39 @@ el('earlier').onchange = () => {
 }
 el('inspect').onclick = () => select(model.frames[Number(el('earlier').value)].id, true)
 function compare() {
+  if (!supportsReview(model, review)) return
   const s = review.scenarios.find(
     (row) => row.demand === Number(el('demand').value) && row.outage === el('outage').checked,
   )
-  el('projection').textContent =
-    'Monthly capacity ' +
-    s.limit +
-    ' cases. Current process leaves ' +
-    s.current.queued +
-    ' of ' +
-    s.current.cases +
-    ' waiting. Checking receipts earlier leaves ' +
-    s.earlier.queued +
-    ' of ' +
-    s.earlier.cases +
-    ' waiting.'
+  const output = el('projection')
+  output.replaceChildren()
+  add(output, 'span', 'Monthly capacity · ' + s.limit + ' cases')
+  const result = (label, scenario) => {
+    add(output, 'small', label)
+    add(output, 'strong', scenario.queued + ' of ' + scenario.cases + ' waiting')
+  }
+  result('Current process', s.current)
+  result('Earlier receipt check', s.earlier)
 }
 el('demand').onchange = el('outage').onchange = compare
+el('propose').onclick = () => {
+  if (!supportsReview(model, review) || layer >= 0 || index !== review.decision) return
+  pause()
+  el('compare').open = true
+  el('proposal').focus()
+  el('proposal').scrollIntoView({ block: 'center' })
+}
+el('toCase').onclick = () => {
+  el('compare').open = false
+  el(el('propose').hidden ? 'time' : 'propose').focus()
+}
 for (const key of ['review', 'compare'])
   el(key).ontoggle = () => {
     if (el(key).open) pause()
   }
 el('save').onclick = () => {
   pause()
-  if (model !== models[0]) return
+  if (!supportsReview(model, review)) return
   const record = review.digests.find((item) => item.id === active.id)
   if (!record) return
   const source = JSON.parse(review.raw)
@@ -517,12 +560,32 @@ function resolve(params) {
   if (params.has('digest')) {
     if (params.get('digest') !== entry.digest) return
   } else if (entry.digest && entry.digest !== legacySummit) return
+  if (params.has('returnLayer') || params.has('returnObject')) {
+    const n = params.get('returnLayer')
+    if (
+      !/^[1-9][0-9]*$/.test(n) ||
+      Number(n) > assemble(entry).length ||
+      !entry.rows.some((row) => row.id === params.get('returnObject'))
+    )
+      return
+  }
   const key = params.get('object')
-  if (!key || entry.rows.filter((o) => o.id === key || o.code === key).length !== 1) return
+  if (params.has('object') && (!key || entry.rows.filter((o) => o.id === key || o.code === key).length !== 1))
+    return
+  if (params.has('view') && !['2d', '3d'].includes(params.get('view'))) return
   const moment = Number(params.get('moment') ?? 1)
+  if (
+    params.has('from') &&
+    (!supportsReview(entry, review) ||
+      !/^\d+$/.test(params.get('from')) ||
+      Number(params.get('from')) < 1 ||
+      Number(params.get('from')) >= moment)
+  )
+    return
   if (Number.isInteger(moment) && moment >= 1 && moment <= entry.frames.length) return entry
 }
 function openLink(params) {
+  handledHash = location.hash
   if (model) pause()
   const next = resolve(params)
   document.querySelector('header').hidden = document.querySelector('main').hidden = !next

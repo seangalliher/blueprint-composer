@@ -10,7 +10,10 @@ In **dist/Explorer.html**, choose **Build the model**. Start in the 2D plan
 and step forward with **Next layer**, or select **Play build**. Inspect any
 visible object to pause. Switching views also pauses and keeps your layer.
 **Exit build** returns to your earlier case and selection. **Skip to case**
-and **Explore case** open the first illustrative moment.
+and **Explore case** keep your case moment and the object you picked.
+If you chose nothing, you start at company scope. Use **Locate event**
+to jump to the step shown on the timeline. Automatic layer highlights
+never replace your selection.
 
 Try it with Summit Pumps revision 1. Which records show whether all ten
 billed pumps arrived? Who decides whether to retain a draft? Compare the
@@ -26,6 +29,23 @@ Track the optional tour in [#143](https://github.com/seangalliher/blueprint-comp
 the investigation in [#144](https://github.com/seangalliher/blueprint-composer/issues/144)
 and the library preview in [#153](https://github.com/seangalliher/blueprint-composer/issues/153).
 Independent comprehension and installed app checks remain open.
+
+## From the model to operations (#162)
+
+At the last layer, select the AP owner and choose **Explore case**.
+Advance to moment five, the human review. Open **Propose improvement**
+and see how checking receipts earlier could affect the queue. With
+monthly volume 50% higher and the agent available, the example projects
+60 waiting cases today and 15 under the proposed design. Both numbers
+are estimates. The proposal preserves human review and the payment hold.
+**Return to case** keeps the same time and selection. A download still
+contains the original assumptions.
+
+The operating link includes the return layer and its object. Reopening
+that link goes directly to the case. **Return to build** goes back to
+the saved layer. Company and revision changes reset the return path.
+The comparison requires the exact source, revision, process and digest.
+No connected environment, deployed changes or observed metrics are present.
 
 ## Who wrote the explanation? (#141)
 

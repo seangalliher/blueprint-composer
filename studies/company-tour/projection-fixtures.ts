@@ -18,6 +18,13 @@ const path: Stage[] = ['hold']
 for (const action of ['find', 'confirm', 'check', 'review', 'accept', 'reverse'])
   path.push(advance(path.at(-1)!, action))
 export const review = {
+  identity: {
+    source: model.source,
+    revision: model.revision,
+    process: model.collections[0].slots.process,
+    digest: source.digest,
+  },
+  decision: path.indexOf('decision'),
   comparisons: path.map((_, i) =>
     path.slice(0, i).map((_, j) => compareMoments(data, path.slice(0, i + 1), j)),
   ),

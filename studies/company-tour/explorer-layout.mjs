@@ -65,6 +65,10 @@ try {
       })
     await expect.poll(layout).toEqual([])
     await at('build').tap()
+    if ((await at('runBuild').textContent()) === 'Replay build') {
+      await at('runBuild').tap()
+      await at('runBuild').tap()
+    }
     for (let n = 0; n < 8; n++) {
       if (n) await at('nextBuild').tap()
       await expect(at('progress')).toContainText(n + 1 + ' / 8')

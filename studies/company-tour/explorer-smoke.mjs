@@ -3,13 +3,18 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
-import { assemble } from './assembly.mjs'
+import { assemble, supportsReview } from './assembly.mjs'
 import { projection } from './projection.mjs'
-import { examples, readExample } from './dist/projection-fixtures.mjs'
+import { examples, readExample, review } from './dist/projection-fixtures.mjs'
 const { chromium, expect } = createRequire(new URL('../../app/package.json', import.meta.url))(
   '@playwright/test',
 )
 const [first, second] = examples
+assert.ok(supportsReview(first, review))
+assert.ok(!supportsReview(first, {}))
+for (const key of ['source', 'revision', 'process', 'digest'])
+  assert.ok(!supportsReview({ ...first, [key]: 'stale' }, review))
+assert.ok(!supportsReview(second, review))
 assert.equal(first.rows.length, 29)
 assert.equal(first.floors.length, 4)
 assert.equal(second.floors.length, 3)
@@ -103,11 +108,11 @@ try {
     await expect(loc('progress')).toContainText('1 / 8')
     await enter('skipBuild')
     await expect(loc('play')).toBeFocused()
-    await expect(loc('name')).toHaveText('Check matching facts and duplicates')
+    await expect(loc('name')).toHaveText('Summit Pumps')
     await enter('build')
     await enter('nextBuild')
     await enter('build')
-    await expect(loc('name')).toHaveText('Check matching facts and duplicates')
+    await expect(loc('name')).toHaveText('Summit Pumps')
     await loc('next').press('Enter')
     await loc('previous').press('Enter')
     await expect(loc('time')).toBeFocused({ timeout: 1000 })
@@ -129,6 +134,79 @@ try {
       )
     }
     await expect(loc('time')).toBeFocused()
+    for (const mode of ['2d', '3d']) {
+      const entry = new URLSearchParams({
+        source: first.source,
+        revision: String(first.revision),
+        digest: first.digest,
+        process: first.process,
+        object: 'AG-104',
+        view: mode,
+        moment: '5',
+        from: '2',
+      })
+      await page.goto(url + '#' + entry)
+      await expect(loc('name')).toHaveText('Discrepancy analyst')
+      await expect(loc('time')).toHaveValue('4')
+      await enter('build')
+      await enter('nextBuild')
+      await enter('skipBuild')
+      await expect(loc('clock')).toContainText('Simulated')
+      await expect(loc('name')).toHaveText('Discrepancy analyst')
+      await expect(loc('earlier')).toHaveValue('1')
+      await expect(loc('build')).toHaveText('Return to build')
+      await page.reload()
+      await expect(loc('assembly')).toBeHidden()
+      await expect(loc('time')).toHaveValue('4')
+      await expect(loc(mode === '3d' ? 'space' : 'plan')).toHaveAttribute('aria-pressed', 'true')
+      await enter('build')
+      await expect(loc('progress')).toContainText('2 / 8')
+      for (let i = 2; i < 8; i++) await enter('nextBuild')
+      await loc('tree').locator('[data-object="ap-owner"]').press('Enter')
+      await enter('nextBuild')
+      await expect(loc('name')).toHaveText('AP owner')
+      await expect(loc('story')).toContainText('As AP owner')
+      await enter('propose')
+      await expect(loc('proposal')).toBeFocused()
+      if (!web && mode === '2d') await checkAccess(page, 'Simulated improvement proposal')
+      await loc('demand').selectOption('150')
+      await expect(loc('projection')).toContainText('60 of 360')
+      await expect(loc('projection')).toContainText('15 of 315')
+      await enter('toCase')
+      await expect(loc('propose')).toBeFocused()
+      await expect(loc('name')).toHaveText('AP owner')
+      await expect(loc('time')).toHaveValue('4')
+      const downloadEvent = page.waitForEvent('download')
+      await loc('review').locator('summary').press('Enter')
+      await enter('save')
+      const file = await downloadEvent
+      const design = await readExample(readFileSync(await file.path(), 'utf8'))
+      assert.equal(design.source.digest, first.digest)
+      assert.equal(design.selected, 'ap-owner')
+      assert.deepEqual(design.values, design.defaults)
+      await enter('build')
+      await expect(loc('progress')).toContainText('8 / 8')
+      await expect(loc('name')).toHaveText('AP owner')
+      await enter('runBuild')
+      await enter('runBuild')
+      await expect(loc('progress')).toContainText('1 / 8')
+      await loc('company').selectOption({ index: 1 })
+      await expect(loc('assembly')).toBeHidden()
+      await expect(loc('name')).toHaveText(second.company)
+      for (const key of ['projection', 'earlier', 'impact', 'before', 'after', 'terms'])
+        await expect(loc(key)).toHaveText('')
+      await expect(loc('propose')).toBeHidden()
+      await expect(loc('build')).toHaveText('Build the model')
+      await page.goto(url + '#' + entry + '&returnLayer=99&returnObject=ap-owner')
+      await expect(loc('missing')).toBeVisible()
+      await expect(loc('timeline')).toBeHidden()
+      entry.delete('object')
+      await page.goto(url + '#' + entry)
+      await expect(loc('name')).toHaveText('Summit Pumps')
+      entry.set('revision', '12345')
+      await page.goto(url + '#' + entry)
+      await expect(loc('missing')).toBeVisible()
+    }
     await page.goto('about:blank')
     await page.goto(url)
     await loc('review').locator('summary').press('Enter')

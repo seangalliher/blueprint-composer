@@ -1,3 +1,15 @@
+// Presentation order does not identify a scenario or its evidence.
+export function supportsReview(model, review) {
+  const pin = review.identity
+  return (
+    !!pin?.digest &&
+    model.digest === pin.digest &&
+    model.source === pin.source &&
+    model.revision === pin.revision &&
+    model.process === pin.process
+  )
+}
+
 // Derive every stage from one projection. New roles never imply new authority.
 export function assemble(model) {
   const byId = new Map(model.rows.map((row) => [row.id, row]))
