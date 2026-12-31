@@ -61,6 +61,29 @@ export function confirmedMatch(result:Result) {
   return !result.conflict && result.outcome==='Matches saved link'
 }
 
+// One Studio object can have several names and several business owners.
+// Group by exact target, even for manual links without a check request.
+export function reuseOptions(selected:SelectedProcess[], rows:LinkedCheck[], results:Result[]) {
+  const groups=new Map<string,number[]>()
+  const current=new Set(selected.filter(item=>item.state==='current').map(item=>item.id))
+  rows.forEach(({link},index)=>{
+    const identity=studioWorkflowIdentity(link.url)
+    if (!identity) return
+    const key=identity.environmentId+'/'+identity.workflowId
+    const group=groups.get(key) ?? []
+    group.push(index)
+    groups.set(key,group)
+  })
+  const options=new Map<number,number>()
+  for (const indices of groups.values()) {
+    if (indices.every(i=>{
+      const {design,request}=rows[i]
+      return request && current.has(design.process.id) && results[i]?.checkedAt && confirmedMatch(results[i])
+    })) indices.forEach((index,n)=>options.set(index,n===0?indices.length:0))
+  }
+  return options
+}
+
 // A process can legitimately expect a different definition. Only compare
 // observations about the remote object itself, within this one check.
 function reconcileObservations(groups:Map<string,{result:Result; report:StudioWorkflowDrift}[]>) {

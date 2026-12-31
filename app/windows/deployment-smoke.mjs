@@ -553,7 +553,20 @@ try {
   await expect(group).toContainText('Matches saved link')
   expect(reads.slice(2).map(r=>r.deployment.company)).toEqual([null,{id:company.id,version:1}])
   expect(reads[3].processId).toBe('local-two')
+  const reopen=plan.getByRole('link',{name:'Continue existing draft · Regional review'})
+  await expect(group).toContainText('Review all selected uses')
+  await expect(reopen).toHaveCount(0)
+  await plan.getByRole('region',{name:'Regional invoice review'}).getByRole('button',{name:'Select current revision'}).click()
+  await button('Check linked workflows (2)').click()
+  await expect(reopen).toHaveAttribute('href',receipt.url)
+  await expect(group.getByRole('link')).toHaveCount(1)
   await checkAccess(page,'Compare linked workflows')
+  await plan.getByRole('checkbox').first().uncheck()
+  await expect(reopen).toHaveCount(0)
+  await button('Check Studio version').click()
+  await expect(reopen).toHaveAttribute('href',receipt.url)
+  await plan.getByRole('checkbox').first().check()
+  await expect(reopen).toHaveCount(0)
   // Both processes now point at one workflow. The fixture returns published
   // on the first read and draft on the second for that same workflow.
   records[1]={...original,version:original.version+1,workflows:[{...receipt,url:records[0].workflows[0].url}]}
@@ -566,6 +579,7 @@ try {
   await expect(group).toContainText('Processes with all links matching · 0 of 2')
   await expect(group).toContainText('Matches saved link and current blueprint · 0 of 2 links')
   await expect(group).toContainText('Individual check · Matches saved link')
+  await expect(group.getByRole('link')).toHaveCount(0)
   await checkAccess(page,'Shared workflow conflict')
   partialRead=true
   await button('Check linked workflows (2)').click()
@@ -588,7 +602,7 @@ try {
   await expect(plan).toContainText('0 of 2 linked here')
   await expect(plan).not.toContainText('Definition changed in Studio')
   await expect(group).toHaveCount(0)
-  expect(reads).toHaveLength(8)
+  expect(reads).toHaveLength(11)
   expect(writes).toHaveLength(2)
   await page.reload()
   await button('Plan deployment').click()

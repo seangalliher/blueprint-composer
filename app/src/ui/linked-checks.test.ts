@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { sampleOrganization } from './portfolio'
 import { deploymentScope } from './deployment-review'
-import { checkLinks, compareLink, linkCheck, processCoverage } from './linked-checks'
+import { checkLinks, compareLink, linkCheck, processCoverage, reuseOptions } from './linked-checks'
 import type { StudioConnectionStatus, StudioWorkflowDrift } from './studio-mcp-client'
 
 const data = sampleOrganization()
@@ -39,6 +39,24 @@ it('accounts for every selected process even when several links belong to the sa
   for (const state of ['changed', 'unavailable'] as const) {
     expect(processCoverage([{ ...selected, state }], [row], [matched])[0].reason).toBeTruthy()
   }
+})
+
+it('offers a Studio workflow once only when every selected use matches, preserving independent matches',()=>{
+  const south={...design,company:'South',companyId:'south',process:{...process,id:'south'}}
+  const selected=[design,south].map(d=>({id:d.process.id,name:d.process.name,state:'current' as const}))
+  const alias={design:south,link:{...link,name:'Another name'},request:linkCheck(south,link,environmentId,'key')}
+  const other={...link,url:link.url.replace(workflowId,'22222222-2222-4222-8222-222222222222')}
+  const independent={design,link:other,request:linkCheck(design,other,environmentId,'key')}
+  const rows=[row,alias,independent]
+  const match={outcome:'Matches saved link' as const,checkedAt:report.checkedAt}
+  const all=[match,match,match]
+  expect([...reuseOptions(selected,rows,all)]).toEqual([[0,2],[1,0],[2,1]])
+  for(const failed of [{...match,conflict:'Changed'},{...match,checkedAt:undefined},
+    {outcome:'Definition changed' as const},{outcome:'Unverified' as const}]){
+    expect([...reuseOptions(selected,rows,[match,failed,match])]).toEqual([[2,1]])
+  }
+  expect([...reuseOptions(selected,[row,{...alias,request:undefined},independent],all)]).toEqual([[2,1]])
+  expect([...reuseOptions([selected[0],{...selected[1],state:'changed'}],rows,all)]).toEqual([[2,1]])
 })
 
 it('checks the exact company, target, revision, definition and lifecycle', () => {

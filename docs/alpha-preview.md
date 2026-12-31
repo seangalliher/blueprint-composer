@@ -1030,6 +1030,15 @@ a design that needs attention. If a link is missing, check process history
 and Studio before creating another draft. A missing receipt can mean the
 response was interrupted.
 
+For one selected process, choose **Check Studio version** on a saved link.
+For a group, use **Check linked workflows**. Look for **Continue existing
+draft** or **Review published workflow**. These open the saved Studio URL
+without creating another copy. Check permissions, company setup and other
+owners before editing. Composer checks only selected uses. A shared workflow
+gets one link when every selected use matches. A changed selection, manual
+link or failed check on that workflow withholds the shortcut. You can still
+open unrelated matches. Checking a single link again clears the group result.
+
 The separate link count includes multiple workflows per process. A link
 match requires the current blueprint, matching definition, revision and
 draft or published state. When processes share a workflow, Studio must give

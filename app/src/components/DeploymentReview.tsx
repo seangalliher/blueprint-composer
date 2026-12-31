@@ -5,8 +5,8 @@ import { attemptReview, historyPath, deploymentScope, inspectDesign, revisionKey
 import type { StudioConnectionStatus } from '../ui/studio-mcp-client'
 import { loadProcessHistory } from '../ui/process-catalog-helpers'
 import { AttemptReview } from './AttemptReview'
-import { LinkedChecks } from './LinkedChecks'
-import { linkCheck } from '../ui/linked-checks'
+import { ExistingWorkflow, LinkedChecks } from './LinkedChecks'
+import { compareLink, linkCheck } from '../ui/linked-checks'
 import { WorkflowReadback } from './WorkflowReadback'
 import { requestJson } from '../ui/workbench'
 import { studioWorkflowIdentity, type ManagedProcess } from '../domain/process-catalog'
@@ -130,6 +130,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
   cards: RefObject<Map<string, HTMLElement>>
 }) {
   const [active, select] = useState('')
+  const [comparison, resetComparison] = useState(0)
   const [check,setCheck]=useState<'checking'|'failed'|'done'>()
   const finishCheck=useEffectEvent((snapshot:LocalReview)=>{
     if(!changed(snapshot)) setCheck('done')
@@ -180,7 +181,7 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
       key={JSON.stringify([selected,status?.signInKey,env?.id,items.map(({d})=>d && revisionKey(d))])}
       items={items} disabled={disabled} environment={scope ? env?.id : undefined}/>}
     {scope && links.length > 0 && <LinkedChecks
-      key={JSON.stringify([items.map(({d}) => d && revisionKey(d)), links.map(({link}) => link)])}
+      key={JSON.stringify([comparison,items.map(({d}) => d && revisionKey(d)), links.map(({link}) => link)])}
       selected={items.map(({c,d}) => ({
         id: c.id, name: d?.process.name ?? c.name, company: d?.company,
         state: !d ? 'unavailable' : revisionKey(d) !== c.pin ? 'changed' : 'current',
@@ -243,6 +244,10 @@ function ReviewSet({ choices, designs, enabled, status, selected, remove, author
               identity && b && p.blueprintId === b.id && w.verification === 'service-verified' &&
               (d.companyId === 'shared' || d.companyVersion !== undefined) &&
               <WorkflowReadback processId={p.id} disabled={disabled}
+                onRead={items.length>1 ? ()=>resetComparison(n=>n+1) : undefined}
+                continuation={items.length===1 && c.pin===revisionKey(d) ? report=>
+                  compareLink({design:d,link:w,request:linkCheck(d,w,env.id,status.signInKey!)},report)==='Matches saved link'
+                    ? <ExistingWorkflow link={w}/> : null : undefined}
                 workflow={{name:w.name, stage:w.lifecycle, version:w.blueprintVersion, current:b.version === w.blueprintVersion,
                   verification:w.verification, serviceRevision:w.serviceRevision,
                   environment:identity.environmentId, workflowId:identity.workflowId}}

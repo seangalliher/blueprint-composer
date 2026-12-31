@@ -46,6 +46,8 @@ function CheckHistory({path}:{path:string}) {
 
 export function WorkflowReadback({
   onComparison,
+  onRead,
+  continuation,
   snapshot,
   deployment,
   workflow,
@@ -53,6 +55,8 @@ export function WorkflowReadback({
   disabled,
 }: {
   onComparison?:(check:StudioComparison)=>void
+  onRead?:()=>void
+  continuation?:(report:StudioWorkflowDrift)=>React.ReactNode
   workflow: Omit<Workflow, 'linkedAt'>
   processId: string
   disabled?: boolean
@@ -74,6 +78,7 @@ export function WorkflowReadback({
     if (busy) return
     const controller = new AbortController()
     active.current = controller
+    onRead?.()
     const { signal } = controller
     showHistory(false)
     lock(true)
@@ -119,6 +124,7 @@ export function WorkflowReadback({
           : 'Unable to verify this link. Reopen Business Core and check the sandbox, saved plan and connection.',
       )
     } finally {
+      if (!signal.aborted) onRead?.()
       lock(false)
     }
   }
@@ -178,6 +184,7 @@ export function WorkflowReadback({
           </>
         )}
       </div>
+      {!disabled && report && continuation?.(report)}
     </div>
   )
 }
