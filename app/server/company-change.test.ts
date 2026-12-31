@@ -91,6 +91,39 @@ it('keeps venture exceptions through reviewed parent updates and never copies en
   }
 })
 
+it('withdraws rule export when a later report replaces even one day inside a reviewed period',()=>{
+  const path=mkdtempSync(join(tmpdir(),'rule-coverage-'))
+  const db=new BlueprintStore(path,getSeedBlueprints())
+  try {
+    const shared=db.listProcesses().find(p=>p.blueprintId==='invoice-exception-triage')!
+    const company=db.saveCompany({name:'Team',entity:'',version:1}).id
+    const process=db.adoptProcess({companyId:company,companyVersion:1,processId:shared.id,
+      processVersion:shared.version,blueprintVersion:db.getBlueprint(shared.blueprintId)!.version,
+      owner:'AP',reviewer:'Controller',metric:'Days',direction:'reduce',goal:'Shorten review',today:'Manual',changes:'Investigate'}).id
+    const {fingerprint}=db.companyChanges(company)
+    const report={fingerprint,process,owner:'AP',target:'North',control:'Two reviewers',confirmed:true,reference:'Local register'}
+    db.confirmManualWork(company,{...report,previous:0,start:'2025-01-01',end:'2025-01-31'})
+    const totals={source:'Register',eligible:1000,cases:1000,minutes:20000,reopened:20}
+    const [row]=db.saveOperatingImpact(company,{process,previous:0,
+      selection:{date:'2025-01-15',compare:'2025-01-05',before:0,after:0,cutoff:new Date().toISOString().slice(0,10)},
+      baseline:{population:'All cases',days:3,minimumCases:100,ceilingPercent:3,targetMinutes:15,minimumMinutes:1,before:totals},
+      after:{...totals,minutes:14000,reopened:50},comparable:true,decision:'Tune',
+      reason:'Review reopening',revisit:'2099-01-01',confirmed:true})
+    const name='Check limits'
+    const {id}=db.changeCompanyPlan(company,{action:'copy',name,fingerprint,policy:'inherit',processes:[process],
+      impact:{company,process,previous:row.previous,recorded:row.recorded}}).plans[0]
+    db.changeCompanyPlan(company,{action:'save',id,version:1,name,fingerprint,edits:[{key:'tolerance',value:'2%'}]})
+    db.changeCompanyPlan(company,{action:'review',id,version:2,fingerprint,owner:'AP lead'})
+    const download=()=>db.exportInvoiceRule(company,{id,version:3,fingerprint})
+    const correction={...report,start:'2025-01-14',end:'2025-01-14',control:'Independent approval'}
+    db.confirmManualWork(company,{...correction,previous:1,target:'South'})
+    expect(download().limit).toBe('2%')
+    db.confirmManualWork(company,{...correction,previous:2})
+    expect(db.companyChanges(company).fingerprint).toBe(fingerprint)
+    expect(download).toThrow()
+  } finally {db.close();rmSync(path,{recursive:true,force:true})}
+})
+
 it('separates site coverage from parallel plans and preserves reports without ERP after restart',async()=>{
   const path=mkdtempSync(join(tmpdir(),'manual-history-'))
   const seeds=getSeedBlueprints()
