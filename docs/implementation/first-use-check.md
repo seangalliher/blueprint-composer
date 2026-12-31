@@ -8,13 +8,30 @@ and invented cases throughout. Leave the walkthrough closed until the end.
 ## Prepare the facilitator's copy
 
 After the Windows rehearsal, use the same verified installer for all three
-sessions. With PowerShell 7 and GitHub CLI, run the following from the repo
-root. Supply the extracted artifact's build folder, original CI run number,
+sessions. With PowerShell 7.4 or later, GitHub CLI, Git and npm, run the
+following from the repo root. Supply the extracted artifact's build folder, original CI run number,
 independently recorded installer SHA-256 and a new output folder when prompted.
 
 ```powershell
 ./app/windows/first-use.ps1
 ```
+
+The script checks the installer against the successful CI build and audits
+the production npm dependencies of that exact source commit, including the
+Studio bridge. Preparation requires network access. The audit does not cover
+native dependencies or prove the origin of an unsigned installer on its own.
+
+Before each session, repeat the check online with the same three inputs.
+This command leaves the previously generated materials and records intact.
+
+```powershell
+./app/windows/first-use.ps1 -CheckOnly
+```
+
+If the check fails, stop before running Setup. Resolve access problems or
+select a patched build and repeat the release rehearsal. When changing builds,
+start a new study and keep earlier results separate. A matching file hash
+cannot reveal advisories published after the original rehearsal.
 
 Keep the original verified installer and generated study folder together
 outside the participant workspace. Both work offline after the Actions

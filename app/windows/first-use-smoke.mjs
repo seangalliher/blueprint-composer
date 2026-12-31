@@ -17,6 +17,7 @@ try {
   page.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url())})
   await page.goto(pathToFileURL(resolve(process.argv[2])).href)
   await expect(page.locator('main')).not.toContainText('{{')
+  await expect(page.locator('#audit')).toHaveText(/^Production npm audit passed on \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\. Recheck before a new session\. This offline page checks the file only\.$/)
   const setup=page.getByLabel('Windows installer')
   const start=page.locator('#start')
   await expect(start).toBeDisabled()

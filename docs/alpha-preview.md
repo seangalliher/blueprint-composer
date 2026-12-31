@@ -1578,8 +1578,11 @@ app and the optional Studio bridge before running Setup. A high or critical
 advisory, mismatched lockfile or missing report stops verification. This check
 does not cover native dependencies or establish redistribution rights.
 
-Both modes run Edge checks before adding the optional connector. The pinned
-first-use build `cae92cb` uses its original Home and collection walkthroughs,
+Both modes run Edge checks before adding the optional connector. Keep
+`cae92cb` for historical review only. Its dependency audit failed after the
+original rehearsal. Use a newly rehearsed installer and run the
+[study preflight](implementation/first-use-check.md) before each session.
+The historical build uses its original Home and collection walkthroughs,
 verified by SHA-256. The later return-to-company navigation and expanded
 library scope controls are absent in that build. Other builds run the current
 walkthroughs. A failed walkthrough never triggers a fallback.
