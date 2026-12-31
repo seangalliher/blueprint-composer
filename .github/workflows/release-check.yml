@@ -129,6 +129,8 @@ jobs:
           Confirm-ComposerGuide $run.head_sha $env:VERSION
           Set-Location app
           Confirm-ComposerCandidate $run $env:CANDIDATE $env:DIGEST $env:VERSION build
+          . ./windows/runtime-check.ps1
+          Confirm-ComposerRuntime "build/ProcessBlueprintComposer-$env:VERSION-win-x64.exe"
           $bundled = Test-ComposerBundledDesigner $run.head_sha
           ./windows/smoke.ps1 -BundledDesigner:$bundled -CheckJourneys -ExpectedCommit $run.head_sha -ExpectedRun $env:CANDIDATE -ExpectedAttempt $run.run_attempt
           if ($env:MODE -ceq 'rehearsal') {

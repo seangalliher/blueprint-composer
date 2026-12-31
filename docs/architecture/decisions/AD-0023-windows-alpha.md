@@ -30,6 +30,16 @@ schedule because advisory data changes after packaging. This checks published
 advisories for dependency versions. It cannot establish binary provenance,
 runtime reachability or redistribution rights.
 
+## Verify the bundled Node distribution (#21)
+
+After verifying Setup's digest and CI identity, read its embedded ZIP as data
+before first-use sessions, the release check and candidate upgrade tests.
+Compare every runtime file path and content hash with the reviewed upstream
+Windows x64 distribution. Cover npm and supporting files as well as node.exe.
+Keep the reference separate from the build so a packaging change cannot
+silently redefine the expected contents. This does not verify the publisher
+of unsigned Setup, scan Node for advisories or check WebView2.
+
 ## Validation
 
 Exercise an empty installation, repeat launch, local import, repair and removal.

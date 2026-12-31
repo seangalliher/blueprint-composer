@@ -21,8 +21,10 @@ the production npm dependencies of that exact source commit, including the
 Studio bridge. On Windows x64 the check also downloads a digest-pinned
 OSV-Scanner and checks the same commit's Cargo.lock. Package names and
 versions go to the advisory services. These checks need network access.
-They do not verify the bundled Node executable, WebView2 or the origin of
-an unsigned installer.
+The check reads Setup without executing it and compares every bundled
+Node file with the reviewed Windows x64 distribution, including npm. This
+verifies the packaged bytes. It does not check Node advisories, WebView2
+or the origin of an unsigned installer.
 
 Before each session, repeat the check online with the same three inputs.
 This command leaves the previously generated materials and records intact.

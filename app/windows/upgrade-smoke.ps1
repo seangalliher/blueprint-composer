@@ -81,6 +81,8 @@ function Get-WorkspaceManifest($directory) {
 
 $prior = Get-CheckedInstaller 'baseline' $env:BASELINE_SHA256 $env:BASELINE_ID
 $next = Get-CheckedInstaller 'candidate' $env:CANDIDATE_SHA256 $env:CANDIDATE_ID
+. "$PSScriptRoot/runtime-check.ps1"
+Confirm-ComposerRuntime $next.path
 Confirm-ComposerUpgrade $prior $next
 $scenario = Get-ComposerUpgradeScenario $prior.commit $next.commit
 Write-Output "Upgrade scenario $scenario"

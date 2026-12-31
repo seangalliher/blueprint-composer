@@ -995,6 +995,30 @@ all three staged lockfiles with the selected commit.
 Review lower-severity findings separately. A failed query or incomplete report
 requires investigation. Keep the weekly audit of main enabled independently.
 
+## Bundled Node verification
+
+The first-use check, Windows upgrade candidate and both release modes read
+the reviewed Setup resource without loading its assembly. Each runtime file
+contributes its lowercase SHA-256, two spaces, relative path with forward
+slashes and LF, sorted by path in ordinal order. Hash the UTF-8 result.
+This covers the whole Windows distribution including npm.
+
+When updating Node, independently verify the new official Windows x64 ZIP
+and its checksum before computing this reference. Use the upstream archive,
+never a Composer installer. For example, from the repository root with the
+reviewed archive in the current directory:
+
+```powershell
+. ./app/windows/runtime-check.ps1
+$base = 'node-v24.24.0-win-x64'
+$archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path "$base.zip"))
+try { Get-ComposerRuntimeDigest $archive "$base/" } finally { $archive.Dispose() }
+```
+
+Update the release reference and the packaging ZIP pin together. Rehearse
+the new installer before using it for first-use sessions. A historical
+upgrade baseline can still use its own independently approved digest.
+
 ## Release history check
 
 Both rehearsal and public verification scan the full main history including the

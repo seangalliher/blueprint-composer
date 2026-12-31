@@ -15,6 +15,8 @@ $run = gh api "repos/seangalliher/blueprint-composer/actions/runs/$RunId" | Conv
 if ($LASTEXITCODE) { throw 'Cannot verify CI run' }
 $version = (Get-Content -LiteralPath "$Folder/composer.build.json" -Raw | ConvertFrom-Json).version
 $notes = Get-ComposerReleaseNotes $run $RunId $Digest $version $Folder
+. "$PSScriptRoot/runtime-check.ps1"
+Confirm-ComposerRuntime "$Folder/ProcessBlueprintComposer-$version-win-x64.exe"
 # A CI run can still be green after a new advisory. Audit the installer commit,
 # never substitute the current checkout's dependencies for an earlier build.
 . "$PSScriptRoot/audit-candidate.ps1"
@@ -22,7 +24,7 @@ Confirm-ComposerDependencies $run.head_sha
 $checked = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm',[Globalization.CultureInfo]::InvariantCulture)
 $build = $run.head_sha.Substring(0,12)
 if ($CheckOnly) {
-  Write-Output "Verified installer identity and production npm and Cargo audits for $build at $checked UTC. No materials changed."
+  Write-Output "Verified installer identity, bundled Node files and production npm and Cargo audits for $build at $checked UTC. No materials changed."
   Write-Output "CI run $RunId, attempt $($run.run_attempt). Installer SHA-256 $Digest"
   Write-Output "Compare these values with Expected SHA-256 in Session.html and the independent study record before starting."
   return

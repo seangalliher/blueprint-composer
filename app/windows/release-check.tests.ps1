@@ -7,6 +7,40 @@ function Assert-Refused([scriptblock]$Check, [string]$Expected) {
   }
   throw "Expected failure $Expected"
 }
+. "$PSScriptRoot/runtime-check.ps1"
+function Test-ComposerRuntimeFixture([string[]]$Names, [string]$Content = 'fixture') {
+  $buffer = [IO.MemoryStream]::new()
+  try {
+    $zip = [IO.Compression.ZipArchive]::new($buffer,'Create',$true)
+    try {
+      foreach ($name in $Names) {
+        $stream = $zip.CreateEntry($name).Open()
+        try { $stream.Write([Text.Encoding]::UTF8.GetBytes($Content)) } finally { $stream.Dispose() }
+      }
+    } finally { $zip.Dispose() }
+    $buffer.Position = 0
+    $zip = [IO.Compression.ZipArchive]::new($buffer,'Read')
+    try {
+      $digest = Get-ComposerRuntimeDigest $zip 'runtime/'
+      Assert-Refused { Assert-ComposerRuntime $zip } 'Bundled files differ*'
+      return $digest
+    } finally { $zip.Dispose() }
+  } finally { $buffer.Dispose() }
+}
+$files = @('runtime/node.exe','runtime/npm')
+$original = Test-ComposerRuntimeFixture $files
+if ((Test-ComposerRuntimeFixture @('runtime\npm','app/index.js','runtime/node.exe')) -cne $original) {
+  throw 'Archive order, separator or unrelated file changed runtime identity'
+}
+if ((Test-ComposerRuntimeFixture $files 'changed') -ceq $original -or
+    (Test-ComposerRuntimeFixture @('runtime/node.exe')) -ceq $original -or
+    (Test-ComposerRuntimeFixture @('runtime/node.exe','runtime/other')) -ceq $original) {
+  throw 'Missed a runtime file change'
+}
+Assert-Refused { Test-ComposerRuntimeFixture @('runtime/npm') } 'No Node executable*'
+Assert-Refused { Test-ComposerRuntimeFixture @('runtime/node.exe','runtime/NODE.EXE') } 'Invalid or duplicate*'
+Assert-Refused { Test-ComposerRuntimeFixture @('app/../runtime/node.exe') } 'Noncanonical*'
+Assert-Refused { Test-ComposerRuntimeFixture @('Runtime/node.exe') } 'Unexpected runtime directory case'
 . "$PSScriptRoot/audit-candidate.ps1"
 Assert-Refused { Confirm-ComposerDependencies 'HEAD' } 'Invalid audit source commit'
 $audit = '{"auditReportVersion":2,"metadata":{"dependencies":{"prod":2},"vulnerabilities":{"info":0,"low":0,"moderate":1,"high":0,"critical":0,"total":1}}}'
