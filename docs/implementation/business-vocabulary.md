@@ -180,4 +180,7 @@ The source manifest's order is significant. Input pack file order is not.
   revision and matching origin. A local binding has its own ID and revision.
   The projection carries no private bindings, environment or access grants.
 
+For a reviewed projection of the public types only, see the
+[Fabric IQ schema example](../../samples/fabric-schema/README.md).
+
 See [AD-0122](../architecture/decisions/AD-0122-business-ontology.md).

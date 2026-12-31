@@ -116,6 +116,13 @@ review and use the existing independent receipt verifier. Recheck identity
 after asynchronous work. Leave private results outside the public command
 and all portable files.
 
+For #159 restrict the first file exchange to the pinned public Summit Pumps
+example. Export reusable classes, string property declarations and the
+directed class pairs present there. Keep containment separate from inheritance.
+Require the review digest covering the entire proposed bundle before writing
+a new output directory. Test the bytes independently of the producer. This
+offline path makes no promise about a preview service's import result.
+
 ## Validation
 
 Use the offline Summit Pumps fixture to trace AG-104 to the review step in

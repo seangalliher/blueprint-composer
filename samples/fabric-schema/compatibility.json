@@ -1,0 +1,28 @@
+{
+  "format": "composer.fabric-review/v1",
+  "target": "Microsoft Fabric IQ Ontology preview",
+  "documentation": "https://learn.microsoft.com/en-us/fabric/iq/ontology/how-to-import-export",
+  "documentationRevision": "2026-11-09",
+  "serviceTested": false,
+  "expected": {
+    "entityTypes": 15,
+    "properties": 15,
+    "relationships": 32
+  },
+  "transformations": [
+    "One string name property per type. No values.",
+    "Containment becomes a directed relationship. No inheritance.",
+    "Each distinct source type, predicate and target type has its own relationship."
+  ],
+  "omissions": [
+    "Instance data, aliases, private bindings, credentials and observed results.",
+    "Other allowed type pairs absent from this reference design.",
+    "Cardinality, approval authority, policy enforcement and control logic.",
+    "Workflow order, conditions, instructions, connections and execution.",
+    "Calculated measures, units, targets, baselines and financial impact."
+  ],
+  "checks": [
+    "Compare all names, property ranges and relationship endpoints with the mapping.",
+    "Record automatic fixes and unsupported items before closing the import summary."
+  ]
+}

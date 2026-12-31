@@ -38,6 +38,7 @@
     "studio:install": "tsx server/studio-mcp/install-cli.ts",
     "studio:validate-templates": "tsx server/studio-mcp/validate-templates-cli.ts",
     "model:example": "tsx server/company-example-cli.ts",
+    "model:fabric": "tsx server/fabric-schema-cli.ts",
     "model:check": "tsx server/company-manifest-cli.ts",
     "library:check": "tsx server/library-review-cli.ts",
     "samples:build": "tsx server/sample-pack/build-cli.ts",

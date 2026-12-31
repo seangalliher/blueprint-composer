@@ -1,0 +1,69 @@
+@prefix c: <https://github.com/seangalliher/blueprint-composer/ontology/v1#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+c:Company a owl:Class ; rdfs:label "Company" .
+c:BusinessArea a owl:Class ; rdfs:label "BusinessArea" .
+c:FunctionalGroup a owl:Class ; rdfs:label "FunctionalGroup" .
+c:BusinessProcess a owl:Class ; rdfs:label "BusinessProcess" .
+c:ProcessStep a owl:Class ; rdfs:label "ProcessStep" .
+c:Workflow a owl:Class ; rdfs:label "Workflow" .
+c:Agent a owl:Class ; rdfs:label "Agent" .
+c:Application a owl:Class ; rdfs:label "Application" .
+c:Skill a owl:Class ; rdfs:label "Skill" .
+c:BusinessSkill a owl:Class ; rdfs:label "BusinessSkill" .
+c:BusinessRole a owl:Class ; rdfs:label "BusinessRole" .
+c:CoreRequirement a owl:Class ; rdfs:label "CoreRequirement" .
+c:Connector a owl:Class ; rdfs:label "Connector" .
+c:Control a owl:Class ; rdfs:label "Control" .
+c:Outcome a owl:Class ; rdfs:label "Outcome" .
+
+c:CompanyName a owl:DatatypeProperty ; rdfs:label "CompanyName" ; rdfs:domain c:Company ; rdfs:range xsd:string .
+c:BusinessAreaName a owl:DatatypeProperty ; rdfs:label "BusinessAreaName" ; rdfs:domain c:BusinessArea ; rdfs:range xsd:string .
+c:FunctionalGroupName a owl:DatatypeProperty ; rdfs:label "FunctionalGroupName" ; rdfs:domain c:FunctionalGroup ; rdfs:range xsd:string .
+c:BusinessProcessName a owl:DatatypeProperty ; rdfs:label "BusinessProcessName" ; rdfs:domain c:BusinessProcess ; rdfs:range xsd:string .
+c:ProcessStepName a owl:DatatypeProperty ; rdfs:label "ProcessStepName" ; rdfs:domain c:ProcessStep ; rdfs:range xsd:string .
+c:WorkflowName a owl:DatatypeProperty ; rdfs:label "WorkflowName" ; rdfs:domain c:Workflow ; rdfs:range xsd:string .
+c:AgentName a owl:DatatypeProperty ; rdfs:label "AgentName" ; rdfs:domain c:Agent ; rdfs:range xsd:string .
+c:ApplicationName a owl:DatatypeProperty ; rdfs:label "ApplicationName" ; rdfs:domain c:Application ; rdfs:range xsd:string .
+c:SkillName a owl:DatatypeProperty ; rdfs:label "SkillName" ; rdfs:domain c:Skill ; rdfs:range xsd:string .
+c:BusinessSkillName a owl:DatatypeProperty ; rdfs:label "BusinessSkillName" ; rdfs:domain c:BusinessSkill ; rdfs:range xsd:string .
+c:BusinessRoleName a owl:DatatypeProperty ; rdfs:label "BusinessRoleName" ; rdfs:domain c:BusinessRole ; rdfs:range xsd:string .
+c:CoreRequirementName a owl:DatatypeProperty ; rdfs:label "CoreRequirementName" ; rdfs:domain c:CoreRequirement ; rdfs:range xsd:string .
+c:ConnectorName a owl:DatatypeProperty ; rdfs:label "ConnectorName" ; rdfs:domain c:Connector ; rdfs:range xsd:string .
+c:ControlName a owl:DatatypeProperty ; rdfs:label "ControlName" ; rdfs:domain c:Control ; rdfs:range xsd:string .
+c:OutcomeName a owl:DatatypeProperty ; rdfs:label "OutcomeName" ; rdfs:domain c:Outcome ; rdfs:range xsd:string .
+
+c:CompanyContainsBusinessArea a owl:ObjectProperty ; rdfs:label "CompanyContainsBusinessArea" ; rdfs:domain c:Company ; rdfs:range c:BusinessArea .
+c:BusinessAreaContainsFunctionalGroup a owl:ObjectProperty ; rdfs:label "BusinessAreaContainsFunctionalGroup" ; rdfs:domain c:BusinessArea ; rdfs:range c:FunctionalGroup .
+c:FunctionalGroupContainsBusinessRole a owl:ObjectProperty ; rdfs:label "FunctionalGroupContainsBusinessRole" ; rdfs:domain c:FunctionalGroup ; rdfs:range c:BusinessRole .
+c:FunctionalGroupContainsBusinessProcess a owl:ObjectProperty ; rdfs:label "FunctionalGroupContainsBusinessProcess" ; rdfs:domain c:FunctionalGroup ; rdfs:range c:BusinessProcess .
+c:BusinessAreaContainsBusinessRole a owl:ObjectProperty ; rdfs:label "BusinessAreaContainsBusinessRole" ; rdfs:domain c:BusinessArea ; rdfs:range c:BusinessRole .
+c:BusinessAreaContainsWorkflow a owl:ObjectProperty ; rdfs:label "BusinessAreaContainsWorkflow" ; rdfs:domain c:BusinessArea ; rdfs:range c:Workflow .
+c:BusinessAreaContainsAgent a owl:ObjectProperty ; rdfs:label "BusinessAreaContainsAgent" ; rdfs:domain c:BusinessArea ; rdfs:range c:Agent .
+c:FunctionalGroupContainsApplication a owl:ObjectProperty ; rdfs:label "FunctionalGroupContainsApplication" ; rdfs:domain c:FunctionalGroup ; rdfs:range c:Application .
+c:FunctionalGroupContainsSkill a owl:ObjectProperty ; rdfs:label "FunctionalGroupContainsSkill" ; rdfs:domain c:FunctionalGroup ; rdfs:range c:Skill .
+c:CompanyContainsBusinessSkill a owl:ObjectProperty ; rdfs:label "CompanyContainsBusinessSkill" ; rdfs:domain c:Company ; rdfs:range c:BusinessSkill .
+c:CompanyContainsCoreRequirement a owl:ObjectProperty ; rdfs:label "CompanyContainsCoreRequirement" ; rdfs:domain c:Company ; rdfs:range c:CoreRequirement .
+c:CompanyContainsConnector a owl:ObjectProperty ; rdfs:label "CompanyContainsConnector" ; rdfs:domain c:Company ; rdfs:range c:Connector .
+c:BusinessAreaContainsControl a owl:ObjectProperty ; rdfs:label "BusinessAreaContainsControl" ; rdfs:domain c:BusinessArea ; rdfs:range c:Control .
+c:BusinessAreaContainsOutcome a owl:ObjectProperty ; rdfs:label "BusinessAreaContainsOutcome" ; rdfs:domain c:BusinessArea ; rdfs:range c:Outcome .
+c:BusinessProcessContainsProcessStep a owl:ObjectProperty ; rdfs:label "BusinessProcessContainsProcessStep" ; rdfs:domain c:BusinessProcess ; rdfs:range c:ProcessStep .
+c:BusinessProcessRequiresWorkflow a owl:ObjectProperty ; rdfs:label "BusinessProcessRequiresWorkflow" ; rdfs:domain c:BusinessProcess ; rdfs:range c:Workflow .
+c:WorkflowRequiresApplication a owl:ObjectProperty ; rdfs:label "WorkflowRequiresApplication" ; rdfs:domain c:Workflow ; rdfs:range c:Application .
+c:WorkflowRequiresAgent a owl:ObjectProperty ; rdfs:label "WorkflowRequiresAgent" ; rdfs:domain c:Workflow ; rdfs:range c:Agent .
+c:ApplicationRequiresCompany a owl:ObjectProperty ; rdfs:label "ApplicationRequiresCompany" ; rdfs:domain c:Application ; rdfs:range c:Company .
+c:AgentRequiresSkill a owl:ObjectProperty ; rdfs:label "AgentRequiresSkill" ; rdfs:domain c:Agent ; rdfs:range c:Skill .
+c:SkillRequiresBusinessSkill a owl:ObjectProperty ; rdfs:label "SkillRequiresBusinessSkill" ; rdfs:domain c:Skill ; rdfs:range c:BusinessSkill .
+c:BusinessSkillRequiresCompany a owl:ObjectProperty ; rdfs:label "BusinessSkillRequiresCompany" ; rdfs:domain c:BusinessSkill ; rdfs:range c:Company .
+c:ProcessStepUsesAgent a owl:ObjectProperty ; rdfs:label "ProcessStepUsesAgent" ; rdfs:domain c:ProcessStep ; rdfs:range c:Agent .
+c:ProcessStepUsesSkill a owl:ObjectProperty ; rdfs:label "ProcessStepUsesSkill" ; rdfs:domain c:ProcessStep ; rdfs:range c:Skill .
+c:ProcessStepUsesBusinessSkill a owl:ObjectProperty ; rdfs:label "ProcessStepUsesBusinessSkill" ; rdfs:domain c:ProcessStep ; rdfs:range c:BusinessSkill .
+c:ProcessStepUsesApplication a owl:ObjectProperty ; rdfs:label "ProcessStepUsesApplication" ; rdfs:domain c:ProcessStep ; rdfs:range c:Application .
+c:ProcessStepUsesBusinessRole a owl:ObjectProperty ; rdfs:label "ProcessStepUsesBusinessRole" ; rdfs:domain c:ProcessStep ; rdfs:range c:BusinessRole .
+c:BusinessSkillRequiresCoreRequirement a owl:ObjectProperty ; rdfs:label "BusinessSkillRequiresCoreRequirement" ; rdfs:domain c:BusinessSkill ; rdfs:range c:CoreRequirement .
+c:BusinessSkillOptionallyUsesConnector a owl:ObjectProperty ; rdfs:label "BusinessSkillOptionallyUsesConnector" ; rdfs:domain c:BusinessSkill ; rdfs:range c:Connector .
+c:BusinessRoleApprovesProcessStep a owl:ObjectProperty ; rdfs:label "BusinessRoleApprovesProcessStep" ; rdfs:domain c:BusinessRole ; rdfs:range c:ProcessStep .
+c:ControlGuardsProcessStep a owl:ObjectProperty ; rdfs:label "ControlGuardsProcessStep" ; rdfs:domain c:Control ; rdfs:range c:ProcessStep .
+c:OutcomeMeasuresBusinessProcess a owl:ObjectProperty ; rdfs:label "OutcomeMeasuresBusinessProcess" ; rdfs:domain c:Outcome ; rdfs:range c:BusinessProcess .

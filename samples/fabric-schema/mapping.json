@@ -1,0 +1,364 @@
+{
+  "format": "composer.fabric-mapping/v1",
+  "namespace": "https://github.com/seangalliher/blueprint-composer/ontology/v1#",
+  "origin": {
+    "source": "summit-pumps",
+    "revision": 1,
+    "digest": "sha256:f78bf1bc9c17787d215162d881a134c7e85e7eda0ee98c89d5598dd0023fd7a9"
+  },
+  "collection": "sha256:6686fb74a50916b5bc8b531464a56f91dfa821e0a8f95315f634ada4fb6cbc7e",
+  "attribution": {
+    "author": "Sean Galliher",
+    "license": "CC-BY-4.0",
+    "changes": "Schema projection of Summit Pumps",
+    "source": "https://github.com/seangalliher/blueprint-composer/tree/2ab6976/samples/company-models"
+  },
+  "types": [
+    {
+      "kind": "company",
+      "id": "Company"
+    },
+    {
+      "kind": "area",
+      "id": "BusinessArea"
+    },
+    {
+      "kind": "room",
+      "id": "FunctionalGroup"
+    },
+    {
+      "kind": "process",
+      "id": "BusinessProcess"
+    },
+    {
+      "kind": "step",
+      "id": "ProcessStep"
+    },
+    {
+      "kind": "workflow",
+      "id": "Workflow"
+    },
+    {
+      "kind": "agent",
+      "id": "Agent"
+    },
+    {
+      "kind": "app",
+      "id": "Application"
+    },
+    {
+      "kind": "skill",
+      "id": "Skill"
+    },
+    {
+      "kind": "businessSkill",
+      "id": "BusinessSkill"
+    },
+    {
+      "kind": "role",
+      "id": "BusinessRole"
+    },
+    {
+      "kind": "core",
+      "id": "CoreRequirement"
+    },
+    {
+      "kind": "connector",
+      "id": "Connector"
+    },
+    {
+      "kind": "control",
+      "id": "Control"
+    },
+    {
+      "kind": "outcome",
+      "id": "Outcome"
+    }
+  ],
+  "properties": [
+    {
+      "id": "CompanyName",
+      "field": "name",
+      "domain": "Company",
+      "range": "string"
+    },
+    {
+      "id": "BusinessAreaName",
+      "field": "name",
+      "domain": "BusinessArea",
+      "range": "string"
+    },
+    {
+      "id": "FunctionalGroupName",
+      "field": "name",
+      "domain": "FunctionalGroup",
+      "range": "string"
+    },
+    {
+      "id": "BusinessProcessName",
+      "field": "name",
+      "domain": "BusinessProcess",
+      "range": "string"
+    },
+    {
+      "id": "ProcessStepName",
+      "field": "name",
+      "domain": "ProcessStep",
+      "range": "string"
+    },
+    {
+      "id": "WorkflowName",
+      "field": "name",
+      "domain": "Workflow",
+      "range": "string"
+    },
+    {
+      "id": "AgentName",
+      "field": "name",
+      "domain": "Agent",
+      "range": "string"
+    },
+    {
+      "id": "ApplicationName",
+      "field": "name",
+      "domain": "Application",
+      "range": "string"
+    },
+    {
+      "id": "SkillName",
+      "field": "name",
+      "domain": "Skill",
+      "range": "string"
+    },
+    {
+      "id": "BusinessSkillName",
+      "field": "name",
+      "domain": "BusinessSkill",
+      "range": "string"
+    },
+    {
+      "id": "BusinessRoleName",
+      "field": "name",
+      "domain": "BusinessRole",
+      "range": "string"
+    },
+    {
+      "id": "CoreRequirementName",
+      "field": "name",
+      "domain": "CoreRequirement",
+      "range": "string"
+    },
+    {
+      "id": "ConnectorName",
+      "field": "name",
+      "domain": "Connector",
+      "range": "string"
+    },
+    {
+      "id": "ControlName",
+      "field": "name",
+      "domain": "Control",
+      "range": "string"
+    },
+    {
+      "id": "OutcomeName",
+      "field": "name",
+      "domain": "Outcome",
+      "range": "string"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "CompanyContainsBusinessArea",
+      "relation": "contains",
+      "domain": "Company",
+      "range": "BusinessArea"
+    },
+    {
+      "id": "BusinessAreaContainsFunctionalGroup",
+      "relation": "contains",
+      "domain": "BusinessArea",
+      "range": "FunctionalGroup"
+    },
+    {
+      "id": "FunctionalGroupContainsBusinessRole",
+      "relation": "contains",
+      "domain": "FunctionalGroup",
+      "range": "BusinessRole"
+    },
+    {
+      "id": "FunctionalGroupContainsBusinessProcess",
+      "relation": "contains",
+      "domain": "FunctionalGroup",
+      "range": "BusinessProcess"
+    },
+    {
+      "id": "BusinessAreaContainsBusinessRole",
+      "relation": "contains",
+      "domain": "BusinessArea",
+      "range": "BusinessRole"
+    },
+    {
+      "id": "BusinessAreaContainsWorkflow",
+      "relation": "contains",
+      "domain": "BusinessArea",
+      "range": "Workflow"
+    },
+    {
+      "id": "BusinessAreaContainsAgent",
+      "relation": "contains",
+      "domain": "BusinessArea",
+      "range": "Agent"
+    },
+    {
+      "id": "FunctionalGroupContainsApplication",
+      "relation": "contains",
+      "domain": "FunctionalGroup",
+      "range": "Application"
+    },
+    {
+      "id": "FunctionalGroupContainsSkill",
+      "relation": "contains",
+      "domain": "FunctionalGroup",
+      "range": "Skill"
+    },
+    {
+      "id": "CompanyContainsBusinessSkill",
+      "relation": "contains",
+      "domain": "Company",
+      "range": "BusinessSkill"
+    },
+    {
+      "id": "CompanyContainsCoreRequirement",
+      "relation": "contains",
+      "domain": "Company",
+      "range": "CoreRequirement"
+    },
+    {
+      "id": "CompanyContainsConnector",
+      "relation": "contains",
+      "domain": "Company",
+      "range": "Connector"
+    },
+    {
+      "id": "BusinessAreaContainsControl",
+      "relation": "contains",
+      "domain": "BusinessArea",
+      "range": "Control"
+    },
+    {
+      "id": "BusinessAreaContainsOutcome",
+      "relation": "contains",
+      "domain": "BusinessArea",
+      "range": "Outcome"
+    },
+    {
+      "id": "BusinessProcessContainsProcessStep",
+      "relation": "contains",
+      "domain": "BusinessProcess",
+      "range": "ProcessStep"
+    },
+    {
+      "id": "BusinessProcessRequiresWorkflow",
+      "relation": "requires",
+      "domain": "BusinessProcess",
+      "range": "Workflow"
+    },
+    {
+      "id": "WorkflowRequiresApplication",
+      "relation": "requires",
+      "domain": "Workflow",
+      "range": "Application"
+    },
+    {
+      "id": "WorkflowRequiresAgent",
+      "relation": "requires",
+      "domain": "Workflow",
+      "range": "Agent"
+    },
+    {
+      "id": "ApplicationRequiresCompany",
+      "relation": "requires",
+      "domain": "Application",
+      "range": "Company"
+    },
+    {
+      "id": "AgentRequiresSkill",
+      "relation": "requires",
+      "domain": "Agent",
+      "range": "Skill"
+    },
+    {
+      "id": "SkillRequiresBusinessSkill",
+      "relation": "requires",
+      "domain": "Skill",
+      "range": "BusinessSkill"
+    },
+    {
+      "id": "BusinessSkillRequiresCompany",
+      "relation": "requires",
+      "domain": "BusinessSkill",
+      "range": "Company"
+    },
+    {
+      "id": "ProcessStepUsesAgent",
+      "relation": "uses",
+      "domain": "ProcessStep",
+      "range": "Agent"
+    },
+    {
+      "id": "ProcessStepUsesSkill",
+      "relation": "uses",
+      "domain": "ProcessStep",
+      "range": "Skill"
+    },
+    {
+      "id": "ProcessStepUsesBusinessSkill",
+      "relation": "uses",
+      "domain": "ProcessStep",
+      "range": "BusinessSkill"
+    },
+    {
+      "id": "ProcessStepUsesApplication",
+      "relation": "uses",
+      "domain": "ProcessStep",
+      "range": "Application"
+    },
+    {
+      "id": "ProcessStepUsesBusinessRole",
+      "relation": "uses",
+      "domain": "ProcessStep",
+      "range": "BusinessRole"
+    },
+    {
+      "id": "BusinessSkillRequiresCoreRequirement",
+      "relation": "requires",
+      "domain": "BusinessSkill",
+      "range": "CoreRequirement"
+    },
+    {
+      "id": "BusinessSkillOptionallyUsesConnector",
+      "relation": "optional",
+      "domain": "BusinessSkill",
+      "range": "Connector"
+    },
+    {
+      "id": "BusinessRoleApprovesProcessStep",
+      "relation": "approves",
+      "domain": "BusinessRole",
+      "range": "ProcessStep"
+    },
+    {
+      "id": "ControlGuardsProcessStep",
+      "relation": "guards",
+      "domain": "Control",
+      "range": "ProcessStep"
+    },
+    {
+      "id": "OutcomeMeasuresBusinessProcess",
+      "relation": "measures",
+      "domain": "Outcome",
+      "range": "BusinessProcess"
+    }
+  ]
+}
