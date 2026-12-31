@@ -49,6 +49,15 @@ or, for stops with no recording specified, an available local voice matching
 the language. Slower voices get up to 30 extra seconds to finish. Changing speed
 restarts device speech for the current caption. All text works in the 2D plan.
 
+For Summit Pumps, **Review this stop in Composer** pauses playback and
+selects the object described by the caption. Check the revision and object
+before downloading. In Composer, open **Blueprint library → Import JSON**,
+choose the downloaded file, review the invoice collection and go back to
+the company preview. No automatic import or deployment occurs. In the
+original Explorer tab choose **Return to stop** to revisit the caption,
+object and linked case moment. Resume when ready. The return control lasts
+for the current story in this tab. West Advisory supports story playback only.
+
 To write a story, choose **Save story JSON** and edit the downloaded copy.
 See [Summit Pumps](summit.story.json) and [West Advisory](west.story.json).
 Select your edited file with any recordings in the same file picker.
@@ -61,6 +70,8 @@ keeps credits, references and skipped stops, without bundling the recordings.
 - Supply 1–32 stops in order. Each needs an existing object ID, a plain text
   alternative (`text`), a `caption` and whole `seconds` from 3 to 90. Optional
   `camera` hints are `fit` for the spatial view and `plan` to switch to 2D.
+  An optional whole `moment` (starting at 1) selects a simulated case
+  moment alongside the object. Omit it to keep the existing timeline position.
   Unknown objects are listed and skipped. A wrong revision or no matching
   objects prevents playback. Limit prose fields to 500 characters each
   and the UTF-8 JSON file to 64 KiB.

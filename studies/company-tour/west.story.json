@@ -10,18 +10,21 @@
   "stops": [
     {
       "object": "workplace",
+      "moment": 1,
       "text": "West Advisory · Workplace services",
       "caption": "A remote employee needs equipment. Workplace services starts with the request.",
       "seconds": 7
     },
     {
       "object": "equipment-catalog",
+      "moment": 3,
       "text": "Business operations · Catalog check",
       "caption": "Check the approved catalog and available stock before proposing what to supply.",
       "seconds": 8
     },
     {
       "object": "shared-review",
+      "moment": 4,
       "text": "Shared services · Independent manager",
       "caption": "Follow the request to the independent manager. This human review is shared across teams.",
       "seconds": 9

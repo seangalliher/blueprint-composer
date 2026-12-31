@@ -62,12 +62,17 @@ export function readStory(raw, model) {
   const skipped = [],
     stops = []
   doc.stops.forEach((stop, i) => {
-    shape(stop, ['object', 'text', 'caption', 'seconds', 'camera', 'audio'])
+    shape(stop, ['object', 'text', 'caption', 'seconds', 'camera', 'audio', 'moment'])
     check(typeof stop.object === 'string' && id.test(stop.object))
     prose(stop.text)
     prose(stop.caption)
     check(Number.isInteger(stop.seconds) && stop.seconds >= 3 && stop.seconds <= 90)
     check(stop.camera === undefined || ['fit', 'plan'].includes(stop.camera))
+    if (stop.moment !== undefined)
+      check(
+        Number.isInteger(stop.moment) && stop.moment >= 1 && stop.moment <= model.frames.length,
+        'Choose an existing case moment',
+      )
     if (stop.audio !== undefined) {
       shape(stop.audio, ['file', 'digest', 'author', 'license'])
       credits(stop.audio)

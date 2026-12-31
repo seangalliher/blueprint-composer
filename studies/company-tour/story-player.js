@@ -48,6 +48,8 @@ export function storyPlayer(el, current, focusObject, stopCase, counts) {
     pause()
     clearMedia()
     story = null
+    el('returnStop').hidden = true
+    el('reviewStop').hidden = true
     el('reader').hidden = true
     el('storyStatus').textContent = ''
     el('storyFiles').value = ''
@@ -58,6 +60,8 @@ export function storyPlayer(el, current, focusObject, stopCase, counts) {
     done = false
     grace = 0
     index = n
+    el('returnStop').hidden = true
+    el('reviewStop').hidden = el('package').hidden
     const stop = story.stops[n]
     duration = remaining = stop.seconds * 1000
     el('stopNumber').textContent =
@@ -223,6 +227,22 @@ export function storyPlayer(el, current, focusObject, stopCase, counts) {
   function seek(delta) {
     stopCase()
     show(index + delta)
+    focusObject(story.stops[index])
+    run.focus()
+  }
+  el('reviewStop').onclick = () => {
+    stopCase()
+    focusObject(story.stops[index])
+    el('returnStop').textContent = 'Return to stop ' + (index + 1)
+    el('returnStop').hidden = false
+    el('review').open = true
+    el('scope').focus()
+  }
+  el('returnStop').onclick = () => {
+    stopCase()
+    el('review').open = false
+    el('returnStop').hidden = true
+    panel.open = true
     focusObject(story.stops[index])
     run.focus()
   }

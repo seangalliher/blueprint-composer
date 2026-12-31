@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { examples } from './dist/projection-fixtures.mjs'
+import { examples, readExample } from './dist/projection-fixtures.mjs'
 import { checkAudio, readStory } from './story.mjs'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
 const { chromium, expect } = createRequire(new URL('../../app/package.json', import.meta.url))(
@@ -28,6 +28,9 @@ for (const patch of [
 }
 for (const patch of [
   { seconds: 0 },
+  { moment: 0 },
+  { moment: 2.5 },
+  { moment: 8 },
   { caption: '<script>' },
   { text: 'https://example.test' },
   { object: 'missing' },
@@ -137,7 +140,11 @@ try {
     await press('nextStop')
     await expect(at('caption')).toHaveText(source.stops[1].caption)
     await expect(at('plan')).toHaveAttribute('aria-pressed', 'true')
-    if (n) break
+    if (n) {
+      await expect(at('reviewStop')).toBeHidden()
+      await expect(at('returnStop')).toBeHidden()
+      break
+    }
     await checkAccess(page, 'Narrated story in the 2D plan')
     await at('storyFiles').setInputFiles(json({ ...source, revision: 99 }))
     await expect(at('storyStatus')).toContainText('matching company')
@@ -147,6 +154,17 @@ try {
     await expect(at('storyStatus')).toContainText('Skipped stop 1')
     await expect(at('storyStatus')).toContainText('Missing or duplicate recording')
     await expect(at('caption')).toHaveText(first.caption)
+    await press('reviewStop')
+    await expect(at('scope')).toBeFocused()
+    await checkAccess(page,'Review stop without a recording')
+    const degraded = page.waitForEvent('download')
+    await press('save')
+    const checked = await readExample(readFileSync(await (await degraded).path(), 'utf8'))
+    assert.equal(checked.selected, first.object)
+    assert.equal(checked.source.digest, doc.digest)
+    await press('returnStop')
+    await expect(at('narrate')).toBeFocused()
+    await expect(at('time')).toHaveValue('0')
     await at('storyFiles').setInputFiles([
       withAudio,
       { name: audio.file, mimeType: 'audio/wav', buffer: wrong },

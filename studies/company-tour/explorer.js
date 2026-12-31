@@ -36,6 +36,7 @@ const player = storyPlayer(
   el,
   () => model,
   (stop) => {
+    if (stop.moment !== undefined && stop.moment !== index + 1) tick(stop.moment - 1, false)
     if (stop.camera === 'plan') view(false, false)
     select(stop.object, false)
     if (spatial && stop.camera === 'fit') renderer.fit()

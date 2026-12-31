@@ -11,6 +11,7 @@
   "stops": [
     {
       "object": "records",
+      "moment": 1,
       "text": "Shared services · Purchasing and receiving records",
       "caption": "Ten pumps were billed. Only eight appear in the first receipt. Finance puts the invoice on hold.",
       "seconds": 10,
@@ -18,18 +19,21 @@
     },
     {
       "object": "dock-supervisor",
+      "moment": 2,
       "text": "Operations · Receiving",
       "caption": "The dock supervisor finds a second slip for two pumps. Receiving must confirm delivery before the count changes.",
       "seconds": 11
     },
     {
       "object": "discrepancy-analyst",
+      "moment": 4,
       "text": "Finance · Discrepancy analyst",
       "caption": "After confirmation, the analyst compares both receipts with the order and invoice and suggests an explanation.",
       "seconds": 10
     },
     {
       "object": "ap-owner",
+      "moment": 5,
       "text": "Finance · Accounts payable owner",
       "caption": "The owner can keep the draft or request an investigation. Neither action releases payment.",
       "seconds": 9

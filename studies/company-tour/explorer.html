@@ -59,6 +59,7 @@
         <label><input type="checkbox" id="silent" checked> Mute narration</label>
         <p id="audioNote" role="status"></p>
         <p id="storyCredit"></p>
+        <button id="reviewStop" hidden>Review this stop in Composer</button>
         <button id="storyExport">Save story JSON</button>
         <button id="endStory">Close story</button>
       </div>
@@ -98,10 +99,11 @@
       </details>
       <details id="review">
         <summary>Review in Composer</summary>
-        <p id="scope"></p>
+        <p id="scope" tabindex="-1"></p>
         <p>Includes the invoice process, roles, workflow, agent, app and skill designs. The Finance and Operations connector is optional. Live use needs your environment, permissions and connections.</p>
         <p id="terms"></p>
         <button id="save">Download for review</button>
+        <button id="returnStop" hidden>Return to story</button>
         <p>Choose this file in the Blueprint Library to inspect it before adding anything. No automatic deployment.</p>
       </details>
     </section>
