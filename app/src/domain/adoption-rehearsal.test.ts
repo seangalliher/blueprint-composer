@@ -23,6 +23,25 @@ it('isolates a proposed change and compares both boundaries in every adopting co
   }
   expect(rows).toEqual(snapshot)
 })
+it('separates saved failures and missing evidence from correct simulated routes',()=>{
+  const saved={...north,replay:{result:'Matched' as const,cases:13},price:{...north.price,linked:2,blocked:false}}
+  const result=rehearseAdopters([saved,
+    {...saved,process:'bad',replay:{result:'Route mismatch',example:'No receipt'}},
+    {...saved,process:'short',replay:{result:'Matched',cases:12}},
+    {...saved,process:'ok'},
+    {...saved,process:'control',checks:[{...check,issues:['Approval removed']}],replay:undefined},
+    {...saved,process:'unlinked',price:{...saved.price,linked:undefined}},
+    {...saved,process:'missing',price:undefined,replay:undefined},
+  ],'invoice','1%')!
+  expect(result).toMatchObject({failed:0,failedDesigns:2,review:1,incomplete:2,matched:1,skippedDesigns:1})
+  expect(result.projections.map(p=>p.verdict)).toEqual([
+    'Review needed','Failed','Incomplete','Local checks matched','Failed','Incomplete','Skipped'])
+  expect(result.projections[4].reasons).toContain('Review · Manager · Approval removed')
+  expect(result.projections[0].reasons.join(' ')).toContain('linked company policy of 2%')
+  expect(result.projections[1].reasons.join(' ')).toContain('unexpected route')
+  expect(rehearseAdopters([{...saved,review:['Owner changed']}],'invoice','2%')?.review).toBe(1)
+})
+
 it('keeps a missing approval and unavailable designs visible independently of correct sample routing',()=>{
   const missing={...north,checks:[{...check,issues:['Approval removed']}]}
   const unavailable={...south,local:undefined,checks:undefined}

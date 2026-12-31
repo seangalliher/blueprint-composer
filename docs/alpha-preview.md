@@ -1322,6 +1322,13 @@ failing case and expected route. An incomplete or unavailable check needs
 review even when the hypothetical routes look correct. Rerun the checks
 after editing. Extra cases for custom percentages test the proposal only.
 
+Check **Across all designs** before acting. For example, five routes may
+change exactly as predicted while a saved approval is missing. That design
+fails. Expand its name to identify the affected reviewer. A missing rule
+skips the simulation. Missing evidence, such as an unlinked company limit,
+leaves the check incomplete. A linked policy conflict or predicted change
+needs review even when every simulated route agrees with the rule.
+
 This is a temporary simulation of the local price rule. It does not save a
 policy, change a blueprint or establish that a deployed workflow follows it.
 

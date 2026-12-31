@@ -41,6 +41,16 @@ the saved revision. Keep this result separate from arbitrary proposed
 percentages, which only exercise the simulator. Do not retain generated
 expressions or treat this read-only report as a saved switch.
 
+## Explain the combined result (#128)
+
+One design can have a correct simulation and a broken saved decision or
+missing approval. Give confirmed failures priority over skipped rules,
+incomplete evidence, and review requests. Keep all reasons visible, including
+scope of the proposed limit and unresolved company policy links. A new
+shared version needs separate review. Never count agreement with a simulation
+as approval for a policy change. Summarize across all adopters, including
+ones hidden in the main table, and link the reason to the affected step.
+
 ## Validation
 
 Inject a wrong route, unsupported syntax and reversed decision. Check rollback,

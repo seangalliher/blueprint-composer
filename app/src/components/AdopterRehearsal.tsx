@@ -1,11 +1,11 @@
 import {useState} from 'react'
 import type {ImpactReport} from '../domain/approval-regression'
-import {rehearseAdopters,replayWarning} from '../domain/adoption-rehearsal'
+import {matchedReplay,rehearseAdopters,replayWarning} from '../domain/adoption-rehearsal'
 
 type Row=Pick<ImpactReport['rows'][number],'replay'>
 export function SavedDecision({row}:{row:Row}){
   const test=row.replay
-  return <p>Saved decision · {test?.result==='Matched'?test.cases+' local cases matched':test?.result??'Unavailable'}
+  return <p>Saved decision · {matchedReplay(test)?test?.cases+' local cases matched':test?.result==='Matched'?'Check incomplete':test?.result??'Unavailable'}
     {test?.example && <> · {test.example} · Expected {test.expected}</>}</p>
 }
 
@@ -47,19 +47,21 @@ export function AdopterRehearsal({report}:{report:ImpactReport}){
         Approvals reflect the saved designs. ERP settings and live services remain unchecked.</p>
     </>}
     {result && <section aria-label="Invoice rehearsal results">
-      <p role="status">{result.cases} scenarios per available rule · {result.skipped} skipped designs · {result.failed} designs with unexpected routes · {result.approvalGaps} approval gaps · {result.unknown} without verified approval paths</p>
-      <p>Saved decisions · {report.rows.filter(r=>r.replay?.result==='Matched').length} of {report.rows.length} matched the fixed 1% and 2% boundary suite locally. Proposed limits use simulation only.</p>
+      <p role="status"><strong>Across all designs</strong> · {result.failedDesigns} failed · {result.skippedDesigns} skipped · {result.incomplete} incomplete · {result.review} for review · {result.matched} matched local checks</p>
+      <p>{result.cases} scenarios per available rule · {result.skipped} skipped designs · {result.failed} designs with unexpected simulated routes · {result.approvalGaps} approval gaps · {result.unknown} without verified approval paths</p>
+      <p>Saved decisions · {report.rows.filter(r=>matchedReplay(r.replay)).length} of {report.rows.length} matched the fixed 1% and 2% boundary suite locally. Proposed limits use simulation only.</p>
       <p>Invoice tolerance suite v1 · Each synthetic order costs $100 per unit. Check both sides of each limit, prior postings, receipt gaps and the $100 line limit.</p>
-      {result.projections.map(({row,chosen,reason,approval,status,tests,changed})=>
+      {result.projections.map(({row,chosen,reason,approval,status,tests,changed,verdict,reasons})=>
         <details key={row.process}>
-          <summary>{row.label} · {status} · {approval}{replayWarning(row) && ' · '+replayWarning(row)}</summary>
+          <summary>{row.label} · {verdict} · {status} · {approval}{replayWarning(row) && ' · '+replayWarning(row)}</summary>
+          {!!reasons.length && <ul>{reasons.map((reason,index)=><li key={index}>{reason}</li>)}</ul>}
           <SavedDecision row={row}/>
           <p>{reason}. Blueprint v{row.local??'?'} · {row.price?.message}</p>
           {!!tests.length && <>
             <p>{row.price?.percent}% → {chosen?result.limit:row.price?.percent}% · {changed} of {tests.length} routes changed</p>
             <ul>{tests.map(t=><li key={t.title}>
               <strong>{t.title}</strong> · {t.from} → {t.to}
-              {t.failed?' · Unexpected · Expected '+t.expectedBefore+' → '+t.expected:t.changed?' · Expected change':' · Unchanged'}
+              {t.failed?' · Unexpected · Expected '+t.expectedBefore+' → '+t.expected:t.changed?' · Predicted change':' · Unchanged'}
             </li>)}</ul>
           </>}
         </details>)}
