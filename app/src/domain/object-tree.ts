@@ -97,6 +97,20 @@ export function matchingObjects(objects: CompanyObject[], group: ModelGroup) {
   return group === 'All' ? objects : objects.filter(o => modelGroups[group].includes(o.kind))
 }
 
+// One badge per process. Repeated step assignments do not inflate the count.
+export function roomObjects(objects:CompanyObject[],lens:ModelGroup,selected?:CompanyObject) {
+  const result=new Map<string,CompanyObject[]>()
+  if(!selected && lens==='All')return result
+  for(const item of selected?[selected]:matchingObjects(objects,lens)){
+    for(const id of new Set(item.uses.map(use=>use.entry.p.id))){
+      const list=result.get(id)??[]
+      list.push(item)
+      result.set(id,list)
+    }
+  }
+  return result
+}
+
 // A local name describes this process use. It cannot identify a shared agent or task.
 export function workflowNotes(w: WorkflowLink, b?: Blueprint) {
   const c = w.context

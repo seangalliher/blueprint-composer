@@ -10,8 +10,9 @@ import { ProcessLifecycle, type Stage } from './ProcessLifecycle'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
 import { companyIndex } from '../ui/company-index'
-import { ObjectDirectory, ObjectInspector, XRay, type DirectoryChoice } from './CompanyDirectory'
-import { matchingObjects } from '../domain/object-tree'
+import { ObjectDirectory, ObjectInspector, RoomContents, XRay, type DirectoryChoice } from './CompanyDirectory'
+import { roomLayer } from '../ui/room-layer'
+import { roomObjects } from '../domain/object-tree'
 import type { Strategy } from '../domain/strategy'
 import { useExistingAssets } from '../ui/use-existing-assets'
 import { CompanyCutaway } from './CompanyCutaway'
@@ -159,8 +160,11 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
   const objects=allObjects.filter(o=>matches(o.title+' '+o.kind) || o.uses.some(u=>matchesProcess(u.entry.p)))
   const searchHits=new Set(objects.flatMap(o=>o.uses.map(u=>u.entry.p.id)))
   const visible=pool.filter(p=>matchesProcess(p) || searchHits.has(p.id))
-  const related=new Set((object?[object]:matchingObjects(allObjects,mode.lens)).flatMap(o=>o.uses.map(u=>u.entry.p.id)))
-  const select=(id:string)=>{if(!library)update({object:'',lens:related.has(id)?mode.lens:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
+  const related=roomObjects(allObjects,mode.lens,object)
+  const overlay=roomLayer(mode.lens,object)
+  const counts=new Map(Array.from(related,([id,items])=>[id,items.length]))
+  const chooseObject=(id:string)=>{focusArea('');update({object:id,lens:'All'});navigate(company)}
+  const select=(id:string)=>{if(!library)update({object:'',lens:related.has(id)?overlay.key:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
   const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);focusArea('');if(!library)update({object:''})}}/>
   const tree=groups.map(area=>{
     const group=visible.filter(p=>p.businessArea===area)
@@ -180,6 +184,7 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
         {current && design ? <>
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           <h2>{current.name}</h2>
+          {!library && related.has(current.id) && <RoomContents items={related.get(current.id)!} choose={chooseObject} lens={mode.lens}/>}
           <p>{current.outcome.description}</p>
           {goals.failed && <p role="status">Company targets unavailable. <button onClick={goals.retry}>Retry</button></p>}
           {trace?.outdated && <p role="status">Check company goals for this revision.</p>}
@@ -262,7 +267,6 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
   const linked=scope.reduce((total,p)=>total+p.workflows.length,0)
   const steps=scope.reduce((total,p)=>total+(blueprints.find(b=>b.id===p.blueprintId)?.nodes.filter(n=>n.kind==='agent').length??0),0)
   const overview=(area='')=>{focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
-  const chooseObject=(id:string)=>{focusArea('');update({object:id,lens:'All'});navigate(company)}
   return <div className="studio-home model-desk">
     <div className="desk-bar">
       <nav aria-label="Workspace"><button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><Boxes/></button><h1>{companyName}</h1></nav>
@@ -298,14 +302,14 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
             <div className="desk-modes" role="group" aria-label="Process view">
               <button aria-pressed={spatial} onClick={()=>setSpatial(true)}><Box/>3D Explorer</button>
               <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}><ListTree/>Hierarchy</button>
-              <XRay value={mode.lens} change={lens=>{update({lens,object:''});focusArea('');navigate(company)}}/>
+              <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,object:''});navigate(company)}}/>
             </div>
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
-              : spatial ? <CompanyCutaway area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={overview}/>
+              : spatial ? <CompanyCutaway overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
-                  <button key={p.id} aria-pressed={p.id===selection} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}</small></span></button>)}</section>
+                  <button key={p.id} aria-pressed={p.id===selection} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
               })}</div>}
           </>:<div className="desk-empty">
             <Building/><h2>Design your first process</h2>
@@ -320,8 +324,8 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
             <span>Processes<b>{scope.length}</b></span><span>Agent steps<b>{steps}</b></span><span>Workflow links<b>{linked}</b></span>
           </div>
           {local.length>0 && <><h3>{floor?'Processes':'Business areas'}</h3>
-            {floor?scope.map(p=><button key={p.id} onClick={()=>select(p.id)}><Network/>{p.name}<ArrowRight/></button>):
-              groups.map(a=><button key={a} onClick={()=>overview(a)}><Layers/>{a}<ArrowRight/></button>)}</>}
+            {floor?scopedMatches.map(p=><button key={p.id} onClick={()=>select(p.id)}><Network/>{p.name}<ArrowRight/></button>):
+              groups.filter(a=>scopedMatches.some(p=>p.businessArea===a)).map(a=><button key={a} onClick={()=>{focusArea(a);navigate(company)}}><Layers/>{a}<ArrowRight/></button>)}</>}
           {mode.lens!=='All' && <p role="status">{scopedMatches.length} of {scope.length} processes match X-Ray.</p>}
           <h3>Business direction</h3>
           <button onClick={()=>showLayer('Strategy')}><Target/>View company strategy <ArrowRight/></button>

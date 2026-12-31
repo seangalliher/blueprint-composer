@@ -14,11 +14,21 @@ cutaway and select a room, or use the process buttons below. The company
 directory stays available with **Hierarchy**. **Open blueprint** takes
 you to the selected process. Choose a named agent step or expand the step list to open the exact action on the drawing. **Back to model** restores that selection.
 
-Each floor groups one business area. The view shows up to three adjacent
-floors with six rooms each. The process list reaches the remaining rooms.
-A sphere marks a designed agent step. A cabinet means the process has
-a recorded workflow link. Neither indicates a live connection. Rooms
-outside the search results appear empty. No physical floor plan is implied.
+Each business area has a floor and each process has a room. Choose a
+floor label to focus on the area without renumbering it. The view shows
+up to three adjacent floors with six rooms each. The process list reaches
+the remaining rooms. Furniture and people in the Blender model illustrate
+the space. Use the company records to check responsibilities and links.
+
+Try **X-Ray → AI agents**. A marker counts distinct agent records in that
+room, including designed steps. Select it to see their names and kinds.
+An agent assigned twice in one room counts once. Choose a name to see its
+uses across the company. Lines connect visible rooms sharing that record.
+They say nothing about the direction of work, execution or deployment.
+The same controls work for People, Workflows, Apps and Skills. If markers
+overlap when you rotate, use the room list. **All processes** clears X-Ray.
+Rooms outside the search results appear empty.
+
 The local Three.js module loads on request. A drawing and the same process
 buttons remain usable without WebGL. Guided cases and time playback below
 are still part of the separate study.

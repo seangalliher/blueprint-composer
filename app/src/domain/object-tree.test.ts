@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { exampleStrategy } from './strategy'
 import { AgentResponsibility, ObjectTree } from '../components/ObjectTree'
 import { it, expect } from 'vitest'
-import { assetLinks, indexLocalAssets, indexObjects, matchingObjects, type TreeEntry } from './object-tree'
+import { assetLinks, indexLocalAssets, indexObjects, matchingObjects, roomObjects, type TreeEntry } from './object-tree'
 import { traceGoals } from './goal-trace'
 import type { BusinessModel } from './business-model'
 import { getSeedBlueprints } from './seeds'
@@ -25,6 +25,13 @@ it('shares an existing agent by ID, counts uses across steps and omits stale ref
   const result=indexObjects([a,other],'')
   const existing=[...result.objects.values()].filter(o=>o.kind==='Existing agent')
   expect(existing.map(o=>o.uses.length)).toEqual([3,1])
+  const counts=roomObjects(existing,'Agents')
+  expect(counts.get('a')).toEqual(existing)
+  expect(counts.get('b')).toEqual([existing[0]])
+  expect(roomObjects(existing,'Apps').size).toBe(0)
+  expect([...roomObjects(existing,'All',existing[1]).keys()]).toEqual(['a'])
+  const north=indexObjects([a,other],'north')
+  expect(roomObjects([...north.objects.values()],'Agents').has('b')).toBe(false)
   expect(result.processes.get('a')?.filter(o=>o.kind==='Existing agent')).toHaveLength(2)
   expect(lookup(a.p,b,{id:'north',version:2})).toEqual([])
   expect(lookup(a.p,b,{id:'south',version:1})).toEqual([])

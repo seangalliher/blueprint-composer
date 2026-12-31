@@ -6,8 +6,9 @@ import { Box3, DoubleSide, Group, Mesh, Texture, TextureLoader, type Material } 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { roomCenters, type Floor } from './company-floors'
 
+export type Anchor={id:string;x:number;y:number}
 type Part = { position:Vector3; size:Vector3; color:Color; id?:string }
-export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, hint:(text:string)=>void, showFloors:(ready:boolean)=>void) {
+export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, hint:(text:string)=>void, showFloors:(ready:boolean)=>void, project:(points:Anchor[])=>void) {
   const renderer=new WebGLRenderer({canvas,antialias:true,alpha:true})
   const scene=new Scene()
   const camera=new OrthographicCamera(-1,1,1,-1,.1,150)
@@ -18,6 +19,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
   const cube=new BoxGeometry(),ball=new SphereGeometry(.5,18,12)
   const ray=new Raycaster()
   const batches=new Map<InstancedMesh,Part[]>()
+  const anchors=new Map<string,Vector3>()
   const names=new Map<string,string>()
   let angle=.61, span=1, height=1
   function draw(){
@@ -34,6 +36,10 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     camera.lookAt(0,0,0)
     camera.updateProjectionMatrix()
     renderer.render(scene,camera)
+    project(Array.from(anchors,([id,pos])=>{
+      const p=pos.clone().project(camera)
+      return {id,x:(1+p.x)*w/2,y:(1-p.y)*h/2}
+    }))
   }
   const building=new Group()
   scene.add(building)
@@ -101,6 +107,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     for(const mesh of batches.keys()){scene.remove(mesh);mesh.dispose()}
     batches.clear()
     names.clear()
+    anchors.clear()
   }
   function update(floors:Floor[],selected?:string) {
     clear()
@@ -138,6 +145,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
       roomCenters(floor).forEach(({room,x,z})=>{
         const id=room.matched?room.id:undefined
         const selectedRoom=id!==undefined && id===selected
+        if(id)anchors.set(id,new Vector3(x,y+1.39,z))
         if(id) names.set(id,'Floor '+floor.level+' · '+floor.name+' / Room '+room.number+' · '+room.name)
         const base=selectedRoom?teal:id?paper:shell
         const detail=selectedRoom?gold:teal

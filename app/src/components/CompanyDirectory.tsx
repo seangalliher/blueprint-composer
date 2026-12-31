@@ -1,16 +1,8 @@
-import { Blocks, Bot, GraduationCap, Network, UserRound, Workflow, ArrowRight } from 'lucide-react'
+import { Network, ArrowRight } from 'lucide-react'
 import { matchingObjects, type CompanyObject } from '../domain/object-tree'
 import type { ManagedProcess } from '../domain/process-catalog'
 
-const types=[
-  ['Processes','All',Network],
-  ['People','People',UserRound],
-  ['AI agents','Agents',Bot],
-  ['Workflows','Workflows',Workflow],
-  ['Apps','Apps',Blocks],
-  ['Skills','Skills',GraduationCap],
-] as const
-export type Lens=typeof types[number][1]
+import { roomLayer, types, type Lens } from '../ui/room-layer'
 export type DirectoryChoice={company:string;byType:boolean;object:string;lens:Lens}
 
 export function ObjectDirectory({processes,objects,selected,active,term,choose,select}:{
@@ -41,6 +33,16 @@ export function ObjectDirectory({processes,objects,selected,active,term,choose,s
   </div>
 }
 
+export function RoomContents({items,choose,lens}:{items:CompanyObject[];choose:(id:string)=>void;lens:Lens}) {
+  const {name,Icon}=roomLayer(lens)
+  return <section className="desk-overview room-contents" aria-label="Mapped objects">
+    <h3>{name} · {items.length}</h3>
+    {items.map(item=><button key={item.id} onClick={()=>choose(item.id)}>
+      <Icon/><span>{item.title}<small>{item.kind} · {new Set(item.uses.map(u=>u.entry.p.id)).size===1?'This process only':'Shared across processes'}</small></span><ArrowRight/>
+    </button>)}
+  </section>
+}
+
 export function ObjectInspector({item,select,step}:{
   item:CompanyObject
   select:(id:string)=>void
@@ -61,9 +63,10 @@ export function ObjectInspector({item,select,step}:{
   </section>
 }
 
-export function XRay({value,change}:{value:Lens;change:(value:Lens)=>void}) {
+export function XRay({value,active,change}:{value:Lens;active?:string;change:(value:Lens)=>void}) {
   return <label className="desk-xray">X-Ray
-    <select aria-label="X-Ray" value={value} onChange={e=>change(e.target.value as Lens)}>
+    <select aria-label="X-Ray" value={active?'selected':value} onChange={e=>change(e.target.value as Lens)}>
+      {active && <option value="selected" disabled>Selected object</option>}
       {types.map(([name,key])=><option value={key} key={key}>{key==='All'?'All processes':name}</option>)}
     </select>
   </label>

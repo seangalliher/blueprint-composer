@@ -2,13 +2,15 @@ import { useState, useRef, useMemo, useEffect, useLayoutEffect } from 'react'
 import { companyFloors, sceneWindow, type Space } from '../ui/company-floors'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint } from '../domain/contracts'
+import type { Anchor } from '../ui/company-scene'
+import type { roomLayer } from '../ui/room-layer'
 import './CompanyCutaway.css'
 
 type Room = Pick<ManagedProcess, 'id' | 'businessArea' | 'name' | 'blueprintId' | 'workflows'>
 
 // Orthographic projection. A bay belongs to one process, never a physical address.
-function Bay({room,level,drawing,active,turned,choose}:{
-  room:Space; level:number; drawing:boolean; active:boolean; turned:boolean; choose:()=>void
+function Bay({room,level,badge,drawing,active,turned,choose}:{
+  room:Space; level:number; badge?:string; drawing:boolean; active:boolean; turned:boolean; choose:()=>void
 }) {
   const face=active?'var(--pbc-link)':'var(--pbc-surface)'
   const ink=active?'var(--pbc-surface)':'var(--pbc-link)'
@@ -49,13 +51,17 @@ function Bay({room,level,drawing,active,turned,choose}:{
       </g>}
     </svg>}
     <span>Floor {level} · Room {number} · {room.name}</span>
+    {badge && <strong>{badge}</strong>}
     <small>{revision!==undefined?'v'+revision+' · '+agents+(agents===1?' agent step':' agent steps'):'Design unavailable'} · {room.links} workflow {room.links===1?'link':'links'}</small>
   </button>
 }
 
 type SceneHandle=ReturnType<typeof import('../ui/company-scene').createScene>
 
-export function CompanyCutaway({area,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({overlay,counts,shared,area,areas,local,visible,designs,selected,select,inspect}:{
+  overlay:ReturnType<typeof roomLayer>
+  counts:Map<string,number>
+  shared:boolean
   area:string
   areas:string[]
   local:Room[]
@@ -74,6 +80,7 @@ export function CompanyCutaway({area,areas,local,visible,designs,selected,select
   const floors=useMemo(()=>companyFloors(areas,local,new Set(visible.map(r=>r.id)),designs).filter(f=>!area || f.name===area),[area,areas,local,visible,designs])
   const levels=useMemo(()=>sceneWindow(floors,selected),[floors,selected])
   const [furnished,showFloors]=useState(false)
+  const [anchors,project]=useState<Anchor[]>([])
   const pick=useRef(select)
   useLayoutEffect(()=>{pick.current=select},[select])
   const available=!!visible.length
@@ -91,7 +98,7 @@ export function CompanyCutaway({area,areas,local,visible,designs,selected,select
     import('../ui/company-scene').then(({createScene})=>{
       if(disposed)return
       if(!target.getContext('webgl2',{alpha:true,antialias:true}))return fallback()
-      scene.current=createScene(target,id=>pick.current(id),describe,showFloors)
+      scene.current=createScene(target,id=>pick.current(id),describe,showFloors,project)
       setMode('model')
     }).catch(fallback)
     return ()=>{
@@ -111,6 +118,11 @@ export function CompanyCutaway({area,areas,local,visible,designs,selected,select
   },[mode,levels,selected,available])
   if(!available)return null
   const model=mode==='model'
+  const {Icon,name}=overlay
+  const rooms=new Map(levels.flatMap(f=>f.rooms.filter(r=>r.matched).map(r=>[r.id,r] as const)))
+  const pins=anchors.filter(p=>counts.has(p.id) && rooms.has(p.id))
+  const center=pins.reduce((a,p)=>({x:a.x+p.x/pins.length,y:a.y+p.y/pins.length}),{x:0,y:0})
+  const badge=(id:string)=>counts.has(id)?name+' · '+counts.get(id):undefined
   return <div className="company-cutaway" data-scene={mode} data-large={large && model}>
     <div className="pf-between"><small>Floor = business area · Room = business process</small>
       {model && <button aria-pressed={large} onClick={()=>enlarge(!large)}>{large?'Fit panel':'Enlarge model'}</button>}
@@ -118,13 +130,25 @@ export function CompanyCutaway({area,areas,local,visible,designs,selected,select
     </div>
     <div className="scene-window" hidden={!model}>
       <canvas ref={canvas} aria-hidden="true"/>
+      {model && shared && pins.length>1 && <svg className="room-trace" aria-hidden="true">
+        {pins.map(p=><line key={p.id} x1={center.x} y1={center.y} x2={p.x} y2={p.y}/>)}
+      </svg>}
+      {model && pins.map(({id,x,y},i)=>{
+        const label=badge(id)+' · '+rooms.get(id)!.name
+        // Keep the room list available when a rotation puts two markers on top of each other.
+        if(pins.slice(0,i).some(p=>Math.abs(p.x-x)<62 && Math.abs(p.y-y)<38))return null
+        return <button key={id} className="room-pin" style={{left:x,top:y}} title={label}
+          aria-label={label} aria-pressed={selected===id} onClick={()=>select(id)}>
+          <Icon aria-hidden="true"/>{counts.get(id)}
+        </button>
+      })}
       <div className="scene-floors">
         {levels.map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.rooms.some(room=>room.id===selected && room.matched)}>
           Floor {floor.level} · {floor.name}
         </button>)}
       </div>
     </div>
-    {model && <p className="scene-guide">{hover || 'Drag to rotate. Select a room to explore a process.'}{furnished && !hover && ' Interiors are illustrative.'}</p>}
+    {model && <p className="scene-guide">{hover || (shared?'Shared use across processes · Lines show where the same object is used.':pins.length?'Select a marker to see the mapped objects.':'Drag to rotate. Select a room to explore a process.')}{furnished && !hover && ' Interiors are illustrative.'}</p>}
     {mode==='drawing' && <p>Showing a drawing because interactive 3D is unavailable.</p>}
     {floors.map(floor=>{
       const rooms=floor.rooms.filter(room=>room.matched)
@@ -132,7 +156,7 @@ export function CompanyCutaway({area,areas,local,visible,designs,selected,select
       return <section key={floor.name} aria-label={floor.name}>
         <h3>Floor {floor.level} · {floor.name}</h3>
         <div className="room-grid">
-          {rooms.map(room=><Bay key={room.id} level={floor.level} room={room} drawing={!model}
+          {rooms.map(room=><Bay key={room.id} level={floor.level} badge={badge(room.id)} room={room} drawing={!model}
             active={room.id===selected} turned={turned} choose={()=>select(room.id)}/>)}
         </div>
       </section>

@@ -28,6 +28,12 @@ share an area. A floor label opens the area. A room opens the process.
 Preserve addresses when drilling in and filtering. Exclude baked signage
 and service overlays. Use procedural rooms if the asset cannot load.
 Furnishings never represent staffing, deployed hardware or integrations.
+X-Ray counts distinct objects per room from the company index. A shared
+object can have several assignments in one room. Only identical object
+keys connect rooms. An undirected line means shared use, never an event,
+a process handoff or evidence of execution. Keep the names, counts and
+revision warnings available in the hierarchy and without WebGL. The
+renderer projects room coordinates only and never receives object records.
 
 Combine Portfolio and Processes in one process map with a list view.
 Retain prior route keys. Test whether people can locate a process and

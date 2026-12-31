@@ -98,3 +98,11 @@
 .desk-xray{display:inline-flex;gap:6px;align-items:center;font-weight:600;font-size:13px;margin-left:auto}
 .pf .desk-modes .desk-xray select{padding:6px;font-size:13px}
 .desk-empty .pf-actions{justify-content:center}
+
+.room-trace{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:var(--pbc-link);stroke-width:3;stroke-dasharray:6 4;filter:drop-shadow(0 1px 1px var(--pbc-surface))}
+.pf .desk-canvas .scene-window .room-pin:not(.modal *){transition:none;position:absolute;transform:translate(-50%,-50%);display:inline-flex;gap:5px;align-items:center;justify-content:center;min-height:34px;padding:5px 11px;border-radius:20px;background:var(--pbc-rail);color:var(--pbc-rail-ink);border:2px solid var(--pbc-mint);font-weight:700;box-shadow:0 2px 5px var(--pbc-border-strong)}
+.pf .desk-canvas .scene-window .room-pin:is([aria-pressed=true],:hover,:focus-visible):not(.modal *){background:var(--pbc-mint);color:var(--pbc-rail);z-index:1}
+.room-pin svg{width:16px;height:16px}
+.pf .room-contents{margin:12px 0;background:var(--pbc-surface-soft);padding:10px;border-radius:10px}
+.pf .room-contents h3{margin:0;font-size:14px}
+.room-contents small{display:block;color:var(--pbc-text-muted)}
