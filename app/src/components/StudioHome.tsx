@@ -1,6 +1,6 @@
 import { ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
 import { companyLabel, type Directory } from '../domain/companies'
-import { useState, type ReactNode } from 'react'
+import { useState, type RefObject, type ReactNode } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { templateLayers } from '../domain/template-layers'
@@ -16,7 +16,7 @@ import { roomObjects } from '../domain/object-tree'
 import type { Strategy } from '../domain/strategy'
 import { useExistingAssets } from '../ui/use-existing-assets'
 import { useProcessHandoffs } from '../ui/use-process-handoffs'
-import { useHandoffTrace } from './HandoffTrace'
+import { useHandoffTrace,type TraceReturn } from './HandoffTrace'
 import { ProcessHandoffs } from './ProcessHandoffs'
 import { CompanyCutaway } from './CompanyCutaway'
 import './StudioHome.css'
@@ -52,7 +52,9 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open,visit,sample,blocked}:{
+export function StudioHome({angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:{
+  angles:RefObject<Map<string,number>>
+  traceReturn?:TraceReturn
   choice?:DirectoryChoice
   setChoice:(value:DirectoryChoice)=>void
   plans:Strategy[]
@@ -78,7 +80,7 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
   tools:(intent:'create'|'core'|'attach',focus?:ManagedProcess)=>ReactNode
   guide:ReactNode
   go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights')=>void
-  open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes',step?:string)=>void
+  open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes',step?:string,point?:TraceReturn)=>void
   visit:()=>void
   sample:boolean
   blocked:boolean
@@ -93,7 +95,9 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
   const local=org ? records.filter(p=>adopted(p)?.companyId===org.id) : []
   const handoffs=useProcessHandoffs(sample || library?undefined:org,local,blueprints)
   const rehearsal=useHandoffTrace(handoffs.links,!library && layer==='Processes' && !term && !areaFocus &&
-    (choice?.company!==company || choice.lens==='All') && !blocked?selection:'',local,id=>navigate(company,false,id))
+    (choice?.company!==company || choice.lens==='All') && !blocked?selection:'',local,id=>navigate(company,false,id),
+    company,handoffs.active?.revision,traceReturn)
+  const open:typeof visitDesign=(p,tab,step)=>visitDesign(p,tab,step,rehearsal.bookmark())
   const assets=useExistingAssets(sample || !org || library)
   const mode:DirectoryChoice=choice?.company===company && !library ? choice : {company,object:'',byType:false,lens:'All'}
   const update=(patch:Partial<DirectoryChoice>)=>setChoice({...mode,...patch})
@@ -316,7 +320,7 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
             </div>
             {rehearsal.panel}
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
-              : spatial ? <CompanyCutaway leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
+              : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
                 (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>
               : <div className="desk-plan">{areaList.map(area=>{

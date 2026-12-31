@@ -22,6 +22,7 @@ import { InstalledVersion } from './InstalledVersion'
 import { StudioHome, type CompanyLayer } from './StudioHome'
 import type { Stage } from './ProcessLifecycle'
 import { Appearance } from './Appearance'
+import type { TraceReturn } from './HandoffTrace'
 import type { DirectoryChoice } from './CompanyDirectory'
 import { portfolioMenu, menuLabel, type PortfolioPage as Page } from '../ui/portfolio-navigation'
 import type { readCompanyFile } from '../domain/company-file'
@@ -79,6 +80,12 @@ const qty = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : word =
 const start = { layer:'Processes' as CompanyLayer, stage:'Design' as Stage, homeRevision:'', homeOrigin:false, homeTarget:'', homeLibrary:false, homeProcess:'', invoiceExample:false, summitTour:false, drawing: false, company:'', page: 'Portfolio' as Page, area: '', id: '', tab: 'Overview' as Tab, workflow: '', search: '', gap: false, mode: 'Map' }
 type LibraryOrigin = { company:string; process:string; revision:string; stage:Stage; layer:CompanyLayer }
 type View = typeof start & { libraryOrigin?:LibraryOrigin; returning?:LibraryOrigin }
+
+function matchesTrace(point:TraceReturn|undefined,v:View){
+  if(!point || point.company!==v.company)return false
+  return v.page==='Home' ? !v.homeLibrary && v.layer==='Processes' && point.process===(v.returning?.process??v.homeProcess) :
+    v.homeOrigin && v.page==='Processes' && point.process===v.id
+}
 function designKey(company:string,p:ManagedProcess,blueprints:Blueprint[]) {
   return JSON.stringify([company,p.id,p.version,p.blueprintId,blueprints.find(b=>b.id===p.blueprintId)?.version])
 }
@@ -160,6 +167,8 @@ export function Portfolio() {
       }}
       jump={node=>{trail(p).update({step:node,flow:false,lens:undefined}); preview(p.id);go({page:'Portfolio',company:sample?'':companyOf(p),area:p.businessArea,mode:'Map'})}}/>
   }
+  const angles=useRef(new Map<string,number>())
+  const [traceReturn,rememberTrace]=useState<TraceReturn>()
   const [directoryChoice,chooseDirectory]=useState<DirectoryChoice>()
   const [flatCompany,showFlat]=useState('')
   const processes = view.company ? records.filter(p=>companyOf(p)===view.company) : records
@@ -215,6 +224,7 @@ export function Portfolio() {
     const changed=!!origin.process && (!selected || designKey(company,selected,designs)!==origin.revision)
     const next:View={...start,page:'Home',company:available?company:'',homeProcess:selected?.id ?? '',
       layer:changed || !available?'Processes':origin.layer,stage:changed || !available?'Design':origin.stage}
+    if(changed || !available)rememberTrace(undefined)
     if(changed) {
       focus(old=>({...old,[origin.process]:{}}))
       setModelSelection({term:'',processId:selected?.id ?? ''})
@@ -236,7 +246,15 @@ export function Portfolio() {
   },[view])
   function returnMap(p:ManagedProcess){
     if (view.homeOrigin) {
+      if(traceReturn && traceReturn.process===p.id && traceReturn.company===companyOf(p)){
+        go({page:'Home',company:traceReturn.company,returning:{company:traceReturn.company,process:p.id,
+          revision:view.homeRevision,stage:view.stage,layer:view.layer}})
+        warn('')
+        reload(x=>x+1)
+        return
+      }
       const unchanged=view.homeRevision===revisionKey(p)
+      if(!unchanged) rememberTrace(undefined)
       if(!unchanged) focus(old=>({...old,[p.id]:{}}))
       go({page:'Home',company:companyOf(p)==='shared'?view.homeTarget:companyOf(p),homeLibrary:companyOf(p)==='shared',homeProcess:p.id,libraryOrigin:view.libraryOrigin,
         stage:unchanged?view.stage:'Design',layer:unchanged?view.layer:'Processes'},unchanged && modelVisit?'return':undefined)
@@ -270,9 +288,16 @@ export function Portfolio() {
     }).catch(() => { if (!cancelled) warn('Could not load the local workspace. Check that Composer is running.') })
     return () => { cancelled = true }
   }, [sample, refresh])
+  // Browser Back and the model button must both recheck the pinned designs.
+  const checkTraceReturn=useEffectEvent((destination:View):View=>{
+    if(destination.page!=='Home' || !view.homeOrigin || !matchesTrace(traceReturn,destination))return destination
+    return {...destination,returning:{company:destination.company,process:destination.homeProcess,
+      revision:view.homeRevision,stage:destination.stage,layer:destination.layer}}
+  })
   useEffect(() => {
     const back = () => {
-      const restored=history.state?.composer ?? initial()
+      const restored=checkTraceReturn(history.state?.composer ?? initial())
+      rememberTrace(old=>(restored.returning || restored.homeOrigin) && matchesTrace(old,restored)?old:undefined)
       if(restored.returning) reload(x=>x+1)
       planDeployment(false); holdWelcome(false); setView(restored); setDraft(0); setCreate(''); report(undefined)
     }
@@ -319,6 +344,7 @@ export function Portfolio() {
     feedback('')
     if (next.id !== id) change('Recurring')
     const v = { ...start, company:view.company, ...next }
+    rememberTrace(old=>view.homeOrigin && matchesTrace(old,v)?old:undefined)
     setDraft(0)
     report(undefined)
     if(!view.id)rememberMap(['Portfolio','Processes'].includes(page)?view:undefined)
@@ -697,7 +723,7 @@ export function Portfolio() {
           {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {page==='Home' && !view.returning && (ready ? <StudioHome choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
+          {page==='Home' && !view.returning && (ready ? <StudioHome angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
             build={p=>{open(p,'Workflows');setDraft(1)}}
@@ -733,9 +759,10 @@ export function Portfolio() {
             guide={guide} visit={visitSample} go={page=>{
               if(page==='Company model') setModelSelection({term:'',processId:view.homeProcess})
               go({page,libraryOrigin:page==='Blueprint library'?browseFromCompany():undefined})
-            }} open={(p,tab,step)=>{
+            }} open={(p,tab,step,point)=>{
               if(step && tab==='Blueprint') trail(p).update({step,flow:false,lens:undefined})
               open(p,tab)
+              if(!busy)rememberTrace(point)
             }} sample={sample}
             blocked={!!(error || recovery?.pending || localStorage.getItem('composer.activeCheck'))}/>: <p>Loading workspace…</p>)}
           {!mapHome && page!=='Home' && <div className="pf-between"><h1 {...(page==='Blueprint library'?{id:'library-heading',tabIndex:-1}:{})}>{page === 'Portfolio' ? 'Process portfolio' : area && page === 'Processes' ? area : page==='Connections'||page==='Diagnostics' ? 'Settings' : page}</h1>

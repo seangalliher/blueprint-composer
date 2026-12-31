@@ -3,14 +3,38 @@ import type {ManagedProcess} from '../domain/process-catalog'
 import {handoffTrace,type Link} from '../ui/handoff-trace'
 
 type Cursor={key:string;start:string;choices:string[];index:number;elapsed:number;since?:number}
+export type TraceReturn={company:string;process:string;cursor:Cursor}
 const duration=4500
+function suspended(cursor:Cursor,now:number):Cursor{
+  const delta=cursor.since===undefined?0:Math.max(0,now-cursor.since)
+  return {...cursor,elapsed:Math.min(duration,cursor.elapsed+delta),since:undefined}
+}
 
-export function useHandoffTrace(links:Link[],selected:string,local:ManagedProcess[],move:(id:string)=>void){
+export function useHandoffTrace(links:Link[],selected:string,local:ManagedProcess[],move:(id:string)=>void,
+  company:string,revision:number|undefined,point?:TraceReturn){
+  const [pending,consume]=useState(point)
+  const [changed,notice]=useState('')
+  const focusReturn=useRef(!!point)
   const [cursor,set]=useState<Cursor>()
   const editing=useRef<HTMLDivElement>(null)
   const play=useRef<HTMLButtonElement>(null)
   const toggle=useRef<HTMLButtonElement>(null)
-  const key=JSON.stringify(links.map(l=>[l.id,l.from,l.to,l.current,l.companyVersion,l.output]))
+  const key=JSON.stringify([company,revision,links.map(l=>[l.id,l.current])])
+  if(pending){
+    if(pending.company!==company || pending.process!==selected)consume(undefined)
+    else if(revision!==undefined){
+      consume(undefined)
+      if(pending.cursor.key===key)set(pending.cursor)
+      else notice(selected)
+    }
+  }
+  if(changed && changed!==selected)notice('')
+  useEffect(()=>{
+    if(!focusReturn.current || !cursor)return
+    focusReturn.current=false
+    const target=play.current?.disabled?toggle.current:play.current
+    target?.focus()
+  },[cursor])
   const path=handoffTrace(links,cursor?.start??selected,cursor?.choices??[])
   const index=cursor?.index??0
   const previous=path.route[index-1]
@@ -24,7 +48,7 @@ export function useHandoffTrace(links:Link[],selected:string,local:ManagedProces
     move(path.route[i-1]?.to.process??cursor.start)
   }
   function pause(now:number){
-    if(cursor && cursor.since!==undefined)set({...cursor,elapsed:Math.min(duration,cursor.elapsed+now-cursor.since),since:undefined})
+    if(cursor && cursor.since!==undefined)set(suspended(cursor,now))
   }
   const advance=useEffectEvent((now:number)=>{if(running)jump(index+1,now)})
   const hide=useEffectEvent((now:number)=>{if(document.hidden)pause(now)})
@@ -49,9 +73,11 @@ export function useHandoffTrace(links:Link[],selected:string,local:ManagedProces
         return
       }
       if(cursor && !available)e.currentTarget.parentElement?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus()
+      focusReturn.current=false
+      notice('')
       set(cursor?undefined:start)
     }}>{cursor?'End rehearsal':'Rehearse handoffs'}</button>
-  const panel=cursor && <section className="handoff-trace" aria-label="Handoff rehearsal">
+  const panel=changed?<p role="status">Handoffs changed. Review the updated route before rehearsing again.</p>:cursor && <section className="handoff-trace" aria-label="Handoff rehearsal">
     <small>Design rehearsal · No workflows run</small>
     <div role="status" aria-atomic="true">
       <strong>{index+1} · {place(selected)}</strong>
@@ -80,5 +106,8 @@ export function useHandoffTrace(links:Link[],selected:string,local:ManagedProces
       <button disabled={!next} onClick={()=>{jump(index+1);if(index+1===path.route.length)play.current?.focus()}}>Next stop</button>
     </div>
   </section>
-  return {editing,controls,panel,active:!!cursor,leg:cursor && next?{id:next.id,duration,elapsed:cursor.elapsed,since:cursor.since}:undefined}
+  function bookmark():TraceReturn|undefined{
+    if(cursor)return {company,process:selected,cursor:suspended(cursor,performance.now())}
+  }
+  return {bookmark,editing,controls,panel,active:!!cursor,leg:cursor && next?{id:next.id,duration,elapsed:cursor.elapsed,since:cursor.since}:undefined}
 }

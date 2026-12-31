@@ -78,7 +78,8 @@ procedure, the catalog or **Add from library**.
 * Select a process with an outgoing handoff in the full model and choose
   **Rehearse handoffs**. Play or step through its proposed route. Pause
   to inspect the current process in Hierarchy or 3D. This uses local design
-  records and never runs a workflow.
+  records and never runs a workflow. Open a blueprint to pause the route.
+  **Back to model** restores the paused rehearsal if the design still matches.
 * **Object type** groups Processes, People, AI agents, Workflows, Apps and
   Skills. Select an entry to see its process uses. Named responsibilities
   describe roles. Agent steps describe the design. Neither is a headcount.

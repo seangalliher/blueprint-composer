@@ -771,6 +771,22 @@ try {
   }
   await playRoute('Pause')
   await shot('Desktop-handoff-rehearsal')
+  const position=()=>page.locator('.route-transfer').evaluate(dot=>{
+    const track=dot.previousElementSibling
+    const at=dot.getBoundingClientRect()
+    const origin=track.getBoundingClientRect()
+    return Math.round((at.y+at.height/2-origin.y)/origin.height*100)
+  })
+  const pausedAt=await scene.isVisible()?await position():undefined
+  await button('Open blueprint').click()
+  await expect(button('Back to model')).toBeVisible()
+  expect(await page.evaluate(()=>JSON.stringify(history.state))).not.toContain('Return discrepancy report')
+  await button('Back to model').click()
+  await expect(routePanel.getByRole('button',{name:'Resume'})).toBeFocused()
+  if(pausedAt!==undefined){
+    await expect(page.locator('.route-transfer')).toBeVisible()
+    await expect.poll(position).toBe(pausedAt)
+  }
   await button('Hierarchy').click()
   await expect(routePanel.getByRole('button',{name:'Resume'})).toBeVisible()
   await playRoute('Resume')
@@ -783,7 +799,10 @@ try {
   await playRoute('Next stop')
   await expect(routePanel).toContainText('Received Return discrepancy report')
   await playRoute('Replay')
-  await playRoute('Pause')
+  await button('Open blueprint').click()
+  await expect(button('Back to model')).toBeVisible()
+  await page.goBack()
+  await expect(routePanel.getByRole('button',{name:'Resume'})).toBeFocused()
   await button('End rehearsal').click()
   await page.emulateMedia({reducedMotion:'no-preference'})
   await expect(routePanel).toHaveCount(0)
@@ -791,6 +810,22 @@ try {
   await handoff.locator('.pf-link').click()
   await expect(handoff).toContainText('Receives · Return discrepancy report')
   await handoff.locator('.pf-link').click()
+  await button('Rehearse handoffs').click()
+  await button('Open blueprint').click()
+  await expect(button('Back to model')).toBeVisible()
+  await page.evaluate(async()=>{
+    const {companies}=await (await fetch('/api/companies')).json()
+    const path='/api/process-handoffs/'+companies.find(c=>c.name==='West Advisory').id
+    const {revision,items}=await (await fetch(path)).json()
+    const {id,...record}=items[0]
+    const result=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'save',revision,replace:id,record:{...record,output:'Updated receipt report'}})})
+    if(!result.ok)throw Error('Handoff update failed')
+  })
+  await button('Back to model').click()
+  await expect(page.getByText(/Handoffs changed/)).toBeVisible()
+  await expect(routePanel).toHaveCount(0)
+  await expect(handoff).toContainText('Updated receipt report')
   await button('Remove handoff').click()
   await button('Confirm removal').click()
   await expect(handoff).toContainText('Process handoffs · 0')

@@ -54,7 +54,12 @@ At a fork, choose which handoff to follow. A return to a visited process
 ends playback. A stale link requires review at its source. **Replay**
 repeats the choices made so far. **End rehearsal** leaves the last
 process selected. Selecting an unrelated room, changing the route or
-leaving the model ends playback. Timing is for presentation only.
+leaving the model ends playback. Opening the selected blueprint pauses the rehearsal. Choose **Back to
+model** or browser Back to return. Composer checks the company, process,
+blueprint revisions and saved links before restoring your stop, route
+choices and progress. Resume when ready. A changed route requires review.
+Your camera angle stays with the company until you leave the workspace.
+Timing is for presentation only.
 The rehearsal does not read execution history or estimate cycle time.
 
 The local Three.js module loads on request. A drawing and the same process

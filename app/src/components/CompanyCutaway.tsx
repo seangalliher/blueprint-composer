@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useEffect, useLayoutEffect } from 'react'
+import { useState, useRef, useMemo, useEffect, useLayoutEffect, type RefObject } from 'react'
 import { companyFloors, sceneWindow, type Space } from '../ui/company-floors'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint } from '../domain/contracts'
@@ -81,7 +81,9 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
   return <circle className="route-transfer" ref={dot} r="8"/>
 }
 
-export function CompanyCutaway({overlay,counts,routes,leg,shared,area,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({company,angles,overlay,counts,routes,leg,shared,area,areas,local,visible,designs,selected,select,inspect}:{
+  company:string
+  angles:RefObject<Map<string,number>>
   overlay:ReturnType<typeof roomLayer>
   counts:Map<string,number>
   leg?:Leg
@@ -123,7 +125,8 @@ export function CompanyCutaway({overlay,counts,routes,leg,shared,area,areas,loca
     import('../ui/company-scene').then(({createScene})=>{
       if(disposed)return
       if(!target.getContext('webgl2',{alpha:true,antialias:true}))return fallback()
-      scene.current=createScene(target,id=>pick.current(id),describe,showFloors,project)
+      scene.current=createScene(target,id=>pick.current(id),describe,showFloors,project,
+        angles.current.get(company),angle=>angles.current.set(company,angle))
       setMode('model')
     }).catch(fallback)
     return ()=>{
@@ -132,7 +135,7 @@ export function CompanyCutaway({overlay,counts,routes,leg,shared,area,areas,loca
       scene.current?.dispose()
       scene.current=undefined
     }
-  },[available])
+  },[available,angles,company])
   useEffect(()=>{
     if(mode!=='model' || !available)return
     const redraw=()=>scene.current?.update(levels,selected)

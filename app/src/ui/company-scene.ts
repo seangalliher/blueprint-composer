@@ -8,7 +8,8 @@ import { roomCenters, type Floor } from './company-floors'
 
 export type Anchor={id:string;x:number;y:number}
 type Part = { position:Vector3; size:Vector3; color:Color; id?:string }
-export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, hint:(text:string)=>void, showFloors:(ready:boolean)=>void, project:(points:Anchor[])=>void) {
+export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, hint:(text:string)=>void, showFloors:(ready:boolean)=>void, project:(points:Anchor[])=>void,
+  initialAngle:number|undefined,turned:(angle:number)=>void) {
   const renderer=new WebGLRenderer({canvas,antialias:true,alpha:true})
   const scene=new Scene()
   const camera=new OrthographicCamera(-1,1,1,-1,.1,150)
@@ -21,7 +22,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
   const batches=new Map<InstancedMesh,Part[]>()
   const anchors=new Map<string,Vector3>()
   const names=new Map<string,string>()
-  let angle=.61, span=1, height=1
+  let angle=initialAngle??.61, span=1, height=1
   function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w || !h || renderer.getContext().isContextLost()) return
@@ -245,6 +246,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
     }else if(e.pointerId===drag.pointer && (drag.moved || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)){
       drag.moved=true
       angle=drag.angle-(e.clientX-drag.x)*.012
+      turned(angle)
       draw()
     }
   }
@@ -258,7 +260,7 @@ export function createScene(canvas:HTMLCanvasElement, choose:(id:string)=>void, 
   canvas.onpointerleave=()=>hint('')
   const observer=new ResizeObserver(draw)
   observer.observe(canvas)
-  return {update,rotate(){angle+=Math.PI/2;draw()},dispose(){
+  return {update,rotate(){angle+=Math.PI/2;turned(angle);draw()},dispose(){
     disposed=true
     if(asset)release(asset)
     observer.disconnect()

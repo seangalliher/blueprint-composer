@@ -51,6 +51,16 @@ a next process from a shared object. Use presentation time only, without
 recording results or implying elapsed business time. Discard the route
 when its source records change or the user leaves the selection.
 
+Opening the selected design during rehearsal suspends the presentation
+clock. Hold one return point in component memory only. Keep it out of URLs,
+history state, workspace storage and exports. On return, check company,
+process, handoff book revision and pinned endpoint validity against the
+reloaded model before showing a paused transfer. Never restart the timer
+on return. Drop the return point on unrelated navigation or stale evidence.
+
+Keep camera rotation per company for the current session only. Scene
+callbacks receive an angle and never receive the company directory.
+
 Combine Portfolio and Processes in one process map with a list view.
 Retain prior route keys. Test whether people can locate a process and
 return from its blueprint before expanding the spatial view.
