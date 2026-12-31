@@ -77,7 +77,9 @@ export function workflowCoverage(report:StudioInventoryReport,targets:WorkflowTa
   const rows = report.workflows.map(w=>{
     const id = w.workflowId.toLowerCase()
     const url = 'https://copilotstudio.microsoft.com/environments/'+report.environmentId+'/flows/'+w.workflowId
-    const valid = !!studioWorkflowIdentity(url) && !!w.name.trim() && w.name.trim().length<=500
+    const identity = studioWorkflowIdentity(url)
+    const valid = identity?.workflowId===id && identity.environmentId===report.environmentId.toLowerCase() &&
+      !!w.name.trim() && w.name.trim().length<=500
     const ambiguous = frequency.get(id)!>1
     const links = uses.get(id) ?? []
     const linked = w.registered || links.length>0
@@ -106,5 +108,5 @@ export function workflowCoverage(report:StudioInventoryReport,targets:WorkflowTa
   })
   const absent=[...uses].filter(([id])=>!frequency.has(id)).flatMap(([,links])=>links)
   const counts=categories.map(category=>({category,count:rows.filter(row=>row.groups.includes(category)).length}))
-  return {rows,counts,absent}
+  return {rows,counts,absent,uses}
 }

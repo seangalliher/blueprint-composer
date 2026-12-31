@@ -851,7 +851,11 @@ Manually entered links remain owner references.
 
 Use **Refresh workflows** to check the current inventory. Open **Changes
 since last check** for differences in names, statuses, service revisions
-and visibility across all results, including workflows without links. Choose
+and visibility across all results, including workflows without links. Expand
+**Linked processes in this view** under a change to review each local
+company and process. From the inventory, open a contribution even when
+the workflow is no longer visible. A link to an older blueprint requires
+review before using the current process goal. Choose
 **Find in results** to locate the current entry by ID. Comparing consecutive
 reads is local to this session. A failed refresh or a change of account or
 environment clears the comparison. Duplicate IDs are excluded. A missing result

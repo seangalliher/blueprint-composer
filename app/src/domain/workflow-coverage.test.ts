@@ -61,6 +61,28 @@ it('joins by environment and workflow identity, never name, and counts only visi
   expect(workflowCoverage(report,[outside]).rows[0].groups).toEqual(['All','Linked'])
 })
 
+it('keeps the visible model links when a shared workflow disappears, even with a namesake',()=>{
+  const north=target('North'), south=target('South'), outside=target('Elsewhere')
+  outside.process.workflows[0].url=url.replace(environmentId,crypto.randomUUID())
+  south.process.workflows[0].url=url.replace(workflowId,workflowId.toUpperCase())
+  const namesake={...item,workflowId:crypto.randomUUID()}
+  const partial={...report,truncated:true,workflows:[namesake]}
+  const {uses,absent}=workflowCoverage(partial,[north,south,outside])
+  expect(uses.get(workflowId)).toEqual(absent)
+  expect(uses.get(workflowId)?.map(l=>l.target.company)).toEqual(['North','South'])
+  expect(uses.has(namesake.workflowId)).toBe(false)
+  expect(workflowCoverage(partial,[north]).uses.get(workflowId)).toHaveLength(1)
+})
+
+it('does not select an ID that changes during URL parsing',()=>{
+  for(const suffix of [' ', '/.', '/other/..']){
+    const w={...item,workflowId:workflowId+suffix,registered:false}
+    expect(workflowCoverage({...report,workflows:[w]},[]).rows[0]).toMatchObject({
+      selectable:false,issues:['Check identity in Studio'],links:[],
+    })
+  }
+})
+
 it('distinguishes unavailable service versions from actual drift',()=>{
   const t=target('North')
   t.process.workflows[0].verification='service-verified'

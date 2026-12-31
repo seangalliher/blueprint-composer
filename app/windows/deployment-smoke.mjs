@@ -1008,6 +1008,30 @@ try {
   }
   await expect(contribution).not.toContainText('North Ltd')
   await checkAccess(page,'Company targets on a workflow')
+  // Missing access must preserve the two local paths, even with a same-name replacement.
+  await page.goto('http://127.0.0.1:48965/?view=portfolio&section=Workflows')
+  await button('Map existing work').click()
+  await button('Find workflows in Studio').click()
+  await expect(discovery.getByText('Shared · 1')).toBeVisible()
+  await page.route('**/api/studio/mcp/inventory*',route=>route.fulfill({json:{
+    environmentId:env.id,environmentName:env.name,truncated:true,skippedEntries:0,checkedAt:now,
+    unregisteredCount:1,workflows:[{workflowId:'44444444-4444-4444-8444-444444444444',
+      name:'Cowork investigation',lifecycle:'published',registered:false}],
+  }}),{times:1})
+  await button('Refresh workflows').press('Enter')
+  await discovery.getByText('Changes since last check · 2').press('Enter')
+  const affected=discovery.locator('li').filter({hasText:'No longer listed'})
+  await expect(affected).toContainText(linkedId)
+  await expect(discovery.locator('li').filter({hasText:'Newly visible'})).toContainText('No local links in this view')
+  await affected.getByText('Linked processes in this view · 2').press('Enter')
+  await expect(affected.getByRole('button',{name:/Open contribution for North Ltd/})).toBeVisible()
+  await expect(affected).toContainText(local[1].outcome.metric)
+  await checkAccess(page,'Shared workflow no longer visible')
+  await affected.getByRole('button',{name:/Open contribution for South Ltd/}).press('Enter')
+  await expect(discovery).toHaveCount(0)
+  await expect(contribution).toContainText('Protect working capital')
+  await expect(contribution).not.toContainText('North Ltd')
+  expect(localWrites).toHaveLength(2)
   const baselineTitle=page.getByText('Current-state blueprints',{exact:true})
   const baselineTicket='81000000-0000-4000-8000-000000000001'
   const baselineRows=[]

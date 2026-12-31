@@ -42,6 +42,26 @@ async function processOwner(id:string,signal:AbortSignal) {
 
 type Inspect = (process:ManagedProcess,link:WorkflowLink)=>void
 
+function ProcessLinks({links,inspect}:{links:ReturnType<typeof workflowCoverage>['absent'];inspect?:Inspect}) {
+  if (!links.length) return <small>No local links in this view</small>
+  return <details className="pc-change-links">
+    <summary>Linked processes in this view · {links.length}</summary>
+    <ul>{links.map(({target,link})=>{
+      const {company,process,revision}=target
+      const current=revision===link.blueprintVersion
+      const label=company+' / '+process.name
+      return <li key={JSON.stringify([process.id,link.url])}>
+        {inspect ? <button type="button" className="pf-link" onClick={()=>inspect(process,link)}>
+          Open contribution for {label}
+        </button> : <strong>{label}</strong>}
+        <small>Saved link · {link.name} · {link.lifecycle} · Blueprint v{link.blueprintVersion}</small>
+        <small>{current ? process.ownerRole+' · '+process.outcome.metric :
+          'Review blueprint revision before using current goals'}</small>
+      </li>
+    })}</ul>
+  </details>
+}
+
 export function WorkflowPicker({ process, blueprintVersion, choose, targets, inspect }: { process?: ManagedProcess; blueprintVersion?:number; targets?:Target[]; inspect?:Inspect; choose: (item: Choice, environment: string, signature:string, verify:VerifyWorkflow) => void }) {
   const current = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
@@ -132,6 +152,7 @@ export function WorkflowPicker({ process, blueprintVersion, choose, targets, ins
         <ul>{comparison.changes.map(row=><li key={row.id}>
           <strong>{row.name}</strong> · {row.notes.join(' · ')}
           <small>{row.id}</small>
+          <ProcessLinks links={coverage?.uses.get(row.id) ?? []} inspect={inspect}/>
           {row.visible && <button type="button" className="pf-link" aria-label={'Find in results · '+row.name+' '+row.id}
             onClick={()=>{filter('All');setQuery(row.id);searchField.current?.focus()}}>Find in results</button>}
         </li>)}</ul>

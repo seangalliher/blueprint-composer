@@ -111,6 +111,9 @@
 .pc-picker > p:last-child { color: var(--pbc-text-muted); }
 .pc-picker > .button { justify-self: start; }
 .pc-picker small { display: block; }
+.pc-change-links summary, .pc-change-links .pf-link { padding-block: 8px; min-height: 36px; text-align: left; }
+.pc-change-links ul { padding-inline-start: 14px; }
+.pc-change-links li { margin-block-end: 8px; }
 .pc-coverage { display: flex; gap: 6px; flex-wrap: wrap; }
 .pc-coverage button { color: inherit; background: transparent; border: 1px solid var(--pbc-border); padding: 7px 10px; border-radius: 8px; cursor: pointer; }
 .pc-coverage button[aria-pressed="true"] { border-color: var(--pbc-link); color: var(--pbc-link); font-weight: 700; }
