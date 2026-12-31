@@ -114,3 +114,7 @@ scenario pack, reversals, public library publication and tour remain #152.
 ### Guided invoice playback
 
 Keep one building per company, one floor per business area and one room per business process. Follow the invoice between rooms without creating a room for an agent, document or decision. Play the illustrative path only as far as AP review. Replay a visitor’s own choices separately, including missing or reversed receipts. A temporary cursor drives both the drawing and 3D view, evidence and counts. Returning restores the original case. Playback cannot approve a note, release payment, affect exports or call a service.
+
+### Large company cutaways
+
+The cutaway is a selection of floors and process rooms, never an alternate hierarchy. Keep original floor and room numbers even when omitting intervening spaces. Show up to three floors and six rooms per floor. Give the selected process and its visible handoff partners priority, then other search matches. Use the room picker or the full list to reach the rest. Report the visible count when cropping. The picker works with the drawing when WebGL is unavailable.

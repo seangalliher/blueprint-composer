@@ -33,15 +33,25 @@ export function roomCenters(floor:Floor) {
   }))
 }
 
-// Keep large organizations navigable without shrinking every room to a pixel.
-export function sceneWindow(floors:Floor[],selected?:string) {
+// Keep the normal window when possible. Preserve addresses when a handoff
+// crosses the window boundary, including between rooms on the same floor.
+function windowOf<T>(items:T[],start:number,size:number,focus:number,priority:(item:T)=>number) {
+  if(items.length<=size)return items
+  const rank=items.map((item,i)=>({item,i,priority:priority(item),inside:i>=start && i<start+size}))
+  return rank.sort((a,b)=>a.priority-b.priority || Number(b.inside)-Number(a.inside) || Math.abs(a.i-focus)-Math.abs(b.i-focus) || a.i-b.i)
+    .slice(0,size).sort((a,b)=>a.i-b.i).map(x=>x.item)
+}
+
+export function sceneWindow(floors:Floor[],selected?:string,partners:ReadonlySet<string>=new Set()) {
   const hits=floors.filter(f=>f.rooms.some(r=>r.matched))
   const focus=hits.find(f=>f.rooms.some(r=>r.matched && r.id===selected)) ?? hits[0]
   if(!focus) return []
-  const start=Math.max(0,Math.min(floors.length-3,focus.level-2))
-  return floors.slice(start,start+3).map(f=>{
+  const rank=(r:Space)=>!r.matched?3:r.id===selected?0:partners.has(r.id)?1:2
+  const start=Math.max(0,Math.min(floors.length-3,floors.indexOf(focus)-1))
+  const levels=windowOf(floors,start,3,floors.indexOf(focus),f=>f===focus?0:f.rooms.reduce((best,r)=>Math.min(best,rank(r)),3))
+  return levels.map(f=>{
     const room=f.rooms.find(r=>r.matched && r.id===selected) ?? f.rooms.find(r=>r.matched)
     const offset=Math.floor(((room?.number??1)-1)/6)*6
-    return {...f,rooms:f.rooms.slice(offset,offset+6)}
+    return {...f,rooms:windowOf(f.rooms,offset,6,(room?.number??1)-1,rank)}
   })
 }

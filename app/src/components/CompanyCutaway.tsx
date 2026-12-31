@@ -107,7 +107,10 @@ export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg
   const canvas=useRef<HTMLCanvasElement>(null)
   const scene=useRef<SceneHandle | undefined>(undefined)
   const floors=useMemo(()=>companyFloors(areas,local,new Set(visible.map(r=>r.id)),designs).filter(f=>!area || f.name===area),[area,areas,local,visible,designs])
-  const levels=useMemo(()=>sceneWindow(floors,selected),[floors,selected])
+  const levels=useMemo(()=>{
+    const partners=new Set(routes.flatMap(r=>r.from===selected?[r.to]:r.to===selected?[r.from]:[]))
+    return sceneWindow(floors,selected,partners)
+  },[floors,selected,routes])
   const [furnished,showFloors]=useState(false)
   const [anchors,project]=useState<Anchor[]>([])
   const pick=useRef(select)
@@ -174,6 +177,20 @@ export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg
       {model && <button aria-pressed={large} onClick={()=>enlarge(!large)}>{large?'Fit panel':'Enlarge model'}</button>}
       <button onClick={()=>{if(model)scene.current?.rotate();else rotate(!turned)}}>{model?'Rotate 90°':'Reverse view'}</button>
     </div>
+    {visible.length>1 && (!compact || rooms.size<visible.length) && <div className="room-picker">
+      <select aria-label="Go to a process room" value={rooms.has(selected??'')?selected:''}
+        onChange={e=>select(e.target.value)}>
+        <option value="" disabled>Go to a process room…</option>
+        {floors.filter(f=>f.rooms.some(r=>r.matched)).map(f=>
+          <optgroup key={f.level} label={'Floor '+f.level+' · '+f.name}>
+            {f.rooms.filter(r=>r.matched).map(r=>
+              <option key={r.id} value={r.id}>Floor {f.level} · Room {r.number} · {r.name}</option>)}
+          </optgroup>)}
+      </select>
+      {model && rooms.size<visible.length && <small role="status">
+        Showing {rooms.size} of {visible.length} matching rooms in 3D. All matches are listed below.
+      </small>}
+    </div>}
     <div className="scene-window" hidden={!model}>
       <canvas ref={canvas} aria-hidden="true"/>
       {model && arrows.length>0 && <svg className="room-routes" aria-hidden="true">{arrows}</svg>}

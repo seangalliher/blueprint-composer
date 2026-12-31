@@ -31,3 +31,6 @@
   .studio-split[data-cutaway=true]>section:first-child>:is(input,p,.company-cutaway){grid-column:1/-1}
   .studio-split[data-cutaway=true]>section:nth-child(2){position:sticky;top:10px}
 }
+
+.company-cutaway .room-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:8px}
+.company-cutaway .room-picker select{min-width:0;width:100%;text-overflow:ellipsis}

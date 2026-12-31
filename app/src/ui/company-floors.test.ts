@@ -25,6 +25,22 @@ describe('company cutaway',()=>{
     const filtered=companyFloors(areas,local,new Set(['Finance1']),[])
     expect(roomCenters(filtered[2])[1]).toEqual(places[1])
   })
+  it('keeps distant handoffs in view without renumbering floors or rooms',()=>{
+    const floors=companyFloors(areas,local,new Set(local.map(p=>p.id)),[])
+    const partners=new Set(['Sales1','Support0'])
+    const levels=sceneWindow(floors,'Support18',partners)
+    expect(levels.map(f=>f.level)).toEqual([1,4,5])
+    expect(levels[2].rooms.map(r=>r.number)).toEqual([1,15,16,17,18,19])
+    expect(levels[0].rooms[1].id).toBe('Sales1')
+    expect(floors[4].rooms).toHaveLength(19)
+    expect(sceneWindow(floors,'Sales1',new Set(['Support18']))[2].rooms.at(-1)?.id).toBe('Support18')
+  })
+  it('brings sparse search hits together and ignores filtered partners',()=>{
+    const floors=companyFloors(areas,local,new Set(['Sales1','Support1','Support18']),[])
+    const levels=sceneWindow(floors,'Sales1',new Set(['Operations0']))
+    expect(levels.flatMap(f=>f.rooms.filter(r=>r.matched).map(r=>r.id))).toEqual(['Sales1','Support1','Support18'])
+    expect(levels.map(f=>f.level)).toEqual([1,2,5])
+  })
   it('keeps every selected room reachable in a bounded window',()=>{
     const floors=companyFloors(areas,local,new Set(local.map(p=>p.id)),[])
     for(const p of local){
