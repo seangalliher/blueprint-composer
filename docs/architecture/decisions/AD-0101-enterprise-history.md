@@ -9,6 +9,14 @@ status: Proposed
 - Delivery status: Proposed for #141
 - Dependencies: Local directory, ownership_history and AD-0086
 
+## Tracing a draft
+
+Keep the original company ID and optional reason in local history, separate
+from the current structure. Only show them when the source and saved design
+are fully visible. Resolve the company name at the source revision. Compare
+the exact source version, even for same-day corrections. This is a starting
+point chosen by the editor, not proof of approval or an automatic rollback.
+
 ## First Implementation Slice
 
 Company structure gains a read-only History view. Keep one optional

@@ -326,6 +326,8 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS ownership_collections (
           version INTEGER NOT NULL REFERENCES ownership_history(version), pin TEXT NOT NULL,
           record TEXT NOT NULL, PRIMARY KEY(version,pin));
+        CREATE TABLE IF NOT EXISTS ownership_origin (
+          version INTEGER PRIMARY KEY REFERENCES ownership_history(version), company TEXT NOT NULL, reason TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_metadata (
           version INTEGER PRIMARY KEY REFERENCES ownership_history(version), recorded TEXT NOT NULL, labels TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS existing_assets (id INTEGER PRIMARY KEY CHECK(id=1), record TEXT NOT NULL);
@@ -698,7 +700,9 @@ export class BlueprintStore {
     const {companies,adoptions}=this.directory()
     const labels=Object.fromEntries(companies.filter(c=>participants.has(c.id))
       .map(c=>[c.id,names[c.id] ?? companyLabel(c)+' (current name)']))
-    const visible={...saved,labels,relationshipsComplete:participants.size===Object.keys(labels).length,
+    const relationshipsComplete=participants.size===Object.keys(labels).length
+    const origin=saved.derivedFrom && relationshipsComplete ? this.structureOrigin(version,saved.derivedFrom,companies.map(c=>c.id)) : undefined
+    const visible={...saved,labels,relationshipsComplete,...(origin ? {origin}:{}),
       edges:saved.edges.filter(e=>labels[e.child] && labels[e.owner]),
       responsibilities:saved.responsibilities?.filter(r=>labels[r.company] && labels[r.responsible])}
     const pins=this.database.prepare('SELECT record FROM ownership_processes WHERE version=?').get(version)
@@ -771,18 +775,37 @@ export class BlueprintStore {
     return {...visible,processes,goals}
   }
 
+  private structureOrigin(version:number,source:number,directory:string[]){
+    const row=this.database.prepare(`SELECT o.company,o.reason,h.record,m.labels FROM ownership_origin o
+      JOIN ownership_history h ON h.version=? JOIN ownership_metadata m ON m.version=h.version
+      WHERE o.version=?`).get(source,version)
+    if(!row)return
+    const prior=structure.parse(JSON.parse(String(row.record)))
+    const ids=new Set(directory)
+    if(prior.edges.some(e=>!ids.has(e.owner)||!ids.has(e.child)) ||
+       prior.responsibilities?.some(r=>!ids.has(r.company)||!ids.has(r.responsible)))return
+    const company=String(row.company)
+    const name=z.record(z.uuid(),z.string()).parse(JSON.parse(String(row.labels)))[company]
+    if(name && ids.has(company))return {company,name,reason:String(row.reason)}
+  }
+
   saveOwnership(value: unknown) {
-    const input = structure.safeParse(value)
+    const input = structure.extend({
+      origin:z.strictObject({company:z.uuid(),reason:z.string().trim().max(240)}).optional(),
+    }).safeParse(value)
     if (!input.success) throw new ProcessCatalogError('invalid')
     return this.transaction(() => {
-      const draft = input.data
+      const {origin,...draft} = input.data
       const previous = this.ownership()
       if ((previous?.version ?? 0) !== draft.version || (previous && previous.effective > draft.effective))
         throw new ProcessCatalogError('conflict')
       const { companies,adoptions } = this.directory()
-      if(draft.derivedFrom!==undefined && (draft.derivedFrom>=draft.version ||
-          !this.enterpriseSnapshot(draft.derivedFrom).relationshipsComplete))
-        throw new ProcessCatalogError('invalid')
+      if(draft.derivedFrom!==undefined){
+        if(draft.derivedFrom>=draft.version)throw new ProcessCatalogError('invalid')
+        const source=this.enterpriseSnapshot(draft.derivedFrom)
+        if(!source.relationshipsComplete || (origin && !source.labels[origin.company]))
+          throw new ProcessCatalogError('invalid')
+      }else if(origin)throw new ProcessCatalogError('invalid')
       // An ownership-only update from an earlier client must preserve assignments.
       if (!draft.responsibilities && previous?.responsibilities) draft.responsibilities = previous.responsibilities
       const prior = new Map(previous?.responsibilities?.map(r => [r.id, r.company]))
@@ -797,6 +820,8 @@ export class BlueprintStore {
       const labels=Object.fromEntries(companies.filter(c=>participants.has(c.id)).map(c=>[c.id,companyLabel(c)]))
       this.database.prepare('INSERT INTO ownership_metadata VALUES (?,?,?)')
         .run(saved.version,new Date().toISOString(),JSON.stringify(labels))
+      if(origin)this.database.prepare('INSERT INTO ownership_origin VALUES (?,?,?)')
+        .run(saved.version,origin.company,origin.reason)
       const goalPin=this.database.prepare('INSERT INTO ownership_goals VALUES (?,?,?,?)')
       for(const id of participants){
         const model=this.companyModel(id)

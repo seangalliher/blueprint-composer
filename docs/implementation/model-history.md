@@ -471,6 +471,15 @@ the owner's next action. The trend keeps the reasons and withholds an
 estimate. These are reviewer observations. Composer cannot infer the
 difficulty of individual cases from totals.
 
+### Trace a structure draft
+
+When starting from an earlier structure, optionally record why you changed it.
+Keep sensitive details out of the local history. After saving, open History and
+choose **Compare with source** to see what changed since that exact design.
+**Compare previous revision** instead shows what changed in the last save.
+The original company stays attached even if you edit a second company before
+saving. Older revisions may identify only the source version.
+
 ### Check independent case records
 
 [Compare staff time and rework against signed case records](operating-receipts.md) for a closed review. This optional check requires a separate organization-managed reviewer and leaves the original report unchanged.

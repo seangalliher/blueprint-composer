@@ -195,7 +195,7 @@ function StructureProposal({source,scope,companies,latest,stage}:DraftContext & 
   </details>
 }
 
-function Relationships({from,to,scope,draft}:{from?:Milestone;to:Milestone;scope:string;draft?:DraftContext}) {
+function Relationships({from,to,scope,draft,revisions,compareSource}:{revisions:Milestone[];compareSource:(r:Milestone)=>void;from?:Milestone;to:Milestone;scope:string;draft?:DraftContext}) {
   const [view,set]=useState<{past?:EnterpriseSnapshot; current:EnterpriseSnapshot}|'error'>()
   const [all,show]=useState(false)
   useEffect(()=>{
@@ -208,12 +208,17 @@ function Relationships({from,to,scope,draft}:{from?:Milestone;to:Milestone;scope
   },[from,to])
   if(!view) return <p role="status">Reading saved relationships…</p>
   if(view==='error') return <p role="alert">Could not read these revisions. Reopen history.</p>
+  const source=revisions.find(r=>r.version===view.current.derivedFrom)
+  const origin=view.current.origin
   const rows=enterpriseDifferences(view.past,view.current,scope)
   const visible=rows.filter(r=>all || r.status!=='Unchanged')
   return <>
     <h3>{from ? title(from)+' → '+title(to) : 'Structure '+title(to)}</h3>
     <p>{from && from.recorded!==to.recorded ? 'v'+from.version+' · '+saved(from)+' / v'+to.version+' · ' : ''}{saved(to)}</p>
-    {view.current.derivedFrom && <p>Started from structure v{view.current.derivedFrom} · Later edits may differ.</p>}
+    {view.current.derivedFrom && <p>Started from structure v{view.current.derivedFrom}{origin && (!scope || scope===origin.company) && <> · {origin.name}
+      {origin.reason && <><br/>Reason for change · {origin.reason}</>}</>} · Later edits may differ.</p>}
+    {source && (from?.version===source.version ? <p role="status">Comparing with source v{source.version}</p> :
+      <button type="button" onClick={()=>compareSource(source)}>Compare with source v{source.version}</button>)}
     {draft && <StructureProposal {...draft} source={view.current} scope={scope}/>}
     <EnterpriseGoals past={view.past} current={view.current} scope={scope}/>
     <ProcessHistory past={view.past} current={view.current} scope={scope}/>
@@ -278,7 +283,7 @@ export function EnterpriseHistory({companies,asOf,latest,stage}:DraftContext & {
       <button onClick={()=>{date('');compare('');pick(undefined);choose(undefined);limit('')}}>Latest design</button>
     </div>
     {revisions.length>0 && <>
-      {to && revisions.length>1 && <input type="range" aria-label="Structure revision" min={0} max={revisions.length-1}
+      {to && revisions.length>1 && <input type="range" id="structure-history-slider" aria-label="Structure revision" min={0} max={revisions.length-1}
         value={position} aria-valuetext={title(to)} onChange={e=>jump(revisions[e.target.valueAsNumber])}/>}
       <div className="ownership-tools">
         <button disabled={position<1} onClick={()=>jump(revisions[position-1])}>Previous revision</button>
@@ -296,7 +301,8 @@ export function EnterpriseHistory({companies,asOf,latest,stage}:DraftContext & {
     </>}
     {!to ? <p role="status">No structure is documented for these dates.</p> :
       invalid ? <p role="status">Choose an earlier documented design or clear the comparison date.</p> :
-      <Relationships key={[from?.version,to.version,cutoff,scope].join(':')} from={from} to={to} scope={scope}
+      <Relationships revisions={revisions} compareSource={r=>{choose(r.version);compare(r.effective)
+        document.getElementById('structure-history-slider')?.focus()}} key={[from?.version,to.version,cutoff,scope].join(':')} from={from} to={to} scope={scope}
         draft={to.version<index.revisions.at(-1)!.version?{companies,stage,
           latest:!asOf && !cutoff && latest?.version===index.revisions.at(-1)?.version?latest:undefined}:undefined}/>}
     {index.revisions.some(r=>!r.recorded) && <p>Older revisions lack recording dates. A recording cutoff excludes them.</p>}

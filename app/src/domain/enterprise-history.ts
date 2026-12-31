@@ -34,7 +34,7 @@ type ProcessDesign = {
 }
 type Portfolio = {items:ProcessDesign[]; incomplete:boolean}
 export type GoalRecord = {revision:number; rows:[string,GoalItem][]}
-export type EnterpriseSnapshot = Structure & { relationshipsComplete?:boolean; goals?:Record<string,GoalRecord|null>; labels:Record<string,string>; processes?:Record<string,Portfolio> }
+export type EnterpriseSnapshot = Structure & { origin?:{company:string;name:string;reason:string}; relationshipsComplete?:boolean; goals?:Record<string,GoalRecord|null>; labels:Record<string,string>; processes?:Record<string,Portfolio> }
 
 export function deriveStructure(source:EnterpriseSnapshot,latest:Structure,companies:Company[],company:string) {
   if(source.version>=latest.version || !source.relationshipsComplete)

@@ -33,7 +33,13 @@ it('stages one past company design on the latest structure and appends only afte
       edges:[{...edge,child:other},edge],responsibilities:[peer,service]})
     expect(()=>db.saveOwnership({...plan.proposed,derivedFrom:2})).toThrow()
     expect(()=>db.saveOwnership({...plan.proposed,effective:first.effective})).toThrow()
-    const saved=db.saveOwnership(plan.proposed)
+    const origin={company:plant,reason:'Retain control after restructuring'}
+    expect(()=>db.saveOwnership({...plan.proposed,origin:{...origin,company:other}})).toThrow()
+    expect(()=>db.saveOwnership({...plan.proposed,origin:{...origin,reason:'x'.repeat(241)}})).toThrow()
+    expect(()=>db.saveOwnership({...current,origin})).toThrow()
+    db.saveCompany({...companies[1],name:'New plant'})
+    const saved=db.saveOwnership({...plan.proposed,origin})
+    expect(saved).not.toHaveProperty('origin')
     expect(saved.version).toBe(3)
     expect(()=>db.saveOwnership(plan.proposed)).toThrow()
     db.close()
@@ -41,6 +47,16 @@ it('stages one past company design on the latest structure and appends only afte
     expect(db.enterpriseSnapshot(3)).toMatchObject(saved)
     expect(db.enterpriseSnapshot(1)).toEqual(prior)
     expect(db.enterpriseSnapshot(2)).toMatchObject(current)
+    expect(db.enterpriseSnapshot(3).origin).toEqual({...origin,name:'Plant'})
+    expect(db.ownership()).not.toHaveProperty('origin')
+    db.close()
+    const sql=new DatabaseSync(join(path,'blueprints.sqlite'))
+    try{
+      sql.prepare('DELETE FROM company_name_history WHERE company=?').run(group)
+      sql.prepare('DELETE FROM company_profiles WHERE id=?').run(group)
+    }finally{sql.close()}
+    db=new BlueprintStore(path,getSeedBlueprints())
+    expect(db.enterpriseSnapshot(3).origin).toBeUndefined()
   }finally{db.close();rmSync(path,{recursive:true,force:true})}
 })
 

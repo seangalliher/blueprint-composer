@@ -77,7 +77,8 @@ function StructureEditor({
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const [effective, when] = useState(today)
   const [draft, change] = useState<Holding[]>()
-  const [source, derive] = useState<number>()
+  const [source, derive] = useState<{version:number;company:string}>()
+  const [reason,explain] = useState('')
   const draftNotice = useRef<HTMLParagraphElement>(null)
   useLayoutEffect(()=>{if(source)draftNotice.current?.focus()},[source])
   const ids = new Map(companies.map((c) => [c.id, c]))
@@ -145,7 +146,8 @@ function StructureEditor({
         body: JSON.stringify({
           effective,
           version: data.version,
-          derivedFrom: source,
+          derivedFrom: source?.version,
+          origin: source && {company:source.company,reason},
           edges: values,
           responsibilities: restoring ? restoring.responsibilities ?? [] : duties,
         }),
@@ -230,7 +232,8 @@ function StructureEditor({
           search('')
           change(proposal.edges)
           assign(proposal.responsibilities)
-          derive(proposal.derivedFrom)
+          explain('')
+          derive(proposal.derivedFrom ? {version:proposal.derivedFrom,company:id} : undefined)
           when(data.effective>today?data.effective:today)
           warn('')
           browse(false)
@@ -245,7 +248,10 @@ function StructureEditor({
               : 'No relationships recorded'}
             {draft ? ' · Unsaved changes' : ''}
           </p>
-          {source && <p tabIndex={-1} ref={draftNotice}>Draft from structure v{source} · Review changes and the effective date before saving a new local revision.</p>}
+          {source && <p tabIndex={-1} ref={draftNotice}>Draft from structure v{source.version} · Review changes and the effective date before saving a new local revision.</p>}
+          {source && <label>Reason for change (optional, saved locally)
+            <input value={reason} maxLength={240} disabled={busy} placeholder="Leave out sensitive details" onChange={e=>explain(e.target.value)}/>
+          </label>}
           {tree && !asOf && (
             <p>
               Drag a company onto its owner or edit direct owners. For joint
