@@ -34,12 +34,15 @@ start a new study and keep earlier results separate. A matching file hash
 cannot reveal advisories published after the original rehearsal.
 
 Keep the original verified installer and generated study folder together
-outside the participant workspace. Both work offline after the Actions
-artifact expires. The release rehearsal still requires an unexpired artifact.
+outside the participant workspace. After the online check, the recorder
+can run offline. The check still needs the CI run metadata, the source
+commit and access to the npm registry, even if you kept a local copy of
+the installer. A new release rehearsal requires an unexpired artifact.
 
 Open **Session.html** in Edge on the facilitator's machine. Under **Confirm
-the installer**, compare the expected SHA-256 with the independent study
-record and select the exact Setup file you will use. The timer stays disabled
+the installer**, expand **Expected SHA-256**. Match the run, attempt and
+checksum to both the latest `-CheckOnly` output and the independent study
+record. Stop if any differ. Select the exact Setup file you will use. The timer stays disabled
 until the local bytes match. The tool does not copy, upload or run Setup.
 This checks the selected file only. After timing, open **Settings** in
 the same running copy, expand **Version** and use **Copy build details**.

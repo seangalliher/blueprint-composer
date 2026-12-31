@@ -1551,7 +1551,7 @@ and independent of the company.
 Use **Settings → Connections** for Copilot Studio. Existing connection links
 still open this section directly.
 
-In the Windows app, **Settings → Diagnostics → Copy build details** gives you a short
+In the Windows app, **Settings → Version → Copy build details** gives you a short
 reference you can share when reporting a problem. The same version can have
 several builds. Compare the commit, run ID and attempt before combining
 test results. The reference cannot verify installer integrity. If the build
