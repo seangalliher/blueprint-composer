@@ -40,9 +40,11 @@ function stepReasons(process:FocusProcess,
     }
   }
   const reasons = new Map<Setting,string[]>()
+  const mappings:{id:string;label:string;settings:{key:Setting;source:string}[]}[]=[]
   const selected = process.steps.filter(step=>!stepId || step.id===stepId)
   const unmapped:string[] = []
   for (const step of selected) {
+    const settings:typeof mappings[number]['settings']=[]
     const assigned = current.filter(link=>link.step===step.id)
     const suggestions = process.foundation.filter(item=>item.stepId===step.id)
     if (!assigned.length) unmapped.push(step.label)
@@ -51,13 +53,15 @@ function stepReasons(process:FocusProcess,
       const suggestion = suggestions.find(item=>item.requires.includes(key))
       const proposed=pending.find(item=>item.step===step.id && item.setting===key)
       if (!linked && !suggestion && !proposed) continue
+      settings.push({key,source:linked?'Linked':proposed?'Template suggestion':'Suggested'})
       const rows = reasons.get(key) ?? []
       if (proposed) rows.push('Template suggestion · '+step.label+' · '+proposed.reason)
       if (linked || suggestion) rows.push((linked ? 'Linked' : 'Suggested')+' · '+step.label+' · '+(linked?.reason || suggestion?.purpose || 'Review this link'))
       reasons.set(key,rows)
     }
+    if (settings.length) mappings.push({id:step.id,label:step.label,settings})
   }
-  return {reasons,unmapped,stale:local.filter(link=>(!stepId || link.step===stepId) && !current.includes(link)).length,pending:pending.length,unresolved}
+  return {reasons,mappings,unmapped,stale:local.filter(link=>(!stepId || link.step===stepId) && !current.includes(link)).length,pending:pending.length,unresolved}
 }
 
 export function processSetup(plan:NonNullable<ReturnType<typeof setupPlan>>, process:FocusProcess,

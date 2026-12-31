@@ -18,16 +18,21 @@ export type SetupSelection = {
 // as a permission check or a receipt for a deployed company.
 export function financeCoverage(check:FinanceReceipt, settings:Setting[]) {
   const flags=check.comparison
+  const issues:Setting[]=[]
   const results=new Map<Setting,string>()
   if (check.selection.preflight) {
     for (const [,key,,,,setting] of prerequisites) {
       if (setting==='entity') continue
+      if (!flags[key]) issues.push(setting)
       results.set(setting,flags[key]?'Reference found':'Reference not confirmed')
     }
     results.set('entity',flags.companyVisible?'Code visible · stop':'No company visible')
     results.set('companyLedger',flags.ledgerVisible?'Ledger visible · stop':'No ledger visible')
   } else {
-    for (const [,key] of comparisons) results.set(key,flags[key]?'Matched':'Differed')
+    for (const [,key] of comparisons) {
+      if (!flags[key]) issues.push(key)
+      results.set(key,flags[key]?'Matched':'Differed')
+    }
   }
   const conflict=check.selection.preflight && (flags.companyVisible || flags.ledgerVisible)
   const differences=check.selection.preflight
@@ -37,7 +42,24 @@ export function financeCoverage(check:FinanceReceipt, settings:Setting[]) {
     : differences.length ? (check.selection.preflight?'Unconfirmed references':'Ledger differences')+' · '+differences.join(', ')
     : check.selection.preflight ? 'References found. Visibility cannot establish that a code is free.'
     : 'All four ledger values matched at the time of the check.'
-  return {message,results,uncovered:settings.filter(key=>!results.has(key)).length}
+  return {message,results,issues,conflict,uncovered:settings.filter(key=>!results.has(key)).length}
+}
+
+// Describe known dependencies only. Missing links never prove independence.
+export function receiptImpact(coverage:ReturnType<typeof financeCoverage>, subset:ReturnType<typeof processSetup>) {
+  if (coverage.conflict || !coverage.issues.length) return
+  const rows=new Map(subset.steps.map(row=>[row.key,row]))
+  const mapped=subset.mappings.map(({id,label,settings})=>{
+    const paths=settings.flatMap(({key,source})=>{
+      const row=rows.get(key)!
+      return coverage.issues.flatMap(issue=>{
+        const chain=key===issue?[row.label]:row.ancestors.get(issue)
+        return chain?[source+' · '+chain.join(' → ')]:[]
+      })
+    })
+    return {id,label,paths}
+  })
+  return {affected:mapped.filter(step=>step.paths.length),other:mapped.filter(step=>!step.paths.length)}
 }
 
 function savedSetup(view:CompanyView, selection:SetupSelection) {

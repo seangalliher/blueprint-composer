@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CompanyView } from '../domain/company-design'
 import { readSavedFinance } from '../ui/finance-results'
 import type { FinanceReceipt } from '../domain/ledger-check'
-import { deploymentSetup, financeCoverage, type SetupSelection } from '../domain/deployment-setup'
+import { deploymentSetup, financeCoverage, receiptImpact, type SetupSelection } from '../domain/deployment-setup'
 import { requestJson } from '../ui/workbench'
 
 export function DeploymentSetup({selection}:{selection:SetupSelection}) {
@@ -33,6 +33,7 @@ export function DeploymentSetup({selection}:{selection:SetupSelection}) {
   const subset=result?.subset
   const receipt=result?.receipt
   const coverage=receipt && subset && financeCoverage(receipt,subset.steps.map(s=>s.key))
+  const impact=coverage && subset && receiptImpact(coverage,subset)
   return <details onToggle={event=>{
     toggle(event.currentTarget.open)
     if (!event.currentTarget.open) set(undefined)
@@ -44,6 +45,15 @@ export function DeploymentSetup({selection}:{selection:SetupSelection}) {
       {receipt && coverage ? <div className="deploy-receipt">
         <strong>Saved Finance {receipt.selection.preflight?'preflight':'ledger check'} · {receipt.selection.entity}</strong>
         <p>{coverage.message}</p>
+        {impact && <details>
+          <summary>Trace to process steps · {impact.affected.length} affected</summary>
+          {impact.affected.length>0 && <ul>{impact.affected.map(step=><li key={step.id}>
+            <strong>{step.label}</strong>
+            {step.paths.map(path=><small key={path}>{path}</small>)}
+          </li>)}</ul>}
+          {impact.other.length>0 && <p>Review separately · {impact.other.map(step=>step.label).join(', ')}. No known link to these differences.</p>}
+          <small>Based on current links and suggestions only. Missing links can hide dependencies. This does not clear any step for deployment.</small>
+        </details>}
         <small>{receipt.host} · {new Date(receipt.checkedAt).toLocaleString()} · Workflow revision {receipt.revision}</small>
         <p>Settings outside this check · {coverage.uncovered} of {subset.steps.length}. Verify current setup and permissions in Finance.</p>
         <a href={receipt.workflow} target="_blank" rel="noreferrer">Open checked workflow in Studio</a>
@@ -56,7 +66,7 @@ export function DeploymentSetup({selection}:{selection:SetupSelection}) {
       {subset.stale>0 && <p>Outdated step links · {subset.stale}. Refresh them in Business Core.</p>}
       {subset.unmapped.length>0 && <p>Steps without explicit setup links · {subset.unmapped.length}. Review any suggestions with the process owner.</p>}
       {!subset.steps.length ? <p>No settings matched the current steps.</p> : <>
-        <p>{subset.first.length ? 'Check first · '+subset.first.map(r=>r.label).join(', ') : 'Review recorded matches in Finance before relying on them.'}</p>
+        <p>{coverage?.conflict ? 'Resolve the company or ledger conflict before using this order.' : subset.first.length ? 'Check first · '+subset.first.map(r=>r.label).join(', ') : 'Review recorded matches in Finance before relying on them.'}</p>
         <details>
           <summary>Setup order · {subset.steps.length} settings</summary>
           <ol>{subset.steps.map(row=><li key={row.key}>

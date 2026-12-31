@@ -990,7 +990,13 @@ another draft. Changing the environment clears the comparison.
    distinguishes the saved results from manual observations. A new company
    preflight checks visibility and shared references. An existing company
    check covers country, currency, calendar and chart. Neither verifies
-   invoice matching, tolerance or access today. Refresh reads local history
+   invoice matching, tolerance or access today. Open **Trace to process steps**
+   for a difference or missing reference. For example, a currency difference
+   reaches invoice matching through the company ledger and payables controls.
+   You can review purchase order collection separately if its known settings
+   do not depend on currency. Check suggestions and missing links with the owner.
+   A visible company or ledger stops new company planning across all branches.
+   Refresh reads local history
    without starting a workflow.
    Company setup, separate apps and skills remain manual. Check recorded
    links in the selected environment before creating anything.

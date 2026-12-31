@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { studioComparison, checkPriceRule, packs, type CompanyView, type Design } from './company-design'
-import { stepSetup, deploymentSetup, financeCoverage } from './deployment-setup'
+import { stepSetup, deploymentSetup, receiptImpact, financeCoverage } from './deployment-setup'
 import { emptyFoundation } from './core-foundation'
 import { ledgerScope, checkedReceipt, financeChanges, ledgerSelection, type FinanceReceipt } from './ledger-check'
 import { implementation, companyProgress } from './implementation-progress'
@@ -86,6 +86,24 @@ it('projects only the selected company, target and process prerequisites into de
       rows:[{label:'Match',kind:'decision',setting:'payables',reason:'Review controls'}]}}]}
   const review=deploymentSetup(bundled,pin).subset
   expect(review?.pending).toBe(1)
+  const missing=financeCoverage({...receipt,comparison:{...receipt.comparison,currency:false}},[])
+  const impact=receiptImpact(missing,review!)
+  expect(impact?.affected).toHaveLength(1)
+  expect(impact?.affected[0].paths).toEqual([
+    'Template suggestion · Accounting currency → Company ledger → Payables controls',
+    expect.stringMatching(/^Linked · Accounting currency → Company ledger → Payables controls → Invoice matching policy → /),
+  ])
+  expect(receiptImpact(financeCoverage(receipt,[]),review!)).toBeUndefined()
+  expect(receiptImpact({...missing,conflict:true},review!)).toBeUndefined()
+  const branches:CompanyView={...sample,current:{...sample.current,processes:[{...process,
+    steps:[...process.steps,{id:'read',label:'Collect',kind:'decision'},{id:'unknown',label:'Other',kind:'decision'}],
+    foundation:[{stepId:'check',step:'Match',purpose:'Inspect amount',requires:['currency']},
+      {stepId:'read',step:'Collect',purpose:'Inspect order',requires:['procurement']}],
+  }]}}
+  const split=receiptImpact(missing,deploymentSetup(branches,pin).subset!)
+  expect(split?.affected.map(s=>s.id)).toEqual(['check'])
+  expect(split?.affected[0].paths).toContain('Suggested · Accounting currency')
+  expect(split?.other.map(s=>s.id)).toEqual(['read'])
   expect(review?.reasons.get('payables')).toEqual(['Template suggestion · Match · Review controls'])
   expect(review?.reasons.get('tolerance')).toEqual(['Linked · Match · Check price'])
   expect(deploymentSetup(bundled,{...pin,revision:4}).subset).toBeUndefined()
