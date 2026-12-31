@@ -322,7 +322,7 @@ export function StudioHome({angles,traceReturn,choice,setChoice,plans,refresh,sp
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
               : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
-                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>
+                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>

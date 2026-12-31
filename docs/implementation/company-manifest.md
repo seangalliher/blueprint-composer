@@ -118,3 +118,7 @@ Keep one building per company, one floor per business area and one room per busi
 ### Large company cutaways
 
 The cutaway is a selection of floors and process rooms, never an alternate hierarchy. Keep original floor and room numbers even when omitting intervening spaces. Show up to three floors and six rooms per floor. Give the selected process and its visible handoff partners priority, then other search matches. Use the room picker or the full list to reach the rest. Report the visible count when cropping. The picker works with the drawing when WebGL is unavailable.
+
+### Reading a crowded handoff
+
+A route is a proposed transfer between two processes. A shared agent alone cannot create one. Use the room addresses and process names as the text equivalent of direction, even when anchors overlap or the viewer is using the drawing. Only show endpoints in the current company and search scope. Isolating a handoff changes the cutaway priority, never the recorded route or the rehearsal. If marker positions conflict, prefer the selected room and retain the full room list.

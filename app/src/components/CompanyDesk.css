@@ -117,7 +117,7 @@
 .pf .process-handoffs button:not(.modal *){font-size:13px;min-height:34px;padding:6px 9px}
 .room-routes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 2px var(--pbc-surface))}
 .room-routes path{stroke:var(--pbc-link);stroke-width:3;fill:none}
-.room-routes polygon,.room-routes circle{fill:var(--pbc-link)}
+.room-routes polygon,.room-routes circle{fill:var(--pbc-link);stroke:var(--pbc-surface);stroke-width:3;paint-order:stroke fill}
 
 .handoff-trace{padding:8px 14px;background:var(--pbc-surface);border-bottom:1px solid var(--pbc-border);overflow-wrap:anywhere;font-size:13px}
 .handoff-trace .pf-actions{margin-top:6px;flex-wrap:wrap}

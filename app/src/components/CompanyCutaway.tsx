@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useEffect, useLayoutEffect, type RefObject } from 'react'
+import {routeCurve,visiblePins} from '../ui/room-projection'
 import { companyFloors, sceneWindow, type Space } from '../ui/company-floors'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint } from '../domain/contracts'
@@ -89,7 +90,7 @@ export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg
   overlay:ReturnType<typeof roomLayer>
   counts:Map<string,number>
   leg?:Leg
-  routes:{from:string;to:string}[]
+  routes:{from:string;to:string;label:string}[]
   shared:boolean
   area:string
   areas:string[]
@@ -107,10 +108,20 @@ export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg
   const canvas=useRef<HTMLCanvasElement>(null)
   const scene=useRef<SceneHandle | undefined>(undefined)
   const floors=useMemo(()=>companyFloors(areas,local,new Set(visible.map(r=>r.id)),designs).filter(f=>!area || f.name===area),[area,areas,local,visible,designs])
+  const [isolation,isolate]=useState('')
+  const addresses=new Map(floors.flatMap(f=>f.rooms.filter(r=>r.matched).map(r=>
+    [r.id,'Floor '+f.level+' · Room '+r.number+' · '+r.name] as const)))
+  const options=useMemo(()=>{
+    const scope=new Set(visible.map(p=>p.id))
+    return routes.filter(r=>scope.has(r.from) && scope.has(r.to))
+      .map(r=>({...r,key:JSON.stringify([company,selected,r.from,r.to])}))
+  },[routes,visible,company,selected])
+  const single=options.length>1 && !leg?options.find(o=>o.key===isolation):undefined
+  const shown=useMemo(()=>single?[single]:options,[single,options])
   const levels=useMemo(()=>{
-    const partners=new Set(routes.flatMap(r=>r.from===selected?[r.to]:r.to===selected?[r.from]:[]))
+    const partners=new Set(shown.flatMap(r=>r.from===selected?[r.to]:r.to===selected?[r.from]:[]))
     return sceneWindow(floors,selected,partners)
-  },[floors,selected,routes])
+  },[floors,selected,shown])
   const [furnished,showFloors]=useState(false)
   const [anchors,project]=useState<Anchor[]>([])
   const pick=useRef(select)
@@ -153,20 +164,18 @@ export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg
   const model=mode==='model'
   const {Icon,name}=overlay
   const rooms=new Map(levels.flatMap(f=>f.rooms.filter(r=>r.matched).map(r=>[r.id,r] as const)))
-  const arrows=routes.flatMap(({from,to})=>{
+  const arrows=shown.flatMap(({from,to,key})=>{
     const a=anchors.find(p=>p.id===from)
     const b=anchors.find(p=>p.id===to)
     if(!a || !b || !rooms.has(from) || !rooms.has(to))return []
-    const dx=b.x-a.x,dy=b.y-a.y
-    if(Math.hypot(dx,dy)<45)return []
-    const x=a.x+dx/2-dy*.18,y=a.y+dy/2+dx*.18
-    const angle=Math.atan2(b.y-y,b.x-x)*180/Math.PI
-    const d=['M',a.x,a.y,'Q',x,y,b.x,b.y].join(' ')
-    return [<g key={JSON.stringify([from,to])}>
+    const curve=routeCurve(a,b)
+    if(!curve)return []
+    const {d,angle,scale}=curve
+    return [<g key={key}>
       <path d={d}/>
       {leg && <Transfer leg={leg} d={d}/>}
       <circle cx={a.x} cy={a.y} r="5"/>
-      <polygon points="0,0 -15,-8 -15,8" transform={'translate('+b.x+' '+b.y+') rotate('+angle+')'}/>
+      <polygon points="0,0 -15,-8 -15,8" transform={'translate('+b.x+' '+b.y+') rotate('+angle+') scale('+scale+')'}/>
     </g>]
   })
   const pins=anchors.filter(p=>counts.has(p.id) && rooms.has(p.id))
@@ -197,10 +206,8 @@ export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg
       {model && shared && pins.length>1 && <svg className="room-trace" aria-hidden="true">
         {pins.map(p=><line key={p.id} x1={center.x} y1={center.y} x2={p.x} y2={p.y}/>)}
       </svg>}
-      {model && pins.map(({id,x,y},i)=>{
+      {model && visiblePins(pins,selected).map(({id,x,y})=>{
         const label=badge(id)+' · '+rooms.get(id)!.name
-        // Keep the room list available when a rotation puts two markers on top of each other.
-        if(pins.slice(0,i).some(p=>Math.abs(p.x-x)<62 && Math.abs(p.y-y)<38))return null
         return <button key={id} className="room-pin" style={{left:x,top:y}} title={label}
           aria-label={label} aria-pressed={selected===id} onClick={()=>select(id)}>
           <Icon aria-hidden="true"/>{counts.get(id)}
@@ -214,6 +221,18 @@ export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg
     </div>
     {model && <p className="scene-guide">{hover || (arrows.length?'Arrows show proposed process handoffs.':shared?'Shared use across processes · Lines show where the same object is used.':pins.length?'Select a marker to see the mapped objects.':'Drag to rotate. Select a room to explore a process.')}{furnished && !hover && ' Interiors are illustrative.'}</p>}
     {mode==='drawing' && <p>Showing a drawing because interactive 3D is unavailable.</p>}
+    {options.length>0 && <div className="room-directions" role="group" aria-label="Proposed process handoffs">
+      {options.length>1 && <select aria-label="Show handoff" value={single?.key??''} onChange={e=>isolate(e.target.value)}>
+        <option value="">All handoffs ({options.length})</option>
+        {options.map(r=><option key={r.key} value={r.key}>{r.label} · {addresses.get(r.from)} → {addresses.get(r.to)}</option>)}
+      </select>}
+      {shown.length===1 && <div>
+        {!compact && <strong>{shown[0].label}</strong>}
+        <div>From {addresses.get(shown[0].from)}</div>
+        <div>To {addresses.get(shown[0].to)}</div>
+      </div>}
+      {model && arrows.length<shown.length && <small>{shown.length===1?'Rooms overlap. Rotate to separate them.':'Some routes are hidden. Choose a handoff to see its rooms.'}</small>}
+    </div>}
     {floors.map(floor=>{
       const rooms=floor.rooms.filter(room=>room.matched)
       if(!rooms.length)return null
