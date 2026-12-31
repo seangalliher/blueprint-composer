@@ -21,6 +21,33 @@ foreach ($severity in 'high','critical') {
   $report.metadata.vulnerabilities.total = 2L
   Assert-Refused { Assert-ComposerAudit $report 0 } 'Review candidate advisories'
 }
+$cargoLock = @'
+version = 4
+
+[[package]]
+name = "composer-desktop"
+version = "0.1.0-alpha.34"
+
+[[package]]
+name = "sample"
+version = "1.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+'@
+$package = @{package=@{name='sample';version='1.2.3';ecosystem='crates.io'}}
+$cargo = @{results=@(@{source=@{type='lockfile'};packages=@($package)})}
+if ((Assert-ComposerCargoReport $cargoLock $cargo 0) -ne 1) {throw 'Expected one registry crate'}
+Assert-Refused { Assert-ComposerCargoReport $cargoLock $cargo 2 } 'Cargo scan reported*'
+Assert-Refused { Assert-ComposerCargoReport $cargoLock @{} 0 } 'Incomplete Cargo scan'
+Assert-Refused { Assert-ComposerCargoReport ($cargoLock.Replace('registry+','git+')) $cargo 0 } 'Unsupported Cargo source*'
+Assert-Refused { Assert-ComposerCargoReport ($cargoLock.Replace('1.2.3','1.2.4')) $cargo 0 } 'Unexpected Cargo package'
+$package.vulnerabilities = @(@{id='example'})
+Assert-Refused { Assert-ComposerCargoReport $cargoLock $cargo 0 } 'Review Cargo advisories'
+$package.Remove('vulnerabilities')
+$cargo.results[0].packages = @($package,$package)
+Assert-Refused { Assert-ComposerCargoReport $cargoLock $cargo 0 } 'Unexpected Cargo package'
+$cargo.results[0].packages = @()
+Assert-Refused { Assert-ComposerCargoReport $cargoLock $cargo 0 } 'Incomplete Cargo scan'
+
 Assert-Refused { Test-ComposerBundledDesigner 'HEAD' } 'Invalid candidate commit'
 Assert-Refused { Test-ComposerBundledDesigner ('0' * 40) 2>$null } 'Candidate outside*'
 if (Test-ComposerBundledDesigner 'd11a188afe463eb018e70d98a04fa6c5b840b36a') { throw 'Legacy installer misclassified' }

@@ -5,6 +5,9 @@ name: Dependency audit
 on:
   pull_request:
     paths:
+      - app/src-tauri/Cargo.lock
+      - app/src-tauri/Cargo.toml
+      - app/windows/audit-candidate.ps1
       - app/package.json
       - app/package-lock.json
       - tools/studio-bridge/package.json
@@ -22,6 +25,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  desktop:
+    name: Desktop Cargo audit
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check all locked registry crates
+        shell: pwsh
+        run: |
+          . ./app/windows/audit-candidate.ps1
+          Confirm-ComposerCargo (git rev-parse HEAD) -CheckStagedLocks
   audit:
     name: Production dependency audit
     runs-on: ubuntu-latest

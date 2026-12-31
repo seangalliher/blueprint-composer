@@ -22,7 +22,7 @@ Confirm-ComposerDependencies $run.head_sha
 $checked = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm',[Globalization.CultureInfo]::InvariantCulture)
 $build = $run.head_sha.Substring(0,12)
 if ($CheckOnly) {
-  Write-Output "Verified installer identity and production npm audit for $build at $checked UTC. No materials changed."
+  Write-Output "Verified installer identity and production npm and Cargo audits for $build at $checked UTC. No materials changed."
   Write-Output "CI run $RunId, attempt $($run.run_attempt). Installer SHA-256 $Digest"
   Write-Output "Compare these values with Expected SHA-256 in Session.html and the independent study record before starting."
   return

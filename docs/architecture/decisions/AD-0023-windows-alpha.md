@@ -19,6 +19,17 @@ from npm using its dedicated integrity lock. Keep the offline example available.
 Use the guided sandbox policy and show the destination before any deployment.
 Reconcile only an unambiguous run and never retry an uncertain write automatically.
 
+## Review desktop dependencies before Setup (#21)
+
+The native shell builds with Cargo's locked graph. Use a digest-pinned
+Windows OSV-Scanner on an isolated copy of the candidate commit's Cargo.lock.
+Require one reported crates.io identity per locked registry package. Reject
+unsupported sources, missing results, reported advisories and scanner errors.
+Keep the existing production npm checks. Repeat at study time and on a
+schedule because advisory data changes after packaging. This checks published
+advisories for dependency versions. It cannot establish binary provenance,
+runtime reachability or redistribution rights.
+
 ## Validation
 
 Exercise an empty installation, repeat launch, local import, repair and removal.

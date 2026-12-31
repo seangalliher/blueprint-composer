@@ -66,6 +66,8 @@ jobs:
             gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/${lock}?ref=$($run.head_sha)" > $lock
             if ($LASTEXITCODE -or !(Get-Content $lock -Raw | ConvertFrom-Json -AsHashtable).packages) {throw 'Lock unavailable'}
           }
+          gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/app/src-tauri/Cargo.lock?ref=$($run.head_sha)" > app/src-tauri/Cargo.lock
+          if ($LASTEXITCODE) {throw 'Cargo lock unavailable'}
           if ($env:MODE -ceq 'rehearsal') {
             gh run download $env:CANDIDATE -n composer-windows-preview --dir app
             if ($LASTEXITCODE) {throw 'Rehearsal needs an unexpired artifact'}

@@ -1614,7 +1614,10 @@ on a disposable runner and requires no Studio connection.
 Both modes audit the selected build's production npm dependencies for the
 app and the optional Studio bridge before running Setup. A high or critical
 advisory, mismatched lockfile or missing report stops verification. This check
-does not cover native dependencies or establish redistribution rights.
+also compares the selected Cargo.lock with the OSV-Scanner report. Missing
+registry packages and Cargo advisories block verification. This checks
+the locked Rust dependencies, including platform-specific packages. It
+does not verify the bundled runtime binaries or redistribution rights.
 
 Both modes run Edge checks before adding the optional connector. Keep
 `cae92cb` for historical review only. Its dependency audit failed after the

@@ -18,8 +18,11 @@ independently recorded installer SHA-256 and a new output folder when prompted.
 
 The script checks the installer against the successful CI build and audits
 the production npm dependencies of that exact source commit, including the
-Studio bridge. Preparation requires network access. The audit does not cover
-native dependencies or prove the origin of an unsigned installer on its own.
+Studio bridge. On Windows x64 the check also downloads a digest-pinned
+OSV-Scanner and checks the same commit's Cargo.lock. Package names and
+versions go to the advisory services. These checks need network access.
+They do not verify the bundled Node executable, WebView2 or the origin of
+an unsigned installer.
 
 Before each session, repeat the check online with the same three inputs.
 This command leaves the previously generated materials and records intact.

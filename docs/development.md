@@ -985,7 +985,13 @@ Confirm-ComposerDependencies (git rev-parse HEAD)
 
 The check uses isolated copies of the two manifest and lockfile pairs. It
 sends dependency information to the npm registry and runs no package scripts.
-The release workflow also checks the exact bytes of both staged lockfiles.
+Run on Windows x64. The script also downloads [OSV-Scanner](https://github.com/google/osv-scanner/releases/tag/v2.8.1),
+checks its SHA-256 and scans the selected Cargo.lock. It sends the public
+registry package list to OSV. Every registry name and version must appear
+exactly once in the report. A scanner failure, reported Cargo advisory or
+unrecognized source stops the check. Review updates to the scanner and its
+pinned digest together. The release workflow compares the exact bytes of
+all three staged lockfiles with the selected commit.
 Review lower-severity findings separately. A failed query or incomplete report
 requires investigation. Keep the weekly audit of main enabled independently.
 
