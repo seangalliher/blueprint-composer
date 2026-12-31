@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {beforeAll,expect,it} from 'vitest'
 import {modelInputs,openManifest,type OpenModel} from './company-manifest.js'
-import {advance,capacity,caseEvidence,compareMoments,readScenario,snapshot,stages,type Example,type Stage} from './summit-scenario.js'
+import {guidedInvoice,advance,capacity,caseEvidence,compareMoments,readScenario,snapshot,stages,type Example,type Stage} from './summit-scenario.js'
 
 const read=(file:string)=>readFileSync('../samples/company-models/'+file+'.json','utf8')
 let source:OpenModel,data:Example
@@ -81,4 +81,10 @@ it('keeps the evidence available at each moment distinct from the count and auth
   expect(slip('reversed')?.lines[1]).toContain('Excluded')
   expect(caseEvidence(data,'reversed').find(d=>d.id==='invoice')?.lines[1]).toContain('2 pumps still unmatched')
   expect(caseEvidence(data,'hold').find(d=>d.id==='procedure')?.lines.join(' ')).toContain('Only the AP owner')
+})
+
+it('ends the guided path before the owner decision',()=>{
+  const path=guidedInvoice()
+  expect(path).toEqual(['hold','slip','recorded','proposed','decision'])
+  expect(path.map(stage=>snapshot(data,stage).received)).toEqual([8,8,10,10,10])
 })

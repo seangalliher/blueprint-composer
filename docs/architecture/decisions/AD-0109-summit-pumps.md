@@ -155,3 +155,7 @@ Reject version mismatches and extra fields. Removing the preference returns
 to v1. Business relationships, attribution and rights stay in the original
 source. The adoption review and export use the same envelope. A display
 preference has no effect on execution, dependencies or approval authority.
+
+### Guided invoice playback
+
+Keep one building per company, one floor per business area and one room per business process. Follow the invoice between rooms without creating a room for an agent, document or decision. Play the illustrative path only as far as AP review. Replay a visitor’s own choices separately, including missing or reversed receipts. A temporary cursor drives both the drawing and 3D view, evidence and counts. Returning restores the original case. Playback cannot approve a note, release payment, affect exports or call a service.

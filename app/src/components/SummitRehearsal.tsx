@@ -1,14 +1,52 @@
-import {useEffect,useRef,useState,type RefObject} from 'react'
+import {useEffect,useEffectEvent,useRef,useState,type RefObject} from 'react'
 import {SummitRooms,type Tour} from './SummitRooms'
-import {advance,capacity,caseEvidence,compareMoments,snapshot,stages,type Example,type Stage} from '../domain/summit-scenario'
+import {advance,guidedInvoice,capacity,caseEvidence,compareMoments,snapshot,stages,type Example,type Stage} from '../domain/summit-scenario'
 
-export type CaseSession={spatial?:boolean;room?:string;path:Stage[];baseline:number;document:string;open:boolean;evidence:boolean}
+const duration=7000
+type Walk={spatial?:boolean;room?:string;path:Stage[];baseline:number;document:string;open:boolean;evidence:boolean}
+type Playback={original:Walk;frames:Stage[];elapsed:number;guided:boolean}
+export type CaseSession=Walk & {playback?:Playback}
 type Props={spatial?:Tour;title:RefObject<HTMLHeadingElement|null>;session?:CaseSession;remember:(value:CaseSession)=>void;tour?:boolean;data:Example;select:(key:string)=>void;name:(key:string)=>string}
 
 export default function SummitRehearsal({spatial,title,session,remember,tour,data,select,name}:Props){
   const state:CaseSession=session??{path:['hold'],baseline:0,document:'procedure',open:!!tour,evidence:false}
   const {path,baseline}=state
   const stage=path[path.length-1]
+  const {playback}=state
+  const [since,run]=useState<number>()
+  const transport=useRef<HTMLButtonElement>(null)
+  const playingCase=!!playback
+  useEffect(()=>{if(playingCase)transport.current?.focus()},[playingCase])
+  const last=path.length===playback?.frames.length
+  const seek=(movie:Playback,length:number,play:boolean)=>{
+    run(play && length<movie.frames.length?performance.now():undefined)
+    remember({...state,room:undefined,path:movie.frames.slice(0,length),baseline:Math.max(0,length-2),
+      document:length===1?'procedure':'second',playback:{...movie,elapsed:0}})
+  }
+  const pause=()=>{
+    if(!playback || since===undefined)return
+    run(undefined)
+    remember({...state,playback:{...playback,elapsed:Math.min(duration,playback.elapsed+performance.now()-since)}})
+  }
+  const tick=useEffectEvent(()=>{
+    if(playback && since!==undefined && !last)seek(playback,path.length+1,true)
+  })
+  const suspend=useEffectEvent(pause)
+  useEffect(()=>{
+    if(since===undefined || !playback)return
+    const timer=setTimeout(tick,Math.max(0,duration-playback.elapsed-performance.now()+since))
+    const hide=()=>{if(document.hidden)suspend()}
+    document.addEventListener('visibilitychange',hide)
+    return ()=>{
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange',hide)
+    }
+  },[since,playback])
+  const finish=(takeOver:boolean)=>{
+    run(undefined)
+    remember(takeOver?{...state,playback:undefined}:playback!.original)
+    title.current?.focus()
+  }
   const history=path.slice(0,-1).map((_,i)=>compareMoments(data,path,i))
   const diff=history[baseline]
   const [demand,setDemand]=useState(100)
@@ -31,14 +69,31 @@ export default function SummitRehearsal({spatial,title,session,remember,tour,dat
   const projection=capacity(data,demand,outage)
   return <div className="summit-lab">
     <details ref={walk} open={state.open} onToggle={e=>{
-      if(e.currentTarget.open!==state.open)remember({...state,open:e.currentTarget.open})
+      if(e.currentTarget.open!==state.open){
+        run(undefined)
+        remember({...state,open:e.currentTarget.open})
+      }
     }}>
       <summary>Walk through the invoice hold</summary>
       {spatial?<button className="summit-view" aria-pressed={!!state.spatial}
         onClick={()=>remember({...state,spatial:!state.spatial})}>3D Explorer</button>:
         <p role="status">The 3D walkthrough is unavailable for this model revision.</p>}
-      <div className="summit-walk" data-spatial={!!(spatial && state.spatial)}>
+      <div className="summit-trail summit-player" role="group" aria-label="Invoice walkthrough playback">
+        {playback?<>
+          <strong role="status">{playback.guided?'Example':'Your replay'} · {path.length} of {playback.frames.length}</strong>
+          <button ref={transport} onClick={()=>last?seek(playback,1,true):since===undefined?run(performance.now()):pause()}>
+            {last?'Play again':since===undefined?'Resume walkthrough':'Pause walkthrough'}
+          </button>
+          <button disabled={path.length===1} onClick={()=>seek(playback,path.length-1,false)}>Previous stop</button>
+          <button disabled={last} onClick={()=>seek(playback,path.length+1,false)}>Next stop</button>
+          {last && playback.guided && <button onClick={()=>finish(true)}>Continue as AP owner</button>}
+          <button onClick={()=>finish(false)}>Return to my case</button>
+        </>:<button onClick={()=>seek({original:state,frames:path.length===1?guidedInvoice():path,
+          elapsed:0,guided:path.length===1},1,true)}>{path.length===1?'Watch example':'Replay my steps'}</button>}
+      </div>
+      <div className="summit-walk" onFocusCapture={pause} onPointerDownCapture={pause} data-spatial={!!(spatial && state.spatial)}>
       {spatial && state.spatial && <SummitRooms tour={spatial} stage={stage} room={state.room}
+        leg={playback && (stage==='hold'||stage==='recorded')?{id:stage,duration,elapsed:playback.elapsed,since}:undefined}
         choose={room=>remember({...state,room})} locate={select}/>}
       <div className="summit-case">
         <small>Simulation · {data.asOf} · No ERP changes or payments</small>
@@ -53,10 +108,10 @@ export default function SummitRehearsal({spatial,title,session,remember,tour,dat
           <p>{now.explanation}</p>
         </div>
         <div className="summit-trail">
-          {Object.entries(stages[stage].actions).map(([action,label])=>
+          {!playback && Object.entries(stages[stage].actions).map(([action,label])=>
             <button key={action} onClick={()=>change(advance(stage,action))}>{label}</button>)}
           <button onClick={()=>select(now.step)}>Locate in model</button>
-          {stage!=='hold' && <button onClick={()=>change('hold')}>Restart example</button>}
+          {!playback && stage!=='hold' && <button onClick={()=>change('hold')}>Restart example</button>}
         </div>
         <details className="case-files" open={state.evidence} onToggle={e=>{
           if(e.currentTarget.open!==state.evidence)remember({...state,evidence:e.currentTarget.open})
@@ -72,7 +127,7 @@ export default function SummitRehearsal({spatial,title,session,remember,tour,dat
             {active.lines.map(line=><p key={line}>{line}</p>)}
           </article>
         </details>
-        {diff && <details>
+        {!playback && diff && <details>
           <summary>Compare snapshots</summary>
           <label>Earlier moment<select value={baseline} onChange={e=>remember({...state,baseline:Number(e.target.value)})}>
             {history.map(({before},i)=><option key={i} value={i}>{i+1} · {before.label}</option>)}

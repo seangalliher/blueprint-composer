@@ -110,3 +110,7 @@ The public supplier invoice route spans several processes. The sample
 intentionally maps just the exception process and its review workflow.
 A second receipt is a hypothesis until a person checks it. The complete
 scenario pack, reversals, public library publication and tour remain #152.
+
+### Guided invoice playback
+
+Keep one building per company, one floor per business area and one room per business process. Follow the invoice between rooms without creating a room for an agent, document or decision. Play the illustrative path only as far as AP review. Replay a visitor’s own choices separately, including missing or reversed receipts. A temporary cursor drives both the drawing and 3D view, evidence and counts. Returning restores the original case. Playback cannot approve a note, release payment, affect exports or call a service.

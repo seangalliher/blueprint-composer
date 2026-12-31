@@ -69,3 +69,6 @@
   .summit-walk[data-spatial=true]{grid-template-columns:minmax(0,1fr)}
   .summit-rooms .pf-between{flex-wrap:wrap}
 }
+
+.summit-player{margin-bottom:12px;align-items:center}
+.summit-player strong{margin-inline-end:6px}

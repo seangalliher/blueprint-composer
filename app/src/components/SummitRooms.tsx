@@ -6,8 +6,8 @@ import type {Stage} from '../domain/summit-scenario'
 
 export type Tour=NonNullable<ReturnType<typeof summitTour>>
 
-export function SummitRooms({tour,stage,room,choose,locate}:{
-  tour:Tour;stage:Stage;room?:string;choose:(id?:string)=>void;locate:(id:string)=>void
+export function SummitRooms({tour,stage,room,leg,choose,locate}:{
+  leg?:{id:string;elapsed:number;duration:number;since?:number};tour:Tour;stage:Stage;room?:string;choose:(id?:string)=>void;locate:(id:string)=>void
 }){
   const angles=useRef(new Map<string,number>())
   const now=tour.at(stage)
@@ -22,7 +22,7 @@ export function SummitRooms({tour,stage,room,choose,locate}:{
         shared={false} area="" areas={tour.areas} local={tour.rooms} visible={tour.rooms}
         designs={tour.rooms.map(r=>r.design)} selected={current.id} select={choose}
         inspect={area=>choose(tour.rooms.find(r=>r.businessArea===area)?.id)}
-        routes={following && now.route?[now.route]:[]}/>
+        leg={following?leg:undefined} routes={following && now.route?[now.route]:[]}/>
     </div>
     <div className="room-inspection">
       <div role="status" aria-atomic="true">

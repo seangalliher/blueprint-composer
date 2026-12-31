@@ -47,6 +47,12 @@ export function advance(stage:Stage,action:string):Stage{
   return transitions[action]
 }
 
+export function guidedInvoice(){
+  const path:Stage[]=['hold']
+  for(const action of ['find','confirm','check','review'])path.push(advance(path[path.length-1],action))
+  return path
+}
+
 export function snapshot(data:Example,stage:Stage){
   const [first,second]=data.receipts
   const verified=['recorded','proposed','decision','retained','declined'].includes(stage)
