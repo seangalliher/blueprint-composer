@@ -421,6 +421,23 @@ Follow-ups against a planned baseline span changes of operating report.
 The trend respects corrections and reporting cutoffs. Historical reviews
 are retained even when later reports disqualify them from the trend.
 
+### Compare rollout plans across the enterprise
+
+Save a structure with participating companies, then open **History →
+Rollout history**. Choose **Compare previous revision** to see both lists.
+Each list uses the companies, processes and site plans recorded when that
+structure was saved. **Company today** narrows both lists. Expand a site
+to compare its planned adoption day with its reported day and see the
+baseline, follow-up date and latest eligible result. A reported process
+revision can differ from the design saved in the structure.
+
+The effective day of a reorganization may differ from the recording day.
+A new report or correction only appears in a subsequent structure save.
+Earlier saves without rollout summaries show a gap. An empty summary means
+no plans were recorded. Site results are owner reports, not proof of a
+deployment, savings or causation. For source details, open the company’s
+operating history and choose the same process, site and baseline.
+
 ### Check the rollout calendar
 
 In **Measure impact · Time and rework**, open **Rollout calendar** to

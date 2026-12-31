@@ -11,6 +11,9 @@
 :is(.enterprise-processes,.enterprise-workflows,.enterprise-goals)[open] { padding:0 12px 12px; background:var(--pbc-surface-soft); border-radius:10px; }
 :is(.enterprise-processes,.enterprise-workflows,.enterprise-goals) details > div { padding:8px 12px; border-left:3px solid var(--pbc-accent); margin-bottom:8px; }
 :is(.enterprise-processes,.enterprise-workflows,.enterprise-goals) p { margin:6px 0; }
+.enterprise-rollouts { overflow-wrap:anywhere; }
+.enterprise-rollouts section { margin-block:12px; padding:10px; background:var(--pbc-surface-soft); border-radius:10px; }
+.enterprise-rollouts p { margin-block:6px; }
 .enterprise-history li { margin-block:8px; }
 .enterprise-history li button { min-height:36px; }
 .ownership .modal-inner {

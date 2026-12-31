@@ -37,7 +37,7 @@ export function rolloutMarker(row:SavedImpact){
   }
 }
 // A calendar comparison, not a pooled impact estimate. Include plans with no readings.
-export function rolloutWaves(report:Report,cutoff:string,plans:PerformancePlan[],rows:SavedImpact[],reports:Report[]){
+export function rolloutWaves(report:Pick<Report,'company'|'process'>,cutoff:string,plans:PerformancePlan[],rows:SavedImpact[],reports:Report[]){
   const visible=(r:Report)=>r.company===report.company && r.process===report.process && r.recorded.slice(0,10)<=cutoff
   const scoped=reports.filter(visible)
   const reviews=rows.filter(r=>r.process===report.process && visible(r.beforeReport) && visible(r.afterReport) &&

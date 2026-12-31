@@ -1,3 +1,4 @@
+import {z} from 'zod'
 import type { GoalItem } from './goal-history.js'
 import {ownershipProblem, responsibilityProblem, type Structure} from './ownership.js'
 import {companyLabel, type Company} from './companies.js'
@@ -27,7 +28,17 @@ export type CollectionSummary = {
   name:string; revision:number; app:LinkedAsset & {owner?:string}; skill:LinkedAsset; businessSkill:LinkedAsset
 }
 
+export const rolloutRecord=z.strictObject({
+  site:z.string().min(1).max(160),planned:z.iso.date(),baseline:z.iso.date(),due:z.iso.date(),
+  status:z.enum(['Reported','Check adoption evidence','No eligible follow-up','Follow-up missing','Awaiting follow-up']),
+  reading:z.strictObject({
+    adopted:z.iso.date(),date:z.iso.date(),shift:z.int(),version:z.int(),revision:z.int(),
+    outcome:z.enum(['Mixed','Improved','Worse','No meaningful change','Insufficient evidence']),breach:z.boolean(),
+  }).nullable(),
+})
+export type RolloutRecord=z.infer<typeof rolloutRecord>
 type ProcessDesign = {
+  rollouts?:RolloutRecord[]
   collection?:CollectionSummary|null
   id:string; name:string; area:string; owner:string; metric:string; goal:string
   version:number; revision:number; agents:number; assignments?:Assignment[]; links:number; workflows?:SavedWorkflow[]

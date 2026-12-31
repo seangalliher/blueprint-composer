@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite'
 import { spendingComparison, spendingInput } from '../src/domain/operating-spending.js'
 import { rollout } from '../src/domain/group-coverage.js'
 import { asOf } from '../src/domain/operating-history.js'
@@ -410,6 +411,12 @@ it('separates site coverage from parallel plans and preserves reports without ER
     expect(()=>db.savePerformancePlan(other.id,forecast)).toThrow()
     expect(()=>pin({scope:{company:'Unverified'}})).toThrow()
     const fixed=pin()
+    const structure=db.saveOwnership({version:0,effective:'2025-01-20',edges:[
+      {owner:other.id,child:company.id,basisPoints:8000}
+    ]})
+    const rollouts=(version:number)=>db.enterpriseSnapshot(version).processes![company.id].items.find(item=>item.id===p.id)!.rollouts
+    const waiting=rollouts(structure.version)
+    expect(waiting).toMatchObject([{planned:forecast.rollout,status:'Awaiting follow-up',reading:null}])
     expect(fixed.scope).toMatchObject({company:company.name,version:company.version,
       measures:{handling:expect.stringContaining('total staff minutes divided by measured cases'),
         reopening:expect.stringContaining('reopened cases divided by measured cases'),
@@ -432,6 +439,11 @@ it('separates site coverage from parallel plans and preserves reports without ER
       expect(()=>submit({...follow,rolloutEvidence:{began:'2089-12-01',adopted:'2090-01-01',source:'Other'}})).toThrow()
       const firstReview=submit(follow)[0]
       expect(firstReview.performancePlan).toEqual(fixed)
+      const updated=db.saveOwnership({...structure,effective:'2090-01-10',edges:[{...structure.edges[0],basisPoints:9000}]})
+      const calendar=rollouts(updated.version)
+      expect(calendar).toMatchObject([{status:'Reported',reading:{date:'2090-01-03',adopted:'2090-01-01',shift:0}}])
+      expect(Object.keys(calendar![0]).sort()).toEqual(['baseline','due','planned','reading','site','status'])
+      expect(rollouts(structure.version)).toEqual(waiting)
       const peers=db.operatingPeers(company.id,{process:p.id,review:firstReview.previous,recorded:firstReview.recorded,cutoff:follow.selection.cutoff})
       expect(peers.selected.timing).toMatchObject({adopted:'2090-01-01',afterEnd:2})
       expect(()=>submit({...follow,previous:7,plan:{...follow.plan,adopted:'2089-12-31'}})).toThrow()
@@ -471,6 +483,16 @@ it('separates site coverage from parallel plans and preserves reports without ER
       const retained=db.operatingImpacts(company.id,p.id,past.selection.cutoff).slice(0,5)
       expect(retained.map(r=>r.decision)).toEqual(['Propose reversal','Expand','Investigate','Tune','Keep'])
       expect(retained.every(r=>r.revisit===past.revisit)).toBe(true)
+      expect(rollouts(structure.version)).toEqual(waiting)
+      expect(rollouts(updated.version)).toEqual(calendar)
+      db.close()
+      const sql=new DatabaseSync(join(path,'blueprints.sqlite'))
+      try{
+        sql.prepare('DELETE FROM ownership_rollouts WHERE version=?').run(structure.version)
+        sql.prepare("UPDATE ownership_rollouts SET record='[]' WHERE version=?").run(updated.version)
+      }finally{sql.close();db=new BlueprintStore(path,seeds)}
+      expect(rollouts(structure.version)).toBeUndefined()
+      expect(rollouts(updated.version)).toBeUndefined()
     }finally{vi.useRealTimers()}
     expect(view().reports.slice(0,5)).toEqual(saved.reports)
     expect(db.getProcess(p.id)).toEqual(current)

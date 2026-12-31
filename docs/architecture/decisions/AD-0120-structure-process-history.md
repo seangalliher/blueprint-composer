@@ -86,6 +86,23 @@ at the goal revision, which may differ from the process portfolio at the
 structure save. Return display rows with opaque identity digests, without
 later operating reviews. A change in the target is not a measured outcome.
 
+## Rollout history across companies (#141)
+
+Freeze site summaries with each participating process in the structure
+transaction. Keep the planned date, baseline day, measurement deadline,
+reported adoption and latest eligible measurement verdict as of that save.
+Keep operating revisions distinct from the structure's design revision.
+Use the site's local label. Omit case data, supporting documents, reviewer
+notes, external identifiers and connection details. Never infer deployment
+or economic impact. Compare by date, company and process without combining
+results from similar names.
+
+Keep summaries separate from existing process pins to preserve older
+workspaces. Check the structure version and pin with the summary digest,
+then apply the same visibility checks used for the design. Treat an old,
+incomplete or unreadable snapshot as unknown. Never fill it from current
+operating reports. Empty means no prospective plans were recorded.
+
 ## Validation
 
 Compare two saves on one effective date with a changed owner, a new process,

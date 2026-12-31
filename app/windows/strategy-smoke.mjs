@@ -191,6 +191,11 @@ try {
       } else if (p.owner==='Joint venture finance') {
         delete p.collection
       }
+      const reported=json.version===3 && p.owner==='Joint venture finance'
+      p.rollouts=[{site:p.owner==='Joint venture finance'?'New plant':'Head office',
+        planned:'2026-03-01',baseline:'2026-02-02',due:'2026-03-21',
+        status:reported?'Reported':'Awaiting follow-up',
+        reading:reported?{adopted:'2026-03-03',date:'2026-03-21',shift:2,version:2,revision:1,outcome:'Mixed',breach:true}:null}]
       p.links=1
       p.workflows=[{id:'shared',name:'Check invoice',stage:'draft',revision:p.owner==='Joint venture finance'?'saved-'+json.version:'saved-2'}]
       if((json.version===3)===(p.owner==='Joint venture finance')){
@@ -208,6 +213,13 @@ try {
   await expect(timeline).toContainText('Changed · Ownership · Parent owns 50% of Joint venture')
   await timeline.locator('summary').filter({hasText:'Changed · Ownership'}).press('Enter')
   await expect(timeline).toContainText('Parent owns 80% of Joint venture')
+  const rollouts=timeline.locator('.enterprise-rollouts')
+  await rollouts.locator(':scope > summary').press('Enter')
+  await expect(rollouts.getByRole('region',{name:'Rollouts in structure v2'})).toContainText('New plant · Awaiting follow-up')
+  await rollouts.locator('summary').filter({hasText:'New plant · Mixed'}).press('Enter')
+  await expect(rollouts.getByText(/Reported adoption 2026-03-03 · 2 days late/)).toBeVisible()
+  await expect(rollouts.getByText(/Mixed · Reopening ceiling exceeded/)).toBeVisible()
+  await checkAccess(page,'Compare enterprise rollout waves')
   const plans=timeline.locator('.enterprise-goals')
   await plans.locator(':scope > summary').press('Enter')
   await plans.locator('summary').filter({hasText:'Joint venture · 1 change'}).press('Enter')
@@ -259,6 +271,8 @@ try {
   await checkAccess(page,'Enterprise workflow evidence')
   await timeline.getByLabel('Company today').selectOption({label:'Parent'})
   await expect(designs).toContainText('Process designs · 1 · 0 revised')
+  await expect(rollouts).not.toContainText('New plant')
+  await expect(rollouts).toContainText('Head office')
   await designs.locator(':scope > summary').press('Enter')
   await designs.getByLabel('Include unchanged processes').check()
   await expect(plans).not.toContainText('Regional growth')

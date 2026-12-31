@@ -32,7 +32,8 @@ import { groupCoverage } from '../src/domain/group-coverage.js'
 import { assetLinks, indexLocalAssets } from '../src/domain/object-tree.js'
 import { reportTimeline } from '../src/domain/report-timeline.js'
 import { reportedDesign, reportedDesignRequest } from '../src/domain/reported-design.js'
-import {aligned,grouped,peer,rolloutMarker,type Peer} from '../src/domain/operating-peers.js'
+import {rolloutRecord} from '../src/domain/enterprise-history.js'
+import {aligned,grouped,peer,rolloutMarker,rolloutWaves,type Peer} from '../src/domain/operating-peers.js'
 import {operatingRequest,periodScope,receiptScope,reconcileReceipt} from './operating-receipt.js'
 import {spendingInput,spendingScope,type Statement} from '../src/domain/operating-spending.js'
 import { caseMeasures, reportedChanges, goalReading, impactResult, covers, performanceInput,validPlan,type PerformancePlan, validTransition, operatingTargets, validMeasure, impactWarning, matchesReview, impactInput, sameSeries, start as periodStart, type SavedImpact } from '../src/domain/operating-impact.js'
@@ -327,6 +328,9 @@ export class BlueprintStore {
         CREATE TABLE IF NOT EXISTS ownership_collections (
           version INTEGER NOT NULL REFERENCES ownership_history(version), pin TEXT NOT NULL,
           record TEXT NOT NULL, PRIMARY KEY(version,pin));
+        CREATE TABLE IF NOT EXISTS ownership_rollouts (
+          version INTEGER NOT NULL REFERENCES ownership_history(version), pin TEXT NOT NULL,
+          record TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(version,pin));
         CREATE TABLE IF NOT EXISTS ownership_origin (
           version INTEGER PRIMARY KEY REFERENCES ownership_history(version), company TEXT NOT NULL, reason TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS ownership_metadata (
@@ -721,6 +725,7 @@ export class BlueprintStore {
     const hash=(value:unknown)=>createHash('sha256').update(canonicalJson(value as JsonValue)).digest('hex')
     const references=z.array(z.strictObject({company:z.uuid(),process:z.string(),blueprint:z.string(),
       version:z.number().int().nonnegative(),revision:z.number().int().nonnegative()})).parse(JSON.parse(String(pins.record)))
+    const calendar=this.database.prepare('SELECT record,digest FROM ownership_rollouts WHERE version=? AND pin=?')
     const summaries = this.database.prepare('SELECT record FROM ownership_collections WHERE version=? AND pin=?')
     for(const pin of references) {
       const group=processes[pin.company]
@@ -745,7 +750,16 @@ export class BlueprintStore {
         return {id:hash(studioWorkflowIdentity(w.url) ?? w.url),name:w.name,
           stage:verified?w.lifecycle:'unknown',revision:revision?hash(revision):undefined}
       })
+      const key=hash(pin)
+      const record=calendar.get(version,key)
+      let rollouts
+      if(record && typeof record.record==='string' &&
+        createHash('sha256').update(JSON.stringify([version,key,record.record])).digest('hex')===record.digest){
+        try{rollouts=rolloutRecord.array().parse(JSON.parse(record.record))}
+        catch{ /* Historical gaps never inherit current readings. */ }
+      }
       group.items.push({id:process.id,name:process.name,area:process.businessArea,owner:process.ownerRole,
+        ...(rollouts ? {rollouts} : {}),
         metric:process.outcome.metric,goal:process.outcome.description,version:pin.version,revision:pin.revision,
         agents:b.snapshot.nodes.filter(n=>n.kind==='agent').length,
         collection:readCollectionSummary(summaries.get(version,hash(pin))?.record,b.snapshot),
@@ -819,8 +833,9 @@ export class BlueprintStore {
       const participants=new Set([...saved.edges.flatMap(e=>[e.owner,e.child]),
         ...(saved.responsibilities ?? []).flatMap(r=>[r.company,r.responsible])])
       const labels=Object.fromEntries(companies.filter(c=>participants.has(c.id)).map(c=>[c.id,companyLabel(c)]))
+      const recorded=new Date().toISOString()
       this.database.prepare('INSERT INTO ownership_metadata VALUES (?,?,?)')
-        .run(saved.version,new Date().toISOString(),JSON.stringify(labels))
+        .run(saved.version,recorded,JSON.stringify(labels))
       if(origin)this.database.prepare('INSERT INTO ownership_origin VALUES (?,?,?)')
         .run(saved.version,origin.company,origin.reason)
       const goalPin=this.database.prepare('INSERT INTO ownership_goals VALUES (?,?,?,?)')
@@ -836,10 +851,38 @@ export class BlueprintStore {
       this.database.prepare('INSERT INTO ownership_processes VALUES (?,?)').run(saved.version,JSON.stringify(pins))
       if (pins.length) {
         const origins = this.blueprintOrigins()
+        const calendar=this.database.prepare('INSERT INTO ownership_rollouts VALUES (?,?,?,?)')
+        const plans=this.database.prepare('SELECT record FROM performance_plans WHERE company=? AND process=? AND recorded<=?')
+        const impacts=this.database.prepare('SELECT record FROM operating_impacts WHERE company=? AND process=? AND recorded<=?')
+        const operating=this.database.prepare('SELECT record FROM operating_reports WHERE company=? ORDER BY id')
+        const cache=new Map<string,Report[]>()
         const save = this.database.prepare('INSERT INTO ownership_collections VALUES (?,?,?)')
         for (const pin of pins) {
           const key = createHash('sha256').update(canonicalJson(pin)).digest('hex')
           save.run(saved.version,key,saveCollectionSummary(origins[pin.blueprint]?.collection))
+          const scope=[pin.company,pin.process,recorded]
+          const planned=plans.all(...scope).map(r=>JSON.parse(String(r.record)) as PerformancePlan)
+          const summary=[]
+          if(planned.length){
+            if(!cache.has(pin.company))cache.set(pin.company,operating.all(pin.company)
+              .map(r=>JSON.parse(String(r.record)) as Report).filter(r=>r.recorded<=recorded))
+            const rows=impacts.all(...scope).map(r=>JSON.parse(String(r.record)) as SavedImpact)
+            const waves=rolloutWaves(pin,recorded.slice(0,10),planned,rows,cache.get(pin.company)!)
+            for(const entries of waves.values())for(const {plan,status,marker,latest} of entries){
+              const result=latest && impactResult(latest).result
+              summary.push(rolloutRecord.parse({
+                site:plan.report.target,planned:plan.rollout,baseline:plan.selection.date,due:plan.followUp,status,
+                reading:marker && latest ? {
+                  adopted:marker.adopted,date:latest.selection.date,shift:marker.shift,
+                  version:latest.afterReport.version,revision:latest.afterReport.revision,
+                  outcome:result?.status??'Insufficient evidence',breach:result?.breach??false,
+                }:null,
+              }))
+            }
+          }
+          const text=JSON.stringify(summary)
+          const digest=createHash('sha256').update(JSON.stringify([saved.version,key,text])).digest('hex')
+          calendar.run(saved.version,key,text,digest)
         }
       }
       return saved

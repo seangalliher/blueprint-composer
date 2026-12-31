@@ -12,6 +12,45 @@ const path='/api/company-ownership/history'
 const title=(r:Milestone)=>'v'+r.version+' · '+r.effective
 const saved=(r:Milestone)=>r.recorded ? 'Recorded '+r.recorded.slice(0,10)+' UTC' : 'Recording date unknown'
 
+function EnterpriseRollouts({past,current,scope,revisions}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string;revisions:Milestone[]}) {
+  const snapshots=past?[past,current]:[current]
+  const sections=snapshots.map(snapshot=>{
+    const groups=Object.entries(snapshot.processes??{}).filter(([company])=>!scope || company===scope)
+    const missing=!snapshot.processes || snapshot.relationshipsComplete===false || groups.some(([,group])=>
+      group.incomplete || group.items.some(p=>!p.rollouts))
+    const rows=groups.flatMap(([company,group])=>group.items.flatMap(process=>
+      (process.rollouts??[]).map(item=>({company:snapshot.labels[company],process,item}))))
+      .sort((a,b)=>a.item.planned.localeCompare(b.item.planned)||a.company.localeCompare(b.company)||
+        a.process.name.localeCompare(b.process.name)||a.item.site.localeCompare(b.item.site))
+    return {snapshot,missing,rows,hasDesign:groups.some(([,group])=>group.items.length)}
+  })
+  if(!sections.some(s=>s.hasDesign||s.missing))return null
+  return <details className="enterprise-rollouts">
+    <summary>Rollout history · {sections.at(-1)!.rows.length} recorded plans in v{current.version}</summary>
+    <p>Plans and owner reports at each structure save. Later corrections appear in later saves.
+      A missing reading cannot confirm a delay or a deployment.</p>
+    {sections.map(({snapshot,missing,rows,hasDesign})=><section key={snapshot.version} aria-label={'Rollouts in structure v'+snapshot.version}>
+      <strong>Structure v{snapshot.version} · {saved(revisions.find(r=>r.version===snapshot.version)??{...snapshot,recorded:null})}</strong>
+      {missing && <p>Incomplete rollout history. Some records are unavailable.</p>}
+      {!missing && !rows.length && <p>{hasDesign?'No performance plans recorded.':'No participating process in this selection.'}</p>}
+      {rows.map(({company,process,item},i)=>{
+        const r=item.reading
+        return <details key={i}>
+          <summary>{item.planned} · {company} · {process.name} · {item.site} · {r?r.outcome:item.status}</summary>
+          <p>Design at save · Process v{process.version} · Blueprint v{process.revision} · {process.owner}</p>
+          <p>Baseline ending {item.baseline} · Planned adoption {item.planned} · First measurement due {item.due}</p>
+          {r && <>
+            <p>Reported adoption {r.adopted} · {r.shift===0?'On schedule':
+              Math.abs(r.shift)+(Math.abs(r.shift)===1?' day':' days')+(r.shift>0?' late':' early')}</p>
+            <p>Reading {r.date} · Reported process v{r.version} · Blueprint v{r.revision}
+              <br/>{r.outcome}{r.breach && ' · Reopening ceiling exceeded'}</p>
+          </>}
+        </details>
+      })}
+    </section>)}
+  </details>
+}
+
 function WorkflowHistory({past,current,scope}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string}) {
   const rows=workflowDifferences(past,current,scope)
   if(!rows.length) return null
@@ -222,6 +261,7 @@ function Relationships({from,to,scope,draft,revisions,compareSource}:{revisions:
     {draft && <StructureProposal {...draft} source={view.current} scope={scope}/>}
     <EnterpriseGoals past={view.past} current={view.current} scope={scope}/>
     <ProcessHistory past={view.past} current={view.current} scope={scope}/>
+    <EnterpriseRollouts revisions={revisions} past={view.past} current={view.current} scope={scope}/>
     <WorkflowHistory past={view.past} current={view.current} scope={scope}/>
     {from && <label><input type="checkbox" checked={all} onChange={e=>show(e.target.checked)}/> Include unchanged relationships</label>}
     <p role="status">{!rows.length?'No recorded relationships in this selection.':!visible.length?
