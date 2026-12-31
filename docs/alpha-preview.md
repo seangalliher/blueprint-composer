@@ -679,7 +679,10 @@ If you recognize the exact branch and step, choose **Cowork step** and
 **Save step reference**. Generic connectors and unrecognized actions are
 possibilities only. The reference records your interpretation of one saved
 map. Check it again after a new snapshot. Editing the process assignment
-clears the reference. This does not start a task or verify its execution.
+clears the reference. If the map is missing or inaccessible, use **Remove
+step reference** to clear only that assignment’s local step selection.
+The task and its process links remain. This does not start a task or verify
+its execution.
 
 Use **Show assets** to find unassigned references, explicit placeholders
 like TBD, outdated links, missing process targets or reuse across companies.

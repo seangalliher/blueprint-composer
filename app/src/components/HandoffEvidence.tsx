@@ -48,6 +48,10 @@ function Evidence({target,direction,pin,disabled,save}:Controls & {pin?:TaskStep
       </details>}
       {direction==='starts-task' && result && typeof result!=='string' &&
         <TaskReference key={JSON.stringify([result.snapshot,pin])} pin={pin} save={save} disabled={disabled} result={result}/>}
+      {pin && direction==='starts-task' && <>
+        {typeof result==='string' && <p>A local step reference remains. Its map could not be confirmed.</p>}
+        <button type="button" disabled={disabled} onClick={()=>save(null)}>Remove step reference</button>
+      </>}
       <small>Local snapshot only. No live refresh or run evidence.</small>
     </>}
   </div>
@@ -72,6 +76,5 @@ function TaskReference({result,pin,save,disabled}:Controls & {pin?:TaskStep;resu
       <button type="button" disabled={disabled || !choice || (!!saved && saved.step===choice.step)}
         onClick={()=>choice && save({snapshot:result.snapshot,step:choice.step})}>Save step reference</button>
     </details>}
-    {pin && <button type="button" disabled={disabled} onClick={()=>save(null)}>Remove step reference</button>}
   </div>
 }

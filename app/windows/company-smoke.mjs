@@ -4,20 +4,25 @@ import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const dir=mkdtempSync(join(tmpdir(),'company-browser-'))
 const installed=process.argv.includes('--installed')
 const root=join(process.env.LOCALAPPDATA,'ProcessBlueprintComposer','current')
-const app=spawn(installed?join(root,'runtime','node.exe'):process.execPath,['dist-server/index.js'],{
+const launch=()=>spawn(installed?join(root,'runtime','node.exe'):process.execPath,['dist-server/index.js'],{
   cwd:installed?join(root,'app'):process.cwd(),env:{
   SYSTEMROOT:process.env.SYSTEMROOT,USERPROFILE:process.env.USERPROFILE,LOCALAPPDATA:process.env.LOCALAPPDATA,
   PORT:'48972',PBC_DESKTOP:'1',PBC_DATA_DIR:dir,PBC_DEV_ORIGINS:''
 }})
-app.stderr.pipe(process.stderr)
+let app=launch()
+async function ready(){
+  app.stderr.pipe(process.stderr)
+  await Promise.race([once(app.stdout,'data'),once(app,'exit').then(()=>{throw Error('Startup failed')})])
+}
 let browser
 try {
-  await Promise.race([once(app.stdout,'data'),once(app,'exit').then(()=>{throw Error('Startup failed')})])
+  await ready()
   browser=await chromium.launch({channel:'msedge'})
   const page=await browser.newPage({viewport:{width:1280,height:840}})
   page.setDefaultTimeout(4000)
@@ -342,39 +347,71 @@ try {
   await expect(assets.getByRole('article').first()).not.toContainText('Supplier follow-up')
   await checkAccess(page,'Exact Cowork assignment')
   const taskArticle=assets.getByRole('article').last()
-  const stubMap=async id=>page.route('**/api/workflow-baselines/history',route=>{
-    const target=route.request().postDataJSON()
-    const {workflowId,environmentId,linkedAt}=target
-    return route.fulfill({json:[{id,target,savedAt:linkedAt,map:{workflowId,environmentId,
+  // Only seed the Studio read in the disposable database. Exercise the actual
+  // installed history, assignment, refresh and removal APIs via the browser.
+  const reading=page.waitForRequest('**/api/workflow-baselines/history')
+  await taskArticle.getByText('Compare with saved definition').press('Enter')
+  const taskTarget=(await reading).postDataJSON()
+  await expect(taskArticle).toContainText('No definition saved for this link')
+  await button('Hide comparison').click()
+  async function seedMap(id){
+    // The disposable server owns an exclusive SQLite connection.
+    const closed=once(app,'exit')
+    app.stdin.end()
+    await closed
+    const {workflowId,environmentId,linkedAt}=taskTarget
+    expect(workflowId).toBe('00000000-0000-4000-8000-000000000002')
+    const record={id,target:taskTarget,savedAt:linkedAt,map:{workflowId,environmentId,
       start:{kind:'manual',checkedAt:linkedAt,agents:0,financeReads:0,erpMcp:0},
       steps:[{id:1,label:'Decision',role:'Decision',after:[]},
         {id:2,label:'Summary',role:'Connector',parent:1,branch:'Yes',after:[]},
-        {id:3,label:'Summary',role:'Other',parent:1,branch:'No',after:[]}]}}]})
-  },{times:1})
+        {id:3,label:'Summary',role:'Other',parent:1,branch:'No',after:[]}]}}
+    const db=new DatabaseSync(join(dir,'blueprints.sqlite'))
+    try{
+      db.prepare('INSERT INTO workflow_baselines (id,company,process,workflow,record) VALUES (?,?,?,?,?)')
+        .run(id,taskTarget.company,taskTarget.process,environmentId+'/'+workflowId,JSON.stringify(record))
+    }finally{db.close()}
+    app=launch()
+    await ready()
+  }
   const snapshot='10000000-0000-4000-8000-000000000003'
-  await stubMap(snapshot)
+  await seedMap(snapshot)
   await taskArticle.getByText('Compare with saved definition').press('Enter')
   await taskArticle.getByText('Identify the Cowork step').press('Enter')
   await taskArticle.getByRole('combobox',{name:'Cowork step',exact:true}).selectOption('3')
   await expect(taskArticle).toContainText('No → Step 3 · Summary')
   await checkAccess(page,'Owner identifies Cowork branch')
-  const localList=await page.evaluate(async()=>await (await fetch('/api/existing-assets')).json())
-  await page.route('**/api/existing-assets',route=>{
-    const request=route.request().postDataJSON()
-    expect(request.action).toBe('task-step')
-    expect(request.value).toEqual({snapshot,step:3})
-    const use=localList.items.find(i=>i.id===request.id).uses.find(u=>u.id===request.link)
-    expect(use.owner).toBe('Parent team')
-    use.taskStep=request.value
-    return route.fulfill({json:localList})
-  },{times:1})
+  const assignments=async()=>page.evaluate(async()=>(await (await fetch('/api/existing-assets')).json())
+    .items.find(i=>i.kind==='Cowork task').uses)
+  const originalTasks=await assignments()
   await button('Save step reference').press('Enter')
-  await expect(taskArticle).toContainText('Owner identified · Step 1 · Decision → No → Step 3 · Summary')
+  const savedPath='Owner identified · Step 1 · Decision → No → Step 3 · Summary'
+  await expect(taskArticle).toContainText(savedPath)
+  expect(await assignments()).toEqual(originalTasks.map(use=>use.owner==='Parent team'?{...use,taskStep:{snapshot,step:3}}:use))
+  await page.goto('http://127.0.0.1:48972/?view=portfolio')
+  await button('Company model').click()
+  await button('Existing assets').click()
+  await assets.getByRole('button',{name:/Prepare summary/}).click()
+  await taskArticle.getByText('Compare with saved definition').press('Enter')
+  await expect(taskArticle).toContainText(savedPath)
   await button('Hide comparison').click()
-  await stubMap('10000000-0000-4000-8000-000000000004')
+  const newer='10000000-0000-4000-8000-000000000004'
+  await seedMap(newer)
   await taskArticle.getByText('Compare with saved definition').press('Enter')
   await expect(taskArticle).toContainText('Earlier step reference')
   await expect(taskArticle).not.toContainText('Owner identified')
+  await button('Hide comparison').click()
+  expect(await page.evaluate(async payload=>(await fetch('/api/workflow-baselines/forget',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),
+  })).ok,{target:taskTarget,latest:newer})).toBe(true)
+  await taskArticle.getByText('Compare with saved definition').press('Enter')
+  await expect(taskArticle).toContainText('No definition saved for this link')
+  await expect(taskArticle).toContainText('A local step reference remains')
+  await button('Remove step reference').press('Enter')
+  await expect(assets).toContainText('Step reference removed.')
+  await expect(taskArticle).not.toContainText('A local step reference remains')
+  await expect(button('Remove step reference')).toHaveCount(0)
+  expect(await assignments()).toEqual(originalTasks)
   await button('Hide comparison').click()
   await pathView.getByRole('button',{name:/Supplier follow-up/}).press('Enter')
   await expect(assets.getByRole('article')).toBeFocused()
