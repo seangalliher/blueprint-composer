@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import { decisions, impactInput } from './operating-impact.js'
 import type { GoalItem } from './goal-history.js'
 import {ownershipProblem, responsibilityProblem, type Structure} from './ownership.js'
 import {companyLabel, type Company} from './companies.js'
@@ -28,10 +29,17 @@ export type CollectionSummary = {
   name:string; revision:number; app:LinkedAsset & {owner?:string}; skill:LinkedAsset; businessSkill:LinkedAsset
 }
 
+const period=impactInput.shape.after.omit({source:true}).extend({version:z.int(),revision:z.int()})
+const thresholds=impactInput.shape.baseline.pick({
+  days:true,minimumCases:true,ceilingPercent:true,targetMinutes:true,minimumMinutes:true,
+})
 export const rolloutRecord=z.strictObject({
+  evidence:thresholds.extend({before:period}).optional(),
   site:z.string().min(1).max(160),planned:z.iso.date(),baseline:z.iso.date(),due:z.iso.date(),
   status:z.enum(['Reported','Check adoption evidence','No eligible follow-up','Follow-up missing','Awaiting follow-up']),
   reading:z.strictObject({
+    evidence:z.strictObject({after:period,decision:z.enum(decisions),revisit:z.iso.date(),
+      comparable:z.boolean(),issues:impactInput.shape.issues}).optional(),
     adopted:z.iso.date(),date:z.iso.date(),shift:z.int(),version:z.int(),revision:z.int(),
     outcome:z.enum(['Mixed','Improved','Worse','No meaningful change','Insufficient evidence']),breach:z.boolean(),
   }).nullable(),

@@ -4,13 +4,39 @@ import { compareGoalItems } from '../domain/goal-history'
 import { companyLabel, type Company } from '../domain/companies'
 import {
   deriveStructure, assignmentDifferences, type Assignment, enterpriseDifferences, processDifferences, workflowDifferences, effectiveRevision, visibleRevisions,
-  type CollectionSummary, type EnterpriseIndex, type EnterpriseSnapshot, type Milestone,
+  type RolloutRecord, type CollectionSummary, type EnterpriseIndex, type EnterpriseSnapshot, type Milestone,
 } from '../domain/enterprise-history'
+import {comparisonIssues, start} from '../domain/operating-impact'
 import { requestJson } from '../ui/workbench'
 
 const path='/api/company-ownership/history'
 const title=(r:Milestone)=>'v'+r.version+' · '+r.effective
 const saved=(r:Milestone)=>r.recorded ? 'Recorded '+r.recorded.slice(0,10)+' UTC' : 'Recording date unknown'
+
+function PeriodEvidence({item}:{item:RolloutRecord}) {
+  const e=item.evidence
+  const r=item.reading
+  if(!e || (r && !r.evidence))return <p>Period totals unavailable in this revision.</p>
+  function period(label:string,end:string,days:number,row:NonNullable<RolloutRecord['evidence']>['before']){
+    const {eligible,cases,minutes,reopened}=row
+    const rate=(value:number|null,factor:number,unit:string)=>cases && value!==null?
+      ' ('+(factor*value/cases).toLocaleString(undefined,{maximumFractionDigits:3})+unit+')':''
+    return <p><strong>{label} · {start(end,days)} to {end}</strong><br/>
+      Process v{row.version} · Blueprint v{row.revision}{row.through && ' · Source through '+row.through}<br/>
+      {cases??'Unknown'} cases of {eligible??'unknown'} eligible · {minutes??'Unknown'} minutes{rate(minutes,1,' per case')} · {reopened??'Unknown'} reopened{rate(reopened,100,'%')}</p>
+  }
+  return <details>
+    <summary>{r?'Compare period totals':'View baseline totals'}</summary>
+    <p>Owner reports · Minimum {e.minimumCases} cases · Target {e.targetMinutes} minutes per case · Minimum change {e.minimumMinutes} minutes · Reopening ceiling {e.ceilingPercent}%</p>
+    {period('Baseline',item.baseline,e.days,e.before)}
+    {r?.evidence && <>
+      {period('Follow-up',r.date,e.days,r.evidence.after)}
+      {!r.evidence.comparable && <p>Periods are not comparable. {r.evidence.issues?.map(i=>comparisonIssues[i]).join('. ')}</p>}
+      <p>Decision · {r.evidence.decision} · Revisit {r.evidence.revisit}</p>
+    </>}
+    <p>These figures alone cannot establish what caused a change.</p>
+  </details>
+}
 
 function EnterpriseRollouts({past,current,scope,revisions}:{past?:EnterpriseSnapshot;current:EnterpriseSnapshot;scope:string;revisions:Milestone[]}) {
   const snapshots=past?[past,current]:[current]
@@ -45,6 +71,7 @@ function EnterpriseRollouts({past,current,scope,revisions}:{past?:EnterpriseSnap
             <p>Reading {r.date} · Reported process v{r.version} · Blueprint v{r.revision}
               <br/>{r.outcome}{r.breach && ' · Reopening ceiling exceeded'}</p>
           </>}
+          <PeriodEvidence item={item}/>
         </details>
       })}
     </section>)}

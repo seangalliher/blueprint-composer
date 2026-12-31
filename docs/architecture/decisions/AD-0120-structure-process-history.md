@@ -97,6 +97,12 @@ notes, external identifiers and connection details. Never infer deployment
 or economic impact. Compare by date, company and process without combining
 results from similar names.
 
+Include a fixed projection of aggregate period counts, effort, period length,
+reported versions, policy thresholds and the review decision. Freeze both
+periods with the verdict. Keep missing totals distinct from zero. Allow only
+the existing fixed comparison warnings, never reviewer-entered source text.
+Do not add measurements to earlier saves that lack them.
+
 Keep summaries separate from existing process pins to preserve older
 workspaces. Check the structure version and pin with the summary digest,
 then apply the same visibility checks used for the design. Treat an old,

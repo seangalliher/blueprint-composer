@@ -195,7 +195,10 @@ try {
       p.rollouts=[{site:p.owner==='Joint venture finance'?'New plant':'Head office',
         planned:'2026-03-01',baseline:'2026-02-02',due:'2026-03-21',
         status:reported?'Reported':'Awaiting follow-up',
-        reading:reported?{adopted:'2026-03-03',date:'2026-03-21',shift:2,version:2,revision:1,outcome:'Mixed',breach:true}:null}]
+        evidence:reported?{days:2,minimumCases:100,targetMinutes:15,minimumMinutes:1,ceilingPercent:3,
+          before:{cases:1000,eligible:1000,minutes:20000,reopened:0,version:1,revision:1}}:undefined,
+        reading:reported?{evidence:{after:{cases:1000,eligible:1000,minutes:14000,reopened:50,version:2,revision:1},
+          comparable:true,decision:'Tune',revisit:'2026-04-01'},adopted:'2026-03-03',date:'2026-03-21',shift:2,version:2,revision:1,outcome:'Mixed',breach:true}:null}]
       p.links=1
       p.workflows=[{id:'shared',name:'Check invoice',stage:'draft',revision:p.owner==='Joint venture finance'?'saved-'+json.version:'saved-2'}]
       if((json.version===3)===(p.owner==='Joint venture finance')){
@@ -219,6 +222,10 @@ try {
   await rollouts.locator('summary').filter({hasText:'New plant · Mixed'}).press('Enter')
   await expect(rollouts.getByText(/Reported adoption 2026-03-03 · 2 days late/)).toBeVisible()
   await expect(rollouts.getByText(/Mixed · Reopening ceiling exceeded/)).toBeVisible()
+  await rollouts.locator('summary').filter({hasText:'Compare period totals'}).press('Enter')
+  await expect(rollouts.getByText(/20 per case.*0 reopened/)).toBeVisible()
+  await expect(rollouts.getByText(/14 per case.*50 reopened/)).toBeVisible()
+  await expect(rollouts.getByText('Decision · Tune · Revisit 2026-04-01')).toBeVisible()
   await checkAccess(page,'Compare enterprise rollout waves')
   const plans=timeline.locator('.enterprise-goals')
   await plans.locator(':scope > summary').press('Enter')

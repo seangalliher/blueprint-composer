@@ -492,6 +492,12 @@ In **Compare sites across companies**, confirm the selection and expand
 including minutes, reopened cases, case counts and component versions.
 An unchanged reference site stays outside the total.
 
+Choose **View baseline totals** before a report arrives or **Compare period
+totals** afterward. Check the case counts, effort, rework and policy limits.
+For example, a fall from 20 to 14 minutes per case can still warrant tuning
+when 5% reopen against a 3% ceiling. Look for the saved decision and review
+date. Older summaries without totals stay incomplete.
+
 ### Explain an unfair comparison
 
 If one team handled simpler cases this month, open **What could skew the

@@ -870,9 +870,16 @@ export class BlueprintStore {
             const waves=rolloutWaves(pin,recorded.slice(0,10),planned,rows,cache.get(pin.company)!)
             for(const entries of waves.values())for(const {plan,status,marker,latest} of entries){
               const result=latest && impactResult(latest).result
+              const {days,minimumCases,ceilingPercent,targetMinutes,minimumMinutes,before}=plan.baseline
+              function period({cases,eligible,minutes,reopened,through}:SavedImpact['after'],{version,revision}:Report){
+                return {cases,eligible,minutes,reopened,through,version,revision}
+              }
               summary.push(rolloutRecord.parse({
+                evidence:{days,minimumCases,ceilingPercent,targetMinutes,minimumMinutes,before:period(before,plan.report)},
                 site:plan.report.target,planned:plan.rollout,baseline:plan.selection.date,due:plan.followUp,status,
                 reading:marker && latest ? {
+                  evidence:{after:period(latest.after,latest.afterReport),decision:latest.decision,revisit:latest.revisit,
+                    comparable:latest.comparable,issues:latest.issues},
                   adopted:marker.adopted,date:latest.selection.date,shift:marker.shift,
                   version:latest.afterReport.version,revision:latest.afterReport.revision,
                   outcome:result?.status??'Insufficient evidence',breach:result?.breach??false,
