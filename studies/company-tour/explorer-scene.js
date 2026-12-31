@@ -121,11 +121,11 @@ export function createScene(canvas, pins, pick) {
     pins.replaceChildren()
     tip.textContent = ''
     const positions = new Map()
-    const floors = model.floors
+    const floors = model.plan ?? model.floors
     const rows = new Map(model.rows.map((o) => [o.id, o]))
     const links = model.links.filter((l) => l.from === active || l.to === active)
     const linked = new Set(links.flatMap((l) => [l.from, l.to]))
-    height = (floors.length - 1) * 3.35 + 1.6
+    height = Math.max(0, floors.length - 1) * 3.35 + 1.6
     width = Math.max(
       10,
       ...floors.map((f) =>
@@ -142,15 +142,21 @@ export function createScene(canvas, pins, pick) {
         part(x, lowest + (height - 1) / 2, z, 0.07, height - 1, 0.07, 'rail-active')
       }
     part(0, lowest - 0.08, 0, width + 1, 0.24, 5.5, 'rail-active')
-    for (const [i, floor] of floors.entries()) {
+    for (const [i, planned] of floors.entries()) {
+      const floor = model.floors.find((f) => f.id === planned.id)
       const y = (i - (floors.length - 1) / 2) * 3.35 - 0.5
+      if (!floor) {
+        for (const z of [-2.25, 2.25]) part(0, y, z, width, 0.045, 0.045, 'wire')
+        for (const x of [-width / 2, width / 2]) part(x, y, 0, 0.045, 0.045, 4.5, 'wire')
+        continue
+      }
       const area = rows.get(active).floor === floor.id
       part(0, y, 0, width, 0.15, 4.7, area ? 'wire' : 'border-strong')
       part(0, y - 0.12, 0, width - 0.15, 0.12, 4.55, 'paper')
       part(0, y + 0.51, -2.28, width, 0.9, 0.08, 'rail-active')
       for (let j = 0; j < 4; j++) part(width / 2 - 0.2, y + 0.1, -1.6 + j * 0.35, 0.25, 0.05, 0.25, 'link')
       const items = floor.spaces.flatMap((s) => s.items.map((id) => rows.get(id)))
-      if (items.length <= 4) {
+      if (items.length && items.length <= 4) {
         const analytics = items.some((o) => o.kind === 'outcome')
         const dock = items.some((o) => o.kind === 'room') && !items.some((o) => o.kind === 'process')
         if (analytics) {

@@ -55,7 +55,19 @@ const summit = projection({
   ],
   events: path.map((stage) => {
     const s = snapshot(data, stage)
-    return { id: s.step, text: s.explanation, metric: s.received + ' of ' + data.billed + ' pumps recorded' }
+    return {
+      id: s.step,
+      text:
+        stage === 'hold'
+          ? 'The supplier billed ' +
+            data.billed +
+            ' pumps. Receipts cover only ' +
+            s.received +
+            '. ' +
+            s.explanation
+          : s.explanation,
+      metric: s.received + ' of ' + data.billed + ' pumps recorded',
+    }
   }),
 })
 

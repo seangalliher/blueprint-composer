@@ -234,7 +234,8 @@ summary {
   background: var(--pbc-drawing);
   color: var(--pbc-rail-ink);
 }
-#design,
+#assembly p {margin: 6px 0 12px; overflow-wrap:anywhere}
+#assembly, #design,
 #timeline {
   padding: 16px 20px;
   background: var(--pbc-rail);

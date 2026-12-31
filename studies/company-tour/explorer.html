@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Company Explorer · Blueprint Composer</title><style>/* THEME */</style></head>
+<title>Company Explorer · Company Composer</title><style>/* THEME */</style></head>
 <body>
 <div id="missing" role="main" hidden aria-labelledby="reason">
   <h1 id="reason" tabindex="-1">This model link is unavailable</h1>
@@ -8,7 +8,7 @@
   <button id="restart">Explore Summit Pumps from the beginning</button>
 </div>
 <header>
-  <h1>Blueprint Composer <span> / Company Explorer</span></h1>
+  <h1>Company Composer <span> / Company Explorer</span></h1>
   <select aria-label="Company" id="company"></select>
   <div role="group" aria-label="View"><button id="plan">2D plan</button><button id="space">3D model</button></div>
 </header>
@@ -19,11 +19,15 @@
     <div id="tree"></div><p id="empty" hidden>No matches in this model.</p>
   </nav>
   <section aria-label="Model and replay" id="center">
-    <div id="design"><div><small id="stamp"></small><h2 id="process"></h2></div><button id="fit">Fit model</button></div>
+    <div id="design"><div><small id="stamp"></small><h2 id="process"></h2></div><button id="build">Build the model</button><button id="fit">Fit model</button></div>
     <div id="drawing" aria-label="Company plan" role="group"></div>
     <div id="scene" hidden><canvas aria-hidden="true"></canvas><div id="pins"></div><div id="tip"></div></div>
     <button id="details" class="jump"></button>
     <div id="notice" role="status"></div>
+    <section id="assembly" hidden aria-label="Build the company model">
+      <div role="status" aria-atomic="true"><small id="progress"></small><p id="explain"></p></div>
+      <div class="line"><button id="runBuild">Play build</button><button id="prevBuild">Back a layer</button><button id="nextBuild">Next layer</button><button id="skipBuild">Skip to case</button></div>
+    </section>
     <section id="timeline" aria-label="Illustrative case">
       <div class="line"><small id="clock"></small><strong id="metric"></strong></div>
       <p id="story"></p>

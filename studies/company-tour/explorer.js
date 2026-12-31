@@ -1,3 +1,4 @@
+import { assemble } from './assembly.mjs'
 import { createScene } from './explorer-scene.js'
 
 const models = EXAMPLES
@@ -10,6 +11,10 @@ const company = el('company'),
   scene = el('scene'),
   time = el('time')
 let loading = false
+let display,
+  stages,
+  layer = -1,
+  restoreId
 let model,
   rows,
   active,
@@ -33,6 +38,7 @@ function button(parent, item, label) {
 }
 function pause() {
   clearInterval(timer)
+  el('runBuild').textContent = stages && layer === stages.length - 1 ? 'Replay build' : 'Play build'
   timer = undefined
   el('play').textContent = index === model.frames.length - 1 ? 'Replay case' : 'Play case'
 }
@@ -86,7 +92,7 @@ function select(id, manual) {
   const move =
     el('links').contains(previous) || el('evidence').contains(previous) || el('pins').contains(previous)
   active = rows.get(id)
-  const related = model.links.filter((edge) => edge.from === id || edge.to === id)
+  const related = display.links.filter((edge) => edge.from === id || edge.to === id)
   const joined = new Set(related.flatMap((l) => [l.from, l.to]))
   for (const b of document.querySelectorAll('[data-object]')) {
     const key = b.dataset.object
@@ -127,18 +133,34 @@ function select(id, manual) {
     button(el('links'), rows.get(key), label)
   }
   if (!related.length) {
-    for (const child of model.rows.filter((row) => row.parent === id)) button(el('links'), child, 'Includes')
-    if (!el('links').children.length) el('links').textContent = 'No links supplied for this object.'
+    for (const child of display.rows.filter((row) => row.parent === id))
+      button(el('links'), child, 'Includes')
   }
+  if (layer >= 0) {
+    for (const edge of model.links) {
+      if (edge.from !== id && edge.to !== id) continue
+      if (related.includes(edge)) continue
+      const other = rows.get(edge.from === id ? edge.to : edge.from)
+      const note = add(el('links'), 'p')
+      add(note, 'small', 'Later in the build')
+      note.append(other.name)
+    }
+  }
+  if (!el('links').children.length) el('links').textContent = 'No links supplied for this object.'
   const evidence = el('evidence')
   evidence.replaceChildren()
-  model.frames.forEach((frame, i) => {
-    if (frame.id !== id) return
-    const b = add(evidence, 'button', 'Moment ' + (i + 1) + ' · ' + frame.metric)
-    b.onclick = () => tick(i, true)
-  })
-  if (!evidence.children.length) evidence.textContent = 'Design only. No case evidence for this object.'
-  if (spatial) renderer.draw(model, id)
+  if (layer < 0)
+    model.frames.forEach((frame, i) => {
+      if (frame.id !== id) return
+      const b = add(evidence, 'button', 'Moment ' + (i + 1) + ' · ' + frame.metric)
+      b.onclick = () => tick(i, true)
+    })
+  if (!evidence.children.length)
+    evidence.textContent =
+      layer >= 0
+        ? 'Finish the build to explore case evidence.'
+        : 'Design only. No case evidence for this object.'
+  if (spatial) renderer.draw(display, id)
   else locate()
   if (move) {
     el('name').tabIndex = -1
@@ -156,7 +178,7 @@ function select(id, manual) {
   if (model === models[0] && index > 0 && el('snapshots').open)
     hash.set('from', Number(el('earlier').value) + 1)
   if (model.digest) hash.set('digest', model.digest)
-  if (!loading && el('missing').hidden) history.replaceState(null, '', '#' + hash)
+  if (layer < 0 && !loading && el('missing').hidden) history.replaceState(null, '', '#' + hash)
 }
 function locate() {
   const selected = plan.querySelector('[aria-pressed=true]')
@@ -197,6 +219,8 @@ scene.querySelector('canvas').addEventListener('webglcontextlost', unavailable)
 function load(next, params = new URLSearchParams()) {
   loading = true
   model = next
+  stages = assemble(model)
+  setLayer(-1)
   const period = models.indexOf(model)
   company.value = period >= 2 ? models[0].source : model.source
   el('period').hidden = period === 1
@@ -222,6 +246,10 @@ function load(next, params = new URLSearchParams()) {
   rows = new Map(model.rows.map((o) => [o.id, o]))
   index = 0
   pause()
+  drawModel()
+  restoreCase(params)
+}
+function drawModel() {
   tree.replaceChildren()
   plan.replaceChildren()
   find.value = ''
@@ -229,12 +257,25 @@ function load(next, params = new URLSearchParams()) {
     const b = button(tree, item)
     b.style.setProperty('--depth', item.path.length - 1)
     b.dataset.head = String(['area', 'company', 'room'].includes(item.kind))
-    for (const child of model.rows.filter((o) => o.parent === item.id)) drawBranch(child)
+    for (const child of display.rows.filter((o) => o.parent === item.id)) drawBranch(child)
   }
   drawBranch(model.rows.find((o) => o.kind === 'company'))
   filter()
-  for (const floor of model.floors) {
+  if (!display.floors.length) {
+    const outline = add(plan, 'article')
+    button(
+      outline,
+      display.rows.find((o) => o.kind === 'company'),
+    )
+    add(outline, 'p', 'Company footprint · ' + model.floors.length + ' planned levels')
+  }
+  for (const planned of model.floors) {
+    const floor = display.floors.find((f) => f.id === planned.id)
     const level = add(plan, 'article')
+    if (!floor) {
+      add(level, 'small', 'Planned · ' + planned.name)
+      continue
+    }
     const title = add(level, 'h3')
     if (rows.get(floor.id).kind === 'company') title.textContent = floor.name
     else button(title, rows.get(floor.id))
@@ -250,7 +291,7 @@ function load(next, params = new URLSearchParams()) {
         const flow = add(level, 'section')
         flow.dataset.steps = 'true'
         for (const item of steps) {
-          const next = model.links.filter((e) => e.type === 'next' && e.from === item.id)
+          const next = display.links.filter((e) => e.type === 'next' && e.from === item.id)
           const b = button(flow, item)
           const number = (key) =>
             String(
@@ -267,6 +308,8 @@ function load(next, params = new URLSearchParams()) {
     }
     if (!floor.spaces.length) add(level, 'p', 'No detail supplied.')
   }
+}
+function restoreCase(params) {
   time.max = String(model.frames.length - 1)
   el('process').textContent = rows.get(model.process).name
   el('stamp').textContent = model.company + ' · revision ' + model.revision
@@ -286,6 +329,52 @@ function load(next, params = new URLSearchParams()) {
   else select(model.rows.find((item) => item.kind === 'company').id, false)
   loading = false
   view(params.get('view') === '3d' || spatial, false)
+}
+function setLayer(n) {
+  layer = n
+  display = layer < 0 ? model : stages[layer].display
+  el('build').textContent = layer < 0 ? 'Build the model' : 'Exit build'
+  el('timeline').hidden = layer >= 0
+  el('assembly').hidden = layer < 0
+  el('period').hidden = layer >= 0 || model === models[1]
+  el('package').hidden = layer >= 0 || model !== models[0]
+}
+function buildLayer(n, manual = true) {
+  setLayer(n)
+  const stage = stages[layer]
+  const end = n === stages.length - 1
+  if (end || manual) pause()
+  el('progress').textContent = n + 1 + ' / ' + stages.length + ' · ' + stage.title
+  el('explain').textContent = rows.get(stage.selected).name + ' · ' + stage.caption
+  if (n === 0 && document.activeElement === el('prevBuild')) el('runBuild').focus()
+  el('prevBuild').disabled = n === 0
+  el('nextBuild').textContent = end ? 'Explore case' : 'Next layer'
+  el('skipBuild').hidden = end
+  drawModel()
+  select(stage.selected, false)
+}
+function finishBuild(startCase) {
+  pause()
+  setLayer(-1)
+  drawModel()
+  if (startCase) tick(0, true)
+  else select(restoreId, false)
+  el(startCase ? 'play' : 'build').focus()
+}
+el('build').onclick = () => {
+  if (layer >= 0) return finishBuild(false)
+  restoreId = active.id
+  buildLayer(0)
+  el('runBuild').focus()
+}
+el('prevBuild').onclick = () => buildLayer(layer - 1)
+el('nextBuild').onclick = () => (layer === stages.length - 1 ? finishBuild(true) : buildLayer(layer + 1))
+el('skipBuild').onclick = () => finishBuild(true)
+el('runBuild').onclick = () => {
+  if (timer) return pause()
+  if (layer === stages.length - 1) buildLayer(0)
+  el('runBuild').textContent = 'Pause build'
+  timer = setInterval(() => buildLayer(layer + 1, false), 6500)
 }
 function showComparison(from) {
   const diff = review.comparisons[index][from]

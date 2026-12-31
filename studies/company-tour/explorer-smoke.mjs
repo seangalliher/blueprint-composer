@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { checkAccess } from '../../app/windows/accessibility-check.mjs'
+import { assemble } from './assembly.mjs'
 import { projection } from './projection.mjs'
 import { examples, readExample } from './dist/projection-fixtures.mjs'
 const { chromium, expect } = createRequire(new URL('../../app/package.json', import.meta.url))(
@@ -30,6 +31,24 @@ assert.equal(projection(partial).floors.length, 1)
 assert.ok(!JSON.stringify(projection(partial)).includes('omit'))
 assert.throws(() => projection({ ...partial, relations: [{ from: 'unknown', to: 'p' }] }))
 assert.throws(() => projection({ ...partial, objects: [...partial.objects, partial.objects[1]] }))
+assert.equal(assemble(first).length, 8)
+assert.ok(!assemble(second).some((step) => step.title === 'Core records'))
+for (const sample of [...examples, projection(partial)]) {
+  const stages = assemble(sample)
+  let prior = []
+  for (const { display, selected } of stages) {
+    const keys = display.rows.map((o) => o.id)
+    assert.equal(new Set(keys).size, keys.length)
+    assert.ok(keys.includes(selected))
+    assert.ok(prior.every((id) => keys.includes(id)))
+    assert.ok(display.links.every((edge) => keys.includes(edge.from) && keys.includes(edge.to)))
+    assert.ok(display.rows.every((o) => o.path.every((id) => keys.includes(id))))
+    assert.equal(display.revision, sample.revision)
+    assert.equal(display.digest, sample.digest)
+    prior = keys
+  }
+  assert.equal(stages.at(-1).display, sample)
+}
 const browser = await chromium.launch({
   channel: process.env.TOUR_CHROMIUM === '1' ? undefined : 'msedge',
   args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
@@ -56,6 +75,39 @@ try {
     await page.goto(url)
     await expect(loc('metric')).toHaveText('8 of 10 pumps recorded')
     await expect(loc('name')).toHaveText('Summit Pumps')
+    const enter = (id) => loc(id).press('Enter')
+    await enter('build')
+    await expect(loc('runBuild')).toBeFocused()
+    await expect(loc('tree').locator('button')).toHaveCount(1)
+    await enter('runBuild')
+    await expect(loc('runBuild')).toHaveText('Pause build')
+    await enter('runBuild')
+    await enter('nextBuild')
+    await expect(loc('name')).toHaveText('Purchasing and receiving records')
+    if (!web) await checkAccess(page, 'Core records in assembly')
+    await enter('space')
+    await expect(loc('scene')).toBeVisible()
+    await enter('prevBuild')
+    await expect(loc('progress')).toContainText('Company plan')
+    await enter('plan')
+    for (let i = 1; i < 8; i++) {
+      await enter('nextBuild')
+      if (i === 4) {
+        await expect(loc('explain')).toContainText('AP owner')
+        await expect(loc('links')).toContainText('Later in the build')
+        await expect(loc('links')).toContainText('AP owner reviews proposed resolution')
+      }
+    }
+    await expect(loc('explain')).toContainText('billed 10 pumps. Receipts cover only 8.')
+    await enter('runBuild')
+    await expect(loc('progress')).toContainText('1 / 8')
+    await enter('skipBuild')
+    await expect(loc('play')).toBeFocused()
+    await expect(loc('name')).toHaveText('Check matching facts and duplicates')
+    await enter('build')
+    await enter('nextBuild')
+    await enter('build')
+    await expect(loc('name')).toHaveText('Check matching facts and duplicates')
     await loc('next').press('Enter')
     await loc('previous').press('Enter')
     await expect(loc('time')).toBeFocused({ timeout: 1000 })
@@ -214,6 +266,15 @@ try {
     await loc('space').click()
     await expect(loc('plan')).toBeFocused()
     await expect(loc('notice')).toContainText('3D unavailable')
+    await expect(loc('name')).toHaveText('Independent manager')
+    await enter('build')
+    await expect(loc('progress')).toContainText('1 / ' + assemble(second).length)
+    await enter('nextBuild')
+    await expect(loc('progress')).toContainText('Business areas')
+    await enter('nextBuild')
+    await enter('nextBuild')
+    await expect(loc('explain')).toContainText('Independent manager')
+    await enter('build')
     await expect(loc('name')).toHaveText('Independent manager')
     const legacy = '#source=summit-pumps&revision=1&process=resolve&object=AG-104'
     await page.goto(url + legacy)

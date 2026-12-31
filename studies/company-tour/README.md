@@ -4,6 +4,29 @@ This optional local experiment supports [#144](https://github.com/seangalliher/b
 and [AD-0084](../../docs/architecture/decisions/AD-0084-company-view.md).
 It stays outside the app and installer. Use the bundled synthetic examples only.
 
+## Build the model (#161)
+
+In **dist/Explorer.html**, choose **Build the model**. Start in the 2D plan
+and step forward with **Next layer**, or select **Play build**. Inspect any
+visible object to pause. Switching views also pauses and keeps your layer.
+**Exit build** returns to your earlier case and selection. **Skip to case**
+and **Explore case** open the first illustrative moment.
+
+Try it with Summit Pumps revision 1. Which records show whether all ten
+billed pumps arrived? Who decides whether to retain a draft? Compare the
+answer with the Connections panel when the workflow appears. Repeat with
+West Advisory. Its shared manager reviews remote requests, and no core
+record layer is supplied. The historical examples have their own revisions.
+
+This study adapts the [site assembly](https://companycomposer.com/?build=1#model)
+to the checked projection from [#151](https://github.com/seangalliher/blueprint-composer/issues/151).
+Both renderers reuse the same floor order. Assembly only changes visibility,
+never the downloadable model. It runs locally without narration or analytics.
+Track the optional tour in [#143](https://github.com/seangalliher/blueprint-composer/issues/143),
+the investigation in [#144](https://github.com/seangalliher/blueprint-composer/issues/144)
+and the library preview in [#153](https://github.com/seangalliher/blueprint-composer/issues/153).
+Independent comprehension and installed app checks remain open.
+
 ## Who wrote the explanation? (#141)
 
 Open **Company history** in the Summit Pumps Explorer. Choose January

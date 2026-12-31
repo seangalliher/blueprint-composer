@@ -64,6 +64,17 @@ try {
         return errors
       })
     await expect.poll(layout).toEqual([])
+    await at('build').tap()
+    for (let n = 0; n < 8; n++) {
+      if (n) await at('nextBuild').tap()
+      await expect(at('progress')).toContainText(n + 1 + ' / 8')
+      await expect(at('pins').locator('button')).toHaveCount(n === 0 ? 0 : n === 1 ? 1 : 4)
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        .toBe(true)
+    }
+    await at('nextBuild').tap()
+    await expect(at('play')).toBeFocused()
     await at('pins').getByRole('button', { name: 'Finance' }).tap()
     await expect(at('name')).toHaveText('Finance')
     if (width <= 980) {
