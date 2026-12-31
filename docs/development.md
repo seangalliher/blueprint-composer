@@ -764,12 +764,17 @@ its streaming reader, which this project does not use; workbook and HTTP intake
 tests passed with both overrides. Recheck this compatibility when upgrading
 ExcelJS.
 
-A third scoped override pins `glob` `15.0.8` under `archiver-utils` to address
-[GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g). ExcelJS
+A third scoped override pins `glob` `15.0.14` under `archiver-utils` to address
+[GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) and
+[GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3). ExcelJS
 reaches `archiver-utils` through `archiver` and `zip-stream`. They load `glob` but never
 call it, because only `archiver-utils`' own `file.expand` helper does and neither package
 uses that helper. The workbook tests that write files through `archiver` passed with the
 override, and `npm audit` reports no vulnerabilities. Recheck this when upgrading ExcelJS.
+
+Keep `ws` at 8.23.4 or a later patched release. See
+[GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w) and
+[GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525).
 
 `npm audit --omit=dev --audit-level=high` against the public registry reports no
 high or critical vulnerabilities in the production dependencies; continuous
