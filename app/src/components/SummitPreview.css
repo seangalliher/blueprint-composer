@@ -44,3 +44,7 @@
 .summit-bridge {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .summit-bridge button {flex:1 1 240px;min-width:0}
 .summit-bridge button,.summit-map button,.summit-custom select {min-height:44px;overflow-wrap:anywhere}
+
+.case-files article{background:var(--pbc-surface);border-inline-start:4px solid var(--pbc-link);padding:14px 18px;margin-top:10px;overflow-wrap:anywhere}
+.case-files article :is(h4,p){margin:6px 0}
+.pf .case-files button[aria-pressed=true]:not(.modal *){border-color:var(--pbc-link);box-shadow:inset 0 -3px var(--pbc-link);font-weight:700}

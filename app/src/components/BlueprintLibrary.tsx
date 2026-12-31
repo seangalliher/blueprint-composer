@@ -18,6 +18,7 @@ import { parseBoundedJson, decodeProcessPack, PACK_LIMITS, type ProcessPack } fr
 import { downloadText, requestJson } from '../ui/workbench'
 
 import {CompanyCopies,type Destination} from './ModelAdoption'
+import type { CaseSession } from './SummitRehearsal'
 import {exampleFormat,layoutFormat,readExample,type CompanyExample} from '../domain/company-example'
 
 const SummitPreview=lazy(()=>import('./SummitPreview'))
@@ -66,13 +67,15 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
   const [defaults] = useState(getSeedBlueprints)
   const personal = blueprints.filter(b=>sample || b.version>1 || !defaults.some(d=>d.id===b.id) || processes.some(p=>p.blueprintId===b.id))
   const [community, browse] = useState(!sample && (!!initialInvoice || !!initialSummit || !personal.length))
-  const [summit,explore]=useState<(CompanyExample & {fileHash?:string;tour?:boolean})>()
+  const [summit,explore]=useState<(CompanyExample & {fileHash?:string;tour?:boolean;session?:CaseSession})>()
   async function openSummit(tour=false){
     lock(true)
     say('')
     try{
       const {default:text}=await import('../../../samples/company-models/summit-pumps.blueprint.json?raw')
-      explore({...await readExample(text),tour})
+      explore({...await readExample(text),tour,session:tour?{
+        path:['hold'],baseline:0,document:'procedure',open:true,evidence:false,
+      }:undefined})
     }catch{say('Could not validate the Summit Pumps company example.')}
     finally{lock(false)}
   }
@@ -199,7 +202,7 @@ export function BlueprintLibrary({destination,initialSummit,initialInvoice,openT
     finally { lock(false) }
   }
   if(summit && !preview)return <Suspense fallback={<p role="status">Opening Summit Pumps…</p>}>
-    <SummitPreview key={destination.active??'shared'} destination={destination} example={summit} pick={selected=>explore({...summit,selected,tour:false})}
+    <SummitPreview key={destination.active??'shared'} destination={destination} example={summit} remember={session=>explore(old=>old && {...old,session})} pick={selected=>explore({...summit,selected,tour:false})}
       customize={(values,firstArea)=>explore({...summit,values,firstArea})} busy={busy} status={status}
       back={()=>{returnKey.current=summit.fileHash?'file':'summit';explore(undefined);say('')}}
       review={(file,context)=>void review(file,false,true,context)}/>

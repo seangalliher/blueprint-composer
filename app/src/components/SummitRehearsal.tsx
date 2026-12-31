@@ -1,11 +1,12 @@
-import {useEffect,useRef,useState} from 'react'
-import {advance,capacity,compareMoments,snapshot,stages,type Example,type Stage} from '../domain/summit-scenario'
+import {useEffect,useRef,useState,type RefObject} from 'react'
+import {advance,capacity,caseEvidence,compareMoments,snapshot,stages,type Example,type Stage} from '../domain/summit-scenario'
 
-type Props={tour?:boolean;data:Example;select:(key:string)=>void;name:(key:string)=>string}
+export type CaseSession={path:Stage[];baseline:number;document:string;open:boolean;evidence:boolean}
+type Props={title:RefObject<HTMLHeadingElement|null>;session?:CaseSession;remember:(value:CaseSession)=>void;tour?:boolean;data:Example;select:(key:string)=>void;name:(key:string)=>string}
 
-export default function SummitRehearsal({tour,data,select,name}:Props){
-  const [path,setPath]=useState<Stage[]>(['hold'])
-  const [baseline,pick]=useState(0)
+export default function SummitRehearsal({title,session,remember,tour,data,select,name}:Props){
+  const state:CaseSession=session??{path:['hold'],baseline:0,document:'procedure',open:!!tour,evidence:false}
+  const {path,baseline}=state
   const stage=path[path.length-1]
   const history=path.slice(0,-1).map((_,i)=>compareMoments(data,path,i))
   const diff=history[baseline]
@@ -14,20 +15,23 @@ export default function SummitRehearsal({tour,data,select,name}:Props){
   const walk=useRef<HTMLDetailsElement>(null)
   useEffect(()=>{
     if(tour && walk.current){
-      walk.current.open=true
       walk.current.querySelector('summary')?.focus()
     }
   },[tour])
-  const title=useRef<HTMLHeadingElement>(null)
+  const documents=caseEvidence(data,stage)
+  const active=documents.find(d=>d.id===state.document)??documents[0]
+  const earlier=diff && caseEvidence(data,path[baseline]).find(d=>d.id===active.id)
   const now=snapshot(data,stage)
   const change=(next:Stage)=>{
-    setPath(next==='hold'?['hold']:[...path,next])
-    pick(next==='hold'?0:path.length-1)
+    remember({...state,path:next==='hold'?['hold']:[...path,next],open:true,
+      baseline:next==='hold'?0:path.length-1,document:next==='slip'?'second':next==='hold'?'procedure':state.document})
     title.current?.focus()
   }
   const projection=capacity(data,demand,outage)
   return <div className="summit-lab">
-    <details ref={walk}>
+    <details ref={walk} open={state.open} onToggle={e=>{
+      if(e.currentTarget.open!==state.open)remember({...state,open:e.currentTarget.open})
+    }}>
       <summary>Walk through the invoice hold</summary>
       <div className="summit-case">
         <small>Simulation · {data.asOf} · No ERP changes or payments</small>
@@ -47,9 +51,23 @@ export default function SummitRehearsal({tour,data,select,name}:Props){
           <button onClick={()=>select(now.step)}>Locate in model</button>
           {stage!=='hold' && <button onClick={()=>change('hold')}>Restart example</button>}
         </div>
+        <details className="case-files" open={state.evidence} onToggle={e=>{
+          if(e.currentTarget.open!==state.evidence)remember({...state,evidence:e.currentTarget.open})
+        }}>
+          <summary>Inspect case documents</summary>
+          <div className="summit-trail" role="group" aria-label="Case documents">
+            {documents.map(d=><button key={d.id} aria-pressed={active.id===d.id}
+              onClick={()=>remember({...state,document:d.id})}>{d.name}</button>)}
+          </div>
+          <article aria-label="Selected document" aria-live="polite" aria-atomic="true">
+            <small>Illustrative · Scenario v{data.revision} · {data.asOf}</small>
+            <h4>{active.title}</h4>
+            {active.lines.map(line=><p key={line}>{line}</p>)}
+          </article>
+        </details>
         {diff && <details>
           <summary>Compare snapshots</summary>
-          <label>Earlier moment<select value={baseline} onChange={e=>pick(Number(e.target.value))}>
+          <label>Earlier moment<select value={baseline} onChange={e=>remember({...state,baseline:Number(e.target.value)})}>
             {history.map(({before},i)=><option key={i} value={i}>{i+1} · {before.label}</option>)}
           </select></label>
           <div role="status">
@@ -58,6 +76,12 @@ export default function SummitRehearsal({tour,data,select,name}:Props){
             <p>{diff.before.label} · {diff.before.explanation}</p>
             <p>{diff.after.label} · {diff.reason}</p>
           </div>
+          {state.evidence && <div className="case-history">
+            <strong>{active.name} · {diff.before.label}</strong>
+            <p>{earlier?.lines.join(' ')??'This document was unavailable at that point.'}</p>
+            <strong>{active.name} · {diff.after.label}</strong>
+            <p>{active.lines.join(' ')}</p>
+          </div>}
           <button onClick={()=>select(diff.before.step)}>Locate earlier step</button>
         </details>}
       </div>

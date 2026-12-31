@@ -1,7 +1,8 @@
+import {snapshot} from '../domain/summit-scenario'
 import {useEffect,useRef,useState} from 'react'
 import {ChevronRight,Layers,Building2} from 'lucide-react'
 import {ModelAdoption,type Destination} from './ModelAdoption'
-import SummitRehearsal from './SummitRehearsal'
+import SummitRehearsal,{type CaseSession} from './SummitRehearsal'
 import {checkVariant,encodeExample,type CompanyExample,type Variant} from '../domain/company-example'
 import {canonicalJson,portableHash} from '../domain/process-packs'
 import {downloadText} from '../ui/workbench'
@@ -10,9 +11,9 @@ import './SummitPreview.css'
 const description={
   uses:'Uses',requires:'Requires',optional:'Optional',approves:'Decides',guards:'Guards',measures:'Measures',
 }
-type Props={destination:Destination;example:CompanyExample & {fileHash?:string;tour?:boolean};customize:(values:Variant,firstArea?:string)=>void;pick:(id:string)=>void;back:()=>void;busy:boolean;status:string;review:(file:File,context:string)=>void}
+type Props={destination:Destination;example:CompanyExample & {fileHash?:string;tour?:boolean;session?:CaseSession};remember:(value:CaseSession)=>void;customize:(values:Variant,firstArea?:string)=>void;pick:(id:string)=>void;back:()=>void;busy:boolean;status:string;review:(file:File,context:string)=>void}
 
-export default function SummitPreview({destination,example,customize,pick,back,busy,status,review}:Props){
+export default function SummitPreview({destination,example,remember,customize,pick,back,busy,status,review}:Props){
   const {source,selected,values,defaults}=example
   const [target,pickTarget]=useState(destination.active??'')
   const [notice,tell]=useState('')
@@ -22,6 +23,8 @@ export default function SummitPreview({destination,example,customize,pick,back,b
   const modified=canonicalJson(values)!==canonicalJson(defaults)
   const {company,...monthly}=values
   const data={...example.data,monthly:{...example.data.monthly,...monthly}}
+  const momentState=example.session?.path.at(-1)??'hold'
+  const count=snapshot(data,momentState).received
   const collection=canonicalJson(example.original.collection)
   async function exportFile(){
     save(true)
@@ -34,6 +37,7 @@ export default function SummitPreview({destination,example,customize,pick,back,b
     finally{save(false)}
   }
   const [search,find]=useState('')
+  const moment=useRef<HTMLHeadingElement>(null)
   const heading=useRef<HTMLHeadingElement>(null)
   useEffect(()=>{if(!example.tour)heading.current?.focus()},[selected,example.tour])
   const close=<button type="button" disabled={busy||saving} onClick={back}>← Back to library</button>
@@ -70,7 +74,12 @@ export default function SummitPreview({destination,example,customize,pick,back,b
     <p>Company model · Revision {model.revision} · Illustrative data · {model.evidence.asOf}</p>
     <h2>{company}</h2>
     {(modified||example.firstArea) && <p>Customized Summit Pumps example · Review the assumptions before sharing.</p>}
-    <p>Ten pumps billed. Eight recorded. Who can resolve the hold?</p>
+    <p>{momentState==='hold'?'Ten pumps billed. Eight recorded. Who can resolve the hold?':
+      data.billed+' pumps billed. '+count+' recorded. Payment remains on hold.'}</p>
+    <SummitRehearsal session={example.session} remember={remember} title={moment} tour={example.tour} data={data} name={id=>get(id).name} select={id=>{
+      navigate(id)
+      if(id===selected)heading.current?.focus()
+    }}/>
     <details className="summit-custom">
       <summary>Customize and download this company example</summary>
       <p>This preview lasts until you leave. Use a fictional name. The file includes the model, collection, rehearsal, selected object, map preference and applied assumptions. Decisions and workspace data stay out.</p>
@@ -124,10 +133,6 @@ export default function SummitPreview({destination,example,customize,pick,back,b
       </p>)}
     </details>
     <ModelAdoption key={canonicalJson(values)+selected+(example.firstArea??'')} {...destination} target={target} pick={pickTarget} example={example} disabled={busy||dirty||saving}/>
-    <SummitRehearsal tour={example.tour} data={data} name={id=>get(id).name} select={id=>{
-      navigate(id)
-      if(id===selected)heading.current?.focus()
-    }}/>
     <div className="summit-panels">
       <section aria-label="Browse company">
         <label>Find a role, step or code<input type="search" value={search} placeholder="Try AG-104" onChange={e=>find(e.target.value)}/></label>
@@ -152,6 +157,7 @@ export default function SummitPreview({destination,example,customize,pick,back,b
           return <button className="summit-link" key={JSON.stringify(r)} onClick={()=>navigate(key)}><span>{verb}</span> {get(key).name}<ChevronRight size={16}/></button>
         })}
         <div className="summit-trail">
+          {example.session?.open && <button onClick={()=>moment.current?.focus()}>Return to walkthrough</button>}
           {selected!=='resolve' && <button onClick={()=>navigate('resolve')}>Follow the invoice hold</button>}
           {selected!=='invoice-approval' && <button onClick={()=>navigate('invoice-approval')}>Who decides?</button>}
         </div>

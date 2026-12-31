@@ -23,6 +23,17 @@ contains no credentials. Changing what you copy clears that option. Check the
 destination and the proposed changes before confirming. The public Explorer consuming
 this format is separate work under #153.
 
+In **Walk through the invoice hold**, expand **Inspect case documents**.
+The sample receiving SOP, order, invoice and first slip describe the initial
+discrepancy. Slip R2 appears only after Receiving finds it. Confirming the
+second delivery updates the count. Reversing it invalidates the advice.
+Leave the documents open and choose **Compare snapshots** to inspect the
+selected document at two moments, including when it was unavailable.
+Use **Locate in model** to inspect the responsible object. After reviewing
+the invoice collection, choose **Back to company preview** and **Return to
+walkthrough**. The open example retains the selected document and moment.
+Leaving the example clears this rehearsal. Downloads exclude decisions.
+
 See the [offline business vocabulary](business-vocabulary.md) for the meaning of each object, valid links and revision checks.
 
 ## Which file means what

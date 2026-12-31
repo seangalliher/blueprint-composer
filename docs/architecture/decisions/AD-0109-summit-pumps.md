@@ -25,10 +25,21 @@ Keep the Alpha path from an SOP or catalog process to a reviewed Copilot Studio 
 ## Model and boundaries
 
 1. Publish versioned, validated data with stable object IDs, typed relationships, attribution, rights, a content digest and references to exact asset revisions. Reuse the existing company files, process packs and collection readers through explicit adapters. An invoice collection alone does not describe an entire manufacturer.
-2. Represent company, areas, processes, steps, human responsibilities, agents, workflows, apps, skills, connectors, core configuration, controls and outcomes. Assets may serve several processes. A room can group related work. The linked process and step define the business meaning even without a spatial layout.
+2. Represent company, areas, processes, steps, human responsibilities, agents, workflows, apps, skills, connectors, core configuration, controls and outcomes. Assets may serve several processes. A floor represents one business area and a room represents one process. Legacy RM codes remain addresses for functional groups. They do not create an extra process. The linked process and step define the business meaning even without a spatial layout.
 3. Separate a source identity (blueprint, revision, object) from a local instance (workspace, company, revision, object). Retain lineage through copies and updates. Never join on display names. Preserve the public CO-101, FL-102 and AG-104 routes with a tested mapping. Report missing or ambiguous mappings. Old links must not silently open a different object.
 4. Derive the hierarchy, process diagram and optional 3D scene from a shared read-only projection. Carry selection, process context, revision, time, lens and return path across views. Keep camera positions and layout hints optional. Geometry must not determine approval rights, process order or dependencies.
 5. Keep illustrative fixtures, simulations, deployed definitions and observations separate. Show source, scope, timestamp, units and assumptions where relevant. Unknown values remain unknown. A scenario cannot authorize a write or establish measured ROI. Keep operating data, credentials, environment bindings, approvals and private evidence out of public artifacts and links.
+
+### Evidence in the invoice rehearsal
+
+Use the pinned scenario to derive order, invoice and slip views. Identify the
+receiving procedure as illustrative guidance for the example. Finding a slip
+does not record goods. Keep the counted quantity, human decision and hold
+status consistent with the selected moment, including after reversal.
+Keep an ordered rehearsal path in the open preview only. Preserve it during
+collection inspection, exclude it from exports and discard it on exit.
+The AP owner decides on the explanation. This sample contains no controller
+authorization or measured operating result.
 
 ## First Implementation Slice
 

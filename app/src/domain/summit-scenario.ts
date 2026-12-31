@@ -66,6 +66,39 @@ export function snapshot(data:Example,stage:Stage){
   return {received,gap,explanation,step:stages[stage].id}
 }
 
+// Display only information available at this moment of the fictional case.
+export function caseEvidence(data:Example,stage:Stage){
+  const {received,gap}=snapshot(data,stage)
+  const [first,second]=data.receipts
+  const documents=[
+    {id:'procedure',name:'Receiving SOP',title:'Check a split delivery',lines:[
+      'Sample procedure for this example',
+      'Match each slip to '+data.order+'. Check the physical count before recording a receipt.',
+      'If a delivery cannot be verified, ask Receiving to investigate. Leave the invoice on hold.',
+      'After a count changes, repeat the match. The analyst may suggest a note. Only the AP owner can retain it.',
+    ]},
+    {id:'order',name:'Purchase order',title:data.order,lines:[
+      data.ordered+' pumps ordered',received+' recorded against this order.',
+      'The order states what the buyer requested. Delivery requires separate evidence.',
+    ]},
+    {id:'invoice',name:'Invoice',title:data.invoice,lines:[
+      data.billed+' pumps billed against '+data.order,
+      gap?gap+' pumps still unmatched.':'Quantities match. The payment hold remains.',
+      'An explanation by an agent or a retained draft cannot release payment.',
+    ]},
+    {id:'first',name:'Slip '+first.id,title:'First delivery',lines:[
+      first.quantity+' pumps · '+data.order,'Receiving confirmed the count. Included in the recorded total.',
+    ]},
+  ]
+  if(stage!=='hold')documents.push({id:'second',name:'Slip '+second.id,title:'Second delivery',lines:[
+    second.quantity+' pumps · '+data.order,
+    stage==='reversed'?'Receipt reversed. Excluded from the total. Review any earlier advice again.':
+    received===first.quantity?'Delivery unverified. The slip alone does not change the count.':
+    'Receiving confirmed the count. Included in the recorded total.',
+  ]})
+  return documents
+}
+
 const captions:Record<Stage,string>={
   hold:'Invoice held',slip:'Slip found',recorded:'Delivery confirmed',proposed:'Agent recommendation',
   decision:'AP review',retained:'Draft retained',declined:'Investigation requested',

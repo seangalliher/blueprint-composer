@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {beforeAll,expect,it} from 'vitest'
 import {modelInputs,openManifest,type OpenModel} from './company-manifest.js'
-import {advance,capacity,compareMoments,readScenario,snapshot,stages,type Example,type Stage} from './summit-scenario.js'
+import {advance,capacity,caseEvidence,compareMoments,readScenario,snapshot,stages,type Example,type Stage} from './summit-scenario.js'
 
 const read=(file:string)=>readFileSync('../samples/company-models/'+file+'.json','utf8')
 let source:OpenModel,data:Example
@@ -68,4 +68,17 @@ it('compares like demand with manual and assisted limits without inferring obser
   expect(capacity(data,150,false).earlier.queued).toBe(15)
   expect(capacity(data,50,true).earlier.minutes).toBe(2100)
   expect(()=>capacity(data,Infinity,false)).toThrow()
+})
+
+it('keeps the evidence available at each moment distinct from the count and authority',()=>{
+  const slip=(stage:Stage)=>caseEvidence(data,stage).find(d=>d.id==='second')
+  expect(slip('hold')).toBeUndefined()
+  for(const stage of ['slip','unresolved'] as const)expect(slip(stage)?.lines[1]).toContain('unverified')
+  for(const stage of ['recorded','proposed','decision','declined','retained'] as const){
+    expect(slip(stage)?.lines[1]).toContain('Included')
+    expect(caseEvidence(data,stage).find(d=>d.id==='invoice')?.lines[1]).toContain('hold remains')
+  }
+  expect(slip('reversed')?.lines[1]).toContain('Excluded')
+  expect(caseEvidence(data,'reversed').find(d=>d.id==='invoice')?.lines[1]).toContain('2 pumps still unmatched')
+  expect(caseEvidence(data,'hold').find(d=>d.id==='procedure')?.lines.join(' ')).toContain('Only the AP owner')
 })
