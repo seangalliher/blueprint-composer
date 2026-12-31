@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState,type RefObject } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Company } from '../domain/companies'
 import type { RouteChange } from '../domain/process-handoffs'
 import type { useProcessHandoffs } from '../ui/use-process-handoffs'
 
-export function ProcessHandoffs({org,model,source,local,select,blocked}:{
+export function ProcessHandoffs({org,model,source,local,select,blocked,editing}:{
+  editing:RefObject<HTMLDivElement|null>
   org:Company;model:ReturnType<typeof useProcessHandoffs>;source:ManagedProcess
   local:ManagedProcess[];select:(id:string)=>void;blocked:boolean
 }){
@@ -41,7 +42,7 @@ export function ProcessHandoffs({org,model,source,local,select,blocked}:{
         <strong>{outgoing?'Sends':'Receives'} · {link.output}</strong>
         {other?<button className="pf-link" onClick={()=>select(other.id)}>{outgoing?'To':'From'} {other.businessArea} / {other.name}</button>:<p>Process unavailable</p>}
         {!link.current && <p role="status">Review required. The saved versions no longer match.</p>}
-        {outgoing && !draft && !blocked && (removal===link.id?<div className="pf-actions">
+        {outgoing && !draft && !blocked && (removal===link.id?<div ref={editing} className="pf-actions">
           <button disabled={pending} onClick={()=>apply({action:'remove',revision:active.revision,id:link.id})}>Confirm removal</button>
           <button disabled={pending} onClick={()=>confirm('')}>Keep</button>
         </div>:<div className="pf-actions">
@@ -50,7 +51,7 @@ export function ProcessHandoffs({org,model,source,local,select,blocked}:{
         </div>)}
       </article>
     })}
-    {!blocked && !removal && (draft?<div className="route-fields">
+    {!blocked && !removal && (draft?<div ref={editing} className="route-fields">
       <label>Next process<select value={draft.target} disabled={pending || !!draft.id} onChange={e=>edit({...draft,target:e.target.value})}>
         <option value="">Choose a process</option>
         {options.map(p=><option key={p.id} value={p.id}>{p.businessArea} / {p.name}</option>)}

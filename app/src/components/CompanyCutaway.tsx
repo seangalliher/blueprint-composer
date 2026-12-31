@@ -58,9 +58,33 @@ function Bay({room,level,badge,drawing,active,turned,choose}:{
 
 type SceneHandle=ReturnType<typeof import('../ui/company-scene').createScene>
 
-export function CompanyCutaway({overlay,counts,routes,shared,area,areas,local,visible,designs,selected,select,inspect}:{
+type Leg={id:string;duration:number;elapsed:number;since?:number}
+
+function Transfer({leg,d}:{leg:Leg;d:string}){
+  const dot=useRef<SVGCircleElement>(null)
+  useLayoutEffect(()=>{
+    const marker=dot.current
+    const path=marker?.previousElementSibling
+    if(!marker || !(path instanceof SVGPathElement))return
+    const length=path.getTotalLength()
+    let frame=0
+    const draw=()=>{
+      const elapsed=leg.elapsed+(leg.since===undefined?0:performance.now()-leg.since)
+      const at=path.getPointAtLength(length*Math.min(1,elapsed/leg.duration))
+      marker.setAttribute('cx',String(at.x))
+      marker.setAttribute('cy',String(at.y))
+      if(leg.since!==undefined && elapsed<leg.duration)frame=requestAnimationFrame(draw)
+    }
+    draw()
+    return ()=>cancelAnimationFrame(frame)
+  },[leg,d])
+  return <circle className="route-transfer" ref={dot} r="8"/>
+}
+
+export function CompanyCutaway({overlay,counts,routes,leg,shared,area,areas,local,visible,designs,selected,select,inspect}:{
   overlay:ReturnType<typeof roomLayer>
   counts:Map<string,number>
+  leg?:Leg
   routes:{from:string;to:string}[]
   shared:boolean
   area:string
@@ -129,8 +153,10 @@ export function CompanyCutaway({overlay,counts,routes,shared,area,areas,local,vi
     if(Math.hypot(dx,dy)<45)return []
     const x=a.x+dx/2-dy*.18,y=a.y+dy/2+dx*.18
     const angle=Math.atan2(b.y-y,b.x-x)*180/Math.PI
+    const d=['M',a.x,a.y,'Q',x,y,b.x,b.y].join(' ')
     return [<g key={JSON.stringify([from,to])}>
-      <path d={['M',a.x,a.y,'Q',x,y,b.x,b.y].join(' ')}/>
+      <path d={d}/>
+      {leg && <Transfer leg={leg} d={d}/>}
       <circle cx={a.x} cy={a.y} r="5"/>
       <polygon points="0,0 -15,-8 -15,8" transform={'translate('+b.x+' '+b.y+') rotate('+angle+')'}/>
     </g>]

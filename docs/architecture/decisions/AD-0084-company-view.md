@@ -44,6 +44,13 @@ and endpoints in text even if a room is outside the visible window.
 Keep these design records out of deployment, discovery and shared exports.
 A proposed handoff does not establish a runtime connection.
 
+Rehearse only explicit, current handoffs from the selected process. Keep
+the same ordered route and cursor across hierarchy, drawing and 3D. Stop
+at a branch, stale dependency or return to a visited process. Do not infer
+a next process from a shared object. Use presentation time only, without
+recording results or implying elapsed business time. Discard the route
+when its source records change or the user leaves the selection.
+
 Combine Portfolio and Processes in one process map with a list view.
 Retain prior route keys. Test whether people can locate a process and
 return from its blueprint before expanding the spatial view.

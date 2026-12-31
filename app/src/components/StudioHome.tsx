@@ -16,6 +16,7 @@ import { roomObjects } from '../domain/object-tree'
 import type { Strategy } from '../domain/strategy'
 import { useExistingAssets } from '../ui/use-existing-assets'
 import { useProcessHandoffs } from '../ui/use-process-handoffs'
+import { useHandoffTrace } from './HandoffTrace'
 import { ProcessHandoffs } from './ProcessHandoffs'
 import { CompanyCutaway } from './CompanyCutaway'
 import './StudioHome.css'
@@ -91,6 +92,8 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
   const shared=records.filter(p=>!adopted(p))
   const local=org ? records.filter(p=>adopted(p)?.companyId===org.id) : []
   const handoffs=useProcessHandoffs(sample || library?undefined:org,local,blueprints)
+  const rehearsal=useHandoffTrace(handoffs.links,!library && layer==='Processes' && !term && !areaFocus &&
+    (choice?.company!==company || choice.lens==='All') && !blocked?selection:'',local,id=>navigate(company,false,id))
   const assets=useExistingAssets(sample || !org || library)
   const mode:DirectoryChoice=choice?.company===company && !library ? choice : {company,object:'',byType:false,lens:'All'}
   const update=(patch:Partial<DirectoryChoice>)=>setChoice({...mode,...patch})
@@ -189,8 +192,8 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
           <h2>{current.name}</h2>
           {!library && related.has(current.id) && <RoomContents items={related.get(current.id)!} choose={chooseObject} lens={mode.lens}/>}
           <p>{current.outcome.description}</p>
-          {!library && org && <ProcessHandoffs key={JSON.stringify([company,current.id,current.version,design.version,org.version])}
-            org={org} model={handoffs} source={current} local={local} blocked={blocked}
+          {!library && org && <ProcessHandoffs editing={rehearsal.editing} key={JSON.stringify([company,current.id,current.version,design.version,org.version])}
+            org={org} model={handoffs} source={current} local={local} blocked={blocked || rehearsal.active}
             select={id=>{search('');focusArea('');update({object:'',lens:'All'});navigate(company,false,id)}}/>}
           {goals.failed && <p role="status">Company targets unavailable. <button onClick={goals.retry}>Retry</button></p>}
           {trace?.outdated && <p role="status">Check company goals for this revision.</p>}
@@ -308,10 +311,13 @@ export function StudioHome({choice,setChoice,plans,refresh,spatial,setSpatial,la
             <div className="desk-modes" role="group" aria-label="Process view">
               <button aria-pressed={spatial} onClick={()=>setSpatial(true)}><Box/>3D Explorer</button>
               <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}><ListTree/>Hierarchy</button>
+              {rehearsal.controls}
               <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,object:''});navigate(company)}}/>
             </div>
+            {rehearsal.panel}
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
-              : spatial ? <CompanyCutaway routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
+              : spatial ? <CompanyCutaway leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
+                (!rehearsal.active || rehearsal.leg?.id===l.id) &&
                 (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)

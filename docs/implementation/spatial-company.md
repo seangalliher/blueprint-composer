@@ -42,6 +42,21 @@ A change to the company, either process or either blueprint revision hides
 the arrow until you review and save the connection again. Handoffs stay
 in this workspace and are outside blueprint exports.
 
+To follow a proposed route, clear search and X-Ray and select a room
+with an outgoing handoff from the full company view. Choose **Rehearse
+handoffs**. **Play** follows current links. **Pause**, **Previous stop**
+and **Next stop** let you inspect a particular transfer. The selection
+and clock survive switching between Hierarchy and 3D Explorer. The
+moving marker is optional and hidden under reduced motion. The text
+trace works without WebGL and shows both ends of the transfer.
+
+At a fork, choose which handoff to follow. A return to a visited process
+ends playback. A stale link requires review at its source. **Replay**
+repeats the choices made so far. **End rehearsal** leaves the last
+process selected. Selecting an unrelated room, changing the route or
+leaving the model ends playback. Timing is for presentation only.
+The rehearsal does not read execution history or estimate cycle time.
+
 The local Three.js module loads on request. A drawing and the same process
 buttons remain usable without WebGL. Guided cases and time playback below
 are still part of the separate study.
