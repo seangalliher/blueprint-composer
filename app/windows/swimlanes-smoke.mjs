@@ -295,6 +295,25 @@ try {
   await checkAccess(page,'Agent instruction comparison')
   await page.keyboard.press('Escape')
   await expect(comparison).not.toBeVisible()
+  // A new upstream approval shares the Finance role. No edits to the saved process.
+  await page.route('**/api/step-maps/*',async route=>{
+    const response=await route.fetch()
+    const json=await response.json()
+    const later=json.after
+    const approval=later.nodes.find(n=>n.kind==='approval')
+    const entry=later.edges.find(e=>e.to===approval.id)
+    later.nodes.push({...approval,id:'receiving',label:'Confirm receipt'})
+    entry.to='receiving'
+    later.edges.push({from:'receiving',to:approval.id,label:'Confirmed'})
+    await route.fulfill({response,json})
+  },{times:1})
+  await button('Trace changes').click()
+  await button('Trace from earlier design').click()
+  await stepPicker.selectOption(earlier)
+  await expect(comparison.locator('.step-map-review li').filter({hasText:'Verify independent sign-offs · Finance reviewer now covers both approvals · Confirm receipt'})).toBeVisible()
+  await checkAccess(page,'Successive approvals in one role')
+  await page.keyboard.press('Escape')
+  await expect(comparison).not.toBeVisible()
   // A second reviewer appears in the later design. Keep the fixture read-only.
   await page.route('**/api/step-maps/*',async route=>{
     const response=await route.fetch()

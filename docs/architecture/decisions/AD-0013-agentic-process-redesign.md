@@ -282,6 +282,13 @@ for human review. Trace mapped actions as well as final outcomes until
 the next visit to the same approval. Check for lost required work even
 when both routes reach the same end.
 
+Check sequential approvals as well as preparation tasks. If a proposed
+reviewer shares a role with a preceding approval for the first time,
+identify that step. If a designer maps two sequential approvals with
+different roles to one approval, flag the combined decision even if its
+role is new. Ignore parallel alternatives and work possible only after the
+first visit to this approval. Preserve the original links for review.
+
 A new reviewer on a route around the previous alternatives warrants a
 responsibility check. Report that separately from a route with no reviewer.
 An additional sign-off that still requires an original reviewer is not

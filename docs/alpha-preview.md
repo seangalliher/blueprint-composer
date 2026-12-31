@@ -1138,7 +1138,10 @@ alone cannot establish that two labels mean the same thing. Blank roles,
 
 If an approval starts sharing a role with an upstream action or agent task,
 **Verify independent review** identifies that task. Trace changes also
-checks the earlier responsibilities of combined tasks. For example, if
+checks the earlier responsibilities of combined tasks. **Verify independent
+sign-offs** flags successive approvals that now use one role, or two
+previously separate reviewers combined into one approval. Check who can
+actually sign at each step. For example, if
 AP analysis prepares the proposed resolution and now also reviews it,
 verify the actual people and permissions before proceeding. Matching role
 names cannot prove who performed the work. This check covers possible paths

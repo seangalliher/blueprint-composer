@@ -89,7 +89,7 @@ export function controlGraph(b: Blueprint) {
         if(seen.has(parent) || !possible.has(parent)) continue
         seen.add(parent)
         const kind=nodes.get(parent)!.kind
-        if(kind==='action' || kind==='agent') work.add(parent)
+        if(kind==='action' || kind==='agent' || kind==='approval') work.add(parent)
       }
     }
     upstream.set(approval,work)
@@ -114,13 +114,21 @@ export function reviewerOverlap(
   const original=before.upstreamWork(prior)
   const originalRole=roleKey(before.nodes.get(prior)!.lane)
   const warnings:string[]=[]
+  for(const key of predecessors(current)){
+    const previous=before.nodes.get(key)
+    if(previous?.kind==='approval' && original.has(key) && !missingOwner(previous.lane) &&
+       !missingOwner(originalRole) && roleKey(previous.lane)!==originalRole)
+      warnings.push('Verify independent sign-offs · Combined with earlier approval · '+previous.label+' · '+previous.lane.trim())
+  }
   for(const id of after.upstreamWork(current)){
     const task=after.nodes.get(id)!
     if(roleKey(task.lane)!==roleKey(role)) continue
     const past=predecessors(id)
     if(past.length && past.every(key=>original.has(key) && before.nodes.get(key)?.kind===task.kind &&
       roleKey(before.nodes.get(key)!.lane)===originalRole && !missingOwner(originalRole))) continue
-    warnings.push('Verify independent review · '+role.trim()+' now covers approval and upstream '+task.kind+' · '+task.label)
+    if(task.kind==='approval')
+      warnings.push('Verify independent sign-offs · '+role.trim()+' now covers both approvals · '+task.label)
+    else warnings.push('Verify independent review · '+role.trim()+' now covers approval and upstream '+task.kind+' · '+task.label)
   }
   return warnings
 }

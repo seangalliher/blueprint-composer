@@ -46,6 +46,46 @@ it.each(['action','agent'] as const)('checks a new shared role with upstream %s 
   expect(checkApprovals(before,draft)?.[0].review.join(' ')).not.toContain('Verify independent')
 })
 
+it('flags two successive invoice sign-offs moving to one role even across a decision',()=>{
+  const before=structuredClone(shared)
+  before.nodes.push({...node('receipt review','approval'),lane:'Receiving'},node('route','decision'))
+  before.edges[0]=edge('start','receipt review')
+  before.edges.push(edge('receipt review','route'),edge('route','review'),edge('route','stop'))
+  const after=structuredClone(before)
+  after.nodes.at(-2)!.lane=' MANAGER '
+  const warning='Verify independent sign-offs · Manager now covers both approvals · receipt review'
+  expect(draftApprovalChecks(before,after)?.findings[0].review).toContain(warning)
+  expect(checkApprovals(before,after)?.[0].review).toContain(warning)
+  expect(inspectLinks(before,after,initialLinks(before,after)).forward[1].concerns).toContain(warning)
+  expect(draftApprovalChecks(after,before)).toBeUndefined()
+  expect(checkApprovals(after,after)?.[0].review).toEqual([])
+  after.nodes.at(-2)!.lane='TBD'
+  expect(checkApprovals(before,after)?.[0].review.join(' ')).not.toContain('both approvals')
+})
+
+it('traces separate sign-offs combined into a renamed decision while excluding unrelated approvals',()=>{
+  const before=structuredClone(shared)
+  before.nodes.push({...node('receipt','approval'),lane:'Receiving'},
+    {...node('alternate','approval'),lane:'Buyer'},{...node('retry','approval'),lane:'Controller'})
+  before.edges[0]=edge('start','receipt')
+  before.edges.push(edge('receipt','review'),edge('start','alternate'),edge('alternate','stop'),
+    edge('save','retry'),edge('retry','review'))
+  const after=structuredClone(shared)
+  after.nodes[1].id='combined'
+  after.nodes[1].lane='Finance'
+  for(const e of after.edges){
+    if(e.from==='review')e.from='combined'
+    if(e.to==='review')e.to='combined'
+  }
+  const links=[...initialLinks(before,after),...['receipt','review','alternate','retry'].map(from=>({from,to:'combined'}))]
+  const warnings=inspectLinks(before,after,links).forward[1].concerns.filter(c=>c.includes('independent sign-offs'))
+  expect(warnings).toEqual(['Verify independent sign-offs · Combined with earlier approval · receipt · Receiving'])
+  const same=structuredClone(before)
+  for(const n of same.nodes)if(n.kind==='approval')n.lane='Manager'
+  expect(checkApprovals(before,same)?.[0].review.filter(c=>c.includes('both approvals'))).toEqual([
+    'Verify independent sign-offs · Manager now covers both approvals · receipt'])
+})
+
 it('tracks merged preparation across renamed IDs without flagging a parallel branch or a retry-only action',()=>{
   const before=structuredClone(shared)
   before.nodes.push(node('first','action'),{...node('second','action'),lane:'Clerk'},node('parallel','action'))
@@ -138,7 +178,8 @@ it('traces a new shortcut around a specific approval even when a different revie
   const links = [...initialLinks(shared,next), {from:'save',to:'record'}]
   const review = () => inspectLinks(shared,next,links).forward.find(row=>row.step.id==='review')!
   // Override → record → review now visits the action before the original reviewer.
-  expect(review().concerns).toEqual(['Verify independent review · Manager now covers approval and upstream action · save','Route skips this control'])
+  expect(review().concerns).toEqual(['Verify independent review · Manager now covers approval and upstream action · save',
+    'Verify independent sign-offs · Manager now covers both approvals · audit','Route skips this control'])
   expect(review().bypass).toMatchObject({count:2,steps:[{id:'start'},{id:'audit'},{id:'record',branch:'Override'}]})
   links.push({from:'review',to:'audit'})
   expect(review().bypass).toBeUndefined()
@@ -456,5 +497,10 @@ it('requests a review for a replacement route even when neither original alterna
   expect(review.concerns).toContain('Verify new reviewer backup for save.')
   after.edges.pop()
   after.edges.push(edge('backup','delegate'))
+  const sequential=draftApprovalChecks(before,after)!.findings
+  expect(sequential.map(row=>row.id)).toEqual(['review','delegate'])
+  expect(sequential.every(row=>!row.issues.length && row.review.length===1 &&
+    row.review[0]==='Verify independent sign-offs · Manager now covers both approvals · backup')).toBe(true)
+  after.nodes.find(n=>n.id==='backup')!.lane='Backup reviewer'
   expect(draftApprovalChecks(before,after)!.findings).toEqual([])
 })
