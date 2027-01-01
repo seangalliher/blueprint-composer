@@ -110,7 +110,38 @@ try {
     await expect(setup).toContainText('Fiscal calendar · Fiscal · Matched')
     expect(actions).toEqual(['latest'])
     await shot('Finance-history-simulated')
-    console.log('Company blueprint, model, ledger, progress, missing registration and simulated comparison passed')
+    await page.unroute('**/api/erp-mcp')
+    const requests=[]
+    const target={host:'demo.operations.dynamics.com',companyId:'DAT'}
+    await page.route('**/api/erp-mcp',route=>{
+      const request=route.request().postDataJSON()
+      requests.push(request.action)
+      const replies={
+        prepare:{state:'review',target,key:'test'},
+        connect:{state:'waiting',id:'fake'},
+        status:{state:'confirm',username:'example',id:'fake',confirmation:'confirm'},
+        inspect:{state:'planned',username:'example',id:'fake',approval:'example',plan:{
+          matches:false,blockers:[],record:{Name:'Summit Components',LanguageId:'en-us',AddressStreet:'Example',
+            AddressCity:'Denver',AddressState:'CO',AddressZipCode:'80202',AddressCountryRegionId:'USA'}}},
+        create:{state:'created',entity:'SC01'},
+      }
+      return route.fulfill({json:replies[request.action]})
+    })
+    await button('Review Finance connection').click()
+    await button('Sign in to Finance').click()
+    await button('Inspect company').click()
+    const submit=button('Create SC01 in Finance')
+    await expect(submit).toBeDisabled()
+    await setup.getByLabel(/I have authority/).check()
+    const code=setup.getByLabel('Type SC01 to confirm')
+    await code.fill('XXXX')
+    await expect(submit).toBeDisabled()
+    await code.fill('SC01')
+    await expect(submit).toBeEnabled()
+    await submit.click()
+    await expect(setup).toContainText('The ledger and remaining configuration still need setup')
+    expect(requests).toEqual(['prepare','connect','status','inspect','create'])
+    console.log('Company blueprint, model, ledger, progress, missing registration and simulated comparison and creation passed')
     break walkthrough
   }
   for(const name of ['North Manufacturing','West Advisory']){

@@ -14,7 +14,7 @@ import { BrowserNativeGenerator, type BlueprintGenerator } from './generator.js'
 import { GenerationWorker, type DomainValidator } from './jobs.js'
 import { loadExcelJs } from './spreadsheet.js'
 import { buildReference, connectorSetup } from './desktop-build.js'
-import { erpSession, readRegistration } from './erp-mcp.js'
+import { creationEnabled, erpSession, readRegistration } from './erp-mcp.js'
 import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
 import { BlueprintStore, ProcessCatalogError } from './store.js'
@@ -507,6 +507,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   const financeCheck = erpSession((id,after)=>ledgerSelection(store.companyDesign(id),after),()=>readRegistration(configuration.dataDirectory),undefined,undefined,financeShutdown.signal,{
     save:receipt=>store.recordDirectFinance(receipt),
     latest:(scope,target)=>store.latestDirectFinance(scope,target),
+  },undefined,{
+    profile:scope=>store.creationProfile(scope),
+    previous:(scope,target)=>store.creationAttempt(scope,target),
+    save:entry=>store.saveCreationAttempt(entry),
+    enabled:(scope,target,user)=>creationEnabled(configuration.dataDirectory,scope,target,user),
   })
   app.post('/api/erp-mcp',async (req,res)=>{
     res.setHeader('Cache-Control','no-store')

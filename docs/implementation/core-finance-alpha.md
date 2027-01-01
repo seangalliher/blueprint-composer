@@ -38,3 +38,20 @@ The earlier designer grouped actions by phase and owner. The configuration plans
 A failed read is unknown, never evidence of absence. A timed-out write requires a fresh read before any retry. Existing records with a conflicting name, country or ledger require review. Never copy a customer's source plan, run log or environment credentials into a community blueprint.
 
 The local starter covers model creation and inspection. The connected deployment proof is outstanding. The progress view should count verified settings separately from defined settings.
+
+## Experimental sandbox legal entity step
+
+The review build contains a separate opt-in creation step. Its tests use a simulated Finance server. No new company has been proven in a connected sandbox by this implementation. The standard direct comparison and company-code lookup remain read-only. This step does not use the Copilot Studio connection.
+
+- Save the company code, business owner, ledger references, target environment and complete proposed identity in Core setup. Resolve duplicate company codes before using this path.
+- From the company model expand the direct Finance comparison. Inspect the registered sandbox and sign in. **Inspect company** reads the exact code, company identity and country. If unseen, it checks the ledger key and currency, calendar and chart references. A missing reference, unsupported contract, existing entry or ambiguous response stops creation.
+- Review the exact name, language, street, city, state, postal code and address region sent with the company code. The address country ID is a Finance reference. The country code is a separate two-letter ISO value checked on readback. Confirm both against sandbox metadata. Do not use real personal information for the test.
+- The operator must verify access, permissions, metadata and code availability independently. Explicit confirmation and retyping the code are required. The review expires in two minutes or sooner if the session or permission expires. A new inspection runs before submitting the single record.
+- Only a positive create response and matching independent readback count as confirmed. Pending, acknowledged or uncertain results block further submissions to the same company code and host or environment in this workspace. Inspect again to reconcile. Never delete the reservation or switch workspaces to retry. A matching record alone cannot attribute its creation to Composer.
+- Later setup includes localization, time zone, address description and purpose, ledger, structures and number sequences. The identity step does not create these. These gaps keep #168 open.
+
+### Test operator boundary
+
+The current build fails closed without the [direct Finance mapping](../alpha-preview.md#finance-sandbox-registration). Ordinary read-only users should leave this feature disabled. For a separately authorized disposable sandbox test only, an operator may place a private erp-sandbox-create.json beside erp-mcp.json. It is a local opt-in safety check, not a substitute for Dynamics permissions or organizational approvals. An administrator must independently confirm the target is nonproduction and the tenant and environment map to that exact host. Use a temporary least-privilege test account. Do not grant a read-only comparison account write access.
+
+The file must have exactly six properties. The target is the exact registered mapping object, company is the local company UUID, revision is the saved integer design version, entity is the uppercase code, account is the exact signed-in user name and expires is a UTC ISO timestamp no more than one hour ahead. No defaults, tokens or wildcards. Remove after the authorized test. Protect local workspace backups. This test-only setup is not the intended end-user authorization experience.

@@ -2380,7 +2380,7 @@ note to Finance. Close the example to return to the selected step.
 
 ## Finance sandbox registration
 
-Experimental. Tested against a simulated service only. Skip this section for
+Experimental. Tested against a simulated service only. Read-only checks work without the separate [sandbox creation permission](implementation/core-finance-alpha.md#experimental-sandbox-legal-entity-step). Leave that permission disabled for routine checks. Skip this section for
 the SOP, catalog and Studio paths. The direct lookup creates no workflow.
 
 Ask a Finance administrator to verify the [ERP MCP requirements](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/copilot/mcp/mcp-security)

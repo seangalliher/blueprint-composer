@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { registration, type Registration } from '../src/domain/erp-mcp.js'
-import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
+import { creationScope, recordFields, companyRecord, type CreationScope } from '../src/domain/finance-creation.js'
+import { ledgerScope, prerequisites, type LedgerScope } from '../src/domain/ledger-check.js'
 
 const tool = 'data_find_entities_sql'
 const version = '2025-06-18'
@@ -44,7 +45,7 @@ async function decode(response:Response) {
 }
 
 // Fixed protocol subset. Never follow redirects, invoke advertised alternatives or retry.
-async function openReader(target: Registration, token:string, signal:AbortSignal, send:typeof fetch) {
+async function openConnection(target: Registration, token:string, signal:AbortSignal, send:typeof fetch) {
   const {host,companyId} = registration.parse(target)
   let session: string | null = null
   const deadline = AbortSignal.any([signal,AbortSignal.timeout(30000)])
@@ -75,7 +76,7 @@ async function openReader(target: Registration, token:string, signal:AbortSignal
   const list = z.object({tools:z.array(z.object({name:z.string()}).passthrough()), nextCursor:z.never().optional()}).parse(await rpc(2,'tools/list',{}))
   z.tuple([contract]).parse(list.tools.filter(t=>t.name===tool))
   let next=3
-  return async (sqlExpression:string):Promise<unknown>=>{
+  const read=async (sqlExpression:string):Promise<unknown>=>{
     const result=await rpc(next++,'tools/call',{name:tool,arguments:{companyId,sqlExpression}})
     const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({type:z.literal('text'),text:z.string()})])}).parse(result)
     const data=z.strictObject({
@@ -85,6 +86,10 @@ async function openReader(target: Registration, token:string, signal:AbortSignal
     deadline.throwIfAborted()
     return data.Result.Value
   }
+  return {read,list,rpc,deadline,next:()=>next++}
+}
+async function openReader(target:Registration, token:string, signal:AbortSignal, send:typeof fetch){
+  return (await openConnection(target,token,signal,send)).read
 }
 
 export async function readVisibility(target:Registration, proposed:string, token:string, signal:AbortSignal, send=fetch) {
@@ -115,4 +120,75 @@ export async function compareFinance(target:Registration, selected:LedgerScope, 
     country:company.AddressCountryRegionISOCode===scope.country, currency:ledger.AccountingCurrency===scope.currency,
     calendar:ledger.FiscalCalendar===scope.calendar, ledger:ledger.ChartOfAccounts===scope.ledger,
   }
+}
+
+const createTool='data_create_entities'
+const createContract=z.object({
+  name:z.literal(createTool),
+  inputSchema:z.object({
+    type:z.literal('object'),
+    properties:z.object({odataPath:stringArgument,entityDefinitionsJson:stringArgument}),
+    required:z.array(z.enum(['odataPath','entityDefinitionsJson'])).optional(),
+  }),
+  annotations:z.object({readOnlyHint:z.literal(false).optional()}).optional(),
+})
+
+export async function inspectCreation(target:Registration,selected:CreationScope,profile:unknown,token:string,
+  signal:AbortSignal,valid:()=>boolean,send=fetch){
+  const scope=creationScope.parse(selected)
+  const record=companyRecord(scope,profile)
+  function guard(){
+    if(!valid() || scope.environment.toLowerCase()!==target.environment.toLowerCase())throw Error()
+    signal.throwIfAborted()
+  }
+  guard()
+  const {read,list,rpc,deadline,next}=await openConnection(target,token,signal,send)
+  const blockers:string[]=[]
+  const supported=z.tuple([createContract]).safeParse(list.tools.filter(t=>t.name===createTool)).success
+  const keys=['LegalEntityId',...recordFields.map(([key])=>key),'AddressCountryRegionISOCode']
+  const projection=keys.join(', ')
+  async function observe(){
+    guard()
+    const rows=z.array(z.record(z.string(),z.string().nullable())).max(1).parse(
+      await read("SELECT TOP 2 "+projection+" FROM LegalEntities WHERE LegalEntityId = '"+scope.entity+"'"))
+    guard()
+    const row=rows[0]
+    if(!row)return 'unseen'
+    if(row.LegalEntityId!==scope.entity || Object.keys(row).some(k=>!keys.includes(k)))throw Error()
+    return keys.every(key=>row[key]===(key==='AddressCountryRegionISOCode'?scope.country:record[key]))?'same':'different'
+  }
+  const found=await observe()
+  if(found==='different')blockers.push('An entity exists with different or incomplete details. Review it before continuing.')
+  if(found==='unseen'){
+    for(const [,key,label,table,column,value] of prerequisites.slice(1)){
+      guard()
+      const expected=scope[value]
+      const rows=z.array(z.strictObject({[column]:z.literal(expected)})).max(1).parse(
+        await read("SELECT TOP 2 "+column+" FROM "+table+" WHERE "+column+" = '"+expected+"'"))
+      if(key==='ledgerVisible' && rows.length)blockers.push('A ledger already uses this company code.')
+      if(key!=='ledgerVisible' && !rows.length)blockers.push(label+' not visible. Verify the reference and access.')
+    }
+    if(!supported)blockers.push('Finance did not advertise the expected create operation.')
+  }
+  guard()
+  const allowed=found==='unseen' && !blockers.length
+  let used=false
+  async function submit(reserve:()=>void){
+    guard()
+    deadline.throwIfAborted()
+    if(used || !allowed)throw Error()
+    used=true
+    reserve()
+    const result=await rpc(next(),'tools/call',{name:createTool,arguments:{
+      odataPath:'LegalEntities',entityDefinitionsJson:JSON.stringify([record]),
+    }})
+    const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({
+      type:z.literal('text'),text:z.string(),
+    })])}).parse(result)
+    z.strictObject({Success:z.literal(true).optional(),Result:z.strictObject({
+      SuccessCount:z.literal(1),Errors:z.array(z.unknown()).max(0).optional(),
+    })}).parse(JSON.parse(reply.content[0].text))
+    guard()
+  }
+  return {record:{...record},blockers,matches:found==='same',submit,observe}
 }

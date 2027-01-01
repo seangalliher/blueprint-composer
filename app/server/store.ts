@@ -11,6 +11,7 @@ import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } 
 import {definitions, financeValues, referencePreview, type ReferenceMatches} from '../src/domain/finance-template.js'
 import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
 import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
+import { attempt, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
 import { directReceipt, type Registration } from '../src/domain/erp-mcp.js'
 import { financeOrigin, financeRequest, financeStarter } from '../src/domain/core-finance-starter.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
@@ -273,6 +274,7 @@ export class BlueprintStore {
           environment TEXT NOT NULL, workflow TEXT NOT NULL, binding TEXT NOT NULL,
           data TEXT NOT NULL, recorded TEXT, process_version INTEGER, blueprint_version INTEGER, service_version TEXT);
         CREATE INDEX IF NOT EXISTS studio_history_scope ON studio_comparison_history(company,process,environment,workflow,sequence);
+        CREATE TABLE IF NOT EXISTS finance_creation_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
         CREATE TABLE IF NOT EXISTS direct_finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
         CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
@@ -3622,6 +3624,40 @@ export class BlueprintStore {
     })
     return {current,...(linkedRequirements.length?{linkedRequirements}:{}),...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials,...(unavailable.length?{unavailable}:{})},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
+  creationProfile(scope:CreationScope){
+    const view=this.companyDesign(scope.id)
+    if(!isDeepStrictEqual(ledgerSelection(view,true),scope) || view.duplicate ||
+      view.history[0].draft.pack!=='Core Finance' || !view.history[0].draft.owner.trim())throw new ApiError('VERSION_CONFLICT')
+    return view.history[0].draft.core?.profile
+  }
+
+  creationAttempt(scope:CreationScope,target:Registration) {
+    const row=this.database.prepare('SELECT data FROM finance_creation_attempts WHERE (host=? OR environment=?) AND code=?')
+      .get(target.host,scope.environment.toLowerCase(),scope.entity)
+    if(!row)return
+    const saved=attempt.parse(JSON.parse(String(row.data)))
+    if(saved.host!==target.host || saved.tenant!==target.tenantId || saved.selection.id!==scope.id ||
+      saved.selection.environment!==scope.environment)throw new ApiError('VERSION_CONFLICT')
+    return saved
+  }
+
+  saveCreationAttempt(value:Attempt){
+    const entry=attempt.parse(value)
+    const {host,selection}=entry
+    this.transaction(()=>{
+      this.creationProfile(selection)
+      const params=[host,selection.entity,selection.environment.toLowerCase()]
+      if(entry.state==='pending'){
+        this.database.prepare('INSERT INTO finance_creation_attempts VALUES (?,?,?,?)').run(...params,JSON.stringify(entry))
+        return
+      }
+      const prior=entry.state==='confirmed'?'acknowledged':'pending'
+      const saved=this.database.prepare('UPDATE finance_creation_attempts SET data=? WHERE host=? AND code=? AND environment=? AND data=?')
+        .run(JSON.stringify(entry),...params,JSON.stringify({...entry,state:prior}))
+      if(saved.changes!==1)throw new ApiError('VERSION_CONFLICT')
+    })
+  }
+
   recordDirectFinance(value:unknown) {
     const receipt=directReceipt.parse(value)
     const scope=receipt.selection

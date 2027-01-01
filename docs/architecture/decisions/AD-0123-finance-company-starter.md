@@ -38,3 +38,9 @@ For each object, show the proposed value, source, actual value or comparison, ob
 5. Reopen the company model and show the observed state with its timestamp. Replanning an unchanged company should result in zero writes. Bring drift back for a human decision to adopt or restore.
 
 For example, a controller changes an invoice tolerance in Composer. Show whether the rule lives in Finance, a Studio workflow or both. Stop if the controls conflict. Verify the resulting behavior with a case on either side of the threshold. An agent may assist planning but cannot silently reinterpret policy or approve its own changes.
+
+## First Finance mutation boundary
+
+Isolate legal entity creation from Studio and from the read-only session commands. Use an explicit sandbox-only operator enablement bound to a single host, tenant, environment, client, company code and signed-in account. Keep credentials in memory. Derive the single LegalEntities record from the current saved proposal on the server. Never accept executable actions, SQL or field overrides from a blueprint. Do not write the ledger or shared records through this operation.
+
+Preview the exact field values. Check entity and ledger visibility plus shared ledger references. Reject conflicts, unavailable results and changes to the reviewed scope. A separate confirmation names the code and acknowledges authority and the limits of visibility. Repeat checks just before submitting. Reserve the host and code durably before the single request. A lost response, app exit, partial response or inconclusive readback leaves a reconciliation requirement, including across revision changes. Never resend automatically. Check actual fields independently and distinguish observed agreement from a confirmed creation. Broader setup, localization and transaction readiness remain separate gates.
