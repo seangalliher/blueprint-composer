@@ -26,5 +26,6 @@ export type ErpResult =
   | { state: 'review'; target: Registration; key: string }
   | { state: 'waiting'; id: string; code?: string }
   | { state: 'confirm'; id: string; username: string; confirmation: string }
+  | { state:'references'; observed:Record<typeof import('./ledger-check').prerequisites[number][1],boolean>; checkedAt:string }
   | { state: 'checked'; visible: boolean; checkedAt: string }
   | { state: 'stopped'; reason: string }

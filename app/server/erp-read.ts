@@ -4,6 +4,7 @@ import { registration, type Registration } from '../src/domain/erp-mcp.js'
 import { creationScope, recordFields, companyRecord, type CreationScope } from '../src/domain/finance-creation.js'
 import { ledgerScope, prerequisites, type LedgerScope } from '../src/domain/ledger-check.js'
 
+export class FinanceReadTimeout extends Error {}
 export class FinanceUnavailable extends Error {}
 
 const tool = 'data_find_entities_sql'
@@ -48,10 +49,10 @@ async function decode(response:Response) {
 }
 
 // Fixed protocol subset. Never follow redirects, invoke advertised alternatives or retry.
-async function openConnection(target: Registration, token:string, signal:AbortSignal, send:typeof fetch) {
+async function openConnection(target: Registration, token:string, signal:AbortSignal, send:typeof fetch, budget=30000) {
   const {host,companyId} = registration.parse(target)
   let session: string | null = null
-  const deadline = AbortSignal.any([signal,AbortSignal.timeout(30000)])
+  const deadline = AbortSignal.any([signal,AbortSignal.timeout(budget)])
   async function rpc(id:number, method:string, params:object) {
     deadline.throwIfAborted()
     const response = await send('https://'+host+'/mcp',{
@@ -104,6 +105,34 @@ export async function readVisibility(target:Registration, proposed:string, token
   const read=await openReader(target,token,signal,send)
   const rows=await read("SELECT TOP 2 LegalEntityId FROM LegalEntities WHERE LegalEntityId = '"+entity+"'")
   return z.array(z.strictObject({LegalEntityId:z.literal(entity)})).max(1).parse(rows).length===1
+}
+
+// Read only reference keys. Absence can also mean the user cannot see a record.
+export async function readPrerequisites(target:Registration, selection:LedgerScope, token:string,
+  signal:AbortSignal, valid:()=>boolean, send=fetch) {
+  const scope=ledgerScope.refine(s=>s.preflight || s.afterSetup).parse(selection)
+  function guard(){
+    signal.throwIfAborted()
+    if(!valid() || scope.environment.toLowerCase()!==target.environment.toLowerCase())throw Error()
+  }
+  guard()
+  // One bounded session for all five reads, below the desktop request limit.
+  try {
+    const {read}=await openConnection(target,token,signal,send,90000)
+    const results={companyVisible:false,ledgerVisible:false,currency:false,calendar:false,ledger:false}
+    for(const [,key,,table,column,field] of prerequisites){
+      guard()
+      const value=scope[field]
+      const rows=z.array(z.strictObject({[column]:z.literal(value)})).max(1).parse(
+        await read("SELECT TOP 2 "+column+" FROM "+table+" WHERE "+column+" = '"+value+"'"))
+      results[key]=rows.length===1
+    }
+    guard()
+    return results
+  } catch(error) {
+    if(!signal.aborted && error instanceof DOMException && error.name==='TimeoutError')throw new FinanceReadTimeout()
+    throw error
+  }
 }
 
 export async function compareFinance(target:Registration, selected:LedgerScope, token:string, signal:AbortSignal,

@@ -7,7 +7,7 @@ import type { DeviceCodeRequest } from '@azure/msal-node'
 import { directReceipt, type DirectReceipt, registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
 import { creationScope, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
-import { FinanceUnavailable, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
+import { FinanceReadTimeout, FinanceUnavailable, readPrerequisites, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
 
 const scope = ledgerScope.refine(s=>s.preflight || s.afterSetup)
 type Creation={
@@ -47,7 +47,7 @@ const command = z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('inspectLedger'),id:z.uuid(),confirmation:z.uuid()}),
   z.strictObject({action:z.literal('create'),id:z.uuid(),approval:z.uuid(),code:ledgerScope.shape.entity,ownerConfirmed:z.literal(true)}),
   z.strictObject({action:z.literal('inspect'),id:z.uuid(),confirmation:z.uuid()}),
-  z.strictObject({action:z.enum(['check','compare']),id:z.uuid(),confirmation:z.uuid()}),
+  z.strictObject({action:z.enum(['check','compare','prerequisites']),id:z.uuid(),confirmation:z.uuid()}),
 ])
 
 export function readRegistration(directory:string) {
@@ -82,7 +82,7 @@ type Job = {
 const stopped = (reason:string):ErpResult=>({state:'stopped',reason})
 const stale = 'The check expired or the design or registration changed. Review the connection again.'
 
-export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|undefined, load:()=>Registration, login=signIn, read=readVisibility, shutdown?:AbortSignal, history?:History, compare=compareFinance, creation?:Creation) {
+export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|undefined, load:()=>Registration, login=signIn, read=readVisibility, shutdown?:AbortSignal, history?:History, compare=compareFinance, creation?:Creation, references=readPrerequisites) {
   let current:Job|undefined
   function end(job:Job) {
     if (job===current) current=undefined
@@ -213,12 +213,18 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
           return stopped('No request submitted. Check the saved design, permission and earlier attempts.')
         }
       }
-      if (!job.auth || cmd.action!==(job.scope.afterSetup?'compare':'check') || cmd.confirmation!==job.confirmation) {
+      if (!job.auth || (cmd.action!=='prerequisites' && cmd.action!==(job.scope.afterSetup?'compare':'check')) || cmd.confirmation!==job.confirmation) {
         end(job)
         return stopped('Review the signed-in account before checking a company.')
       }
       job.confirmation=undefined
       job.busy=true
+      if(cmd.action==='prerequisites'){
+        const observed=await references(job.target,job.scope,job.auth.token,job.controller.signal,()=>valid(job))
+        const fresh=valid(job)
+        end(job)
+        return fresh ? {state:'references',observed,checkedAt:new Date().toISOString()} : stopped(stale)
+      }
       if(job.scope.afterSetup && history){
         const comparison=await compare(job.target,job.scope,job.auth.token,job.controller.signal,()=>valid(job))
         const receipt=directReceipt.parse({target:job.target,selection:job.scope,checkedAt:new Date().toISOString(),comparison})
@@ -233,6 +239,8 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
       return fresh ? {state:'checked',visible,checkedAt:new Date().toISOString()} : stopped(stale)
     } catch (error) {
       end(job)
+      if (error instanceof FinanceReadTimeout)
+        return stopped('Finance did not finish the prerequisite check within 90 seconds. No result was verified. No changes were submitted.')
       if (error instanceof FinanceUnavailable)
         return stopped('Finance is unavailable (HTTP 503). No result was verified. Check the Finance URL and sandbox status before starting a new check.')
       return stopped('Could not confirm the Finance result. Check the Finance registration, access and tool contract.')

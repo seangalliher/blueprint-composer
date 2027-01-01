@@ -165,6 +165,8 @@ try {
         prepare:{state:'review',target,key:'test'},
         connect:{state:'waiting',id:'fake'},
         status:{state:'confirm',username:'example',id:'fake',confirmation:'confirm'},
+        prerequisites:{state:'references',checkedAt:new Date().toISOString(),observed:{
+          companyVisible:false,ledgerVisible:true,currency:true,calendar:true,ledger:false}},
         inspect:{state:'planned',username:'example',id:'fake',approval:'example',plan:{
           matches:false,blockers:[],record:{Name:'Summit Components',LanguageId:'en-us',AddressStreet:'Example',
             AddressCity:'Denver',AddressState:'CO',AddressZipCode:'80202',AddressCountryRegionId:'USA'}}},
@@ -176,6 +178,16 @@ try {
       }
       return route.fulfill({json:replies[request.action]})
     })
+    await button('Review Finance connection').click()
+    await button('Sign in to Finance').click()
+    await button('Check prerequisites').click()
+    const references=setup.getByRole('region',{name:'Finance prerequisite results'})
+    await expect(references).toContainText('Company ledger · SC01 · Visible')
+    await expect(references).toContainText('Chart of accounts · Group · Not visible')
+    await expect(references).toContainText('Review the existing company or ledger')
+    await expect(references).toContainText('cannot prove a code is available')
+    expect(requests.splice(0)).toEqual(['prepare','connect','status','prerequisites'])
+    await expect(button('Create SC01 in Finance')).toHaveCount(0)
     await button('Review Finance connection').click()
     await button('Sign in to Finance').click()
     await button('Inspect company').click()
