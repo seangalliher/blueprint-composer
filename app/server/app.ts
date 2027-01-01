@@ -17,6 +17,9 @@ import { buildReference, connectorSetup } from './desktop-build.js'
 import { invoiceFinanceGap } from '../src/domain/invoice-readiness.js'
 import { buildProgress } from './build-progress.js'
 import { financeMapping } from './finance-mapping.js'
+import { registration } from '../src/domain/erp-mcp.js'
+import { financeRequest } from '../src/domain/core-finance-starter.js'
+import { isDeepStrictEqual } from 'node:util'
 import { creationEnabled, erpSession, readRegistration } from './erp-mcp.js'
 import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
@@ -528,13 +531,28 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     save:entry=>store.saveCreationAttempt(entry),
     enabled:(scope,target,user)=>creationEnabled(configuration.dataDirectory,scope,target,user),
   })
-  app.post('/api/finance/mapping',(req,res)=>{
+  const mappingOrigin:RequestHandler=(req,res,next)=>{
     res.setHeader('Cache-Control','no-store')
     if(!req.headers.origin || !configuration.allowedOrigins.has(req.headers.origin) || !req.is('application/json') ||
       req.headers.origin!=='http://'+req.headers.host || !['127.0.0.1:'+configuration.port,'localhost:'+configuration.port].includes(req.headers.host ?? '')){
       res.status(403).json({state:'blocked'})
       return
     }
+    next()
+  }
+  app.post('/api/company-blueprints/core-finance/mapped',mappingOrigin,(req,res)=>{
+    if(!packaged || oidcAuthenticator)return res.status(403).json({state:'desktop'})
+    const {target,company}=z.strictObject({target:registration,company:financeRequest}).parse(req.body)
+    const current=financeMapping(configuration.dataDirectory,{action:'inspect'})
+    if(current.state!=='configured' || !isDeepStrictEqual(current.target,target)){
+      return res.status(409).json({code:'TARGET_CHANGED',message:'Review the saved sandbox again.'})
+    }
+    if(company.entity===target.companyId.toUpperCase()){
+      return res.status(409).json({code:'LOOKUP_COMPANY',message:'Choose a new legal entity code.'})
+    }
+    res.json(store.startFinanceCompany(company,current.target.environment.toLowerCase()))
+  })
+  app.post('/api/finance/mapping',mappingOrigin,(req,res)=>{
     if(!packaged || oidcAuthenticator)return res.json({state:'desktop'})
     res.json(financeMapping(configuration.dataDirectory,req.body))
   })

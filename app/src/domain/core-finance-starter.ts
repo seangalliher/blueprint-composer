@@ -12,12 +12,12 @@ export const financeRequest=z.strictObject({
   calendar:name, ledger:name,
   paths:z.array(z.enum(financePaths)).min(1).max(financePaths.length).refine(a=>new Set(a).size===a.length),
 })
-export function financeStarter(input: z.infer<typeof financeRequest>) {
+export function financeStarter(input: z.infer<typeof financeRequest>,environmentId='') {
   const {policy,foundation,application,technology}=packs['Core Finance']
   const {owner,country,currency,calendar,ledger}=input
   return design.parse({
     pack:'Core Finance', environment:'Dynamics 365', policy,foundation,application,technology,
     owner,country,currency,calendar,ledger,financeAreas:financePaths.filter(path=>input.paths.includes(path)),
-    core:emptyFoundation(input.entity),
+    core:{...emptyFoundation(input.entity),environmentId},
   })
 }
