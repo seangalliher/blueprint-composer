@@ -1,3 +1,4 @@
+import { FinanceBuildScope } from './FinanceBuildScope'
 import { FinancePreview } from './FinancePreview'
 import { useState } from 'react'
 import { financeOrigin, financeRequest } from '../domain/core-finance-starter'
@@ -7,7 +8,10 @@ import { Modal } from '../ui/Controls'
 import { ApiResponseError, requestJson } from '../ui/workbench'
 import type { MappingState } from '../domain/erp-mcp'
 
+const defaults={currency:'USD',calendar:'Fiscal',ledger:'Shared'}
+
 export function FinanceStarter({created,disabled}:{created:(company:Company)=>void;disabled:boolean}) {
+  const [values,change]=useState(defaults)
   const [paths,select]=useState<readonly string[]>(financePaths)
   function toggle(path:string){
     select(current=>financePaths.filter(p=>p===path?!current.includes(p):current.includes(p)))
@@ -28,7 +32,7 @@ export function FinanceStarter({created,disabled}:{created:(company:Company)=>vo
     finally{wait(false)}
   }
   return <>
-    <button disabled={disabled} className="pf-primary" onClick={()=>{say('');review(undefined);pick(false);select(financePaths);show(true)}}>Start with Core Finance</button>
+    <button disabled={disabled} className="pf-primary" onClick={()=>{say('');review(undefined);pick(false);select(financePaths);change(defaults);show(true)}}>Start with Core Finance</button>
     {open && <Modal className="company-design finance-starter" title="Start a company from Core Finance" titleId="finance-starter" onClose={()=>{if(!busy)show(false)}}>
       <form onSubmit={async event=>{
         event.preventDefault()
@@ -53,7 +57,9 @@ export function FinanceStarter({created,disabled}:{created:(company:Company)=>vo
         }
         finally {wait(false)}
       }}>
-        <FinancePreview paths={paths} toggle={toggle} disabled={busy || disabled}/>
+        <FinancePreview paths={paths} toggle={toggle} disabled={busy || disabled}>
+          <FinanceBuildScope paths={paths} values={values}/>
+        </FinancePreview>
         <fieldset className="pf-form" disabled={busy || disabled}>
           <legend>Dynamics 365 Finance · v{financeOrigin.version}</legend>
           <p>Create a local model. Review these proposed values before connecting to Finance.</p>
@@ -68,9 +74,9 @@ export function FinanceStarter({created,disabled}:{created:(company:Company)=>vo
           <strong>General ledger</strong>
           <p>These are example references. Confirm the names in your environment.</p>
           <div className="finance-fields">
-            <label>Accounting currency<input name="currency" defaultValue="USD" pattern="[A-Za-z]{3}" maxLength={3} required/></label>
-            <label>Fiscal calendar<input name="calendar" defaultValue="Fiscal" maxLength={160} required/></label>
-            <label>Chart of accounts<input name="ledger" defaultValue="Shared" maxLength={160} required/></label>
+            <label>Accounting currency<input name="currency" value={values.currency} onChange={e=>change({...values,currency:e.target.value})} pattern="[A-Za-z]{3}" maxLength={3} required/></label>
+            <label>Fiscal calendar<input name="calendar" value={values.calendar} onChange={e=>change({...values,calendar:e.target.value})} maxLength={160} required/></label>
+            <label>Chart of accounts<input name="ledger" value={values.ledger} onChange={e=>change({...values,ledger:e.target.value})} maxLength={160} required/></label>
           </div>
           <div className="finance-destination">
             <button type="button" onClick={inspect}>{target?'Refresh saved sandbox':'Review saved sandbox'}</button>
