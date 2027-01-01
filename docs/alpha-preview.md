@@ -9,6 +9,8 @@ In Home, choose **Explore blueprints → Core Finance · v1**. Name the company,
 For a company you created without a blueprint, choose **Use Core Finance**. Review Record to report, Source to pay and Order to cash. Alternatively, **Choose paths** starts with no paths selected. Enter the design owner, country, currency, fiscal calendar and chart of accounts, then choose **Review** and **Save local draft**. In the company tree, expand **Record to report → Apps → Dynamics 365 Finance** and open **GL · Chart of accounts**. A planned path shows scope. It does not add processes or change Finance.
 
 
+After a sandbox invoice check, open **Finance configuration → Refresh local history → Previous Studio checks**. The saved draft and test results appear alongside Finance build history. Check the design and target match separately from the expected outcome and shutdown confirmation. A matching design can still have an unexpected result. A draft alone proves neither test completion nor shutdown. Open Studio to check current status.
+
 **First visit?** [Set up Composer](#local-setup), then [walk through a
 short delivery](first-blueprint.md). The included example lets you change
 a real decision in the design using fictional records. It needs no sign-in.

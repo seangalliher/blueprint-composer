@@ -1,0 +1,35 @@
+import type { CompanyView } from '../domain/company-design'
+
+type Run=NonNullable<import('../domain/invoice-check-receipt').CheckReceipt['run']>
+export function InvoiceOutcome({run}:{run:Run}){
+  const label=(key:string)=>key==='present'?'note present':key==='absent'?'note absent':'inconclusive'
+  const verdict=run.observed==='unknown'?'Inconclusive':run.expected===run.observed?'Matched expectation':'Unexpected result'
+  return verdict+' · Expected '+label(run.expected)+' · Observed '+label(run.observed)+' · Workflow disabled'
+}
+
+export function InvoiceHistory({view,process}:{view:CompanyView;process?:string}){
+  const history=view.invoiceChecks?.filter(entry=>entry.company===view.current.company.id &&
+    (process===undefined || entry.process===process)) ?? []
+  if(!history.length)return null
+  const latest=view.history[0]
+  return <details>
+    <summary>Previous Studio checks · {history.length}</summary>
+    <p>Saved invoice checks show what happened at test time. Open Studio to confirm the current workflow status.</p>
+    {history.map(item=>{
+      const linked=view.current.processes.find(p=>p.id===item.process)
+      const matches=latest?.version===item.version && latest.fingerprint===item.fingerprint &&
+        view.fingerprint===item.fingerprint && linked?.revision===item.blueprintVersion &&
+        item.entity===view.current.company.entity && item.environment.toLowerCase()===latest.draft.core?.environmentId?.toLowerCase()
+      return <section key={item.url}>
+        <h4>{linked?.name ?? 'Former invoice process'}</h4>
+        <p>{matches?'Matches this design':'Different design or target'} · {item.entity} · Company v{item.version} · Blueprint v{item.blueprintVersion}</p>
+        <p>Draft verified {new Date(item.created).toLocaleString()}</p>
+        {item.run ? <>
+          <p><InvoiceOutcome run={item.run}/></p>
+          <p>Shutdown confirmed at test time · {new Date(item.run.checked).toLocaleString()}</p>
+        </> : <p>Draft recorded. Test and shutdown unconfirmed.</p>}
+        <a href={item.url} target="_blank" rel="noreferrer">Open verified draft in Studio ↗</a>
+      </section>
+    })}
+  </details>
+}

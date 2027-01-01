@@ -333,10 +333,12 @@ try {
     await expect(page.getByRole('dialog')).toContainText('Saved locally')
     let sandbox
     let expired=true
+    let savedCheck
     await page.route('**/api/company-design/*',async route=>{
       const response=await route.fetch()
       const data=await response.json()
       sandbox=data.history[0].draft.core.environmentId
+      if(savedCheck)data.invoiceChecks=[savedCheck]
       const step={version:2,current:false,state:'confirmed',started:new Date(Date.now()-1800000).toISOString()}
       data.buildProgress={status:'ready',company:step,ledger:step,check:{checkedAt:new Date(Date.now()-(expired?1000000:0)).toISOString(),
         comparison:{ledger:true,country:true,currency:true,calendar:true}}}
@@ -404,6 +406,28 @@ try {
     await expect(page.getByText(/Unexpected result .* Workflow disabled/)).toBeVisible()
     await expect(button('Activate, run once and disable')).toHaveCount(0)
     expect(effects[1]).toEqual({id:'verified',confirm:'activate-run-disable',expected:'absent'})
+    expect(effects).toHaveLength(2)
+    const input=validations[0]
+    savedCheck={company:input.company,process:input.process,entity:'SC01',environment:sandbox,
+      version:input.version,blueprintVersion:input.blueprintVersion,fingerprint:input.fingerprint,
+      created:new Date().toISOString(),url:'https://copilotstudio.microsoft.com/environments/'+sandbox+'/flows/'+crypto.randomUUID(),
+      run:{expected:'absent',observed:'present',disabled:true,checked:new Date().toISOString()}}
+    await nav('Home')
+    await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
+    await button('Finance configuration').click()
+    await setup.getByText('Previous Studio checks · 1').click()
+    await expect(setup.getByText(/Matches this design · SC01/)).toBeVisible()
+    await expect(setup.getByText(/Unexpected result .* Workflow disabled/)).toBeVisible()
+    await expect(setup.getByText(/Shutdown confirmed at test time/)).toBeVisible()
+    await shot('Finance-and-Studio-history')
+    savedCheck={...savedCheck,environment:crypto.randomUUID()}
+    await setup.getByRole('button',{name:'Refresh local history'}).click()
+    await expect(setup.getByText(/Different design or target · SC01/)).toBeVisible()
+    savedCheck={...savedCheck,environment:sandbox,version:1,run:undefined}
+    await setup.getByRole('button',{name:'Refresh local history'}).click()
+    await expect(setup.getByText(/Different design or target · SC01/)).toBeVisible()
+    await expect(setup.getByText(/Test and shutdown unconfirmed/)).toBeVisible()
+    await expect(setup.getByText(/Shutdown confirmed at test time/)).toHaveCount(0)
     expect(effects).toHaveLength(2)
     expect(requests).toHaveLength(10)
     console.log('Finance setup simulation, library retry, company invoice draft and changed dependencies passed')

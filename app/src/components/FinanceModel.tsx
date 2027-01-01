@@ -1,3 +1,4 @@
+import { InvoiceHistory } from './InvoiceHistory'
 import { SequenceReview } from './SequenceReview'
 import { StructureReview } from './StructureReview'
 import { buildMessage,stepStatus } from '../domain/build-progress'
@@ -46,6 +47,7 @@ export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBu
       </>}
       <button type="button" onClick={refreshBuild}>Refresh local history</button>
     </section>}
+    {view && <InvoiceHistory view={view}/>}
     {view && <ErpCheck key={revision.version+view.fingerprint} view={view} after refreshBuild={refreshBuild}/>}
     {core.mode==='New company' && <p>Initial ledger · Reporting currency follows accounting currency ({d.currency}).</p>}
     <p>{d.financeAreas?.join(' · ')}</p>

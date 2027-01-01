@@ -1,3 +1,4 @@
+import { InvoiceHistory, InvoiceOutcome } from './InvoiceHistory'
 import { comparisonWindow, invoiceFinanceGap } from '../domain/invoice-readiness'
 import { useEffect, useState } from 'react'
 import type { CompanyView } from '../domain/company-design'
@@ -8,12 +9,6 @@ import { requestJson } from '../ui/workbench'
 type Target={host:string;account:string;signInKey:string;environment:string}
 type Result={id:string;name:string;entity:string;version:number;reference:string;host:string}
 type Run=NonNullable<import('../domain/invoice-check-receipt').CheckReceipt['run']>
-function outcome(run:Run){
-  const label=(key:string)=>key==='present'?'note present':key==='absent'?'note absent':'inconclusive'
-  const verdict=run.observed==='unknown'?'Inconclusive':run.expected===run.observed?'Matched expectation':'Unexpected result'
-  return verdict+' · Expected '+label(run.expected)+' · Observed '+label(run.observed)+' · Workflow disabled'
-}
-
 export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocked}:{
   view:CompanyView;process:string;blueprintVersion:number;review:()=>void;blocked:boolean
 }){
@@ -24,7 +19,6 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
   const [draft,save]=useState<{id:string;url:string}>()
   const [run,record]=useState<Run>()
   const [stopped,stop]=useState(false)
-  const history=view.invoiceChecks?.filter(entry=>entry.process===process) ?? []
   const scope=ledgerSelection(view,true)
   const progress=view.buildProgress
   const check=progress?.check
@@ -97,14 +91,7 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
   return <details>
     <summary>Check Finance connection · {view.current.company.entity}</summary>
     <p>Test one part of the invoice process in a sandbox. The workflow reads Finance to check for an existing test note. No posting, payments or messages.</p>
-    {history.length>0 && <details>
-      <summary>Previous Studio checks · {history.length}</summary>
-      {history.map(item=><section key={item.url}>
-        <p>{item.entity} · Company v{item.version} · Blueprint v{item.blueprintVersion} · {new Date(item.created).toLocaleString()}</p>
-        <a href={item.url} target="_blank" rel="noreferrer">Open verified draft in Studio ↗</a>
-        <p>{item.run?outcome(item.run):'Draft recorded. Test and shutdown unconfirmed.'}</p>
-      </section>)}
-    </details>}
+    <InvoiceHistory view={view} process={process}/>
     {!scope || (!ready && !run && !busy && !stopped) ? <>
       <p role="status">{gap}</p>
       {draft && <p><a href={draft.url} target="_blank" rel="noreferrer">Open verified draft in Studio ↗</a> · A draft already exists. Inspect it before creating another.</p>}
@@ -144,7 +131,7 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
         <button disabled={busy || blocked}>Activate, run once and disable</button>
       </form>}
       {busy && <p role="status">{draft?'Checking the run and shutdown…':'Creating and verifying the draft…'}</p>}
-      {run && <p role="status">{outcome(run)}</p>}
+      {run && <p role="status"><InvoiceOutcome run={run}/></p>}
     </>}
     {message && <p role="alert">{message}</p>}
     </>}
