@@ -4,6 +4,7 @@ import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
+import { FinancePreview } from './FinancePreview'
 import { FinanceModel, type FinanceFocus } from './FinanceModel'
 import { CompanyProcessMap } from './CompanyProcessMap'
 import { CompanyInvoiceCheck } from './CompanyInvoiceCheck'
@@ -367,7 +368,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
         <h2>Shared processes</h2>
         {pool.length>0 && searchField}
         {tree}
-        {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
+        {!visible.length && (!!term || !planned.length) && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
       </section>
       {inspector}
     </div>
@@ -411,7 +412,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
         </div>
         {mode.byType?<ObjectDirectory processes={visible} objects={objects} selected={selection} active={mode.object} term={term} choose={chooseObject} select={select}/>:tree}
         {assets.failed && <p role="status">Existing asset links unavailable. Showing saved designs.</p>}
-        {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
+        {!visible.length && (!!term || !planned.length) && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
         <h2>Company design</h2>
         {planned.length>0 && local.length>0 && <button aria-pressed={seePlan} onClick={()=>{overview();reviewPlan(!seePlan)}}>{seePlan?'Show processes':'Finance configuration'}</button>}
         {structure}
@@ -428,7 +429,17 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
             {object && <><ChevronRight/><span>{object.title}</span></>}
           </div>
           {plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
-            <FinanceModel refreshBuild={()=>reloadBuild(n=>n+1)} view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/> : local.length>0 ? <>
+            <>
+              {!local.length && <div className="desk-modes" role="group" aria-label="Company design view">
+                <button aria-pressed={!seePlan} onClick={()=>reviewPlan(false)}><Box/>Building</button>
+                <button aria-pressed={seePlan} onClick={()=>reviewPlan(true)}>Finance configuration</button>
+              </div>}
+              {!seePlan && <FinancePreview saved paths={planned} disabled={false} toggle={path=>{
+                if(path==='Order to cash')reviewPlan(true)
+                else setSetup(path==='Record to report'?'ledger':{key:'payables'})
+              }}/>}
+              <div hidden={!seePlan}><FinanceModel refreshBuild={()=>reloadBuild(n=>n+1)} view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/></div>
+            </> : local.length>0 ? <>
             <div className="desk-modes" role="group" aria-label="Process view">
               <button aria-pressed={!showMap && spatial} onClick={()=>{mapView(false);setSpatial(true)}}><Box/>3D Explorer</button>
               <button aria-pressed={showMap} onClick={()=>mapView(true)}><Network/>Process map</button>
@@ -460,9 +471,21 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
           <strong>{floor?'Business area':org?.entity?'Legal entity · '+org.entity:'Company · Local model'}</strong>
           <h2>{floor || companyName}</h2>
           {planned.length>0 && !floor && !local.length && <p>Local company design · {planned.length} planned paths</p>}
-          <div className="desk-metrics">
+          {foundation && planned.length>0 && !local.length ? <>
+            <h3>Dynamics 365 Finance</h3>
+            <p>Planned ledger · {foundation.ledger} · {foundation.currency}</p>
+            <p>Fiscal calendar · {foundation.calendar}</p>
+            {!seePlan && <>
+              <button onClick={()=>setSetup('areas')}>Edit scope <ArrowRight/></button>
+              <button onClick={()=>reviewPlan(true)}>Review setup and build history <ArrowRight/></button>
+            </>}
+            <h3>Business processes</h3>
+            <p>Choose a blueprint, a catalog process or your own procedure.</p>
+            <button onClick={()=>go('Business Process Catalog')}>Browse catalog <ArrowRight/></button>
+            {guide}
+          </> : <div className="desk-metrics">
             <span>Processes<b>{scope.length}</b></span><span>Agent steps<b>{steps}</b></span><span>Workflow links<b>{linked}</b></span>
-          </div>
+          </div>}
           {local.length>0 && <><h3>{floor?'Processes':'Business areas'}</h3>
             {floor?scopedMatches.map(p=><button key={p.id} onClick={()=>select(p.id)}><Network/>{p.name}<ArrowRight/></button>):
               groups.filter(a=>scopedMatches.some(p=>p.businessArea===a)).map(a=><button key={a} onClick={()=>{focusArea(a);navigate(company)}}><Layers/>{a}<ArrowRight/></button>)}</>}

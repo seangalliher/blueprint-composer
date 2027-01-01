@@ -24,3 +24,4 @@
 .pf .finance-starter .finance-paths label{padding:6px;font-size:14px}
 .pf .finance-starter .finance-fields:last-of-type label:last-child{grid-column:1/-1}
 html[data-theme="dark"] .finance-plot canvas{color:var(--pbc-wire)}
+.desk-canvas>.finance-preview{flex:1;margin:10px}
