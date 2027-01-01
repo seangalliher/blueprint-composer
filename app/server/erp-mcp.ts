@@ -46,7 +46,7 @@ const command = z.discriminatedUnion('action',[
   z.strictObject({action:z.enum(['status','cancel']),id:z.uuid()}),
   z.strictObject({action:z.literal('ledger'),id:z.uuid(),approval:z.uuid(),code:ledgerScope.shape.entity,ownerConfirmed:z.literal(true)}),
   z.strictObject({action:z.literal('invoiceCollisions'),id:z.uuid(),confirmation:z.uuid()}),
-  z.strictObject({action:z.literal('invoiceRecords'),id:z.uuid(),confirmation:z.uuid(),keys:invoiceKeys}),
+  z.strictObject({action:z.literal('invoiceRecords'),id:z.uuid(),confirmation:z.uuid(),keys:invoiceKeys,identity:z.literal(true).optional()}),
   z.strictObject({action:z.literal('inspectLedger'),id:z.uuid(),confirmation:z.uuid()}),
   z.strictObject({action:z.literal('create'),id:z.uuid(),approval:z.uuid(),code:ledgerScope.shape.entity,ownerConfirmed:z.literal(true)}),
   z.strictObject({action:z.literal('inspect'),id:z.uuid(),confirmation:z.uuid()}),
@@ -231,7 +231,7 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
           end(job)
           return fresh?{state:'invoiceCollisions',visible,checkedAt:new Date().toISOString()}:stopped(stale)
         }
-        const result=await invoiceRead(job.target,job.scope,cmd.keys,job.auth.token,job.controller.signal,eligible)
+        const result=await invoiceRead(job.target,job.scope,cmd.keys,job.auth.token,job.controller.signal,eligible,undefined,cmd.identity===true)
         const fresh=eligible()
         end(job)
         return fresh?{state:'invoiceRecords',result,checkedAt:new Date().toISOString()}:stopped(stale)

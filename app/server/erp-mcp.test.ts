@@ -228,7 +228,8 @@ describe('sandbox invoice record review',()=>{
     }
     const run=(valid=()=>true,input=keys)=>reviewInvoiceRecords(target,after,input,'test',new AbortController().signal,valid,reader)
     const collisions=(valid=()=>true)=>checkInvoiceCollisions(target,after,'test',new AbortController().signal,valid,reader)
-    return {calls,run,collisions}
+    const identity=(valid=()=>true)=>reviewInvoiceRecords(target,after,keys,'test',new AbortController().signal,valid,reader,true)
+    return {calls,run,collisions,identity}
   }
   it('looks for the fixed rehearsal IDs without accepting client filters or returning Finance data',async()=>{
     const vendor={dataAreaId:'nw02',VendorAccountNumber:'DEMO-V-1'}
@@ -242,6 +243,28 @@ describe('sandbox invoice record review',()=>{
     await expect(prepareReader([[{...vendor,dataAreaId:'USMF'}]]).collisions()).rejects.toThrow()
     await expect(prepareReader([[vendor,vendor]]).collisions()).rejects.toThrow()
     await expect(prepareReader([[vendor],[],[]]).collisions(()=>false)).rejects.toThrow()
+  })
+  it('compares private identity fields only when requested and returns no values',async()=>{
+    const draft={...header,HeaderReference:'internal-header',InvoiceAccount:"private-vendor's-account"}
+    const pending={...status,InvoiceAccount:draft.InvoiceAccount}
+    const {calls,identity}=prepareReader([[draft],[pending],[line]])
+    expect(await identity()).toBe('identityMatched')
+    expect(calls).toHaveLength(3)
+    expect(calls[0]).toContain('HeaderReference, InvoiceAccount FROM VendorInvoiceHeaders')
+    expect(calls[1]).toContain('InvoiceAccount FROM VendInvoiceInfoTableBiEntities')
+    expect(calls.join(' ')).not.toMatch(/private-vendor|internal-header|Note|Amount|USMF/i)
+    expect(await prepareReader([[draft],[pending],[line]]).run()).toBe('header')
+    for(const value of [null,'','  ',42,undefined]){
+      expect(await prepareReader([[{...draft,HeaderReference:value}]]).identity()).toBe('reference')
+      expect(await prepareReader([[{...draft,InvoiceAccount:value}]]).identity()).toBe('account')
+    }
+    const other=prepareReader([[draft],[{...pending,InvoiceAccount:'different'}],[line]])
+    expect(await other.identity()).toBe('account')
+    expect(other.calls).toHaveLength(2)
+    expect(await prepareReader([[draft],[{...pending,dataAreaId:'USMF'}]]).identity()).toBe('status')
+    expect(await prepareReader([[draft],[pending],[]]).identity()).toBe('order')
+    let count=0
+    await expect(prepareReader([[draft],[pending],[line]]).identity(()=>++count<5)).rejects.toThrow()
   })
   it('uses only the intended entity and three fixed, bounded queries',async()=>{
     const {calls,run}=prepareReader()
@@ -294,6 +317,11 @@ describe('sandbox invoice record review',()=>{
     expect(await run(cmd)).toMatchObject({state:'invoiceRecords',result:'matched'})
     expect(await run(cmd)).toMatchObject({state:'stopped'})
     expect(read).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenLastCalledWith(expect.anything(),after,keys,expect.anything(),expect.anything(),expect.anything(),undefined,false)
+    const extended={...await startInvoice(),identity:true}
+    expect(await run(extended)).toMatchObject({state:'invoiceRecords'})
+    expect(read).toHaveBeenLastCalledWith(expect.anything(),after,keys,expect.anything(),expect.anything(),expect.anything(),undefined,true)
+    expect(await run(extended)).toMatchObject({state:'stopped'})
     const {id,confirmation}=await startInvoice()
     const probe={action:'invoiceCollisions',id,confirmation}
     expect(await run({...probe,keys})).toMatchObject({state:'stopped'})

@@ -168,7 +168,7 @@ export async function checkInvoiceCollisions(target:Registration, selection:Ledg
 
 // Use the saved company for both the session's query context and every returned row.
 export async function reviewInvoiceRecords(target:Registration, selection:LedgerScope, input:InvoiceKeys,
-  token:string, signal:AbortSignal, valid:()=>boolean, send=fetch):Promise<RecordReview>{
+  token:string, signal:AbortSignal, valid:()=>boolean, send=fetch, identity=false):Promise<RecordReview>{
   const scope=ledgerScope.safeExtend({afterSetup:z.literal(true)}).parse(selection)
   const {invoice,order}=invoiceKeys.parse(input)
   function guard(){
@@ -179,21 +179,34 @@ export async function reviewInvoiceRecords(target:Registration, selection:Ledger
   const {read}=await openConnection({...target,companyId:scope.entity},token,signal,send,90000)
   const code=z.string().refine(v=>v.toUpperCase()===scope.entity)
   const where=" WHERE dataAreaId = '"+scope.entity+"' AND "
-  async function matches(sql:string,row:z.ZodType){
+  async function one<T extends z.ZodType>(sql:string,row:T){
     guard()
     const data=await read(sql)
     guard()
-    return z.tuple([row]).safeParse(data).success
+    return z.tuple([row]).safeParse(data).data?.[0]
   }
-  if(!await matches("SELECT TOP 2 dataAreaId, InvoiceNumber, PurchaseOrderNumber, Currency, VendorInvoiceReviewStatus FROM VendorInvoiceHeaders"+
-    where+"InvoiceNumber = '"+invoice+"'",z.strictObject({dataAreaId:code,InvoiceNumber:z.literal(invoice),
-      PurchaseOrderNumber:z.literal(order),Currency:z.literal('USD'),VendorInvoiceReviewStatus:z.literal('Draft')})))return 'header'
-  if(!await matches("SELECT TOP 2 dataAreaId, Num, PurchId, VendInvoiceSaveStatus, ParmJobStatus FROM VendInvoiceInfoTableBiEntities"+
-    where+"Num = '"+invoice+"' AND PurchId = '"+order+"'",z.strictObject({dataAreaId:code,Num:z.literal(invoice),
-      PurchId:z.literal(order),VendInvoiceSaveStatus:z.literal('Pending'),ParmJobStatus:z.literal('ContainErrors')})))return 'status'
-  if(!await matches("SELECT TOP 2 dataAreaId, PurchaseOrderNumber FROM PurchaseOrderLinesV2"+
+  // Keep the limited query free of account fields. Only compare private values
+  // in memory, never interpolate the returned account into a second query.
+  const header=z.strictObject({dataAreaId:code,InvoiceNumber:z.literal(invoice),
+    PurchaseOrderNumber:z.literal(order),Currency:z.literal('USD'),VendorInvoiceReviewStatus:z.literal('Draft')})
+  const status=z.strictObject({dataAreaId:code,Num:z.literal(invoice),PurchId:z.literal(order),
+    VendInvoiceSaveStatus:z.literal('Pending'),ParmJobStatus:z.literal('ContainErrors')})
+  const invoiceRow=await one("SELECT TOP 2 dataAreaId, InvoiceNumber, PurchaseOrderNumber, Currency, VendorInvoiceReviewStatus"+
+    (identity?", HeaderReference, InvoiceAccount":"")+" FROM VendorInvoiceHeaders"+where+"InvoiceNumber = '"+invoice+"'",
+    identity?header.extend({HeaderReference:z.unknown().optional(),InvoiceAccount:z.unknown().optional()}):header)
+  if(!invoiceRow)return 'header'
+  const present=z.string().refine(value=>value.trim().length>0)
+  if(identity && (!('HeaderReference' in invoiceRow) || !present.safeParse(invoiceRow.HeaderReference).success))return 'reference'
+  const account='InvoiceAccount' in invoiceRow?invoiceRow.InvoiceAccount:undefined
+  if(identity && !present.safeParse(account).success)return 'account'
+  const statusRow=await one("SELECT TOP 2 dataAreaId, Num, PurchId, VendInvoiceSaveStatus, ParmJobStatus"+
+    (identity?", InvoiceAccount":"")+" FROM VendInvoiceInfoTableBiEntities"+where+"Num = '"+invoice+"' AND PurchId = '"+order+"'",
+    identity?status.extend({InvoiceAccount:z.unknown().optional()}):status)
+  if(!statusRow)return 'status'
+  if(identity && (!('InvoiceAccount' in statusRow) || statusRow.InvoiceAccount!==account))return 'account'
+  if(!await one("SELECT TOP 2 dataAreaId, PurchaseOrderNumber FROM PurchaseOrderLinesV2"+
     where+"PurchaseOrderNumber = '"+order+"'",z.strictObject({dataAreaId:code,PurchaseOrderNumber:z.literal(order)})))return 'order'
-  return 'matched'
+  return identity?'identityMatched':'matched'
 }
 
 export async function compareFinance(target:Registration, selected:LedgerScope, token:string, signal:AbortSignal,

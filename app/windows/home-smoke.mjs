@@ -255,7 +255,7 @@ try {
         connect:{state:'waiting',id:'fake'},
         status:{state:'confirm',username:'example',id:'fake',confirmation:'confirm'},
         invoiceCollisions:{state:'invoiceCollisions',visible:{vendor:true,order:false,invoice:false},checkedAt:new Date().toISOString()},
-        invoiceRecords:{state:'invoiceRecords',result:'matched',checkedAt:new Date().toISOString()},
+        invoiceRecords:{state:'invoiceRecords',result:request.identity===true?'identityMatched':'matched',checkedAt:new Date().toISOString()},
         prerequisites:{state:'references',checkedAt:new Date().toISOString(),observed:{
           companyVisible:false,ledgerVisible:true,currency:true,calendar:true,ledger:false}},
         inspect:{state:'planned',username:'example',id:'fake',approval:'example',plan:{
@@ -438,8 +438,14 @@ try {
     await expect(page.getByText(/Invoice, error status and single order line matched/)).toBeVisible()
     await expect(button('Check again')).toBeVisible()
     await expect(page.getByText(/Administrator mapping · Verify/)).not.toBeVisible()
+    await expect(page.getByText(/account and test note remain unchecked/)).toBeVisible()
+    await button('Check again').click()
+    await button('Sign in to Finance').click()
+    await button('Check records and identity in SC01').click()
+    await expect(page.getByText(/Invoice accounts match/)).toBeVisible()
     await shot('Invoice-record-review')
     await field('Purchase order').fill('PO-3')
+    await expect(page.getByText(/Invoice accounts match/)).toHaveCount(0)
     await expect(page.getByText(/Invoice, error status and single order line matched/)).toHaveCount(0)
     await field('Purchase order').fill('PO-2')
     const validations=[]
@@ -456,6 +462,7 @@ try {
     await button('Review Studio target').click()
     await expect(button('Validate check in Studio')).toBeVisible()
     await field('Purchase order').fill('PO-3')
+    await expect(page.getByText(/Invoice accounts match/)).toHaveCount(0)
     await expect(button('Validate check in Studio')).toHaveCount(0)
     await field('Purchase order').fill('PO-2')
     await button('Review Studio target').click()
@@ -509,7 +516,7 @@ try {
     await expect(setup.getByText(/Test and shutdown unconfirmed/)).toBeVisible()
     await expect(setup.getByText(/Shutdown confirmed at test time/)).toHaveCount(0)
     expect(effects).toHaveLength(2)
-    expect(requests.slice(10)).toEqual(['prepare','connect','status','invoiceCollisions','prepare','connect','status','invoiceRecords'])
+    expect(requests.slice(10)).toEqual(['prepare','connect','status','invoiceCollisions','prepare','connect','status','invoiceRecords','prepare','connect','status','invoiceRecords'])
     console.log('Finance setup simulation, library retry, company invoice draft and changed dependencies passed')
     break walkthrough
   }
