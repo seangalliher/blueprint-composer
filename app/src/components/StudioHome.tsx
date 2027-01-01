@@ -1,4 +1,4 @@
-import { Settings, ChartNoAxesCombined, PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { Settings, ChartNoAxesCombined, PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
 import { EnterpriseCanvas } from './EnterpriseCanvas'
 import { EnterpriseBranch } from './EnterpriseBranch'
 import { HomeScope, type ScopeProps } from './HomeScope'
@@ -117,10 +117,9 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const [reveal,revealItem]=useState(0)
   const inspectorRef=useRef<HTMLElement>(null)
   const [collapsed,collapse]=useState(false)
-  const [shelf,browseShelf]=useState(false)
-  const [filter,filterShelf]=useState('')
+  const [filter,filterTree]=useState('')
   const searchBox=useRef<HTMLInputElement>(null)
-  const shelfBox=useRef<HTMLInputElement>(null)
+  const treeFilter=useRef<HTMLInputElement>(null)
   useEffect(()=>{
     if(!company || sample)return
     function find(event:KeyboardEvent){
@@ -128,11 +127,11 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
         document.querySelector('dialog[open],[aria-modal=true]'))return
       event.preventDefault()
       collapse(false)
-      requestAnimationFrame(()=>{const box=shelf && !library?shelfBox.current:searchBox.current;box?.focus();box?.select()})
+      requestAnimationFrame(()=>{const box=searchBox.current??treeFilter.current;box?.focus();box?.select()})
     }
     window.addEventListener('keydown',find)
     return ()=>window.removeEventListener('keydown',find)
-  },[company,library,sample,shelf])
+  },[company,library,sample])
   const [showMap,mapView]=useState(false)
   const [workflow,showWorkflow]=useState<boolean>()
   const {companies,adoptions}=directory
@@ -166,14 +165,14 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     visitDesign(p,tab,step,rehearsal.bookmark())
   }
   const assets=useExistingAssets(sample || !org || library)
-  const mode:DirectoryChoice=choice?.company===company ? choice : {company,item:'company',byType:false,lens:'All'}
+  const mode:DirectoryChoice=choice?.company===company ? choice : {company,item:'company',lens:'All'}
   const update=(patch:Partial<DirectoryChoice>)=>{
     if(patch.item){inspectResult(undefined);revealItem(n=>n+1)}
     setChoice({...mode,...patch})
   }
   const matches=(s:string)=>s.toLowerCase().includes(term.trim().toLowerCase())
   const companyName=org && companyLabel(org)
-  const stepTitle=library?'Add a blueprint':companyName
+  const stepTitle=library?'Blueprint Library':companyName
   if(sample) return <section className="studio-home"><h1>Northwind</h1><p>Explore the sample organization without changing your companies.</p>
     <button onClick={visit}>Start guided tour</button><button onClick={()=>go('Company model')}>Explore company model</button></section>
   const browse=<button onClick={()=>go('Blueprint library')}><Boxes/>All library designs</button>
@@ -278,7 +277,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   }
   const index=companyIndex(org,local,blueprints,plans,origins,assets.items)
   const allObjects=[...index.objects.values()]
-  const object=mode.byType && activeKey.startsWith('object:')?index.objects.get(activeKey.slice(7)):undefined
+  const object=activeKey.startsWith('object:')?index.objects.get(activeKey.slice(7)):undefined
   const matchesProcess=(p:ManagedProcess)=>matches(p.name+' '+p.businessArea+' '+p.ownerRole)
   const objects=library?allObjects:allObjects.filter(o=>matches(o.title+' '+o.kind) || o.uses.some(u=>matchesProcess(u.entry.p)))
   const searchHits=new Set(objects.flatMap(o=>o.uses.map(u=>u.entry.p.id)))
@@ -286,10 +285,10 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const related=roomObjects(allObjects,mode.lens,object)
   const overlay=roomLayer(mode.lens,object)
   const counts=new Map(Array.from(related,([id,items])=>[id,items.length]))
-  const chooseObject=(id:string)=>{reviewPlan(false);update({byType:true,item:'object:'+id,lens:'All'});navigate(company)}
+  const chooseObject=(id:string)=>{reviewPlan(false);update({item:'object:'+id,lens:'All'});navigate(company)}
   const select=(id:string)=>{reviewPlan(false);if(!library)update({item:'company',lens:related.has(id)?overlay.key:'All'});navigate(company,library,id)}
   const searchField=<input ref={searchBox} type="search" aria-label="Find a process in this model" placeholder={library?'Find a shared process':'Find in this company'} value={term} onChange={e=>{search(e.target.value);collapse(false);if(!library){update({item:'company'});if(e.target.value && selection)navigate(company)}}}/>
-  const overview=(area='')=>{reviewPlan(false);search('');update({item:area?'area:'+area:'company',byType:area?false:mode.byType,lens:'All'});navigate(company)}
+  const overview=(area='')=>{reviewPlan(false);search('');update({item:area?'area:'+area:'company',lens:'All'});navigate(company)}
   const tree=[...new Set(pool.map(p=>p.businessArea))].sort().map(area=>{
     const group=visible.filter(p=>p.businessArea===area)
     return group.length>0 && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea}>
@@ -369,7 +368,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
           <h2>{library ? 'Choose a shared blueprint' : pool.length?'Explore your company':'Add your first process'}</h2>
           <p>{library?'Review the design before creating an independent company draft. Find starter collections and import files in All library designs.':
             pool.length?'Select a process to see its owner, how success is measured and where agents participate.':'Start with an existing blueprint. You can tailor responsibilities and goals before building a workflow.'}</p>
-          {!library && <button onClick={()=>navigate(company,true)}>Browse shared processes <ArrowRight/></button>}
+
           {library && !pool.length && <button onClick={()=>go('Blueprint library')}>Find starter designs</button>}
         </>}
       </section>
@@ -449,38 +448,47 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
       <p>{members.length} {members.length===1?'company':'companies'} in scope. Select a company to inspect it.</p>{structure}<EnterpriseBranch scope={homeScope} groups={homeGroups} companies={companies} current={company} open={id=>{if(id)choose(peers.find(p=>p.key==='peer:'+id)!);else navigate('')}}/></>},
     {key:'strategy',title:'Strategy',icon:Compass,details:<><p>{model?.strategy || 'No direction recorded yet.'}</p>
       <button onClick={()=>showLayer('Strategy')}>Strategy and OKRs</button></>},
-    {key:'goals',title:'Objectives and OKRs',icon:Target,children:objectives,details:<button onClick={()=>showLayer('Strategy')}>Review company goals</button>},
-    {key:'capabilities',title:'Business capabilities',icon:Boxes,children:capabilities,details:<button onClick={()=>showLayer('Strategy')}>Review capability links</button>}
+    {key:'goals',title:'Objectives and OKRs',note:String(objectives.length),icon:Target,children:objectives,details:<button onClick={()=>showLayer('Strategy')}>Review company goals</button>},
+    {key:'capabilities',title:'Business capabilities',note:String(capabilities.length),icon:Boxes,children:capabilities,details:<button onClick={()=>showLayer('Strategy')}>Review capability links</button>}
   ]
   const areaItems:ModelItem[]=areas.flatMap(area=>{
     const processes=modelProcesses.filter(p=>p.businessArea===area)
     const enabled=planned.some(path=>path===area) && (library || !term)
     if(!enabled && !processes.length)return []
     const children=processes.map(processItem)
-    if(enabled){
-      if(area==='Source to pay' && !local.some(p=>origins?.[p.blueprintId]?.collection?.id==='vendor-invoice-exceptions')){
-        children.push({key:'invoice',title:'Vendor invoice exceptions',area,details:<InvoiceLibraryEntry disabled={blocked} review={id=>{refresh();navigate(company,true,id)}}/>})
-      }
-      const settings:ModelItem[]=area==='Source to pay'?([
-        ['procurement','Purchase order policy'],['payables','Payables controls'],['matching','Invoice matching'],['tolerance','Invoice tolerance']
-      ] as const).map(([key,title])=>({key:'setting:'+key,title,area,details:<button onClick={()=>setSetup({key})}>Review setting</button>})):
-        area==='Record to report'?[{key:'setting:ledger',title:'GL · Chart of accounts',area,details:<><p>{foundation?.ledger} · Draft setting</p><button onClick={()=>setSetup('ledger')}>Review setting</button></>}]:[]
-      children.push({key:'apps:'+area,title:'Apps',area,children:[
-        {key:'finance:'+area,title:'Dynamics 365 Finance',area,children:settings,details:!settings.length?<p>Customer posting profiles need separate setup.</p>:null}
-      ]})
+    if(enabled && area==='Source to pay' && !local.some(p=>origins?.[p.blueprintId]?.collection?.id==='vendor-invoice-exceptions')){
+      children.push({key:'invoice',title:'Vendor invoice exceptions',area,note:'Planned',details:<InvoiceLibraryEntry disabled={blocked} review={id=>{refresh();navigate(company,true,id)}}/>})
     }
     return [{key:'area:'+area,title:area,area,icon:Layers,note:processes.length?String(processes.length):'Planned',children}]
   })
-  const directories:ModelItem[]=types.map(([title,key,icon])=>{
-    const children=key==='All'?modelProcesses.map(processItem):matchingObjects(objects,key).map(item=>({key:'object:'+item.id,title:item.title}))
-    return {key:'type:'+key,title,icon,children,note:String(children.length),
-      rooms:key==='All'?undefined:[...roomObjects(objects,key).keys()],
-      details:key==='People'?<button onClick={()=>showLayer('People and tools')}>People and tools</button>:
-        key==='All'?<button onClick={()=>go('Company model')}>Full model</button>:null}
+  const directories:ModelItem[]=types.flatMap(([title,key,icon])=>{
+    if(key==='All')return []
+    const children=matchingObjects(objects,key).map(item=>({key:'object:'+item.id,title:item.title}))
+    return [{key:'type:'+key,title,icon,children,note:String(children.length),
+      rooms:[...roomObjects(objects,key).keys()],
+      details:key==='People'?<button onClick={()=>showLayer('People and tools')}>People and tools</button>:null}]
   })
+  const grouped=(key:string,title:string,icon:typeof Network,children:ModelItem[]):ModelItem=>({
+    key,title,icon,children,note:String(children.reduce((total,node)=>total+(node.children?.length??0),0)),
+    rooms:[...new Set(children.flatMap(node=>node.rooms??[]))]
+  })
+  const branches:ModelItem[]=[
+    {key:'processes',title:'Business processes',icon:Network,note:String(local.length),children:areaItems,
+      details:<button onClick={()=>go('Company model')}>Full model</button>},
+    grouped('participants','People and agents',Users,directories.filter(node=>node.key==='type:People'||node.key==='type:Agents')),
+    grouped('tools','Workflows, apps and skills',Workflow,directories.filter(node=>!['type:People','type:Agents'].includes(node.key)))
+  ]
+  const financeSettings=<>
+    {planned.includes('Record to report') && <button onClick={()=>setSetup('ledger')}>GL · Chart of accounts</button>}
+    {planned.includes('Source to pay') && ([
+      ['procurement','Purchase order policy'],['payables','Payables controls'],['matching','Invoice matching'],['tolerance','Invoice tolerance']
+    ] as const).map(([key,title])=><button key={key} onClick={()=>setSetup({key})}>{title}</button>)}
+    {planned.includes('Order to cash') && <p>Customer posting profiles need separate setup.</p>}
+  </>
   const systems:ModelItem[]=[
     {key:'core',title:'Core business systems',icon:Building2,children:foundation?[{key:'finance',title:'Dynamics 365 Finance',details:<>
       <p>{foundation.ledger} · {foundation.currency} · {foundation.calendar}</p>
+      {financeSettings}
       <button onClick={()=>setSetup('areas')}>Review company design</button>
       <button onClick={()=>{overview();reviewPlan(true)}}>Finance configuration</button></>}]:[],details:<>
       {plan?.failed?<p>Company settings unavailable</p>:plan && <button onClick={()=>setSetup('areas')}>{foundation?'Review company design':'Plan Core Finance'}</button>}
@@ -489,7 +497,6 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
       key:'outcome:'+p.id,title:p.name,rooms:[p.id],details:<><p>{p.outcome.metric}</p><button onClick={()=>open(p,'Outcomes')}>View outcomes</button></>
     }))}
   ]
-  const branches:ModelItem[]=mode.byType?directories:[{key:'processes',title:'Business processes',icon:Network,note:String(local.length),children:areaItems}]
   const nodes=[...general,...branches,...systems]
   const picked=findItem(nodes,library?mode.item:activeKey)??general[0].children![0]
   const rows=(items:ModelItem[])=>items.map(node=><ModelBranch key={node.key} node={node} active={picked.key} reveal={reveal} choose={choose} searching={!!term}/>)
@@ -510,7 +517,6 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     if(!groups.includes(area))return inspectSettings(area)
     overview(area)
   }
-  const candidates=shared.filter(p=>(p.name+' '+p.ownerRole+' '+p.businessArea).toLowerCase().includes(filter.trim().toLowerCase()))
   function goalAt(id:string){
     showLayer('Strategy')
     requestAnimationFrame(()=>{
@@ -543,7 +549,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
         inspectorRef.current?.scrollTo({top:0})
       }}/>}
       <div className="desk-actions"><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
-      {!library && !panel && <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button>}</div>
+      </div>
     </div>
     <div className="studio-split desk-body" data-layer={layer}>
       {collapsed && <nav className="desk-shortcuts" aria-label="Company shortcuts">
@@ -551,40 +557,19 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
         {layerButtons}
       </nav>}
       <section id="company-explorer" hidden={collapsed} className="desk-tree" aria-label="Model explorer">
-        <div className="desk-grouping explorer-tabs" role="group" aria-label="Explorer">
-          <button aria-pressed={!shelf} onClick={()=>browseShelf(false)}>Model</button>
-          <button aria-pressed={shelf} onClick={()=>browseShelf(true)}>Library</button>
-        </div>
-        <div className="explorer-search"><Search/>{library?<input type="search" ref={shelfBox} aria-label="Filter company tree" placeholder="Find in this company" value={filter} onChange={e=>filterShelf(e.target.value)}/>:shelf?
-          <input type="search" ref={shelfBox} aria-label="Search blueprints" placeholder="Search blueprints" value={filter} onChange={e=>filterShelf(e.target.value)}/>:searchField}
+        <h2 className="model-title">Company model</h2>
+        <div className="explorer-search"><Search/>{library?<input type="search" ref={treeFilter} aria-label="Filter company tree" placeholder="Find in this company" value={filter} onChange={e=>filterTree(e.target.value)}/>:searchField}
           <kbd>Ctrl K</kbd>
         </div>
         <div className="explorer-scroll">
-        {shelf && <section aria-label="Blueprints for this company">
-          <h2>Add to {companyName}</h2>
-          <button onClick={()=>navigate(company,true)}><Boxes/>Review shared designs</button>
-          <button onClick={()=>go('Business Process Catalog')}><BookOpen/>Browse catalog</button>
-          {guide}
-          <h2>Shared processes · {candidates.length}</h2>
-          {candidates.map(p=><button key={p.id} onClick={()=>navigate(company,true,p.id)}>
-            <span>{p.name}<small>{p.businessArea} · {local.some(copy=>adopted(copy)?.sourceId===p.id)?'Already in model':'Review before adding'}</small></span>
-          </button>)}
-          {!candidates.length && <p>{filter?'No matches.':'Open Blueprint Library to find starter designs.'}</p>}
-        </section>}
-        <div hidden={shelf} className="desk-layers explorer-model" role="group" aria-label="Company model views">
-        {rows(general)}
-        <div className="desk-grouping" role="group" aria-label="Group company tree by">
-          <button aria-pressed={!mode.byType} onClick={()=>update({byType:false})}>Business area</button>
-          <button aria-pressed={mode.byType} onClick={()=>update({byType:true})}>Object type</button>
-        </div>
-        <div className={mode.byType?'desk-types':'explorer-areas'}>{rows(branches)}</div>
+        <div className="desk-layers explorer-model" role="group" aria-label="Company model views">
+        {rows(nodes)}
         {assets.failed && <p role="status">Existing asset links unavailable. Showing saved designs.</p>}
         {!modelProcesses.length && !!term && <p>No matching processes.</p>}
-        {rows(systems)}
         </div>
         </div>
         <footer>
-          <button onClick={()=>go('Blueprint library')}><BookOpen/>Blueprint Library</button>
+          <button aria-pressed={library} onClick={()=>navigate(company,true)}><BookOpen/>Blueprint Library</button>
           <button onClick={()=>go('Settings')}><Settings/>Settings</button>
         </footer>
       </section>

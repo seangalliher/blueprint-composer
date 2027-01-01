@@ -19,54 +19,57 @@ export async function verifyTree(page,shot){
     await expect(canvas).toHaveAttribute('data-focus-item',await row.getAttribute('data-model-item'))
     expect(new URL(page.url()).pathname).toBe(new URL(initial).pathname)
   }
-  for(const mode of ['Business area','Object type']){
-    await button(mode).click()
-    const rows=tree.locator('[data-model-item]')
-    const count=await rows.count()
-    for(let i=0;i<count;i++){
-      const row=rows.nth(i)
-      const name=await row.locator('span').textContent()
-      const key=await row.getAttribute('data-model-item')
-      expect(key).toBeTruthy()
-      await expect(row).toBeVisible()
-      await row.click()
+  const roots=tree.locator(':scope > .model-branch > .model-line [data-model-item] span')
+  await expect(roots).toHaveText(['Enterprise structure','Strategy','Objectives and OKRs','Business capabilities','Business processes','People and agents','Workflows, apps and skills','Core business systems','Performance and outcomes'])
+  await expect(tree.getByRole('group',{name:'Group company tree by'})).toHaveCount(0)
+  const rows=tree.locator('[data-model-item]')
+  const count=await rows.count()
+  for(let i=0;i<count;i++){
+    const row=rows.nth(i)
+    const name=await row.locator('span').textContent()
+    const key=await row.getAttribute('data-model-item')
+    expect(key).toBeTruthy()
+    await expect(row).toBeVisible()
+    await row.click()
+    await check(row,name)
+    seen.add(key)
+    const arrow=row.locator('..').locator('.model-arrow')
+    if(await arrow.count()){
+      if(await arrow.getAttribute('aria-expanded')==='true')await arrow.click()
       await check(row,name)
-      seen.add(key)
-      const arrow=row.locator('..').locator('.model-arrow')
-      if(await arrow.count()){
-        if(await arrow.getAttribute('aria-expanded')==='true')await arrow.click()
-        await check(row,name)
-        await arrow.press('Enter')
-        await expect(arrow).toHaveAttribute('aria-expanded','true')
+      await arrow.press('Enter')
+      await expect(arrow).toHaveAttribute('aria-expanded','true')
+      await check(row,name)
+    }
+    if(key==='area:Source to pay'){
+      await expect(canvas.locator('.scene-floors [data-selected=true]')).toContainText('Source to pay')
+      await shot('Tree-floor')
+    }
+    if(key==='finance'){
+      await expect(page.locator('.desk-overview')).toContainText('GL · Chart of accounts')
+      await expect(page.locator('.desk-overview')).toContainText('Invoice tolerance')
+      await shot('Tree-system')
+    }
+    if(key.startsWith('outcome:'))await shot('Tree-outcome')
+    const enterprise=key==='enterprise' || key.startsWith('peer:')
+    const views=canvas.getByRole('group',{name:enterprise?'Enterprise view':'Process view'})
+    if(enterprise)await expect(canvas.locator('.ownership-canvas [aria-pressed=true] strong')).toHaveText(key.startsWith('peer:')?name:'Summit Components')
+    for(const view of enterprise?['List','Hierarchy']:['Hierarchy','Process map','3D Explorer']){
+      await views.getByRole('button',{name:view,exact:true}).click()
+      await check(row,name)
+    }
+    if(key.startsWith('process:')){
+      for(const stage of ['Simulate','Deploy','Operate','Improve','Design']){
+        await page.getByRole('group',{name:'Process lifecycle'}).getByRole('button',{name:stage,exact:true}).click()
         await check(row,name)
       }
-      if(key==='area:Source to pay'){
-        await expect(canvas.locator('.scene-floors [data-selected=true]')).toContainText('Source to pay')
-        await shot('Tree-floor')
-      }
-      if(key==='finance')await shot('Tree-system')
-      if(key.startsWith('outcome:'))await shot('Tree-outcome')
-      const enterprise=key==='enterprise' || key.startsWith('peer:')
-      const views=canvas.getByRole('group',{name:enterprise?'Enterprise view':'Process view'})
-      if(enterprise)await expect(canvas.locator('.ownership-canvas [aria-pressed=true] strong')).toHaveText(key.startsWith('peer:')?name:'Summit Components')
-      for(const view of enterprise?['List','Hierarchy']:['Hierarchy','Process map','3D Explorer']){
-        await views.getByRole('button',{name:view,exact:true}).click()
-        await check(row,name)
-      }
-      if(key.startsWith('process:')){
-        for(const stage of ['Simulate','Deploy','Operate','Improve','Design']){
-          await page.getByRole('group',{name:'Process lifecycle'}).getByRole('button',{name:stage,exact:true}).click()
-          await check(row,name)
-        }
-        await button('Workflow').click()
-        await check(row,name)
-        await button('3D Explorer').click()
-      }
+      await button('Workflow').click()
+      await check(row,name)
+      await button('3D Explorer').click()
     }
   }
-  for(const key of ['enterprise','strategy','goals','capabilities','processes','area:Source to pay','core','finance','performance','type:Agents','setting:ledger','setting:tolerance'])expect(seen.has(key),key).toBe(true)
+  for(const key of ['enterprise','strategy','goals','capabilities','processes','area:Source to pay','core','finance','performance','type:Agents','participants','tools'])expect(seen.has(key),key).toBe(true)
   for(const prefix of ['process:','object:','outcome:'])expect([...seen].some(k=>k.startsWith(prefix)),prefix).toBe(true)
-  await button('Business area').click()
   await tree.locator('[data-model-item=company]').click()
   await canvas.locator('.room-grid button').filter({hasText:'Invoice exception triage'}).first().click()
   const invoice=tree.locator('[data-model-item^="process:"]').first()
@@ -112,6 +115,8 @@ export async function verifyTree(page,shot){
   await page.locator('.desk-tree footer').getByRole('button',{name:'Blueprint Library'}).click()
   await withinCompany()
   await expect(tool).toContainText('Blueprint Library')
+  await tool.getByRole('button',{name:'All library designs'}).click()
+  await withinCompany()
   await tool.getByRole('button',{name:'Add a shared process to a company'}).click()
   await withinCompany()
   await expect(tool).toContainText('Shared processes')

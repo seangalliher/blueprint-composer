@@ -3,7 +3,7 @@ import { type CompanyObject } from '../domain/object-tree'
 import type { ManagedProcess } from '../domain/process-catalog'
 
 import { roomLayer, types, type Lens } from '../ui/room-layer'
-export type DirectoryChoice={company:string;byType:boolean;item:string;lens:Lens}
+export type DirectoryChoice={company:string;item:string;lens:Lens}
 
 export function RoomContents({items,choose,lens}:{items:CompanyObject[];choose:(id:string)=>void;lens:Lens}) {
   const {name,Icon}=roomLayer(lens)
