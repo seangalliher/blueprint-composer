@@ -2,6 +2,17 @@
 .pf .pf-library-add{margin-inline-end:10px;margin-block:6px;vertical-align:middle}
 .pf .pf-library-add + button{vertical-align:middle}
 .pf-main{overflow:auto;min-width:0}
+.pf>aside .pf-brand .pf-nav-toggle:not(.modal *){margin-left:auto;padding:8px;min-width:38px;background:transparent;border:0}
+.pf>aside .pf-brand .pf-nav-toggle svg{width:19px;height:19px}
+@media(max-width:960px){.pf>aside .pf-brand .pf-nav-toggle:not(.modal *){display:none}}
+@media(min-width:961px){
+  .pf[data-compact-nav=true]{grid-template-columns:60px minmax(0,1fr)}
+  .pf[data-compact-nav=true]>aside{padding-inline:6px;gap:16px}
+  .pf[data-compact-nav=true]>aside .pf-brand{padding:0}
+  .pf[data-compact-nav=true]>aside .pf-brand>:is(svg,span){display:none}
+  .pf[data-compact-nav=true]>aside :is(button,a):not(.modal *){width:100%;justify-content:center;padding-inline:0}
+  .pf[data-compact-nav=true]>aside :is(button,a)>span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+}
 .pf>aside{display:flex;flex-direction:column;gap:20px;padding:22px 15px;overflow:auto;border-right:1px solid var(--pbc-border);background:var(--pbc-surface);color:var(--pbc-text)}
 .pf .pf-brand{display:flex;align-items:center;gap:10px;font-size:18px;line-height:1.1;font-weight:700;letter-spacing:-.4px;padding-left:12px}
 .pf .pf-brand svg{flex:none;color:var(--pbc-link);width:30px;height:30px;transform:none}
