@@ -53,6 +53,10 @@ try {
     if(/^(Catalog|SOP) · /.test(name))await select.selectOption(name==='Catalog · added the invoice reference check'?'Assisted':'Independent')
    }
    await page.getByLabel('Task order').selectOption('Catalog first')
+   await page.getByText('New company and first workflow · offline').press('Enter')
+   const core=page.getByRole('group',{name:'Core Finance observations'})
+   await expect(core.getByRole('combobox')).toHaveCount(9)
+   for(const select of await core.getByRole('combobox').all())await select.selectOption({index:1})
    const company=page.getByText('Two companies · local follow-up',{exact:true})
    await company.focus()
    await page.keyboard.press('Enter')
@@ -222,6 +226,21 @@ await expect(reviewText).not.toContainText('Release blockers observed')
 await expect(reviewText).not.toContainText('Company tasks to revisit')
 await expect(reviewText).toContainText('0 of 6 attempts fully recorded')
 const previous=structuredClone(ready)
+const scopeKeys=Object.keys(previous.additional).filter(k=>k.startsWith('Core Finance · '))
+expect(scopeKeys).toHaveLength(9)
+expect(report).toContain('1 of 3 fully observed · Independent company walkthroughs · 1')
+for(const [key,value,reason] of [[scopeKeys[2],'Assisted','Assisted'],[scopeKeys[5],'Incomplete','Incomplete'],
+ [scopeKeys[7],'Yes','Release blocker'],[scopeKeys[8],'Unclear','Unclear'],[scopeKeys[4],'Untested','Untested']]){
+ await check([revised(key,value)],'Independent company walkthroughs · 0',true)
+ await expect(reviewText).toContainText('B · '+reason+' · '+key.split(' · ')[1])
+}
+await check([revised(scopeKeys[8],'Independent')],'Check the observation')
+await check([{...b,runningBuild:'Unavailable',independentDesign:false}],'0 of 3 fully observed · Independent company walkthroughs · 0',true)
+for(const key of scopeKeys){
+ delete previous.additional[key]
+ if(key===scopeKeys[0])await check([previous],'Check the observation')
+}
+await check([previous],'0 of 3 fully observed · Independent company walkthroughs · 0',true)
 const companyKeys=Object.keys(previous.additional).filter(k=>/^(Usual controls|Keyboard at 200%) · /.test(k))
 expect(companyKeys).toHaveLength(20)
 for(const key of companyKeys){

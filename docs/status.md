@@ -1,7 +1,7 @@
 ---
 title: Status and limitations
 description: What Company Composer does today, what it does not do yet, and how each claim is checked in the 0.1 developer preview.
-ms.date: 2026-12-24
+ms.date: 2027-01-01
 ---
 
 Company Composer is a developer preview for one person working on one
@@ -19,6 +19,25 @@ See the [Windows Alpha walkthrough](alpha-preview.md) for the current desktop en
 The older guided demo below remains a separate example.
 
 ## What works today
+
+### Company design and deployment
+
+* [Design and reopen a company locally](alpha-preview.md#review-a-finance-foundation-locally).
+  Choose Core Finance, tailor the ledger references and add a supplier invoice
+  design under Source to pay. The wireframe shows available areas. Solid
+  floors represent the saved or proposed scope, regardless of deployment.
+* [Experimental Finance setup](implementation/core-finance-alpha.md) requires
+  a separately registered sandbox, exact permissions and confirmation.
+  Legal entity and initial ledger setup have separate receipts. A fresh
+  inspection can reconcile an acknowledged save. A record match alone
+  cannot establish that Composer created it.
+* [The company invoice test](invoice-sandbox-example.md) checks a test note
+  and optionally recommends who should investigate a receipt. This diagnostic
+  does not run the full resolution process, request an approval or post an invoice.
+  A missing row can reflect access limits.
+* [The connected release test](https://github.com/seangalliher/blueprint-composer/issues/168)
+  remains open. The earlier Studio examples below cannot establish that a
+  newly configured company is ready to run the workflow.
 
 ### Offline, with no account
 
