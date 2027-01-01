@@ -2,7 +2,7 @@
 .pf:has(.model-desk)>aside,.pf-main:has(.model-desk)>header{display:none}
 .pf-main:has(.model-desk){height:100dvh}
 .pf .pf-content:has(.model-desk){margin:0;padding:0;max-width:none}
-.pf .studio-home.model-desk{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:0;width:100%;max-width:none;height:100dvh;background:var(--pbc-surface);font-size:14px}
+.pf .studio-home.model-desk{display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;width:100%;max-width:none;height:100dvh;background:var(--pbc-surface);font-size:14px}
 .pf .desk-bar{display:grid;grid-template-columns:minmax(190px,1fr) minmax(160px,470px) minmax(246px,1fr);align-items:center;gap:16px;padding:7px 14px;background:var(--pbc-rail);color:var(--pbc-rail-ink)}
 .pf .desk-bar nav{min-width:0}
 .pf .desk-bar>div{display:flex;justify-content:end;gap:8px}
@@ -56,7 +56,12 @@
 .pf .desk-plan section button{width:100%;margin:4px 0;text-align:left;justify-content:start}
 .pf .desk-plan section button[aria-pressed=true]{color:var(--pbc-link);border-color:currentColor}
 .desk-plan small{display:block;font-weight:400}
-.pf .desk-layers{justify-content:center;border-top:1px solid var(--pbc-border);padding:6px}
+.pf .desk-layers{margin:2px 0 0 15px;border-left:1px solid var(--pbc-border);padding-left:5px}
+.pf .desk-tree .desk-root:not(.modal *){font-weight:700}
+.pf .enterprise-branch{border-bottom:1px solid var(--pbc-border);padding-bottom:5px;margin-bottom:5px}
+.pf .enterprise-branch input{width:100%;min-width:0}
+.pf .enterprise-peers{max-height:28vh;overflow:auto}
+.pf .enterprise-peers button:not(.modal *){padding-left:20px;font-size:13px}
 .pf .desk-body .studio-cycle button:not(.modal *){padding:6px;min-height:36px;font-size:13px}
 .pf .desk-body dl{display:block}
 .pf .desk-body dt{margin-top:12px;font-weight:650}
@@ -71,7 +76,6 @@
   .pf .desk-body.studio-split{display:flex;flex-direction:column}
   .pf .desk-body.studio-split>.desk-tree{max-height:220px}
   .pf .desk-canvas{overflow:visible}
-  .pf .desk-layers{order:-1;position:sticky;top:0;background:var(--pbc-surface);z-index:2}
   .pf .desk-bar{order:-2}
   .pf .desk-layers button:not(.modal *){padding:4px;font-size:13px}
   .pf .desk-canvas .scene-window{min-height:360px}

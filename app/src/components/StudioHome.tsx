@@ -1,4 +1,5 @@
 import { House, Search, History, ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { EnterpriseBranch } from './EnterpriseBranch'
 import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
@@ -69,7 +70,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   angles:RefObject<Map<string,number>>
   traceReturn?:TraceReturn
   choice?:DirectoryChoice
-  setChoice:(value:DirectoryChoice)=>void
+  setChoice:(value:DirectoryChoice|undefined)=>void
   plans:Strategy[]
   refresh:()=>void
   spatial:boolean
@@ -380,12 +381,19 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
     </div>
     <div className="studio-split desk-body" data-layer={layer}>
       <section className="desk-tree" aria-label="Model explorer">
-        <h2>Company model</h2>
+        <EnterpriseBranch scope={homeScope} groups={homeGroups} companies={companies} current={company} open={id=>{setChoice(undefined);navigate(id)}}/>
+        <button className="desk-root" aria-pressed={!current && !floor && !object && layer==='Processes'} onClick={()=>overview()}><Building2/>{companyName}</button>
+        <div className="desk-layers" role="group" aria-label="Company model views">
+          {layers.map((item,i)=>{
+            const Icon=[Box,Target,Users][i]
+            return <button key={item} aria-pressed={item===layer} onClick={()=>showLayer(item)}><Icon/>{item==='Strategy'?'Strategy and OKRs':item}</button>
+          })}
+        </div>
+        <h2>Explore by</h2>
         <div className="desk-grouping" role="group" aria-label="Group company tree by">
           <button aria-pressed={!mode.byType} onClick={()=>update({byType:false})}>Business area</button>
           <button aria-pressed={mode.byType} onClick={()=>update({byType:true})}>Object type</button>
         </div>
-        <button className="desk-root" aria-pressed={!current && !floor && !object && layer==='Processes'} onClick={()=>overview()}><Building2/>{companyName}</button>
         {mode.byType?<ObjectDirectory processes={visible} objects={objects} selected={selection} active={mode.object} term={term} choose={chooseObject} select={select}/>:tree}
         {assets.failed && <p role="status">Existing asset links unavailable. Showing saved designs.</p>}
         {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
@@ -446,12 +454,6 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
           <button onClick={()=>showLayer('Strategy')}><Target/>View company strategy <ArrowRight/></button>
         </section>}
       </>}
-    </div>
-    <div className="studio-switch desk-layers" role="group" aria-label="Company model views">
-      {layers.map((item,i)=>{
-        const Icon=[Box,Target,Users][i]
-        return <button key={item} aria-pressed={item===layer} onClick={()=>showLayer(item)}><Icon/>{item==='Strategy'?'Strategy and OKRs':item}</button>
-      })}
     </div>
   </div>
 }
