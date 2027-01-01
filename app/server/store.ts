@@ -45,6 +45,7 @@ import { saveCollectionSummary, readCollectionSummary } from './structure-collec
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
 import { traceGoals } from '../src/domain/goal-trace.js'
+import { homeGroup, groupChange, scopeMembers } from '../src/domain/home-scope.js'
 import { enterpriseReports } from '../src/domain/enterprise-reports.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
 import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
@@ -3860,18 +3861,47 @@ export class BlueprintStore {
     return selection
   }
 
-  enterpriseInvoiceReports(days: 30 | 90 | 365, now = Date.now()) {
+  homeGroups() {
+    const row = this.database.prepare("SELECT value FROM metadata WHERE key='home-groups'").get()
+    return row ? homeGroup.array().parse(JSON.parse(String(row.value))) : []
+  }
+
+  changeHomeGroup(value:unknown) {
+    const input = groupChange.parse(value)
+    return this.transaction(()=>{
+      const groups = this.homeGroups()
+      const prior = 'id' in input ? groups.find(g=>g.id===input.id) : undefined
+      if ('id' in input && prior?.version!==input.version) throw new ApiError('VERSION_CONFLICT')
+      const next = groups.filter(g=>g.id!==prior?.id)
+      let saved
+      if (!('remove' in input)) {
+        const ids = new Set(this.directory().companies.map(c=>c.id))
+        if (!input.members.every(id=>ids.has(id)) ||
+            next.some(g=>g.name.toLowerCase()===input.name.toLowerCase())) throw new ApiError('VERSION_CONFLICT')
+        saved = {id:prior?.id??randomUUID(),version:(prior?.version??0)+1,name:input.name,members:input.members}
+        next.push(saved)
+      }
+      this.database.prepare("INSERT OR REPLACE INTO metadata (key,value) VALUES ('home-groups',?)").run(JSON.stringify(next))
+      return {groups:next,saved}
+    })
+  }
+
+  enterpriseInvoiceReports(days: 30 | 90 | 365, now = Date.now(), scope='enterprise') {
     const directory = this.directory()
+    const members = scopeMembers(scope, directory.companies, this.homeGroups())
+    if (!members.length && scope!=='enterprise') throw new ApiError('VERSION_CONFLICT')
+    const allowed = new Set(members.map(c=>c.id))
     const since = now - days * 86400000
     const byProcess = new Map<string, Improvement[]>()
     for (const row of this.database.prepare('SELECT record FROM invoice_journal ORDER BY rowid DESC').all()) {
       const item = JSON.parse(String(row.record)) as Improvement
-      if (item.action.kind !== 'Optimize') continue
+      if (!allowed.has(item.company) || item.action.kind !== 'Optimize') continue
       const items = byProcess.get(item.process) ?? []
       items.push(item)
       byProcess.set(item.process, items)
     }
     const sources = directory.adoptions.flatMap(({ companyId, processId, blueprintId }) => {
+      if (!allowed.has(companyId)) return []
       const history = byProcess.get(processId)
       if (!history?.some(row => row.company === companyId && row.blueprint === blueprintId)) return []
       const p = this.getProcess(processId)

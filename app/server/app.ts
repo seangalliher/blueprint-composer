@@ -618,9 +618,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.json(result)
   })
   app.post('/api/invoice-journal/:id/review', (req, res) => res.json(store.reviewOutcome(req.params.id, req.body)))
+  app.post('/api/home-groups', (req,res)=>res.json(store.changeHomeGroup(req.body)))
   app.get('/api/enterprise-invoice-reports', (req, res) => {
     const days = req.query.days
-    res.set('Cache-Control', 'no-store').json(store.enterpriseInvoiceReports(days === '365' ? 365 : days === '90' ? 90 : 30))
+    res.set('Cache-Control', 'no-store').json(store.enterpriseInvoiceReports(days === '365' ? 365 : days === '90' ? 90 : 30, Date.now(),
+      req.query.scope===undefined ? 'enterprise' : typeof req.query.scope==='string' ? req.query.scope : ''))
   })
   app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
   app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
@@ -739,7 +741,8 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   })
   app.get('/api/recent-design', (_,res)=>res.set('Cache-Control','no-store').json({selection:store.recentDesign()}))
   app.post('/api/recent-design', (req,res)=>res.json({selection:store.rememberDesign(req.body?.selection)}))
-  app.get('/api/companies', (_,res)=>res.json(store.directory()))
+  app.get('/api/companies', (req,res)=>res.json(req.query.include==='groups'
+    ? {...store.directory(),groups:store.homeGroups()} : store.directory()))
   app.post('/api/companies', (req,res)=>{
     try { res.json(store.saveCompany(req.body)) }
     catch { res.status(409).json({message:'Check the company name and refresh before trying again.'}) }

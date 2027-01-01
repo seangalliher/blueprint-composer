@@ -266,6 +266,46 @@ function qualityFixture(directory: string) {
     store.close()
   }
 }
+it('scopes readings and alert counts before aggregation and rejects stale or invalid selections', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'enterprise-scope-'))
+  try {
+    const { trace } = qualityFixture(directory)
+    let store = new BlueprintStore(directory, getSeedBlueprints())
+    try {
+      const west = store.saveCompany({ name:'West', entity:'', version:1 })
+      const north = store.saveCompany({ name:'North', entity:'', version:1 })
+      const regional = store.changeHomeGroup({name:'Region', members:[west.id,north.id]}).saved!
+      const finance = store.changeHomeGroup({name:'Finance', members:[west.id,trace.company]}).saved!
+      expect(()=>store.changeHomeGroup({name:'REGION',members:[north.id]})).toThrow()
+      expect(()=>store.changeHomeGroup({name:'Empty',members:[]})).toThrow()
+      expect(()=>store.changeHomeGroup({name:'Unknown',members:[randomUUID()]})).toThrow()
+      expect(()=>store.changeHomeGroup({name:'Duplicate',members:[north.id,north.id]})).toThrow()
+      store.close()
+      store = new BlueprintStore(directory, [])
+      expect(store.homeGroups()).toEqual([regional,finance])
+      const report = (scope:string)=>store.enterpriseInvoiceReports(90,Date.parse('2026-03-01T00:00:00Z'),scope)
+      expect(report('group/'+regional.id+'/1')).toMatchObject({
+        reportingCompanies:0,attentionCompanies:0,hasHistory:false,themes:[],reports:[],
+      })
+      expect(report('group/'+finance.id+'/1')).toEqual(report(trace.company))
+      expect(report(west.id).reports).toEqual([])
+      expect(report('enterprise').reportingCompanies).toBe(1)
+      expect(()=>report(randomUUID())).toThrow()
+      const updated=store.changeHomeGroup({...finance,members:[north.id]}).saved!
+      expect(()=>report('group/'+finance.id+'/1')).toThrow()
+      expect(report('group/'+finance.id+'/2').reports).toEqual([])
+      expect(()=>store.changeHomeGroup({...finance,name:'Old'})).toThrow()
+      store.changeHomeGroup({id:updated.id,version:updated.version,remove:true})
+      expect(()=>report('group/'+finance.id+'/2')).toThrow()
+      expect(store.directory().companies).toHaveLength(3)
+    } finally {
+      store.close()
+    }
+  } finally {
+    rmSync(directory, { recursive:true, force:true })
+  }
+})
+
 it('separates historical baselines from follow-up outcomes on Home', () => {
   const directory = mkdtempSync(join(tmpdir(), 'enterprise-followup-'))
   try {

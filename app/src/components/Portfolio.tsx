@@ -105,6 +105,8 @@ export function Portfolio() {
   }>()
   const [modelSelection,setModelSelection]=useState({term:'',processId:''})
   const [plans,setPlans]=useState<Strategy[]>(()=>sample?[exampleStrategy(data.processes.find(p=>p.id===invoiceId)!,data.blueprints.find(b=>b.id===example)!)]:[])
+  const [homeScope,scopeTo]=useState('enterprise')
+  const [homeGroups,setGroups]=useState<import('../domain/home-scope').HomeGroup[]>([])
   const [directory,setDirectory] = useState<Directory>({companies:[],adoptions:[]})
   const [ready, setReady] = useState(sample)
   const [firstProcedure, holdWelcome] = useState(false)
@@ -314,9 +316,10 @@ export function Portfolio() {
     let cancelled = false
     void requestJson<NonNullable<typeof recovery>>('/api/guide/recovery').then(value=>{ if(!cancelled) recover(value) })
       .catch(()=>{ if(!cancelled) recover({pending:true}) })
-    void Promise.all([requestJson<BootstrapData>('/api/bootstrap'), requestJson<ManagedProcess[]>('/api/process-catalog'),requestJson<Directory>('/api/companies'),requestJson<Strategy[]>('/api/strategy')]).then(([boot, records, directory,loadedPlans]) => {
+    void Promise.all([requestJson<BootstrapData>('/api/bootstrap'), requestJson<ManagedProcess[]>('/api/process-catalog'),requestJson<Directory & {groups:typeof homeGroups}>('/api/companies?include=groups'),requestJson<Strategy[]>('/api/strategy')]).then(([boot, records, directory,loadedPlans]) => {
       if (cancelled) return
-      setDirectory(directory)
+      setGroups(directory.groups??[])
+      setDirectory({companies:directory.companies,adoptions:directory.adoptions})
       setPlans(loadedPlans)
       const processes=organizationRecords(records,boot.blueprints)
       setData({ processes, blueprints: boot.blueprints, origins:boot.origins, mode: boot.capabilities.mode })
@@ -761,7 +764,8 @@ export function Portfolio() {
           {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {page==='Home' && !view.returning && (ready ? <StudioHome recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
+          {page==='Home' && !view.returning && (ready ? <StudioHome scope={homeScope} groups={homeGroups}
+            chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
             build={p=>{open(p,'Workflows');setDraft(1)}}

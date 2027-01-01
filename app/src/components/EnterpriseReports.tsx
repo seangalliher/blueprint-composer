@@ -15,7 +15,9 @@ type Report = Omit<Summary,'themes'> & {
 }
 const date = (ms:number) => new Date(ms).toISOString().slice(0,10)
 
-export function EnterpriseReports({directory, records, navigate}:{
+export function EnterpriseReports({directory, records, navigate,scope,count}:{
+  scope:string
+  count:number
   directory:Directory
   records:ManagedProcess[]
   navigate:(company:string, library:boolean, process:string)=>void
@@ -27,11 +29,11 @@ export function EnterpriseReports({directory, records, navigate}:{
   const [filter, choose] = useState('')
   useEffect(()=>{
     const controller = new AbortController()
-    requestJson<Report>('/api/enterprise-invoice-reports?days='+days,{signal:controller.signal})
+    requestJson<Report>('/api/enterprise-invoice-reports?days='+days+'&scope='+encodeURIComponent(scope),{signal:controller.signal})
       .then(data=>{if (!controller.signal.aborted) set({directory,days,attempt,data})})
       .catch(()=>{if (!controller.signal.aborted) set({directory,days,attempt,data:null})})
     return ()=>controller.abort()
-  },[days,attempt,directory])
+  },[days,attempt,directory,scope])
   if (report && !report.hasHistory) return null
   const visible = report?.reports.filter(r=>filter==='All samples' ||
     (filter==='Needs review' ? r.themes.length : r.themes.some(t=>t===filter)))
@@ -47,7 +49,7 @@ export function EnterpriseReports({directory, records, navigate}:{
         !report.reports.length ? <span role="status">No operator reports in this period.</span> :
         <>
           <button aria-expanded={filter==='All samples'} onClick={()=>toggle('All samples')}>
-            {report.reportingCompanies} of {directory.companies.length} {directory.companies.length===1?'company':'companies'} with readings <ChevronDown/>
+            {report.reportingCompanies} of {count} {count===1?'company':'companies'} with readings <ChevronDown/>
           </button>
           {report.attentionCompanies>0 && <button aria-expanded={filter==='Needs review'} onClick={()=>toggle('Needs review')}>
             Needs review · {report.attentionCompanies} <ChevronDown/>

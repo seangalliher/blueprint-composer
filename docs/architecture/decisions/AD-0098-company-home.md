@@ -79,3 +79,19 @@ Recheck its company and adoption before showing the shortcut. Display the
 current blueprint revision and open the design for review. Do not restore
 an execution, deployment, or an old X-Ray filter from a Home search.
 No company names, queries or recent selections go into browser storage.
+
+## Working scope on Home
+
+An enterprise administrator can narrow Home to one company or a named set
+of companies. A set may span regions and a company can belong to several
+sets. Membership is explicit, independent of ownership, service delegation
+and legal entity codes. Store group definitions in local workspace metadata
+with version checks. Never export them with a shared blueprint.
+
+A scope lasts through model navigation for this session. The next launch
+starts with the entire enterprise. Apply the same selection to search,
+last viewed, company cards and reporting. Filter journal sources before
+aggregation and reject stale group versions. An invalid selection cannot
+expand to all companies automatically. Shared library work stays outside
+company-specific lists. These are view filters for an enterprise admin.
+Future identity and authorization checks are tracked under #167.

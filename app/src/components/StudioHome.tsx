@@ -1,4 +1,6 @@
 import { House, Search, History, ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { HomeScope, type ScopeProps } from './HomeScope'
+import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
 import { useState, type RefObject, type ReactNode } from 'react'
@@ -53,7 +55,7 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:{
+export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
   recent?:{company:string;process:string;blueprint:string}
   forget:()=>void
   recentError:boolean
@@ -120,10 +122,12 @@ export function StudioHome({recent,forget,recentError,angles,traceReturn,choice,
     </div>
   </section>
   if (!company && !library) {
+    const scope=homeScope, groups=homeGroups
     const query=term.trim().toLowerCase()
     const words=query.split(/\s+/)
     const includes=(text:string)=>words.every(w=>text.toLowerCase().includes(w))
-    const entries=companies.map(c=>{
+    const included=scopeMembers(scope,companies,groups)
+    const entries=included.map(c=>{
       const title=companyLabel(c)
       const identity=title+' '+(c.entity??'')
       const processes=records.filter(p=>adopted(p)?.companyId===c.id)
@@ -150,6 +154,7 @@ export function StudioHome({recent,forget,recentError,angles,traceReturn,choice,
       <Building/>
     </div>}
     {companies.length>0 && <section className="home-finder">
+      <HomeScope scope={scope} groups={groups} companies={companies} chooseScope={(key,next)=>{search('');chooseScope(key,next)}}/>
       <label><Search/><input type="search" aria-label="Find a company or process" placeholder="Search companies, processes, areas or owners" value={term} onChange={e=>search(e.target.value)}/></label>
       {!query && last && process && <div className="home-recent">
         <History/>
@@ -163,7 +168,7 @@ export function StudioHome({recent,forget,recentError,angles,traceReturn,choice,
           {design && <button className="pf-primary" onClick={()=>open(process,'Blueprint')}>Resume blueprint <ArrowRight/></button>}
         </div>
       </div>}
-      {!query && <EnterpriseReports directory={directory} records={records} navigate={navigate}/>}
+      {!query && included.length>0 && <EnterpriseReports key={scope} scope={scope} count={included.length} directory={directory} records={records} navigate={navigate}/>}
       {recentError && <p role="status">Could not update the saved shortcut. Your design is unchanged.</p>}
       <div className="pf-between"><h2>{query?'Search results':'Open a company'}</h2>
         <button className="pf-link" onClick={()=>go('Company model')}>Enterprise view <ArrowRight/></button>
@@ -180,7 +185,7 @@ export function StudioHome({recent,forget,recentError,angles,traceReturn,choice,
       </div>
       {query && <p role="status">{found.length?found.length+' '+(found.length===1?'company':'companies')+' found':'No matching companies or processes.'} <button className="pf-link" onClick={()=>search('')}>Clear search</button></p>}
     </section>}
-    {!query && shared.length>0 && <section className="studio-next">
+    {!query && scope==='enterprise' && shared.length>0 && <section className="studio-next">
       <Network/><div><strong>Shared and unassigned processes</strong>
       <span>{shared.length===1?shared[0].name:shared.length+' designs available to tailor for a company'}</span></div>
       <button onClick={()=>navigate('',true)}>Review shared work <ArrowRight/></button>

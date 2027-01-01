@@ -292,3 +292,5 @@ can change the installer bytes. No release or public download is created.
 This is Sean Galliher’s independent open-source project. Microsoft does not
 publish or support this application. Report issues without credentials,
 business data or screenshots containing sensitive information.
+
+On Home, filter the enterprise to one company or save a named group of companies. Groups can overlap. The selection follows you back to Home during the session. Restarting restores the enterprise view and keeps your saved groups. These filters do not restrict access.
