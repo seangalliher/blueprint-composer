@@ -199,3 +199,60 @@
 @media(max-width:480px){
   .pf .desk-bar .process-stages button:not(.modal *){font-size:13px;padding:6px}
 }
+
+.pf .desk-bar .desk-actions{grid-column:-2/-1}
+@media(min-width:1200px){
+  .pf .desk-bar:has(.process-stages){grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .pf .desk-body.studio-split:not(:has(>.desk-tree[hidden])){grid-template-columns:clamp(248px,18vw,302px) minmax(0,1fr) clamp(300px,24vw,420px)}
+}
+.pf .desk-tree .explorer-model{border:none;padding:0;margin:0}
+.pf .desk-tree .explorer-model[hidden]{display:none}
+.pf .desk-tree .explorer-tabs{margin:0 0 8px}
+.explorer-search{position:relative;margin-bottom:10px}
+.pf .desk-tree .explorer-search input[type=search]{width:100%;min-width:0;padding:8px 43px 8px 27px;font-size:13px}
+.pf .explorer-search>svg,.explorer-search kbd{position:absolute;top:50%;transform:translateY(-50%);color:var(--pbc-text-muted);pointer-events:none}
+.pf .explorer-search>svg{left:7px;width:14px}
+.explorer-search kbd{right:8px;font:inherit;font-size:11px}
+.explorer-search:focus-within kbd{display:none}
+.pf .explorer-model summary{display:flex;align-items:center;gap:6px;cursor:pointer;line-height:1.35;font-weight:500;padding:8px 5px;overflow-wrap:anywhere}
+.pf .explorer-model summary:before{content:'';height:5px;width:5px;flex:none;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-45deg);margin-right:2px}
+.pf .explorer-model details[open]>summary:before{transform:rotate(45deg)}
+.pf .explorer-model small{margin-left:auto}
+.pf .explorer-model summary svg{width:16px;flex:none}
+.pf .explorer-areas{margin-left:10px}
+.pf .desk-tree footer{border-top:1px solid var(--pbc-border);padding:6px 0}
+@media(min-width:961px) and (min-height:540px){
+ .pf .desk-body.studio-split>.desk-tree:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
+ .explorer-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px}
+}
+
+.pf .model-line{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center}
+.pf .desk-tree .model-line button:not(.modal *){padding:6px 4px;font-size:13px;gap:5px;line-height:1.35;min-width:0;min-height:34px}
+.pf .model-line span{text-align:left;overflow-wrap:anywhere}
+.pf .model-line button svg{width:16px;flex:none}
+.pf .desk-tree .model-line .model-arrow:not(.modal *){justify-content:center;padding:0}
+.pf .desk-tree .model-line button[aria-current=true]:not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link);box-shadow:inset 3px 0 var(--pbc-link);font-weight:650}
+.pf .desk-canvas .desk-path>:last-child{color:var(--pbc-link);background:var(--pbc-accent-soft);border-radius:6px;padding:5px 9px;font-weight:650}
+
+.ownership-canvas{overflow:auto;padding:12px;flex:1;min-height:0;background:radial-gradient(var(--pbc-border) 1px,transparent 1px) 0 0/18px 18px}
+.owner-group{display:grid;gap:14px;margin:16px auto;max-width:900px}
+.ownership-canvas{container-type:inline-size}
+.owner-group[data-shallow=true]{gap:40px 0}
+.owner-group[data-shallow=true]>div{position:relative}
+.owner-group[data-shallow=true]>div+div{border:0;margin:0!important;padding:0 6px}
+.owner-group[data-shallow=true]>div:before{content:'';position:absolute;left:50%;top:-20px;height:20px;border-left:1px solid var(--pbc-link)}
+.owner-group[data-shallow=true]>div:first-child:before{top:100%}
+.owner-group[data-shallow=true]>div+div:after{content:'';position:absolute;left:0;right:0;top:-20px;border-top:1px solid var(--pbc-link)}
+.owner-group[data-shallow=true]>div:nth-child(2):after{left:50%}
+.owner-group[data-shallow=true]>div:last-child:after{right:50%}
+.owner-group button{height:100%}
+@container (max-width:570px){
+ .owner-group[data-shallow=true]{grid-template-columns:1fr!important;gap:12px}
+ .owner-group[data-shallow=true]>div:before,.owner-group[data-shallow=true]>div:after{display:none}
+ .owner-group[data-shallow=true]>div+div{border-left:2px solid var(--pbc-link)}
+}
+
+.owner-group[data-shallow=true]>div:first-child{grid-column:1/-1;justify-self:center;width:min(340px,100%)}
+.owner-group>div+div{border-inline-start:1px solid var(--pbc-link);padding-left:12px}
+.pf .owner-group button:not(.modal *){display:grid;justify-items:start;background:var(--pbc-surface);padding:16px;gap:6px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.pf .owner-group button[aria-pressed=true]:not(.modal *){background:var(--pbc-accent-soft);border:2px solid var(--pbc-link)}

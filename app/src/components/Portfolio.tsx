@@ -286,7 +286,7 @@ export function Portfolio() {
     focusReturn.current=undefined
     if(match) document.querySelector<HTMLElement>(!view.company ? '.studio-home button' :
       view.layer==='Processes' && view.homeProcess ? '.studio-home .process-stages button[aria-pressed=true]'
-      : '.model-desk .desk-layers button[aria-pressed=true]')?.focus()
+      : '.model-desk .desk-layers button[aria-current=true]')?.focus()
   },[view])
   function returnMap(p:ManagedProcess){
     if (view.homeOrigin) {
@@ -300,7 +300,8 @@ export function Portfolio() {
       const unchanged=view.homeRevision===revisionKey(p)
       if(!unchanged) rememberTrace(undefined)
       if(!unchanged) focus(old=>({...old,[p.id]:{}}))
-      go({page:'Home',company:companyOf(p)==='shared'?view.homeTarget:companyOf(p),homeLibrary:companyOf(p)==='shared',homeProcess:p.id,libraryOrigin:view.libraryOrigin,
+      const returnToObject=unchanged && directoryChoice?.company===companyOf(p) && directoryChoice.byType && directoryChoice.item.startsWith('object:')
+      go({page:'Home',company:companyOf(p)==='shared'?view.homeTarget:companyOf(p),homeLibrary:companyOf(p)==='shared',homeProcess:returnToObject?'':p.id,libraryOrigin:view.libraryOrigin,
         stage:unchanged?view.stage:'Design',layer:unchanged?view.layer:'Processes'},unchanged && modelVisit?'return':undefined)
       if(!unchanged) feedback('This design changed. Review the current revision before continuing.')
       return
@@ -785,7 +786,7 @@ export function Portfolio() {
             }}
             structure={<CompanyStructure place={place} rememberPlace={rememberPlace} companies={directory.companies}
               company={view.company} open={company=>go({page:'Home',company})}/>}
-            workspace={view.layer!=='Processes' && <CompanyModel key={view.layer} workspace={view.layer}
+            workspace={goals=>view.layer!=='Processes' && <CompanyModel sharedGoals={goals} key={view.layer} workspace={view.layer}
               chooseProcess={homeProcess=>go({page:'Home',company:view.company,homeProcess})}
               restore={sameDesign && modelVisit?.company===view.company ? modelVisit.place : undefined}
               refresh={()=>reload(x=>x+1)} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={false}
