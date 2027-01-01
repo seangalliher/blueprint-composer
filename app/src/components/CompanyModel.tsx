@@ -39,6 +39,7 @@ import './CompanyModel.css'
 export type ModelPlace = TreePlace | IndexPlace
 type Selection = { term: string; processId: string }
 type Props = {
+  sharedGoals?:ReturnType<typeof useCompanyGoals>
   workspace?: 'Strategy' | 'People and tools'
   chooseProcess?: (id:string)=>void
   restore?: ModelPlace
@@ -61,6 +62,7 @@ type Props = {
 }
 
 export function CompanyModel({
+  sharedGoals,
   workspace,
   chooseProcess,
   refresh,
@@ -152,7 +154,8 @@ export function CompanyModel({
     })
   }, [records, directory, blueprints, plans, sample, origins, assets.items])
   const org = sample ? undefined : directory.companies.find(c => c.id === company)
-  const goals = useCompanyGoals(org?.id)
+  const ownGoals = useCompanyGoals(sharedGoals?undefined:org?.id)
+  const goals = sharedGoals??ownGoals
   const traces = useMemo(() => traceGoals(org, goals.model, entries), [org, goals.model, entries])
   const { term, processId } = selection
   const query = term.trim().toLowerCase()

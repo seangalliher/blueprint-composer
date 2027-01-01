@@ -785,7 +785,7 @@ export function Portfolio() {
             }}
             structure={<CompanyStructure place={place} rememberPlace={rememberPlace} companies={directory.companies}
               company={view.company} open={company=>go({page:'Home',company})}/>}
-            workspace={view.layer!=='Processes' && <CompanyModel key={view.layer} workspace={view.layer}
+            workspace={goals=>view.layer!=='Processes' && <CompanyModel sharedGoals={goals} key={view.layer} workspace={view.layer}
               chooseProcess={homeProcess=>go({page:'Home',company:view.company,homeProcess})}
               restore={sameDesign && modelVisit?.company===view.company ? modelVisit.place : undefined}
               refresh={()=>reload(x=>x+1)} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={false}
@@ -929,7 +929,7 @@ export function Portfolio() {
         </>}
       </div>
     </main>
-    {libraryView && !sample && (page==='Blueprint library' || (page==='Home' && view.homeLibrary && !view.company && !view.homeProcess)) && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
+    {libraryView && !sample && (page==='Blueprint library' || (page==='Home' && (view.homeLibrary || startingCompany) && !view.company && !view.homeProcess)) && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
       <CompanyTemplates upload={typeof libraryView==='object'?libraryView:undefined}
         example={typeof libraryView==='string' && libraryView!=='templates'?libraryView:undefined} busy={busy} lock={lock}
         initial={view.company} origins={data.origins} directory={directory} shared={shared} designs={templates}

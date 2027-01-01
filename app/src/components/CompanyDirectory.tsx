@@ -5,7 +5,8 @@ import type { ManagedProcess } from '../domain/process-catalog'
 import { roomLayer, types, type Lens } from '../ui/room-layer'
 export type DirectoryChoice={company:string;byType:boolean;object:string;lens:Lens}
 
-export function ObjectDirectory({processes,objects,selected,active,term,choose,select}:{
+export function ObjectDirectory({processes,objects,selected,active,term,choose,select,groups}:{
+  groups?:Lens[]
   processes:ManagedProcess[]
   objects:CompanyObject[]
   selected:string
@@ -15,7 +16,7 @@ export function ObjectDirectory({processes,objects,selected,active,term,choose,s
   select:(id:string)=>void
 }) {
   return <div className="desk-types">
-    {types.map(([name,key,Icon])=>{
+    {types.filter(([,key])=>!groups || groups.includes(key)).map(([name,key,Icon])=>{
       const items=key==='All'?[]:matchingObjects(objects,key)
       const count=key==='All'?processes.length:items.length
       return <details key={key} open={!!term && count>0 || (key==='All'?!!selected && !active:items.some(item=>item.id===active))}>
