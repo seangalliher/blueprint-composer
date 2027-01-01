@@ -99,3 +99,7 @@ Future identity and authorization checks are tracked under #167.
 ## Finance foundation in the company tree
 
 A new Finance design can start with Core Finance or an explicit subset of its catalog paths. Record to report, Source to pay and Order to cash are end-to-end catalog paths. They do not create process records. Show planned paths separately from adopted processes and resolve the general ledger chart of accounts to the existing versioned company design. Existing saved designs take precedence. A planned setting gives no evidence of an ERP deployment. A later Build step needs target checks, approved changes and readback before it can report an applied setting.
+
+## Enterprise explorer navigation review · #129 and #167
+
+Use the enterprise as the parent of company models. Start from the current Home scope, allow direct sibling navigation, and retain the current company as the root of its process and object views. A group is a working filter only. Never infer ownership or permissions from membership. Keep the company selected while moving between strategy, process and participant views. Switching companies clears object, process and search context. Keep the older direct routes available while reviewers evaluate the tree.
