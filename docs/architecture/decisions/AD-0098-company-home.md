@@ -62,3 +62,20 @@ Test a clean start, two company drafts from one blueprint, a cancelled
 adoption, duplicate prevention, return navigation and reopening. Exercise
 keyboard, narrow layouts, recovery and the packaged desktop launch. Track
 functional owner feedback separately from automated checks.
+
+## Returning to a design
+
+Keep the illustrated introduction for a new workspace. Once companies exist,
+put the company list and search ahead of the starter tools. Returning users
+can open a company's process directly by area, name or owner. Distinguish
+same-named designs by company. Never guess a destination for shared work.
+
+Keep one last-viewed adoption in the workspace SQLite metadata so that
+Home can resume after a restart. Only store company, process and blueprint
+identifiers. Do not save search terms, content or cloud credentials. Ignore
+shared and demonstration work. The preference can be cleared from Home.
+An unavailable preference must never prevent opening or editing a model.
+Recheck its company and adoption before showing the shortcut. Display the
+current blueprint revision and open the design for review. Do not restore
+an execution, deployment, or an old X-Ray filter from a Home search.
+No company names, queries or recent selections go into browser storage.

@@ -53,3 +53,21 @@
 .studio-home .studio-layer{display:block;margin:0}
 .studio-layer>details>summary{cursor:pointer;padding:10px 0}
 @media(max-width:910px){.studio-split{grid-template-columns:minmax(0,1fr)}.studio-split dl{display:block}.studio-split dd{margin-bottom:12px}}
+.studio-home .home-welcome,.studio-home .home-recent{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.studio-home .home-welcome h1,.studio-home .home-recent>div:first-of-type{margin:0 auto 0 0}
+.home-finder,.home-entry,.home-recent>div:first-of-type{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.home-finder{gap:20px}
+.home-finder>label{display:flex;align-items:center;gap:10px}
+.pf .home-finder input[type=search]{flex:1;width:100%;min-width:0;max-width:none}
+.studio-home .home-recent{padding:22px;background:linear-gradient(115deg,var(--pbc-accent-soft),var(--pbc-surface));border:1px solid var(--pbc-border);border-radius:18px}
+.home-recent strong{font-size:21px;line-height:1.25}
+.home-recent>svg{color:var(--pbc-link)}
+.home-entry{align-content:start}
+.studio-home .home-entry button{white-space:normal;overflow-wrap:anywhere;text-align:left}
+.studio-home .home-hit{justify-content:space-between;min-width:0}
+.studio-home .home-hit span{display:grid;gap:4px;min-width:0}
+@media(max-width:680px){
+.studio-home .home-recent{padding:14px;gap:10px}
+.studio-home .home-recent>svg{display:none}
+.studio-home .home-welcome .pf-actions button,.studio-home .home-recent button{flex:1 1 auto}
+}

@@ -737,6 +737,8 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     try{res.status(201).json(await store.adoptModel(req.body))}
     catch{res.status(409).json({message:'Review the latest company and source before saving a new draft.'})}
   })
+  app.get('/api/recent-design', (_,res)=>res.set('Cache-Control','no-store').json({selection:store.recentDesign()}))
+  app.post('/api/recent-design', (req,res)=>res.json({selection:store.rememberDesign(req.body?.selection)}))
   app.get('/api/companies', (_,res)=>res.json(store.directory()))
   app.post('/api/companies', (req,res)=>{
     try { res.json(store.saveCompany(req.body)) }

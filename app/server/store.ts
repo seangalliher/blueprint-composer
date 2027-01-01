@@ -3828,6 +3828,38 @@ export class BlueprintStore {
     })
   }
 
+  private homeSelection(input: unknown) {
+    const parsed = z.strictObject({
+      company: z.uuid(), process: z.string().min(1).max(500), blueprint: z.string().min(1).max(500),
+    }).safeParse(input)
+    if (!parsed.success) return null
+    const {company, process, blueprint} = parsed.data
+    const directory = this.directory()
+    if (!directory.companies.some(c => c.id === company) ||
+        !directory.adoptions.some(a => a.companyId === company && a.processId === process && a.blueprintId === blueprint) ||
+        this.getProcess(process)?.blueprintId !== blueprint || !this.getBlueprint(blueprint)) return null
+    return parsed.data
+  }
+
+  recentDesign() {
+    const row = this.database.prepare("SELECT value FROM metadata WHERE key='recent-design'").get()
+    if (!row) return null
+    let selection: unknown
+    try { selection = JSON.parse(String(row.value)) } catch { return null }
+    return this.homeSelection(selection)
+  }
+
+  rememberDesign(input: unknown) {
+    if (input === null) {
+      this.database.prepare("DELETE FROM metadata WHERE key='recent-design'").run()
+      return null
+    }
+    const selection = this.homeSelection(input)
+    if (!selection) throw new ApiError('VERSION_CONFLICT')
+    this.database.prepare("INSERT OR REPLACE INTO metadata (key,value) VALUES ('recent-design',?)").run(JSON.stringify(selection))
+    return selection
+  }
+
   enterpriseInvoiceReports(days: 30 | 90 | 365, now = Date.now()) {
     const directory = this.directory()
     const since = now - days * 86400000

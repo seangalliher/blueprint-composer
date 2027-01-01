@@ -1,4 +1,4 @@
-import { ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { House, Search, History, ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
 import { useState, type RefObject, type ReactNode } from 'react'
@@ -53,7 +53,10 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:{
+export function StudioHome({recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:{
+  recent?:{company:string;process:string;blueprint:string}
+  forget:()=>void
+  recentError:boolean
   angles:RefObject<Map<string,number>>
   traceReturn?:TraceReturn
   choice?:DirectoryChoice
@@ -116,40 +119,75 @@ export function StudioHome({angles,traceReturn,choice,setChoice,plans,refresh,sp
       <div><Boxes/><p>Adapt a shared design or import a collection.</p><button onClick={()=>navigate('',true)}>Explore blueprints <ArrowRight/></button></div>
     </div>
   </section>
-  if (!company && !library) return <div className="studio-home">
+  if (!company && !library) {
+    const query=term.trim().toLowerCase()
+    const words=query.split(/\s+/)
+    const includes=(text:string)=>words.every(w=>text.toLowerCase().includes(w))
+    const entries=companies.map(c=>{
+      const title=companyLabel(c)
+      const identity=title+' '+(c.entity??'')
+      const processes=records.filter(p=>adopted(p)?.companyId===c.id)
+      const hits=query?processes.filter(p=>includes([identity,p.businessArea,p.name,p.ownerRole].join(' '))):[]
+      return {c,title,processes,hits,match:includes(identity)}
+    })
+    const last=entries.find(row=>row.c.id===recent?.company)
+    const process=last?.processes.find(p=>p.id===recent?.process && p.blueprintId===recent.blueprint && adopted(p)?.blueprintId===recent.blueprint)
+    const design=process && blueprints.find(b=>b.id===process.blueprintId)
+    const found=entries.filter(e=>e.match || e.hits.length)
+    const actions=<div className="pf-actions">{tools('create')}<button onClick={visit}><Compass/>Take a guided tour</button></div>
+    return <div className="studio-home">
+    {companies.length>0 ? <header className="home-welcome">
+      <h1>Your companies</h1>
+      {actions}
+    </header> :
     <div className="studio-intro">
       <div>
         <strong><Layers/> Company Composer</strong>
-        <h1>{companies.length?'Your companies':'Design your company'}</h1>
-        <p>{companies.length?'Open a model to explore its processes, review the work people and agents share, or plan a change.':
-          'Connect business goals to the people, agents and workflows that deliver them. Start locally, with or without Dynamics 365.'}</p>
-        <div className="pf-actions">{tools('create')}<button onClick={visit}><Compass/>Take a guided tour</button></div>
+        <h1>Design your company</h1>
+        <p>Map a business process, decide where people and agents work together, then build a Copilot Studio workflow. You can start without connecting Dynamics 365.</p>
+        {actions}
       </div>
       <Building/>
-    </div>
-    {companies.length>0 && !sample && <EnterpriseReports directory={directory} records={records} navigate={navigate}/>}
-    {companies.length>0 && <section>
-      <div className="pf-between"><h2>Open a company</h2>
-        {companies.length>4 && <input type="search" aria-label="Find a company" placeholder="Name or entity" value={term} onChange={e=>{search(e.target.value);focusArea('')}}/>}
+    </div>}
+    {companies.length>0 && <section className="home-finder">
+      <label><Search/><input type="search" aria-label="Find a company or process" placeholder="Search companies, processes, areas or owners" value={term} onChange={e=>search(e.target.value)}/></label>
+      {!query && last && process && <div className="home-recent">
+        <History/>
+        <div><small>Last viewed · {last.title} / {process.businessArea}</small>
+          <strong>{process.name}</strong>
+          <span>{process.ownerRole}{design && ' · Blueprint v'+design.version}</span>
+        </div>
+        <div className="pf-actions">
+          <button className="pf-link" onClick={forget}>Forget</button>
+          <button onClick={()=>navigate(last.c.id,false,process.id)}>View in model</button>
+          {design && <button className="pf-primary" onClick={()=>open(process,'Blueprint')}>Resume blueprint <ArrowRight/></button>}
+        </div>
+      </div>}
+      {!query && <EnterpriseReports directory={directory} records={records} navigate={navigate}/>}
+      {recentError && <p role="status">Could not update the saved shortcut. Your design is unchanged.</p>}
+      <div className="pf-between"><h2>{query?'Search results':'Open a company'}</h2>
         <button className="pf-link" onClick={()=>go('Company model')}>Enterprise view <ArrowRight/></button>
       </div>
       <div className="studio-paths">
-        {companies.filter(c=>matches(companyLabel(c)+' '+c.entity)).map(c=>{
-          const count=adoptions.filter(a=>a.companyId===c.id).length
-          return <button className="studio-company" key={c.id} onClick={()=>navigate(c.id)}>
-            <Building2/><span><strong>{companyLabel(c)}</strong><small>{c.entity || 'Local model'} · {count===1?'1 process':count+' processes'}</small></span><ArrowRight/>
+        {found.map(({c,title,processes,hits})=><section className="home-entry" key={c.id} aria-label={title}>
+          <button className="studio-company" onClick={()=>navigate(c.id)}>
+            <Building2/><span><strong>{title}</strong><small>{c.entity || 'Local model'} · {processes.length===1?'1 process':processes.length+' processes'}</small></span><ArrowRight/>
           </button>
-        })}
+          {hits.map(p=><button className="home-hit" key={p.id} onClick={()=>navigate(c.id,false,p.id)}>
+            <span><small>{p.businessArea} · {p.ownerRole}</small>{p.name}</span><ChevronRight/>
+          </button>)}
+        </section>)}
       </div>
-      {!companies.some(c=>matches(companyLabel(c)+' '+c.entity)) && <p>No companies match your search.</p>}
+      {query && <p role="status">{found.length?found.length+' '+(found.length===1?'company':'companies')+' found':'No matching companies or processes.'} <button className="pf-link" onClick={()=>search('')}>Clear search</button></p>}
     </section>}
-    {shared.length>0 && <section className="studio-next">
+    {!query && shared.length>0 && <section className="studio-next">
       <Network/><div><strong>Shared and unassigned processes</strong>
       <span>{shared.length===1?shared[0].name:shared.length+' designs available to tailor for a company'}</span></div>
       <button onClick={()=>navigate('',true)}>Review shared work <ArrowRight/></button>
     </section>}
-    {newWork}
+    {!query && newWork}
   </div>
+  }
 
   const crumb=<div className="pf-actions">
     <button className="pf-link" onClick={()=>navigate('')}>Home</button>
@@ -203,7 +241,7 @@ export function StudioHome({angles,traceReturn,choice,setChoice,plans,refresh,sp
             select={id=>{search('');focusArea('');update({object:'',lens:'All'});navigate(company,false,id)}}/>}
           {goals.failed && <p role="status">Company targets unavailable. <button onClick={goals.retry}>Retry</button></p>}
           {trace?.outdated && <p role="status">Check company goals for this revision.</p>}
-          {trace && trace.paths.length>0 && <details className="studio-targets" key={current.id}>
+          {trace && trace.paths.length>0 && <details className="studio-targets" key={'targets-'+current.id}>
             <summary>Company targets · {trace.paths.length}</summary>
             {trace.paths.map(({objective,result,capabilities})=><div key={result.id}>
               <strong>{objective.name} · {objective.owner}</strong>
@@ -284,7 +322,7 @@ export function StudioHome({angles,traceReturn,choice,setChoice,plans,refresh,sp
   const overview=(area='')=>{focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
   return <div className="studio-home model-desk">
     <div className="desk-bar">
-      <nav aria-label="Workspace"><button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><Boxes/></button><h1>{companyName}</h1></nav>
+      <nav aria-label="Workspace"><button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
       {searchField}
       <div><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
       <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button></div>

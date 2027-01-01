@@ -65,8 +65,11 @@ your own document or **Explore Northwind** for a sample tour. You can also
 browse the Dynamics 365 catalog. You can design locally without signing in.
 
 Composer opens on **Home**. Open or create a local company, take a tour, or
-start from a procedure, catalog or blueprint. Open a company to see its tree, model and selection together. The company
-icon in the upper left returns to Home. Start an empty model with your
+start from a procedure, catalog or blueprint. Open a company to see its tree, model and selection together. Use **Home** at the upper left to return.
+Search by company, legal entity, area, process or owner to jump into a
+company model. **Last viewed** opens the latest saved design for the
+company process you last visited, even after restarting. **Forget** clears
+the shortcut in this workspace. Start an empty model with your
 procedure, the catalog or **Add from library**.
 
 * **Business area** is the default tree. Each business area occupies one floor.

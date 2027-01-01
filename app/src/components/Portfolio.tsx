@@ -169,6 +169,44 @@ export function Portfolio() {
   }
   const angles=useRef(new Map<string,number>())
   const [traceReturn,rememberTrace]=useState<TraceReturn>()
+  type Place = { company:string; process:string; blueprint:string }
+  const [recentProcess,rememberProcess]=useState<Place>()
+  const [recentError,recentWarning]=useState(false)
+  const writes=useRef(Promise.resolve())
+  const selectedId = page==='Home' && view.layer==='Processes' ? view.homeProcess : page==='Processes' ? id : ''
+  const selectedCopy = !sample && ready && !view.homeLibrary && !view.returning && view.company
+    ? directory.adoptions.find(a=>a.processId===selectedId && a.companyId===view.company) : undefined
+  const locationKey = selectedCopy && JSON.stringify({company:selectedCopy.companyId, process:selectedCopy.processId, blueprint:selectedCopy.blueprintId})
+  function keep(selection:Place|null) {
+    const pending=writes.current.then(async()=>{
+      await requestJson('/api/recent-design',{method:'POST',body:JSON.stringify({selection})})
+    })
+    writes.current=pending.catch(()=>{})
+    return pending
+  }
+  useEffect(()=>{
+    if(sample)return
+    let active=true
+    const pending=writes.current
+    void requestJson<{selection:Place|null}>('/api/recent-design').then(({selection})=>{
+      if(active && pending===writes.current && selection)rememberProcess(selection)
+    }).catch(()=>{})
+    return ()=>{active=false}
+  },[sample])
+  useEffect(()=>{
+    if(!locationKey)return
+    const selection:Place=JSON.parse(locationKey)
+    void keep(selection).then(()=>{
+      recentWarning(false)
+      rememberProcess(selection)
+    }).catch(()=>{
+      rememberProcess(selection)
+      recentWarning(true)
+    })
+  },[locationKey])
+  function forgetDesign() {
+    void keep(null).then(()=>{rememberProcess(undefined);recentWarning(false)}).catch(()=>recentWarning(true))
+  }
   const [directoryChoice,chooseDirectory]=useState<DirectoryChoice>()
   const [flatCompany,showFlat]=useState('')
   const processes = view.company ? records.filter(p=>companyOf(p)===view.company) : records
@@ -723,7 +761,7 @@ export function Portfolio() {
           {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {page==='Home' && !view.returning && (ready ? <StudioHome angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
+          {page==='Home' && !view.returning && (ready ? <StudioHome recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
             build={p=>{open(p,'Workflows');setDraft(1)}}
@@ -747,6 +785,7 @@ export function Portfolio() {
                 open(p,'Blueprint',undefined,source)
               }}/>}
             navigate={(company,homeLibrary=false,homeProcess='')=>{
+              if(!view.company && !view.homeLibrary && company)chooseDirectory(undefined)
               if(view.homeLibrary && company && !homeLibrary && !homeProcess) return returnToCompany(company)
               go({page:'Home',company,homeLibrary,homeProcess,
                 libraryOrigin:homeLibrary && company===view.company?browseFromCompany():undefined})
