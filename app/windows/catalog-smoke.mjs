@@ -52,6 +52,22 @@ try {
   const field = (name) => page.getByLabel(name, { exact: true })
 
   const open = () => page.goto('http://127.0.0.1:48979/?view=portfolio&section=Business%20Process%20Catalog')
+  let downloads=0
+  page.on('request',request=>{if(request.url().endsWith('/api/bpc/load')) downloads++})
+  await button('Blueprint library').click()
+  await expect(button('Browse processes')).toBeVisible({timeout:30000})
+  await field('Find a blueprint').fill('75.50.020.000')
+  const invoice=page.getByRole('button',{name:/75.50.020.000.*Review process/})
+  await expect(invoice).toHaveCount(1)
+  await expect(page.getByRole('button',{name:/Complete collection/})).toBeVisible()
+  await checkAccess(page,'Catalog and community matches')
+  if(process.argv.includes('--screens')) await page.screenshot({path:'build/library-catalog.png'})
+  await invoice.press('Enter')
+  await expect(button('Use Vendor invoice exceptions starter')).toBeVisible()
+  await button('← Back to library').click()
+  await expect(invoice).toBeFocused()
+  expect(downloads).toBe(0)
+  await open()
   if (process.argv.includes('--screens')) await page.screenshot({ path: 'build/catalog-home.png' })
   for (const title of ['Vendor invoice exceptions', 'Quality hold recovery']) {
     await page.locator('.catalog-starts').getByText(title, { exact: true }).click()

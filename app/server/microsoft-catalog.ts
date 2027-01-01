@@ -169,6 +169,20 @@ export function registerMicrosoftCatalog(app: Express, store: BlueprintStore, fo
     }
     return catalogProcesses(bytes)
   }
+  // Opening the library must never initiate a Microsoft download.
+  app.get('/api/bpc/local', async (_, res) => {
+    try {
+      if (!loading) {
+        const bytes = await readFile(path).catch(() => Buffer.alloc(0))
+        if (!verified(bytes)) return res.json([])
+        loading ??= catalogProcesses(bytes)
+      }
+      return res.json(await loading)
+    } catch {
+      loading = undefined
+      return res.status(503).json({ message: 'Could not read the local catalog.' })
+    }
+  })
   app.post('/api/bpc/load', async (_, res) => {
     try {
       loading ??= load()

@@ -27,6 +27,8 @@ Run Setup as your normal Windows user on Windows x64 with WebView2 installed.
 The current build includes Node.js and the packages for local design. Leave
 **Include Copilot Studio for sandbox testing** unchecked for offline setup.
 After launch, choose **Start with a procedure → Try a short returns procedure**.
+In **Blueprint library**, choose **Load Microsoft catalog** to download the verified November 2026 workbook from Microsoft. Composer searches that local copy on later visits without downloading it again. Search by process, scenario or ID. Use **Review process** to explore the reference and tailor suggested steps. A matching community design is a separate implementation. A catalog match alone does not verify a deployment. Choose **Collections** or **Company templates** to hide process references.
+
 The first catalog download, Studio connector and cloud features need internet access.
 
 For the optional read-only company lookup, see

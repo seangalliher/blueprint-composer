@@ -8,6 +8,7 @@ import { requestJson } from '../ui/workbench'
 
 import { recommend, defaultScenario, type CatalogItem as Item } from '../domain/catalog-design'
 export function BusinessCatalog({
+  library,
   initialQuery,
   processes,
   visit,
@@ -17,6 +18,7 @@ export function BusinessCatalog({
   saved,
   guide,
 }: {
+  library?: { items: Item[]; item: Item; back: () => void }
   initialQuery: string
   processes: ManagedProcess[]
   visit: (p: ManagedProcess) => void
@@ -26,12 +28,12 @@ export function BusinessCatalog({
   saved: (process: ManagedProcess) => void
   guide: React.ReactNode
 }) {
-  const [items, list] = useState<Item[]>([])
+  const [items, list] = useState<Item[]>(library?.items ?? [])
   const [query, search] = useState(initialQuery)
   const [area, filter] = useState('')
   const [product, select] = useState('ERP')
-  const [item, choose] = useState<Item>()
-  const [scenario, selectScenario] = useState(-1)
+  const [item, choose] = useState<Item | undefined>(library?.item)
+  const [scenario, selectScenario] = useState(() => library ? defaultScenario(library.item) : -1)
   const [edited, markEdited] = useState(false)
   const inspect = coverage(blueprints, processes)
   const [filterStatus, statusTo] = useState('')
@@ -101,8 +103,12 @@ export function BusinessCatalog({
       {error && <p role="alert">{error}</p>}
       {item && plan ? (
         <article key={item.id}>
-          <button onClick={() => choose(undefined)} disabled={pending}>
-            ← Back to catalog
+          <button onClick={() => {
+            if (edited && !confirm('Leave edited steps?')) return
+            if (library) library.back()
+            else choose(undefined)
+          }} disabled={pending}>
+            {library ? '← Back to library' : '← Back to catalog'}
           </button>
           <p>
             November 2026 / {item.area} / {item.group} · {item.id}

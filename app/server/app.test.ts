@@ -127,6 +127,13 @@ describe('local Express API', () => {
     expect((await send('/api/guide/recovery')).data).toEqual({ pending:false })
   })
 
+  it('opens a clean library without downloading the catalog', async () => {
+    const { send } = await startTestBackend()
+    const local = await send('/api/bpc/local')
+    expect(local.status).toBe(200)
+    expect(local.data).toEqual([])
+  })
+
   it('does not create an arbitrary catalog row from client text', async () => {
     const { send } = await startTestBackend()
     expect((await send('/api/bpc/start','POST',{ id:'75.50.020.000', owner:'AP', steps:'Check invoices' })).status).toBe(400)
