@@ -1,3 +1,4 @@
+import { readRegistration } from '../erp-mcp.js'
 import { SwitchCheckError } from './invoice-replay.js'
 import { fixedFrequency, validateSchedule } from './schedule-check.js'
 import { payablesEvents } from './payables-events.js'
@@ -483,6 +484,36 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     busy = true
     stage = 'Check the selected sandbox and reopen the guide.'
     try {
+      if(req.params.step==='company-invoice-validate'){
+        stage='Check the invoice identifiers, company revision and Finance mapping.'
+        const reference=z.string().regex(/^[a-zA-Z0-9_-]{1,30}$/)
+        const input=financeTarget.extend({
+          company:z.uuid(),process:str.max(160),version:z.int().positive(),fingerprint:z.string().length(64),
+          blueprintVersion:z.int().positive(),invoice:reference,order:reference,
+        }).parse(req.body)
+        const bind=()=>store.invoiceBinding(input,readRegistration(directory))
+        stage='Review the original invoice blueprint, setup receipts and company dependencies. Compare all four Finance settings again within 15 minutes.'
+        const binding=await bind()
+        const {selection,target}=binding
+        stage='Choose the matching Studio sandbox and Finance connection.'
+        ensure(input.environment.toLowerCase()===target.environment.toLowerCase() && input.host===target.host)
+        const result=await c.runExclusive(async()=>{
+          const env=await guard(input)
+          ensure(env.name.toLowerCase()+'.operations.dynamics.com'===target.host)
+          const {bindings,dataset,selected}=await invoiceConnections(env.name,discover)
+          ensure(dataset===target.host && equal(binding,await bind()))
+          const flow=compileInvoiceCheck(bindings,{dataset,company:selection.entity,invoice:input.invoice,order:input.order})
+          stage='Studio did not confirm the exact Finance-only check.'
+          const validated=z.object({valid:z.literal(true),findings:z.array(z.unknown()).max(0),definition,connections:z.unknown()})
+            .parse(await call('validate',flow))
+          ensure(equal(validated.connections,flow.connections) && equal(strip(validated.definition),strip(flow.definition)))
+          await guard(input)
+          await invoiceConnections(env.name,discover,selected)
+          ensure(equal(binding,await bind()))
+          return {entity:selection.entity,host:dataset,reference:selected[0]!.reference,version:selection.version}
+        })
+        return res.json(result)
+      }
       if (req.params.step === 'ledger-validate') {
         next = ''
         draft = undefined

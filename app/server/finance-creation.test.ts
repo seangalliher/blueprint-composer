@@ -1,3 +1,5 @@
+import { invoiceStarter } from '../src/domain/library-pack.js'
+import { getSeedBlueprints } from '../src/domain/seeds.js'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync,rmSync,writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -184,5 +186,47 @@ it('binds the sandbox permit and keeps the reservation across restart and revisi
     expect(creationEnabled(dir,next,target,account.username)).toBe(false)
     expect(()=>store.saveCreationAttempt({...entry,selection:next})).toThrow()
     expect(store.creationAttempt(next,target)?.state).toBe('confirmed')
+  }finally{store.close();rmSync(dir,{recursive:true,force:true})}
+})
+
+it('pins a company invoice check to the adopted starter and current matching Finance observation',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'invoice-binding-'))
+  const store=new BlueprintStore(dir,[])
+  try{
+    const {id}=store.startFinanceCompany({name:'North',entity:'NW02',owner:'Owner',country:'US',currency:'USD',
+      ledger:'Shared',calendar:'Fiscal',paths:['Record to report','Source to pay'],version:1,id:'core-finance'})
+    const first=store.companyDesign(id)
+    const base=first.history[0].draft
+    const draft={...base,core:{...base.core,environmentId:target.environment,profile}}
+    const saved=store.saveCompanyDesign({company:id,reviewed:false,draft,previous:1,fingerprint:first.fingerprint})
+    const selected=ledgerSelection(saved,true)!
+    const started=new Date(Date.now()-1800000).toISOString()
+    for(const ledger of [false,true])for(const state of ['pending','acknowledged','confirmed'] as const)
+      store.saveCreationAttempt({selection:{...selected,afterSetup:true},host:target.host,tenant:target.tenantId,started,state},ledger)
+    const pack=await invoiceStarter(getSeedBlueprints().find(b=>b.id==='invoice-exception-triage')!)
+    const namespace='finance-invoice-v'+pack.revision
+    const imported=await store.importPack(JSON.stringify(pack),{namespace,idempotencyKey:namespace,localOwner:'Accounts payable',requestHash:'a'.repeat(64)})
+    const source=imported.result.pack.processes[0].process
+    const p=store.adoptProcess({companyId:id,companyVersion:1,processId:source.id,processVersion:1,blueprintVersion:1,
+      owner:'Accounts payable',reviewer:'AP lead',today:'',changes:'',goal:'Resolve exceptions',metric:'Duration',direction:'reduce'})
+    const changed=store.companyDesign(id)
+    const input={company:id,process:p.id,version:3,blueprintVersion:1,fingerprint:changed.fingerprint}
+    await expect(store.invoiceBinding(input,target)).rejects.toThrow()
+    const current=store.saveCompanyDesign({company:id,reviewed:false,draft,previous:2,fingerprint:changed.fingerprint})
+    const selection=ledgerSelection(current,true)!
+    const comparison={country:true,currency:true,calendar:true,ledger:true}
+    await expect(store.invoiceBinding(input,target)).rejects.toThrow()
+    for(const [offset,ledger] of [[-1200000,true],[60000,true],[0,false]] as const){
+      store.recordDirectFinance({selection,target,checkedAt:new Date(Date.now()+offset).toISOString(),comparison:{...comparison,ledger}})
+      await expect(store.invoiceBinding(input,target)).rejects.toThrow()
+    }
+    store.recordDirectFinance({selection,target,comparison,checkedAt:new Date().toISOString()})
+    await expect(store.invoiceBinding(input,target)).resolves.toMatchObject({process:p.id,selection:{entity:'NW02',version:3}})
+    for(const delta of [{process:source.id},{company:randomUUID()},{fingerprint:'b'.repeat(64)},{version:2},{blueprintVersion:2}])
+      await expect(store.invoiceBinding({...input,...delta},target)).rejects.toThrow()
+    for(const delta of [{host:'other.operations.dynamics.com'},{tenantId:randomUUID()},{environment:randomUUID()}])
+      await expect(store.invoiceBinding(input,{...target,...delta})).rejects.toThrow()
+    store.saveEditedBlueprint({...store.getBlueprint(p.blueprintId)!,name:'New steps'})
+    await expect(store.invoiceBinding(input,target)).rejects.toThrow()
   }finally{store.close();rmSync(dir,{recursive:true,force:true})}
 })

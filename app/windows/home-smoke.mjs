@@ -197,16 +197,53 @@ try {
     await field('What changes').fill('Require AP review')
     await button('Create company draft').click()
     await expect(button('Finance configuration')).toBeVisible()
-    await button('Finance configuration').click()
+    await button('Build').click()
+    await page.getByText('Check Finance connection · SC01').click()
+    await button('Review Finance setup').click()
     await expect(button('Review changed dependencies')).toBeVisible()
     await expect(button('Show processes')).toBeVisible()
     await button('Review changed dependencies').click()
     await expect(page.getByRole('dialog')).toContainText('Dependencies changed')
+    await button('Save local draft').click()
+    await expect(page.getByRole('dialog')).toContainText('Saved locally')
+    let sandbox
+    await page.route('**/api/company-design/*',async route=>{
+      const response=await route.fetch()
+      const data=await response.json()
+      sandbox=data.history[0].draft.core.environmentId
+      const step={version:2,current:false,state:'confirmed',started:new Date().toISOString()}
+      data.buildProgress={status:'ready',company:step,ledger:step,check:{checkedAt:new Date().toISOString(),
+        comparison:{ledger:true,country:true,currency:true,calendar:true}}}
+      await route.fulfill({response,json:data})
+    })
     await page.keyboard.press('Escape')
     await nav('Home')
     await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
     await expect(button('Invoice exception triage')).toHaveCount(1)
     await expect(page.locator('summary').filter({hasText:/^Vendor invoice exceptions$/})).toHaveCount(0)
+    await button('Invoice exception triage').click()
+    await button('Build').click()
+    await page.getByText('Check Finance connection · SC01').click()
+    await field('Sandbox invoice').fill('DEMO-1')
+    await field('Purchase order').fill('PO-2')
+    const validations=[]
+    await page.route('**/api/studio/connection',route=>route.fulfill({json:{
+      transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,account:'test@example.org',
+      environmentAllowed:true,signInKey:'fixture',environment:{id:sandbox,type:'Sandbox',name:'Demo'},
+      onlineToolCount:2,ready:true,checkedAt:new Date().toISOString(),
+    }}))
+    await page.route('**/api/guide/company-invoice-validate',route=>{
+      const request=route.request().postDataJSON()
+      validations.push(request)
+      return route.fulfill({json:{entity:'SC01',host:request.host,reference:'Fixture',version:request.version}})
+    })
+    await button('Review Studio target').click()
+    await expect(button('Validate check in Studio')).toBeVisible()
+    expect(validations).toHaveLength(0)
+    await button('Validate check in Studio').click()
+    await expect(page.getByText(/Validated for SC01/)).toBeVisible()
+    expect(validations).toHaveLength(1)
+    expect(validations[0]).toMatchObject({version:3,invoice:'DEMO-1',order:'PO-2',environment:sandbox,host:'demo.operations.dynamics.com'})
     expect(requests).toHaveLength(10)
     console.log('Finance setup simulation, library retry, company invoice draft and changed dependencies passed')
     break walkthrough

@@ -67,7 +67,7 @@ export function CompanyDesign({
   const [busy, lock] = useState(true)
   const [dirty, mark] = useState(false)
   const [agree, check] = useState(false)
-  const [tab, setTab] = useState(typeof financeStart==='object' || financeStart==='core' ? 'Core setup' : financeStart==='progress' ? 'Progress' : financeStart === 'ledger' || financeStart === 'configuration' ? 'Configuration' : progress ? 'Progress' : foundation ? 'Business Core' : 'Capabilities')
+  const [tab, setTab] = useState(financeStart==='review' ? 'Review' : typeof financeStart==='object' || financeStart==='core' ? 'Core setup' : financeStart==='progress' ? 'Progress' : financeStart === 'ledger' || financeStart === 'configuration' ? 'Configuration' : progress ? 'Progress' : foundation ? 'Business Core' : 'Capabilities')
   const [review, setReview] = useState<{company:string; key:Setting}|undefined>(typeof financeStart==='object'?{company:id,key:financeStart.key}:undefined)
   const selected = review?.company === id ? review.key : undefined
   const form = useRef<HTMLFieldSetElement>(null)

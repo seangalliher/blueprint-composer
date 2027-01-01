@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import express from 'express'
@@ -16,6 +16,8 @@ import { StudioMcpPublisher } from './publish.js'
 import { StudioMcpEvaluator } from './evaluate.js'
 
 it.each([
+  'company check',
+  'company changed',
   'present',
   'ledger',
   'ledger drift',
@@ -105,6 +107,7 @@ it.each([
         return {environmentId,connectorId:'shared_dynamicsax',operationId:'GetItems',connectionId:'own',
           result:{properties:{LegalEntityId:{},AddressCountryRegionISOCode:{},AccountingCurrency:{},FiscalCalendar:{},ChartOfAccounts:{}}}}
       case 'validate':
+        if(mode.startsWith('company '))flow=structuredClone(params)
         return { ...params, valid: true, findings: [] }
       case 'create':
         flow = structuredClone(params)
@@ -226,6 +229,31 @@ it.each([
         body: JSON.stringify(input),
       })
       return { status: res.status, data: (await res.json()) as Record<string, unknown> }
+    }
+    if(mode.startsWith('company ')){
+      const registration={environment:environmentId,tenantId:randomUUID(),clientId:randomUUID(),
+        companyId:'DAT',sandbox:true as const,host:'demo.operations.dynamics.com'}
+      writeFileSync(join(dir,'erp-mcp.json'),JSON.stringify(registration))
+      const input={...target,company:randomUUID(),host:registration.host,process:'local-ap',version:3,
+        blueprintVersion:1,fingerprint:'a'.repeat(64)}
+      const binding={target:registration,selection:{id:input.company,version:3,afterSetup:true as const,
+        environment:environmentId,entity:'AB02',country:'US',calendar:'Fiscal',currency:'USD',ledger:'Shared',fingerprint:input.fingerprint},
+        process:input.process,blueprint:'local-blueprint',blueprintVersion:1,checkedAt:new Date().toISOString()}
+      vi.spyOn(store,'invoiceBinding').mockImplementation(async()=>{
+        if(mode==='company changed' && calls.includes('validate'))throw Error()
+        return binding
+      })
+      const path='company-invoice-validate'
+      for(const edit of [{host:'other.operations.dynamics.com'},{environment:randomUUID()},{entity:'USMF'},{invoice:"bad'"}])
+        expect((await post(path,{...input,...edit})).status).toBe(409)
+      expect(calls).toEqual([])
+      const checked=await post(path,input)
+      expect(checked.status).toBe(mode==='company changed'?409:200)
+      if(checked.status===200)expect(checked.data).toEqual({entity:'AB02',host:registration.host,reference:'ref',version:3})
+      expect(JSON.stringify(flow)).toContain("dataAreaId eq 'ab02'")
+      expect(calls.filter(call=>!['list_connections','get_operation_schema','resolve_parameter_values','validate'].includes(call))).toEqual([])
+      expect(calls.filter(call=>call==='validate')).toHaveLength(1)
+      return
     }
     if (mode.startsWith('ledger')) {
       const afterSetup = mode==='ledger after setup'

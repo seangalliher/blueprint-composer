@@ -4,6 +4,7 @@ import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
 import { FinanceModel, type FinanceFocus } from './FinanceModel'
+import { CompanyInvoiceCheck } from './CompanyInvoiceCheck'
 import { InvoiceLibraryEntry } from './InvoiceLibraryEntry'
 import { FinanceStarter } from './FinanceStarter'
 import { CompanyDesign } from './CompanyDesign'
@@ -243,6 +244,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const chooseObject=(id:string)=>{reviewPlan(false);focusArea('');update({object:id,lens:'All'});navigate(company)}
   const select=(id:string)=>{reviewPlan(false);if(!library)update({object:'',lens:related.has(id)?overlay.key:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
   const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);focusArea('');if(!library)update({object:''})}}/>
+  const overview=(area='')=>{reviewPlan(false);focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
   const tree=[...new Set([...planned,...groups])].map(area=>{
     const enabled=planned.some(path=>path===area) && !term
     const group=visible.filter(p=>p.businessArea===area)
@@ -301,6 +303,11 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
               <p>These are design references. Confirm connections and permissions separately before deployment.</p>
             </> : !requirements.problems.length && <p>No collection attached. Review the steps for required tools and data access.</p>}
           </details>}
+          {stage==='Build' && !library && plan?.view && foundation?.core?.mode==='New company' &&
+            bundle?.collection.id==='vendor-invoice-exceptions' && <CompanyInvoiceCheck
+              key={JSON.stringify([current.id,design.version,plan.view.fingerprint,plan.revision?.version,plan.view.buildProgress])}
+              view={plan.view} process={current.id} blueprintVersion={design.version} blocked={blocked}
+              review={()=>{overview();reviewPlan(true)}}/>}
           {requirements?.problems.map(problem=><p role="alert" key={problem}>{problem}</p>)}
           {library ? <div className="studio-review">
             {existing ? <><p>Already in {companyName}. Your local version is separate.</p>
@@ -363,7 +370,6 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const areaList=floor?[floor]:groups
   const linked=scope.reduce((total,p)=>total+p.workflows.length,0)
   const steps=scope.reduce((total,p)=>total+(blueprints.find(b=>b.id===p.blueprintId)?.nodes.filter(n=>n.kind==='agent').length??0),0)
-  const overview=(area='')=>{reviewPlan(false);focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
   return <div className="studio-home model-desk">
     {setup && <CompanyDesign key={company} financeStart={setup} refresh={refresh} id={company} close={()=>setSetup(undefined)} open={id=>{setSetup(undefined);select(id)}}/>}
     <div className="desk-bar">

@@ -78,3 +78,12 @@ A later Finance comparison is a separate observation. A difference can coexist w
 In the company tree, expand **Source to pay → Vendor invoice exceptions**. Choose **Save and review blueprint**. This saves a shared local copy of the bundled invoice collection once per pack revision. Reopening it returns to that shared design, which may have been edited locally. Review the steps and requirements before adopting it.
 
 Check the destination company, choose **Review for** that company, supply local ownership and review details, then create the company draft. Its workflow links and approvals start empty. Return to **Finance configuration → Review changed dependencies** to review the company again. Adding a process changes the model and does not authorize deployment. No ERP or Studio request is needed to add this draft.
+
+## Validate the Finance connection for an invoice draft
+
+Open the adopted invoice process and select **Build → Check Finance connection**. This experiment validates only a duplicate note check. The rest of the collection still uses manual inputs. No draft is created, activated or executed by this check.
+
+- Keep the imported starter and adopted steps unchanged. Review changed company dependencies and save the new design. The initial entity and ledger receipts must both be confirmed for this company and still match its identity and ledger plan.
+- Compare Finance from this revision. All four settings must match within the previous 15 minutes. The comparison does not verify the sandbox invoice exists.
+- Enter a sandbox invoice and purchase order identifier. Review the Studio identity and Finance hostname before sending the identifiers to Studio. Only the saved company code is used. The installed Studio connector and the local ERP registration must point to the same sandbox.
+- Composer verifies the owned Finance connection and the returned workflow definition, then checks the connection and model again. Validation creates no reusable approval. The new company still requires suitable test data and separate authorization for a connected run.

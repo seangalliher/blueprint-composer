@@ -65,3 +65,7 @@ The approved model is the desired state for a company. A functional owner should
 - Keep observed state separate from desired state. On drift, let the owner decide whether to revise the model or restore the intended setting. A fresh check of four ledger fields after adding a process cannot certify the whole company or transfer an earlier approval.
 
 This is a design goal. The Alpha proof covers one Finance baseline and one linked Studio workflow. Broader component coverage, automatic reconciliation and general deployment remain future work.
+
+## Company-bound invoice validation
+
+Validate only the explicitly selected, unchanged copy of the bundled vendor invoice workflow. Use a Finance-only duplicate marker check as the first integration test. This proves a limited path through the process. It cannot represent the entire resolution workflow. Require matching setup evidence for both the legal entity and ledger, then a current comparison after process adoption. Pin the environment, host, model and design versions and recheck after Studio validation. No implicit demo company, free-form target override, approval or creation token.

@@ -5,7 +5,7 @@ import type { CompanyView, Proposal } from '../domain/company-design'
 import { compareSetup, emptyFoundation, type Setting } from '../domain/core-foundation'
 import { profileFields } from '../domain/entity-intent'
 
-export type FinanceFocus = 'areas'|'ledger'|'blank'|'progress'|'configuration'|'core'|{key:Setting}
+export type FinanceFocus = 'areas'|'review'|'ledger'|'blank'|'progress'|'configuration'|'core'|{key:Setting}
 export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBuild:()=>void;view?:CompanyView;revision:Proposal;entity:string;open:(item:FinanceFocus)=>void}) {
   const d=revision.draft
   const core=d.core ?? emptyFoundation(entity)
@@ -27,7 +27,7 @@ export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBu
       <p>{buildMessage(progress)}</p>
       {view && revision.fingerprint!==view.fingerprint && <div>
         <p>Company dependencies changed. Review the processes and save a local draft before comparing Finance again.</p>
-        <button type="button" onClick={()=>open('areas')}>Review changed dependencies</button>
+        <button type="button" onClick={()=>open('review')}>Review changed dependencies</button>
       </div>}
       {progress.status==='ready' && <>
         <ol>{(['company','ledger'] as const).map(key=>{

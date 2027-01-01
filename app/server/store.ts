@@ -3677,6 +3677,46 @@ export class BlueprintStore {
     })
   }
 
+  async invoiceBinding(input:{company:string;process:string;version:number;fingerprint:string;blueprintVersion:number},target:Registration){
+    const seed=getSeedBlueprints().find(b=>b.id==='invoice-exception-triage')!
+    const pack=await invoiceStarter(seed)
+    const namespace='finance-invoice-v'+pack.revision
+    const base=this.getBlueprint(namespace+'-blueprint-1')
+    if(!base)throw new ApiError('VERSION_CONFLICT')
+    const expected=await importProcessPack(encodeProcessPack(pack),{namespace,existingIds:[],localOwner:'Accounts payable',importedAt:base.createdAt})
+    const view=this.companyDesign(input.company)
+    const latest=view.history[0]
+    const scope=ledgerSelection(view,true)
+    const p=this.getProcess(input.process)
+    const b=p && this.getBlueprint(p.blueprintId)
+    const link=this.directory().adoptions.find(a=>a.companyId===input.company && a.processId===input.process)
+    if(!scope || !scope.afterSetup || view.duplicate || scope.version!==input.version || input.fingerprint!==scope.fingerprint ||
+      scope.environment.toLowerCase()!==target.environment.toLowerCase() || latest.draft.core?.mode!=='New company' ||
+      !latest.draft.financeAreas?.includes('Source to pay') || !link || !p || !b || b.version!==input.blueprintVersion ||
+      p.businessArea!=='Source to pay' || link.blueprintId!==b.id || link.baseId!==base.id ||
+      link.sourceId!==expected.pack.processes[0].process.id || link.baseVersion!==1 || link.sourceVersion!==1 ||
+      !isDeepStrictEqual(this.getBlueprint(base.id),expected.pack.blueprints[0]) ||
+      !isDeepStrictEqual(this.getProcess(link.sourceId),expected.pack.processes[0].process) ||
+      !isDeepStrictEqual(b,localBlueprint(base,b.id,b.createdAt)) ||
+      !isDeepStrictEqual(this.blueprintOrigins()[b.id]?.collection,expected.pack.extensions[collectionKey]))
+      throw new ApiError('VERSION_CONFLICT')
+    const selection={...scope,afterSetup:true as const}
+    const entity=this.creationAttempt(selection,target)
+    const ledger=this.creationAttempt(selection,target,true)
+    const check=this.latestDirectFinance(selection,target)
+    const original=view.history.find(v=>v.version===entity?.selection.version)
+    if(!entity || !ledger || !original || entity.state!=='confirmed' || ledger.state!=='confirmed' ||
+      !isDeepStrictEqual(entity.selection,ledger.selection) ||
+      !isDeepStrictEqual({...entity.selection,version:scope.version,fingerprint:scope.fingerprint},scope) ||
+      original.fingerprint!==entity.selection.fingerprint ||
+      !isDeepStrictEqual(original.draft.core?.profile,latest.draft.core.profile) ||
+      !check || !Object.values(check.comparison).every(Boolean) ||
+      Date.parse(check.checkedAt)<=Math.max(Date.parse(entity.started),Date.parse(ledger.started)) ||
+      Date.parse(check.checkedAt)>Date.now() || Date.now()-Date.parse(check.checkedAt)>900000)
+      throw new ApiError('VERSION_CONFLICT')
+    return {selection,target,checkedAt:check.checkedAt,process:p.id,blueprint:b.id,blueprintVersion:b.version}
+  }
+
   latestDirectFinance(scope:LedgerScope,target:Registration) {
     if(!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id),true)))return
     const row=this.database.prepare('SELECT data FROM direct_finance_checks WHERE company=? AND revision=?').get(scope.id,scope.version)
