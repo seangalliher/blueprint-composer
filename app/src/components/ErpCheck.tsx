@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { recordFields } from '../domain/finance-creation'
 import type { CompanyView } from '../domain/company-design'
 import type { ErpResult, Registration } from '../domain/erp-mcp'
-import { comparisons, ledgerSelection } from '../domain/ledger-check'
+import { comparisons, ledgerSelection, prerequisites } from '../domain/ledger-check'
 import { requestJson } from '../ui/workbench'
 
 function send(data:object) {
@@ -75,7 +75,7 @@ export function ErpCheck({view,after=false,refreshBuild}:{view:CompanyView;after
       {result?.state==='waiting' && (result.code ?
         <p>Open <strong>https://microsoft.com/devicelogin</strong> in your sandbox browser profile. Enter <strong>{result.code}</strong> only for the sign-in you started. Session expires after five minutes.</p>
         : <p>Requesting Microsoft sign-in…</p>)}
-      {result?.state==='confirm' && <p>Signed in as <strong>{result.username}</strong>. {after?'Choose a read-only inspection or compare four settings for':'Read only the legal entity code for'} {scope.entity}?</p>}
+      {result?.state==='confirm' && <p>Signed in as <strong>{result.username}</strong>. {after?'Choose a read-only inspection or compare four settings for':'Check the code alone or include the ledger prerequisites for'} {scope.entity}?</p>}
       {result?.state==='created' && result.ledger && <p>Verified the ledger for {result.entity}. Account structures and number sequences still need setup.</p>}
       {result?.state==='created' && !result.ledger && <p>Created {result.entity} and verified its identity fields. The ledger and remaining configuration still need setup.</p>}
       {result?.state==='none' && <p>No saved comparison for this revision and sandbox.</p>}
@@ -83,6 +83,15 @@ export function ErpCheck({view,after=false,refreshBuild}:{view:CompanyView;after
         <strong>{result.receipt.target.host} · {new Date(result.receipt.checkedAt).toLocaleString()}</strong>
         <ul>{comparisons.map(([,key,label])=><li key={key}>{label} · {scope[key]} · {result.receipt.comparison[key]?'Matched':'Different'}</li>)}</ul>
         <p>Historical comparison only. This does not establish who created the company or whether it can post transactions.</p>
+      </section>}
+      {result?.state==='references' && <section aria-label="Finance prerequisite results">
+        <strong>Visibility in Finance · {new Date(result.checkedAt).toLocaleString()}</strong>
+        <ul>{prerequisites.map(([,key,label,,,field])=><li key={key}>{label} · {scope[field]} · {result.observed[key]?'Visible':'Not visible'}</li>)}</ul>
+        {(result.observed.companyVisible || result.observed.ledgerVisible) &&
+          <p>Review the existing company or ledger before creating anything.</p>}
+        {(!result.observed.currency || !result.observed.calendar || !result.observed.ledger) &&
+          <p>Have a Finance administrator check the missing references and your access.</p>}
+        <p>Permissions can hide records. This check cannot prove a code is available or that setup is complete.</p>
       </section>}
       {result?.state==='checked' && <p>{new Date(result.checkedAt).toLocaleString()} · {result.visible ?
         'Code visible. Stop and review the existing company.' :
@@ -109,13 +118,17 @@ export function ErpCheck({view,after=false,refreshBuild}:{view:CompanyView;after
       </>}
       <button type="button" onClick={reset} disabled={busy}>Close review</button>
     </section>}
+    {result?.state==='confirm' && <div>
+      <p>Read only the company and ledger keys for {scope.entity}, currency {scope.currency}, calendar {scope.calendar} and chart {scope.ledger}.</p>
+      <button type="button" disabled={busy} onClick={()=>void run({action:'prerequisites',id:result.id,confirmation:result.confirmation})}>Check prerequisites</button>
+    </div>}
     {after && result?.state==='confirm' && <button type="button" disabled={busy}
       onClick={()=>void run({action:'inspect',id:result.id,confirmation:result.confirmation})}>Inspect company</button>}
     {after && result?.state==='confirm' && <button type="button" disabled={busy}
       onClick={()=>void run({action:'inspectLedger',id:result.id,confirmation:result.confirmation})}>Inspect initial ledger</button>}
     {after && (!result || ['none','compared','stopped'].includes(result.state)) &&
       <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'latest',scope})}}>View saved comparison</button>}
-    {(!result || ['none','compared','stopped','checked','created'].includes(result.state)) &&
+    {(!result || ['none','compared','stopped','checked','references','created'].includes(result.state)) &&
       <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'prepare',scope})}}>Review Finance connection</button>}
     {result?.state==='review' && <button type="button" disabled={busy} onClick={()=>void run({action:'connect',scope,key:result.key})}>Sign in to Finance</button>}
     {result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:after?'compare':'check',id:result.id,confirmation:result.confirmation})}>{busy?'Checking…':(after?'Compare ':'Check ')+scope.entity}</button>}

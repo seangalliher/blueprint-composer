@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { erpSession } from './erp-mcp.js'
-import { readVisibility } from './erp-read.js'
+import { readVisibility, readPrerequisites } from './erp-read.js'
 
 const scope={id:randomUUID(),version:1,entity:'NW02',environment:randomUUID(),preflight:true as const,
   fingerprint:'f'.repeat(64),country:'US',currency:'USD',calendar:'Fiscal',ledger:'Shared'}
@@ -9,13 +9,13 @@ const target={tenantId:randomUUID(),clientId:randomUUID(),environment:scope.envi
   sandbox:true as const,companyId:'DAT',host:'demo.operations.dynamics.com'}
 const account={username:'example@example.invalid',tenant:target.tenantId,token:'test-secret'}
 const prepare={action:'prepare',scope}
-function fixture(auth=account) {
+function fixture(auth=account,references=readPrerequisites) {
   const lookup=vi.fn(async()=>false)
   const select=vi.fn(()=>({...scope}))
   const load=vi.fn(()=>({...target}))
   const stop=new AbortController()
   const login=vi.fn(async()=>auth)
-  const run=erpSession(select,load,login,lookup,stop.signal)
+  const run=erpSession(select,load,login,lookup,stop.signal,undefined,undefined,undefined,references)
   async function start() {
     const result=await run(prepare)
     if (result.state!=='review') throw Error()
@@ -39,6 +39,37 @@ describe('one-use Finance session',()=>{
     expect(stopped).toMatchObject({state:'stopped',reason:expect.stringContaining('HTTP 503')})
     expect(JSON.stringify(stopped)).not.toMatch(/diagnostics|test-secret|visible/)
     expect((await run(check)).state).toBe('stopped')
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+  it('requires review for all reference reads and discards the result after a target change',async()=>{
+    const observed={companyVisible:false,ledgerVisible:false,currency:true,calendar:true,ledger:true}
+    const references=vi.fn(async()=>observed)
+    const {run,start,load,lookup}=fixture(account,references)
+    for(const changed of [false,true]){
+      const id=await start()
+      const review=await run({action:'status',id})
+      if(review.state!=='confirm')throw Error()
+      const request={action:'prerequisites',id,confirmation:review.confirmation}
+      expect((await run({...request,entity:'other'})).state).toBe('stopped')
+      if(changed)references.mockImplementationOnce(async()=>{load.mockReturnValue({...target,clientId:randomUUID()});return observed})
+      const result=await run(request)
+      expect(result).toMatchObject(changed?{state:'stopped'}:{state:'references',observed})
+      expect((await run(request)).state).toBe('stopped')
+    }
+    expect(references).toHaveBeenCalledTimes(2)
+    expect(lookup).not.toHaveBeenCalled()
+  })
+  it('stops on timeout without retrying or reporting invisible keys',async()=>{
+    const send=vi.fn(async()=>{throw new DOMException('private error','TimeoutError')})
+    const {run,start}=fixture(account,(t,s,k,a,v)=>readPrerequisites(t,s,k,a,v,send))
+    const id=await start()
+    const review=await run({action:'status',id})
+    if(review.state!=='confirm')throw Error()
+    const request={action:'prerequisites',id,confirmation:review.confirmation}
+    const result=await run(request)
+    expect(result).toMatchObject({state:'stopped',reason:expect.stringContaining('90 seconds')})
+    expect(JSON.stringify(result)).not.toMatch(/private error|observed|visible/i)
+    expect((await run(request)).state).toBe('stopped')
     expect(send).toHaveBeenCalledTimes(1)
   })
   it('checks only on request and never returns the token',async()=>{
@@ -117,9 +148,43 @@ function transport(rows:unknown, streaming=false, supported=true, extra={}) {
       'Content-Type':streaming?'text/event-stream':'application/json','mcp-session-id':'session',
     }})
   }
-  return {requests,run:(entity='NW02')=>readVisibility(target,entity,'test',new AbortController().signal,send)}
+  return {send,requests,run:(entity='NW02')=>readVisibility(target,entity,'test',new AbortController().signal,send)}
 }
 describe('simulated ERP MCP',()=>{
+  it('checks the five reference keys in one read-only session',async()=>{
+    const {send,requests}=transport([])
+    const calls:string[]=[]
+    const reader:typeof fetch=async(url,options)=>{
+      const {id,params}=JSON.parse(String(options?.body))
+      if(!id || id<3)return send(url,options)
+      expect(params.name).toBe('data_find_entities_sql')
+      expect(params.arguments.companyId).toBe('DAT')
+      calls.push(params.arguments.sqlExpression)
+      return transport([[],[],[{CurrencyCode:'USD'}],[{CalendarId:'Fiscal'}],[{ChartOfAccounts:'Shared'}]][id-3]).send(url,options)
+    }
+    const run=(valid=()=>true)=>readPrerequisites(target,scope,'test',new AbortController().signal,valid,reader)
+    expect(await run()).toEqual({companyVisible:false,ledgerVisible:false,currency:true,calendar:true,ledger:true})
+    expect(requests).toEqual(['initialize','notifications/initialized','tools/list'])
+    expect(calls).toEqual([
+      "SELECT TOP 2 LegalEntityId FROM LegalEntities WHERE LegalEntityId = 'NW02'",
+      "SELECT TOP 2 LegalEntityId FROM Ledgers WHERE LegalEntityId = 'NW02'",
+      "SELECT TOP 2 CurrencyCode FROM Currencies WHERE CurrencyCode = 'USD'",
+      "SELECT TOP 2 CalendarId FROM FiscalCalendarsEntity WHERE CalendarId = 'Fiscal'",
+      "SELECT TOP 2 ChartOfAccounts FROM ChartOfAccounts WHERE ChartOfAccounts = 'Shared'",
+    ])
+    let checks=0
+    await expect(run(()=>++checks<3)).rejects.toThrow()
+    expect(calls).toHaveLength(6)
+  })
+  it('rejects wrong targets, unsafe keys and mismatched records',async()=>{
+    const {requests,send}=transport([{LegalEntityId:'NW03'}])
+    const run=(selected:typeof scope)=>readPrerequisites(target,selected,'test',new AbortController().signal,()=>true,send)
+    await expect(run({...scope,environment:randomUUID()})).rejects.toThrow()
+    await expect(run({...scope,calendar:"bad'"})).rejects.toThrow()
+    expect(requests).toEqual([])
+    await expect(run(scope)).rejects.toThrow()
+    expect(requests).toHaveLength(4)
+  })
   it.each([true,false])('makes only the scoped lookup, stream %s',async stream=>{
     const {requests,run}=transport([{LegalEntityId:'NW02'}],stream)
     expect(await run()).toBe(true)
