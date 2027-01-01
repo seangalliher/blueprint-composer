@@ -111,6 +111,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   blocked:boolean
 }) {
   const [term,search]=useState('')
+  const [reveal,revealItem]=useState(0)
   const inspectorRef=useRef<HTMLElement>(null)
   const [collapsed,collapse]=useState(false)
   const [shelf,browseShelf]=useState(false)
@@ -160,7 +161,10 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const open:typeof visitDesign=(p,tab,step)=>visitDesign(p,tab,step,rehearsal.bookmark())
   const assets=useExistingAssets(sample || !org || library)
   const mode:DirectoryChoice=choice?.company===company && !library ? choice : {company,item:'company',byType:false,lens:'All'}
-  const update=(patch:Partial<DirectoryChoice>)=>setChoice({...mode,...patch})
+  const update=(patch:Partial<DirectoryChoice>)=>{
+    if(patch.item)revealItem(n=>n+1)
+    setChoice({...mode,...patch})
+  }
   const matches=(s:string)=>s.toLowerCase().includes(term.trim().toLowerCase())
   const companyName=org && companyLabel(org)
   const stepTitle=library?'Add a blueprint':companyName
@@ -407,6 +411,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
     if(node.key==='company')return overview()
     if(node.key.startsWith('process:'))return select(node.key.slice(8))
     if(node.key.startsWith('object:'))return chooseObject(node.key.slice(7))
+    search('')
     reviewPlan(false)
     showWorkflow(false)
     update({item:node.key,lens:'All'})
@@ -465,13 +470,15 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const branches:ModelItem[]=mode.byType?directories:[{key:'processes',title:'Business processes',icon:Network,note:String(local.length),children:areaItems}]
   const nodes=[...general,...branches,...systems]
   const picked=findItem(nodes,activeKey)??general[0].children![0]
-  const rows=(items:ModelItem[])=>items.map(node=><ModelBranch key={node.key} node={node} active={picked.key} choose={choose} searching={!!term}/>)
+  const rows=(items:ModelItem[])=>items.map(node=><ModelBranch key={node.key} node={node} active={picked.key} reveal={reveal} choose={choose} searching={!!term}/>)
   const extra=!current && !object && picked.key!=='company' && !picked.key.startsWith('area:')
   const areaFocus=picked.area??''
   const floor=groups.includes(areaFocus)?areaFocus:''
 
   const scope=floor?local.filter(p=>p.businessArea===floor):local
   const scopedMatches=visible.filter(p=>(!picked.rooms?.length || picked.rooms.includes(p.id) || !!current) && (!floor || p.businessArea===floor) && (!object && mode.lens==='All' || related.has(p.id)))
+  // One related room can be highlighted without changing the item in the inspector.
+  const focusedRoom=current?.id ?? ((object || picked.rooms?.length===1) && scopedMatches.length===1?scopedMatches[0].id:undefined)
   const canInspect=current && design && !!design.nodes.length && !object && !rehearsal.active &&
     scopedMatches.some(p=>p.id===current.id)
   const inspecting=!!canInspect && !!workflow
@@ -599,16 +606,16 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
                 </div>
                 {diagram(current,design)}
               </section>
-              : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current?.id} choose={select} failed={handoffs.failed}/>
+              : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={focusedRoom} choose={select} failed={handoffs.failed}/>
               : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
-                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={current?.id} select={select} inspect={inspectArea}/>
+                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} highlight={areaFocus} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={focusedRoom} select={select} inspect={inspectArea}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
                 if(showPlanned && !groups.includes(area))return <section key={area}><h3>{area}</h3>
                   <button onClick={()=>inspectSettings(area)}><Building2/>Review planned settings</button></section>
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
-                  <button key={p.id} aria-pressed={p.id===selection} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
+                  <button key={p.id} aria-pressed={p.id===focusedRoom} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
               })}</div>}
           </>:<div className="desk-empty">
             <Building/><h2>Design your first process</h2>
