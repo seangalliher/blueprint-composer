@@ -138,7 +138,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       const entry = JSON.parse(bytes.toString('utf8'))
       if (entry.operation === 'create' || entry.operation === 'test') {
         operation = entry.operation === 'create' ? 'draft creation' : 'activation and test'
-        if (typeof entry.name === 'string' && /^PBC Finance marker check [a-f0-9]{8}$/.test(entry.name)) name = entry.name
+        if (typeof entry.name === 'string' && /^(?:PBC Finance marker check|Company Composer invoice check) [a-f0-9]{8}$/.test(entry.name)) name = entry.name
         if (entry.operation === 'test' && typeof entry.url === 'string' && studioWorkflowIdentity(entry.url)) {
           url = new URL(entry.url).href
         }
@@ -407,6 +407,12 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       ensure(!runEvidence(environmentId, workflowId).history.parse(await call('list_runs', { workflowId })).items.length)
       if('binding' in r)ensure(await unchanged(r))
     })
+    let checkpoint:ReturnType<BlueprintStore['beginInvoiceAttempt']>|undefined
+    if('binding' in r){
+      stage='Could not reserve this test against its saved draft. Check Studio before continuing.'
+      ensure(r.receipt && r.expected)
+      checkpoint=store.beginInvoiceAttempt(r.receipt,r.expected)
+    }
     let evidenceRun: string | undefined
     let comparison: ReturnType<typeof ledgerEvidence>
     let observed:'present'|'absent'|'unknown'='unknown'
@@ -425,6 +431,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
         if ('scope' in r || 'binding' in r) ensure(await unchanged(r))
       })
       const evaluator = new StudioMcpEvaluator(c!, baseline, undefined, store)
+      checkpoint?.({executionRequested:new Date().toISOString()})
       const start = await evaluator.executeApprovedTestRun({ ...scope, triggerInputs: { caseDetails: 'scope' in r ? (r.scope.preflight ? 'PREFLIGHT/' : 'LEDGER/') + r.scope.entity : 'CHECK/' + r.target.invoice } },
         approve('run-workflow-test')).catch(() => undefined)
       ensure(start?.status === 'matched' && start.runId && start.workflowId.toLowerCase() === workflowId.toLowerCase()
@@ -459,6 +466,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           if('binding' in r){
             evidenceRun=start.runId
             observed=finding ?? 'unknown'
+            checkpoint?.({observed})
           }
           duplicate = finding === 'present'
           const failed = run.actions.find(x => x.status === 'Failed')
@@ -488,7 +496,10 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           await pause(1500)
         }
       })
-      if (disabled) stage = 'Workflow disabled. Inspect the run in Studio before another check.'
+      if (disabled) {
+        stage = 'Workflow disabled. Inspect the run in Studio before another check.'
+        checkpoint?.({disabledAt:new Date().toISOString()})
+      }
     }
     ensure(disabled)
     if('binding' in r){

@@ -14,7 +14,7 @@ import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-fol
 import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
 import { attempt, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
 import { directReceipt, type Registration } from '../src/domain/erp-mcp.js'
-import { checkReceipt,type CheckReceipt } from '../src/domain/invoice-check-receipt.js'
+import { checkReceipt,invoiceAttempt,type InvoiceAttempt,type CheckReceipt } from '../src/domain/invoice-check-receipt.js'
 import { financeOrigin, financeRequest, financeStarter } from '../src/domain/core-finance-starter.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
@@ -278,6 +278,7 @@ export class BlueprintStore {
         CREATE INDEX IF NOT EXISTS studio_history_scope ON studio_comparison_history(company,process,environment,workflow,sequence);
         CREATE TABLE IF NOT EXISTS finance_ledger_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
         CREATE TABLE IF NOT EXISTS finance_creation_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
+        CREATE TABLE IF NOT EXISTS invoice_check_attempts(url TEXT PRIMARY KEY, draft TEXT NOT NULL, evidence TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS company_invoice_checks(company TEXT NOT NULL, process TEXT NOT NULL, url TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS direct_finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
@@ -3680,6 +3681,23 @@ export class BlueprintStore {
     })
   }
 
+  beginInvoiceAttempt(receipt:CheckReceipt,expected:InvoiceAttempt['expected']){
+    const draft=checkReceipt.parse(receipt)
+    if(draft.run)throw new ApiError('VERSION_CONFLICT')
+    const attempt=invoiceAttempt.parse({requested:new Date().toISOString(),expected})
+    const inserted=this.database.prepare(`INSERT OR IGNORE INTO invoice_check_attempts
+      SELECT url,data,? FROM company_invoice_checks WHERE company=? AND process=? AND url=? AND data=?`)
+      .run(JSON.stringify(attempt),draft.company,draft.process,draft.url,JSON.stringify(draft))
+    if(inserted.changes!==1)throw new ApiError('VERSION_CONFLICT')
+    return (patch:Partial<Pick<InvoiceAttempt,'executionRequested'|'observed'|'disabledAt'>>)=>{
+      const next=invoiceAttempt.parse({...attempt,...patch})
+      const updated=this.database.prepare('UPDATE invoice_check_attempts SET evidence=? WHERE url=? AND draft=? AND evidence=?')
+        .run(JSON.stringify(next),draft.url,JSON.stringify(draft),JSON.stringify(attempt))
+      if(updated.changes!==1)throw new ApiError('VERSION_CONFLICT')
+      Object.assign(attempt,next)
+    }
+  }
+
   recordInvoiceCheck(value:CheckReceipt){
     const entry=checkReceipt.parse(value)
     if(!entry.run){
@@ -3694,8 +3712,13 @@ export class BlueprintStore {
   }
 
   invoiceChecks(company:string){
-    return this.database.prepare('SELECT data FROM company_invoice_checks WHERE company=? ORDER BY rowid DESC LIMIT 50')
-      .all(company).map(row=>checkReceipt.parse(JSON.parse(String(row.data))))
+    // Completed receipts replace the draft data, so only incomplete attempts join.
+    return this.database.prepare(`SELECT c.data,a.evidence FROM company_invoice_checks c
+      LEFT JOIN invoice_check_attempts a ON c.url=a.url AND c.data=a.draft
+      WHERE c.company=? ORDER BY c.rowid DESC LIMIT 50`).all(company).map(row=>{
+        const receipt=checkReceipt.parse(JSON.parse(String(row.data)))
+        return row.evidence==null?receipt:{...receipt,attempt:invoiceAttempt.parse(JSON.parse(String(row.evidence)))}
+      })
   }
 
   async invoiceBinding(input:{company:string;process:string;version:number;fingerprint:string;blueprintVersion:number},target:Registration){

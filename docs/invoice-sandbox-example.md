@@ -26,6 +26,12 @@ Use the built-in manufacturing example, US small orders, seed 1, Missing evidenc
 4. Enter the actual IDs in Composer. After confirming the sandbox and signed-in account, choose **Check records and identity** for the separate Finance reader. It checks the header reference and compares both invoice account fields in memory. A basic **Check records** result leaves these fields unverified. Neither option reads the note. Stop if identity cannot be confirmed. Record whether each entity and enum is supported. Validate the workflow against the same sandbox in Studio. Review its target, finance connection and readback before authorizing the controlled run. Choose **No matching test note** only after independent verification.
 5. Compare observed and expected outcomes. Verify disabled status separately in Studio. Reopen Composer and compare Finance history with the saved Studio receipt. A draft, a definition validation, a missing row or a successful shutdown alone cannot demonstrate execution.
 
+## If a test stops unexpectedly
+
+Reopen the company and check **Finance configuration → Previous Studio checks**. Composer saves the request before activation and records the run request, note observation and confirmed shutdown separately. These entries do not contain the invoice or order number. A request only shows intent. A note observation alone cannot prove shutdown. If the workflow state is uncertain, check the linked workflow in the original sandbox immediately and disable it if active. If creation stopped before the link was saved, use the generated workflow name in the recovery notice to search Studio.
+
+Check the run history before acknowledging recovery. Acknowledgment clears the local warning. It does not run, disable or verify a workflow, or turn an interrupted test into a completed receipt. Never repeat an uncertain request.
+
 ## Retention
 
 Maintain a private list of created record IDs, workflow, owner, creation date, agreed retention and dependencies. Record pre-existing objects separately. Do not delete shared records or accounting history. Any cleanup needs its own dependency review and authorization. If submission or shutdown is uncertain, inspect the existing object before taking further action. Publish only redacted results.
