@@ -1,0 +1,31 @@
+# Prepare the supplier invoice sandbox test
+
+This is the proposed test for [#183](https://github.com/seangalliher/blueprint-composer/issues/183). The plan and visibility checks have synthetic coverage. No live company has been verified with this procedure. Record each result privately against the company revision, sandbox, exact workflow version, owner and time.
+
+## Before creating anything
+
+Open the company’s Source to pay invoice process. Choose **Build → Check Finance connection → Plan a sandbox example**. Start with a newly provisioned company and a current matching Finance comparison. Check the legal entity and sandbox on every connection. A placeholder lookup company and a seeded demonstration company are both out of scope.
+
+| Review | What the test owner needs to establish |
+| --- | --- |
+| Shared references | Confirm the chart, calendar and USD currency are available. Confirm the intended ledger assignments for this legal entity separately. |
+| Company setup | Check ledger, account structures, dimensions, period, vendor group, posting profiles, purchasing and invoice matching controls, and the numbering rules in effect. Review [number sequence scopes](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/fin-ops/organization-administration/number-sequence-overview). |
+| Vendor | Identify the synthetic vendor and its invoice account. Verify its vendor group and address, currency and tax requirements. See [vendor account setup](https://learn.microsoft.com/en-us/dynamics365/supply-chain/procurement/set-up-vendor-accounts). |
+| Order | Confirm the line is permitted for an appropriate released item or expense category, including any required dimensions and units. See [purchase order creation](https://learn.microsoft.com/en-us/dynamics365/supply-chain/procurement/tasks/create-purchase-order). |
+| Side effects | Check sandbox automation, integrations and notification settings. Stop if preparation could post, pay, submit for approval or send messages. Obtain separate authorization for any changes. |
+
+This is a candidate dependency list. Track which settings were actually required in the target version. Avoid modifying global policies to force the test to pass.
+
+## One repeatable example
+
+Use the built-in manufacturing example, US small orders, seed 1, Missing evidence. Plan one vendor DEMO-V-1, one purchase order DEMO-PO-1-3 with one line of ten brake assemblies at USD 25 each and one invoice DEMO-INV-1-3 for USD 250. No product receipt or internal test note is planned. The local sample is a proposal only. Use a permitted test date and the actual issued IDs when Finance assigns numbers.
+
+1. Choose **Check example IDs** after reviewing the account. The optional experimental check looks up only the proposed keys in the new company. Keep the result private. Any visible key requires reconciliation. No visible row is insufficient to establish availability. Confirm visibility and check assigned identifiers separately. Never overwrite or repeat an uncertain creation.
+2. Have an authorized sandbox owner establish the records through a supported process. Verify the draft header has a nonempty reference and invoice account and matches the order and USD currency. Require a matching status row with the same account, Pending and ContainErrors. There must be exactly one order line. A missing receipt alone does not establish the error. A failed import can remain in staging, as described in [Microsoft’s invoice exception guidance](https://learn.microsoft.com/en-us/dynamics365/finance/accounts-payable/vendor-invoice-automation#exception-processing). Stop if the required state cannot be verified. Never edit internal status fields to manufacture a pass.
+3. Independently verify access to the invoice’s internal notes and absence of the exact name PBC TEST DEMO-INV-1-3 on that header, substituting the actual invoice number if needed. Record that observation before running. Stop on hidden notes, incomplete data or an unexpected match.
+4. Enter the actual IDs in Composer. Check the invoice and order with the separate Finance reader. Record whether each entity and enum is supported. Validate the workflow against the same sandbox in Studio. Review its target, finance connection and readback before authorizing the controlled run. Choose **No matching test note** only after independent verification.
+5. Compare observed and expected outcomes. Verify disabled status separately in Studio. Reopen Composer and compare Finance history with the saved Studio receipt. A draft, a definition validation, a missing row or a successful shutdown alone cannot demonstrate execution.
+
+## Retention
+
+Maintain a private list of created record IDs, workflow, owner, creation date, agreed retention and dependencies. Record pre-existing objects separately. Do not delete shared records or accounting history. Any cleanup needs its own dependency review and authorization. If submission or shutdown is uncertain, inspect the existing object before taking further action. Publish only redacted results.

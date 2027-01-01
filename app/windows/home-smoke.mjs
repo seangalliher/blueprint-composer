@@ -219,6 +219,7 @@ try {
         prepare:{state:'review',target,key:'test'},
         connect:{state:'waiting',id:'fake'},
         status:{state:'confirm',username:'example',id:'fake',confirmation:'confirm'},
+        invoiceCollisions:{state:'invoiceCollisions',visible:{vendor:true,order:false,invoice:false},checkedAt:new Date().toISOString()},
         invoiceRecords:{state:'invoiceRecords',result:'matched',checkedAt:new Date().toISOString()},
         prerequisites:{state:'references',checkedAt:new Date().toISOString(),observed:{
           companyVisible:false,ledgerVisible:true,currency:true,calendar:true,ledger:false}},
@@ -355,6 +356,9 @@ try {
     await page.getByText('Check Finance connection · SC01').click()
     await expect(page.getByText(/15-minute Finance comparison expired/)).toBeVisible()
     await expect(field('Sandbox invoice')).toHaveCount(0)
+    await page.getByText('Plan a sandbox example').click()
+    await expect(page.getByText(/Complete the Finance checks before/)).toBeVisible()
+    await expect(page.getByText(/Check example IDs in/)).toHaveCount(0)
     expired=false
     await nav('Home')
     await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
@@ -363,7 +367,23 @@ try {
     await page.getByText('Check Finance connection · SC01').click()
     await expect(page.getByText(/Finance comparison valid through/)).toBeVisible()
     await expect(page.getByText(/Use a draft USD invoice in SC01/)).toBeVisible()
+    await page.getByText('Plan a sandbox example').click()
+    await expect(page.getByText(/DEMO-PO-1-3/)).toBeVisible()
+    await expect(page.getByText(/PBC TEST DEMO-INV-1-3/)).toBeVisible()
+    await page.getByText(/Check example IDs in SC01/).click()
+    expect(requests).toHaveLength(10)
+    await button('Review Finance connection').click()
+    await button('Sign in to Finance').click()
+    await button('Check example IDs').click()
+    const ids=page.getByRole('region',{name:'Example ID visibility'})
+    await expect(ids).toContainText('vendor · Already visible')
+    await expect(ids).toContainText('order · Not visible')
+    await expect(ids).toContainText('Stop and reconcile')
+    await shot('Invoice-fixture')
+    await expect(field('Sandbox invoice')).toHaveValue('')
     await field('Sandbox invoice').fill('DEMO-1')
+    await expect(page.getByText(/PBC TEST DEMO-INV-1-3/)).toBeVisible()
+    await expect(ids).toHaveCount(0)
     await field('Purchase order').fill('PO-2')
     await page.getByText(/Check invoice and order in Finance SC01/).click()
     await button('Review Finance connection').click()
@@ -413,7 +433,9 @@ try {
       return route.fulfill({json:{run:{expected:'absent',observed:'present',disabled:true}}})
     })
     await expect(field('Sandbox invoice')).toBeDisabled()
+    await expect(page.getByText('PBC TEST DEMO-1',{exact:true})).toBeVisible()
     await button('Create draft in Studio').click()
+    await expect(page.getByText('PBC TEST DEMO-1',{exact:true})).toBeVisible()
     await expect(page.getByRole('combobox',{name:'Expected result'})).toBeVisible()
     await button('Activate, run once and disable').click()
     expect(effects).toEqual([{id:'preview',confirm:'create-draft'}])
@@ -445,7 +467,7 @@ try {
     await expect(setup.getByText(/Test and shutdown unconfirmed/)).toBeVisible()
     await expect(setup.getByText(/Shutdown confirmed at test time/)).toHaveCount(0)
     expect(effects).toHaveLength(2)
-    expect(requests.slice(10)).toEqual(['prepare','connect','status','invoiceRecords'])
+    expect(requests.slice(10)).toEqual(['prepare','connect','status','invoiceCollisions','prepare','connect','status','invoiceRecords'])
     console.log('Finance setup simulation, library retry, company invoice draft and changed dependencies passed')
     break walkthrough
   }
