@@ -11,6 +11,7 @@ import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } 
 import {definitions, financeValues, referencePreview, type ReferenceMatches} from '../src/domain/finance-template.js'
 import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
 import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
+import { directReceipt, type Registration } from '../src/domain/erp-mcp.js'
 import { financeOrigin, financeRequest, financeStarter } from '../src/domain/core-finance-starter.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
@@ -272,6 +273,7 @@ export class BlueprintStore {
           environment TEXT NOT NULL, workflow TEXT NOT NULL, binding TEXT NOT NULL,
           data TEXT NOT NULL, recorded TEXT, process_version INTEGER, blueprint_version INTEGER, service_version TEXT);
         CREATE INDEX IF NOT EXISTS studio_history_scope ON studio_comparison_history(company,process,environment,workflow,sequence);
+        CREATE TABLE IF NOT EXISTS direct_finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
         CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
         CREATE TABLE IF NOT EXISTS setup_baselines (
@@ -3620,6 +3622,24 @@ export class BlueprintStore {
     })
     return {current,...(linkedRequirements.length?{linkedRequirements}:{}),...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials,...(unavailable.length?{unavailable}:{})},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
+  recordDirectFinance(value:unknown) {
+    const receipt=directReceipt.parse(value)
+    const scope=receipt.selection
+    this.transaction(()=>{
+      if(!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id),true))) throw new ApiError('VERSION_CONFLICT')
+      this.database.prepare('INSERT OR REPLACE INTO direct_finance_checks VALUES (?,?,?)')
+        .run(scope.id,scope.version,JSON.stringify(receipt))
+    })
+  }
+
+  latestDirectFinance(scope:LedgerScope,target:Registration) {
+    if(!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id),true)))return
+    const row=this.database.prepare('SELECT data FROM direct_finance_checks WHERE company=? AND revision=?').get(scope.id,scope.version)
+    if(!row)return
+    const receipt=directReceipt.parse(JSON.parse(String(row.data)))
+    if(isDeepStrictEqual(receipt.selection,scope) && isDeepStrictEqual(receipt.target,target))return receipt
+  }
+
   recordFinanceCheck(value:unknown) {
     const receipt = financeReceipt.parse(value)
     const scope = receipt.selection

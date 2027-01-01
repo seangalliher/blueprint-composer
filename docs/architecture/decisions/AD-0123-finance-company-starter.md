@@ -20,3 +20,21 @@ The blueprint separates business process coverage from setup sequence. The seque
 Exercise the starter and Finance walkthroughs, reject duplicate codes and reopen the edited model after restart.
 
 This first local step creates a design only. The target environment, localized fields and readiness evidence belong to the company. The configuration dashboard remains the place to review actual checks. The Alpha gate requires a separate verified deployment and a workflow proven against that same company. Never include local customer plans, data, connection details or scripts in the public sample.
+
+## Compare the planned foundation with Finance
+
+Keep the one-code lookup unchanged. Offer a separate, explicitly reviewed post-setup comparison for a complete saved new-company proposal. Use one short-lived delegated session and fixed read queries only. Verify the operation kind, scope, revision and administrator mapping before each data request and before recording results. An absent, duplicate, malformed or unrelated response cannot verify a setting. Store only local comparisons with their target and time. Display these as historical observations only for the matching revision and mapping. They do not attest to permissions, creation by Composer, or readiness to post.
+
+## Desired state and reconciliation
+
+The design objective is to manage supported configuration from the company model across Finance, workflows, apps, agents and skills. A reusable blueprint contains versioned definitions, business keys, dependencies, validation rules and logical connection requirements. A private company revision supplies local values. A target binding supplies environment, company and approved identities. Neither shared definitions nor local revisions store credentials.
+
+For each object, show the proposed value, source, actual value or comparison, observation time, dependencies and impact. Distinguish intentionally unmanaged settings from missing required values. Never infer deletion from absence. Do not claim a full deployment if a required field needs an external configuration step.
+
+1. Discover the actual target state. Treat unavailable information as unknown.
+2. Calculate a dependency-ordered plan of create, update, reuse and blocked items. Detect drift or shared changes before requesting approval.
+3. Bind approval to that exact plan, target and revision. Invalidate it if any of these change.
+4. Execute supported actions with scoped permissions. Reconcile every action independently. On uncertain results, inspect before continuing.
+5. Reopen the company model and show the observed state with its timestamp. Replanning an unchanged company should result in zero writes. Bring drift back for a human decision to adopt or restore.
+
+For example, a controller changes an invoice tolerance in Composer. Show whether the rule lives in Finance, a Studio workflow or both. Stop if the controls conflict. Verify the resulting behavior with a case on either side of the threshold. An agent may assist planning but cannot silently reinterpret policy or approve its own changes.

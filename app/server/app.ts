@@ -504,7 +504,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   })
 
   const financeShutdown = new AbortController()
-  const financeCheck = erpSession(id=>ledgerSelection(store.companyDesign(id)),()=>readRegistration(configuration.dataDirectory),undefined,undefined,financeShutdown.signal)
+  const financeCheck = erpSession((id,after)=>ledgerSelection(store.companyDesign(id),after),()=>readRegistration(configuration.dataDirectory),undefined,undefined,financeShutdown.signal,{
+    save:receipt=>store.recordDirectFinance(receipt),
+    latest:(scope,target)=>store.latestDirectFinance(scope,target),
+  })
   app.post('/api/erp-mcp',async (req,res)=>{
     res.setHeader('Cache-Control','no-store')
     if (!req.headers.origin || !configuration.allowedOrigins.has(req.headers.origin) || !req.is('application/json')) {

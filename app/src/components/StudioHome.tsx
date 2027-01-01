@@ -102,13 +102,13 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const org=companies.find(c=>c.id===company)
   const [setup,setSetup]=useState<FinanceFocus>()
   const [seePlan,reviewPlan]=useState(false)
-  const [saved,setSaved]=useState<{id:string; revision?:CompanyView['history'][number]; failed?:boolean}>()
+  const [saved,setSaved]=useState<{id:string; view?:CompanyView; revision?:CompanyView['history'][number]; failed?:boolean}>()
   const target=sample || library ? undefined : org?.id
   useEffect(()=>{
     if(!target || setup) return
     let live=true
     requestJson<CompanyView>('/api/company-design/'+target).then(data=>{
-      if(live) setSaved({id:target,revision:data.history[0]})
+      if(live) setSaved({id:target,view:data,revision:data.history[0]})
     }).catch(()=>{if(live) setSaved({id:target,failed:true})})
     return ()=>{live=false}
   },[target,setup,directory])
@@ -394,7 +394,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
             {object && <><ChevronRight/><span>{object.title}</span></>}
           </div>
           {plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
-            <FinanceModel revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/> : local.length>0 ? <>
+            <FinanceModel view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/> : local.length>0 ? <>
             <div className="desk-modes" role="group" aria-label="Process view">
               <button aria-pressed={spatial} onClick={()=>setSpatial(true)}><Box/>3D Explorer</button>
               <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}><ListTree/>Hierarchy</button>

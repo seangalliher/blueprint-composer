@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { registration, type Registration } from '../src/domain/erp-mcp.js'
-import { ledgerScope } from '../src/domain/ledger-check.js'
+import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
 
 const tool = 'data_find_entities_sql'
 const version = '2025-06-18'
@@ -44,9 +44,8 @@ async function decode(response:Response) {
 }
 
 // Fixed protocol subset. Never follow redirects, invoke advertised alternatives or retry.
-export async function readVisibility(target: Registration, proposed:string, token:string, signal:AbortSignal, send=fetch) {
+async function openReader(target: Registration, token:string, signal:AbortSignal, send:typeof fetch) {
   const {host,companyId} = registration.parse(target)
-  const entity = ledgerScope.shape.entity.parse(proposed)
   let session: string | null = null
   const deadline = AbortSignal.any([signal,AbortSignal.timeout(30000)])
   async function rpc(id:number, method:string, params:object) {
@@ -75,14 +74,45 @@ export async function readVisibility(target: Registration, proposed:string, toke
   await rpc(0,'notifications/initialized',{})
   const list = z.object({tools:z.array(z.object({name:z.string()}).passthrough()), nextCursor:z.never().optional()}).parse(await rpc(2,'tools/list',{}))
   z.tuple([contract]).parse(list.tools.filter(t=>t.name===tool))
-  const result = await rpc(3,'tools/call',{name:tool,arguments:{
-    companyId, sqlExpression:"SELECT TOP 2 LegalEntityId FROM LegalEntities WHERE LegalEntityId = '"+entity+"'",
-  }})
-  const reply = z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({type:z.literal('text'),text:z.string()})])}).parse(result)
-  const data = z.strictObject({
-    Result:z.strictObject({Value:z.array(z.strictObject({LegalEntityId:z.literal(entity)})).max(1)}),
-    Success:z.literal(true).optional(),
-  }).parse(JSON.parse(reply.content[0].text))
-  deadline.throwIfAborted()
-  return data.Result.Value.length === 1
+  let next=3
+  return async (sqlExpression:string):Promise<unknown>=>{
+    const result=await rpc(next++,'tools/call',{name:tool,arguments:{companyId,sqlExpression}})
+    const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({type:z.literal('text'),text:z.string()})])}).parse(result)
+    const data=z.strictObject({
+      Result:z.strictObject({Value:z.array(z.unknown()).max(1)}),
+      Success:z.literal(true).optional(),
+    }).parse(JSON.parse(reply.content[0].text))
+    deadline.throwIfAborted()
+    return data.Result.Value
+  }
+}
+
+export async function readVisibility(target:Registration, proposed:string, token:string, signal:AbortSignal, send=fetch) {
+  const entity=ledgerScope.shape.entity.parse(proposed)
+  const read=await openReader(target,token,signal,send)
+  const rows=await read("SELECT TOP 2 LegalEntityId FROM LegalEntities WHERE LegalEntityId = '"+entity+"'")
+  return z.array(z.strictObject({LegalEntityId:z.literal(entity)})).max(1).parse(rows).length===1
+}
+
+export async function compareFinance(target:Registration, selected:LedgerScope, token:string, signal:AbortSignal,
+  valid:()=>boolean, send=fetch) {
+  const scope=ledgerScope.safeExtend({afterSetup:z.literal(true)}).parse(selected)
+  if(scope.environment.toLowerCase()!==target.environment.toLowerCase() || !valid()) throw Error()
+  const read=await openReader(target,token,signal,send)
+  const code=z.literal(scope.entity)
+  const where=" WHERE LegalEntityId = '"+scope.entity+"'"
+  if(!valid()) throw Error()
+  const [company]=z.tuple([z.strictObject({
+    LegalEntityId:code, AddressCountryRegionISOCode:z.string().regex(/^[A-Z]{2}$/),
+  })]).parse(await read('SELECT TOP 2 LegalEntityId, AddressCountryRegionISOCode FROM LegalEntities'+where))
+  if(!valid()) throw Error()
+  const [ledger]=z.tuple([z.strictObject({
+    LegalEntityId:code, AccountingCurrency:z.string().regex(/^[A-Z]{3}$/),
+    FiscalCalendar:z.string().trim().min(1).max(160), ChartOfAccounts:z.string().trim().min(1).max(160),
+  })]).parse(await read('SELECT TOP 2 LegalEntityId, AccountingCurrency, FiscalCalendar, ChartOfAccounts FROM Ledgers'+where))
+  if(!valid()) throw Error()
+  return {
+    country:company.AddressCountryRegionISOCode===scope.country, currency:ledger.AccountingCurrency===scope.currency,
+    calendar:ledger.FiscalCalendar===scope.calendar, ledger:ledger.ChartOfAccounts===scope.ledger,
+  }
 }

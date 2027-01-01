@@ -4,16 +4,21 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import type { DeviceCodeRequest } from '@azure/msal-node'
-import { registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
+import { directReceipt, type DirectReceipt, registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
-import { readVisibility } from './erp-read.js'
+import { readVisibility, compareFinance } from './erp-read.js'
 
-const scope = ledgerScope.safeExtend({preflight:z.literal(true)})
+const scope = ledgerScope.refine(s=>s.preflight || s.afterSetup)
+type History={
+  save:(receipt:DirectReceipt)=>void
+  latest:(scope:LedgerScope,target:Registration)=>DirectReceipt|undefined
+}
 const command = z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('prepare'),scope}),
+  z.strictObject({action:z.literal('latest'),scope:ledgerScope.safeExtend({afterSetup:z.literal(true)})}),
   z.strictObject({action:z.literal('connect'),scope,key:z.string().length(64)}),
   z.strictObject({action:z.enum(['status','cancel']),id:z.uuid()}),
-  z.strictObject({action:z.literal('check'),id:z.uuid(),confirmation:z.uuid()}),
+  z.strictObject({action:z.enum(['check','compare']),id:z.uuid(),confirmation:z.uuid()}),
 ])
 
 export function readRegistration(directory:string) {
@@ -47,7 +52,7 @@ type Job = {
 const stopped = (reason:string):ErpResult=>({state:'stopped',reason})
 const stale = 'The check expired or the design or registration changed. Review the connection again.'
 
-export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>Registration, login=signIn, read=readVisibility, shutdown?:AbortSignal) {
+export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|undefined, load:()=>Registration, login=signIn, read=readVisibility, shutdown?:AbortSignal, history?:History, compare=compareFinance) {
   let current:Job|undefined
   function end(job:Job) {
     if (job===current) current=undefined
@@ -58,7 +63,7 @@ export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>R
   }
   shutdown?.addEventListener('abort',()=>{if (current) end(current)},{once:true})
   function valid(job:Job) {
-    return current===job && Date.now()<job.expires && isDeepStrictEqual(select(job.scope.id),job.scope)
+    return current===job && Date.now()<job.expires && isDeepStrictEqual(select(job.scope.id,job.scope.afterSetup),job.scope)
       && isDeepStrictEqual(load(),job.target)
   }
   return async (input:unknown):Promise<ErpResult>=>{
@@ -69,7 +74,12 @@ export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>R
     if ('scope' in cmd) {
       try {
         const target = registration.parse(load())
-        if (!isDeepStrictEqual(select(cmd.scope.id),cmd.scope) || cmd.scope.environment.toLowerCase()!==target.environment.toLowerCase()) return stopped(stale)
+        if (!isDeepStrictEqual(select(cmd.scope.id,cmd.scope.afterSetup),cmd.scope) || cmd.scope.environment.toLowerCase()!==target.environment.toLowerCase()) return stopped(stale)
+        if(cmd.action==='latest'){
+          const receipt=history?.latest(cmd.scope,target)
+          return receipt ? {state:'compared',receipt} : {state:'none'}
+        }
+        if(cmd.scope.afterSetup && !history) return stopped('Comparison history is unavailable.')
         const key = createHash('sha256').update(JSON.stringify([target,cmd.scope])).digest('hex')
         if (cmd.action==='prepare') return {state:'review',target,key}
         if (key!==cmd.key) return stopped(stale)
@@ -109,19 +119,27 @@ export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>R
         job.confirmation ??= randomUUID()
         return {state:'confirm',id:job.id,username:job.auth.username,confirmation:job.confirmation}
       }
-      if (!job.auth || cmd.action!=='check' || cmd.confirmation!==job.confirmation) {
+      if (!job.auth || cmd.action!==(job.scope.afterSetup?'compare':'check') || cmd.confirmation!==job.confirmation) {
         end(job)
         return stopped('Review the signed-in account before checking a company.')
       }
       job.confirmation=undefined
       job.busy=true
+      if(job.scope.afterSetup && history){
+        const comparison=await compare(job.target,job.scope,job.auth.token,job.controller.signal,()=>valid(job))
+        const receipt=directReceipt.parse({target:job.target,selection:job.scope,checkedAt:new Date().toISOString(),comparison})
+        if(!valid(job)){end(job);return stopped(stale)}
+        history.save(receipt)
+        end(job)
+        return {state:'compared',receipt}
+      }
       const visible=await read(job.target,job.scope.entity,job.auth.token,job.controller.signal)
       const fresh=valid(job)
       end(job)
       return fresh ? {state:'checked',visible,checkedAt:new Date().toISOString()} : stopped(stale)
     } catch {
       end(job)
-      return stopped('Could not confirm visibility. Check the Finance registration, access and tool contract.')
+      return stopped('Could not confirm the Finance result. Check the Finance registration, access and tool contract.')
     }
   }
 }

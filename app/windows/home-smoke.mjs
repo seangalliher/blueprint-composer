@@ -82,7 +82,35 @@ try {
     await expect(page.locator('.ip-panel')).toBeVisible()
     await page.keyboard.press('Escape')
     await nav('Home')
-    console.log('Company blueprint, model, ledger and progress passed')
+    const seeded=await page.evaluate(async()=>{
+      const {companies}=await (await fetch('/api/companies')).json()
+      const company=companies.find(c=>c.entity==='SC01')
+      const view=await (await fetch('/api/company-design/'+company.id)).json()
+      const draft=view.history[0].draft
+      draft.core.environmentId=crypto.randomUUID()
+      draft.core.profile={legalName:company.name,language:'en-us',timeZone:'Test',localization:'USA',
+        description:'Office',street:'Example',city:'Denver',region:'CO',postalCode:'80202',addressCountry:'USA',purpose:'Office'}
+      return (await fetch('/api/company-design',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({company:company.id,previous:1,reviewed:false,fingerprint:view.fingerprint,draft})})).ok
+    })
+    expect(seeded).toBe(true)
+    await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
+    await setup.getByText(/Compare saved settings for SC01/).click()
+    await button('View saved comparison').click()
+    await expect(setup).toContainText('erp-mcp.json')
+    const actions=[]
+    await page.route('**/api/erp-mcp',route=>{
+      const request=route.request().postDataJSON()
+      actions.push(request.action)
+      return route.fulfill({json:{state:'compared',receipt:{target:{host:'demo.operations.dynamics.com'},
+        checkedAt:new Date().toISOString(),comparison:{country:true,currency:true,calendar:true,ledger:false}}}})
+    })
+    await button('View saved comparison').click()
+    await expect(setup).toContainText('Chart of accounts · Group · Different')
+    await expect(setup).toContainText('Fiscal calendar · Fiscal · Matched')
+    expect(actions).toEqual(['latest'])
+    await shot('Finance-history-simulated')
+    console.log('Company blueprint, model, ledger, progress, missing registration and simulated comparison passed')
     break walkthrough
   }
   for(const name of ['North Manufacturing','West Advisory']){

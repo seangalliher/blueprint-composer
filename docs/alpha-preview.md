@@ -2416,7 +2416,18 @@ Supply an existing accessible company ID for the query context.
 4. Treat a visible code as a conflict. An empty result proves neither availability
    nor permission to provision. Unsupported tools or response formats stop the check.
 
+After setup, a saved Core Finance design with a complete proposed entity profile
+and current dependencies also offers **Compare saved settings** in the company
+model. Review the sandbox, sign in, verify the account and choose **Compare**.
+This separate action uses two fixed ERP MCP reads against LegalEntities and
+Ledgers. It checks the code on each row, country, accounting currency, fiscal
+calendar and chart of accounts. The latest comparison flags, design scope,
+sandbox mapping and time for this revision are stored locally. **View saved
+comparison** reads local history without signing in. A failed refresh cannot
+replace a historical result with a success. Check its timestamp. A match
+does not establish who created the records or whether posting works.
+
 Cancel or close the panel to discard the local session. It expires after five
-minutes and is consumed by a single lookup. Closing cannot recall a request
+minutes and is consumed by a single confirmed operation. Closing cannot recall a request
 already sent. Remove the file to disable new connections. Protect workspace
 backups that contain the mapping.

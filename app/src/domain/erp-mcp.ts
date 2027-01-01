@@ -9,7 +9,17 @@ export const registration = z.strictObject({
 })
 
 export type Registration = z.infer<typeof registration>
+export const directComparison=z.strictObject({
+  country:z.boolean(),currency:z.boolean(),calendar:z.boolean(),ledger:z.boolean(),
+})
+export const directReceipt=z.strictObject({
+  selection:ledgerScope.safeExtend({afterSetup:z.literal(true)}),
+  target:registration, checkedAt:z.iso.datetime(), comparison:directComparison,
+}).refine(r=>r.target.environment.toLowerCase()===r.selection.environment.toLowerCase())
+export type DirectReceipt=z.infer<typeof directReceipt>
 export type ErpResult =
+  | { state:'compared'; receipt:DirectReceipt }
+  | { state:'none' }
   | { state: 'review'; target: Registration; key: string }
   | { state: 'waiting'; id: string; code?: string }
   | { state: 'confirm'; id: string; username: string; confirmation: string }

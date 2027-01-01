@@ -1,9 +1,10 @@
-import type { Proposal } from '../domain/company-design'
+import { ErpCheck } from './ErpCheck'
+import type { CompanyView, Proposal } from '../domain/company-design'
 import { compareSetup, emptyFoundation, type Setting } from '../domain/core-foundation'
 import { profileFields } from '../domain/entity-intent'
 
 export type FinanceFocus = 'areas'|'ledger'|'blank'|'progress'|'configuration'|'core'|{key:Setting}
-export function FinanceModel({revision,entity,open}:{revision:Proposal;entity:string;open:(item:FinanceFocus)=>void}) {
+export function FinanceModel({revision,entity,open,view}:{view?:CompanyView;revision:Proposal;entity:string;open:(item:FinanceFocus)=>void}) {
   const d=revision.draft
   const core=d.core ?? emptyFoundation(entity)
   const rows=compareSetup(entity,d,core)
@@ -18,6 +19,7 @@ export function FinanceModel({revision,entity,open}:{revision:Proposal;entity:st
       <button onClick={()=>open('core')}>Core setup</button>
       <button onClick={()=>open('progress')}>Check progress</button>
     </div>
+    {view && <ErpCheck key={revision.version+view.fingerprint} view={view} after/>}
     <p>{d.financeAreas?.join(' · ')}</p>
     <p>Values below are planned. Recorded entries and imports need a fresh check before deployment.</p>
     {[...new Set(rows.map(row=>row.group))].map(group=>{
