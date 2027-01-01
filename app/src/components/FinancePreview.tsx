@@ -3,7 +3,7 @@ import { financePaths } from '../domain/company-design'
 import type { previewFinance } from '../ui/finance-preview'
 import './FinancePreview.css'
 
-export function FinancePreview({paths,toggle,disabled}:{paths:readonly string[];toggle:(path:string)=>void;disabled:boolean}) {
+export function FinancePreview({paths,toggle,disabled,saved=false}:{saved?:boolean;paths:readonly string[];toggle:(path:string)=>void;disabled:boolean}) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const scene=useRef<ReturnType<typeof previewFinance> | null>(null)
   const [view,setView]=useState<'loading'|'building'|'list'>('loading')
@@ -29,20 +29,21 @@ export function FinancePreview({paths,toggle,disabled}:{paths:readonly string[];
   useEffect(()=>{
     scene.current?.update(financePaths.map(p=>paths.includes(p)))
   },[paths,view])
+  const selectable=(i:number)=>!disabled && i>=0 && (!saved || paths.includes(financePaths[i]))
   return <section className="finance-preview" aria-label="Company design preview">
     <div><strong aria-live="polite">{paths.length} of {financePaths.length} areas included</strong>
       {view!=='list' && <button type="button" onClick={()=>{setList(!list);setView('loading')}}>{list?'Show building':'Show list'}</button>}
     </div>
     <div className="finance-plot" data-preview={enabled?view:'list'}>
       {enabled && <canvas ref={canvas} aria-hidden="true"
-        onPointerMove={e=>{e.currentTarget.style.cursor=!disabled && (scene.current?.hit(e.clientX,e.clientY)??-1)>=0?'pointer':'default'}}
+        onPointerMove={e=>{e.currentTarget.style.cursor=selectable(scene.current?.hit(e.clientX,e.clientY)??-1)?'pointer':'default'}}
         onClick={e=>{
           const i=scene.current?.hit(e.clientX,e.clientY)??-1
-          if(!disabled && i>=0)toggle(financePaths[i])
+          if(selectable(i))toggle(financePaths[i])
         }}/>}
-      {financePaths.map((path,i)=><button type="button" key={path} disabled={disabled} aria-pressed={paths.includes(path)}
-        style={{top:positions[i]}} onClick={()=>toggle(path)}>{paths.includes(path)?'✓ ':'+ '}{path}</button>)}
+      {financePaths.map((path,i)=>selectable(i) || !saved ? <button type="button" key={path} disabled={disabled} aria-pressed={saved?undefined:paths.includes(path)}
+        style={{top:positions[i]}} onClick={()=>toggle(path)}>{saved?'':paths.includes(path)?'✓ ':'+ '}{path}{saved?' →':''}</button>:null)}
     </div>
-    <p>{enabled && view==='building'?'Select an outline to include that area. Solid floors are in your draft. ':'Select the areas to include. '}Illustration only. Nothing is deployed.</p>
+    {saved?<p>{enabled && view==='building'?'Solid floors are in your model. Outlines are optional. ':''}Select an area to review its settings.</p>:<p>{enabled && view==='building'?'Select an outline to include that area. Solid floors are in your draft. ':'Select the areas to include. '}Illustration only. Nothing is deployed.</p> }
   </section>
 }
