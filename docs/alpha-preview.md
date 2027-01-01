@@ -170,6 +170,21 @@ validate** to finish without sending a definition to Studio.
 
 #### From the catalog
 
+To review an update, open **Blueprint library → Compare a local workbook**
+after loading the verified November 2026 catalog. Select an authorized
+.xlsx extract up to 5 MiB. Use one sheet with Process Sequence ID, Title
+and Catalog status columns in the first row. Include Parent ID and parent
+rows to compare available group and area names. Only process IDs in the
+form 75.50.020.000 are compared. The larger pinned workbook uses its own
+verified loader.
+
+The preview shows title and hierarchy differences and counts saved designs
+linked to the pinned release. Missing rows may be outside the extract.
+Review duplicate IDs and parent conflicts before mapping. Matching titles
+do not establish that scenarios, products, steps or controls are unchanged.
+The preview never replaces the pinned catalog, updates a design or
+transfers deployment evidence. **Clear comparison** discards it.
+
 1. In **Process catalog**, load the November 2026 Microsoft catalog and
    search for `75.50.020.000`. If you use another release, check its process
    ID and scenario before following the example.

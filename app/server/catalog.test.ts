@@ -132,6 +132,7 @@ describe('catalog XLSX metadata intake', () => {
       { id: '01.030', parentId: '01', level: null }, { id: '010', parentId: null, level: null },
     ])
     expect(result.issues).toContainEqual(expect.stringContaining('Duplicate ID'))
+    expect(result.duplicateIds).toEqual(['dup'])
     expect(result.issues).toContainEqual(expect.stringContaining('hierarchy inferred'))
   })
 

@@ -42,6 +42,12 @@
 .pf-approvals details{border-top:1px solid var(--pbc-border);margin-top:10px;padding-top:10px}
 .pf-case-review > details{margin:0;padding:0;border:0}
 .pf-case-review summary{font-weight:600}
+.catalog-compare{margin-block:8px;overflow-wrap:anywhere}
+.catalog-compare summary{cursor:pointer;padding:10px 4px;min-height:40px;line-height:1.5;font-weight:600;color:var(--pbc-link)}
+.catalog-compare section{border-radius:12px;padding:14px;background:var(--pbc-bg-elevated);border:1px solid var(--pbc-border)}
+.catalog-compare section details{border-top:1px solid var(--pbc-border)}
+.pf .catalog-compare .pf-tools label{flex-wrap:wrap;padding-block:6px}
+.pf .catalog-compare .pf-tools input[type=file]{flex-basis:220px}
 .pf-case-review .pf-case-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
 .pf-case-columns > section{border-top:1px solid var(--pbc-border);padding-top:12px;min-width:0}
 .pf-case-columns > section > strong{color:var(--pbc-link)}

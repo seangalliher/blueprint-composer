@@ -9,7 +9,7 @@ import { errorMessage, requestJson } from '../ui/workbench'
 
 export { catalogDrawerRequest, catalogEntryIsActive, catalogPage, catalogProcessDocuments, createCatalogRequest, isCatalogMetadata, validateCatalogFile, type CatalogUploadResult } from '../ui/catalog-panel-helpers'
 
-async function uploadCatalog(file: File, signal: AbortSignal) {
+export async function uploadCatalog(file: File, signal: AbortSignal) {
   validateCatalogFile(file)
   const workbookBase64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()

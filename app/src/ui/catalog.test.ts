@@ -36,6 +36,12 @@ describe('catalog frontend integration', () => {
     expect(() => createCatalogRequest(catalog, entries[103])).toThrow('Select an active catalog row.')
   })
 
+  it.each(['Inactive','2 - Retired','obsolete','Removed','soft DELETED'])('blocks %s from design intake',status=>{
+    const entry={...entries[0],status}
+    expect(catalogEntryIsActive(entry)).toBe(false)
+    expect(()=>createCatalogRequest({...catalog,entries:[entry]},entry)).toThrow('Select an active catalog row.')
+  })
+
   it('preserves the exact workbook row, mappings, and references without public provenance or invented execution semantics', () => {
     const duplicate = { ...entries[0], title: 'Synthetic duplicate ID on a different row', row: 900 }
     const request = createCatalogRequest({ ...catalog, entries: [...entries, duplicate] }, duplicate)
