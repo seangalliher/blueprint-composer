@@ -1,6 +1,7 @@
 // Run after npm run build. Only a disposable local workspace is used.
 import { checkPackage } from './finance-package-check.mjs'
 import { cancelPair, watchFinanceCapture } from './finance-capture-check.mjs'
+import {openWorkspaceSection} from './workspace-section.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -809,7 +810,7 @@ try {
   expect(mergedFile).not.toHaveProperty('observed')
   page.once('dialog',d=>d.accept())
   await button('Close dialog').click()
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await button('Implementation').click()
   await expect(dialog.getByRole('button',{name:'Progress',exact:true})).toHaveAttribute('aria-pressed','true')
   await dialog.getByRole('button',{name:'Business Core',exact:true}).click()
@@ -1142,7 +1143,7 @@ try {
   await expect(approvalCard).toHaveAttribute('aria-pressed','true')
   await page.goto('http://127.0.0.1:48966/?view=portfolio')
   await field('Company').selectOption({label:'Northwind · NW01'})
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await button('Change plans').click()
   await button('Operating history').click()
   await field('Operating date (UTC)').fill('2025-03-15')
@@ -1620,7 +1621,7 @@ try {
       comparable:true,decision:'Keep',reason:'Second rollout',revisit:'2099-01-01',confirmed:true})
     await page.goto(api.replace('/api/','/?view=portfolio'))
     await field('Company').selectOption({label:'Northwind · NW01'})
-    await button('Company model').click()
+    await openWorkspaceSection(page,'Company model')
     await button('Review history').click()
     const goalHistory=page.getByRole('dialog',{name:/Goal history/})
     await goalHistory.getByRole('button',{name:'Include unchanged'}).press('Enter')
@@ -1701,7 +1702,7 @@ try {
   await map(central,envId)
   await page.goto('http://127.0.0.1:48966/?view=portfolio')
   await field('Company').selectOption({label:'Central · NW02'})
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await button('Business Core').click()
   await button('Core setup').click()
   await page.route('**/api/studio/connection', route=>route.fulfill({json:{
@@ -1845,7 +1846,7 @@ try {
   await map(central,envId)
   await page.goto('http://127.0.0.1:48966/?view=portfolio')
   await field('Company').selectOption({label:'Northwind · NW01'})
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await button('Business Core').click()
   await dialog.locator('summary').filter({hasText:'Potentially shared finance settings'}).click()
   await expect(dialog.getByText('Central · v5 · Chart of accounts, Fiscal calendar')).toBeVisible()
