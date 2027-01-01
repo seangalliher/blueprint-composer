@@ -21,6 +21,14 @@ For the Alpha, demonstrate this within the supported Core Finance baseline and o
 
 In General ledger, open Account structures and enter one name per line. For an existing company, compare a manually recorded list in Core setup. Review account structures lists each name with its status. Names can contain commas. Repeated names and differences in capitalization need review. The initial ledger receipt does not confirm these assignments.
 
+### Review number sequences
+
+Open **Core setup → Number sequences**. Record the module, reference, scope and planned sequence code. A company or legal entity reference uses this model's target. Specify the unit for operating unit scope. Review shared sequences with the other companies that use them. The same reference can have different assignments in separate units.
+
+For an existing target use **Compare recorded settings**, identify the source and date, then add recorded assignments. A missing entry stays unchecked. A mismatched code or ambiguous spelling needs review. Changing the target clears observations. The company revision retains the plan. The four-field Finance template excludes these local assignments.
+
+The current editor does not cover fiscal period variants, execution of the setup wizard or live readback of assignments. Manual comparison cannot establish transaction readiness.
+
 ## Implementation and evidence
 
 | Stage | What the reviewer should see | Evidence needed for Build |

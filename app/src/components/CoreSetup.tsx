@@ -1,3 +1,4 @@
+import { SequenceReview } from './SequenceReview'
 import { StructureReview } from './StructureReview'
 import { InvoiceSimulation } from './InvoiceSimulation'
 import { FinanceDiscovery } from './FinanceDiscovery'
@@ -337,6 +338,7 @@ export function CoreSetup({
               stale={baseline.entity!==c.entity || baseline.environmentId!==c.environmentId}/>}
         </section>
       ))}
+      <SequenceReview core={c} entity={entity} change={change}/>
       <p>
         Review these settings before enabling dependent workflows. Saving a
         draft makes no changes in Dynamics 365.

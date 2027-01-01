@@ -81,3 +81,9 @@ Validation alone cannot authorize creation. Keep an expiring preview in memory. 
 ### Review shared structures by name
 
 Keep the version-one text field for template compatibility. Enter one shared account structure name per line. Do not split legacy descriptions on punctuation or infer an assignment from the initial ledger receipt. Compare exact trimmed names independent of order. Flag repeated names and case ambiguities for review. A recorded list is a manual observation, never proof of activation, ledger assignment or permission to change shared configuration. Keep existing revision fingerprints and deployment controls unchanged.
+
+### Review number sequence assignments
+
+Under #122, plan a module, reference, scope and sequence code in the local company revision. Company and legal entity resolve to the current target. Operating unit requires its own identifier. Shared references need separate review before changing them. Repeated module and reference pairs within a scope are ambiguous, including case variants. Preserve existing drafts without this optional list. Record observations separately under the existing environment, company, source and date boundary. An unlisted reference is unknown. A manual match never unlocks a deployment or attests transaction readiness. Fiscal period variants and wizard execution require further work. Do not infer them or modify shared setup.
+
+This follows [Microsoft's number sequence guidance](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/fin-ops/organization-administration/number-sequence-overview) and AD-0124's separation of design and evidence.
