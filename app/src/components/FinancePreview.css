@@ -1,0 +1,26 @@
+.pf .modal.company-design.finance-starter{width:min(1240px,96vw)}
+.finance-starter form{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(420px,1fr);gap:20px}
+.finance-starter .pf-form{min-width:0;align-content:start}
+.finance-preview{display:grid;grid-template-rows:auto 1fr auto;padding:14px;border-radius:12px;background:var(--pbc-bg-elevated);border:1px solid var(--pbc-border)}
+.finance-preview>div:first-child{display:flex;align-items:center;justify-content:space-between}
+.finance-preview p{font-size:14px;color:var(--pbc-text-muted);margin:8px 0 0}
+.finance-plot{position:relative;min-height:360px;display:flex;flex-direction:column-reverse;justify-content:center;gap:12px;background-image:radial-gradient(var(--pbc-border) 1px,transparent 1px);background-size:18px 18px}
+.finance-plot canvas{position:absolute;width:100%;height:100%;inset:0;color:var(--pbc-package-accent)}
+.pf .finance-plot button{font-size:13px;padding:6px 10px;min-height:36px;z-index:1;border:1px dashed var(--pbc-accent);color:var(--pbc-accent);background:var(--pbc-surface)}
+.pf .finance-plot button[aria-pressed=true]{border-style:solid;background:var(--pbc-rail);color:var(--pbc-rail-ink)}
+.finance-plot[data-preview=building] button{position:absolute;left:0;transform:translateY(-50%)}
+.finance-plot[data-preview=list]{min-height:160px}
+@media(max-width:920px){
+  .finance-starter form{grid-template-columns:minmax(0,1fr)}
+  .finance-plot{min-height:300px}
+}
+.pf .finance-starter .panel-heading h2{font-size:21px;letter-spacing:-.4px}
+.pf .finance-starter form{padding:16px;gap:24px}
+.pf .finance-starter .pf-form{gap:10px;padding:0;margin:0}
+.pf .finance-starter .pf-form p{margin:0 0 4px;font-size:14px}
+.pf .finance-preview button{border-radius:8px;cursor:pointer}
+.pf .finance-preview>div:first-child button{padding:6px 12px;border:1px solid var(--pbc-border);background:var(--pbc-surface);color:var(--pbc-text)}
+.pf .finance-preview button:hover{outline:2px solid var(--pbc-accent);outline-offset:2px}
+.pf .finance-starter .finance-paths label{padding:6px;font-size:14px}
+.pf .finance-starter .finance-fields:last-of-type label:last-child{grid-column:1/-1}
+html[data-theme="dark"] .finance-plot canvas{color:var(--pbc-wire)}

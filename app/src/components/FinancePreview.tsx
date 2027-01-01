@@ -1,0 +1,48 @@
+import { useEffect, useRef, useState } from 'react'
+import { financePaths } from '../domain/company-design'
+import type { previewFinance } from '../ui/finance-preview'
+import './FinancePreview.css'
+
+export function FinancePreview({paths,toggle,disabled}:{paths:readonly string[];toggle:(path:string)=>void;disabled:boolean}) {
+  const canvas=useRef<HTMLCanvasElement>(null)
+  const scene=useRef<ReturnType<typeof previewFinance> | null>(null)
+  const [view,setView]=useState<'loading'|'building'|'list'>('loading')
+  const [positions,project]=useState<string[]>([])
+  const [list,setList]=useState(false)
+  const enabled=!list && view!=='list'
+  useEffect(()=>{
+    const node=canvas.current
+    if(!node || !enabled)return
+    let closed=false
+    function fail(){if(!closed)setView('list')}
+    node.addEventListener('webglcontextlost',fail)
+    import('../ui/finance-preview').then(({previewFinance})=>{
+      if(!closed)scene.current=previewFinance(node,financePaths.length,project,ok=>ok?setView('building'):fail())
+    }).catch(fail)
+    return ()=>{
+      closed=true
+      node.removeEventListener('webglcontextlost',fail)
+      scene.current?.dispose()
+      scene.current=null
+    }
+  },[enabled])
+  useEffect(()=>{
+    scene.current?.update(financePaths.map(p=>paths.includes(p)))
+  },[paths,view])
+  return <section className="finance-preview" aria-label="Company design preview">
+    <div><strong aria-live="polite">{paths.length} of {financePaths.length} areas included</strong>
+      {view!=='list' && <button type="button" onClick={()=>{setList(!list);setView('loading')}}>{list?'Show building':'Show list'}</button>}
+    </div>
+    <div className="finance-plot" data-preview={enabled?view:'list'}>
+      {enabled && <canvas ref={canvas} aria-hidden="true"
+        onPointerMove={e=>{e.currentTarget.style.cursor=!disabled && (scene.current?.hit(e.clientX,e.clientY)??-1)>=0?'pointer':'default'}}
+        onClick={e=>{
+          const i=scene.current?.hit(e.clientX,e.clientY)??-1
+          if(!disabled && i>=0)toggle(financePaths[i])
+        }}/>}
+      {financePaths.map((path,i)=><button type="button" key={path} disabled={disabled} aria-pressed={paths.includes(path)}
+        style={{top:positions[i]}} onClick={()=>toggle(path)}>{paths.includes(path)?'✓ ':'+ '}{path}</button>)}
+    </div>
+    <p>{enabled && view==='building'?'Select an outline to include that area. Solid floors are in your draft. ':'Select the areas to include. '}Illustration only. Nothing is deployed.</p>
+  </section>
+}
