@@ -112,7 +112,7 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
       <p>Use a draft USD invoice in {scope.entity} with a pending error and a single-line purchase order. Company setup does not create test invoices.</p>
       <details>
         <summary>Which records qualify?</summary>
-        <p>Use the original starter and a matching Finance comparison from the last 15 minutes. The invoice and order must already exist. Studio validation checks the workflow definition. The optional Finance lookup checks the inputs. Only a Studio run checks the note.</p>
+        <p>Use the original starter and a matching Finance comparison from the last 15 minutes. The invoice and order must already exist. Studio validation checks the workflow definition. The optional Finance lookup checks the inputs and can look for the test note independently. Only a Studio run checks what the workflow connection can see.</p>
         <p>The invoice status must be Pending with ContainErrors. The workflow looks for an internal note named PBC TEST followed by a space and the invoice number. Incomplete results stop the check.</p>
       </details>
       <fieldset disabled={blocked || busy || !!result} onChange={()=>{show(undefined);choose(undefined)}}>
