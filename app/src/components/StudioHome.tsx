@@ -106,7 +106,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   navigate:(company:string,library?:boolean,process?:string,fromTree?:boolean)=>void
   tools:(intent:'create'|'core'|'attach',focus?:ManagedProcess)=>ReactNode
   guide:ReactNode
-  go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights'|'Settings')=>void
+  go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights'|'Settings'|'Workflows'|'Agents')=>void
   open:(p:ManagedProcess,tab:'Overview'|'Blueprint'|'Workflows'|'Agents'|'Outcomes',step?:string,point?:TraceReturn)=>void
   visit:()=>void
   sample:boolean
@@ -177,7 +177,9 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     <button onClick={visit}>Start guided tour</button><button onClick={()=>go('Company model')}>Explore company model</button></section>
   const browse=<button onClick={()=>go('Blueprint library')}><Boxes/>All library designs</button>
   const newWork=<section>
-    <h2>Start with a process</h2>
+    <div className="pf-between"><h2>Start with a process</h2>
+      <button className="pf-link" onClick={()=>go('Portfolio')}>Review process portfolio <ArrowRight/></button>
+    </div>
     <div className="studio-paths">
       <div><FileText/><p>Turn your own procedure into an editable process.</p>{guide}</div>
       <div><BookOpen/><p>Find a Dynamics 365 process by business area.</p><button onClick={()=>go('Business Process Catalog')}>Browse catalog <ArrowRight/></button></div>
@@ -226,7 +228,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
       {!query && included.length>0 && <EnterpriseReports key={scope} scope={scope} count={included.length} directory={directory} records={records} navigate={navigate}/>}
       {recentError && <p role="status">Could not update the saved shortcut. Your design is unchanged.</p>}
       <div className="pf-between"><h2>{query?'Search results':'Open a company'}</h2>
-        <button className="pf-link" onClick={()=>go('Company model')}>Enterprise view <ArrowRight/></button>
+        {included.length>0 && <button className="pf-link" onClick={()=>navigate(last?.c.id??included[0].id,false,'',true)}>Enterprise structure <ArrowRight/></button>}
       </div>
       <div className="studio-paths">
         {found.map(({c,title,processes,hits})=><section className="home-entry" key={c.id} aria-label={title}>
@@ -466,7 +468,9 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     const children=matchingObjects(objects,key).map(item=>({key:'object:'+item.id,title:item.title}))
     return [{key:'type:'+key,title,icon,children,note:String(children.length),
       rooms:[...roomObjects(objects,key).keys()],
-      details:key==='People'?<button onClick={()=>showLayer('People and tools')}>People and tools</button>:null}]
+      details:key==='People'?<button onClick={()=>showLayer('People and tools')}>People and tools</button>:
+        key==='Workflows'?<button onClick={()=>go('Workflows')}>Review workflows</button>:
+        key==='Agents'?<button onClick={()=>go('Agents')}>Review agent steps</button>:null}]
   })
   const grouped=(key:string,title:string,icon:typeof Network,children:ModelItem[]):ModelItem=>({
     key,title,icon,children,note:String(children.reduce((total,node)=>total+(node.children?.length??0),0)),
@@ -474,7 +478,8 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   })
   const branches:ModelItem[]=[
     {key:'processes',title:'Business processes',icon:Network,note:String(local.length),children:areaItems,
-      details:<button onClick={()=>go('Company model')}>Full model</button>},
+      details:<><button onClick={()=>go('Company model')}>Full model</button>
+        <button onClick={()=>go('Portfolio')}>Review process portfolio</button></>},
     grouped('participants','People and agents',Users,directories.filter(node=>node.key==='type:People'||node.key==='type:Agents')),
     grouped('tools','Workflows, apps and skills',Workflow,directories.filter(node=>!['type:People','type:Agents'].includes(node.key)))
   ]
@@ -493,7 +498,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
       <button onClick={()=>{overview();reviewPlan(true)}}>Finance configuration</button></>}]:[],details:<>
       {plan?.failed?<p>Company settings unavailable</p>:plan && <button onClick={()=>setSetup('areas')}>{foundation?'Review company design':'Plan Core Finance'}</button>}
       {tools('core')}</>},
-    {key:'performance',title:'Performance and outcomes',icon:ChartNoAxesCombined,children:local.map(p=>({
+    {key:'performance',title:'Performance and outcomes',icon:ChartNoAxesCombined,details:<button onClick={()=>go('Insights')}>Review insights</button>,children:local.map(p=>({
       key:'outcome:'+p.id,title:p.name,rooms:[p.id],details:<><p>{p.outcome.metric}</p><button onClick={()=>open(p,'Outcomes')}>View outcomes</button></>
     }))}
   ]

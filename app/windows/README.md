@@ -72,9 +72,9 @@ Search by company, legal entity, area, process or owner to jump into a
 company model. **Last viewed** opens the latest saved design for the
 company process you last visited, even after restarting. **Forget** clears
 the shortcut in this workspace. Start an empty model with your
-procedure, the catalog or **Add from library**.
+procedure, the catalog or **Blueprint Library** in the explorer footer.
 
-* **Business area** is the default tree. Each business area occupies one floor.
+* Expand **Business processes** to browse business areas. Each business area occupies one floor.
   Each business process occupies one room. Select a floor label to isolate that area or the company name in
   the tree to return. Select a process to inspect its blueprint.
 * **Process handoffs** records what one process passes to another.
@@ -85,8 +85,8 @@ procedure, the catalog or **Add from library**.
   to inspect the current process in Hierarchy or 3D. This uses local design
   records and never runs a workflow. Open a blueprint to pause the route.
   **Back to model** restores the paused rehearsal if the design still matches.
-* **Object type** groups Processes, People, AI agents, Workflows, Apps and
-  Skills. Select an entry to see its process uses. Named responsibilities
+* Expand **People and agents** or **Workflows, apps and skills** to find
+  an object directly. Select an entry to see its process uses. Named responsibilities
   describe roles. Agent steps describe the design. Neither is a headcount.
 * **X-Ray** narrows the visible rooms to processes using a particular kind
   of object. Choose **All processes** to clear it. A workflow link alone

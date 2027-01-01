@@ -1,4 +1,16 @@
-.pf:has(.model-desk){display:block}
+.pf:has(.model-desk),.pf[data-company-home=true]{display:block}
+.pf[data-company-home=true] .pf-main{height:100dvh}
+.pf[data-company-home=true] .pf-main>header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pf[data-company-home=true] header>strong,.pf .home-utilities{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pf[data-company-home=true] header>strong{margin-right:auto}
+.pf nav.home-utilities{flex:0 1 auto;flex-direction:row;justify-content:flex-end}
+.pf .home-utilities button:not(.modal *){gap:7px;padding-inline:9px;border-color:transparent;background:transparent}
+.pf .home-utilities button[aria-current=page]:not(.modal *),.pf .home-utilities button:hover:not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link)}
+.pf[data-company-home=true] .home-recent{padding:18px 22px;background:linear-gradient(110deg,var(--pbc-rail),#075f59);color:var(--pbc-rail-ink);border-radius:12px}
+.pf[data-company-home=true] .home-recent :is(small,span),.pf[data-company-home=true] .home-recent>svg{color:inherit}
+.pf[data-company-home=true] .home-recent .pf-link:not(.modal *){color:inherit}
+@media(max-width:760px){.pf .home-utilities{order:3;width:100%;gap:4px}.pf .home-utilities button:not(.modal *){padding:7px}}
+
 .pf:has(.model-desk)>aside,.pf-main:has(.model-desk)>header{display:none}
 .pf-main:has(.model-desk){height:100dvh}
 .pf .pf-content:has(.model-desk){margin:0;padding:0;max-width:none}
@@ -17,6 +29,8 @@
 .pf .desk-body.studio-split>section{min-width:0;overflow:auto;border-radius:0;border:0;border-left:1px solid var(--pbc-border);padding:18px}
 .pf .desk-body.studio-split>.desk-tree{background:var(--pbc-bg-elevated);border-right:1px solid var(--pbc-border);padding:8px}
 .pf .desk-body>.desk-layer{grid-column:2/-1}
+/* Preserve row heights when a scrolled company directory returns inside the desk. */
+.pf .desk-body>.desk-tool{font-size:15px}
 .pf .desk-tree h2,.pf .desk-body>section>strong{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--pbc-text-muted);font-weight:650}
 .pf .desk-tree h2{margin:18px 10px 10px}
 .pf .desk-tree details{margin:0;border:none}
