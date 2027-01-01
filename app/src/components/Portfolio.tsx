@@ -773,6 +773,8 @@ export function Portfolio() {
             chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
+            diagram={(p,b)=><ProcessDiagram key={revisionKey(p)} blueprint={b} trail={trail(p)}
+              collection={data.origins?.[b.id]?.collection} workflows={p.workflows} cadence={cadence}/>}
             build={p=>{open(p,'Workflows');setDraft(1)}}
             phase={stage=>go({...view,stage})}
             showLayer={layer=>{
