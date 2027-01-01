@@ -1,4 +1,4 @@
-import { House, Search, History, ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
 import { EnterpriseBranch } from './EnterpriseBranch'
 import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
@@ -101,6 +101,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   blocked:boolean
 }) {
   const [term,search]=useState('')
+  const [collapsed,collapse]=useState(false)
   const [showMap,mapView]=useState(false)
   const [areaFocus,focusArea]=useState('')
   const {companies,adoptions}=directory
@@ -246,7 +247,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const counts=new Map(Array.from(related,([id,items])=>[id,items.length]))
   const chooseObject=(id:string)=>{reviewPlan(false);focusArea('');update({object:id,lens:'All'});navigate(company)}
   const select=(id:string)=>{reviewPlan(false);if(!library)update({object:'',lens:related.has(id)?overlay.key:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
-  const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);focusArea('');if(!library)update({object:''})}}/>
+  const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);collapse(false);focusArea('');if(!library)update({object:''})}}/>
   const overview=(area='')=>{reviewPlan(false);focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
   const tree=[...new Set([...planned,...groups])].map(area=>{
     const enabled=planned.some(path=>path===area) && !term
@@ -378,13 +379,17 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   return <div className="studio-home model-desk">
     {setup && <CompanyDesign key={company} financeStart={setup} refresh={refresh} id={company} close={()=>setSetup(undefined)} open={id=>{setSetup(undefined);select(id)}}/>}
     <div className="desk-bar">
-      <nav aria-label="Workspace"><button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
+      <nav aria-label="Workspace">
+        <button type="button" aria-controls="company-explorer" aria-expanded={!collapsed}
+          title={collapsed?'Show model explorer':'Hide model explorer'} aria-label={collapsed?'Show model explorer':'Hide model explorer'}
+          onClick={()=>collapse(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
+        <button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
       {searchField}
       <div><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
       <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button></div>
     </div>
     <div className="studio-split desk-body" data-layer={layer}>
-      <section className="desk-tree" aria-label="Model explorer">
+      <section id="company-explorer" hidden={collapsed} className="desk-tree" aria-label="Model explorer">
         <EnterpriseBranch scope={homeScope} groups={homeGroups} companies={companies} current={company} open={id=>{setChoice(undefined);navigate(id)}}/>
         <button className="desk-root" aria-pressed={!current && !floor && !object && layer==='Processes'} onClick={()=>overview()}><Building2/>{companyName}</button>
         <div className="desk-layers" role="group" aria-label="Company model views">

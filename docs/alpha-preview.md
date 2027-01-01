@@ -272,7 +272,7 @@ workflow. The confirmation does not authorize a run or a business transaction.
 
 ## Review related processes
 
-In a company, choose **Processes → Process map**. Each area groups its processes and owners. Arrows show saved, current handoffs between visible processes. Open **Handoff details** for the complete names and direction. Select a process to inspect it or switch to **3D Explorer** with the same selection. These are design relationships. No transaction or live run is implied.
+In a company, choose **Processes → Process map**. Use **Hide model explorer** beside Home for more canvas space. **Show model explorer** restores the same branches and selection. Typing in search opens the tree again. Each area groups its processes and owners. Arrows show saved, current handoffs between visible processes. Open **Handoff details** for the complete names and direction. Select a process to inspect it or switch to **3D Explorer** with the same selection. These are design relationships. No transaction or live run is implied.
 
 In **Source to pay**, review **Vendor invoice exceptions** before adding a company draft. The library summarizes the proposed work, named components, reviewer policy and other references to the collection in the destination company. Deploying a live workflow requires a separate review.
 

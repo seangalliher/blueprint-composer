@@ -62,7 +62,7 @@ export function CompanyProcessMap({processes,links,selected,choose,failed}:{
         {[...byId.values()].map(({p,key})=>{
           const point=graph.node(key)
           return <button key={key} type="button" style={{left:point.x,top:point.y}} aria-pressed={selected===p.id}
-            title={p.name+' · '+p.ownerRole} aria-label={p.businessArea+' / '+p.name+' · '+p.ownerRole} onClick={()=>choose(p.id)}>
+            title={p.name+' · '+p.ownerRole} aria-description={p.businessArea} onClick={()=>choose(p.id)}>
             <b>{p.name}</b><small>{p.ownerRole}</small>
           </button>
         })}
