@@ -1,5 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
-import { verifyTree } from './tree-selection.mjs'
+import { verifyLargeEnterprise, verifyTree } from './tree-selection.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -891,6 +891,7 @@ try {
   await expect(working.locator('option')).toHaveCount(3)
   await expect(entries).toHaveCount(2)
   console.log('Company and group scope, return, edit, restart and removal passed')
+  await verifyLargeEnterprise(browser,'http://127.0.0.1:48995/?view=portfolio&section=Home')
   await field('Find a company or process').fill('North finance')
   await expect(page.locator('.home-hit')).toHaveCount(1)
   await expect(page.locator('.home-entry')).not.toContainText('West Advisory')

@@ -119,9 +119,11 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
   const matches=(value:string)=>value.toLowerCase().includes(term.trim().toLowerCase())
   const children:ModelItem[]=[]
   const nodes=new Map<string,ModelItem>()
+  const entityCodes=new Map<string,string>()
   for(const {company:c,via} of hierarchy.rows){
     const node:ModelItem={key:'peer:'+c.id,title:companyLabel(c),icon:Building2,open:()=>open(c.id)}
     nodes.set(c.id,node)
+    if(c.entity)entityCodes.set(node.key,c.entity)
     const parent=via && nodes.get(via.owner)
     if(parent)(parent.children??=[]).push(node)
     else children.push(node)
@@ -138,7 +140,7 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
     return {...section,note:String(items.length),children:items}
   })]
   const filter=(items:ModelItem[]):ModelItem[]=>items.flatMap(node=>{
-    if(matches(node.title+' '+(node.note??'')+' '+(entries.get(node.key)?.info??'')))return [node]
+    if(matches([node.title,node.note,entityCodes.get(node.key),entries.get(node.key)?.info].filter(Boolean).join(' ')))return [node]
     const nested=filter(node.children??[])
     return nested.length?[{...node,children:nested}]:[]
   })
@@ -175,7 +177,7 @@ export function EnterpriseDesk({focus,directory,blueprints,origins,records,plans
           {entry && section && <><button onClick={()=>choose(section)}>{section.title}</button><ArrowRight/></>}
           <span>{active.title}</span>
         </div>
-        {!section?<EnterpriseCanvas hierarchy={hierarchy} current="" focus={selectedId} choose={changeCompany} open={open}/>:<div className="enterprise-inventory">
+        {!section?<EnterpriseCanvas hierarchy={hierarchy} current="" focus={selectedId} reveal={reveal} choose={changeCompany} open={open}/>:<div className="enterprise-inventory">
           {error && <p role="alert">Company plans unavailable. Refresh to retry.</p>}
           {assets.failed && <p>Existing asset links unavailable.</p>}
           {section.key==='performance' && <EnterpriseReports directory={directory} records={records} scope="enterprise" count={companies.length} navigate={(id,_,process)=>open(id,undefined,process)}/>}

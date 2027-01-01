@@ -253,9 +253,11 @@
 .pf .desk-tree .model-line button[aria-current=true]:not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link);box-shadow:inset 3px 0 var(--pbc-link);font-weight:650}
 .pf .desk-canvas .desk-path>:last-child{color:var(--pbc-link);background:var(--pbc-accent-soft);border-radius:6px;padding:5px 9px;font-weight:650}
 
-.ownership-canvas{overflow:auto;padding:12px;flex:1;min-height:0;background:radial-gradient(var(--pbc-border) 1px,transparent 1px) 0 0/18px 18px}
+.ownership-canvas{display:flex;flex-direction:column;padding:12px;flex:1;min-height:0;background:radial-gradient(var(--pbc-border) 1px,transparent 1px) 0 0/18px 18px}
 .owner-group{display:grid;gap:14px;margin:16px auto;max-width:900px}
 .ownership-canvas{container-type:inline-size}
+.ownership-rows{overflow:auto;min-height:0;flex:1;padding:0 3px}
+@media(max-width:900px){.ownership-rows{flex:auto;max-height:65dvh}}
 .owner-group[data-shallow=true]{gap:40px 0}
 .owner-group[data-shallow=true]>div{position:relative}
 .owner-group[data-shallow=true]>div+div{border:0;margin:0!important;padding:0 6px}

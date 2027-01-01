@@ -1,5 +1,59 @@
 import {expect} from '@playwright/test'
 
+// Keep the real walkthrough database untouched. Only this page sees the large directory.
+export async function verifyLargeEnterprise(browser,url){
+  const page=await browser.newPage({viewport:{width:1280,height:720}})
+  try{
+    const companies=Array.from({length:600},(_,i)=>{
+      const n=String(i+1).padStart(3,'0')
+      return {id:crypto.randomUUID(),name:'Company '+n,entity:'N'+n,version:1}
+    })
+    const edges=[{owner:companies[598].id,child:companies[599].id,basisPoints:10000}]
+    await page.route('**/api/companies?include=groups',route=>route.fulfill({json:{companies,adoptions:[],groups:[]}}))
+    await page.route('**/api/company-ownership?*',route=>route.fulfill({json:{edges}}))
+    await page.route('**/api/enterprise-scope',route=>route.fulfill({json:{companies:[],direction:null}}))
+    await page.goto(url)
+    await page.getByRole('button',{name:'Enterprise structure',exact:true}).click()
+    const tree=page.locator('.desk-tree')
+    const search=tree.getByLabel('Find in enterprise')
+    const last=tree.getByRole('button',{name:'Company 600',exact:true})
+    const canvas=page.locator('.ownership-canvas')
+    const card=canvas.locator('.owner-group button[aria-pressed=true]')
+    await expect(canvas).toContainText('Current ownership')
+    await search.fill('n600')
+    await expect(tree.locator('[data-model-item^="peer:"]')).toHaveCount(2)
+    await expect(tree.getByRole('button',{name:'Company 599',exact:true})).toBeVisible()
+    await last.press('Space')
+    await expect(last).toBeFocused()
+    await expect(last).toHaveAttribute('aria-current','true')
+    await expect(card).toContainText('N600')
+    await expect(card).toBeInViewport({ratio:0.95})
+    await expect(page.locator('.desk-overview h2')).toHaveText('Company 600')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const list=canvas.getByRole('button',{name:'List',exact:true})
+    await expect(list).toBeInViewport()
+    await list.click()
+    await expect(card).toBeInViewport({ratio:0.95})
+    await canvas.locator('.owner-group button').first().click()
+    await expect(tree.locator('[aria-current=true]')).toHaveText('Company 001')
+    await expect(tree.locator('[aria-current=true]')).toBeInViewport()
+    await last.click()
+    await expect(card).toContainText('N600')
+    await expect(card).toBeInViewport({ratio:0.95})
+    await canvas.locator('.owner-group button').first().scrollIntoViewIfNeeded()
+    await expect(card).not.toBeInViewport()
+    await last.click()
+    await expect(card).toBeInViewport({ratio:0.95})
+    await page.setViewportSize({width:820,height:780})
+    await canvas.getByRole('button',{name:'Hierarchy'}).click()
+    await expect(card).toBeInViewport({ratio:0.95})
+    await expect(canvas.getByRole('button',{name:'Hierarchy'})).toBeInViewport()
+    console.log('600-company selection, code search, reverse navigation and view switches passed')
+  }finally{
+    await page.close()
+  }
+}
+
 // Run in the disposable Core Finance company after adopting its invoice process.
 export async function verifyTree(page,shot){
   const tree=page.locator('.explorer-model')

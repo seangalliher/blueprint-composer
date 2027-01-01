@@ -74,7 +74,7 @@ company process you last visited, even after restarting. **Forget** clears
 the shortcut in this workspace. Start an empty model with your
 procedure, the catalog or **Blueprint Library** in the explorer footer.
 
-Open **Enterprise structure** from the Home sidebar. Select a company to preview it.
+Open **Enterprise structure** from the Home sidebar. Search by company name or legal entity code and select a company to preview it. The tree keeps its owner visible. The selected card comes into view in both Hierarchy and List. Selecting the same name again brings the card back after you scroll away.
 Use **Open company**, double-click or press Enter to make it the root of the explorer.
 **Up to enterprise** returns to the hierarchy with that company selected.
 Enterprise goals and company goals are saved separately in your local workspace.
