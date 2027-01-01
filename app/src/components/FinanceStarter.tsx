@@ -1,3 +1,4 @@
+import { FinancePreview } from './FinancePreview'
 import { useState } from 'react'
 import { financeOrigin, financeRequest } from '../domain/core-finance-starter'
 import { financePaths } from '../domain/company-design'
@@ -6,12 +7,16 @@ import { Modal } from '../ui/Controls'
 import { requestJson } from '../ui/workbench'
 
 export function FinanceStarter({created,disabled}:{created:(company:Company)=>void;disabled:boolean}) {
+  const [paths,select]=useState<readonly string[]>(financePaths)
+  function toggle(path:string){
+    select(current=>financePaths.filter(p=>p===path?!current.includes(p):current.includes(p)))
+  }
   const [open,show]=useState(false)
   const [busy,wait]=useState(false)
   const [error,say]=useState('')
   return <>
-    <button disabled={disabled} onClick={()=>{say('');show(true)}}>Core Finance · v{financeOrigin.version}</button>
-    {open && <Modal className="company-design" title="Start a company from Core Finance" titleId="finance-starter" onClose={()=>{if(!busy)show(false)}}>
+    <button disabled={disabled} onClick={()=>{say('');select(financePaths);show(true)}}>Core Finance · v{financeOrigin.version}</button>
+    {open && <Modal className="company-design finance-starter" title="Start a company from Core Finance" titleId="finance-starter" onClose={()=>{if(!busy)show(false)}}>
       <form onSubmit={async event=>{
         event.preventDefault()
         const values=new FormData(event.currentTarget)
@@ -25,6 +30,7 @@ export function FinanceStarter({created,disabled}:{created:(company:Company)=>vo
         } catch {say('Check Home for an existing company with this name or code before trying again.')}
         finally {wait(false)}
       }}>
+        <FinancePreview paths={paths} toggle={toggle} disabled={busy || disabled}/>
         <fieldset className="pf-form" disabled={busy || disabled}>
           <legend>Dynamics 365 Finance · v{financeOrigin.version}</legend>
           <p>Create a local model. Review these proposed values before connecting to Finance.</p>
@@ -35,7 +41,7 @@ export function FinanceStarter({created,disabled}:{created:(company:Company)=>vo
             <label>Country code<input name="country" pattern="[A-Za-z]{2}" maxLength={2} required placeholder="US"/></label>
           </div>
           <strong>Business Process Catalog</strong>
-          <div className="finance-paths">{financePaths.map(path=><label key={path}><input type="checkbox" name="paths" value={path} defaultChecked/>{path}</label>)}</div>
+          <div className="finance-paths">{financePaths.map(path=><label key={path}><input type="checkbox" name="paths" value={path} checked={paths.includes(path)} onChange={()=>toggle(path)}/>{path}</label>)}</div>
           <strong>General ledger</strong>
           <p>These are example references. Confirm the names in your environment.</p>
           <div className="finance-fields">
