@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { erpSession } from './erp-mcp.js'
-import { readVisibility, readPrerequisites, reviewInvoiceRecords } from './erp-read.js'
+import { checkInvoiceCollisions, readVisibility, readPrerequisites, reviewInvoiceRecords } from './erp-read.js'
 
 const scope={id:randomUUID(),version:1,entity:'NW02',environment:randomUUID(),preflight:true as const,
   fingerprint:'f'.repeat(64),country:'US',currency:'USD',calendar:'Fiscal',ledger:'Shared'}
@@ -227,8 +227,22 @@ describe('sandbox invoice record review',()=>{
       return Response.json({id,jsonrpc:'2.0',result:{content:[{type:'text',text:JSON.stringify({Result:{Value:rows[id-3]}})}]}})
     }
     const run=(valid=()=>true,input=keys)=>reviewInvoiceRecords(target,after,input,'test',new AbortController().signal,valid,reader)
-    return {calls,run}
+    const collisions=(valid=()=>true)=>checkInvoiceCollisions(target,after,'test',new AbortController().signal,valid,reader)
+    return {calls,run,collisions}
   }
+  it('looks for the fixed rehearsal IDs without accepting client filters or returning Finance data',async()=>{
+    const vendor={dataAreaId:'nw02',VendorAccountNumber:'DEMO-V-1'}
+    const {calls,collisions}=prepareReader([[vendor],[],[{dataAreaId:'NW02',InvoiceNumber:'DEMO-INV-1-3'}]])
+    expect(await collisions()).toEqual({vendor:true,order:false,invoice:true})
+    expect(calls).toEqual([
+      "SELECT TOP 2 dataAreaId, VendorAccountNumber FROM VendorsV2 WHERE dataAreaId = 'NW02' AND VendorAccountNumber = 'DEMO-V-1'",
+      "SELECT TOP 2 dataAreaId, PurchaseOrderNumber FROM PurchaseOrderHeadersV2 WHERE dataAreaId = 'NW02' AND PurchaseOrderNumber = 'DEMO-PO-1-3'",
+      "SELECT TOP 2 dataAreaId, InvoiceNumber FROM VendorInvoiceHeaders WHERE dataAreaId = 'NW02' AND InvoiceNumber = 'DEMO-INV-1-3'",
+    ])
+    await expect(prepareReader([[{...vendor,dataAreaId:'USMF'}]]).collisions()).rejects.toThrow()
+    await expect(prepareReader([[vendor,vendor]]).collisions()).rejects.toThrow()
+    await expect(prepareReader([[vendor],[],[]]).collisions(()=>false)).rejects.toThrow()
+  })
   it('uses only the intended entity and three fixed, bounded queries',async()=>{
     const {calls,run}=prepareReader()
     expect(await run()).toBe('matched')
@@ -259,9 +273,10 @@ describe('sandbox invoice record review',()=>{
   })
   it('requires current setup and explicit account confirmation and consumes the session once',async()=>{
     const read=vi.fn(async()=>'matched' as const)
+    const collision=vi.fn(async()=>({vendor:true,order:false,invoice:false}))
     let ready=false
     const run=erpSession(()=>after,()=>target,async()=>account,undefined,undefined,
-      {latest:()=>undefined,save:vi.fn(),eligibleInvoice:()=>ready},undefined,undefined,undefined,read)
+      {latest:()=>undefined,save:vi.fn(),eligibleInvoice:()=>ready},undefined,undefined,undefined,read,collision)
     async function startInvoice(){
       const review=await run({action:'prepare',scope:after})
       if(review.state!=='review')throw Error()
@@ -279,5 +294,12 @@ describe('sandbox invoice record review',()=>{
     expect(await run(cmd)).toMatchObject({state:'invoiceRecords',result:'matched'})
     expect(await run(cmd)).toMatchObject({state:'stopped'})
     expect(read).toHaveBeenCalledTimes(1)
+    const {id,confirmation}=await startInvoice()
+    const probe={action:'invoiceCollisions',id,confirmation}
+    expect(await run({...probe,keys})).toMatchObject({state:'stopped'})
+    expect(collision).not.toHaveBeenCalled()
+    expect(await run(probe)).toMatchObject({state:'invoiceCollisions',visible:{vendor:true,order:false,invoice:false}})
+    expect(await run(probe)).toMatchObject({state:'stopped'})
+    expect(collision).toHaveBeenCalledTimes(1)
   })
 })

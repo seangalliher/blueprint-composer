@@ -1,3 +1,4 @@
+import { invoiceFixture } from '../src/domain/invoice-fixture.js'
 import { z } from 'zod'
 import { ledgerTools,formResult,fillLedger,ledgerRecord } from './ledger-form.js'
 import { invoiceKeys, type RecordReview, type InvoiceKeys, registration, type Registration } from '../src/domain/erp-mcp.js'
@@ -133,6 +134,36 @@ export async function readPrerequisites(target:Registration, selection:LedgerSco
     if(!signal.aborted && error instanceof DOMException && error.name==='TimeoutError')throw new FinanceReadTimeout()
     throw error
   }
+}
+
+// The client supplies no names, keys, tables or filters for this synthetic case.
+export async function checkInvoiceCollisions(target:Registration, selection:LedgerScope, token:string,
+  signal:AbortSignal, valid:()=>boolean, send=fetch){
+  const scope=ledgerScope.safeExtend({afterSetup:z.literal(true)}).parse(selection)
+  const sample=invoiceFixture()
+  const keys=[
+    ['vendor','VendorsV2','VendorAccountNumber'],
+    ['order','PurchaseOrderHeadersV2','PurchaseOrderNumber'],
+    ['invoice','VendorInvoiceHeaders','InvoiceNumber'],
+  ] as const
+  function guard(){
+    signal.throwIfAborted()
+    if(!valid() || scope.environment.toLowerCase()!==target.environment.toLowerCase())throw Error()
+  }
+  guard()
+  const {read}=await openConnection({...target,companyId:scope.entity},token,signal,send,90000)
+  const visible={vendor:false,order:false,invoice:false}
+  for(const [key,table,field] of keys){
+    guard()
+    const value=z.string().regex(/^[A-Z0-9_-]{1,30}$/).parse(sample[key])
+    const data=await read("SELECT TOP 2 dataAreaId, "+field+" FROM "+table+
+      " WHERE dataAreaId = '"+scope.entity+"' AND "+field+" = '"+value+"'")
+    const rows=z.array(z.strictObject({dataAreaId:z.string().refine(v=>v.toUpperCase()===scope.entity),
+      [field]:z.literal(value)})).max(1).parse(data)
+    visible[key]=rows.length===1
+  }
+  guard()
+  return visible
 }
 
 // Use the saved company for both the session's query context and every returned row.

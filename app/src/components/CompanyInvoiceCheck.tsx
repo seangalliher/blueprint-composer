@@ -1,3 +1,4 @@
+import { InvoiceFixture } from './InvoiceFixture'
 import { ErpCheck } from './ErpCheck'
 import { invoiceKeys } from '../domain/erp-mcp'
 import { InvoiceHistory, InvoiceOutcome } from './InvoiceHistory'
@@ -95,6 +96,7 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
   return <details>
     <summary>Check Finance connection · {view.current.company.entity}</summary>
     <p>Test one part of the invoice process in a sandbox. The workflow reads Finance to check for an existing test note. No posting, payments or messages.</p>
+    {!result && <InvoiceFixture view={view} ready={!!ready} entering={busy || blocked || !!target || !!inputs.invoice || !!inputs.order}/>}
     <InvoiceHistory view={view} process={process}/>
     {!scope || (!ready && !run && !busy && !stopped) ? <>
       <p role="status">{gap}</p>
@@ -118,6 +120,7 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
     </form>
     {result && <>
       <p role="status">Validated for {result.entity} · {result.host} · {result.reference} · {result.name}</p>
+      {!run && !stopped && <p>Check the internal note name <strong>PBC TEST {inputs.invoice}</strong> on this invoice independently. If visibility is uncertain, stop before running.</p>}
       {!draft && !stopped && <div className="pf-actions">
         <button disabled={busy || blocked} onClick={()=>void confirm()}>Create draft in Studio</button>
         <button disabled={busy} onClick={()=>{show(undefined);choose(undefined)}}>Edit inputs</button>

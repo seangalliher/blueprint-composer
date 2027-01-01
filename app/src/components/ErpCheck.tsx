@@ -12,7 +12,7 @@ function cancel(id?:string) {
   if (id) void send({action:'cancel',id}).catch(()=>undefined)
 }
 
-export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys;view:CompanyView;after?:boolean;refreshBuild?:()=>void}) {
+export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys|'fixture';view:CompanyView;after?:boolean;refreshBuild?:()=>void}) {
   const scope=ledgerSelection(view,after)
   const [result,setResult]=useState<ErpResult>()
   const [target,setTarget]=useState<Registration>()
@@ -60,15 +60,18 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
     setBusy(false)
   }
   if (!scope || (!scope.preflight && !scope.afterSetup)) return null
+  const fixture=keys==='fixture'
+  const complete=result?.state==='invoiceRecords' || result?.state==='invoiceCollisions'
   return <details className="ledger-check" onToggle={e=>{if (!e.currentTarget.open) reset()}}>
-    <summary>{keys?'Check invoice and order in Finance':after?'Finance setup and comparison for':'Look up'} {scope.entity}{after?'':' directly in Finance'} · Experimental</summary>
-    {keys && result?.state!=='invoiceRecords' && <p>Read invoice {keys.invoice}, its error status and order {keys.order} in {scope.entity}. This uses a separate sign-in. No note contents, vendor accounts or amounts are requested. No records are changed.</p>}
+    <summary>{fixture?'Check example IDs in':keys?'Check invoice and order in Finance':after?'Finance setup and comparison for':'Look up'} {scope.entity}{after?'':' directly in Finance'} · Experimental</summary>
+    {fixture && !complete && <p>Look up only the three proposed vendor, order and invoice IDs above in {scope.entity}. No data is changed.</p>}
+    {keys && !fixture && !complete && <p>Read invoice {keys.invoice}, its error status and order {keys.order} in {scope.entity}. This uses a separate sign-in. No note contents, vendor accounts or amounts are requested. No records are changed.</p>}
     {!keys && result?.state!=='planned' && (after ? <p>After setup, compare country, accounting currency, fiscal calendar and chart of accounts with revision {scope.version}. Only the latest comparison for this revision, sandbox mapping and time are saved locally. No Finance changes.</p>
       : <p>Check whether your account can see this company code. This uses ERP MCP without creating a Studio workflow. No company changes.</p>)}
     {!keys && after && result?.state!=='planned' && <p>To prepare the legal entity, sign in and choose Inspect company. This reads the saved identity fields and checks for an existing ledger and shared references. Creation requires a separate sandbox permission and review.</p>}
     {target && result?.state!=='stopped' && result?.state!=='planned' && <>
       <strong>{target.host} · {keys?'Company '+scope.entity:'from '+target.companyId}</strong>
-      {result?.state!=='invoiceRecords' && <p>Administrator mapping · Verify this sandbox before signing in.<br/>
+      {!complete && <p>Administrator mapping · Verify this sandbox before signing in.<br/>
         Environment {target.environment}<br/>Tenant {target.tenantId}<br/>Client {target.clientId}</p>}
     </>}
     <div role="status">
@@ -76,7 +79,11 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
       {result?.state==='waiting' && (result.code ?
         <p>Open <strong>https://microsoft.com/devicelogin</strong> in your sandbox browser profile. Enter <strong>{result.code}</strong> only for the sign-in you started. Session expires after five minutes.</p>
         : <p>Requesting Microsoft sign-in…</p>)}
-      {result?.state==='confirm' && <p>Signed in as <strong>{result.username}</strong>. {keys?'Check the invoice and purchase order in':after?'Choose a read-only inspection or compare four settings for':'Check the code alone or include the ledger prerequisites for'} {scope.entity}?</p>}
+      {result?.state==='confirm' && <p>Signed in as <strong>{result.username}</strong>. {fixture?'Check the proposed example IDs in':keys?'Check the invoice and purchase order in':after?'Choose a read-only inspection or compare four settings for':'Check the code alone or include the ledger prerequisites for'} {scope.entity}?</p>}
+      {result?.state==='invoiceCollisions' && <section aria-label="Example ID visibility">
+        <ul>{(['vendor','order','invoice'] as const).map(k=><li key={k}>{k} · {result.visible[k]?'Already visible':'Not visible'}</li>)}</ul>
+        <p>{Object.values(result.visible).some(Boolean)?'Stop and reconcile existing records before proceeding.':'Permissions can hide records. Confirm availability with the sandbox owner.'} Checked {new Date(result.checkedAt).toLocaleTimeString()}.</p>
+      </section>}
       {result?.state==='invoiceRecords' && <p>{{
         header:'Could not confirm one draft USD invoice for that order.',
         status:'Could not confirm a pending invoice with a processing error.',
@@ -135,10 +142,11 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
       onClick={()=>void run({action:'inspectLedger',id:result.id,confirmation:result.confirmation})}>Inspect initial ledger</button>}
     {!keys && after && (!result || ['none','compared','stopped'].includes(result.state)) &&
       <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'latest',scope})}}>View saved comparison</button>}
-    {(!result || ['none','compared','stopped','checked','references','created','invoiceRecords'].includes(result.state)) &&
-      <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'prepare',scope})}}>{result?.state==='invoiceRecords'?'Check again':'Review Finance connection'}</button>}
+    {(!result || ['none','compared','stopped','checked','references','created','invoiceRecords','invoiceCollisions'].includes(result.state)) &&
+      <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'prepare',scope})}}>{complete?'Check again':'Review Finance connection'}</button>}
     {result?.state==='review' && <button type="button" disabled={busy} onClick={()=>void run({action:'connect',scope,key:result.key})}>Sign in to Finance</button>}
-    {keys && result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:'invoiceRecords',id:result.id,confirmation:result.confirmation,keys})}>Check records in {scope.entity}</button>}
+    {fixture && result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:'invoiceCollisions',id:result.id,confirmation:result.confirmation})}>Check example IDs</button>}
+    {keys && !fixture && result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:'invoiceRecords',id:result.id,confirmation:result.confirmation,keys})}>Check records in {scope.entity}</button>}
     {!keys && result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:after?'compare':'check',id:result.id,confirmation:result.confirmation})}>{busy?'Checking…':(after?'Compare ':'Check ')+scope.entity}</button>}
     {result && ['waiting','confirm','review'].includes(result.state) && <button type="button" onClick={reset}>Cancel Finance check</button>}
   </details>

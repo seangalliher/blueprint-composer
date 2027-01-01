@@ -22,7 +22,9 @@ const recordKey=z.string().regex(/^[A-Za-z0-9_-]{1,30}$/)
 export const invoiceKeys=z.strictObject({invoice:recordKey,order:recordKey})
 export type InvoiceKeys=z.infer<typeof invoiceKeys>
 export type RecordReview='header'|'status'|'order'|'matched'
+export type FixtureKey='vendor'|'order'|'invoice'
 export type ErpResult =
+  | { state:'invoiceCollisions'; visible:Record<FixtureKey,boolean>; checkedAt:string }
   | { state:'invoiceRecords'; result:RecordReview; checkedAt:string }
   | { state:'planned'; plan:import('./finance-creation').EntityPreview; id?:string; username:string; approval?:string }
   | { state:'created'; entity:string; ledger?:boolean }

@@ -7,7 +7,7 @@ import type { DeviceCodeRequest } from '@azure/msal-node'
 import { invoiceKeys, directReceipt, type DirectReceipt, registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
 import { creationScope, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
-import { FinanceReadTimeout, FinanceUnavailable, reviewInvoiceRecords, readPrerequisites, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
+import { FinanceReadTimeout, FinanceUnavailable, checkInvoiceCollisions, reviewInvoiceRecords, readPrerequisites, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
 
 const scope = ledgerScope.refine(s=>s.preflight || s.afterSetup)
 type Creation={
@@ -45,6 +45,7 @@ const command = z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('connect'),scope,key:z.string().length(64)}),
   z.strictObject({action:z.enum(['status','cancel']),id:z.uuid()}),
   z.strictObject({action:z.literal('ledger'),id:z.uuid(),approval:z.uuid(),code:ledgerScope.shape.entity,ownerConfirmed:z.literal(true)}),
+  z.strictObject({action:z.literal('invoiceCollisions'),id:z.uuid(),confirmation:z.uuid()}),
   z.strictObject({action:z.literal('invoiceRecords'),id:z.uuid(),confirmation:z.uuid(),keys:invoiceKeys}),
   z.strictObject({action:z.literal('inspectLedger'),id:z.uuid(),confirmation:z.uuid()}),
   z.strictObject({action:z.literal('create'),id:z.uuid(),approval:z.uuid(),code:ledgerScope.shape.entity,ownerConfirmed:z.literal(true)}),
@@ -84,7 +85,7 @@ type Job = {
 const stopped = (reason:string):ErpResult=>({state:'stopped',reason})
 const stale = 'The check expired or the design or registration changed. Review the connection again.'
 
-export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|undefined, load:()=>Registration, login=signIn, read=readVisibility, shutdown?:AbortSignal, history?:History, compare=compareFinance, creation?:Creation, references=readPrerequisites, invoiceRead=reviewInvoiceRecords) {
+export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|undefined, load:()=>Registration, login=signIn, read=readVisibility, shutdown?:AbortSignal, history?:History, compare=compareFinance, creation?:Creation, references=readPrerequisites, invoiceRead=reviewInvoiceRecords, collisionRead=checkInvoiceCollisions) {
   let current:Job|undefined
   function end(job:Job) {
     if (job===current) current=undefined
@@ -215,15 +216,21 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
           return stopped('No request submitted. Check the saved design, permission and earlier attempts.')
         }
       }
-      if (!job.auth || (cmd.action!=='prerequisites' && cmd.action!=='invoiceRecords' && cmd.action!==(job.scope.afterSetup?'compare':'check')) || cmd.confirmation!==job.confirmation) {
+      if (!job.auth || (cmd.action!=='prerequisites' && cmd.action!=='invoiceRecords' && cmd.action!=='invoiceCollisions' && cmd.action!==(job.scope.afterSetup?'compare':'check')) || cmd.confirmation!==job.confirmation) {
         end(job)
         return stopped('Review the signed-in account before checking a company.')
       }
       job.confirmation=undefined
       job.busy=true
-      if(cmd.action==='invoiceRecords'){
+      if(cmd.action==='invoiceRecords' || cmd.action==='invoiceCollisions'){
         const eligible=()=>valid(job) && !!job.scope.afterSetup && history?.eligibleInvoice?.(job.scope,job.target)===true
         if(!eligible()){end(job);return stopped('Review the company and refresh its Finance comparison first.')}
+        if(cmd.action==='invoiceCollisions'){
+          const visible=await collisionRead(job.target,job.scope,job.auth.token,job.controller.signal,eligible)
+          const fresh=eligible()
+          end(job)
+          return fresh?{state:'invoiceCollisions',visible,checkedAt:new Date().toISOString()}:stopped(stale)
+        }
         const result=await invoiceRead(job.target,job.scope,cmd.keys,job.auth.token,job.controller.signal,eligible)
         const fresh=eligible()
         end(job)
