@@ -219,6 +219,7 @@ try {
         prepare:{state:'review',target,key:'test'},
         connect:{state:'waiting',id:'fake'},
         status:{state:'confirm',username:'example',id:'fake',confirmation:'confirm'},
+        invoiceRecords:{state:'invoiceRecords',result:'matched',checkedAt:new Date().toISOString()},
         prerequisites:{state:'references',checkedAt:new Date().toISOString(),observed:{
           companyVisible:false,ledgerVisible:true,currency:true,calendar:true,ledger:false}},
         inspect:{state:'planned',username:'example',id:'fake',approval:'example',plan:{
@@ -364,6 +365,21 @@ try {
     await expect(page.getByText(/Use a draft USD invoice in SC01/)).toBeVisible()
     await field('Sandbox invoice').fill('DEMO-1')
     await field('Purchase order').fill('PO-2')
+    await page.getByText(/Check invoice and order in Finance SC01/).click()
+    await button('Review Finance connection').click()
+    await expect(button('Inspect company')).toHaveCount(0)
+    await button('Sign in to Finance').click()
+    await expect(button('Check records in SC01')).toBeVisible()
+    await expect(button('Check prerequisites')).toHaveCount(0)
+    await expect(button('Inspect initial ledger')).toHaveCount(0)
+    await button('Check records in SC01').click()
+    await expect(page.getByText(/Invoice, error status and single order line matched/)).toBeVisible()
+    await expect(button('Check again')).toBeVisible()
+    await expect(page.getByText(/Administrator mapping · Verify/)).not.toBeVisible()
+    await shot('Invoice-record-review')
+    await field('Purchase order').fill('PO-3')
+    await expect(page.getByText(/Invoice, error status and single order line matched/)).toHaveCount(0)
+    await field('Purchase order').fill('PO-2')
     const validations=[]
     await page.route('**/api/studio/connection',route=>route.fulfill({json:{
       transport:'mcp',bridgeVersion:'test',ring:'test',signedIn:true,signingIn:false,account:'test@example.org',
@@ -429,7 +445,7 @@ try {
     await expect(setup.getByText(/Test and shutdown unconfirmed/)).toBeVisible()
     await expect(setup.getByText(/Shutdown confirmed at test time/)).toHaveCount(0)
     expect(effects).toHaveLength(2)
-    expect(requests).toHaveLength(10)
+    expect(requests.slice(10)).toEqual(['prepare','connect','status','invoiceRecords'])
     console.log('Finance setup simulation, library retry, company invoice draft and changed dependencies passed')
     break walkthrough
   }

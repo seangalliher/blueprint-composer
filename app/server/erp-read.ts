@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ledgerTools,formResult,fillLedger,ledgerRecord } from './ledger-form.js'
-import { registration, type Registration } from '../src/domain/erp-mcp.js'
+import { invoiceKeys, type RecordReview, type InvoiceKeys, registration, type Registration } from '../src/domain/erp-mcp.js'
 import { creationScope, recordFields, companyRecord, type CreationScope } from '../src/domain/finance-creation.js'
 import { ledgerScope, prerequisites, type LedgerScope } from '../src/domain/ledger-check.js'
 
@@ -133,6 +133,36 @@ export async function readPrerequisites(target:Registration, selection:LedgerSco
     if(!signal.aborted && error instanceof DOMException && error.name==='TimeoutError')throw new FinanceReadTimeout()
     throw error
   }
+}
+
+// Use the saved company for both the session's query context and every returned row.
+export async function reviewInvoiceRecords(target:Registration, selection:LedgerScope, input:InvoiceKeys,
+  token:string, signal:AbortSignal, valid:()=>boolean, send=fetch):Promise<RecordReview>{
+  const scope=ledgerScope.safeExtend({afterSetup:z.literal(true)}).parse(selection)
+  const {invoice,order}=invoiceKeys.parse(input)
+  function guard(){
+    signal.throwIfAborted()
+    if(!valid() || scope.environment.toLowerCase()!==target.environment.toLowerCase())throw Error()
+  }
+  guard()
+  const {read}=await openConnection({...target,companyId:scope.entity},token,signal,send,90000)
+  const code=z.string().refine(v=>v.toUpperCase()===scope.entity)
+  const where=" WHERE dataAreaId = '"+scope.entity+"' AND "
+  async function matches(sql:string,row:z.ZodType){
+    guard()
+    const data=await read(sql)
+    guard()
+    return z.tuple([row]).safeParse(data).success
+  }
+  if(!await matches("SELECT TOP 2 dataAreaId, InvoiceNumber, PurchaseOrderNumber, Currency, VendorInvoiceReviewStatus FROM VendorInvoiceHeaders"+
+    where+"InvoiceNumber = '"+invoice+"'",z.strictObject({dataAreaId:code,InvoiceNumber:z.literal(invoice),
+      PurchaseOrderNumber:z.literal(order),Currency:z.literal('USD'),VendorInvoiceReviewStatus:z.literal('Draft')})))return 'header'
+  if(!await matches("SELECT TOP 2 dataAreaId, Num, PurchId, VendInvoiceSaveStatus, ParmJobStatus FROM VendInvoiceInfoTableBiEntities"+
+    where+"Num = '"+invoice+"' AND PurchId = '"+order+"'",z.strictObject({dataAreaId:code,Num:z.literal(invoice),
+      PurchId:z.literal(order),VendInvoiceSaveStatus:z.literal('Pending'),ParmJobStatus:z.literal('ContainErrors')})))return 'status'
+  if(!await matches("SELECT TOP 2 dataAreaId, PurchaseOrderNumber FROM PurchaseOrderLinesV2"+
+    where+"PurchaseOrderNumber = '"+order+"'",z.strictObject({dataAreaId:code,PurchaseOrderNumber:z.literal(order)})))return 'order'
+  return 'matched'
 }
 
 export async function compareFinance(target:Registration, selected:LedgerScope, token:string, signal:AbortSignal,
