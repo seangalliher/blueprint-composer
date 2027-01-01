@@ -28,6 +28,10 @@ Use the built-in manufacturing example, US small orders, seed 1, Missing evidenc
 
 ## Test the receipt route
 
+Before reviewing Studio, you can choose **Check invoice and order in Finance** and sign in. Expand **Check the missing receipt example** to opt into a separate read of the sample line and receipt keys. Composer checks the draft and processing records, their invoice accounts and a single order line with numeric quantity 10 and price 25. It then requests only the company and original order key from receipt rows for this order. It does not check delivered quantities or read a test note in this step.
+
+Stop if a receipt is visible, the line differs or the result is inconclusive. A hidden receipt and a missing receipt can look identical. Confirm visibility independently for both connections and check the internal note separately. This inspection neither selects a route nor starts Studio.
+
 The default Studio check only looks for the test note after checking the invoice, status and order identity. For this example, independently confirm the single order line has quantity 10 and purchase price 25, no receipt exists, no matching test note exists and the workflow connection can see receipt records in this company. Leave the option off if these conditions are uncertain.
 
 Before validation, select **Also test missing receipt routing**. Review the exact sandbox and the additional fields that Studio can retain. The verified definition checks the example quantity and price, then queries receipt rows for that company and order. Choose **No receipt or matching test note** only after independent review. The test never requests receipt contents beyond company and original order number. It cannot verify the invoice amount, match received quantities or settle the exception.

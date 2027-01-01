@@ -230,8 +230,39 @@ describe('sandbox invoice record review',()=>{
     const collisions=(valid=()=>true)=>checkInvoiceCollisions(target,after,'test',new AbortController().signal,valid,reader)
     const identity=(valid=()=>true)=>reviewInvoiceRecords(target,after,keys,'test',new AbortController().signal,valid,reader,true)
     const marker=(valid=()=>true)=>reviewInvoiceRecords(target,after,keys,'test',new AbortController().signal,valid,reader,'withMarker')
-    return {calls,run,collisions,identity,marker}
+    const receipt=(valid=()=>true)=>reviewInvoiceRecords(target,after,keys,'test',new AbortController().signal,valid,reader,'withReceipt')
+    return {calls,run,collisions,identity,marker,receipt}
   }
+  it('checks only the fixed sample values and receipt keys after private invoice identity matches',async()=>{
+    const draft={...header,InvoiceAccount:'private',HeaderReference:'private'}
+    const pending={...status,InvoiceAccount:'private'}
+    const sample={...line,OrderedPurchaseQuantity:10,PurchasePrice:25}
+    const row={dataAreaId:'nw02',OrigPurchid:keys.order}
+    const read=(receipt:unknown)=>prepareReader([[draft],[pending],[sample],receipt])
+    const lookup=read([row])
+    expect(await lookup.receipt()).toBe('receiptVisible')
+    expect(lookup.calls.slice(2)).toEqual([
+      "SELECT TOP 2 dataAreaId, PurchaseOrderNumber, OrderedPurchaseQuantity, PurchasePrice FROM PurchaseOrderLinesV2 WHERE dataAreaId = 'NW02' AND PurchaseOrderNumber = 'PO-2'",
+      "SELECT TOP 2 dataAreaId, OrigPurchid FROM VendPackingSlipTransBiEntities WHERE dataAreaId = 'NW02' AND OrigPurchid = 'PO-2'",
+    ])
+    expect(lookup.calls.join(' ')).not.toContain('private')
+    expect(await read([]).receipt()).toBe('receiptUnseen')
+    await expect(read([row,row]).receipt()).rejects.toThrow()
+    await expect(prepareReader([[draft],[pending],[sample,sample]]).receipt()).rejects.toThrow()
+    for(const rows of [[{...row,OrigPurchid:'other'}],[{...row,dataAreaId:'OTHER'}],[{...row,Qty:10}],[{}]]){
+      expect(await read(rows).receipt()).toBe('receiptConflict')
+    }
+    const stale=read([])
+    await expect(stale.receipt(()=>stale.calls.length<4)).rejects.toThrow()
+    for(const rows of [[],[line],[{...sample,PurchasePrice:24}],[{...sample,OrderedPurchaseQuantity:'10'}],[{...sample,dataAreaId:'OTHER'}]]){
+      const invalid=prepareReader([[draft],[pending],rows])
+      expect(await invalid.receipt()).toBe('sampleMismatch')
+      expect(invalid.calls).toHaveLength(3)
+    }
+    const conflict=prepareReader([[draft],[{...pending,InvoiceAccount:'other'}]])
+    expect(await conflict.receipt()).toBe('account')
+    expect(conflict.calls).toHaveLength(2)
+  })
   it('looks for the fixed rehearsal IDs without accepting client filters or returning Finance data',async()=>{
     const vendor={dataAreaId:'nw02',VendorAccountNumber:'DEMO-V-1'}
     const {calls,collisions}=prepareReader([[vendor],[],[{dataAreaId:'NW02',InvoiceNumber:'DEMO-INV-1-3'}]])
@@ -351,6 +382,11 @@ describe('sandbox invoice record review',()=>{
     expect(await run(marker)).toMatchObject({state:'invoiceRecords'})
     expect(read).toHaveBeenLastCalledWith(expect.anything(),after,keys,expect.anything(),expect.anything(),expect.anything(),undefined,'withMarker')
     expect(await run(marker)).toMatchObject({state:'stopped'})
+    const receipt={...await startInvoice(),identity:'withReceipt'}
+    expect(await run({...receipt,quantity:5})).toMatchObject({state:'stopped'})
+    expect(await run(receipt)).toMatchObject({state:'invoiceRecords'})
+    expect(read).toHaveBeenLastCalledWith(expect.anything(),after,keys,expect.anything(),expect.anything(),expect.anything(),undefined,'withReceipt')
+    expect(await run(receipt)).toMatchObject({state:'stopped'})
     const {id,confirmation}=await startInvoice()
     const probe={action:'invoiceCollisions',id,confirmation}
     expect(await run({...probe,keys})).toMatchObject({state:'stopped'})

@@ -168,7 +168,7 @@ export async function checkInvoiceCollisions(target:Registration, selection:Ledg
 
 // Use the saved company for both the session's query context and every returned row.
 export async function reviewInvoiceRecords(target:Registration, selection:LedgerScope, input:InvoiceKeys,
-  token:string, signal:AbortSignal, valid:()=>boolean, send=fetch, identity:boolean|'withMarker'=false):Promise<RecordReview>{
+  token:string, signal:AbortSignal, valid:()=>boolean, send=fetch, identity:boolean|'withMarker'|'withReceipt'=false):Promise<RecordReview>{
   const scope=ledgerScope.safeExtend({afterSetup:z.literal(true)}).parse(selection)
   const {invoice,order}=invoiceKeys.parse(input)
   function guard(){
@@ -204,6 +204,19 @@ export async function reviewInvoiceRecords(target:Registration, selection:Ledger
     identity?status.extend({InvoiceAccount:z.unknown().optional()}):status)
   if(!statusRow)return 'status'
   if(identity && (!('InvoiceAccount' in statusRow) || statusRow.InvoiceAccount!==account))return 'account'
+  if(identity==='withReceipt'){
+    const sample=invoiceFixture()
+    const line=await one("SELECT TOP 2 dataAreaId, PurchaseOrderNumber, OrderedPurchaseQuantity, PurchasePrice FROM PurchaseOrderLinesV2"+
+      where+"PurchaseOrderNumber = '"+order+"'",z.strictObject({dataAreaId:code,PurchaseOrderNumber:z.literal(order),
+        OrderedPurchaseQuantity:z.literal(sample.quantity),PurchasePrice:z.literal(sample.unitMinor/100)}))
+    if(!line)return 'sampleMismatch'
+    guard()
+    const rows=await read("SELECT TOP 2 dataAreaId, OrigPurchid FROM VendPackingSlipTransBiEntities"+where+"OrigPurchid = '"+order+"'")
+    guard()
+    const receipts=z.array(z.strictObject({dataAreaId:code,OrigPurchid:z.literal(order)})).max(1).safeParse(rows)
+    if(!receipts.success)return 'receiptConflict'
+    return receipts.data.length?'receiptVisible':'receiptUnseen'
+  }
   if(!await one("SELECT TOP 2 dataAreaId, PurchaseOrderNumber FROM PurchaseOrderLinesV2"+
     where+"PurchaseOrderNumber = '"+order+"'",z.strictObject({dataAreaId:code,PurchaseOrderNumber:z.literal(order)})))return 'order'
   if(identity==='withMarker'){
