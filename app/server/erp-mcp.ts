@@ -7,7 +7,7 @@ import type { DeviceCodeRequest } from '@azure/msal-node'
 import { directReceipt, type DirectReceipt, registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
 import { creationScope, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
-import { readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
+import { FinanceUnavailable, readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
 
 const scope = ledgerScope.refine(s=>s.preflight || s.afterSetup)
 type Creation={
@@ -231,8 +231,10 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
       const fresh=valid(job)
       end(job)
       return fresh ? {state:'checked',visible,checkedAt:new Date().toISOString()} : stopped(stale)
-    } catch {
+    } catch (error) {
       end(job)
+      if (error instanceof FinanceUnavailable)
+        return stopped('Finance is unavailable (HTTP 503). No result was verified. Check the Finance URL and sandbox status before starting a new check.')
       return stopped('Could not confirm the Finance result. Check the Finance registration, access and tool contract.')
     }
   }

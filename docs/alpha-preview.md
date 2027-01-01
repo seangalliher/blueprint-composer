@@ -2380,6 +2380,8 @@ note to Finance. Close the example to return to the selected step.
 
 ## Finance sandbox registration
 
+If Finance returns HTTP 503 during a check, confirm service availability at the Finance URL even when Power Platform shows the sandbox as ready. No company presence or absence can be inferred. A previously submitted change with an uncertain outcome requires reconciliation before further action.
+
 Experimental. Tested against a simulated service only. Read-only checks work without the separate [sandbox creation permission](implementation/core-finance-alpha.md#experimental-sandbox-legal-entity-step). Leave that permission disabled for routine checks. Skip this section for
 the SOP, catalog and Studio paths. The direct lookup creates no workflow.
 

@@ -4,6 +4,8 @@ import { registration, type Registration } from '../src/domain/erp-mcp.js'
 import { creationScope, recordFields, companyRecord, type CreationScope } from '../src/domain/finance-creation.js'
 import { ledgerScope, prerequisites, type LedgerScope } from '../src/domain/ledger-check.js'
 
+export class FinanceUnavailable extends Error {}
+
 const tool = 'data_find_entities_sql'
 const version = '2025-06-18'
 const stringArgument = z.object({ type: z.literal('string') })
@@ -60,6 +62,10 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
       },
       body:JSON.stringify({jsonrpc:'2.0',...(id ? {id} : {}),method,params}),
     })
+    if (response.status===503) {
+      await response.body?.cancel().catch(()=>undefined)
+      throw new FinanceUnavailable()
+    }
     const sid = response.headers.get('mcp-session-id')
     if (!response.ok || (sid && id!==1 && sid!==session)) throw Error()
     if (id===1) session=sid
