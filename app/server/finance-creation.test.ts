@@ -7,6 +7,8 @@ import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { companyRecord,type Attempt } from '../src/domain/finance-creation.js'
 import { erpSession,creationEnabled } from './erp-mcp.js'
 import { inspectCreation } from './erp-read.js'
+import { buildProgress } from './build-progress.js'
+import { buildMessage,stepStatus } from '../src/domain/build-progress.js'
 import { BlueprintStore } from './store.js'
 
 const profile={legalName:'North',language:'en-us',timeZone:'Test',localization:'USA',
@@ -121,6 +123,16 @@ it('binds the sandbox permit and keeps the reservation across restart and revisi
     const input={company:id,reviewed:false,draft,previous:1,fingerprint:first.fingerprint}
     const saved=store.saveCompanyDesign(input)
     const selected=ledgerSelection(saved,true)!
+    const status=()=>buildProgress(store.companyDesign(id),store,()=>target)!
+    expect(status()).toEqual({status:'ready'})
+    expect(buildProgress(first,store,()=>target)).toEqual({status:'incomplete'})
+    expect(buildProgress(saved,store,()=>{throw Error()})).toEqual({status:'mapping'})
+    expect(buildProgress(saved,store,()=>({...target,environment:randomUUID()}))).toEqual({status:'mapping'})
+    const comparison={country:true,ledger:true,calendar:true,currency:true}
+    store.recordDirectFinance({selection:selected,target,comparison,checkedAt:new Date(Date.now()-60000).toISOString()})
+    expect(status().check?.comparison).toEqual(comparison)
+    expect(status().company).toBeUndefined()
+    expect(buildMessage(status())).toContain('Inspect the legal entity')
     const path=join(dir,'erp-sandbox-create.json')
     const permit={target,company:id,revision:2,entity:'NW02',account:account.username,expires:new Date(Date.now()+300000).toISOString()}
     writeFileSync(path,JSON.stringify(permit))
@@ -135,17 +147,34 @@ it('binds the sandbox permit and keeps the reservation across restart and revisi
     store.close()
     store=new BlueprintStore(dir,[])
     expect(store.creationAttempt(selected,target)).toEqual(entry)
+    expect(status().check).toBeUndefined()
+    expect(buildMessage(status())).toContain('Reconcile')
+    expect(stepStatus(status().company)).toContain('unresolved')
+    expect(buildProgress(saved,store,()=>({...target,tenantId:randomUUID()}))).toEqual({status:'unavailable'})
     expect(()=>store.saveCreationAttempt(entry)).toThrow()
     expect(()=>store.saveCreationAttempt({...entry,state:'confirmed'})).toThrow()
     store.saveCreationAttempt({...entry,state:'acknowledged'})
     store.saveCreationAttempt({...entry,state:'confirmed'})
+    expect(buildMessage(status())).toContain('initial ledger')
     store.saveCreationAttempt(entry,true)
     store.close()
     store=new BlueprintStore(dir,[])
     expect(store.creationAttempt(selected,target,true)?.state).toBe('pending')
     expect(store.creationAttempt(selected,target)?.state).toBe('confirmed')
     expect(()=>store.saveCreationAttempt(entry,true)).toThrow()
+    expect(buildMessage(status())).toContain('Reconcile')
+    store.saveCreationAttempt({...entry,state:'acknowledged'},true)
+    expect(stepStatus(status().ledger)).toContain('Acknowledged')
+    store.saveCreationAttempt({...entry,state:'confirmed'},true)
+    expect(buildMessage(status())).toContain('account structures')
+    expect(buildMessage(buildProgress({...saved,fingerprint:'b'.repeat(64)},store,()=>target)!)).toContain('earlier')
+    store.recordDirectFinance({selection:selected,target,comparison:{...comparison,ledger:false},checkedAt:new Date(Date.now()+1000).toISOString()})
+    expect(buildMessage(status())).toContain('differences')
+    expect(JSON.stringify(status())).not.toContain(target.tenantId)
+    expect(JSON.stringify(status())).not.toContain(profile.street)
     const next=ledgerSelection(store.saveCompanyDesign({...input,previous:2,fingerprint:saved.fingerprint}),true)!
+    expect(stepStatus(status().ledger)).toContain('earlier design')
+    expect(status().check).toBeUndefined()
     expect(creationEnabled(dir,next,target,account.username)).toBe(false)
     expect(()=>store.saveCreationAttempt({...entry,selection:next})).toThrow()
     expect(store.creationAttempt(next,target)?.state).toBe('confirmed')

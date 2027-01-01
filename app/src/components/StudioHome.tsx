@@ -101,6 +101,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
   const [setup,setSetup]=useState<FinanceFocus>()
+  const [buildRefresh,reloadBuild]=useState(0)
   const [seePlan,reviewPlan]=useState(false)
   const [saved,setSaved]=useState<{id:string; view?:CompanyView; revision?:CompanyView['history'][number]; failed?:boolean}>()
   const target=sample || library ? undefined : org?.id
@@ -111,7 +112,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
       if(live) setSaved({id:target,view:data,revision:data.history[0]})
     }).catch(()=>{if(live) setSaved({id:target,failed:true})})
     return ()=>{live=false}
-  },[target,setup,directory])
+  },[target,setup,directory,buildRefresh])
   const plan=saved?.id===company && !library ? saved : undefined
   const foundation=plan?.revision?.draft
   const planned=foundation?.financeAreas ?? []
@@ -394,7 +395,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
             {object && <><ChevronRight/><span>{object.title}</span></>}
           </div>
           {plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
-            <FinanceModel view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/> : local.length>0 ? <>
+            <FinanceModel refreshBuild={()=>reloadBuild(n=>n+1)} view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/> : local.length>0 ? <>
             <div className="desk-modes" role="group" aria-label="Process view">
               <button aria-pressed={spatial} onClick={()=>setSpatial(true)}><Box/>3D Explorer</button>
               <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}><ListTree/>Hierarchy</button>

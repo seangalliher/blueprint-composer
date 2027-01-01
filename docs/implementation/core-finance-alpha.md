@@ -66,3 +66,9 @@ This experimental step supports only the exact saved revision for which Composer
 4. After checking again for a competing ledger, Composer requests one save and checks the response identifies the Ledger form. It reads all four ledger values from a separate connection. Ambiguity blocks another submission. Confirmed ledger values alone do not mean that account structures, number sequences or the invoice process are operational.
 
 Validated with simulated MCP responses. The sandbox must still prove actual menu, lookup, column, session, acknowledgement and readback contracts.
+
+## Reopen and reconcile
+
+Build history in the company model reads local evidence only. Refresh local history after an interruption. A confirmed step reflects a positive save acknowledgement and a matching readback at setup. Pending, uncertain and acknowledged-only submissions need reconciliation. Do not repeat a write. Earlier revisions and changed dependencies are labeled historical. If the configured target cannot be established, no receipt is displayed as current.
+
+A later Finance comparison is a separate observation. A difference can coexist with a confirmed setup. Review the changed value before continuing. A comparison alone proves neither creation nor permission to create. The user can revisit the model without signing in. Refreshing local history never starts a live ERP query.

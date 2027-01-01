@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { recordFields } from '../domain/finance-creation'
 import type { CompanyView } from '../domain/company-design'
 import type { ErpResult, Registration } from '../domain/erp-mcp'
@@ -6,13 +6,13 @@ import { comparisons, ledgerSelection } from '../domain/ledger-check'
 import { requestJson } from '../ui/workbench'
 
 function send(data:object) {
-  return requestJson<ErpResult>('/api/erp-mcp',{method:'POST',body:JSON.stringify(data)})
+  return requestJson<ErpResult>('/api/erp-mcp',{method:'POST',body:JSON.stringify(data)},120000)
 }
 function cancel(id?:string) {
   if (id) void send({action:'cancel',id}).catch(()=>undefined)
 }
 
-export function ErpCheck({view,after=false}:{view:CompanyView;after?:boolean}) {
+export function ErpCheck({view,after=false,refreshBuild}:{view:CompanyView;after?:boolean;refreshBuild?:()=>void}) {
   const scope=ledgerSelection(view,after)
   const [result,setResult]=useState<ErpResult>()
   const [target,setTarget]=useState<Registration>()
@@ -38,13 +38,17 @@ export function ErpCheck({view,after=false}:{view:CompanyView;after?:boolean}) {
       if (revision.current===stamp) {
         cancel(session.current)
         session.current=undefined
-        setResult({state:'stopped',reason:'Connection interrupted. Review the connection again.'})
+        setResult({state:'stopped',reason:'Connection interrupted. Recheck the target and saved submission status before continuing.'})
       }
-    } finally { if (revision.current===stamp) setBusy(false) }
+    } finally {
+      if (revision.current===stamp) setBusy(false)
+      if('action' in data && ['create','ledger','compare'].includes(String(data.action)))refreshBuild?.()
+    }
   }
+  const poll=useEffectEvent((id:string)=>void run({action:'status',id}))
   useEffect(()=>{
     if (busy || result?.state!=='waiting') return
-    const timer=setTimeout(()=>void run({action:'status',id:result.id}),1500)
+    const timer=setTimeout(()=>poll(result.id),1500)
     return ()=>clearTimeout(timer)
   },[result,busy])
   function reset() {

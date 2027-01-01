@@ -392,6 +392,7 @@ export function studioComparison(process:string, saved:string|undefined, result:
 }
 
 export type CompanyView = {
+  buildProgress?:import('./build-progress.js').BuildProgress
   linkedRequirements?: { process:string; template:string; file:import('./requirement-template').RequirementFile }[]
   linkedFinance?: { id:string; name:string; finance:import('./core-foundation').FinanceTemplate; processes:string[] }[]
   studioChecks?:StudioComparison[]

@@ -95,6 +95,19 @@ try {
     })
     expect(seeded).toBe(true)
     await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
+    const requests=[]
+    const history=setup.getByRole('region',{name:'Build history'})
+    await expect(history).toContainText('sandbox registration')
+    await page.route('**/api/company-design/*',async route=>{
+      const response=await route.fetch()
+      const data=await response.json()
+      const step={version:2,current:true,state:'confirmed',started:new Date().toISOString()}
+      data.buildProgress={status:'ready',company:step,
+        ...(requests.includes('ledger')?{ledger:step}:{}),
+        ...(requests.includes('ledger')?{check:{checkedAt:new Date().toISOString(),
+          comparison:{ledger:false,country:true,currency:true,calendar:true}}}:{})}
+      await route.fulfill({response,json:data})
+    })
     await setup.getByText(/Finance setup and comparison for SC01/).click()
     await button('View saved comparison').click()
     await expect(setup).toContainText('erp-mcp.json')
@@ -111,7 +124,6 @@ try {
     expect(actions).toEqual(['latest'])
     await shot('Finance-history-simulated')
     await page.unroute('**/api/erp-mcp')
-    const requests=[]
     const target={host:'demo.operations.dynamics.com',companyId:'DAT',tenantId:'Example tenant',environment:'Example sandbox',clientId:'Example app'}
     await page.route('**/api/erp-mcp',route=>{
       const request=route.request().postDataJSON()
@@ -144,6 +156,7 @@ try {
     await expect(submit).toBeEnabled()
     await submit.click()
     await expect(setup).toContainText('The ledger and remaining configuration still need setup')
+    await expect(history).toContainText('next step is to inspect the initial ledger')
     expect(requests).toEqual(['prepare','connect','status','inspect','create'])
     await button('Review Finance connection').click()
     await button('Sign in to Finance').click()
@@ -161,6 +174,12 @@ try {
     await initialize.click()
     await expect(setup).toContainText('Verified the ledger for SC01')
     await expect(setup).toContainText('Account structures and number sequences still need setup')
+    await expect(history).toContainText('last comparison found differences')
+    await expect(history.getByText('Confirmed at setup')).toHaveCount(2)
+    await nav('Home')
+    await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
+    await expect(history).toContainText('Chart of accounts · Group · Different')
+    await shot('Finance-history-reopened')
     expect(requests.slice(5)).toEqual(['prepare','connect','status','inspectLedger','ledger'])
     console.log('Company blueprint, progress, missing registration, simulated comparison, creation and initial ledger passed')
     break walkthrough

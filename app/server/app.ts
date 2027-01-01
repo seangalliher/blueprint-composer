@@ -14,6 +14,7 @@ import { BrowserNativeGenerator, type BlueprintGenerator } from './generator.js'
 import { GenerationWorker, type DomainValidator } from './jobs.js'
 import { loadExcelJs } from './spreadsheet.js'
 import { buildReference, connectorSetup } from './desktop-build.js'
+import { buildProgress } from './build-progress.js'
 import { creationEnabled, erpSession, readRegistration } from './erp-mcp.js'
 import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
@@ -610,7 +611,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.set('Cache-Control','no-store')
     res.json(store.previewFinanceReferences(req.body))
   })
-  app.get('/api/company-design/:id',(req,res)=>res.json(store.companyDesign(req.params.id)))
+  app.get('/api/company-design/:id',(req,res)=>{
+    const view=store.companyDesign(req.params.id)
+    res.setHeader('Cache-Control','no-store')
+    res.json({...view,buildProgress:buildProgress(view,store,()=>readRegistration(configuration.dataDirectory))})
+  })
   app.post('/api/company-blueprints/core-finance',(req,res)=>res.json(store.startFinanceCompany(req.body)))
   app.post('/api/company-design',(req,res)=>res.json(store.saveCompanyDesign(req.body)))
   app.get('/api/execution-choices/:id',(req,res)=>res.json(store.executionChoices(req.params.id,req.query.blueprint,req.query.cadence)))

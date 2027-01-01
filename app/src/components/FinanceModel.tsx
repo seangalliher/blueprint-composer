@@ -1,14 +1,17 @@
+import { buildMessage,stepStatus } from '../domain/build-progress'
+import { comparisons } from '../domain/ledger-check'
 import { ErpCheck } from './ErpCheck'
 import type { CompanyView, Proposal } from '../domain/company-design'
 import { compareSetup, emptyFoundation, type Setting } from '../domain/core-foundation'
 import { profileFields } from '../domain/entity-intent'
 
 export type FinanceFocus = 'areas'|'ledger'|'blank'|'progress'|'configuration'|'core'|{key:Setting}
-export function FinanceModel({revision,entity,open,view}:{view?:CompanyView;revision:Proposal;entity:string;open:(item:FinanceFocus)=>void}) {
+export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBuild:()=>void;view?:CompanyView;revision:Proposal;entity:string;open:(item:FinanceFocus)=>void}) {
   const d=revision.draft
   const core=d.core ?? emptyFoundation(entity)
   const rows=compareSetup(entity,d,core)
   const profile=core.profile
+  const progress=view?.buildProgress
   return <section className="finance-plan" aria-label="Finance configuration">
     <small>{revision.origin?'Core Finance blueprint · v'+revision.origin.version:'Core Finance'} · Design revision {revision.version}</small>
     <h2>Dynamics 365 Finance</h2>
@@ -19,7 +22,25 @@ export function FinanceModel({revision,entity,open,view}:{view?:CompanyView;revi
       <button onClick={()=>open('core')}>Core setup</button>
       <button onClick={()=>open('progress')}>Check progress</button>
     </div>
-    {view && <ErpCheck key={revision.version+view.fingerprint} view={view} after/>}
+    {progress && <section className="finance-build" aria-label="Build history">
+      <h3>Build history</h3>
+      <p>{buildMessage(progress)}</p>
+      {progress.status==='ready' && <>
+        <ol>{(['company','ledger'] as const).map(key=>{
+          const step=progress[key]
+          return <li key={key}><strong>{key==='company'?'Legal entity':'Initial ledger'}</strong>
+            <span>{stepStatus(step)}</span>
+            {step && <small>v{step.version} · Started {new Date(step.started).toLocaleString()}</small>}
+          </li>
+        })}</ol>
+        {progress.check && <details open={Object.values(progress.check.comparison).includes(false)}>
+          <summary>Saved comparison · {new Date(progress.check.checkedAt).toLocaleString()}</summary>
+          {comparisons.map(([,key,label])=><p key={key}>{label} · {d[key]} · {progress.check?.comparison[key]?'Matched':'Different'}</p>)}
+        </details>}
+      </>}
+      <button type="button" onClick={refreshBuild}>Refresh local history</button>
+    </section>}
+    {view && <ErpCheck key={revision.version+view.fingerprint} view={view} after refreshBuild={refreshBuild}/>}
     {core.mode==='New company' && <p>Initial ledger · Reporting currency follows accounting currency ({d.currency}).</p>}
     <p>{d.financeAreas?.join(' · ')}</p>
     <p>Values below are planned. Recorded entries and imports need a fresh check before deployment.</p>
