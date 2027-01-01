@@ -1,3 +1,4 @@
+import { FinanceBuildScope } from './FinanceBuildScope'
 import { InvoiceHistory } from './InvoiceHistory'
 import { SequenceReview } from './SequenceReview'
 import { StructureReview } from './StructureReview'
@@ -25,6 +26,7 @@ export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBu
       <button onClick={()=>open('core')}>Core setup</button>
       <button onClick={()=>open('progress')}>Check progress</button>
     </div>
+    {core.mode==='New company' && <FinanceBuildScope paths={d.financeAreas??[]} values={d}/>}
     {progress && <section className="finance-build" aria-label="Build history">
       <h3>Build history</h3>
       <p>{buildMessage(progress)}</p>

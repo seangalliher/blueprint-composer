@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { financePaths } from '../domain/company-design'
 import type { previewFinance } from '../ui/finance-preview'
 import './FinancePreview.css'
 
-export function FinancePreview({paths,toggle,disabled,saved=false}:{saved?:boolean;paths:readonly string[];toggle:(path:string)=>void;disabled:boolean}) {
+export function FinancePreview({paths,toggle,disabled,saved=false,children}:{children?:ReactNode;saved?:boolean;paths:readonly string[];toggle:(path:string)=>void;disabled:boolean}) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const scene=useRef<ReturnType<typeof previewFinance> | null>(null)
   const [view,setView]=useState<'loading'|'building'|'list'>('loading')
@@ -44,6 +44,7 @@ export function FinancePreview({paths,toggle,disabled,saved=false}:{saved?:boole
       {financePaths.map((path,i)=>selectable(i) || !saved ? <button type="button" key={path} disabled={disabled} aria-pressed={saved?undefined:paths.includes(path)}
         style={{top:positions[i]}} onClick={()=>toggle(path)}>{saved?'':paths.includes(path)?'✓ ':'+ '}{path}{saved?' →':''}</button>:null)}
     </div>
-    {saved?<p>{enabled && view==='building'?'Solid floors are in your model. Outlines are optional. ':''}Select an area to review its settings.</p>:<p>{enabled && view==='building'?'Select an outline to include that area. Solid floors are in your draft. ':'Select the areas to include. '}Illustration only. Nothing is deployed.</p> }
+    {saved?<p>{enabled && view==='building'?'Solid floors are in your model. Outlines are optional. ':''}Select an area to review its settings.</p>:<p>{enabled && view==='building'?'Select an outline to add a floor. Solid floors are in your draft. ':'Select the areas to include. '}Nothing is deployed.</p> }
+    {children}
   </section>
 }
