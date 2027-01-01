@@ -23,6 +23,7 @@ it.each([
   'company unexpected marker',
   'company changed after activation',
   'company lost response',
+  'company lost shutdown',
   'present',
   'ledger',
   'ledger drift',
@@ -161,6 +162,7 @@ it.each([
           })),
         }
       case 'get_summary':
+        if(mode==='company lost shutdown' && disabled)throw Error('No shutdown readback')
         return { summary: { workflowId, state, displayName: flow.displayName } }
       case 'set_enabled':
         if (params.enabled !== false) throw Error('Unexpected activation')
@@ -281,11 +283,23 @@ it.each([
       expect(publish).not.toHaveBeenCalled()
       if(mode==='company stale before run')binding.checkedAt='changed'
       const tested=await post('company-invoice-test',approval)
-      if(mode==='company changed after activation' || mode==='company lost response'){
+      if(mode==='company changed after activation' || mode==='company lost response' || mode==='company lost shutdown'){
         expect(tested.status).toBe(409)
         expect(disabled).toBe(1)
-        expect(test).toHaveBeenCalledTimes(mode==='company lost response'?1:0)
-        expect(store.invoiceChecks(input.company)[0].run).toBeUndefined()
+        expect(test).toHaveBeenCalledTimes(mode==='company changed after activation'?0:1)
+        store.close()
+        store=new BlueprintStore(dir,[])
+        const {attempt,...saved}=store.invoiceChecks(input.company)[0]
+        expect(saved.run).toBeUndefined()
+        expect(attempt?.expected).toBe('present')
+        expect(!!attempt?.executionRequested).toBe(mode!=='company changed after activation')
+        expect(attempt?.observed).toBe(mode==='company lost shutdown'?'present':undefined)
+        expect(!!attempt?.disabledAt).toBe(mode!=='company lost shutdown')
+        expect(()=>store.beginInvoiceAttempt(saved,'absent')).toThrow()
+        expect(store.invoiceChecks(randomUUID())).toEqual([])
+        expect(JSON.stringify(attempt)).not.toMatch(/DEMO-1|PO-2|ap@example/)
+        expect((await post('company-invoice-test',approval)).status).toBe(409)
+        expect(publish).toHaveBeenCalledOnce()
         expect(existsSync(join(dir,'guided-operation.json'))).toBe(true)
         return
       }
@@ -304,6 +318,7 @@ it.each([
       store=new BlueprintStore(dir,[])
       const receipt=store.invoiceChecks(input.company)[0]
       expect(receipt.run).toEqual(tested.data.run)
+      expect(receipt.attempt).toBeUndefined()
       expect(JSON.stringify(receipt)).not.toMatch(/DEMO-1|PO-2|ap@example/)
       expect(()=>store.recordInvoiceCheck(receipt)).toThrow()
       expect((await post('company-invoice-test',approval)).status).toBe(409)

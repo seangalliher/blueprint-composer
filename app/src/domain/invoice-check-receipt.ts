@@ -2,6 +2,15 @@ import { z } from 'zod'
 import { studioWorkflowIdentity } from './process-catalog.js'
 
 export const expectation=z.enum(['present','absent'])
+// Recovery evidence is separate from a completed run. A request timestamp
+// cannot establish that Studio accepted, executed or disabled anything.
+export const invoiceAttempt=z.strictObject({
+  requested:z.iso.datetime(),expected:expectation,
+  executionRequested:z.iso.datetime().optional(),
+  observed:z.enum(['present','absent','unknown']).optional(),
+  disabledAt:z.iso.datetime().optional(),
+})
+export type InvoiceAttempt=z.infer<typeof invoiceAttempt>
 export const checkReceipt=z.strictObject({
   company:z.uuid(),process:z.string().min(1).max(160),version:z.int().positive(),fingerprint:z.string().length(64),
   blueprintVersion:z.int().positive(),entity:z.string().regex(/^[A-Z0-9]{2,4}$/),environment:z.guid(),
