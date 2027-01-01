@@ -1,4 +1,4 @@
-import { Settings, ChartNoAxesCombined, Blocks, PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { Settings, ChartNoAxesCombined, PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
 import { EnterpriseBranch } from './EnterpriseBranch'
 import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
@@ -496,24 +496,17 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
           </details>)}
           <button onClick={()=>showLayer('Strategy')}>Review capability links</button>
         </details>
-        <button aria-pressed={layer==='Processes' && !!(current || floor) && !object} onClick={()=>showLayer('Processes')}><Network/>Business processes <small>{local.length}</small></button>
         <div className="desk-grouping" role="group" aria-label="Group company tree by">
           <button aria-pressed={!mode.byType} onClick={()=>update({byType:false})}>Business area</button>
           <button aria-pressed={mode.byType} onClick={()=>update({byType:true})}>Object type</button>
         </div>
-        {mode.byType?<ObjectDirectory {...directoryProps}/>:<div className="explorer-areas">{tree}</div>}
+        {!mode.byType && <button aria-pressed={layer==='Processes' && !!(current || floor) && !object} onClick={()=>showLayer('Processes')}><Network/>Business processes <small>{local.length}</small></button>}
+        {mode.byType?<ObjectDirectory {...directoryProps}
+          people={<button aria-pressed={layer==='People and tools'} onClick={()=>showLayer('People and tools')}><Users/>People and tools</button>}
+          full={<button onClick={()=>go('Company model')}><Network/>Full model <ArrowRight/></button>}
+        />:<div className="explorer-areas">{tree}</div>}
         {assets.failed && <p role="status">Existing asset links unavailable. Showing saved designs.</p>}
-        {!visible.length && (!!term || !planned.length) && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
-        <details open={!!term || layer==='People and tools'}><summary><Users/> People and agents</summary>
-          <button aria-pressed={layer==='People and tools'} onClick={()=>showLayer('People and tools')}><Users/>People and tools</button>
-          <button onClick={()=>go('Company model')}><Network/>Full model <ArrowRight/></button>
-          {!mode.byType && <ObjectDirectory {...directoryProps} groups={['People','Agents']}/>}
-        </details>
-        {!mode.byType && <>
-          <details open={!!term}><summary><Blocks/> Workflows, apps and skills</summary>
-            <ObjectDirectory {...directoryProps} groups={['Workflows','Apps','Skills']}/>
-          </details>
-        </>}
+        {!mode.byType && !visible.length && (!!term || !planned.length) && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
         <details><summary><Building2/> Core business systems</summary>
         {plan?.failed ? <p role="status">Company settings unavailable</p> : plan && <button onClick={()=>setSetup('areas')}><Building2/>{foundation ? 'Review company design' : 'Plan Core Finance'}</button>}
         {tools('core')}
