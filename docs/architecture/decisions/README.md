@@ -207,6 +207,8 @@ Priority is a recommendation, not an accepted schedule. This register tracks
 architectural rationale; [implementation status](#implementation-status) is
 recorded separately.
 
+The project owner accepted AD-0122 and AD-0124 on 2026-12-31 at revision 0c453c5. The decision records identify the reviewed file versions. This acceptance does not approve individual deployments.
+
 ## Decision Lifecycle
 
 1. Proposed: an agent or human records the problem, options, recommendation,

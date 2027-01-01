@@ -5,7 +5,15 @@ status: Accepted
 
 # AD-0124 · Company Composer and the Infinite Company Factory
 
-**Accepted by the project maintainer on 2026-12-31.** This is the governing product and architecture decision for [roadmap #1](https://github.com/seangalliher/blueprint-composer/issues/1). Acceptance establishes direction. Delivery requires separate evidence. This decision supersedes process-only launch scope and tool-first navigation wherever older plans conflict.
+- Human decision owner: Sean Galliher (project owner)
+- Decision status: Accepted by Sean Galliher (project owner) on 2026-12-31
+- Reviewed revision: commit 0c453c5447fc914e5cc9d2a9faa202501b88c7c4, file blob c2252eb085116a4f9f23fe5d7b9a47063dab5f73
+- Reason: Keep the enterprise explorer, shared model, ontology and both feedback loops aligned as Company Composer evolves.
+- Recorded by: an AI coding assistant following the project owner's explicit acceptance of both file revisions.
+- Delivery status: In progress. See #168 for the Alpha gate.
+- Dependencies: AD-0098, AD-0114, AD-0122 and AD-0123.
+
+This is the governing product and architecture decision for [roadmap #1](https://github.com/seangalliher/blueprint-composer/issues/1). Acceptance establishes direction. Delivery requires separate evidence. This decision supersedes process-only launch scope and tool-first navigation wherever older plans conflict.
 
 ## What a company owner should be able to do
 
@@ -58,6 +66,14 @@ Dynamics 365 Finance is the initial core. Model its configuration and dependenci
 
 1. **Optimize within the enterprise.** Discover existing work → understand execution → identify opportunities → design and simulate → configure the company → deploy workflows, agents and skills → measure results. Feed observations from stage 7 back to stage 3. For example, when invoice reviews get faster but late payments persist, investigate the downstream payment schedule.
 2. **Reuse across implementations.** At stage 8, turn validated learning into an improved reusable blueprint. Explore → adopt → tailor → simulate → deploy → operate → measure → improve → contribute → review and publish → explore again. Return from stage 8 to stage 1. Only explicit, reviewed contributions enter GitHub. Remove private data, bindings and operating evidence. Existing adopters review changes before upgrading.
+
+## First Implementation Slice
+
+Start with the scoped enterprise branch and two company models using independent drafts of an invoice process. Preserve selection through the model, diagram and inspector. Keep the Finance setup review and the linked workflow receipt in the same company.
+
+## Validation
+
+Exercise a single-company scope, two companies in a group and return from the blueprint. Reject stale evidence and mismatched scopes. Compare the same public fixture in both hosts before claiming a shared renderer. Test with functional users and keep independent usability reviews separate from automated checks.
 
 ## Release and review
 

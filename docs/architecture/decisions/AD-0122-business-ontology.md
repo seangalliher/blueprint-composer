@@ -5,7 +5,11 @@ status: Accepted
 
 # AD-0122 · Business ontology and optional Fabric IQ exchange
 
-- Human decision owner: Project maintainer
+- Human decision owner: Sean Galliher (project owner)
+- Decision status: Accepted by Sean Galliher (project owner) on 2026-12-31
+- Reviewed revision: commit 0c453c5447fc914e5cc9d2a9faa202501b88c7c4, file blob 2b325584a5f199902d32207a39750da471b3d793
+- Reason: Derive business meaning from the company model while keeping Fabric IQ optional and preserving offline use.
+- Recorded by: an AI coding assistant following the project owner's explicit acceptance of both file revisions.
 - Delivery status: Offline scope delivered for #157, #158 and #160. Fabric import verification remains open in #159.
 - Dependencies: [AD-0114](AD-0114-company-model-identity.md), [AD-0116](AD-0116-model-adoption.md) and [AD-0042](AD-0042-operating-model.md)
 
