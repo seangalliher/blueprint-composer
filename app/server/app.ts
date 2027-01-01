@@ -14,7 +14,9 @@ import { BrowserNativeGenerator, type BlueprintGenerator } from './generator.js'
 import { GenerationWorker, type DomainValidator } from './jobs.js'
 import { loadExcelJs } from './spreadsheet.js'
 import { buildReference, connectorSetup } from './desktop-build.js'
-import { erpSession, readRegistration } from './erp-mcp.js'
+import { buildProgress } from './build-progress.js'
+import { financeMapping } from './finance-mapping.js'
+import { creationEnabled, erpSession, readRegistration } from './erp-mcp.js'
 import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
 import { BlueprintStore, ProcessCatalogError } from './store.js'
@@ -504,7 +506,30 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   })
 
   const financeShutdown = new AbortController()
-  const financeCheck = erpSession(id=>ledgerSelection(store.companyDesign(id)),()=>readRegistration(configuration.dataDirectory),undefined,undefined,financeShutdown.signal)
+  const financeCheck = erpSession((id,after)=>ledgerSelection(store.companyDesign(id),after),()=>readRegistration(configuration.dataDirectory),undefined,undefined,financeShutdown.signal,{
+    save:receipt=>store.recordDirectFinance(receipt),
+    latest:(scope,target)=>store.latestDirectFinance(scope,target),
+  },undefined,{
+    ledger:{
+      previous:(scope,target)=>store.creationAttempt(scope,target,true),
+      save:entry=>store.saveCreationAttempt(entry,true),
+      enabled:(scope,target,user)=>creationEnabled(configuration.dataDirectory,scope,target,user,true),
+    },
+    profile:scope=>store.creationProfile(scope),
+    previous:(scope,target)=>store.creationAttempt(scope,target),
+    save:entry=>store.saveCreationAttempt(entry),
+    enabled:(scope,target,user)=>creationEnabled(configuration.dataDirectory,scope,target,user),
+  })
+  app.post('/api/finance/mapping',(req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    if(!req.headers.origin || !configuration.allowedOrigins.has(req.headers.origin) || !req.is('application/json') ||
+      req.headers.origin!=='http://'+req.headers.host || !['127.0.0.1:'+configuration.port,'localhost:'+configuration.port].includes(req.headers.host ?? '')){
+      res.status(403).json({state:'blocked'})
+      return
+    }
+    if(!packaged || oidcAuthenticator)return res.json({state:'desktop'})
+    res.json(financeMapping(configuration.dataDirectory,req.body))
+  })
   app.post('/api/erp-mcp',async (req,res)=>{
     res.setHeader('Cache-Control','no-store')
     if (!req.headers.origin || !configuration.allowedOrigins.has(req.headers.origin) || !req.is('application/json')) {
@@ -597,7 +622,12 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.set('Cache-Control','no-store')
     res.json(store.previewFinanceReferences(req.body))
   })
-  app.get('/api/company-design/:id',(req,res)=>res.json(store.companyDesign(req.params.id)))
+  app.get('/api/company-design/:id',(req,res)=>{
+    const view=store.companyDesign(req.params.id)
+    res.setHeader('Cache-Control','no-store')
+    res.json({...view,invoiceChecks:store.invoiceChecks(view.current.company.id),buildProgress:buildProgress(view,store,()=>readRegistration(configuration.dataDirectory))})
+  })
+  app.post('/api/company-blueprints/core-finance',(req,res)=>res.json(store.startFinanceCompany(req.body)))
   app.post('/api/company-design',(req,res)=>res.json(store.saveCompanyDesign(req.body)))
   app.get('/api/execution-choices/:id',(req,res)=>res.json(store.executionChoices(req.params.id,req.query.blueprint,req.query.cadence)))
   app.post('/api/execution-choices',(req,res)=>res.json(store.saveChoice(req.body)))
@@ -618,9 +648,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.json(result)
   })
   app.post('/api/invoice-journal/:id/review', (req, res) => res.json(store.reviewOutcome(req.params.id, req.body)))
+  app.post('/api/home-groups', (req,res)=>res.json(store.changeHomeGroup(req.body)))
   app.get('/api/enterprise-invoice-reports', (req, res) => {
     const days = req.query.days
-    res.set('Cache-Control', 'no-store').json(store.enterpriseInvoiceReports(days === '365' ? 365 : days === '90' ? 90 : 30))
+    res.set('Cache-Control', 'no-store').json(store.enterpriseInvoiceReports(days === '365' ? 365 : days === '90' ? 90 : 30, Date.now(),
+      req.query.scope===undefined ? 'enterprise' : typeof req.query.scope==='string' ? req.query.scope : ''))
   })
   app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
   app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
@@ -737,7 +769,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     try{res.status(201).json(await store.adoptModel(req.body))}
     catch{res.status(409).json({message:'Review the latest company and source before saving a new draft.'})}
   })
-  app.get('/api/companies', (_,res)=>res.json(store.directory()))
+  app.get('/api/recent-design', (_,res)=>res.set('Cache-Control','no-store').json({selection:store.recentDesign()}))
+  app.post('/api/recent-design', (req,res)=>res.json({selection:store.rememberDesign(req.body?.selection)}))
+  app.get('/api/companies', (req,res)=>res.json(req.query.include==='groups'
+    ? {...store.directory(),groups:store.homeGroups()} : store.directory()))
   app.post('/api/companies', (req,res)=>{
     try { res.json(store.saveCompany(req.body)) }
     catch { res.status(409).json({message:'Check the company name and refresh before trying again.'}) }

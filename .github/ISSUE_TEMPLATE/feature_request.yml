@@ -18,6 +18,11 @@ body:
     validations:
       required: true
   - type: textarea
+    id: vision
+    attributes:
+      label: Company model and business outcome
+      description: Which company, process or object changes, and how would someone know the result improved? Flag any proposed departure from AD-0124 for review.
+  - type: textarea
     id: alternatives
     attributes:
       label: Alternatives considered

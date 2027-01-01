@@ -1,5 +1,14 @@
 # Company Composer Windows Alpha
 
+**Release requirement still in progress.** [The Alpha launch test](https://github.com/seangalliher/blueprint-composer/issues/168) starts with a Core Finance company blueprint and ends with a working Copilot Studio workflow in that newly configured company. The local design and independent workflow examples below do not demonstrate that complete deployment.
+
+### Review a Finance foundation locally
+
+In Home, choose **Explore blueprints → Core Finance · v1**. Name the company, enter its proposed code and owner, then tailor the scope and ledger references. **Create company model** saves both the profile and a first design revision locally. Review the planned settings in the center of the model. Select a setting to inspect it, or use **Check progress** for implementation evidence. Once you add processes, use **Finance configuration** in the model tree to get back to this review.
+
+For a company you created without a blueprint, choose **Use Core Finance**. Review Record to report, Source to pay and Order to cash. Alternatively, **Choose paths** starts with no paths selected. Enter the design owner, country, currency, fiscal calendar and chart of accounts, then choose **Review** and **Save local draft**. In the company tree, expand **Record to report → Apps → Dynamics 365 Finance** and open **GL · Chart of accounts**. A planned path shows scope. It does not add processes or change Finance.
+
+
 **First visit?** [Set up Composer](#local-setup), then [walk through a
 short delivery](first-blueprint.md). The included example lets you change
 a real decision in the design using fictional records. It needs no sign-in.
@@ -2371,7 +2380,7 @@ note to Finance. Close the example to return to the selected step.
 
 ## Finance sandbox registration
 
-Experimental. Tested against a simulated service only. Skip this section for
+Experimental. Tested against a simulated service only. Read-only checks work without the separate [sandbox creation permission](implementation/core-finance-alpha.md#experimental-sandbox-legal-entity-step). Leave that permission disabled for routine checks. Skip this section for
 the SOP, catalog and Studio paths. The direct lookup creates no workflow.
 
 Ask a Finance administrator to verify the [ERP MCP requirements](https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/copilot/mcp/mcp-security)
@@ -2381,7 +2390,10 @@ Dynamics ERP mcp.tools and device sign-in allowed by tenant policy.
 Use a least-privileged read-only user. Leave this feature disabled if any
 prerequisite is unavailable. Never put secrets or tokens in the file.
 
-In the private Windows workspace create
+In the desktop app open **Settings → Connections → Dynamics 365 Finance → Set up a Finance sandbox**.
+Enter the approved hostname, Power Platform environment ID, tenant and application IDs and an existing lookup company code. Review and confirm the sandbox before saving. This stores the mapping locally without signing in. A saved mapping does not verify access or grant deployment permissions. The app will not overwrite an existing file or create a mapping alongside existing write permits.
+
+Alternatively, in the private Windows workspace create
 `%LOCALAPPDATA%\ProcessBlueprintComposer\workspace\erp-mcp.json`.
 Replace every placeholder. Confirm the Finance host and Power Platform
 environment ID belong to the same sandbox. Composer relies on that mapping.
@@ -2407,7 +2419,18 @@ Supply an existing accessible company ID for the query context.
 4. Treat a visible code as a conflict. An empty result proves neither availability
    nor permission to provision. Unsupported tools or response formats stop the check.
 
+After setup, a saved Core Finance design with a complete proposed entity profile
+and current dependencies also offers **Finance setup and comparison** in the company
+model. Review the sandbox, sign in, verify the account and choose **Compare**.
+This separate action uses two fixed ERP MCP reads against LegalEntities and
+Ledgers. It checks the code on each row, country, accounting currency, fiscal
+calendar and chart of accounts. The latest comparison flags, design scope,
+sandbox mapping and time for this revision are stored locally. **View saved
+comparison** reads local history without signing in. A failed refresh cannot
+replace a historical result with a success. Check its timestamp. A match
+does not establish who created the records or whether posting works.
+
 Cancel or close the panel to discard the local session. It expires after five
-minutes and is consumed by a single lookup. Closing cannot recall a request
+minutes and is consumed by a single confirmed operation. Closing cannot recall a request
 already sent. Remove the file to disable new connections. Protect workspace
 backups that contain the mapping.

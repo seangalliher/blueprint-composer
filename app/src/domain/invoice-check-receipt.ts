@@ -1,0 +1,14 @@
+import { z } from 'zod'
+import { studioWorkflowIdentity } from './process-catalog.js'
+
+export const expectation=z.enum(['present','absent'])
+export const checkReceipt=z.strictObject({
+  company:z.uuid(),process:z.string().min(1).max(160),version:z.int().positive(),fingerprint:z.string().length(64),
+  blueprintVersion:z.int().positive(),entity:z.string().regex(/^[A-Z0-9]{2,4}$/),environment:z.guid(),
+  url:z.string().max(1024),draftRevision:z.string().min(1).max(512),created:z.iso.datetime(),
+  run:z.strictObject({
+    id:z.string().min(1).max(512),revision:z.string().min(1).max(512),checked:z.iso.datetime(),
+    expected:expectation,observed:z.enum(['present','absent','unknown']),disabled:z.literal(true),
+  }).optional(),
+}).refine(r=>studioWorkflowIdentity(r.url)?.environmentId===r.environment.toLowerCase())
+export type CheckReceipt=z.infer<typeof checkReceipt>

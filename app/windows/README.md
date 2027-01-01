@@ -65,8 +65,11 @@ your own document or **Explore Northwind** for a sample tour. You can also
 browse the Dynamics 365 catalog. You can design locally without signing in.
 
 Composer opens on **Home**. Open or create a local company, take a tour, or
-start from a procedure, catalog or blueprint. Open a company to see its tree, model and selection together. The company
-icon in the upper left returns to Home. Start an empty model with your
+start from a procedure, catalog or blueprint. Open a company to see its tree, model and selection together. Use **Home** at the upper left to return.
+Search by company, legal entity, area, process or owner to jump into a
+company model. **Last viewed** opens the latest saved design for the
+company process you last visited, even after restarting. **Forget** clears
+the shortcut in this workspace. Start an empty model with your
 procedure, the catalog or **Add from library**.
 
 * **Business area** is the default tree. Each business area occupies one floor.
@@ -289,3 +292,7 @@ can change the installer bytes. No release or public download is created.
 This is Sean Galliher’s independent open-source project. Microsoft does not
 publish or support this application. Report issues without credentials,
 business data or screenshots containing sensitive information.
+
+On Home, filter the enterprise to one company or save a named group of companies. Groups can overlap. The selection follows you back to Home during the session. Restarting restores the enterprise view and keeps your saved groups. These filters do not restrict access.
+
+Run the two Finance walkthroughs from the built app directory with `node windows/home-smoke.mjs --starter --screens` and `node windows/home-smoke.mjs --finance`. The first starts in the blueprint library and inspects the resulting model and progress. The second chooses individual paths and checks that a saved ledger setting reopens after reload. Each uses a disposable workspace and makes no Finance or Studio calls.

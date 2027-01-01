@@ -4,16 +4,50 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import type { DeviceCodeRequest } from '@azure/msal-node'
-import { registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
+import { directReceipt, type DirectReceipt, registration, type Registration, type ErpResult } from '../src/domain/erp-mcp.js'
 import { ledgerScope, type LedgerScope } from '../src/domain/ledger-check.js'
-import { readVisibility } from './erp-read.js'
+import { creationScope, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
+import { readVisibility, compareFinance, inspectCreation, inspectLedger } from './erp-read.js'
 
-const scope = ledgerScope.safeExtend({preflight:z.literal(true)})
+const scope = ledgerScope.refine(s=>s.preflight || s.afterSetup)
+type Creation={
+  profile:(scope:CreationScope)=>unknown
+  previous:(scope:CreationScope,target:Registration)=>Attempt|undefined
+  save:(entry:Attempt)=>void
+  enabled:(scope:CreationScope,target:Registration,username:string)=>boolean
+  ledger?:{
+    previous:Creation['previous']
+    save:Creation['save']
+    enabled:Creation['enabled']
+    inspect?:typeof inspectLedger
+  }
+  inspect?:typeof inspectCreation
+}
+export function creationEnabled(directory:string,scope:CreationScope,target:Registration,username:string,ledger=false){
+  try{
+    const path=join(directory,ledger?'erp-sandbox-ledger.json':'erp-sandbox-create.json')
+    const stat=lstatSync(path)
+    if(!stat.isFile() || stat.size>4096)return false
+    const permit=z.strictObject({target:registration,entity:z.literal(scope.entity),company:z.literal(scope.id),
+      revision:z.literal(scope.version),account:z.literal(username),expires:z.iso.datetime()}).parse(JSON.parse(readFileSync(path,'utf8')))
+    const remaining=Date.parse(permit.expires)-Date.now()
+    return isDeepStrictEqual(permit.target,target) && remaining>0 && remaining<=3600000
+  }catch{return false}
+}
+type History={
+  save:(receipt:DirectReceipt)=>void
+  latest:(scope:LedgerScope,target:Registration)=>DirectReceipt|undefined
+}
 const command = z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('prepare'),scope}),
+  z.strictObject({action:z.literal('latest'),scope:ledgerScope.safeExtend({afterSetup:z.literal(true)})}),
   z.strictObject({action:z.literal('connect'),scope,key:z.string().length(64)}),
   z.strictObject({action:z.enum(['status','cancel']),id:z.uuid()}),
-  z.strictObject({action:z.literal('check'),id:z.uuid(),confirmation:z.uuid()}),
+  z.strictObject({action:z.literal('ledger'),id:z.uuid(),approval:z.uuid(),code:ledgerScope.shape.entity,ownerConfirmed:z.literal(true)}),
+  z.strictObject({action:z.literal('inspectLedger'),id:z.uuid(),confirmation:z.uuid()}),
+  z.strictObject({action:z.literal('create'),id:z.uuid(),approval:z.uuid(),code:ledgerScope.shape.entity,ownerConfirmed:z.literal(true)}),
+  z.strictObject({action:z.literal('inspect'),id:z.uuid(),confirmation:z.uuid()}),
+  z.strictObject({action:z.enum(['check','compare']),id:z.uuid(),confirmation:z.uuid()}),
 ])
 
 export function readRegistration(directory:string) {
@@ -41,13 +75,14 @@ async function signIn(target:Registration, show:(code:string)=>void, signal:Abor
 }
 
 type Job = {
+  pending?:{action:'ledger'|'create';approval:string;record:Record<string,string>;expires:number}
   id:string; scope:LedgerScope; target:Registration; controller:AbortController
   code?:string; confirmation?:string; auth?:Awaited<ReturnType<typeof signIn>>; busy?:boolean; expires:number
 }
 const stopped = (reason:string):ErpResult=>({state:'stopped',reason})
 const stale = 'The check expired or the design or registration changed. Review the connection again.'
 
-export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>Registration, login=signIn, read=readVisibility, shutdown?:AbortSignal) {
+export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|undefined, load:()=>Registration, login=signIn, read=readVisibility, shutdown?:AbortSignal, history?:History, compare=compareFinance, creation?:Creation) {
   let current:Job|undefined
   function end(job:Job) {
     if (job===current) current=undefined
@@ -58,7 +93,7 @@ export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>R
   }
   shutdown?.addEventListener('abort',()=>{if (current) end(current)},{once:true})
   function valid(job:Job) {
-    return current===job && Date.now()<job.expires && isDeepStrictEqual(select(job.scope.id),job.scope)
+    return current===job && Date.now()<job.expires && isDeepStrictEqual(select(job.scope.id,job.scope.afterSetup),job.scope)
       && isDeepStrictEqual(load(),job.target)
   }
   return async (input:unknown):Promise<ErpResult>=>{
@@ -69,7 +104,12 @@ export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>R
     if ('scope' in cmd) {
       try {
         const target = registration.parse(load())
-        if (!isDeepStrictEqual(select(cmd.scope.id),cmd.scope) || cmd.scope.environment.toLowerCase()!==target.environment.toLowerCase()) return stopped(stale)
+        if (!isDeepStrictEqual(select(cmd.scope.id,cmd.scope.afterSetup),cmd.scope) || cmd.scope.environment.toLowerCase()!==target.environment.toLowerCase()) return stopped(stale)
+        if(cmd.action==='latest'){
+          const receipt=history?.latest(cmd.scope,target)
+          return receipt ? {state:'compared',receipt} : {state:'none'}
+        }
+        if(cmd.scope.afterSetup && !history) return stopped('Comparison history is unavailable.')
         const key = createHash('sha256').update(JSON.stringify([target,cmd.scope])).digest('hex')
         if (cmd.action==='prepare') return {state:'review',target,key}
         if (key!==cmd.key) return stopped(stale)
@@ -89,7 +129,7 @@ export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>R
         }).catch(()=>end(job))
         return {state:'waiting',id:job.id}
       } catch {
-        return stopped('Ask an administrator to check erp-mcp.json in the local workspace. A dedicated Finance sandbox registration is required.')
+        return stopped('Open Settings → Connections → Dynamics 365 Finance to review the sandbox mapping (erp-mcp.json). A dedicated Finance sandbox registration is required.')
       }
     }
     const job=current
@@ -104,24 +144,96 @@ export function erpSession(select:(id:string)=>LedgerScope|undefined, load:()=>R
         return stopped(stale)
       }
       if (job.busy) return stopped('Check already running.')
+      if (job.pending && cmd.action!==job.pending.action)return stopped('Finish or cancel the pending review.')
       if (cmd.action==='status') {
         if (!job.auth) return {state:'waiting',id:job.id,code:job.code}
         job.confirmation ??= randomUUID()
         return {state:'confirm',id:job.id,username:job.auth.username,confirmation:job.confirmation}
       }
-      if (!job.auth || cmd.action!=='check' || cmd.confirmation!==job.confirmation) {
+      if(cmd.action==='inspect' || cmd.action==='create' || cmd.action==='inspectLedger' || cmd.action==='ledger'){
+        const ledger=cmd.action==='ledger' || cmd.action==='inspectLedger'
+        if(!job.auth || !creation || !job.scope.afterSetup)throw Error()
+        const selection=creationScope.parse(job.scope)
+        const {username,token}=job.auth
+        const operation=ledger?creation.ledger:creation
+        if(!operation)throw Error()
+        if(ledger){
+          const prior=creation.previous(selection,job.target)
+          if(prior?.state!=='confirmed' || !isDeepStrictEqual(prior.selection,selection)){
+            end(job)
+            return stopped('Ledger setup requires confirmed company creation for this exact revision.')
+          }
+        }
+        const pending=job.pending
+        const permitted=()=>operation.enabled(selection,job.target,username)
+        if(cmd.action==='inspect' || cmd.action==='inspectLedger'){
+          if(cmd.confirmation!==job.confirmation)throw Error()
+        }else if(!pending || cmd.approval!==pending.approval || cmd.code!==selection.entity ||
+          pending.expires<=Date.now() || !permitted())throw Error()
+        job.busy=true
+        job.confirmation=undefined
+        job.pending=undefined
+        const checked=await (operation.inspect??(ledger?inspectLedger:inspectCreation))(job.target,selection,creation.profile(selection),
+          token,job.controller.signal,()=>valid(job))
+        if(!valid(job))throw Error()
+        const prior=operation.previous(selection,job.target)
+        const plan={ledger,record:checked.record,matches:checked.matches,blockers:[...checked.blockers],attempt:prior}
+        if(prior)plan.blockers.push('An earlier submission is recorded. Reconcile the result before any further changes.')
+        if(!plan.matches && !permitted())plan.blockers.push('A separate sandbox permission for this account, company and revision is required.')
+        if(cmd.action==='inspect' || cmd.action==='inspectLedger'){
+          if(plan.matches || plan.blockers.length){
+            end(job)
+            return {state:'planned',plan,username}
+          }
+          const approval=randomUUID()
+          job.pending={action:ledger?'ledger':'create',approval,record:checked.record,expires:Date.now()+120000}
+          job.busy=false
+          return {state:'planned',plan,id:job.id,username,approval}
+        }
+        if(!pending || plan.matches || plan.blockers.length || !isDeepStrictEqual(pending.record,checked.record))throw Error()
+        const entry:Attempt={selection,host:job.target.host,tenant:job.target.tenantId,started:new Date().toISOString(),state:'pending'}
+        let reserved=false
+        try{
+          await checked.submit(()=>{
+            if(!valid(job) || !permitted() || pending.expires<=Date.now())throw Error()
+            operation.save(entry)
+            reserved=true
+          })
+          operation.save({...entry,state:'acknowledged'})
+          if(await checked.observe()!=='same' || !valid(job))throw Error()
+          operation.save({...entry,state:'confirmed'})
+          end(job)
+          return {state:'created',entity:selection.entity,ledger}
+        }catch{
+          end(job)
+          if(reserved){
+            try{operation.save({...entry,state:'uncertain'})}catch{ /* The durable reservation remains. */ }
+            return stopped('Submission is unconfirmed. Inspect Finance again. Another submission is blocked.')
+          }
+          return stopped('No request submitted. Check the saved design, permission and earlier attempts.')
+        }
+      }
+      if (!job.auth || cmd.action!==(job.scope.afterSetup?'compare':'check') || cmd.confirmation!==job.confirmation) {
         end(job)
         return stopped('Review the signed-in account before checking a company.')
       }
       job.confirmation=undefined
       job.busy=true
+      if(job.scope.afterSetup && history){
+        const comparison=await compare(job.target,job.scope,job.auth.token,job.controller.signal,()=>valid(job))
+        const receipt=directReceipt.parse({target:job.target,selection:job.scope,checkedAt:new Date().toISOString(),comparison})
+        if(!valid(job)){end(job);return stopped(stale)}
+        history.save(receipt)
+        end(job)
+        return {state:'compared',receipt}
+      }
       const visible=await read(job.target,job.scope.entity,job.auth.token,job.controller.signal)
       const fresh=valid(job)
       end(job)
       return fresh ? {state:'checked',visible,checkedAt:new Date().toISOString()} : stopped(stale)
     } catch {
       end(job)
-      return stopped('Could not confirm visibility. Check the Finance registration, access and tool contract.')
+      return stopped('Could not confirm the Finance result. Check the Finance registration, access and tool contract.')
     }
   }
 }

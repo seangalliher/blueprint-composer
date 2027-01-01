@@ -1,0 +1,33 @@
+import { z } from 'zod'
+import { entityProfile } from './entity-intent.js'
+import { ledgerScope } from './ledger-check.js'
+
+export const creationScope=ledgerScope.safeExtend({afterSetup:z.literal(true)})
+export type CreationScope=z.infer<typeof creationScope>
+export const recordFields=[
+  ['Name','legalName','Legal name'],['LanguageId','language','Language'],
+  ['AddressStreet','street','Street'],['AddressCity','city','City'],
+  ['AddressState','region','State or province'],['AddressZipCode','postalCode','Postal code'],
+  ['AddressCountryRegionId','addressCountry','Country or region ID'],
+] as const
+export function companyRecord(scope:CreationScope,profile:unknown){
+  const values=entityProfile.parse(profile)
+  const fields:Record<string,string>={LegalEntityId:scope.entity}
+  for(const [key,field] of recordFields){
+    if(!values[field])throw Error()
+    fields[key]=values[field]
+  }
+  return fields
+}
+export const attempt=z.strictObject({
+  selection:creationScope,host:z.string().min(1),tenant:z.guid(),started:z.iso.datetime(),
+  state:z.enum(['pending','acknowledged','confirmed','uncertain']),
+})
+export type Attempt=z.infer<typeof attempt>
+export type EntityPreview={
+  ledger?:boolean
+  record:Record<string,string>
+  blockers:string[]
+  matches:boolean
+  attempt?:Attempt
+}

@@ -80,7 +80,7 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
     draw()
     return ()=>cancelAnimationFrame(frame)
   },[leg,d])
-  return <circle className="route-transfer" ref={dot} r="8"/>
+  return <circle className="route-transfer" ref={dot} r="8" data-paused-fraction={leg.since===undefined?leg.elapsed/leg.duration:undefined}/>
 }
 
 export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg,shared,area,areas,local,visible,designs,selected,select,inspect}:{

@@ -635,6 +635,16 @@ describe('local Express API', () => {
     expect(unmapped.text).not.toMatch(/stack|node_modules|at parseCatalog/)
   })
 
+  it('restricts Finance mapping to the desktop origin even when a dev origin is allowed',async()=>{
+    const desktop=await startTestBackend(undefined,{PBC_DESKTOP:'1',PORT:'48995'})
+    const path='/api/finance/mapping'
+    const payload={action:'inspect'}
+    const origin={Origin:'http://127.0.0.1:48995'}
+    expect((await desktop.send(path,'POST',payload)).status).toBe(403)
+    expect((await desktop.send(path,'POST',payload,{Origin:'http://localhost:5173'})).status).toBe(403)
+    expect((await desktop.send(path,'POST',payload,origin)).data).toEqual({state:'empty'})
+  })
+
   it('boots real domain seeds once, reports capabilities without native URLs, and does not auto-run the generator', async () => {
     const { send } = await startTestBackend()
     expect((await send('/api/build-reference')).data).toEqual({packaged:false,build:null})

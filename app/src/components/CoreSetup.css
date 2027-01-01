@@ -97,6 +97,7 @@
   width: 100%;
   grid-template-columns: minmax(0, 1fr);
 }
+.pf .company-design .core-setup textarea,
 .pf .company-design .core-setup input,
 .pf .company-design .core-setup select {
   min-width: 0;

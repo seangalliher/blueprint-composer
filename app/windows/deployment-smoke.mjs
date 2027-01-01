@@ -131,7 +131,7 @@ try {
         country:'US',currency:'USD',calendar:'Fiscal',ledger:'Shared',environment:company.entity?'Dynamics 365':'Independent',
         core:{mode:'Existing company',entity:'NTH',environmentId:envs[0].id,structures:'',dimensions:'',matching:'',tolerance:''}}}]}})
   })
-  await page.route('**/api/companies',route=>route.fulfill({json:{companies:[company],
+  await page.route(/\/api\/companies(?:\?include=groups)?$/,route=>route.fulfill({json:{companies:[company],
     adoptions:[{companyId:company.id,processId:'local-two',blueprintId:source.blueprintId}]}}))
   await page.route('**/api/studio/**',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname
@@ -345,7 +345,7 @@ try {
   await button('Select current revision').click()
   records[0]=prior
   company.entity='WST'
-  await page.route('**/api/companies',route=>route.abort('failed'),{times:1})
+  await page.route(/\/api\/companies(?:\?include=groups)?$/,route=>route.abort('failed'),{times:1})
   await regional.getByRole('button',{name:'Review in Studio'}).click()
   await expect(regional).toContainText('Could not check the local design')
   await expect(button('Validate draft (read-only)')).toHaveCount(0)
@@ -365,7 +365,7 @@ try {
   await button('Select current revision').click()
   // A company link disappears between selection and review. Never silently
   // carry this selection into the unassigned pool, even for the same ID.
-  await page.route('**/api/companies',route=>route.fulfill({json:{companies:[company],adoptions:[]}}),{times:1})
+  await page.route(/\/api\/companies(?:\?include=groups)?$/,route=>route.fulfill({json:{companies:[company],adoptions:[]}}),{times:1})
   await regional.getByRole('button',{name:'Review in Studio'}).click()
   await expect(plan).toContainText('Company assignment changed')
   await expect(plan).toContainText('1 selected')
@@ -768,7 +768,7 @@ try {
   let processPicker = false
   const linkedId = '99999999-9999-4999-8999-999999999999'
   const localWrites = []
-  await page.route('**/api/companies',route=>route.fulfill({json:{companies:[company,other],
+  await page.route(/\/api\/companies(?:\?include=groups)?$/,route=>route.fulfill({json:{companies:[company,other],
     adoptions:local.map((p,i)=>({companyId:i?other.id:company.id,processId:p.id,blueprintId:p.blueprintId}))}}))
   await page.route('**/api/process-catalog',route=>{
     if(route.request().method()==='GET')return route.fulfill({json:local})
@@ -1366,7 +1366,7 @@ try {
   await expect(offlinePlan.getByRole('button',{name:'Review in Studio'})).toHaveCount(0)
   await expect(offlinePlan.getByRole('button',{name:'Open process'})).toBeVisible()
   const localCheck=offlinePlan.getByRole('button',{name:'Check local designs'})
-  await reviewPage.route('**/api/companies',route=>route.abort('failed'),{times:1})
+  await reviewPage.route(/\/api\/companies(?:\?include=groups)?$/,route=>route.abort('failed'),{times:1})
   await localCheck.press('Enter')
   await expect(offlinePlan).toContainText('Could not check all local designs')
   await localCheck.press('Enter')

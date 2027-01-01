@@ -1,0 +1,232 @@
+import { invoiceStarter } from '../src/domain/library-pack.js'
+import { getSeedBlueprints } from '../src/domain/seeds.js'
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync,rmSync,writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect,it } from 'vitest'
+import { ledgerSelection } from '../src/domain/ledger-check.js'
+import { companyRecord,type Attempt } from '../src/domain/finance-creation.js'
+import { erpSession,creationEnabled } from './erp-mcp.js'
+import { inspectCreation } from './erp-read.js'
+import { buildProgress } from './build-progress.js'
+import { buildMessage,stepStatus } from '../src/domain/build-progress.js'
+import { BlueprintStore } from './store.js'
+
+const profile={legalName:'North',language:'en-us',timeZone:'Test',localization:'USA',
+  description:'Office',street:'Example',city:'Denver',region:'CO',postalCode:'80202',addressCountry:'USA',purpose:'Office'}
+const scope={id:randomUUID(),version:1,entity:'NW02',environment:randomUUID(),afterSetup:true as const,
+  fingerprint:'f'.repeat(64),country:'US',currency:'USD',calendar:'Fiscal',ledger:'Shared'}
+const target={tenantId:randomUUID(),clientId:randomUUID(),environment:scope.environment,
+  sandbox:true as const,companyId:'DAT',host:'demo.operations.dynamics.com'}
+const account={username:'tester',tenant:target.tenantId,token:'test-token'}
+function fixture(mode='ok'){
+  let saved:Attempt|undefined
+  let seen=mode==='existing'||mode==='different'
+  let writes=0
+  let signed=false
+  let reads=0
+  const expected={...companyRecord(scope,profile),AddressCountryRegionISOCode:'US'}
+  const send:typeof fetch=async(url,init)=>{
+    expect(url).toBe('https://demo.operations.dynamics.com/mcp')
+    const {id,params}=JSON.parse(String(init?.body))
+    if(!id)return new Response(null,{status:202})
+    const string={type:'string'}
+    const tools=[{name:'data_find_entities_sql',inputSchema:{type:'object',properties:{companyId:string,sqlExpression:string}}}]
+    const response=(result:object)=>Response.json({jsonrpc:'2.0',id,result})
+    if(id===1)return response({protocolVersion:'2025-06-18',capabilities:{tools:{}}})
+    if(id===2)return response({tools:mode==='unsupported'?tools:[...tools,{name:'data_create_entities',
+      inputSchema:{type:'object',properties:{odataPath:string,entityDefinitionsJson:string}}}]})
+    const reply=(Result:object)=>response({content:[{type:'text',text:JSON.stringify({Result})}]})
+    if(params.name==='data_create_entities'){
+      writes++
+      expect(saved?.state).toBe('pending')
+      expect(params.arguments).toEqual({odataPath:'LegalEntities',entityDefinitionsJson:JSON.stringify([companyRecord(scope,profile)])})
+      seen=true
+      if(mode==='lost')throw Error()
+      return reply({SuccessCount:1,Errors:[]})
+    }
+    expect(params.name).toBe('data_find_entities_sql')
+    reads++
+    const query:string=params.arguments.sqlExpression
+    if(query.includes(' FROM LegalEntities ')){
+      if(mode==='race' && reads>5)seen=true
+      const row=mode==='different'||mode==='drift'?{...expected,Name:'Other'}:expected
+      return reply({Value:seen?[row]:[]})
+    }
+    if(query.includes(' FROM Ledgers '))return reply({Value:mode==='orphan'?[{LegalEntityId:scope.entity}]:[]})
+    if(query.includes(' FROM Currencies '))return reply({Value:mode==='missing'?[]:[{CurrencyCode:'USD'}]})
+    if(query.includes(' FROM FiscalCalendarsEntity '))return reply({Value:[{CalendarId:'Fiscal'}]})
+    if(query.includes(' FROM ChartOfAccounts '))return reply({Value:[{ChartOfAccounts:'Shared'}]})
+    throw Error()
+  }
+  const run=erpSession(()=>scope,()=>target,async()=>account,undefined,undefined,
+    {save:()=>{throw Error()},latest:()=>undefined},undefined,{
+      profile:()=>profile,previous:()=>saved,save:value=>{
+        if(saved && value.state==='pending')throw Error()
+        if(saved?.state==='acknowledged' && value.state==='uncertain')throw Error()
+        saved=value
+      },enabled:()=>signed,
+      inspect:(t,s,p,token,signal,valid)=>inspectCreation(t,s,p,token,signal,valid,send),
+    })
+  async function preview(){
+    const plan=await run({action:'prepare',scope})
+    if(plan.state!=='review')throw Error()
+    const auth=await run({action:'connect',scope,key:plan.key})
+    if(auth.state!=='waiting')throw Error()
+    const accountView=await run({action:'status',id:auth.id})
+    if(accountView.state!=='confirm')throw Error()
+    const value=await run({action:'inspect',id:auth.id,confirmation:accountView.confirmation})
+    if(value.state!=='planned')throw Error(JSON.stringify(value))
+    return value
+  }
+  return {run,preview,permit:(value=true)=>{signed=value},state:()=>({writes,reads,saved})}
+}
+it.each(['ok','lost','drift'])('reserves, submits once and checks the result · %s',async mode=>{
+  const f=fixture(mode)
+  f.permit()
+  const {approval,id}=await f.preview()
+  expect(approval).toBeTruthy()
+  expect(f.state().writes).toBe(0)
+  const command={action:'create',approval,id,code:scope.entity,ownerConfirmed:true}
+  expect((await f.run(command)).state).toBe(mode==='ok'?'created':'stopped')
+  expect(f.state().saved?.state).toBe(mode==='ok'?'confirmed':mode==='lost'?'uncertain':'acknowledged')
+  expect((await f.run(command)).state).toBe('stopped')
+  expect((await f.preview()).approval).toBeUndefined()
+  expect(f.state().writes).toBe(1)
+})
+it.each(['existing','different','orphan','missing','unsupported','no permission'])('cannot offer submit · %s',async mode=>{
+  const f=fixture(mode)
+  f.permit(mode!=='no permission')
+  const result=await f.preview()
+  expect(result.approval).toBeUndefined()
+  expect(result.plan.matches).toBe(mode==='existing')
+  expect(f.state().writes).toBe(0)
+})
+it.each(['race','revoked','wrong code','wrong approval','no owner'])('stops before write · %s',async mode=>{
+  const f=fixture(mode)
+  f.permit()
+  const {approval,id}=await f.preview()
+  if(mode==='revoked')f.permit(false)
+  const result=await f.run({action:'create',id,approval:mode==='wrong approval'?randomUUID():approval,
+    code:mode==='wrong code'?'BAD':scope.entity,ownerConfirmed:mode!=='no owner'})
+  expect(result.state).toBe('stopped')
+  expect(f.state().writes).toBe(0)
+})
+it('binds the sandbox permit and keeps the reservation across restart and revisions',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'creation-'))
+  let store=new BlueprintStore(dir,[])
+  try{
+    const {id}=store.startFinanceCompany({name:'North',entity:'NW02',owner:'Owner',country:'US',currency:'USD',
+      ledger:'Shared',calendar:'Fiscal',paths:['Record to report'],version:1,id:'core-finance'})
+    const first=store.companyDesign(id)
+    const base=first.history[0].draft
+    const draft={...base,core:{...base.core,environmentId:target.environment,profile}}
+    const input={company:id,reviewed:false,draft,previous:1,fingerprint:first.fingerprint}
+    const saved=store.saveCompanyDesign(input)
+    const selected=ledgerSelection(saved,true)!
+    const status=()=>buildProgress(store.companyDesign(id),store,()=>target)!
+    expect(status()).toEqual({status:'ready'})
+    expect(buildProgress(first,store,()=>target)).toEqual({status:'incomplete'})
+    expect(buildProgress(saved,store,()=>{throw Error()})).toEqual({status:'mapping'})
+    expect(buildProgress(saved,store,()=>({...target,environment:randomUUID()}))).toEqual({status:'mapping'})
+    const comparison={country:true,ledger:true,calendar:true,currency:true}
+    store.recordDirectFinance({selection:selected,target,comparison,checkedAt:new Date(Date.now()-60000).toISOString()})
+    expect(status().check?.comparison).toEqual(comparison)
+    expect(status().company).toBeUndefined()
+    expect(buildMessage(status())).toContain('Inspect the legal entity')
+    const path=join(dir,'erp-sandbox-create.json')
+    const permit={target,company:id,revision:2,entity:'NW02',account:account.username,expires:new Date(Date.now()+300000).toISOString()}
+    writeFileSync(path,JSON.stringify(permit))
+    expect(creationEnabled(dir,selected,target,account.username)).toBe(true)
+    expect(creationEnabled(dir,selected,target,'wrong')).toBe(false)
+    expect(creationEnabled(dir,selected,{...target,tenantId:randomUUID()},account.username)).toBe(false)
+    const entry={selection:selected,host:target.host,tenant:target.tenantId,state:'pending' as const,started:new Date().toISOString()}
+    expect(creationEnabled(dir,selected,target,account.username,true)).toBe(false)
+    expect(()=>store.saveCreationAttempt(entry,true)).toThrow()
+    store.saveCreationAttempt(entry)
+    expect(()=>store.saveCreationAttempt(entry,true)).toThrow()
+    store.close()
+    store=new BlueprintStore(dir,[])
+    expect(store.creationAttempt(selected,target)).toEqual(entry)
+    expect(status().check).toBeUndefined()
+    expect(buildMessage(status())).toContain('Reconcile')
+    expect(stepStatus(status().company)).toContain('unresolved')
+    expect(buildProgress(saved,store,()=>({...target,tenantId:randomUUID()}))).toEqual({status:'unavailable'})
+    expect(()=>store.saveCreationAttempt(entry)).toThrow()
+    expect(()=>store.saveCreationAttempt({...entry,state:'confirmed'})).toThrow()
+    store.saveCreationAttempt({...entry,state:'acknowledged'})
+    store.saveCreationAttempt({...entry,state:'confirmed'})
+    expect(buildMessage(status())).toContain('initial ledger')
+    store.saveCreationAttempt(entry,true)
+    store.close()
+    store=new BlueprintStore(dir,[])
+    expect(store.creationAttempt(selected,target,true)?.state).toBe('pending')
+    expect(store.creationAttempt(selected,target)?.state).toBe('confirmed')
+    expect(()=>store.saveCreationAttempt(entry,true)).toThrow()
+    expect(buildMessage(status())).toContain('Reconcile')
+    store.saveCreationAttempt({...entry,state:'acknowledged'},true)
+    expect(stepStatus(status().ledger)).toContain('Acknowledged')
+    store.saveCreationAttempt({...entry,state:'confirmed'},true)
+    expect(buildMessage(status())).toContain('account structures')
+    expect(buildMessage(buildProgress({...saved,fingerprint:'b'.repeat(64)},store,()=>target)!)).toContain('earlier')
+    store.recordDirectFinance({selection:selected,target,comparison:{...comparison,ledger:false},checkedAt:new Date(Date.now()+1000).toISOString()})
+    expect(buildMessage(status())).toContain('differences')
+    expect(JSON.stringify(status())).not.toContain(target.tenantId)
+    expect(JSON.stringify(status())).not.toContain(profile.street)
+    const next=ledgerSelection(store.saveCompanyDesign({...input,previous:2,fingerprint:saved.fingerprint}),true)!
+    expect(stepStatus(status().ledger)).toContain('earlier design')
+    expect(status().check).toBeUndefined()
+    const recheck={selection:next,target,checkedAt:new Date(Date.now()+2000).toISOString()}
+    store.recordDirectFinance({...recheck,comparison:{...comparison,currency:false}})
+    expect(buildMessage(status())).toContain('differences')
+    store.recordDirectFinance({...recheck,checkedAt:new Date(Date.now()+3000).toISOString(),comparison})
+    expect(buildMessage(status())).toContain('Four Finance settings matched')
+    expect(status().ledger?.current).toBe(false)
+    expect(creationEnabled(dir,next,target,account.username)).toBe(false)
+    expect(()=>store.saveCreationAttempt({...entry,selection:next})).toThrow()
+    expect(store.creationAttempt(next,target)?.state).toBe('confirmed')
+  }finally{store.close();rmSync(dir,{recursive:true,force:true})}
+})
+
+it('pins a company invoice check to the adopted starter and current matching Finance observation',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'invoice-binding-'))
+  const store=new BlueprintStore(dir,[])
+  try{
+    const {id}=store.startFinanceCompany({name:'North',entity:'NW02',owner:'Owner',country:'US',currency:'USD',
+      ledger:'Shared',calendar:'Fiscal',paths:['Record to report','Source to pay'],version:1,id:'core-finance'})
+    const first=store.companyDesign(id)
+    const base=first.history[0].draft
+    const draft={...base,core:{...base.core,environmentId:target.environment,profile}}
+    const saved=store.saveCompanyDesign({company:id,reviewed:false,draft,previous:1,fingerprint:first.fingerprint})
+    const selected=ledgerSelection(saved,true)!
+    const started=new Date(Date.now()-1800000).toISOString()
+    for(const ledger of [false,true])for(const state of ['pending','acknowledged','confirmed'] as const)
+      store.saveCreationAttempt({selection:{...selected,afterSetup:true},host:target.host,tenant:target.tenantId,started,state},ledger)
+    const pack=await invoiceStarter(getSeedBlueprints().find(b=>b.id==='invoice-exception-triage')!)
+    const namespace='finance-invoice-v'+pack.revision
+    const imported=await store.importPack(JSON.stringify(pack),{namespace,idempotencyKey:namespace,localOwner:'Accounts payable',requestHash:'a'.repeat(64)})
+    const source=imported.result.pack.processes[0].process
+    const p=store.adoptProcess({companyId:id,companyVersion:1,processId:source.id,processVersion:1,blueprintVersion:1,
+      owner:'Accounts payable',reviewer:'AP lead',today:'',changes:'',goal:'Resolve exceptions',metric:'Duration',direction:'reduce'})
+    const changed=store.companyDesign(id)
+    const input={company:id,process:p.id,version:3,blueprintVersion:1,fingerprint:changed.fingerprint}
+    await expect(store.invoiceBinding(input,target)).rejects.toThrow()
+    const current=store.saveCompanyDesign({company:id,reviewed:false,draft,previous:2,fingerprint:changed.fingerprint})
+    const selection=ledgerSelection(current,true)!
+    const comparison={country:true,currency:true,calendar:true,ledger:true}
+    await expect(store.invoiceBinding(input,target)).rejects.toThrow()
+    for(const [offset,ledger] of [[-1200000,true],[60000,true],[0,false]] as const){
+      store.recordDirectFinance({selection,target,checkedAt:new Date(Date.now()+offset).toISOString(),comparison:{...comparison,ledger}})
+      await expect(store.invoiceBinding(input,target)).rejects.toThrow()
+    }
+    store.recordDirectFinance({selection,target,comparison,checkedAt:new Date().toISOString()})
+    await expect(store.invoiceBinding(input,target)).resolves.toMatchObject({process:p.id,selection:{entity:'NW02',version:3}})
+    for(const delta of [{process:source.id},{company:randomUUID()},{fingerprint:'b'.repeat(64)},{version:2},{blueprintVersion:2}])
+      await expect(store.invoiceBinding({...input,...delta},target)).rejects.toThrow()
+    for(const delta of [{host:'other.operations.dynamics.com'},{tenantId:randomUUID()},{environment:randomUUID()}])
+      await expect(store.invoiceBinding(input,{...target,...delta})).rejects.toThrow()
+    store.saveEditedBlueprint({...store.getBlueprint(p.blueprintId)!,name:'New steps'})
+    await expect(store.invoiceBinding(input,target)).rejects.toThrow()
+  }finally{store.close();rmSync(dir,{recursive:true,force:true})}
+})

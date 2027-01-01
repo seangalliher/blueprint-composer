@@ -349,3 +349,16 @@
   height: 1px;
   padding: 0;
 }
+
+.finance-mapping .pf-form[hidden]{display:none}
+.finance-mapping summary{cursor:pointer;font-weight:600;padding:10px 0}
+.finance-mapping .pf-form,.finance-mapping dl{max-width:740px;padding:0}
+.finance-mapping .pf-form:not([hidden]){grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}
+.finance-mapping .pf-form :is(p,button,.pf-actions,.mapping-confirm){grid-column:1/-1;justify-self:start}
+.finance-mapping dl{overflow-wrap:anywhere;border:1px solid var(--pbc-border);border-radius:10px}
+.finance-mapping dl div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:4px;padding:10px 14px}
+.finance-mapping dl div+div{border-top:1px solid var(--pbc-border)}
+.finance-mapping dt{color:var(--pbc-text-muted)}
+.finance-mapping dd{margin:0;font-weight:600}
+.finance-mapping .pf-form label.mapping-confirm{display:flex;align-items:center;cursor:pointer}
+.finance-mapping .mapping-confirm input{flex-shrink:0}

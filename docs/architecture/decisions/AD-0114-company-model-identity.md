@@ -31,3 +31,18 @@ renames, historic versions and retirements. Reject unknown formats,
 missing objects, cycles, private bindings, mismatched digests or rights
 and broken approval links. Exercise the validator on the public invoice
 collection and the existing local sample as distinct sources.
+
+## Shared model and visualization architecture · #151
+
+The shared GitHub Blueprint Library contains versioned company blueprints. Resolve a selected blueprint into a Business Information Model. A common read-only visualization engine projects that model into the enterprise tree, process diagrams and optional 3D scene. An enterprise may contain many independently tailored company instances of one blueprint.
+
+| Experience | Purpose | Authority |
+| --- | --- | --- |
+| ComposerBlueprints.com | Explore a model, review illustrative costs, try scenarios and select components | Public blueprint data and hypothetical inputs only |
+| Company Composer | Design, tailor, simulate, deploy, operate and improve the model | Private local revisions, environment bindings and independently verified results |
+
+Carry source identity, version, selected component IDs and dependency closure through the handoff. Show required dependencies and review changes before creating a local revision. Never send tenant data, saved scenarios, credentials or live evidence back to the library. A contribution is a separate deliberate export and review.
+
+Keep commands and environment access in the host application. The renderer consumes the same model projection and emits selection intents. It cannot authorize deployment. An operating model can also originate from a blank design or authorized discovery. Preserve the same relationships regardless of its source. The concept site is separate from the library.
+
+Acceptance requires both hosts to resolve the same public fixture with matching IDs, topology and selection. A private copy must allow changes without affecting the source. A business area is a floor and a process is a room in both representations. This is the target architecture, not a claim that the two hosts already share a renderer.

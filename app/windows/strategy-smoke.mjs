@@ -641,7 +641,7 @@ try {
     id:crypto.randomUUID(),name:'Example',qualifier:'Site '+String(i).padStart(3,'0'),entity:'',version:1
   }))
   const edges=companies.slice(1).map((c,i)=>({owner:companies[Math.floor(i/10)].id,child:c.id,basisPoints:10000}))
-  await page.route('**/api/companies',route=>route.fulfill({json:{companies,adoptions:[]}}))
+  await page.route(/\/api\/companies(?:\?include=groups)?$/,route=>route.fulfill({json:{companies,adoptions:[],groups:[]}}))
   await page.route('**/api/company-ownership',route=>route.fulfill({json:{version:1,effective:'2026-02-01',edges}}))
   await page.goto('http://127.0.0.1:48974/?view=portfolio&section=Company%20model')
   await button('Company structure').click()
@@ -659,7 +659,7 @@ try {
   await expect(directory.getByRole('button')).toHaveCount(100)
   await expect.poll(()=>directory.evaluate(el=>el.scrollTop)).toBe(scroll)
   await button('Close dialog').click()
-  await page.unroute('**/api/companies')
+  await page.unroute(/\/api\/companies(?:\?include=groups)?$/)
   await page.unroute('**/api/company-ownership')
   await page.goto('http://127.0.0.1:48974/?view=portfolio')
   await button('Explore Northwind').click()

@@ -16,6 +16,38 @@ import { encodeProcessPack } from '../src/domain/process-packs.js'
 
 import { starterKeys, starters } from '../src/domain/industry-starters.js'
 
+it('resumes only an adopted process in the same workspace and allows clearing after a restart', () => {
+  const path = mkdtempSync(join(tmpdir(), 'company-home-'))
+  let db = new BlueprintStore(path, getSeedBlueprints())
+  try {
+    expect(db.recentDesign()).toBeNull()
+    const north = db.saveCompany({name:'North',entity:'',version:1})
+    const south = db.saveCompany({name:'South',entity:'',version:1})
+    const p = db.listProcesses().find(x => x.blueprintId==='invoice-exception-triage')!
+    const draft = db.adoptProcess({
+      companyId:north.id,companyVersion:north.version,processId:p.id,processVersion:p.version,
+      blueprintVersion:db.getBlueprint(p.blueprintId)!.version,owner:'Finance',reviewer:'',
+      metric:'Time',goal:'Resolve invoices',today:'',changes:'',direction:'reduce',
+    })
+    const saved = {company:north.id,process:draft.id,blueprint:draft.blueprintId}
+    db.rememberDesign(saved)
+    expect(()=>db.rememberDesign({...saved,company:south.id})).toThrow()
+    expect(()=>db.rememberDesign({...saved,process:p.id,blueprint:p.blueprintId})).toThrow()
+    expect(()=>db.rememberDesign({...saved,blueprint:p.blueprintId})).toThrow()
+    expect(()=>db.rememberDesign({...saved,query:'confidential'})).toThrow()
+    db.close()
+    db = new BlueprintStore(path, [])
+    expect(db.recentDesign()).toEqual(saved)
+    db.rememberDesign(null)
+    db.close()
+    db = new BlueprintStore(path, [])
+    expect(db.recentDesign()).toBeNull()
+  } finally {
+    db.close()
+    rmSync(path,{recursive:true,force:true})
+  }
+})
+
 it('keeps live references, local reviews and rehearsal receipts outside a shared company revision',async()=>{
   const path=mkdtempSync(join(tmpdir(),'company-reuse-'))
   let db=new BlueprintStore(path,[])

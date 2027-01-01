@@ -18,6 +18,7 @@ import { BPC_END_TO_END_AREAS } from '../domain/bpc-taxonomy'
 import { invoiceRehearsal, organizationRecords, sampleLink, sampleOrganization, summarizeAreas } from '../ui/portfolio'
 import { requestJson } from '../ui/workbench'
 import { navigationSearch, type NavigationContext } from '../ui/navigation'
+import { FinanceMapping } from './FinanceMapping'
 import { InstalledVersion } from './InstalledVersion'
 import { StudioHome, type CompanyLayer } from './StudioHome'
 import type { Stage } from './ProcessLifecycle'
@@ -105,6 +106,8 @@ export function Portfolio() {
   }>()
   const [modelSelection,setModelSelection]=useState({term:'',processId:''})
   const [plans,setPlans]=useState<Strategy[]>(()=>sample?[exampleStrategy(data.processes.find(p=>p.id===invoiceId)!,data.blueprints.find(b=>b.id===example)!)]:[])
+  const [homeScope,scopeTo]=useState('enterprise')
+  const [homeGroups,setGroups]=useState<import('../domain/home-scope').HomeGroup[]>([])
   const [directory,setDirectory] = useState<Directory>({companies:[],adoptions:[]})
   const [ready, setReady] = useState(sample)
   const [firstProcedure, holdWelcome] = useState(false)
@@ -169,6 +172,44 @@ export function Portfolio() {
   }
   const angles=useRef(new Map<string,number>())
   const [traceReturn,rememberTrace]=useState<TraceReturn>()
+  type Place = { company:string; process:string; blueprint:string }
+  const [recentProcess,rememberProcess]=useState<Place>()
+  const [recentError,recentWarning]=useState(false)
+  const writes=useRef(Promise.resolve())
+  const selectedId = page==='Home' && view.layer==='Processes' ? view.homeProcess : page==='Processes' ? id : ''
+  const selectedCopy = !sample && ready && !view.homeLibrary && !view.returning && view.company
+    ? directory.adoptions.find(a=>a.processId===selectedId && a.companyId===view.company) : undefined
+  const locationKey = selectedCopy && JSON.stringify({company:selectedCopy.companyId, process:selectedCopy.processId, blueprint:selectedCopy.blueprintId})
+  function keep(selection:Place|null) {
+    const pending=writes.current.then(async()=>{
+      await requestJson('/api/recent-design',{method:'POST',body:JSON.stringify({selection})})
+    })
+    writes.current=pending.catch(()=>{})
+    return pending
+  }
+  useEffect(()=>{
+    if(sample)return
+    let active=true
+    const pending=writes.current
+    void requestJson<{selection:Place|null}>('/api/recent-design').then(({selection})=>{
+      if(active && pending===writes.current && selection)rememberProcess(selection)
+    }).catch(()=>{})
+    return ()=>{active=false}
+  },[sample])
+  useEffect(()=>{
+    if(!locationKey)return
+    const selection:Place=JSON.parse(locationKey)
+    void keep(selection).then(()=>{
+      recentWarning(false)
+      rememberProcess(selection)
+    }).catch(()=>{
+      rememberProcess(selection)
+      recentWarning(true)
+    })
+  },[locationKey])
+  function forgetDesign() {
+    void keep(null).then(()=>{rememberProcess(undefined);recentWarning(false)}).catch(()=>recentWarning(true))
+  }
   const [directoryChoice,chooseDirectory]=useState<DirectoryChoice>()
   const [flatCompany,showFlat]=useState('')
   const processes = view.company ? records.filter(p=>companyOf(p)===view.company) : records
@@ -242,7 +283,7 @@ export function Portfolio() {
     focusReturn.current=undefined
     if(match) document.querySelector<HTMLElement>(!view.company ? '.studio-home button' :
       view.layer==='Processes' && view.homeProcess ? '.studio-home .studio-cycle button[aria-pressed=true]'
-      : '.studio-home > .studio-switch button[aria-pressed=true]')?.focus()
+      : '.model-desk .desk-layers button[aria-pressed=true]')?.focus()
   },[view])
   function returnMap(p:ManagedProcess){
     if (view.homeOrigin) {
@@ -276,9 +317,10 @@ export function Portfolio() {
     let cancelled = false
     void requestJson<NonNullable<typeof recovery>>('/api/guide/recovery').then(value=>{ if(!cancelled) recover(value) })
       .catch(()=>{ if(!cancelled) recover({pending:true}) })
-    void Promise.all([requestJson<BootstrapData>('/api/bootstrap'), requestJson<ManagedProcess[]>('/api/process-catalog'),requestJson<Directory>('/api/companies'),requestJson<Strategy[]>('/api/strategy')]).then(([boot, records, directory,loadedPlans]) => {
+    void Promise.all([requestJson<BootstrapData>('/api/bootstrap'), requestJson<ManagedProcess[]>('/api/process-catalog'),requestJson<Directory & {groups:typeof homeGroups}>('/api/companies?include=groups'),requestJson<Strategy[]>('/api/strategy')]).then(([boot, records, directory,loadedPlans]) => {
       if (cancelled) return
-      setDirectory(directory)
+      setGroups(directory.groups??[])
+      setDirectory({companies:directory.companies,adoptions:directory.adoptions})
       setPlans(loadedPlans)
       const processes=organizationRecords(records,boot.blueprints)
       setData({ processes, blueprints: boot.blueprints, origins:boot.origins, mode: boot.capabilities.mode })
@@ -723,7 +765,8 @@ export function Portfolio() {
           {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {page==='Home' && !view.returning && (ready ? <StudioHome angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
+          {page==='Home' && !view.returning && (ready ? <StudioHome scope={homeScope} groups={homeGroups}
+            chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
             build={p=>{open(p,'Workflows');setDraft(1)}}
@@ -747,6 +790,7 @@ export function Portfolio() {
                 open(p,'Blueprint',undefined,source)
               }}/>}
             navigate={(company,homeLibrary=false,homeProcess='')=>{
+              if(!view.company && !view.homeLibrary && company)chooseDirectory(undefined)
               if(view.homeLibrary && company && !homeLibrary && !homeProcess) return returnToCompany(company)
               go({page:'Home',company,homeLibrary,homeProcess,
                 libraryOrigin:homeLibrary && company===view.company?browseFromCompany():undefined})
@@ -867,7 +911,8 @@ export function Portfolio() {
                 {' · '}<a href="https://composerblueprints.com/#explorer" target="_blank" rel="noreferrer">Composer Blueprints ↗</a></p>
               <p>Previously Blueprint Composer and Process Blueprint Composer. Your existing files still use the same workspace.</p>
             </details></article></>}
-          {page === 'Connections' && <article><h2>Connections</h2><p>Copilot Studio</p>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode}/></Suspense>}</article>}
+          {page === 'Connections' && <article><h2>Connections</h2>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode} heading="h3"/></Suspense>}</article>}
+          {page==='Connections' && !sample && <FinanceMapping/>}
           {page === 'Diagnostics' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
           {page === 'Help & tours' && <article><h2>Explore Northwind</h2><p>Follow an invoice exception through a sample company. No sign-in required.</p><button className="pf-primary" onClick={visitSample}>Start tour</button>
             {!sample && <><h3>Tour Summit Pumps</h3><p>Trace a split delivery from the dock to Finance, make the review decision and try a different staffing plan. No connection or workspace changes required.</p>

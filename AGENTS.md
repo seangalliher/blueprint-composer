@@ -8,6 +8,15 @@ agents and human contributors alike. [CONTRIBUTING.md](CONTRIBUTING.md) covers t
 pull request process, and [docs/development.md](docs/development.md) covers setup,
 ports, and verification.
 
+## Product direction
+
+Read [AD-0124](docs/architecture/decisions/AD-0124-company-composer-vision.md)
+before planning product changes. Apply the [vision review](docs/implementation/vision-review.md)
+at intake, before coding, in pull requests and at release. Record alignment
+and evidence in the issue or PR. If the design would depart from an accepted
+decision, pause that part and seek maintainer review before implementing it.
+Continue independent aligned work.
+
 ## Layout
 
 * `app/src` is the React client, built with Vite.

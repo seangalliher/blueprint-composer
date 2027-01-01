@@ -1,25 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { recordFields } from '../domain/finance-creation'
 import type { CompanyView } from '../domain/company-design'
 import type { ErpResult, Registration } from '../domain/erp-mcp'
-import { ledgerSelection } from '../domain/ledger-check'
+import { comparisons, ledgerSelection } from '../domain/ledger-check'
 import { requestJson } from '../ui/workbench'
 
 function send(data:object) {
-  return requestJson<ErpResult>('/api/erp-mcp',{method:'POST',body:JSON.stringify(data)})
+  return requestJson<ErpResult>('/api/erp-mcp',{method:'POST',body:JSON.stringify(data)},120000)
 }
 function cancel(id?:string) {
   if (id) void send({action:'cancel',id}).catch(()=>undefined)
 }
 
-export function ErpCheck({view}:{view:CompanyView}) {
-  const scope=ledgerSelection(view)
+export function ErpCheck({view,after=false,refreshBuild}:{view:CompanyView;after?:boolean;refreshBuild?:()=>void}) {
+  const scope=ledgerSelection(view,after)
   const [result,setResult]=useState<ErpResult>()
   const [target,setTarget]=useState<Registration>()
+  const [code,setCode]=useState('')
+  const [approved,approve]=useState(false)
   const [busy,setBusy]=useState(false)
   const session=useRef<string|undefined>(undefined)
   const revision=useRef(0)
   useEffect(()=>()=>{revision.current++;cancel(session.current)},[])
   async function run(data:object) {
+    setCode('')
+    approve(false)
     const stamp=++revision.current
     setBusy(true)
     try {
@@ -33,13 +38,17 @@ export function ErpCheck({view}:{view:CompanyView}) {
       if (revision.current===stamp) {
         cancel(session.current)
         session.current=undefined
-        setResult({state:'stopped',reason:'Connection interrupted. Review the connection again.'})
+        setResult({state:'stopped',reason:'Connection interrupted. Recheck the target and saved submission status before continuing.'})
       }
-    } finally { if (revision.current===stamp) setBusy(false) }
+    } finally {
+      if (revision.current===stamp) setBusy(false)
+      if('action' in data && ['create','ledger','compare'].includes(String(data.action)))refreshBuild?.()
+    }
   }
+  const poll=useEffectEvent((id:string)=>void run({action:'status',id}))
   useEffect(()=>{
     if (busy || result?.state!=='waiting') return
-    const timer=setTimeout(()=>void run({action:'status',id:result.id}),1500)
+    const timer=setTimeout(()=>poll(result.id),1500)
     return ()=>clearTimeout(timer)
   },[result,busy])
   function reset() {
@@ -50,11 +59,13 @@ export function ErpCheck({view}:{view:CompanyView}) {
     setResult(undefined)
     setBusy(false)
   }
-  if (!scope?.preflight) return null
+  if (!scope || (!scope.preflight && !scope.afterSetup)) return null
   return <details className="ledger-check" onToggle={e=>{if (!e.currentTarget.open) reset()}}>
-    <summary>Look up {scope.entity} directly in Finance · Experimental</summary>
-    <p>Check whether your account can see this company code. This uses ERP MCP without creating a Studio workflow. No company changes.</p>
-    {target && result?.state!=='stopped' && <>
+    <summary>{after?'Finance setup and comparison for':'Look up'} {scope.entity}{after?'':' directly in Finance'} · Experimental</summary>
+    {result?.state!=='planned' && (after ? <p>After setup, compare country, accounting currency, fiscal calendar and chart of accounts with revision {scope.version}. Only the latest comparison for this revision, sandbox mapping and time are saved locally. No Finance changes.</p>
+      : <p>Check whether your account can see this company code. This uses ERP MCP without creating a Studio workflow. No company changes.</p>)}
+    {after && result?.state!=='planned' && <p>To prepare the legal entity, sign in and choose Inspect company. This reads the saved identity fields and checks for an existing ledger and shared references. Creation requires a separate sandbox permission and review.</p>}
+    {target && result?.state!=='stopped' && result?.state!=='planned' && <>
       <strong>{target.host} · from {target.companyId}</strong>
       <p>Administrator mapping · Verify this sandbox before signing in.<br/>
         Environment {target.environment}<br/>Tenant {target.tenantId}<br/>Client {target.clientId}</p>
@@ -64,15 +75,50 @@ export function ErpCheck({view}:{view:CompanyView}) {
       {result?.state==='waiting' && (result.code ?
         <p>Open <strong>https://microsoft.com/devicelogin</strong> in your sandbox browser profile. Enter <strong>{result.code}</strong> only for the sign-in you started. Session expires after five minutes.</p>
         : <p>Requesting Microsoft sign-in…</p>)}
-      {result?.state==='confirm' && <p>Signed in as <strong>{result.username}</strong>. Read only the legal entity code for {scope.entity}?</p>}
+      {result?.state==='confirm' && <p>Signed in as <strong>{result.username}</strong>. {after?'Choose a read-only inspection or compare four settings for':'Read only the legal entity code for'} {scope.entity}?</p>}
+      {result?.state==='created' && result.ledger && <p>Verified the ledger for {result.entity}. Account structures and number sequences still need setup.</p>}
+      {result?.state==='created' && !result.ledger && <p>Created {result.entity} and verified its identity fields. The ledger and remaining configuration still need setup.</p>}
+      {result?.state==='none' && <p>No saved comparison for this revision and sandbox.</p>}
+      {result?.state==='compared' && <section aria-label="Saved direct comparison">
+        <strong>{result.receipt.target.host} · {new Date(result.receipt.checkedAt).toLocaleString()}</strong>
+        <ul>{comparisons.map(([,key,label])=><li key={key}>{label} · {scope[key]} · {result.receipt.comparison[key]?'Matched':'Different'}</li>)}</ul>
+        <p>Historical comparison only. This does not establish who created the company or whether it can post transactions.</p>
+      </section>}
       {result?.state==='checked' && <p>{new Date(result.checkedAt).toLocaleString()} · {result.visible ?
         'Code visible. Stop and review the existing company.' :
         'No visible match. Limited access can hide companies. Ask an administrator to confirm availability.'}</p>}
     </div>
-    {(!result || result.state==='stopped' || result.state==='checked') &&
+    {result?.state==='planned' && <section className="finance-approval" aria-label={result.plan.ledger?'Review ledger':'Review legal entity'}>
+      <h3>{result.plan.ledger?(result.plan.matches?'Ledger matches':result.approval?'Review initial ledger':'Ledger review required'):result.plan.matches?'Identity fields match':result.approval?'Review one new legal entity':'Review required'}</h3>
+      <p>{scope.entity} · {target?.host} · {result.username} · Revision {scope.version}</p>
+      <small>Environment {scope.environment} · Tenant {target?.tenantId}</small>
+      {result.plan.ledger ? <>
+        <dl>{Object.entries(result.plan.record).map(([key,value])=><div key={key}><dt>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</dt><dd>{value}</dd></div>)}</dl>
+        <p>This starter uses the accounting currency for reporting. Stop if you need a different reporting currency.</p>
+      </> : <>
+      <dl>{recordFields.map(([key,,label])=><div key={key}><dt>{label}</dt><dd>{result.plan.record[key]}</dd></div>)}</dl>
+      <p>Country check · {scope.country}. This step excludes the ledger, time zone, localization settings, address purpose and description.</p></>}
+      {result.plan.attempt && <p>Previous submission · {result.plan.attempt.state} · {new Date(result.plan.attempt.started).toLocaleString()}</p>}
+      {result.plan.blockers.map(reason=><p key={reason}>{reason}</p>)}
+      {result.approval && result.id && <>
+        {result.plan.ledger?<p>No ledger was visible. Verify permissions and all four values before saving this initial ledger.</p>:<p>No matching code or ledger was visible. Restricted access can hide records. Creating an entity may be irreversible.</p>}
+        <label className="finance-authority"><input type="checkbox" checked={approved} onChange={e=>approve(e.target.checked)}/>{result.plan.ledger?'I have authority to initialize this ledger and confirmed it is absent.':'I have authority to create this entity and confirmed the code is available in this sandbox.'}</label>
+        <label className="finance-code">Type {scope.entity} to confirm<input autoComplete="off" value={code} maxLength={4} onChange={e=>setCode(e.target.value)}/></label>
+        <button className="pf-primary" type="button" disabled={busy || !approved || code!==scope.entity}
+          onClick={()=>void run({action:result.plan.ledger?'ledger':'create',id:result.id,approval:result.approval,code,ownerConfirmed:approved})}>{result.plan.ledger?'Initialize ledger for':'Create'} {scope.entity} in Finance</button>
+      </>}
+      <button type="button" onClick={reset} disabled={busy}>Close review</button>
+    </section>}
+    {after && result?.state==='confirm' && <button type="button" disabled={busy}
+      onClick={()=>void run({action:'inspect',id:result.id,confirmation:result.confirmation})}>Inspect company</button>}
+    {after && result?.state==='confirm' && <button type="button" disabled={busy}
+      onClick={()=>void run({action:'inspectLedger',id:result.id,confirmation:result.confirmation})}>Inspect initial ledger</button>}
+    {after && (!result || ['none','compared','stopped'].includes(result.state)) &&
+      <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'latest',scope})}}>View saved comparison</button>}
+    {(!result || ['none','compared','stopped','checked','created'].includes(result.state)) &&
       <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'prepare',scope})}}>Review Finance connection</button>}
     {result?.state==='review' && <button type="button" disabled={busy} onClick={()=>void run({action:'connect',scope,key:result.key})}>Sign in to Finance</button>}
-    {result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:'check',id:result.id,confirmation:result.confirmation})}>{busy?'Checking…':'Check '+scope.entity}</button>}
+    {result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:after?'compare':'check',id:result.id,confirmation:result.confirmation})}>{busy?'Checking…':(after?'Compare ':'Check ')+scope.entity}</button>}
     {result && ['waiting','confirm','review'].includes(result.state) && <button type="button" onClick={reset}>Cancel Finance check</button>}
   </details>
 }

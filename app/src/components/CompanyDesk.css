@@ -2,7 +2,7 @@
 .pf:has(.model-desk)>aside,.pf-main:has(.model-desk)>header{display:none}
 .pf-main:has(.model-desk){height:100dvh}
 .pf .pf-content:has(.model-desk){margin:0;padding:0;max-width:none}
-.pf .studio-home.model-desk{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:0;width:100%;max-width:none;height:100dvh;background:var(--pbc-surface);font-size:14px}
+.pf .studio-home.model-desk{display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;width:100%;max-width:none;height:100dvh;background:var(--pbc-surface);font-size:14px}
 .pf .desk-bar{display:grid;grid-template-columns:minmax(190px,1fr) minmax(160px,470px) minmax(246px,1fr);align-items:center;gap:16px;padding:7px 14px;background:var(--pbc-rail);color:var(--pbc-rail-ink)}
 .pf .desk-bar nav{min-width:0}
 .pf .desk-bar>div{display:flex;justify-content:end;gap:8px}
@@ -56,7 +56,12 @@
 .pf .desk-plan section button{width:100%;margin:4px 0;text-align:left;justify-content:start}
 .pf .desk-plan section button[aria-pressed=true]{color:var(--pbc-link);border-color:currentColor}
 .desk-plan small{display:block;font-weight:400}
-.pf .desk-layers{justify-content:center;border-top:1px solid var(--pbc-border);padding:6px}
+.pf .desk-layers{margin:2px 0 0 15px;border-left:1px solid var(--pbc-border);padding-left:5px}
+.pf .desk-tree .desk-root:not(.modal *){font-weight:700}
+.pf .enterprise-branch{border-bottom:1px solid var(--pbc-border);padding-bottom:5px;margin-bottom:5px}
+.pf .enterprise-branch input{width:100%;min-width:0}
+.pf .enterprise-peers{max-height:28vh;overflow:auto}
+.pf .enterprise-peers button:not(.modal *){padding-left:20px;font-size:13px}
 .pf .desk-body .studio-cycle button:not(.modal *){padding:6px;min-height:36px;font-size:13px}
 .pf .desk-body dl{display:block}
 .pf .desk-body dt{margin-top:12px;font-weight:650}
@@ -71,7 +76,6 @@
   .pf .desk-body.studio-split{display:flex;flex-direction:column}
   .pf .desk-body.studio-split>.desk-tree{max-height:220px}
   .pf .desk-canvas{overflow:visible}
-  .pf .desk-layers{order:-1;position:sticky;top:0;background:var(--pbc-surface);z-index:2}
   .pf .desk-bar{order:-2}
   .pf .desk-layers button:not(.modal *){padding:4px;font-size:13px}
   .pf .desk-canvas .scene-window{min-height:360px}
@@ -125,3 +129,25 @@
 .pf .handoff-trace button:not(.modal *){font-size:13px;padding:4px 10px;min-height:34px}
 .room-routes .route-transfer{fill:var(--pbc-mint);stroke:var(--pbc-rail);stroke-width:3}
 @media (prefers-reduced-motion:reduce){.route-transfer{display:none}}
+
+.finance-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
+.finance-fields label{min-width:0}
+.finance-plan{background:var(--pbc-bg-elevated);margin:16px;padding:clamp(12px,2vw,24px);border:1px solid var(--pbc-border);border-radius:12px;overflow-wrap:anywhere}
+.finance-plan summary{cursor:pointer;font-weight:600;padding:12px 0}
+.finance-plan details{border-top:1px solid var(--pbc-border)}
+.pf .finance-plan .finance-row{display:grid;width:100%;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));text-align:left;gap:8px;margin-bottom:6px;white-space:normal}
+.finance-plan small{color:var(--pbc-text-muted)}
+.finance-paths{display:flex;gap:8px;flex-wrap:wrap}
+.company-design .pf-form .finance-paths label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:8px;border:1px solid var(--pbc-border);border-radius:8px;cursor:pointer}
+.pf .desk-tree details details{margin-left:12px;border-left:1px solid var(--pbc-border);padding-left:4px}
+.pf .desk-body .finance-approval dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:10px}
+.finance-approval dl div{padding:10px;border-radius:8px;background:var(--pbc-bg);border:1px solid var(--pbc-border)}
+.finance-approval dd{margin:4px 0 0;font-size:15px}
+.pf .finance-approval .finance-authority,.pf .finance-approval .finance-code{display:flex;align-items:center;gap:10px;margin:14px 0;flex-direction:row}
+.pf .finance-approval .finance-authority input{width:18px;height:18px;flex:none;margin:0}
+.pf .finance-approval .finance-code input{width:92px}
+.pf .finance-approval button{margin:0 6px 6px 0}
+.finance-build{border-block:1px solid var(--pbc-border);padding-block:12px;margin-block:16px}
+.finance-build h3{margin:0}
+.finance-build ol{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px;list-style:none}
+.finance-build li{display:grid;align-content:start;gap:4px;border-inline-start:3px solid var(--pbc-border);padding-inline-start:10px}

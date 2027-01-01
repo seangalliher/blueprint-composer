@@ -1,0 +1,32 @@
+# Company Composer vision review
+
+Use [AD-0124](../architecture/decisions/AD-0124-company-composer-vision.md) as the baseline. Review only the questions a change touches. A focused fix can use a single sentence and a test link. Product decisions require an explicit rationale.
+
+| When | Reviewer action |
+| --- | --- |
+| Issue intake | Identify the user, company or enterprise scope, lifecycle step, desired outcome and whether the feature belongs in [Alpha #168](https://github.com/seangalliher/blueprint-composer/issues/168). |
+| Before coding | Trace the proposed change through the model. Classify it as aligned, a known gap or a departure. Record any departure for maintainer review before implementing the affected change. |
+| Pull request | Link the issue and decision, show the affected path working and document remaining gaps. Test the opposite case where an incorrect result would mislead someone. |
+| Release | Walk the installed product from blueprint selection through verified operation and reopening. Compare actual results to the release gate. Record unresolved issues, owner feedback and retests. |
+
+## Questions for reviewers
+
+- Can a functional owner find the company, process or object in the explorer, navigate by business area or object type and return to the same selection? Does the canvas remain central? Are the same tasks available by keyboard and without WebGL?
+- Does the same ID and revision resolve across hierarchy, diagrams, 3D and the ontology? Can a shared object have multiple uses without double counting? Does the current scope prevent stale or cross-company evidence?
+- Can we trace the action to an accountable person, policy and business outcome? Are modeled costs and expected ROI labeled separately from operational measurements?
+- Can a supported setting be inspected before build, applied within approved scope, read back and safely reconciled after interruption? Does a partial deployment remain visible?
+- Which feedback loop benefits? Can the owner improve a private revision without publishing? Does community reuse preserve lineage and exclude private bindings, customer data and evidence?
+- Can the model still work offline? Do public viewers remain read-only? Does a new external action require separate consent or a revised permission decision?
+
+## When a design would drift
+
+A **gap** is an incomplete capability with an issue and a path to the accepted design. A **departure** changes the agreed direction. Examples include creating a separate agent inventory with no process links, making Fabric mandatory or treating a simulation as a deployment receipt.
+
+Pause the departing portion. Record the affected decision, user impact, alternatives, recommendation, migration cost and evidence. Ask the maintainer to accept or decline the change. If accepted, link the decision and update the architecture register, tests and roadmap before proceeding. Continue independent aligned work. Do not treat a green build or absence of feedback as acceptance.
+
+## Initial review of PR #169
+
+- **Aligned** — scoped company switching, business area and object views, contextual Finance review and separate simulated evidence. Check the desktop Home and company-design walkthroughs.
+- **Gap** — legacy destinations still appear on Home. Enterprise-level strategy and complete synchronized navigation remain under [#129](https://github.com/seangalliher/blueprint-composer/issues/129) and [#167](https://github.com/seangalliher/blueprint-composer/issues/167).
+- **Gap** — cross-host rendering remains under [#151](https://github.com/seangalliher/blueprint-composer/issues/151). Offline vocabulary tests do not prove a live Fabric import [#159](https://github.com/seangalliher/blueprint-composer/issues/159).
+- **Release gap** — account structure review does not configure Finance. The installed sandbox journey and a working invoice process for the new company still need evidence under #122 and #168.

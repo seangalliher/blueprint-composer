@@ -1,0 +1,136 @@
+import { useState } from 'react'
+import type { CompanyView } from '../domain/company-design'
+import { ledgerSelection } from '../domain/ledger-check'
+import { fetchStudioConnectionStatus } from '../ui/studio-mcp-client'
+import { requestJson } from '../ui/workbench'
+
+type Target={host:string;account:string;signInKey:string;environment:string}
+type Result={id:string;name:string;entity:string;version:number;reference:string;host:string}
+type Run=NonNullable<import('../domain/invoice-check-receipt').CheckReceipt['run']>
+function outcome(run:Run){
+  const label=(key:string)=>key==='present'?'note present':key==='absent'?'note absent':'inconclusive'
+  const verdict=run.observed==='unknown'?'Inconclusive':run.expected===run.observed?'Matched expectation':'Unexpected result'
+  return verdict+' · Expected '+label(run.expected)+' · Observed '+label(run.observed)+' · Workflow disabled'
+}
+
+export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocked}:{
+  view:CompanyView;process:string;blueprintVersion:number;review:()=>void;blocked:boolean
+}){
+  const [target,choose]=useState<Target>()
+  const [busy,lock]=useState(false)
+  const [message,say]=useState('')
+  const [result,show]=useState<Result>()
+  const [draft,save]=useState<{id:string;url:string}>()
+  const [run,record]=useState<Run>()
+  const [stopped,stop]=useState(false)
+  const history=view.invoiceChecks?.filter(entry=>entry.process===process) ?? []
+  async function confirm(expected?:string){
+    if(blocked || busy || !result || stopped || run || (!!draft!==!!expected))return
+    lock(true)
+    say('')
+    try{
+      if(!draft){
+        const created=await requestJson<{id:string;url:string}>('/api/guide/company-invoice-create',{
+          method:'POST',body:JSON.stringify({id:result.id,confirm:'create-draft'}),
+        },300000)
+        save(created)
+      }else{
+        const tested=await requestJson<{run:Run}>('/api/guide/company-invoice-test',{
+          method:'POST',body:JSON.stringify({id:draft.id,confirm:'activate-run-disable',expected}),
+        },480000)
+        if(!tested.run?.disabled)throw Error()
+        record(tested.run)
+      }
+    }catch{
+      stop(true)
+      say('Could not confirm completion. Check Studio and make sure the workflow is off before continuing. Do not repeat the request.')
+    }finally{lock(false)}
+  }
+  const scope=ledgerSelection(view,true)
+  const progress=view.buildProgress
+  const check=progress?.check
+  const ready=scope && progress?.company?.state==='confirmed' && progress.ledger?.state==='confirmed' &&
+    check && Object.values(check.comparison).every(Boolean)
+  async function validate(values:FormData){
+    if(!ready || !scope || busy || blocked || draft || stopped || result)return
+    lock(true)
+    say('')
+    show(undefined)
+    try{
+      if(!target){
+        const status=await fetchStudioConnectionStatus()
+        const env=status.environment
+        if(!status.ready || !status.environmentAllowed || !status.account || !status.signInKey ||
+          env?.type?.toLowerCase()!=='sandbox' || env.id.toLowerCase()!==scope.environment.toLowerCase() ||
+          env.isDefault || env.typeConflict || env.canAuthor===false || !/^[a-zA-Z0-9-]{1,63}$/.test(env.name)){
+          say('Select the matching Studio sandbox in Connections and try again.')
+          return
+        }
+        choose({host:env.name.toLowerCase()+'.operations.dynamics.com',environment:env.id,account:status.account,signInKey:status.signInKey})
+        return
+      }
+      const response=await requestJson<Result>('/api/guide/company-invoice-validate',{method:'POST',body:JSON.stringify({
+        ...target,company:scope.id,process,version:scope.version,blueprintVersion,fingerprint:scope.fingerprint,
+        invoice:values.get('invoice'),order:values.get('order'),
+      })},180000)
+      if(response.entity!==scope.entity || response.version!==scope.version || response.host!==target.host || !response.reference)throw Error()
+      show(response)
+    }catch{
+      choose(undefined)
+      say('Validation unavailable. Check the Studio sandbox, original starter and Finance comparison before retrying.')
+    }finally{lock(false)}
+  }
+  return <details>
+    <summary>Check Finance connection · {view.current.company.entity}</summary>
+    <p>Test one part of the invoice process in a sandbox. The workflow reads Finance to check for an existing test note. No posting, payments or messages.</p>
+    {history.length>0 && <details>
+      <summary>Previous Studio checks · {history.length}</summary>
+      {history.map(item=><section key={item.url}>
+        <p>{item.entity} · Company v{item.version} · Blueprint v{item.blueprintVersion} · {new Date(item.created).toLocaleString()}</p>
+        <a href={item.url} target="_blank" rel="noreferrer">Open verified draft in Studio ↗</a>
+        <p>{item.run?outcome(item.run):'Draft recorded. Test and shutdown unconfirmed.'}</p>
+      </section>)}
+    </details>}
+    {!ready ? <>
+      <p>Review company dependencies, confirm legal entity and ledger setup, then compare all four Finance settings.</p>
+      <button onClick={review}>Review Finance setup</button>
+    </> : <><form className="pf-form" onSubmit={event=>{event.preventDefault();void validate(new FormData(event.currentTarget))}}>
+      <p>Use a draft USD invoice in {scope.entity} with a pending error and a single-line purchase order. Company setup does not create test invoices.</p>
+      <details>
+        <summary>Which records qualify?</summary>
+        <p>Use the original starter and a matching Finance comparison from the last 15 minutes. The invoice and order must already exist. Studio validation checks the workflow definition. Only a run checks the records.</p>
+        <p>The invoice status must be Pending with ContainErrors. The workflow looks for an internal note named PBC TEST followed by a space and the invoice number. Incomplete results stop the check.</p>
+      </details>
+      <fieldset disabled={blocked || busy || !!result} onChange={()=>{show(undefined);choose(undefined)}}>
+        <label>Sandbox invoice<input name="invoice" required pattern="[A-Za-z0-9_\-]{1,30}" maxLength={30}/></label>
+        <label>Purchase order<input name="order" required pattern="[A-Za-z0-9_\-]{1,30}" maxLength={30}/></label>
+        {target && <p>{target.account} · {target.host} · {scope.entity} · v{scope.version}. Validation sends the identifiers and check definition to Studio.</p>}
+        {!result && <button>{busy?'Checking…':target?'Validate check in Studio':'Review Studio target'}</button>}
+      </fieldset>
+    </form>
+    {result && <>
+      <p role="status">Validated for {result.entity} · {result.host} · {result.reference} · {result.name}</p>
+      {!draft && !stopped && <div className="pf-actions">
+        <button disabled={busy || blocked} onClick={()=>void confirm()}>Create draft in Studio</button>
+        <button disabled={busy} onClick={()=>{show(undefined);choose(undefined)}}>Edit inputs</button>
+      </div>}
+      {draft && <a href={draft.url} target="_blank" rel="noreferrer">Open verified draft in Studio ↗</a>}
+      {draft && !run && !stopped && <form className="pf-form" onSubmit={event=>{
+        event.preventDefault()
+        void confirm(String(new FormData(event.currentTarget).get('expected')))
+      }}>
+        <label>Expected result<select required name="expected" defaultValue="">
+          <option value="">Choose the expected result</option>
+          <option value="absent">No matching test note</option>
+          <option value="present">Existing test note</option>
+        </select></label>
+        <p>Activate this draft, run once and disable it. This can use credits and retain identifiers in Studio history. Stay here until completion.</p>
+        <button disabled={busy || blocked}>Activate, run once and disable</button>
+      </form>}
+      {busy && <p role="status">{draft?'Checking the run and shutdown…':'Creating and verifying the draft…'}</p>}
+      {run && <p role="status">{outcome(run)}</p>}
+    </>}
+    {message && <p role="alert">{message}</p>}
+    </>}
+  </details>
+}

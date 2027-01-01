@@ -11,6 +11,10 @@ import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } 
 import {definitions, financeValues, referencePreview, type ReferenceMatches} from '../src/domain/finance-template.js'
 import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
 import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
+import { attempt, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
+import { directReceipt, type Registration } from '../src/domain/erp-mcp.js'
+import { checkReceipt,type CheckReceipt } from '../src/domain/invoice-check-receipt.js'
+import { financeOrigin, financeRequest, financeStarter } from '../src/domain/core-finance-starter.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { checkInvoiceDecision, InvoiceCaseError, SwitchCheckError } from './studio-mcp/invoice-replay.js'
@@ -45,6 +49,7 @@ import { saveCollectionSummary, readCollectionSummary } from './structure-collec
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
 import { traceGoals } from '../src/domain/goal-trace.js'
+import { homeGroup, groupChange, scopeMembers } from '../src/domain/home-scope.js'
 import { enterpriseReports } from '../src/domain/enterprise-reports.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
 import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
@@ -270,6 +275,10 @@ export class BlueprintStore {
           environment TEXT NOT NULL, workflow TEXT NOT NULL, binding TEXT NOT NULL,
           data TEXT NOT NULL, recorded TEXT, process_version INTEGER, blueprint_version INTEGER, service_version TEXT);
         CREATE INDEX IF NOT EXISTS studio_history_scope ON studio_comparison_history(company,process,environment,workflow,sequence);
+        CREATE TABLE IF NOT EXISTS finance_ledger_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
+        CREATE TABLE IF NOT EXISTS finance_creation_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
+        CREATE TABLE IF NOT EXISTS company_invoice_checks(company TEXT NOT NULL, process TEXT NOT NULL, url TEXT PRIMARY KEY, data TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS direct_finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
         CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
         CREATE TABLE IF NOT EXISTS setup_baselines (
@@ -3618,6 +3627,124 @@ export class BlueprintStore {
     })
     return {current,...(linkedRequirements.length?{linkedRequirements}:{}),...(linkedFinance.length?{linkedFinance}:{}),...(studioChecks.length?{studioChecks}:{}),duplicate:match>1,peers,sharedFinance,history,observations,priceSwitchBlocks,rehearsals:{packs,trials,...(unavailable.length?{unavailable}:{})},fingerprint:createHash('sha256').update(JSON.stringify({company,links,observations,match,companyPacks,...(peers.length?{peers}:{})})).digest('hex')}
   }
+  creationProfile(scope:CreationScope){
+    const view=this.companyDesign(scope.id)
+    if(!isDeepStrictEqual(ledgerSelection(view,true),scope) || view.duplicate ||
+      view.history[0].draft.pack!=='Core Finance' || !view.history[0].draft.owner.trim())throw new ApiError('VERSION_CONFLICT')
+    return view.history[0].draft.core?.profile
+  }
+
+  creationAttempt(scope:CreationScope,target:Registration,ledger=false) {
+    const table=ledger?'finance_ledger_attempts':'finance_creation_attempts'
+    const row=this.database.prepare('SELECT data FROM '+table+' WHERE (host=? OR environment=?) AND code=?')
+      .get(target.host,scope.environment.toLowerCase(),scope.entity)
+    if(!row)return
+    const saved=attempt.parse(JSON.parse(String(row.data)))
+    if(saved.host!==target.host || saved.tenant!==target.tenantId || saved.selection.id!==scope.id ||
+      saved.selection.environment!==scope.environment)throw new ApiError('VERSION_CONFLICT')
+    return saved
+  }
+
+  saveCreationAttempt(value:Attempt,ledger=false){
+    const table=ledger?'finance_ledger_attempts':'finance_creation_attempts'
+    const entry=attempt.parse(value)
+    const {host,selection}=entry
+    this.transaction(()=>{
+      this.creationProfile(selection)
+      const params=[host,selection.entity,selection.environment.toLowerCase()]
+      if(entry.state==='pending'){
+        if(ledger){
+          const row=this.database.prepare('SELECT data FROM finance_creation_attempts WHERE host=? AND code=? AND environment=?').get(...params)
+          const prior=row && attempt.parse(JSON.parse(String(row.data)))
+          if(!prior || prior.state!=='confirmed' || prior.tenant!==entry.tenant ||
+            !isDeepStrictEqual(prior.selection,selection))throw new ApiError('VERSION_CONFLICT')
+        }
+        this.database.prepare('INSERT INTO '+table+' VALUES (?,?,?,?)').run(...params,JSON.stringify(entry))
+        return
+      }
+      const prior=entry.state==='confirmed'?'acknowledged':'pending'
+      const saved=this.database.prepare('UPDATE '+table+' SET data=? WHERE host=? AND code=? AND environment=? AND data=?')
+        .run(JSON.stringify(entry),...params,JSON.stringify({...entry,state:prior}))
+      if(saved.changes!==1)throw new ApiError('VERSION_CONFLICT')
+    })
+  }
+
+  recordDirectFinance(value:unknown) {
+    const receipt=directReceipt.parse(value)
+    const scope=receipt.selection
+    this.transaction(()=>{
+      if(!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id),true))) throw new ApiError('VERSION_CONFLICT')
+      this.database.prepare('INSERT OR REPLACE INTO direct_finance_checks VALUES (?,?,?)')
+        .run(scope.id,scope.version,JSON.stringify(receipt))
+    })
+  }
+
+  recordInvoiceCheck(value:CheckReceipt){
+    const entry=checkReceipt.parse(value)
+    if(!entry.run){
+      this.database.prepare('INSERT INTO company_invoice_checks VALUES (?,?,?,?)')
+        .run(entry.company,entry.process,entry.url,JSON.stringify(entry))
+      return
+    }
+    const initial=checkReceipt.parse({...entry,run:undefined})
+    const update=this.database.prepare('UPDATE company_invoice_checks SET data=? WHERE company=? AND process=? AND url=? AND data=?')
+      .run(JSON.stringify(entry),entry.company,entry.process,entry.url,JSON.stringify(initial))
+    if(update.changes!==1)throw new ApiError('VERSION_CONFLICT')
+  }
+
+  invoiceChecks(company:string){
+    return this.database.prepare('SELECT data FROM company_invoice_checks WHERE company=? ORDER BY rowid DESC LIMIT 50')
+      .all(company).map(row=>checkReceipt.parse(JSON.parse(String(row.data))))
+  }
+
+  async invoiceBinding(input:{company:string;process:string;version:number;fingerprint:string;blueprintVersion:number},target:Registration){
+    const seed=getSeedBlueprints().find(b=>b.id==='invoice-exception-triage')!
+    const pack=await invoiceStarter(seed)
+    const namespace='finance-invoice-v'+pack.revision
+    const base=this.getBlueprint(namespace+'-blueprint-1')
+    if(!base)throw new ApiError('VERSION_CONFLICT')
+    const expected=await importProcessPack(encodeProcessPack(pack),{namespace,existingIds:[],localOwner:'Accounts payable',importedAt:base.createdAt})
+    const view=this.companyDesign(input.company)
+    const latest=view.history[0]
+    const scope=ledgerSelection(view,true)
+    const p=this.getProcess(input.process)
+    const b=p && this.getBlueprint(p.blueprintId)
+    const link=this.directory().adoptions.find(a=>a.companyId===input.company && a.processId===input.process)
+    if(!scope || !scope.afterSetup || view.duplicate || scope.version!==input.version || input.fingerprint!==scope.fingerprint ||
+      scope.environment.toLowerCase()!==target.environment.toLowerCase() || latest.draft.core?.mode!=='New company' ||
+      !latest.draft.financeAreas?.includes('Source to pay') || !link || !p || !b || b.version!==input.blueprintVersion ||
+      p.businessArea!=='Source to pay' || link.blueprintId!==b.id || link.baseId!==base.id ||
+      link.sourceId!==expected.pack.processes[0].process.id || link.baseVersion!==1 || link.sourceVersion!==1 ||
+      !isDeepStrictEqual(this.getBlueprint(base.id),expected.pack.blueprints[0]) ||
+      !isDeepStrictEqual(this.getProcess(link.sourceId),expected.pack.processes[0].process) ||
+      !isDeepStrictEqual(b,localBlueprint(base,b.id,b.createdAt)) ||
+      !isDeepStrictEqual(this.blueprintOrigins()[b.id]?.collection,expected.pack.extensions[collectionKey]))
+      throw new ApiError('VERSION_CONFLICT')
+    const selection={...scope,afterSetup:true as const}
+    const entity=this.creationAttempt(selection,target)
+    const ledger=this.creationAttempt(selection,target,true)
+    const check=this.latestDirectFinance(selection,target)
+    const original=view.history.find(v=>v.version===entity?.selection.version)
+    if(!entity || !ledger || !original || entity.state!=='confirmed' || ledger.state!=='confirmed' ||
+      !isDeepStrictEqual(entity.selection,ledger.selection) ||
+      !isDeepStrictEqual({...entity.selection,version:scope.version,fingerprint:scope.fingerprint},scope) ||
+      original.fingerprint!==entity.selection.fingerprint ||
+      !isDeepStrictEqual(original.draft.core?.profile,latest.draft.core.profile) ||
+      !check || !Object.values(check.comparison).every(Boolean) ||
+      Date.parse(check.checkedAt)<=Math.max(Date.parse(entity.started),Date.parse(ledger.started)) ||
+      Date.parse(check.checkedAt)>Date.now() || Date.now()-Date.parse(check.checkedAt)>900000)
+      throw new ApiError('VERSION_CONFLICT')
+    return {selection,target,checkedAt:check.checkedAt,process:p.id,blueprint:b.id,blueprintVersion:b.version}
+  }
+
+  latestDirectFinance(scope:LedgerScope,target:Registration) {
+    if(!isDeepStrictEqual(scope,ledgerSelection(this.companyDesign(scope.id),true)))return
+    const row=this.database.prepare('SELECT data FROM direct_finance_checks WHERE company=? AND revision=?').get(scope.id,scope.version)
+    if(!row)return
+    const receipt=directReceipt.parse(JSON.parse(String(row.data)))
+    if(isDeepStrictEqual(receipt.selection,scope) && isDeepStrictEqual(receipt.target,target))return receipt
+  }
+
   recordFinanceCheck(value:unknown) {
     const receipt = financeReceipt.parse(value)
     const scope = receipt.selection
@@ -3732,7 +3859,24 @@ export class BlueprintStore {
     })
   }
 
+  startFinanceCompany(value:unknown) {
+    const input=financeRequest.parse(value)
+    return this.transaction(()=>{
+      if(this.directory().companies.some(c=>c.entity.trim().toUpperCase()===input.entity))
+        throw new ProcessCatalogError('conflict')
+      const company=this.saveCompany({name:input.name,entity:input.entity,version:1})
+      const draft=financeStarter(input)
+      this.writeCompanyDesign({company:company.id,previous:0,reviewed:false,
+        fingerprint:this.companyDesign(company.id).fingerprint,draft},financeOrigin)
+      return company
+    })
+  }
+
   saveCompanyDesign(value:unknown){
+    return this.writeCompanyDesign(value)
+  }
+
+  private writeCompanyDesign(value:unknown,starter?:typeof financeOrigin){
     const input=proposal.parse(value)
     return this.transaction(()=>{
       const state=this.companyDesign(input.company)
@@ -3740,7 +3884,8 @@ export class BlueprintStore {
       if(input.draft.core && (input.draft.environment!=='Dynamics 365' || input.draft.core.entity!==state.current.company.entity))throw new ApiError('VERSION_CONFLICT')
       if(input.draft.requirements?.some(link=>!currentStep(state.current.processes,link)))throw new ApiError('VERSION_CONFLICT')
       if(input.reviewed&&designIssues(state.current,input.draft,state.duplicate,state.peers).length)throw new ApiError('VERSION_CONFLICT')
-      const record:Proposal={...input,version:input.previous+1,date:new Date().toISOString()}
+      const origin=state.history[0]?.origin ?? starter
+      const record:Proposal={...input,...(origin?{origin}:{}),version:input.previous+1,date:new Date().toISOString()}
       this.database.prepare('INSERT INTO company_designs VALUES (?,?,?)').run(input.company,record.version,JSON.stringify(record))
       return this.companyDesign(input.company)
     })
@@ -3828,18 +3973,79 @@ export class BlueprintStore {
     })
   }
 
-  enterpriseInvoiceReports(days: 30 | 90 | 365, now = Date.now()) {
+  private homeSelection(input: unknown) {
+    const parsed = z.strictObject({
+      company: z.uuid(), process: z.string().min(1).max(500), blueprint: z.string().min(1).max(500),
+    }).safeParse(input)
+    if (!parsed.success) return null
+    const {company, process, blueprint} = parsed.data
     const directory = this.directory()
+    if (!directory.companies.some(c => c.id === company) ||
+        !directory.adoptions.some(a => a.companyId === company && a.processId === process && a.blueprintId === blueprint) ||
+        this.getProcess(process)?.blueprintId !== blueprint || !this.getBlueprint(blueprint)) return null
+    return parsed.data
+  }
+
+  recentDesign() {
+    const row = this.database.prepare("SELECT value FROM metadata WHERE key='recent-design'").get()
+    if (!row) return null
+    let selection: unknown
+    try { selection = JSON.parse(String(row.value)) } catch { return null }
+    return this.homeSelection(selection)
+  }
+
+  rememberDesign(input: unknown) {
+    if (input === null) {
+      this.database.prepare("DELETE FROM metadata WHERE key='recent-design'").run()
+      return null
+    }
+    const selection = this.homeSelection(input)
+    if (!selection) throw new ApiError('VERSION_CONFLICT')
+    this.database.prepare("INSERT OR REPLACE INTO metadata (key,value) VALUES ('recent-design',?)").run(JSON.stringify(selection))
+    return selection
+  }
+
+  homeGroups() {
+    const row = this.database.prepare("SELECT value FROM metadata WHERE key='home-groups'").get()
+    return row ? homeGroup.array().parse(JSON.parse(String(row.value))) : []
+  }
+
+  changeHomeGroup(value:unknown) {
+    const input = groupChange.parse(value)
+    return this.transaction(()=>{
+      const groups = this.homeGroups()
+      const prior = 'id' in input ? groups.find(g=>g.id===input.id) : undefined
+      if ('id' in input && prior?.version!==input.version) throw new ApiError('VERSION_CONFLICT')
+      const next = groups.filter(g=>g.id!==prior?.id)
+      let saved
+      if (!('remove' in input)) {
+        const ids = new Set(this.directory().companies.map(c=>c.id))
+        if (!input.members.every(id=>ids.has(id)) ||
+            next.some(g=>g.name.toLowerCase()===input.name.toLowerCase())) throw new ApiError('VERSION_CONFLICT')
+        saved = {id:prior?.id??randomUUID(),version:(prior?.version??0)+1,name:input.name,members:input.members}
+        next.push(saved)
+      }
+      this.database.prepare("INSERT OR REPLACE INTO metadata (key,value) VALUES ('home-groups',?)").run(JSON.stringify(next))
+      return {groups:next,saved}
+    })
+  }
+
+  enterpriseInvoiceReports(days: 30 | 90 | 365, now = Date.now(), scope='enterprise') {
+    const directory = this.directory()
+    const members = scopeMembers(scope, directory.companies, this.homeGroups())
+    if (!members.length && scope!=='enterprise') throw new ApiError('VERSION_CONFLICT')
+    const allowed = new Set(members.map(c=>c.id))
     const since = now - days * 86400000
     const byProcess = new Map<string, Improvement[]>()
     for (const row of this.database.prepare('SELECT record FROM invoice_journal ORDER BY rowid DESC').all()) {
       const item = JSON.parse(String(row.record)) as Improvement
-      if (item.action.kind !== 'Optimize') continue
+      if (!allowed.has(item.company) || item.action.kind !== 'Optimize') continue
       const items = byProcess.get(item.process) ?? []
       items.push(item)
       byProcess.set(item.process, items)
     }
     const sources = directory.adoptions.flatMap(({ companyId, processId, blueprintId }) => {
+      if (!allowed.has(companyId)) return []
       const history = byProcess.get(processId)
       if (!history?.some(row => row.company === companyId && row.blueprint === blueprintId)) return []
       const p = this.getProcess(processId)
