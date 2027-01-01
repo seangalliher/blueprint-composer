@@ -12,13 +12,13 @@ import { FinanceStarter } from './FinanceStarter'
 import { CompanyDesign } from './CompanyDesign'
 import type { CompanyView } from '../domain/company-design'
 import { requestJson } from '../ui/workbench'
-import { useEffect, useState, type RefObject, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type RefObject, type ReactNode } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { templateLayers } from '../domain/template-layers'
 import { collectionFit } from '../domain/collection-fit'
 import { CompanyFit, CollectionRequirements } from './LayerReview'
-import { ProcessLifecycle, type Stage } from './ProcessLifecycle'
+import { ProcessStages, ProcessLifecycle, type Stage } from './ProcessLifecycle'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
 import { companyIndex } from '../ui/company-index'
@@ -101,6 +101,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   blocked:boolean
 }) {
   const [term,search]=useState('')
+  const inspectorRef=useRef<HTMLElement>(null)
   const [collapsed,collapse]=useState(false)
   const [showMap,mapView]=useState(false)
   const [areaFocus,focusArea]=useState('')
@@ -278,10 +279,19 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
       })}
     </details>
   })
-  const inspector=<section aria-label="Selected design">
+  const inspector=<section ref={inspectorRef} aria-label="Selected design">
         {current && design ? <>
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           <h2>{current.name}</h2>
+          {stage==='Build' && !library && plan?.view && foundation?.core?.mode==='New company' &&
+            bundle?.collection.id==='vendor-invoice-exceptions' && <CompanyInvoiceCheck
+              key={JSON.stringify([current.id,design.version,plan.view.fingerprint,plan.revision?.version,plan.view.buildProgress])}
+              view={plan.view} process={current.id} blueprintVersion={design.version} blocked={blocked}
+              review={()=>{overview();reviewPlan(true)}}/>}
+          {requirements?.problems.map(problem=><p role="alert" key={problem}>{problem}</p>)}
+          {!library && <ProcessLifecycle key={current.id} stage={stage} process={current} design={design}
+            company={company} blocked={blocked} open={open} build={()=>build(current)}
+            simulate={stage==='Simulate' && simulate(current,design)}/>}
           {!library && related.has(current.id) && <RoomContents items={related.get(current.id)!} choose={chooseObject} lens={mode.lens}/>}
           {library && bundle?.collection.id==='vendor-invoice-exceptions'
             ? <InvoiceScope collection={bundle.collection} fit={fit} existing={!!existing} company={org?companyName:undefined}/>
@@ -309,12 +319,6 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
               <p>These are design references. Confirm connections and permissions separately before deployment.</p>
             </> : !requirements.problems.length && <p>No collection attached. Review the steps for required tools and data access.</p>}
           </details>}
-          {stage==='Build' && !library && plan?.view && foundation?.core?.mode==='New company' &&
-            bundle?.collection.id==='vendor-invoice-exceptions' && <CompanyInvoiceCheck
-              key={JSON.stringify([current.id,design.version,plan.view.fingerprint,plan.revision?.version,plan.view.buildProgress])}
-              view={plan.view} process={current.id} blueprintVersion={design.version} blocked={blocked}
-              review={()=>{overview();reviewPlan(true)}}/>}
-          {requirements?.problems.map(problem=><p role="alert" key={problem}>{problem}</p>)}
           {library ? <div className="studio-review">
             {existing ? <><p>Already in {companyName}. Your local version is separate.</p>
               <button onClick={()=>navigate(company,false,existing.processId)}>Open company version <ArrowRight/></button></> :
@@ -322,9 +326,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
               org ? <><p>Review the owner, target and local exceptions for {companyName}. Workflow links and approvals stay behind.</p>
               {tools('attach',current)}</> : <><p>Choose a destination above or create a company before adding this process.</p>{tools('create')}</>}
             <button onClick={()=>open(current,'Overview')}>View shared process</button>
-          </div> : <ProcessLifecycle key={current.id} stage={stage} change={phase} process={current} design={design}
-            company={company} blocked={blocked} open={open} build={()=>build(current)}
-            simulate={stage==='Simulate' && simulate(current,design)}/>}
+          </div> : null}
           <dl>
             <dt>Business owner</dt><dd>{current.ownerRole}</dd>
             <dt>Success measure</dt><dd>{current.outcome.metric}</dd>
@@ -384,6 +386,10 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
           title={collapsed?'Show model explorer':'Hide model explorer'} aria-label={collapsed?'Show model explorer':'Hide model explorer'}
           onClick={()=>collapse(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
         <button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
+      {layer==='Processes' && current && design && !object && <ProcessStages stage={stage} change={next=>{
+        phase(next)
+        inspectorRef.current?.scrollTo({top:0})
+      }}/>}
       {searchField}
       <div><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
       <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button></div>

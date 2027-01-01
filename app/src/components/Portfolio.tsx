@@ -282,7 +282,7 @@ export function Portfolio() {
     const match=focusReturn.current===view
     focusReturn.current=undefined
     if(match) document.querySelector<HTMLElement>(!view.company ? '.studio-home button' :
-      view.layer==='Processes' && view.homeProcess ? '.studio-home .studio-cycle button[aria-pressed=true]'
+      view.layer==='Processes' && view.homeProcess ? '.studio-home .process-stages button[aria-pressed=true]'
       : '.model-desk .desk-layers button[aria-pressed=true]')?.focus()
   },[view])
   function returnMap(p:ManagedProcess){
