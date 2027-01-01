@@ -2164,7 +2164,8 @@ try {
   await expect(dialog.getByRole('combobox',{name:'Target company'})).toHaveValue('')
   expect((await (await page.request.get(coverageApi+'companies')).json()).adoptions).toEqual(fresh.adoptions)
   await button('Close dialog').click()
-  await button('Blueprint library').click()
+  await page.locator('.desk-tree footer').getByRole('button',{name:'Blueprint Library'}).click()
+  await button('All library designs').click()
   const [libraryPicker] = await Promise.all([
     page.waitForEvent('filechooser', { timeout: 5000 }),
     button('Import JSON').press('Enter'),
@@ -2176,6 +2177,7 @@ try {
   await expect(field('Choose company template')).toBeVisible()
   await button('Close dialog').click()
   console.log('Company file download, local role assignment and import passed without adoption.')
+  await openWorkspaceSection(page,'Company model')
   await button('Manage companies').click()
   await dialog.getByText('Add company').click()
   await field('Company name').fill('Regional distribution')
