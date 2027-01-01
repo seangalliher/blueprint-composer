@@ -107,7 +107,7 @@
   .pf .desk-bar{display:flex;flex-wrap:wrap}
   .pf .desk-bar nav{flex-basis:100%}
   .pf .desk-bar>div{width:100%;justify-content:space-between}
-  .pf .desk-layers button:not(.modal *) svg{display:none}
+  .pf .desk-layers button:not(.modal *):not(.model-arrow) svg{display:none}
 }
 
 .pf .model-desk .desk-bar nav{display:flex;flex-direction:row;align-items:center;gap:0}
