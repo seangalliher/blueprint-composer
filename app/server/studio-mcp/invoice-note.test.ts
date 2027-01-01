@@ -74,7 +74,11 @@ it('emits only read operations for the guide, even with Teams available', () => 
     expect(actions[id]).toMatchObject({inputs:{parameters:{
       dataset:target.dataset,$top:2,$filter:expect.stringContaining("dataAreaId eq 'demo'"),
     }}})
-    expect(JSON.stringify(actions[id==='Existing'?'Check_marker':'Check_identity'])).toContain("body('"+id+"')?['value']?[0]?['dataAreaId']")
+    const gate=actions[id==='Existing'?'Check_marker':'Check_identity']
+    expect(JSON.stringify(gate)).toContain("body('"+id+"')?['value']?[0]?['dataAreaId']")
+    expect(gate).toMatchObject({expression:{and:expect.arrayContaining([
+      {equals:["@empty(coalesce(body('"+id+"')?['@odata.nextLink'],''))",true]},
+    ])}})
   }
   for(const field of ['Name','HeaderReference','Restriction','TypeId','PBC TEST DEMO-1','Internal'])
     expect(JSON.stringify(actions.Check_marker)).toContain(field)

@@ -136,7 +136,7 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
     read(po, 'PurchaseOrderLinesV2', `PurchaseOrderNumber eq '${order}'`, base ? 'dataAreaId,PurchaseOrderNumber,OrderedPurchaseQuantity,PurchasePrice,InventoryLotId' : 'dataAreaId,PurchaseOrderNumber')
     requireCheck(prefix + 'Check_identity', [
       single(header), single(status), single(po),
-      ...(base ? [header, status, po].map(complete) : []),
+      ...[header, status, po].map(complete),
       ...[header, status, po].map(key => `equals(toLower(coalesce(${field(key, 'dataAreaId')},'')),'${company.toLowerCase()}')`),
       `equals(${field(header, 'InvoiceNumber')},'${invoice}')`,
       `equals(${field(status, 'Num')},'${invoice}')`,
@@ -153,7 +153,7 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
     ])
     if (!base) {
       read(existing, noteTable, noteFilter, markerFields)
-      requireCheck('Check_marker', [validOrMissing(existing)])
+      requireCheck('Check_marker', [complete(existing), validOrMissing(existing)])
       add('Check_duplicate', {
         type: 'If', expression: { and: [{ equals: ['@' + single(existing), true] }] },
         actions: { Already_recorded: { type: 'Compose', metadata: { nodeId: 'Already_recorded' }, runAfter: {}, inputs: 'Existing marker found' } },

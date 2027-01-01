@@ -95,8 +95,13 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
       <p>Review company dependencies, confirm legal entity and ledger setup, then compare all four Finance settings.</p>
       <button onClick={review}>Review Finance setup</button>
     </> : <><form className="pf-form" onSubmit={event=>{event.preventDefault();void validate(new FormData(event.currentTarget))}}>
-      <p>Use the original starter and a matching Finance comparison from the last 15 minutes.</p>
-      <fieldset disabled={blocked || busy || !!result} onChange={()=>show(undefined)}>
+      <p>Use a draft USD invoice in {scope.entity} with a pending error and a single-line purchase order. Company setup does not create test invoices.</p>
+      <details>
+        <summary>Which records qualify?</summary>
+        <p>Use the original starter and a matching Finance comparison from the last 15 minutes. The invoice and order must already exist. Studio validation checks the workflow definition. Only a run checks the records.</p>
+        <p>The invoice status must be Pending with ContainErrors. The workflow looks for an internal note named PBC TEST followed by a space and the invoice number. Incomplete results stop the check.</p>
+      </details>
+      <fieldset disabled={blocked || busy || !!result} onChange={()=>{show(undefined);choose(undefined)}}>
         <label>Sandbox invoice<input name="invoice" required pattern="[A-Za-z0-9_\-]{1,30}" maxLength={30}/></label>
         <label>Purchase order<input name="order" required pattern="[A-Za-z0-9_\-]{1,30}" maxLength={30}/></label>
         {target && <p>{target.account} · {target.host} · {scope.entity} · v{scope.version}. Validation sends the identifiers and check definition to Studio.</p>}
