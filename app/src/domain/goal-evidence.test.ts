@@ -1,3 +1,4 @@
+import { enterpriseReports } from './enterprise-reports'
 import { effortCheck, effortGap, priorEstimate } from './effort-check'
 import { illustrative, levers } from './process-comparison'
 import { receiptPattern, receiptProposal, receiptReference } from './receipt-pattern'
@@ -617,4 +618,50 @@ it('requires exact workflow activity on the chosen day, even for a published pro
   }
   model.capabilities[0].processes[0].processVersion++
   expect(coverageFor(snapshot(fixture()), 'parent', true, 'source', row.caps[0].id, '').total).toBe(0)
+})
+
+it('reports affected companies once per topic and retains each local evidence link', () => {
+  const journal = fixture()
+  const trace = journal.history[0].baseline!.trace
+  trace.records[0].events.pop()
+  journal.history[0].baseline = measure(trace, 'one', p, b, exampleRates())
+  const another = structuredClone(journal.history[0])
+  another.id = 'another'
+  journal.history.push(another)
+  const source = {entry, journal}
+  const second = structuredClone(source)
+  second.entry.companyId = 'two'
+  for (const item of second.journal.history) {
+    item.company = 'two'
+    item.baseline!.trace.company = 'two'
+  }
+  const report = enterpriseReports([source, source, second], 0, now)
+  expect(report.reportingCompanies).toBe(2)
+  expect(report.attentionCompanies).toBe(2)
+  expect(report.reports).toHaveLength(4)
+  expect(report.themes.map(t => t.topic)).toEqual(['Incorrect outcomes', 'Route differences', 'Incomplete evidence'])
+  for (const theme of report.themes) {
+    expect(theme.companies).toBe(2)
+    expect(theme.matches).toHaveLength(4)
+  }
+  expect(report.reports[0]).toMatchObject({company:'one',process:p.id,reference:'test',stage:'baseline',environment:env})
+  expect(report.reports[0].sample?.population).toBe(20)
+  expect(JSON.stringify(report)).not.toContain('demo-0')
+  expect(JSON.stringify(report)).not.toContain(url)
+})
+
+it('never treats simulated, misplaced, expired or changed evidence as current performance', () => {
+  const journal = fixture()
+  expect(enterpriseReports([{entry, journal:fixture(true)}, {entry:{...entry,companyId:'other'}, journal}], 0, now).reports).toEqual([])
+  expect(enterpriseReports([{entry,journal}], now - 100, now).reports).toEqual([])
+  const changed = {...entry, b:{...b, version:b.version+1}}
+  const report = enterpriseReports([{entry:changed,journal}], 0, now)
+  expect(report.reportingCompanies).toBe(0)
+  expect(report.reports[0].sample).toBeNull()
+  expect(report.themes.map(t=>t.topic)).toEqual(['Incomplete evidence','Check deployment'])
+  const mid = Date.parse('2026-01-02T00:00:00Z')
+  for (const [start,end] of [[0,mid],[mid,now]]) {
+    expect(enterpriseReports([{entry,journal}],start,end).reports[0].sample).toBeNull()
+  }
+  expect(()=>enterpriseReports([],now,0)).toThrow(RangeError)
 })
