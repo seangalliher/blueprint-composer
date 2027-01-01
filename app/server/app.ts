@@ -14,6 +14,7 @@ import { BrowserNativeGenerator, type BlueprintGenerator } from './generator.js'
 import { GenerationWorker, type DomainValidator } from './jobs.js'
 import { loadExcelJs } from './spreadsheet.js'
 import { buildReference, connectorSetup } from './desktop-build.js'
+import { invoiceFinanceGap } from '../src/domain/invoice-readiness.js'
 import { buildProgress } from './build-progress.js'
 import { financeMapping } from './finance-mapping.js'
 import { creationEnabled, erpSession, readRegistration } from './erp-mcp.js'
@@ -509,6 +510,13 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   const financeCheck = erpSession((id,after)=>ledgerSelection(store.companyDesign(id),after),()=>readRegistration(configuration.dataDirectory),undefined,undefined,financeShutdown.signal,{
     save:receipt=>store.recordDirectFinance(receipt),
     latest:(scope,target)=>store.latestDirectFinance(scope,target),
+    eligibleInvoice:(scope,target)=>{
+      const view=store.companyDesign(scope.id)
+      const draft=view.history[0]?.draft
+      if(draft?.core?.mode!=='New company' || !draft.financeAreas?.includes('Source to pay'))return false
+      const progress=buildProgress(view,store,()=>target)
+      return progress?.status==='ready' && !invoiceFinanceGap(progress,Date.now())
+    },
   },undefined,{
     ledger:{
       previous:(scope,target)=>store.creationAttempt(scope,target,true),

@@ -1,3 +1,5 @@
+import { ErpCheck } from './ErpCheck'
+import { invoiceKeys } from '../domain/erp-mcp'
 import { InvoiceHistory, InvoiceOutcome } from './InvoiceHistory'
 import { comparisonWindow, invoiceFinanceGap } from '../domain/invoice-readiness'
 import { useEffect, useState } from 'react'
@@ -12,6 +14,8 @@ type Run=NonNullable<import('../domain/invoice-check-receipt').CheckReceipt['run
 export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocked}:{
   view:CompanyView;process:string;blueprintVersion:number;review:()=>void;blocked:boolean
 }){
+  const [inputs,enter]=useState({invoice:'',order:''})
+  const pair=invoiceKeys.safeParse(inputs)
   const [target,choose]=useState<Target>()
   const [busy,lock]=useState(false)
   const [message,say]=useState('')
@@ -101,12 +105,13 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
       <p>Use a draft USD invoice in {scope.entity} with a pending error and a single-line purchase order. Company setup does not create test invoices.</p>
       <details>
         <summary>Which records qualify?</summary>
-        <p>Use the original starter and a matching Finance comparison from the last 15 minutes. The invoice and order must already exist. Studio validation checks the workflow definition. Only a run checks the records.</p>
+        <p>Use the original starter and a matching Finance comparison from the last 15 minutes. The invoice and order must already exist. Studio validation checks the workflow definition. The optional Finance lookup checks the inputs. Only a Studio run checks the note.</p>
         <p>The invoice status must be Pending with ContainErrors. The workflow looks for an internal note named PBC TEST followed by a space and the invoice number. Incomplete results stop the check.</p>
       </details>
       <fieldset disabled={blocked || busy || !!result} onChange={()=>{show(undefined);choose(undefined)}}>
-        <label>Sandbox invoice<input name="invoice" required pattern="[A-Za-z0-9_\-]{1,30}" maxLength={30}/></label>
-        <label>Purchase order<input name="order" required pattern="[A-Za-z0-9_\-]{1,30}" maxLength={30}/></label>
+        <label>Sandbox invoice<input name="invoice" value={inputs.invoice} onChange={e=>enter({...inputs,invoice:e.target.value})} required pattern="[A-Za-z0-9_\-]{1,30}" maxLength={30}/></label>
+        <label>Purchase order<input name="order" value={inputs.order} onChange={e=>enter({...inputs,order:e.target.value})} required pattern="[A-Za-z0-9_\-]{1,30}" maxLength={30}/></label>
+        {pair.success && !target && !result && <ErpCheck key={inputs.invoice+':'+inputs.order} view={view} after keys={pair.data}/>}
         {target && <p>{target.account} · {target.host} · {scope.entity} · v{scope.version}. Validation sends the identifiers and check definition to Studio.</p>}
         {!result && <button>{busy?'Checking…':target?'Validate check in Studio':'Review Studio target'}</button>}
       </fieldset>

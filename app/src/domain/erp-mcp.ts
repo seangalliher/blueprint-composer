@@ -18,7 +18,12 @@ export const directReceipt=z.strictObject({
   target:registration, checkedAt:z.iso.datetime(), comparison:directComparison,
 }).refine(r=>r.target.environment.toLowerCase()===r.selection.environment.toLowerCase())
 export type DirectReceipt=z.infer<typeof directReceipt>
+const recordKey=z.string().regex(/^[A-Za-z0-9_-]{1,30}$/)
+export const invoiceKeys=z.strictObject({invoice:recordKey,order:recordKey})
+export type InvoiceKeys=z.infer<typeof invoiceKeys>
+export type RecordReview='header'|'status'|'order'|'matched'
 export type ErpResult =
+  | { state:'invoiceRecords'; result:RecordReview; checkedAt:string }
   | { state:'planned'; plan:import('./finance-creation').EntityPreview; id?:string; username:string; approval?:string }
   | { state:'created'; entity:string; ledger?:boolean }
   | { state:'compared'; receipt:DirectReceipt }

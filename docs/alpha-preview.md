@@ -9,6 +9,10 @@ In Home, choose **Explore blueprints → Core Finance · v1**. Name the company,
 For a company you created without a blueprint, choose **Use Core Finance**. Review Record to report, Source to pay and Order to cash. Alternatively, **Choose paths** starts with no paths selected. Enter the design owner, country, currency, fiscal calendar and chart of accounts, then choose **Review** and **Save local draft**. In the company tree, expand **Record to report → Apps → Dynamics 365 Finance** and open **GL · Chart of accounts**. A planned path shows scope. It does not add processes or change Finance.
 
 
+**Before creating an invoice workflow**, arrange an authorized test invoice and order in the new company. Company and ledger setup alone supplies neither. Enter their identifiers on the invoice process under Build. The optional **Check invoice and order in Finance** uses a separate sandbox sign-in. Review the company and account, then choose **Check records**. Composer checks for one draft USD invoice, pending processing error and one purchase order line. An empty response can also mean limited visibility. Changing the identifiers discards the result.
+
+This experimental lookup has simulated coverage only. It does not read the vendor account or test note, create sample transactions, or guarantee that the Studio connection sees the same records. Confirm the expected note outcome independently before running the workflow. If no qualifying test record exists, prepare one separately in that same sandbox company before proceeding.
+
 After a sandbox invoice check, open **Finance configuration → Refresh local history → Previous Studio checks**. The saved draft and test results appear alongside Finance build history. Check the design and target match separately from the expected outcome and shutdown confirmation. A matching design can still have an unexpected result. A draft alone proves neither test completion nor shutdown. Open Studio to check current status.
 
 **First visit?** [Set up Composer](#local-setup), then [walk through a

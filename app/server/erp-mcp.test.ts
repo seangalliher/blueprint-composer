@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { erpSession } from './erp-mcp.js'
-import { readVisibility, readPrerequisites } from './erp-read.js'
+import { readVisibility, readPrerequisites, reviewInvoiceRecords } from './erp-read.js'
 
 const scope={id:randomUUID(),version:1,entity:'NW02',environment:randomUUID(),preflight:true as const,
   fingerprint:'f'.repeat(64),country:'US',currency:'USD',calendar:'Fiscal',ledger:'Shared'}
@@ -206,5 +206,78 @@ describe('simulated ERP MCP',()=>{
     for (const rows of [null,undefined,[row,row],[{...row,Name:'extra'}],[{LegalEntityId:'OTHER'}]]) {
       await expect(transport(rows).run()).rejects.toThrow()
     }
+  })
+})
+
+describe('sandbox invoice record review',()=>{
+  const after={...scope,preflight:undefined,afterSetup:true as const}
+  const keys={invoice:'SB-1',order:'PO-2'}
+  const header={dataAreaId:'nw02',InvoiceNumber:'SB-1',PurchaseOrderNumber:'PO-2',Currency:'USD',VendorInvoiceReviewStatus:'Draft'}
+  const status={dataAreaId:'NW02',Num:'SB-1',PurchId:'PO-2',VendInvoiceSaveStatus:'Pending',ParmJobStatus:'ContainErrors'}
+  const line={dataAreaId:'NW02',PurchaseOrderNumber:'PO-2'}
+  const good=[[header],[status],[line]]
+  function prepareReader(rows:unknown[]=good){
+    const calls:string[]=[]
+    const reader:typeof fetch=async(url,options)=>{
+      const {id,params}=JSON.parse(String(options?.body))
+      if(!id || id<3)return transport([]).send(url,options)
+      expect(params.name).toBe('data_find_entities_sql')
+      expect(params.arguments.companyId).toBe('NW02')
+      calls.push(params.arguments.sqlExpression)
+      return Response.json({id,jsonrpc:'2.0',result:{content:[{type:'text',text:JSON.stringify({Result:{Value:rows[id-3]}})}]}})
+    }
+    const run=(valid=()=>true,input=keys)=>reviewInvoiceRecords(target,after,input,'test',new AbortController().signal,valid,reader)
+    return {calls,run}
+  }
+  it('uses only the intended entity and three fixed, bounded queries',async()=>{
+    const {calls,run}=prepareReader()
+    expect(await run()).toBe('matched')
+    expect(calls).toHaveLength(3)
+    for(const sql of calls){
+      expect(sql).toMatch(/^SELECT TOP 2 .* WHERE dataAreaId = 'NW02' AND /)
+      expect(sql).not.toMatch(/InvoiceAccount|Notes|Amount|\bDAT\b|USMF/i)
+    }
+    expect(calls[0]).toContain("InvoiceNumber = 'SB-1'")
+    expect(calls[1]).toContain("Num = 'SB-1' AND PurchId = 'PO-2'")
+    expect(calls[2]).toContain("PurchaseOrderNumber = 'PO-2'")
+  })
+  it('stops at the first missing, mismatched or ambiguous record',async()=>{
+    expect(await prepareReader([[]]).run()).toBe('header')
+    expect(await prepareReader([[{...header,dataAreaId:'USMF'}]]).run()).toBe('header')
+    expect(await prepareReader([[{...header,Currency:'EUR'}]]).run()).toBe('header')
+    expect(await prepareReader([[header],[{...status,ParmJobStatus:'Executed'}]]).run()).toBe('status')
+    expect(await prepareReader([[header],[status],[]]).run()).toBe('order')
+    await expect(prepareReader([[header],[status],[line,line]]).run()).rejects.toThrow()
+  })
+  it('refuses unsafe identifiers and drops stale results',async()=>{
+    const {calls,run}=prepareReader()
+    await expect(run(()=>true,{...keys,invoice:"a' OR 1"})).rejects.toThrow()
+    expect(calls).toHaveLength(0)
+    let checks=0
+    await expect(run(()=>++checks<3)).rejects.toThrow()
+    expect(calls).toHaveLength(1)
+  })
+  it('requires current setup and explicit account confirmation and consumes the session once',async()=>{
+    const read=vi.fn(async()=>'matched' as const)
+    let ready=false
+    const run=erpSession(()=>after,()=>target,async()=>account,undefined,undefined,
+      {latest:()=>undefined,save:vi.fn(),eligibleInvoice:()=>ready},undefined,undefined,undefined,read)
+    async function startInvoice(){
+      const review=await run({action:'prepare',scope:after})
+      if(review.state!=='review')throw Error()
+      const login=await run({action:'connect',scope:after,key:review.key})
+      if(login.state!=='waiting')throw Error()
+      const signed=await run({action:'status',id:login.id})
+      if(signed.state!=='confirm')throw Error()
+      return {action:'invoiceRecords',keys,id:signed.id,confirmation:signed.confirmation}
+    }
+    expect(await run(await startInvoice())).toMatchObject({state:'stopped'})
+    ready=true
+    expect(await run({...await startInvoice(),confirmation:randomUUID()})).toMatchObject({state:'stopped'})
+    expect(read).not.toHaveBeenCalled()
+    const cmd=await startInvoice()
+    expect(await run(cmd)).toMatchObject({state:'invoiceRecords',result:'matched'})
+    expect(await run(cmd)).toMatchObject({state:'stopped'})
+    expect(read).toHaveBeenCalledTimes(1)
   })
 })
