@@ -1,10 +1,16 @@
 import type { CompanyView } from '../domain/company-design'
 
 type Run=NonNullable<import('../domain/invoice-check-receipt').CheckReceipt['run']>
+function advice(routing:Run['routing']){
+  if(routing==='confirmDelivery')return 'No receipt returned. Check access and ask Receiving to confirm delivery.'
+  if(routing==='reviewReceipt')return 'Receipt returned. Accounts payable should review the quantities.'
+  return 'Receipt route unconfirmed.'
+}
 export function InvoiceOutcome({run}:{run:Run}){
   const label=(key:string)=>key==='present'?'note present':key==='absent'?'note absent':'inconclusive'
-  const verdict=run.observed==='unknown'?'Inconclusive':run.expected===run.observed?'Matched expectation':'Unexpected result'
-  return verdict+' · Expected '+label(run.expected)+' · Observed '+label(run.observed)+' · Workflow disabled'
+  const verdict=run.observed==='unknown' || run.routing==='unknown'?'Inconclusive':
+    run.expected===run.observed && run.routing!=='reviewReceipt'?'Matched expectation':'Unexpected result'
+  return verdict+' · Expected '+label(run.expected)+' · Observed '+label(run.observed)+(run.routing?' · Expected no receipt. '+advice(run.routing):'')+' · Workflow disabled'
 }
 
 export function InvoiceHistory({view,process}:{view:CompanyView;process?:string}){
@@ -25,6 +31,7 @@ export function InvoiceHistory({view,process}:{view:CompanyView;process?:string}
         <h4>{linked?.name ?? 'Former invoice process'}</h4>
         <p>{matches?'Matches this design':'Different design or target'} · {item.entity} · Company v{item.version} · Blueprint v{item.blueprintVersion}</p>
         {item.attempt && !item.attempt.disabledAt && !item.run && <p><strong>Shutdown unconfirmed. Check Studio immediately and disable the workflow if active.</strong></p>}
+        {item.investigate && <strong>Missing receipt test</strong>}
         <p>Draft verified {new Date(item.created).toLocaleString()}</p>
         {item.run ? <>
           <p><InvoiceOutcome run={item.run}/></p>
@@ -34,6 +41,7 @@ export function InvoiceHistory({view,process}:{view:CompanyView;process?:string}
           <p>{!item.attempt.executionRequested?'No run request recorded.':
             !item.attempt.observed?'Run outcome unconfirmed.':item.attempt.observed==='unknown'?'Run inconclusive.':
               'Observed note '+item.attempt.observed+' before the interruption.'}</p>
+          {item.attempt.routing && <p>{advice(item.attempt.routing)}</p>}
           {item.attempt.disabledAt && <p>Shutdown confirmed at test time · {new Date(item.attempt.disabledAt).toLocaleString()}</p>}
           <p>Review the existing run history in Studio. Do not repeat an uncertain request.</p>
         </> : <p>Draft recorded. Test and shutdown unconfirmed.</p>}

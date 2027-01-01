@@ -3689,7 +3689,7 @@ export class BlueprintStore {
       SELECT url,data,? FROM company_invoice_checks WHERE company=? AND process=? AND url=? AND data=?`)
       .run(JSON.stringify(attempt),draft.company,draft.process,draft.url,JSON.stringify(draft))
     if(inserted.changes!==1)throw new ApiError('VERSION_CONFLICT')
-    return (patch:Partial<Pick<InvoiceAttempt,'executionRequested'|'observed'|'disabledAt'>>)=>{
+    return (patch:Partial<Pick<InvoiceAttempt,'executionRequested'|'observed'|'routing'|'disabledAt'>>)=>{
       const next=invoiceAttempt.parse({...attempt,...patch})
       const updated=this.database.prepare('UPDATE invoice_check_attempts SET evidence=? WHERE url=? AND draft=? AND evidence=?')
         .run(JSON.stringify(next),draft.url,JSON.stringify(draft),JSON.stringify(attempt))

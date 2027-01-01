@@ -26,6 +26,18 @@ Use the built-in manufacturing example, US small orders, seed 1, Missing evidenc
 4. Enter the actual IDs in Composer. After confirming the sandbox and signed-in account, choose **Check records and identity** for the separate Finance reader. It checks the header reference and compares both invoice account fields in memory. A basic **Check records** result leaves these fields unverified. Both options skip attachments. To include the independent check, expand **Also look for the test note** and choose **Check records and test note** instead. It checks identity first, then queries attachment metadata by exact test name in the selected company. It compares the header in memory and requires a single internal Note. A conflict, incomplete response or unavailable entity requires investigation. Empty results mean the marker was not visible. Verify access before interpreting that result. The lookup never selects a Studio expectation for you. Stop if identity cannot be confirmed. Record whether each entity and enum is supported. Validate the workflow against the same sandbox in Studio. Review its target, finance connection and readback before authorizing the controlled run. Choose **No matching test note** only after independent verification.
 5. Compare observed and expected outcomes. Verify disabled status separately in Studio. Reopen Composer and compare Finance history with the saved Studio receipt. A draft, a definition validation, a missing row or a successful shutdown alone cannot demonstrate execution.
 
+## Test the receipt route
+
+The default Studio check only looks for the test note after checking the invoice, status and order identity. For this example, independently confirm the single order line has quantity 10 and purchase price 25, no receipt exists, no matching test note exists and the workflow connection can see receipt records in this company. Leave the option off if these conditions are uncertain.
+
+Before validation, select **Also test missing receipt routing**. Review the exact sandbox and the additional fields that Studio can retain. The verified definition checks the example quantity and price, then queries receipt rows for that company and order. Choose **No receipt or matching test note** only after independent review. The test never requests receipt contents beyond company and original order number. It cannot verify the invoice amount, match received quantities or settle the exception.
+
+- No receipt returned routes the investigation to Receiving for delivery confirmation. A lack of visibility can produce the same result.
+- One matching receipt routes the case to Accounts payable for quantity review. That is an unexpected result for this example, even when the note check matched.
+- Multiple rows, incomplete results, a changed price or quantity, or missing run evidence leave the result inconclusive. Review the existing run before taking any action.
+
+The workflow only records advice. No one receives a message. Studio support for the receipt query and its field representations still requires a connected test.
+
 ## If a test stops unexpectedly
 
 Reopen the company and check **Finance configuration → Previous Studio checks**. Composer saves the request before activation and records the run request, note observation and confirmed shutdown separately. These entries do not contain the invoice or order number. A request only shows intent. A note observation alone cannot prove shutdown. If the workflow state is uncertain, check the linked workflow in the original sandbox immediately and disable it if active. If creation stopped before the link was saved, use the generated workflow name in the recovery notice to search Studio.

@@ -21,6 +21,8 @@ For a company you created without a blueprint, choose **Use Core Finance**. Revi
 
 This experimental lookup has simulated coverage only. The basic check skips account fields. **Check records and identity** additionally verifies that a header reference is present and the draft and status have the same nonempty invoice account. Composer compares these fields in memory and returns only the outcome. Neither option reads notes, creates transactions or guarantees that the Studio connection sees the same records. Confirm the expected note outcome independently before running the workflow. If no qualifying test record exists, prepare one separately in that same sandbox company before proceeding.
 
+For the [missing receipt example](invoice-sandbox-example.md), the optional **Check records and test note** adds a separate Finance metadata lookup. Verify receipt visibility separately. **Also test missing receipt routing** adds a read-only Studio branch that recommends a human review. This experimental branch has synthetic coverage only. It never sends a request, runs an agent or writes to Finance.
+
 After a sandbox invoice check, open **Finance configuration → Refresh local history → Previous Studio checks**. The saved draft and test results appear alongside Finance build history. Check the design and target match separately from the expected outcome and shutdown confirmation. A matching design can still have an unexpected result. A draft alone proves neither test completion nor shutdown. Open Studio to check current status.
 
 **First visit?** [Set up Composer](#local-setup), then [walk through a
