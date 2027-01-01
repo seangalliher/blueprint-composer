@@ -129,7 +129,7 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
         }).catch(()=>end(job))
         return {state:'waiting',id:job.id}
       } catch {
-        return stopped('Ask an administrator to check erp-mcp.json in the local workspace. A dedicated Finance sandbox registration is required.')
+        return stopped('Open Settings → Connections → Dynamics 365 Finance to review the sandbox mapping (erp-mcp.json). A dedicated Finance sandbox registration is required.')
       }
     }
     const job=current

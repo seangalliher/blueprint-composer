@@ -2390,7 +2390,10 @@ Dynamics ERP mcp.tools and device sign-in allowed by tenant policy.
 Use a least-privileged read-only user. Leave this feature disabled if any
 prerequisite is unavailable. Never put secrets or tokens in the file.
 
-In the private Windows workspace create
+In the desktop app open **Settings → Connections → Dynamics 365 Finance → Set up a Finance sandbox**.
+Enter the approved hostname, Power Platform environment ID, tenant and application IDs and an existing lookup company code. Review and confirm the sandbox before saving. This stores the mapping locally without signing in. A saved mapping does not verify access or grant deployment permissions. The app will not overwrite an existing file or create a mapping alongside existing write permits.
+
+Alternatively, in the private Windows workspace create
 `%LOCALAPPDATA%\ProcessBlueprintComposer\workspace\erp-mcp.json`.
 Replace every placeholder. Confirm the Finance host and Power Platform
 environment ID belong to the same sandbox. Composer relies on that mapping.

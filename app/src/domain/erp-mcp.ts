@@ -9,6 +9,7 @@ export const registration = z.strictObject({
 })
 
 export type Registration = z.infer<typeof registration>
+export type MappingState={state:'configured';target:Registration}|{state:'empty'|'blocked'|'invalid'|'desktop'}
 export const directComparison=z.strictObject({
   country:z.boolean(),currency:z.boolean(),calendar:z.boolean(),ledger:z.boolean(),
 })

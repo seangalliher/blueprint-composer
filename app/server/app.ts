@@ -15,6 +15,7 @@ import { GenerationWorker, type DomainValidator } from './jobs.js'
 import { loadExcelJs } from './spreadsheet.js'
 import { buildReference, connectorSetup } from './desktop-build.js'
 import { buildProgress } from './build-progress.js'
+import { financeMapping } from './finance-mapping.js'
 import { creationEnabled, erpSession, readRegistration } from './erp-mcp.js'
 import { ledgerSelection } from '../src/domain/ledger-check.js'
 import { runSetupCheck, type SetupCheckReport } from './setup-check.js'
@@ -518,6 +519,16 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     previous:(scope,target)=>store.creationAttempt(scope,target),
     save:entry=>store.saveCreationAttempt(entry),
     enabled:(scope,target,user)=>creationEnabled(configuration.dataDirectory,scope,target,user),
+  })
+  app.post('/api/finance/mapping',(req,res)=>{
+    res.setHeader('Cache-Control','no-store')
+    if(!req.headers.origin || !configuration.allowedOrigins.has(req.headers.origin) || !req.is('application/json') ||
+      req.headers.origin!=='http://'+req.headers.host || !['127.0.0.1:'+configuration.port,'localhost:'+configuration.port].includes(req.headers.host ?? '')){
+      res.status(403).json({state:'blocked'})
+      return
+    }
+    if(!packaged || oidcAuthenticator)return res.json({state:'desktop'})
+    res.json(financeMapping(configuration.dataDirectory,req.body))
   })
   app.post('/api/erp-mcp',async (req,res)=>{
     res.setHeader('Cache-Control','no-store')

@@ -69,3 +69,7 @@ This is a design goal. The Alpha proof covers one Finance baseline and one linke
 ## Company-bound invoice validation
 
 Validate only the explicitly selected, unchanged copy of the bundled vendor invoice workflow. Use a Finance-only duplicate marker check as the first integration test. This proves a limited path through the process. It cannot represent the entire resolution workflow. Require matching setup evidence for both the legal entity and ledger, then a current comparison after process adoption. Pin the environment, host, model and design versions and recheck after Studio validation. No implicit demo company, free-form target override, approval or creation token.
+
+## First-time Finance mapping
+
+The local desktop app can save one administrator-approved Finance sandbox mapping under Settings → Connections. Require a same-origin request, explicit review and a new file. Never replace a mapping, repair a malformed file automatically or enable an existing write permit. Only store the public client and target identifiers. This does not register an Entra application, attest that a host is a sandbox, request credentials or authorize ERP activity. Existing installations retain their private mapping. Changes to it remain administrator-managed.

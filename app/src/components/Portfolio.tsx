@@ -18,6 +18,7 @@ import { BPC_END_TO_END_AREAS } from '../domain/bpc-taxonomy'
 import { invoiceRehearsal, organizationRecords, sampleLink, sampleOrganization, summarizeAreas } from '../ui/portfolio'
 import { requestJson } from '../ui/workbench'
 import { navigationSearch, type NavigationContext } from '../ui/navigation'
+import { FinanceMapping } from './FinanceMapping'
 import { InstalledVersion } from './InstalledVersion'
 import { StudioHome, type CompanyLayer } from './StudioHome'
 import type { Stage } from './ProcessLifecycle'
@@ -910,7 +911,8 @@ export function Portfolio() {
                 {' · '}<a href="https://composerblueprints.com/#explorer" target="_blank" rel="noreferrer">Composer Blueprints ↗</a></p>
               <p>Previously Blueprint Composer and Process Blueprint Composer. Your existing files still use the same workspace.</p>
             </details></article></>}
-          {page === 'Connections' && <article><h2>Connections</h2><p>Copilot Studio</p>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode}/></Suspense>}</article>}
+          {page === 'Connections' && <article><h2>Connections</h2>{sample ? <p>Connections are disabled in the sample organization.</p> : <Suspense fallback="Loading connections…"><Studio mode={data.mode} heading="h3"/></Suspense>}</article>}
+          {page==='Connections' && !sample && <FinanceMapping/>}
           {page === 'Diagnostics' && <article><h2>Workspace diagnostics</h2>{sample ? <p>Exit the sample organization to check your setup.</p> : <Suspense fallback="Checking setup…"><Setup refreshToken={refresh}/></Suspense>}</article>}
           {page === 'Help & tours' && <article><h2>Explore Northwind</h2><p>Follow an invoice exception through a sample company. No sign-in required.</p><button className="pf-primary" onClick={visitSample}>Start tour</button>
             {!sample && <><h3>Tour Summit Pumps</h3><p>Trace a split delivery from the dock to Finance, make the review decision and try a different staffing plan. No connection or workspace changes required.</p>
