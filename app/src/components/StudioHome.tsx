@@ -4,6 +4,7 @@ import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
+import { financePaths } from '../domain/company-design'
 import { FinancePreview } from './FinancePreview'
 import { FinanceModel, type FinanceFocus } from './FinanceModel'
 import { CompanyProcessMap } from './CompanyProcessMap'
@@ -237,6 +238,11 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const fit=org && design && bundle ? collectionFit(company,design,directory,records,blueprints,origins) : undefined
   const existing=current && org && adoptions.find(a=>a.companyId===company && a.sourceId===current.id)
   const groups=[...new Set(pool.map(p=>p.businessArea))].sort()
+  const areas=[...new Set<string>([...financePaths.filter(path=>planned.includes(path)),...groups])]
+  const inspectSettings=(path:string)=>{
+    if(path==='Order to cash'){overview();reviewPlan(true)}
+    else setSetup(path==='Record to report'?'ledger':{key:'payables'})
+  }
   const index=companyIndex(library?undefined:org,local,blueprints,plans,origins,assets.items)
   const allObjects=[...index.objects.values()]
   const object=index.objects.get(mode.object)
@@ -251,7 +257,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const select=(id:string)=>{reviewPlan(false);if(!library)update({object:'',lens:related.has(id)?overlay.key:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
   const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);collapse(false);focusArea('');if(!library)update({object:''})}}/>
   const overview=(area='')=>{reviewPlan(false);focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
-  const tree=[...new Set([...planned,...groups])].map(area=>{
+  const tree=areas.map(area=>{
     const enabled=planned.some(path=>path===area) && !term
     const group=visible.filter(p=>p.businessArea===area)
     return (enabled || group.length>0) && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea || area===areaFocus}>
@@ -376,7 +382,13 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const floor=groups.includes(areaFocus)?areaFocus:''
   const scope=floor?local.filter(p=>p.businessArea===floor):local
   const scopedMatches=visible.filter(p=>(!floor || p.businessArea===floor) && (!object && mode.lens==='All' || related.has(p.id)))
-  const areaList=floor?[floor]:groups
+  const areaList=floor?[floor]:areas
+  const showPlanned=!floor && !object && !term && mode.lens==='All'
+  const inspectArea=(area:string)=>{
+    if(!groups.includes(area))return inspectSettings(area)
+    focusArea(area)
+    navigate(company)
+  }
   const linked=scope.reduce((total,p)=>total+p.workflows.length,0)
   const steps=scope.reduce((total,p)=>total+(blueprints.find(b=>b.id===p.blueprintId)?.nodes.filter(n=>n.kind==='agent').length??0),0)
   return <div className="studio-home model-desk">
@@ -434,10 +446,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
                 <button aria-pressed={!seePlan} onClick={()=>reviewPlan(false)}><Box/>Building</button>
                 <button aria-pressed={seePlan} onClick={()=>reviewPlan(true)}>Finance configuration</button>
               </div>}
-              {!seePlan && <FinancePreview saved paths={planned} disabled={false} toggle={path=>{
-                if(path==='Order to cash')reviewPlan(true)
-                else setSetup(path==='Record to report'?'ledger':{key:'payables'})
-              }}/>}
+              {!seePlan && <FinancePreview saved paths={planned} disabled={false} toggle={inspectSettings}/>}
               <div hidden={!seePlan}><FinanceModel refreshBuild={()=>reloadBuild(n=>n+1)} view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/></div>
             </> : local.length>0 ? <>
             <div className="desk-modes" role="group" aria-label="Process view">
@@ -452,9 +461,11 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
               : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current?.id} choose={select} failed={handoffs.failed}/>
               : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
-                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>
+                (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={areas} showPlanned={showPlanned} visible={scopedMatches} selected={current?.id} select={select} inspect={inspectArea}/>
               : <div className="desk-plan">{areaList.map(area=>{
                 const inArea=scopedMatches.filter(p=>p.businessArea===area)
+                if(showPlanned && !groups.includes(area))return <section key={area}><h3>{area}</h3>
+                  <button onClick={()=>inspectSettings(area)}><Building2/>Review planned settings</button></section>
                 return inArea.length>0 && <section key={area}><h3>{area}</h3>{inArea.map(p=>
                   <button key={p.id} aria-pressed={p.id===selection} onClick={()=>select(p.id)}><Network/><span>{p.name}<small>{p.ownerRole}{counts.has(p.id) && <b> · {overlay.name} · {counts.get(p.id)}</b>}</small></span></button>)}</section>
               })}</div>}
@@ -488,7 +499,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
           </div>}
           {local.length>0 && <><h3>{floor?'Processes':'Business areas'}</h3>
             {floor?scopedMatches.map(p=><button key={p.id} onClick={()=>select(p.id)}><Network/>{p.name}<ArrowRight/></button>):
-              groups.filter(a=>scopedMatches.some(p=>p.businessArea===a)).map(a=><button key={a} onClick={()=>{focusArea(a);navigate(company)}}><Layers/>{a}<ArrowRight/></button>)}</>}
+              areas.filter(a=>showPlanned || scopedMatches.some(p=>p.businessArea===a)).map(a=><button key={a} onClick={()=>inspectArea(a)}><Layers/>{a}{!groups.includes(a) && " · Planned"}<ArrowRight/></button>)}</>}
           {mode.lens!=='All' && <p role="status">{scopedMatches.length} of {scope.length} processes match X-Ray.</p>}
           <h3>Business direction</h3>
           <button onClick={()=>showLayer('Strategy')}><Target/>View company strategy <ArrowRight/></button>

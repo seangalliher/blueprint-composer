@@ -6,6 +6,15 @@ describe('company cutaway',()=>{
   const local=areas.flatMap((businessArea,index)=>Array.from({length:index===4?19:2},(_,i)=>({
     businessArea,id:businessArea+i,name:'Same title',blueprintId:'missing',workflows:[],privateData:'do not render',
   })))
+  it('retains the planned ledger floor without inventing a room when the first process is added',()=>{
+    const invoice={...local[0],businessArea:'Source to pay',id:'invoice'}
+    const floors=companyFloors(['Record to report','Source to pay'],[invoice],new Set([invoice.id]),[])
+    const rendered=sceneWindow(floors,invoice.id)
+    expect(rendered.map(f=>[f.level,f.name,roomCenters(f).length])).toEqual([
+      [1,'Record to report',0],[2,'Source to pay',1],
+    ])
+    expect(rendered[1].rooms[0]).toMatchObject({id:'invoice',number:1})
+  })
   it('keeps room numbers and levels when filtering duplicate titles and showing an incomplete design',()=>{
     const floors=companyFloors(areas,local,new Set(['Finance1']),[])
     const visible=sceneWindow(floors,'Sales1')

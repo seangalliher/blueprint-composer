@@ -83,8 +83,9 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
   return <circle className="route-transfer" ref={dot} r="8" data-paused-fraction={leg.since===undefined?leg.elapsed/leg.duration:undefined}/>
 }
 
-export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg,shared,area,areas,local,visible,designs,selected,select,inspect}:{
+export function CompanyCutaway({compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,areas,local,visible,designs,selected,select,inspect}:{
   compact?:boolean
+  showPlanned?:boolean
   company:string
   angles:RefObject<Map<string,number>>
   overlay:ReturnType<typeof roomLayer>
@@ -214,8 +215,8 @@ export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg
         </button>
       })}
       <div className="scene-floors">
-        {levels.map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.rooms.some(room=>room.id===selected && room.matched)}>
-          Floor {floor.level} · {floor.name}
+        {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.rooms.some(room=>room.id===selected && room.matched)}>
+          Floor {floor.level} · {floor.name}{!floor.rooms.length && " · Planned"}
         </button>)}
       </div>
     </div>
@@ -235,6 +236,10 @@ export function CompanyCutaway({compact,company,angles,overlay,counts,routes,leg
     </div>}
     {floors.map(floor=>{
       const rooms=floor.rooms.filter(room=>room.matched)
+      if(showPlanned && !floor.rooms.length)return <section key={floor.name} aria-label={floor.name}>
+        <h3>Floor {floor.level} · {floor.name}</h3>
+        <button onClick={()=>inspect(floor.name)}>Review planned settings</button>
+      </section>
       if(!rooms.length)return null
       return <section key={floor.name} aria-label={floor.name}>
         <h3>Floor {floor.level} · {floor.name}</h3>
