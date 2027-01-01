@@ -5,8 +5,9 @@ import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
 import { FinanceModel, type FinanceFocus } from './FinanceModel'
+import { CompanyProcessMap } from './CompanyProcessMap'
 import { CompanyInvoiceCheck } from './CompanyInvoiceCheck'
-import { InvoiceLibraryEntry } from './InvoiceLibraryEntry'
+import { InvoiceLibraryEntry, InvoiceScope } from './InvoiceLibraryEntry'
 import { FinanceStarter } from './FinanceStarter'
 import { CompanyDesign } from './CompanyDesign'
 import type { CompanyView } from '../domain/company-design'
@@ -100,6 +101,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   blocked:boolean
 }) {
   const [term,search]=useState('')
+  const [showMap,mapView]=useState(false)
   const [areaFocus,focusArea]=useState('')
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
@@ -280,7 +282,9 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           <h2>{current.name}</h2>
           {!library && related.has(current.id) && <RoomContents items={related.get(current.id)!} choose={chooseObject} lens={mode.lens}/>}
-          <p>{current.outcome.description}</p>
+          {library && bundle?.collection.id==='vendor-invoice-exceptions'
+            ? <InvoiceScope collection={bundle.collection} fit={fit} existing={!!existing} company={org?companyName:undefined}/>
+            : <p>{current.outcome.description}</p>}
           {!library && org && <ProcessHandoffs editing={rehearsal.editing} key={JSON.stringify([company,current.id,current.version,design.version,org.version])}
             org={org} model={handoffs} source={current} local={local} blocked={blocked || rehearsal.active}
             select={id=>{search('');focusArea('');update({object:'',lens:'All'});navigate(company,false,id)}}/>}
@@ -415,13 +419,15 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
           {plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
             <FinanceModel refreshBuild={()=>reloadBuild(n=>n+1)} view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/> : local.length>0 ? <>
             <div className="desk-modes" role="group" aria-label="Process view">
-              <button aria-pressed={spatial} onClick={()=>setSpatial(true)}><Box/>3D Explorer</button>
-              <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}><ListTree/>Hierarchy</button>
+              <button aria-pressed={!showMap && spatial} onClick={()=>{mapView(false);setSpatial(true)}}><Box/>3D Explorer</button>
+              <button aria-pressed={showMap} onClick={()=>mapView(true)}><Network/>Process map</button>
+              <button aria-pressed={!showMap && !spatial} onClick={()=>{mapView(false);setSpatial(false)}}><ListTree/>Hierarchy</button>
               {rehearsal.controls}
               <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,object:''});navigate(company)}}/>
             </div>
             {rehearsal.panel}
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
+              : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current?.id} choose={select} failed={handoffs.failed}/>
               : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
                 (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>

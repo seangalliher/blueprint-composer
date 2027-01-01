@@ -1,0 +1,13 @@
+.company-map{min-height:320px;display:flex;flex:1;flex-direction:column;min-width:0}
+.company-map-info,.company-map details{padding:10px 16px;color:var(--pbc-text-muted);font-size:13px;background:var(--pbc-surface);overflow-wrap:anywhere}
+.company-map summary{cursor:pointer;color:var(--pbc-link)}
+.company-map-scroll{overflow:auto;flex:1;padding:8px}
+.company-map-sheet{position:relative;margin:0 auto}
+.company-map-area{box-sizing:border-box;position:absolute;border:1px solid var(--pbc-border);border-radius:14px;padding:6px 12px;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--pbc-surface)}
+.pf .company-map-sheet>svg{width:100%;height:100%;position:absolute;inset:0;color:var(--pbc-link)}
+.company-map-link,.pf .company-map-sheet button:not(.modal *){position:absolute;transform:translate(-50%,-50%);overflow-wrap:anywhere;white-space:normal;line-height:1.3}
+.company-map-link{background:var(--pbc-surface);color:var(--pbc-link);font-size:13px;text-align:center;width:128px;padding:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pf .company-map-sheet button:not(.modal *){box-sizing:border-box;width:158px;height:84px;display:flex;flex-direction:column;align-items:start;justify-content:center;gap:4px;font-size:14px;text-align:left;background:var(--pbc-bg-elevated);border:1px solid var(--pbc-border);box-shadow:0 2px 4px var(--pbc-border)}
+.pf .company-map-sheet button:not(.modal *):is([aria-pressed=true],:hover){border-color:var(--pbc-link);background:var(--pbc-accent-soft);color:var(--pbc-link)}
+.company-map-sheet b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.company-map-sheet small{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--pbc-text-muted)}

@@ -1,8 +1,40 @@
 import { useEffect, useRef, useState } from 'react'
+import type { Collection } from '../domain/collections'
+import type { collectionFit } from '../domain/collection-fit'
 import { invoiceStarter } from '../domain/library-pack'
 import { getSeedBlueprints } from '../domain/seeds'
 import type { ProcessPack } from '../domain/process-packs'
 import { requestJson } from '../ui/workbench'
+
+export function InvoiceScope({collection,fit,company,existing}:{
+  collection:Collection;fit:ReturnType<typeof collectionFit>;company?:string;existing:boolean
+}){
+  const {workflow,agent,app,skill,businessSkill}=collection.assets
+  return <section className="invoice-scope" aria-label="Invoice blueprint scope">
+    <div><strong>What it does</strong>
+      <p>{skill.purpose} {agent.purpose}</p>
+    </div>
+    <div><strong>Included in the design</strong>
+      <ul>
+        <li>{workflow.name} · {workflow.target} workflow</li>
+        <li>{agent.name} · AI agent</li>
+        <li>{app.name} · app</li>
+        <li>{skill.name} · skill</li>
+        <li>{businessSkill.name} · business skill</li>
+      </ul>
+    </div>
+    <div><strong>{company?'In '+company:'Company fit'}</strong>
+      <p>{!company?'Select a destination to check existing designs.':existing?'This process already has a company draft.':
+        !fit || fit.invalid?'Check the required designs before adding this process.':
+        fit.uses.length?'Also referenced by '+fit.uses.map(u=>u.name).join(', ')+'. Review differences below.':
+        'No other process references this collection.'}</p>
+    </div>
+    <div><strong>Review and limits</strong>
+      <p>{workflow.reviewer} · {workflow.policy}</p>
+      <p>Adding a draft does not deploy components, grant access or change Finance records.</p>
+    </div>
+  </section>
+}
 
 export function InvoiceLibraryEntry({disabled,review}:{disabled:boolean;review:(id:string)=>void}) {
   const [busy,lock]=useState(false)
@@ -32,7 +64,7 @@ export function InvoiceLibraryEntry({disabled,review}:{disabled:boolean;review:(
   return <details>
     <summary>Vendor invoice exceptions</summary>
     <p>Compare the invoice with orders and receipts. Prepare a note for human review.</p>
-    <p>Save the starter once in your local library. Review the shared version before adding a company draft. No deployment.</p>
+    <p>The starter never posts invoices or releases payments. Saving it adds a local library copy only.</p>
     <button disabled={disabled || busy} onClick={prepare}>{busy?'Opening…':'Save and review blueprint'}</button>
     {failed && <p role="alert">Could not open the starter. Check your local library before retrying.</p>}
   </details>
