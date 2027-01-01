@@ -658,7 +658,11 @@ it('never treats simulated, misplaced, expired or changed evidence as current pe
   const report = enterpriseReports([{entry:changed,journal}], 0, now)
   expect(report.reportingCompanies).toBe(0)
   expect(report.reports[0].sample).toBeNull()
-  expect(report.themes.map(t=>t.topic)).toEqual(['Incomplete evidence','Check deployment'])
+  expect(report.reports[0].historical).toBe(true)
+  expect(report.attentionCompanies).toBe(0)
+  const drift = structuredClone(entry)
+  drift.p.workflows[0].serviceRevision = 'new'
+  expect(enterpriseReports([{entry:drift,journal}],0,now).themes.map(t=>t.topic)).toEqual(['Incomplete evidence','Check deployment'])
   const mid = Date.parse('2026-01-02T00:00:00Z')
   for (const [start,end] of [[0,mid],[mid,now]]) {
     expect(enterpriseReports([{entry,journal}],start,end).reports[0].sample).toBeNull()

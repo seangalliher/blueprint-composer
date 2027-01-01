@@ -45,6 +45,7 @@ import { saveCollectionSummary, readCollectionSummary } from './structure-collec
 import type { EnterpriseIndex, EnterpriseSnapshot } from '../src/domain/enterprise-history.js'
 import { ownershipProblem, responsibilityProblem, structure } from '../src/domain/ownership.js'
 import { traceGoals } from '../src/domain/goal-trace.js'
+import { enterpriseReports } from '../src/domain/enterprise-reports.js'
 import { goalEvidence } from '../src/domain/goal-evidence.js'
 import { reviewInput, assess as assessOutcome } from '../src/domain/outcome-review.js'
 import { designKey, goalItems, type HistoricalReading, type GoalSnapshot } from '../src/domain/goal-history.js'
@@ -3827,6 +3828,29 @@ export class BlueprintStore {
     })
   }
 
+  enterpriseInvoiceReports(days: 30 | 90 | 365, now = Date.now()) {
+    const directory = this.directory()
+    const since = now - days * 86400000
+    const byProcess = new Map<string, Improvement[]>()
+    for (const row of this.database.prepare('SELECT record FROM invoice_journal ORDER BY rowid DESC').all()) {
+      const item = JSON.parse(String(row.record)) as Improvement
+      if (item.action.kind !== 'Optimize') continue
+      const items = byProcess.get(item.process) ?? []
+      items.push(item)
+      byProcess.set(item.process, items)
+    }
+    const sources = directory.adoptions.flatMap(({ companyId, processId, blueprintId }) => {
+      const history = byProcess.get(processId)
+      if (!history?.some(row => row.company === companyId && row.blueprint === blueprintId)) return []
+      const p = this.getProcess(processId)
+      if (!p || p.blueprintId !== blueprintId) return []
+      const entry = { companyId, p, b: this.getBlueprint(blueprintId) }
+      return [{ entry, journal: this.withInvoiceChecks(p, companyId, directory.adoptions, journal(history, companyId, p)) }]
+    })
+    const { reports, reportingCompanies, attentionCompanies, themes } = enterpriseReports(sources, since, now)
+    return { since, now, reports, hasHistory: sources.some(s => s.journal.history.some(h => h.baseline?.trace.source === 'observed' || h.later?.trace.source === 'observed')), reportingCompanies, attentionCompanies, themes: themes.map(({ topic, companies }) => ({ topic, companies })) }
+  }
+
   invoiceJournal(id:string) {
     const p=this.getProcess(id)
     const {adoptions}=this.directory()
@@ -3834,6 +3858,11 @@ export class BlueprintStore {
     if(!company||!p)throw new ApiError('VERSION_CONFLICT')
     const rows=this.database.prepare('SELECT record FROM invoice_journal ORDER BY rowid DESC').all()
     const result=journal(rows.map(row=>JSON.parse(String(row.record)) as Improvement),company,p)
+    return this.withInvoiceChecks(p, company, adoptions, result)
+  }
+
+  private withInvoiceChecks(p: Parameters<typeof journal>[2], company: string, adoptions: ReturnType<BlueprintStore['directory']>['adoptions'], result: ReturnType<typeof journal>) {
+    const id = p.id
     const checks=this.studioChecks(company,p)
     if (checks.length) result.studioChecks=checks
     // Project only disputes on this process's current targets. Never copy a peer's links or checks.

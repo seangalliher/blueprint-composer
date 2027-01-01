@@ -1,4 +1,5 @@
 import { ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
 import { useState, type RefObject, type ReactNode } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -126,6 +127,7 @@ export function StudioHome({angles,traceReturn,choice,setChoice,plans,refresh,sp
       </div>
       <Building/>
     </div>
+    {companies.length>0 && !sample && <EnterpriseReports directory={directory} records={records} navigate={navigate}/>}
     {companies.length>0 && <section>
       <div className="pf-between"><h2>Open a company</h2>
         {companies.length>4 && <input type="search" aria-label="Find a company" placeholder="Name or entity" value={term} onChange={e=>{search(e.target.value);focusArea('')}}/>}

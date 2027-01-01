@@ -618,6 +618,10 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.json(result)
   })
   app.post('/api/invoice-journal/:id/review', (req, res) => res.json(store.reviewOutcome(req.params.id, req.body)))
+  app.get('/api/enterprise-invoice-reports', (req, res) => {
+    const days = req.query.days
+    res.set('Cache-Control', 'no-store').json(store.enterpriseInvoiceReports(days === '365' ? 365 : days === '90' ? 90 : 30))
+  })
   app.get('/api/invoice-journal/:id',(req,res)=>res.json(store.invoiceJournal(req.params.id)))
   app.post('/api/invoice-journal/:id',(req,res)=>res.json(store.recordFollowup(req.params.id,req.body)))
   app.post('/api/invoice-design', (req,res)=>res.json(store.reviewInvoiceDesign(req.body)))

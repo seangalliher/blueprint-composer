@@ -99,6 +99,33 @@ it('reads only a single machine policy value with the expected format', async ()
   expect(policy.parseReviewPolicy(value.replace('REG_SZ', 'REG_EXPAND_SZ'))).toBeUndefined()
   expect(await policy.installedReviewerKey('shared')).toBeUndefined()
 })
+it('summarizes local case evidence after restart without exposing case IDs or another company', () => {
+  const directory = mkdtempSync(join(tmpdir(),'enterprise-reports-'))
+  try {
+    const { trace, select } = retained(directory)
+    const store = new BlueprintStore(directory, getSeedBlueprints())
+    try {
+      store.saveCompany({ name:'No evidence', entity:'', version:1 })
+      const now = Date.parse('2026-03-01T00:00:00Z')
+      expect(store.enterpriseInvoiceReports(30, now).reports).toEqual([])
+      const report = store.enterpriseInvoiceReports(90, now)
+      expect(report.reports).toHaveLength(1)
+      expect(report.reports[0]).toMatchObject({
+        reference:select.reference, company:trace.company, process:trace.process, stage:'baseline',
+      })
+      expect(report.attentionCompanies).toBe(0)
+      expect(report.reports[0].historical).toBe(true)
+      expect(JSON.stringify(report)).not.toContain(trace.records[0].case)
+      expect(JSON.stringify(report)).not.toContain(trace.deployment)
+      expect(store.enterpriseInvoiceReports(90, now)).toEqual(report)
+    } finally {
+      store.close()
+    }
+  } finally {
+    rmSync(directory, { recursive:true, force:true })
+  }
+})
+
 function retained(directory: string) {
   const store = new BlueprintStore(directory, getSeedBlueprints())
   try {
@@ -239,6 +266,28 @@ function qualityFixture(directory: string) {
     store.close()
   }
 }
+it('separates historical baselines from follow-up outcomes on Home', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'enterprise-followup-'))
+  try {
+    const { trace } = qualityFixture(directory)
+    const store = new BlueprintStore(directory, getSeedBlueprints())
+    try {
+      const report = store.enterpriseInvoiceReports(90, Date.parse('2026-03-01T00:00:00Z'))
+      expect(report.reportingCompanies).toBe(1)
+      expect(report.attentionCompanies).toBe(1)
+      expect(report.themes).toEqual([{ topic: 'Incorrect outcomes', companies: 1 }])
+      expect(report.reports).toMatchObject([
+        { stage: 'later', sample: { correct: trace.records.length - 1 }, historical: false },
+        { stage: 'baseline', sample: null, historical: true, themes: [] },
+      ])
+    } finally {
+      store.close()
+    }
+  } finally {
+    rmSync(directory, { recursive:true, force:true })
+  }
+})
+
 it('rechecks shared Studio evidence before comparing quality or planning from a reviewed sample',()=>{
   const directory=mkdtempSync(join(tmpdir(),'shared-outcome-'))
   try {

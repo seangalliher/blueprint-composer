@@ -1,0 +1,8 @@
+.enterprise-reports{display:grid;gap:10px;min-width:0;padding:16px;border:1px solid var(--pbc-border);border-radius:16px;background:var(--pbc-surface);overflow-wrap:anywhere}
+.enterprise-reports .report-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.enterprise-reports .report-line strong{margin-right:auto}
+.enterprise-reports .report-line button[aria-expanded=true]{background:var(--pbc-accent-soft);color:var(--pbc-link)}
+.enterprise-reports .report-items article{display:grid;justify-items:start;gap:6px;padding:14px;border:1px solid var(--pbc-border)}
+.enterprise-reports .report-items summary{cursor:pointer;color:var(--pbc-link)}
+.enterprise-reports .report-items,.enterprise-reports details{max-width:100%;min-width:0}
+.enterprise-reports .report-line button{max-width:100%;white-space:normal;text-align:left}

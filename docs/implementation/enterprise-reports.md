@@ -2,7 +2,11 @@
 
 The first reporting source for #118 is the local invoice improvement journal.
 The Home study uses fictional reporting data. The domain function
-`enterpriseReports` is ready for integration and does not query a tenant.
+`enterpriseReports` feeds Home through the local /api/enterprise-invoice-reports endpoint.
+It does not query a tenant. Home hides the panel in sample mode and in
+workspaces with no operator reports. Select 30, 90 or 365 days to review
+coverage. Expand a theme for current exceptions or the coverage button
+for all retained samples. Open process returns to the company model.
 
 Supply one scoped process entry and its journal per adoption, with inclusive
 start and end timestamps in milliseconds. Report only companies that have
@@ -18,7 +22,8 @@ comparing this count to all companies in the directory.
   a count of successful workflows as savings.
 * Simulations and expired samples are excluded. Revision conflicts, future
   events and samples spanning the period boundary cannot supply readings.
-  Keep those items available for evidence review.
+  Keep those items available for evidence review. An earlier process or
+  blueprint revision stays in history without raising a deployment alert.
 * Theme counts describe evidence in the period. They do not establish root
   causes, unresolved incidents or missed targets. A route difference means
   the recorded path differed from replay. A repeat alone is insufficient.

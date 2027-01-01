@@ -18,14 +18,15 @@ export function enterpriseReports(sources: Source[], since: number, now: number)
       const { incorrect, unknown } = sampleMeasures(row.sample)
       const themes: Topic[] = []
       const current = row.revisionCurrent && row.last <= now && row.first >= since && row.first <= row.last
-      if (!row.revisionCurrent) themes.push('Check deployment')
-      if (row.gaps.length || !current) themes.push('Incomplete evidence')
+      const historical = row.gaps.includes('Process or blueprint changed')
+      if (!historical && !row.revisionCurrent) themes.push('Check deployment')
+      if (!historical && (row.gaps.length || !current)) themes.push('Incomplete evidence')
       if (current && incorrect) themes.push('Incorrect outcomes')
       if (current && deviations) themes.push('Route differences')
       return [{
         company: entry.companyId, process: entry.p.id, reference: row.reference, stage: row.stage,
         environment: row.identity?.environmentId, workflow: row.identity?.workflowId,
-        first: row.first, last: row.last, themes,
+        first: row.first, last: row.last, historical, themes,
         sample: current ? { count, population, correct, unknown, deviations } : null,
       }]
     }),
