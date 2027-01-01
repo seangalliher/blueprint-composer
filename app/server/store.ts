@@ -13,6 +13,7 @@ import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-fol
 import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
 import { attempt, type Attempt, type CreationScope } from '../src/domain/finance-creation.js'
 import { directReceipt, type Registration } from '../src/domain/erp-mcp.js'
+import { checkReceipt,type CheckReceipt } from '../src/domain/invoice-check-receipt.js'
 import { financeOrigin, financeRequest, financeStarter } from '../src/domain/core-finance-starter.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
@@ -276,6 +277,7 @@ export class BlueprintStore {
         CREATE INDEX IF NOT EXISTS studio_history_scope ON studio_comparison_history(company,process,environment,workflow,sequence);
         CREATE TABLE IF NOT EXISTS finance_ledger_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
         CREATE TABLE IF NOT EXISTS finance_creation_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
+        CREATE TABLE IF NOT EXISTS company_invoice_checks(company TEXT NOT NULL, process TEXT NOT NULL, url TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS direct_finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
         CREATE INDEX IF NOT EXISTS finance_checks_company ON finance_checks(company,revision);
@@ -3675,6 +3677,24 @@ export class BlueprintStore {
       this.database.prepare('INSERT OR REPLACE INTO direct_finance_checks VALUES (?,?,?)')
         .run(scope.id,scope.version,JSON.stringify(receipt))
     })
+  }
+
+  recordInvoiceCheck(value:CheckReceipt){
+    const entry=checkReceipt.parse(value)
+    if(!entry.run){
+      this.database.prepare('INSERT INTO company_invoice_checks VALUES (?,?,?,?)')
+        .run(entry.company,entry.process,entry.url,JSON.stringify(entry))
+      return
+    }
+    const initial=checkReceipt.parse({...entry,run:undefined})
+    const update=this.database.prepare('UPDATE company_invoice_checks SET data=? WHERE company=? AND process=? AND url=? AND data=?')
+      .run(JSON.stringify(entry),entry.company,entry.process,entry.url,JSON.stringify(initial))
+    if(update.changes!==1)throw new ApiError('VERSION_CONFLICT')
+  }
+
+  invoiceChecks(company:string){
+    return this.database.prepare('SELECT data FROM company_invoice_checks WHERE company=? ORDER BY rowid DESC LIMIT 50')
+      .all(company).map(row=>checkReceipt.parse(JSON.parse(String(row.data))))
   }
 
   async invoiceBinding(input:{company:string;process:string;version:number;fingerprint:string;blueprintVersion:number},target:Registration){

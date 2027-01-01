@@ -1,3 +1,4 @@
+import { expectation,type CheckReceipt } from '../../src/domain/invoice-check-receipt.js'
 import { readRegistration } from '../erp-mcp.js'
 import { SwitchCheckError } from './invoice-replay.js'
 import { fixedFrequency, validateSchedule } from './schedule-check.js'
@@ -342,8 +343,25 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       return {target, flow, dataset, selected, scope, plan:{blueprintId:'ledger-'+scope.id,blueprintVersion:scope.version}}
     })
   }
-  type Review = Awaited<ReturnType<typeof validate>> | Awaited<ReturnType<typeof validateLedger>>
-  const unchanged = (r:Review) => 'scope' in r ? currentLedger(r.scope) : equal(record(),r.snapshot)
+  type BoundCheck={
+    binding:Awaited<ReturnType<BlueprintStore['invoiceBinding']>>
+    target:z.infer<typeof targetSchema>
+    selected:ReviewedConnection[]
+    flow:ReturnType<typeof compileInvoiceCheck>
+    dataset:string
+    plan:{blueprintId:string;blueprintVersion:number}
+    receipt?:CheckReceipt
+    expected?:z.infer<typeof expectation>
+  }
+  type Review = Awaited<ReturnType<typeof validate>> | Awaited<ReturnType<typeof validateLedger>> | BoundCheck
+  const unchanged = async (r:Review) => {
+    if('binding' in r){
+      const {selection,process,blueprintVersion}=r.binding
+      const {version,fingerprint,id:company}=selection
+      return equal(r.binding,await store.invoiceBinding({company,process,version,fingerprint,blueprintVersion},readRegistration(directory)))
+    }
+    return 'scope' in r ? currentLedger(r.scope) : equal(record(),r.snapshot)
+  }
   const recheck = async (r: Review) => {
     const env = await guard(r.target)
     stage = 'Check that the reviewed Finance connection is still available. Validate again.'
@@ -383,13 +401,15 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     await c!.runExclusive(async () => {
       await recheck(r)
       await verify(r, d)
-      ensure(unchanged(r))
+      ensure(await unchanged(r))
       stage = 'Could not confirm an empty run history. Check the draft in Studio before continuing.'
       ensure(!store.getStudioUncertainTestStart(environmentId.toLowerCase() + '/' + workflowId.toLowerCase()))
       ensure(!runEvidence(environmentId, workflowId).history.parse(await call('list_runs', { workflowId })).items.length)
+      if('binding' in r)ensure(await unchanged(r))
     })
     let evidenceRun: string | undefined
     let comparison: ReturnType<typeof ledgerEvidence>
+    let observed:'present'|'absent'|'unknown'='unknown'
     let duplicate = false
     let disabled = false
     let outcome = 'Check the run history in Studio before trying again.'
@@ -402,7 +422,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       await c!.runExclusive(async () => {
         await recheck(r)
         await verify(r, { workflowId, revision: scope.expectedRevision })
-        if ('scope' in r) ensure(currentLedger(r.scope))
+        if ('scope' in r || 'binding' in r) ensure(await unchanged(r))
       })
       const evaluator = new StudioMcpEvaluator(c!, baseline, undefined, store)
       const start = await evaluator.executeApprovedTestRun({ ...scope, triggerInputs: { caseDetails: 'scope' in r ? (r.scope.preflight ? 'PREFLIGHT/' : 'LEDGER/') + r.scope.entity : 'CHECK/' + r.target.invoice } },
@@ -436,6 +456,10 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
             break
           }
           const finding = run.item.status === 'Succeeded' ? markerEvidence(run.actions) : undefined
+          if('binding' in r){
+            evidenceRun=start.runId
+            observed=finding ?? 'unknown'
+          }
           duplicate = finding === 'present'
           const failed = run.actions.find(x => x.status === 'Failed')
           if (duplicate) outcome = 'Existing internal note confirmed. Finance was read only.'
@@ -467,6 +491,13 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       if (disabled) stage = 'Workflow disabled. Inspect the run in Studio before another check.'
     }
     ensure(disabled)
+    if('binding' in r){
+      ensure(evidenceRun && r.expected && r.receipt)
+      const run={id:evidenceRun,revision:scope.expectedRevision,checked:new Date().toISOString(),
+        expected:r.expected,observed,disabled:true as const}
+      store.recordInvoiceCheck({...r.receipt,run})
+      return {duplicate,disabled,outcome,run}
+    }
     return { duplicate, disabled, outcome, ...(comparison ? { comparison, runId: evidenceRun, revision: scope.expectedRevision, checkedAt: new Date().toISOString() } : {}) }
   }
   // Keep a lost response recoverable without sending a second cloud request.
@@ -485,6 +516,8 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     stage = 'Check the selected sandbox and reopen the guide.'
     try {
       if(req.params.step==='company-invoice-validate'){
+        next=''
+        draft=undefined
         stage='Check the invoice identifiers, company revision and Finance mapping.'
         const reference=z.string().regex(/^[a-zA-Z0-9_-]{1,30}$/)
         const input=financeTarget.extend({
@@ -503,6 +536,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           const {bindings,dataset,selected}=await invoiceConnections(env.name,discover)
           ensure(dataset===target.host && equal(binding,await bind()))
           const flow=compileInvoiceCheck(bindings,{dataset,company:selection.entity,invoice:input.invoice,order:input.order})
+          flow.displayName='Company Composer invoice check '+randomUUID().slice(0,8)
           stage='Studio did not confirm the exact Finance-only check.'
           const validated=z.object({valid:z.literal(true),findings:z.array(z.unknown()).max(0),definition,connections:z.unknown()})
             .parse(await call('validate',flow))
@@ -510,9 +544,14 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           await guard(input)
           await invoiceConnections(env.name,discover,selected)
           ensure(equal(binding,await bind()))
-          return {entity:selection.entity,host:dataset,reference:selected[0]!.reference,version:selection.version}
+          return {binding,target:{...input,company:selection.entity},flow,dataset,selected,
+            plan:{blueprintId:binding.blueprint,blueprintVersion:binding.blueprintVersion}}
         })
-        return res.json(result)
+        review=result
+        next=randomUUID()
+        expires=Date.now()+900000
+        return res.json({id:next,name:result.flow.displayName,entity:selection.entity,host:result.dataset,
+          reference:result.selected[0]!.reference,version:selection.version})
       }
       if (req.params.step === 'ledger-validate') {
         next = ''
@@ -532,20 +571,37 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
         return res.json({ id: next, name: review.flow.displayName, dataset: review.dataset,
           marker: 'PBC TEST ' + review.target.invoice })
       }
-      ensure(review && next && token.parse(req.body).id === next && Date.now() < expires)
-      next = ''
+      ensure(review && next && Date.now() < expires)
       const r = review
       const ledger = 'scope' in r
-      if (req.params.step === (ledger ? 'ledger-create' : 'create') && !draft) {
+      const bound='binding' in r
+      const prefix=bound?'company-invoice-':ledger?'ledger-':''
+      if(bound){
+        ensure(req.params.step===prefix+(draft?'test':'create'))
+        const consent=token.extend({confirm:z.literal(draft?'activate-run-disable':'create-draft')})
+        if(draft){
+          const data=consent.extend({expected:expectation}).parse(req.body)
+          ensure(data.id===next && r.receipt)
+          r.expected=data.expected
+        }else ensure(consent.parse(req.body).id===next)
+      }else ensure(token.parse(req.body).id===next)
+      next = ''
+      if (req.params.step === prefix+'create' && !draft) {
         draft = await c.runExclusive(async () => {
           await recheck(r)
-          ensure(unchanged(r))
+          ensure(await unchanged(r))
           stage = 'Check Studio for the named draft before creating another.'
           writeFileSync(marker, JSON.stringify({ operation: 'create', id: randomUUID(), name: r.flow.displayName }), { flag: 'wx', flush: true })
           const created = revision.parse(await call('create', r.flow))
           return verify(r, created)
         })
-        if (!('scope' in r)) {
+        if(bound){
+          const {selection,process,blueprintVersion}=r.binding
+          r.receipt={company:selection.id,process,version:selection.version,fingerprint:selection.fingerprint,
+            blueprintVersion,entity:selection.entity,environment:selection.environment,url:draft.editUrl,
+            draftRevision:draft.revision,created:new Date().toISOString()}
+          store.recordInvoiceCheck(r.receipt)
+        }else if (!('scope' in r)) {
           const current = record()
           ensure(equal(current, r.snapshot))
           const process = store.saveProcess({ ...current.process, workflows: [...current.process.workflows,
@@ -557,7 +613,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
         unlinkSync(marker)
         return res.json({ id: next, url: draft.editUrl })
       }
-      ensure(req.params.step === (ledger ? 'ledger-test' : 'test') && draft)
+      ensure(req.params.step === prefix+'test' && draft)
       writeFileSync(marker, JSON.stringify({ operation: 'test', id: randomUUID(), name: draft.displayName, url: draft.editUrl }), { flag: 'wx', flush: true })
       last = { id: req.body.id, url: draft.editUrl }
       // Keep long sandbox reads independent of the original HTTP connection.
@@ -565,7 +621,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       try {
         last.result = await test(r, draft)
         if (last.result.disabled) unlinkSync(marker)
-        if ('scope' in r && last.result.comparison && last.result.disabled) {
+        if ('scope' in r && 'comparison' in last.result && last.result.comparison && last.result.disabled) {
           const { comparison, revision, runId, checkedAt } = last.result
           try {
             store.recordFinanceCheck({selection:r.scope,host:r.dataset,workflow:draft.editUrl,

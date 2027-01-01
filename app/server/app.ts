@@ -625,7 +625,7 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   app.get('/api/company-design/:id',(req,res)=>{
     const view=store.companyDesign(req.params.id)
     res.setHeader('Cache-Control','no-store')
-    res.json({...view,buildProgress:buildProgress(view,store,()=>readRegistration(configuration.dataDirectory))})
+    res.json({...view,invoiceChecks:store.invoiceChecks(view.current.company.id),buildProgress:buildProgress(view,store,()=>readRegistration(configuration.dataDirectory))})
   })
   app.post('/api/company-blueprints/core-finance',(req,res)=>res.json(store.startFinanceCompany(req.body)))
   app.post('/api/company-design',(req,res)=>res.json(store.saveCompanyDesign(req.body)))

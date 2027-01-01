@@ -268,7 +268,7 @@ try {
     await page.route('**/api/guide/company-invoice-validate',route=>{
       const request=route.request().postDataJSON()
       validations.push(request)
-      return route.fulfill({json:{entity:'SC01',host:request.host,reference:'Fixture',version:request.version}})
+      return route.fulfill({json:{entity:'SC01',host:request.host,reference:'Fixture',version:request.version,id:'preview',name:'Sandbox fixture'}})
     })
     await button('Review Studio target').click()
     await expect(button('Validate check in Studio')).toBeVisible()
@@ -277,6 +277,26 @@ try {
     await expect(page.getByText(/Validated for SC01/)).toBeVisible()
     expect(validations).toHaveLength(1)
     expect(validations[0]).toMatchObject({version:3,invoice:'DEMO-1',order:'PO-2',environment:sandbox,host:'demo.operations.dynamics.com'})
+    const effects=[]
+    await page.route('**/api/guide/company-invoice-create',route=>{
+      effects.push(route.request().postDataJSON())
+      return route.fulfill({json:{id:'verified',url:'https://copilotstudio.microsoft.com/environments/'+sandbox+'/flows/'+crypto.randomUUID()}})
+    })
+    await page.route('**/api/guide/company-invoice-test',route=>{
+      effects.push(route.request().postDataJSON())
+      return route.fulfill({json:{run:{expected:'absent',observed:'present',disabled:true}}})
+    })
+    await expect(field('Sandbox invoice')).toBeDisabled()
+    await button('Create draft in Studio').click()
+    await expect(page.getByRole('combobox',{name:'Expected result'})).toBeVisible()
+    await button('Activate, run once and disable').click()
+    expect(effects).toEqual([{id:'preview',confirm:'create-draft'}])
+    await page.getByRole('combobox',{name:'Expected result'}).selectOption('absent')
+    await button('Activate, run once and disable').click()
+    await expect(page.getByText(/Unexpected result .* Workflow disabled/)).toBeVisible()
+    await expect(button('Activate, run once and disable')).toHaveCount(0)
+    expect(effects[1]).toEqual({id:'verified',confirm:'activate-run-disable',expected:'absent'})
+    expect(effects).toHaveLength(2)
     expect(requests).toHaveLength(10)
     console.log('Finance setup simulation, library retry, company invoice draft and changed dependencies passed')
     break walkthrough

@@ -133,6 +133,12 @@ foreach($attempt in 1..2) {
       }
       node "windows/${prefix}home-smoke.mjs" --installed
       if ($LASTEXITCODE) {throw 'Installed company Home walkthrough failed'}
+      if ($ExpectedRun -ceq $env:GITHUB_RUN_ID -and !$prefix) {
+        foreach ($scenario in '--mapping','--starter') {
+          node windows/home-smoke.mjs --installed $scenario
+          if ($LASTEXITCODE) {throw "Installed Finance walkthrough failed for $scenario"}
+        }
+      }
       node "windows/${prefix}collection-smoke.mjs" --installed
       if ($LASTEXITCODE) {throw 'Installed invoice collection walkthrough failed'}
       if ($checkBundle) {

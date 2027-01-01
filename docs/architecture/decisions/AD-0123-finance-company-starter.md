@@ -73,3 +73,7 @@ Validate only the explicitly selected, unchanged copy of the bundled vendor invo
 ## First-time Finance mapping
 
 The local desktop app can save one administrator-approved Finance sandbox mapping under Settings → Connections. Require a same-origin request, explicit review and a new file. Never replace a mapping, repair a malformed file automatically or enable an existing write permit. Only store the public client and target identifiers. This does not register an Entra application, attest that a host is a sandbox, request credentials or authorize ERP activity. Existing installations retain their private mapping. Changes to it remain administrator-managed.
+
+## Controlled Studio check for the adopted invoice process
+
+Validation alone cannot authorize creation. Keep an expiring preview in memory. Require separate, single-use requests for creating the exact reviewed draft and for activating, running once and disabling it. Reconfirm model, connector and Studio identity at each boundary. Verify the returned definition and connection before storing the draft. Declare the expected marker outcome before running. Store the confirmed Studio URL, revision and run evidence against this company and process outside the model fingerprint. Do not store the invoice number, order, credentials or signed-in identity in these receipts. Preserve unresolved outcomes for operator reconciliation. This limited diagnostic is not the entire invoice exception resolution workflow and must never count as a deployed business process.

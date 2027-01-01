@@ -18,6 +18,11 @@ import { StudioMcpEvaluator } from './evaluate.js'
 it.each([
   'company check',
   'company changed',
+  'company stale before create',
+  'company stale before run',
+  'company unexpected marker',
+  'company changed after activation',
+  'company lost response',
   'present',
   'ledger',
   'ledger drift',
@@ -45,7 +50,7 @@ it.each([
   'readback drift',
 ])('runs a Finance-only guide through local HTTP with simulated Studio: %s', async (mode) => {
   const dir = mkdtempSync(join(tmpdir(), 'guided-check-'))
-  const store = new BlueprintStore(dir, [])
+  let store = new BlueprintStore(dir, [])
   const environmentId = randomUUID()
   const workflowId = randomUUID()
   const account = 'ap@example.org'
@@ -203,7 +208,7 @@ it.each([
     .spyOn(StudioMcpEvaluator.prototype, 'executeApprovedTestRun')
     .mockImplementation(async () => {
       started = true
-      if (mode === 'lost response') throw Error('Lost response')
+      if (mode === 'lost response' || mode==='company lost response') throw Error('Lost response')
       return {
         status: mode === 'changed revision' ? 'revision-mismatch' : 'matched',
         environmentId,
@@ -240,8 +245,9 @@ it.each([
         environment:environmentId,entity:'AB02',country:'US',calendar:'Fiscal',currency:'USD',ledger:'Shared',fingerprint:input.fingerprint},
         process:input.process,blueprint:'local-blueprint',blueprintVersion:1,checkedAt:new Date().toISOString()}
       vi.spyOn(store,'invoiceBinding').mockImplementation(async()=>{
-        if(mode==='company changed' && calls.includes('validate'))throw Error()
-        return binding
+        if(mode==='company changed' && calls.includes('validate') ||
+          mode==='company changed after activation' && state==='Activated')throw Error()
+        return structuredClone(binding)
       })
       const path='company-invoice-validate'
       for(const edit of [{host:'other.operations.dynamics.com'},{environment:randomUUID()},{entity:'USMF'},{invoice:"bad'"}])
@@ -249,10 +255,60 @@ it.each([
       expect(calls).toEqual([])
       const checked=await post(path,input)
       expect(checked.status).toBe(mode==='company changed'?409:200)
-      if(checked.status===200)expect(checked.data).toEqual({entity:'AB02',host:registration.host,reference:'ref',version:3})
+      if(checked.status===200)expect(checked.data).toMatchObject({entity:'AB02',host:registration.host,reference:'ref',version:3})
       expect(JSON.stringify(flow)).toContain("dataAreaId eq 'ab02'")
       expect(calls.filter(call=>!['list_connections','get_operation_schema','resolve_parameter_values','validate'].includes(call))).toEqual([])
       expect(calls.filter(call=>call==='validate')).toHaveLength(1)
+      if(mode==='company changed')return
+      const create={id:checked.data.id,confirm:'create-draft'}
+      expect((await post('create',{id:create.id})).status).toBe(409)
+      expect((await post('company-invoice-create',{id:create.id})).status).toBe(409)
+      expect(calls).not.toContain('create')
+      if(mode==='company stale before create')binding.checkedAt='changed'
+      const draft=await post('company-invoice-create',create)
+      if(mode==='company stale before create'){
+        expect(draft.status).toBe(409)
+        expect(calls).not.toContain('create')
+        return
+      }
+      expect(draft.status).toBe(200)
+      expect(store.invoiceChecks(input.company)[0]).toMatchObject({url:draft.data.url,process:input.process,entity:'AB02'})
+      expect(store.invoiceChecks(input.company)[0].run).toBeUndefined()
+      expect((await post('company-invoice-create',create)).status).toBe(409)
+      expect(calls.filter(call=>call==='create')).toHaveLength(1)
+      const approval={id:draft.data.id,confirm:'activate-run-disable',expected:mode==='company unexpected marker'?'absent':'present'}
+      expect((await post('company-invoice-test',{id:draft.data.id})).status).toBe(409)
+      expect(publish).not.toHaveBeenCalled()
+      if(mode==='company stale before run')binding.checkedAt='changed'
+      const tested=await post('company-invoice-test',approval)
+      if(mode==='company changed after activation' || mode==='company lost response'){
+        expect(tested.status).toBe(409)
+        expect(disabled).toBe(1)
+        expect(test).toHaveBeenCalledTimes(mode==='company lost response'?1:0)
+        expect(store.invoiceChecks(input.company)[0].run).toBeUndefined()
+        expect(existsSync(join(dir,'guided-operation.json'))).toBe(true)
+        return
+      }
+      if(mode==='company stale before run'){
+        expect(tested.status).toBe(409)
+        expect(publish).not.toHaveBeenCalled()
+        return
+      }
+      expect(tested.status).toBe(200)
+      expect(tested.data.run).toMatchObject({id:'run',expected:approval.expected,observed:'present',disabled:true})
+      expect(store.invoiceChecks(input.company)[0].run).toEqual(tested.data.run)
+      expect(store.invoiceChecks(randomUUID())).toHaveLength(0)
+      expect(test).toHaveBeenCalledOnce()
+      expect(test.mock.calls[0][0]).toMatchObject({blueprintId:binding.blueprint,blueprintVersion:1,triggerInputs:{caseDetails:'CHECK/DEMO-1'}})
+      store.close()
+      store=new BlueprintStore(dir,[])
+      const receipt=store.invoiceChecks(input.company)[0]
+      expect(receipt.run).toEqual(tested.data.run)
+      expect(JSON.stringify(receipt)).not.toMatch(/DEMO-1|PO-2|ap@example/)
+      expect(()=>store.recordInvoiceCheck(receipt)).toThrow()
+      expect((await post('company-invoice-test',approval)).status).toBe(409)
+      expect(publish).toHaveBeenCalledOnce()
+      expect(disabled).toBe(1)
       return
     }
     if (mode.startsWith('ledger')) {

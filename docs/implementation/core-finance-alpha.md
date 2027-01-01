@@ -81,9 +81,16 @@ Check the destination company, choose **Review for** that company, supply local 
 
 ## Validate the Finance connection for an invoice draft
 
-Open the adopted invoice process and select **Build → Check Finance connection**. This experiment validates only a duplicate note check. The rest of the collection still uses manual inputs. No draft is created, activated or executed by this check.
+Open the adopted invoice process and select **Build → Check Finance connection**. This experiment validates only a duplicate note check. The rest of the collection still uses manual inputs. Validation itself creates no draft. Creation and a single sandbox test are separate choices.
 
 - Keep the imported starter and adopted steps unchanged. Review changed company dependencies and save the new design. The initial entity and ledger receipts must both be confirmed for this company and still match its identity and ledger plan.
 - Compare Finance from this revision. All four settings must match within the previous 15 minutes. The comparison does not verify the sandbox invoice exists.
 - Enter a sandbox invoice and purchase order identifier. Review the Studio identity and Finance hostname before sending the identifiers to Studio. Only the saved company code is used. The installed Studio connector and the local ERP registration must point to the same sandbox.
 - Composer verifies the owned Finance connection and the returned workflow definition, then checks the connection and model again. Validation creates no reusable approval. The new company still requires suitable test data and separate authorization for a connected run.
+
+### Optional controlled test
+
+1. Confirm the sandbox, displayed workflow name and reference. **Create draft in Studio** sends the validated definition once and reads back its definition, revision, environment and connections. Opening an existing receipt never authorizes a new run.
+2. Select whether the invoice should already have the test note. Only choose **Activate, run once and disable** for an authorized test. The run can consume credits and retain identifiers in Studio. Composer checks that the workflow has no previous runs, checks the active revision and requests one run. It checks for deactivation separately.
+3. Reopen the company's invoice process under Build. Previous Studio checks show historical outcomes for that company and process. A shutdown confirmation does not imply the result matched. A draft without a run receipt requires inspection in Studio. If an operation is uncertain, reconcile it before continuing. A fresh validation does not resume a prior draft.
+4. This diagnostic tests the duplicate note path. It does not post, pay, write a note or send a message. It does not establish that the entire invoice exception workflow has been deployed.
