@@ -165,9 +165,20 @@
 .finance-build ol{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px;list-style:none}
 .finance-build li{display:grid;align-content:start;gap:4px;border-inline-start:3px solid var(--pbc-border);padding-inline-start:10px}
 .pf .desk-body.studio-split>.desk-tree[hidden]{display:none}
+@media(max-width:900px){
+  .pf .desk-shortcuts{display:flex;flex-wrap:wrap;gap:4px;padding:6px;background:var(--pbc-bg-elevated);border-bottom:1px solid var(--pbc-border)}
+  .pf .desk-shortcuts button:not(.modal *){font-size:13px;min-height:36px;padding:6px 9px}
+  .pf .desk-shortcuts button[aria-pressed=true]:not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link);border-color:currentColor}
+}
 @media(min-width:901px){
-  .pf .desk-body.studio-split:has(>.desk-tree[hidden]){grid-template-columns:minmax(0,1fr) clamp(283px,25vw,420px)}
-  .pf .desk-tree[hidden]+.desk-layer{grid-column:1/-1}
+  .pf .desk-body.studio-split:has(>.desk-tree[hidden]){grid-template-columns:52px minmax(0,1fr) clamp(283px,25vw,420px)}
+  .pf .desk-shortcuts{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;background:var(--pbc-bg-elevated);border-right:1px solid var(--pbc-border)}
+  .pf .desk-shortcuts button:not(.modal *){position:relative;justify-content:center;width:40px;height:40px;padding:0;background:transparent;border:1px solid transparent;color:var(--pbc-text)}
+  .pf .desk-shortcuts button:first-child{margin-bottom:8px}
+  .pf .desk-shortcuts button:is([aria-pressed=true],:hover,:focus-visible):not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link)}
+  .pf .desk-shortcuts button[aria-pressed=true]{box-shadow:inset 3px 0 var(--pbc-link)}
+  .pf .desk-shortcuts span{position:absolute;left:calc(100% + 10px);z-index:5;white-space:nowrap;padding:7px 10px;border-radius:6px;font-size:13px;background:var(--pbc-rail);color:var(--pbc-rail-ink);pointer-events:none;opacity:0}
+  .pf .desk-shortcuts button:is(:hover,:focus-visible) span{opacity:1}
 }
 .pf .desk-bar nav button[aria-controls=company-explorer]:not(.modal *){padding:6px;flex-shrink:0}
 .pf .desk-bar>.process-stages{display:flex;justify-content:center;flex-wrap:wrap;gap:2px;padding:3px;background:var(--pbc-rail-active);border-radius:10px}
