@@ -108,7 +108,8 @@ function compileInvoice(base: CompiledWorkflowPayload | undefined, bindings: Bin
   const single = (key: string) => `equals(length(${values(key)}),1)`
   const none = (key: string) => `equals(length(${values(key)}),0)`
   const complete = (key: string) => `empty(coalesce(body('${key}')?['@odata.nextLink'],''))`
-  const markerFields = 'dataAreaId,HeaderReference,Name,Notes,TypeId,Restriction'
+  const markerIdentityFields = 'dataAreaId,HeaderReference,Name,TypeId,Restriction'
+  const markerFields = base ? 'dataAreaId,HeaderReference,Name,Notes,TypeId,Restriction' : markerIdentityFields
   const markerIdentity = (key: string) => [
     single(key),
     `equals(toLower(coalesce(${field(key, 'dataAreaId')},'')),'${company.toLowerCase()}')`,

@@ -318,6 +318,14 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
             </div>)}
             <button onClick={()=>showLayer('Strategy')}>View company strategy <ArrowRight/></button>
           </details>}
+          {library ? <div className="studio-review">
+            {existing ? <><p>Already in {companyName}. Your local version is separate.</p>
+              <button onClick={()=>navigate(company,false,existing.processId)}>Open company version <ArrowRight/></button></> :
+              org && requirements?.problems.length ? <p>Check the shared design before adding it to {companyName}.</p> :
+              org ? <>{tools('attach',current)}</> : <><p>Choose a destination above or create a company before adding this process.</p>{tools('create')}</>}
+            <button onClick={()=>open(current,'Overview')}>View shared process</button>
+            {org && !existing && !requirements?.problems.length && <p>Review the owner, target and local exceptions for {companyName}. Workflow links and approvals stay behind.</p>}
+          </div> : null}
           {requirements && <details key={design.id} className="studio-requirements">
             <summary>{bundle?'Required designs · '+bundle.collection.name+' · v'+bundle.collection.revision:'Roles and review steps'}</summary>
             <p>Roles · {requirements.designs[0].roles.join(', ') || 'No roles specified'}</p>
@@ -328,14 +336,6 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
               <p>These are design references. Confirm connections and permissions separately before deployment.</p>
             </> : !requirements.problems.length && <p>No collection attached. Review the steps for required tools and data access.</p>}
           </details>}
-          {library ? <div className="studio-review">
-            {existing ? <><p>Already in {companyName}. Your local version is separate.</p>
-              <button onClick={()=>navigate(company,false,existing.processId)}>Open company version <ArrowRight/></button></> :
-              org && requirements?.problems.length ? <p>Check the shared design before adding it to {companyName}.</p> :
-              org ? <><p>Review the owner, target and local exceptions for {companyName}. Workflow links and approvals stay behind.</p>
-              {tools('attach',current)}</> : <><p>Choose a destination above or create a company before adding this process.</p>{tools('create')}</>}
-            <button onClick={()=>open(current,'Overview')}>View shared process</button>
-          </div> : null}
           <dl>
             <dt>Business owner</dt><dd>{current.ownerRole}</dd>
             <dt>Success measure</dt><dd>{current.outcome.metric}</dd>

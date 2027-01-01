@@ -11,8 +11,9 @@ export function InvoiceScope({collection,fit,company,existing}:{
 }){
   const {workflow,agent,app,skill,businessSkill}=collection.assets
   return <section className="invoice-scope" aria-label="Invoice blueprint scope">
-    <div><strong>What it does</strong>
+    <div><strong>What the blueprint proposes</strong>
       <p>{skill.purpose} {agent.purpose}</p>
+      <p>{workflow.reviewer} · {workflow.policy}</p>
     </div>
     <div><strong>Included in the design</strong>
       <ul>
@@ -28,10 +29,10 @@ export function InvoiceScope({collection,fit,company,existing}:{
         !fit || fit.invalid?'Check the required designs before adding this process.':
         fit.uses.length?'Also referenced by '+fit.uses.map(u=>u.name).join(', ')+'. Review differences below.':
         'No other process references this collection.'}</p>
-    </div>
-    <div><strong>Review and limits</strong>
-      <p>{workflow.reviewer} · {workflow.policy}</p>
       <p>Adding a draft does not deploy components, grant access or change Finance records.</p>
+    </div>
+    <div><strong>What you can test in Build</strong>
+      <p>For a new Core Finance company, a separate Studio check looks for a prior test note on a draft invoice. It skips receipt matching, agent review and approval.</p>
     </div>
   </section>
 }

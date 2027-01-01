@@ -80,6 +80,9 @@ it('emits only read operations for the guide, even with Teams available', () => 
       {equals:["@empty(coalesce(body('"+id+"')?['@odata.nextLink'],''))",true]},
     ])}})
   }
+  expect(actions.Existing).toMatchObject({inputs:{parameters:{
+    $select:'dataAreaId,HeaderReference,Name,TypeId,Restriction',
+  }}})
   for(const field of ['Name','HeaderReference','Restriction','TypeId','PBC TEST DEMO-1','Internal'])
     expect(JSON.stringify(actions.Check_marker)).toContain(field)
   expect(actions.Check_duplicate).toMatchObject({runAfter:{Check_marker:['Succeeded']},
