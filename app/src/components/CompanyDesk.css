@@ -6,7 +6,7 @@
 .pf nav.home-utilities{flex:0 1 auto;flex-direction:row;justify-content:flex-end}
 .pf .home-utilities button:not(.modal *){gap:7px;padding-inline:9px;border-color:transparent;background:transparent}
 .pf .home-utilities button[aria-current=page]:not(.modal *),.pf .home-utilities button:hover:not(.modal *){background:var(--pbc-accent-soft);color:var(--pbc-link)}
-.pf[data-company-home=true] .home-recent{padding:18px 22px;background:linear-gradient(110deg,var(--pbc-rail),#075f59);color:var(--pbc-rail-ink);border-radius:12px}
+.pf[data-company-home=true] .home-recent{padding:18px 22px;background:linear-gradient(110deg,var(--pbc-rail),var(--pbc-rail-active));color:var(--pbc-rail-ink);border-radius:12px}
 .pf[data-company-home=true] .home-recent :is(small,span),.pf[data-company-home=true] .home-recent>svg{color:inherit}
 .pf[data-company-home=true] .home-recent .pf-link:not(.modal *){color:inherit}
 @media(max-width:760px){.pf .home-utilities{order:3;width:100%;gap:4px}.pf .home-utilities button:not(.modal *){padding:7px}}
