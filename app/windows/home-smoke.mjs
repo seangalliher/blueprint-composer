@@ -348,6 +348,13 @@ try {
     await expect(page.getByRole('region',{name:'Source to pay',exact:true})).toContainText('Floor 2 · Room 1')
     if(process.argv.includes('--require-3d')){
       await expect(page.locator('.company-cutaway canvas')).toHaveAttribute('data-interiors','summit',{timeout:15000})
+      const modelCanvas=page.locator('.company-cutaway canvas')
+      await expect(modelCanvas).toHaveAttribute('data-layout','assembled')
+      await button('Separate floors').press('Enter')
+      await expect(modelCanvas).toHaveAttribute('data-layout','separated')
+      await expect(page.locator('.room-grid [aria-pressed=true]')).toContainText('Invoice exception triage')
+      await button('Assemble floors').press('Enter')
+      await expect(modelCanvas).toHaveAttribute('data-layout','assembled')
       await page.getByRole('button',{name:'Floor 1 · Record to report · Planned'}).click()
       await expect(field('Chart of accounts')).toBeFocused()
       await page.keyboard.press('Escape')
