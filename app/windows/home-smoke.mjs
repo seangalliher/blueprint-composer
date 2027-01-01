@@ -89,7 +89,6 @@ try {
     await expect(page.getByText('DAT',{exact:true})).toBeVisible()
     await expect(button('Save sandbox mapping')).toHaveCount(0)
     await nav('Home')
-    await button('Explore blueprints').click()
     await button('Start with Core Finance').click()
     await field('Company name').fill('North Pumps')
     await field('Legal entity code').fill('DAT')
@@ -130,6 +129,20 @@ try {
     break walkthrough
   }
   if(process.argv.includes('--starter')){
+    await expect(page.getByRole('heading',{name:'What kind of company are you designing?'})).toBeVisible()
+    await expect(button('Expand navigation')).toBeVisible()
+    await button('Expand navigation').press('Enter')
+    await expect(button('Collapse navigation')).toBeFocused()
+    const cards=page.locator('.gallery-options img')
+    await expect(cards).toHaveCount(4)
+    await expect.poll(()=>cards.evaluateAll(images=>images.every(image=>image.naturalWidth>0))).toBe(true)
+    await page.getByLabel('What does your company do?').fill('We assemble pumps')
+    await button('Preview Discrete manufacturing').click()
+    await expect(page.getByRole('combobox',{name:/Industry example/})).toHaveValue('Manufacturing')
+    await page.keyboard.press('Escape')
+    await expect(page.getByLabel('What does your company do?')).toHaveValue('We assemble pumps')
+    await page.getByLabel('What does your company do?').clear()
+    await expect(button('Start with Core Finance')).toBeVisible()
     await button('Explore blueprints').click()
     const option=name=>page.locator('.gallery-options button').filter({hasText:name})
     const description=page.getByLabel('What does your company do?')

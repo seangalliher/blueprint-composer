@@ -1,8 +1,4 @@
 .studio-home{max-width:1140px;margin:auto;display:grid;gap:24px}
-.studio-intro{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(210px,1fr);align-items:center;background:linear-gradient(110deg,var(--pbc-surface) 25%,var(--pbc-accent-soft));border:1px solid var(--pbc-border);border-radius:20px;padding:clamp(22px,3vw,46px);gap:18px}
-.studio-intro strong{display:flex;align-items:center;gap:8px;color:var(--pbc-link);font-weight:600}
-.pf .studio-intro h1{font-size:clamp(28px,3.2vw,46px);line-height:1.09;text-wrap:balance;margin:20px 0 14px}
-.studio-intro p{font-size:17px;max-width:51ch;text-wrap:pretty}
 .pf .studio-home svg.studio-building{width:100%;height:auto;color:var(--pbc-link)}
 .studio-home .pf-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .studio-home .studio-next{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-left:3px solid var(--pbc-link);padding:6px 18px}
@@ -14,13 +10,11 @@
 .studio-paths>div>svg,.studio-next>svg{color:var(--pbc-link)}
 .studio-paths p{flex:1;margin-top:12px}
 .studio-home .pf-row{flex-wrap:wrap}
-@media(max-width:840px){.studio-intro{grid-template-columns:1fr}.studio-building{display:none}}
 
 .studio-home .studio-company:not(.modal *){justify-content:flex-start;padding:19px;gap:14px;text-align:left;min-width:0}
 .studio-company span{flex:1;min-width:0}
 .studio-company small{display:block;margin-top:4px;color:var(--pbc-text-muted)}
 .studio-home .pf-actions{margin-top:0}
-.studio-intro .pf-actions{margin-top:20px}
 .studio-split{display:grid;grid-template-columns:minmax(235px,30%) minmax(0,1fr);gap:18px;align-items:start}
 .studio-split>section{border:1px solid var(--pbc-border);background:var(--pbc-surface);border-radius:16px;padding:22px;min-width:0}
 .studio-split>section:first-child{padding:16px}
@@ -79,3 +73,5 @@
 .group-editor fieldset{display:grid;gap:8px;max-height:32vh;overflow:auto;border:1px solid var(--pbc-border);border-radius:12px;min-width:0}
 .group-editor fieldset label{display:flex;align-items:center;gap:10px;padding:5px;overflow-wrap:anywhere}
 .group-editor fieldset input[type=checkbox]{width:18px;height:18px;flex:none}
+
+.home-links{display:flex;gap:10px;flex-wrap:wrap;align-items:center}

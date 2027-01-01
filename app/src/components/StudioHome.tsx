@@ -178,15 +178,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
       <h1>Your companies</h1>
       {actions}
     </header> :
-    <div className="studio-intro">
-      <div>
-        <strong><Layers/> Company Composer</strong>
-        <h1>Design your company</h1>
-        <p>Map a business process, decide where people and agents work together, then build a Copilot Studio workflow. You can start without connecting Dynamics 365.</p>
-        {actions}
-      </div>
-      <Building/>
-    </div>}
+    <CompanyGallery home preview={previewIndustry} created={company=>{refresh();navigate(company.id)}} disabled={blocked} blank={tools('create')}/>}
     {companies.length>0 && <section className="home-finder">
       <HomeScope scope={scope} groups={groups} companies={companies} chooseScope={(key,next)=>{search('');chooseScope(key,next)}}/>
       <label><Search/><input type="search" aria-label="Find a company or process" placeholder="Search companies, processes, areas or owners" value={term} onChange={e=>search(e.target.value)}/></label>
@@ -224,7 +216,12 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
       <span>{shared.length===1?shared[0].name:shared.length+' designs available to tailor for a company'}</span></div>
       <button onClick={()=>navigate('',true)}>Review shared work <ArrowRight/></button>
     </section>}
-    {!query && newWork}
+    {!query && (companies.length ? newWork : <div className="home-links">
+      <button onClick={visit}><Compass/>Take a guided tour</button>
+      <button onClick={()=>navigate('',true)}><Boxes/>Explore blueprints</button>
+      <button onClick={()=>go('Business Process Catalog')}><BookOpen/>Browse catalog</button>
+      {guide}
+    </div>)}
   </div>
   }
 
