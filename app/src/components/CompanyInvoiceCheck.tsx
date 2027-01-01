@@ -95,7 +95,12 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
   }
   return <details>
     <summary>Check Finance connection · {view.current.company.entity}</summary>
-    <p>Test one part of the invoice process in a sandbox. The workflow reads Finance to check for an existing test note. No posting, payments or messages.</p>
+    <p>This separate Studio check looks for a prior test note. It skips receipt matching, agent review and approval. No posting, payments or messages.</p>
+    <details>
+      <summary>What will Studio read?</summary>
+      <p>The check reads the draft invoice and its status, compares the invoice account and order number, then checks the purchase order line and internal note details. It requests the note name, type, restriction and matching identifiers. It does not request the note text.</p>
+      <p>Studio may retain these fields in run history. The result only tells you whether the check found the test note.</p>
+    </details>
     {!result && <InvoiceFixture view={view} ready={!!ready} entering={busy || blocked || !!target || !!inputs.invoice || !!inputs.order}/>}
     <InvoiceHistory view={view} process={process}/>
     {!scope || (!ready && !run && !busy && !stopped) ? <>
