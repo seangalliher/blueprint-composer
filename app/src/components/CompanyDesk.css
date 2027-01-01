@@ -130,6 +130,10 @@
 .room-routes .route-transfer{fill:var(--pbc-mint);stroke:var(--pbc-rail);stroke-width:3}
 @media (prefers-reduced-motion:reduce){.route-transfer{display:none}}
 
+.invoice-scope{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:12px 22px;overflow-wrap:anywhere}
+.invoice-scope>div{padding-top:12px;border-top:1px solid var(--pbc-border)}
+.invoice-scope p,.invoice-scope ul{margin:5px 0;line-height:1.5}
+.invoice-scope ul{padding-left:18px}
 .finance-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
 .finance-fields label{min-width:0}
 .finance-plan{background:var(--pbc-bg-elevated);margin:16px;padding:clamp(12px,2vw,24px);border:1px solid var(--pbc-border);border-radius:12px;overflow-wrap:anywhere}
@@ -151,3 +155,9 @@
 .finance-build h3{margin:0}
 .finance-build ol{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px;list-style:none}
 .finance-build li{display:grid;align-content:start;gap:4px;border-inline-start:3px solid var(--pbc-border);padding-inline-start:10px}
+.pf .desk-body.studio-split>.desk-tree[hidden]{display:none}
+@media(min-width:901px){
+  .pf .desk-body.studio-split:has(>.desk-tree[hidden]){grid-template-columns:minmax(0,1fr) clamp(283px,25vw,420px)}
+  .pf .desk-tree[hidden]+.desk-layer{grid-column:1/-1}
+}
+.pf .desk-bar nav button[aria-controls=company-explorer]:not(.modal *){padding:6px;flex-shrink:0}

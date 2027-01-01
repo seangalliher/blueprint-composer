@@ -1,12 +1,13 @@
-import { House, Search, History, ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
 import { EnterpriseBranch } from './EnterpriseBranch'
 import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
 import { FinanceModel, type FinanceFocus } from './FinanceModel'
+import { CompanyProcessMap } from './CompanyProcessMap'
 import { CompanyInvoiceCheck } from './CompanyInvoiceCheck'
-import { InvoiceLibraryEntry } from './InvoiceLibraryEntry'
+import { InvoiceLibraryEntry, InvoiceScope } from './InvoiceLibraryEntry'
 import { FinanceStarter } from './FinanceStarter'
 import { CompanyDesign } from './CompanyDesign'
 import type { CompanyView } from '../domain/company-design'
@@ -100,6 +101,8 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   blocked:boolean
 }) {
   const [term,search]=useState('')
+  const [collapsed,collapse]=useState(false)
+  const [showMap,mapView]=useState(false)
   const [areaFocus,focusArea]=useState('')
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
@@ -244,7 +247,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const counts=new Map(Array.from(related,([id,items])=>[id,items.length]))
   const chooseObject=(id:string)=>{reviewPlan(false);focusArea('');update({object:id,lens:'All'});navigate(company)}
   const select=(id:string)=>{reviewPlan(false);if(!library)update({object:'',lens:related.has(id)?overlay.key:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
-  const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);focusArea('');if(!library)update({object:''})}}/>
+  const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);collapse(false);focusArea('');if(!library)update({object:''})}}/>
   const overview=(area='')=>{reviewPlan(false);focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
   const tree=[...new Set([...planned,...groups])].map(area=>{
     const enabled=planned.some(path=>path===area) && !term
@@ -280,7 +283,9 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
           <strong>{current.businessArea} · Blueprint v{design.version}</strong>
           <h2>{current.name}</h2>
           {!library && related.has(current.id) && <RoomContents items={related.get(current.id)!} choose={chooseObject} lens={mode.lens}/>}
-          <p>{current.outcome.description}</p>
+          {library && bundle?.collection.id==='vendor-invoice-exceptions'
+            ? <InvoiceScope collection={bundle.collection} fit={fit} existing={!!existing} company={org?companyName:undefined}/>
+            : <p>{current.outcome.description}</p>}
           {!library && org && <ProcessHandoffs editing={rehearsal.editing} key={JSON.stringify([company,current.id,current.version,design.version,org.version])}
             org={org} model={handoffs} source={current} local={local} blocked={blocked || rehearsal.active}
             select={id=>{search('');focusArea('');update({object:'',lens:'All'});navigate(company,false,id)}}/>}
@@ -374,13 +379,17 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   return <div className="studio-home model-desk">
     {setup && <CompanyDesign key={company} financeStart={setup} refresh={refresh} id={company} close={()=>setSetup(undefined)} open={id=>{setSetup(undefined);select(id)}}/>}
     <div className="desk-bar">
-      <nav aria-label="Workspace"><button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
+      <nav aria-label="Workspace">
+        <button type="button" aria-controls="company-explorer" aria-expanded={!collapsed}
+          title={collapsed?'Show model explorer':'Hide model explorer'} aria-label={collapsed?'Show model explorer':'Hide model explorer'}
+          onClick={()=>collapse(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
+        <button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
       {searchField}
       <div><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
       <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button></div>
     </div>
     <div className="studio-split desk-body" data-layer={layer}>
-      <section className="desk-tree" aria-label="Model explorer">
+      <section id="company-explorer" hidden={collapsed} className="desk-tree" aria-label="Model explorer">
         <EnterpriseBranch scope={homeScope} groups={homeGroups} companies={companies} current={company} open={id=>{setChoice(undefined);navigate(id)}}/>
         <button className="desk-root" aria-pressed={!current && !floor && !object && layer==='Processes'} onClick={()=>overview()}><Building2/>{companyName}</button>
         <div className="desk-layers" role="group" aria-label="Company model views">
@@ -415,13 +424,15 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
           {plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
             <FinanceModel refreshBuild={()=>reloadBuild(n=>n+1)} view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/> : local.length>0 ? <>
             <div className="desk-modes" role="group" aria-label="Process view">
-              <button aria-pressed={spatial} onClick={()=>setSpatial(true)}><Box/>3D Explorer</button>
-              <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}><ListTree/>Hierarchy</button>
+              <button aria-pressed={!showMap && spatial} onClick={()=>{mapView(false);setSpatial(true)}}><Box/>3D Explorer</button>
+              <button aria-pressed={showMap} onClick={()=>mapView(true)}><Network/>Process map</button>
+              <button aria-pressed={!showMap && !spatial} onClick={()=>{mapView(false);setSpatial(false)}}><ListTree/>Hierarchy</button>
               {rehearsal.controls}
               <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,object:''});navigate(company)}}/>
             </div>
             {rehearsal.panel}
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
+              : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current?.id} choose={select} failed={handoffs.failed}/>
               : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&
                 (l.from.process===current.id || l.to.process===current.id)?[{from:l.from.process,to:l.to.process,label:l.output}]:[])} overlay={overlay} counts={counts} shared={!!object && related.size>1} area={floor} local={local} designs={blueprints} areas={groups} visible={scopedMatches} selected={current?.id} select={select} inspect={area=>{focusArea(area);navigate(company)}}/>
