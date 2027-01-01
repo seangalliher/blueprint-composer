@@ -1221,9 +1221,13 @@ try {
   await shot('Desktop-handoff-rehearsal')
   const position=()=>page.locator('.route-transfer').evaluate(dot=>{
     const track=dot.previousElementSibling
-    const at=dot.getBoundingClientRect()
-    const origin=track.getBoundingClientRect()
-    return Math.round((at.y+at.height/2-origin.y)/origin.height*100)
+    // Layout can change when the model reopens. Compare time and SVG coordinates on each path.
+    const fraction=Number(dot.dataset.pausedFraction)
+    if(!(fraction>0 && fraction<=1) || !track.getTotalLength())throw Error('Expected a paused transfer')
+    const point=track.getPointAtLength(track.getTotalLength()*fraction)
+    if(Math.hypot(dot.cx.baseVal.value-point.x,dot.cy.baseVal.value-point.y)>0.01)
+      throw Error('Marker does not match the paused time on the current route')
+    return fraction
   })
   const pausedAt=await scene.isVisible()?await position():undefined
   await button('Open blueprint').click()
