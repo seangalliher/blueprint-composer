@@ -1,4 +1,6 @@
 .peer-review {min-width:0}
+.pf .peer-review > label:has(#peer-unmapped) {display:flex;align-items:center;gap:8px;margin-block:10px}
+.pf .peer-review #peer-unmapped {flex:none;width:18px;height:18px;margin:0}
 .peer-review summary {cursor:pointer;font-weight:600;padding:10px 0}
 .peer-review details {border-top:1px solid var(--pbc-border)}
 .peer-review small {display:block;color:var(--pbc-text-muted)}
