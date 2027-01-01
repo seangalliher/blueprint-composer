@@ -65,7 +65,7 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
   return <details className="ledger-check" onToggle={e=>{if (!e.currentTarget.open) reset()}}>
     <summary>{fixture?'Check example IDs in':keys?'Check invoice and order in Finance':after?'Finance setup and comparison for':'Look up'} {scope.entity}{after?'':' directly in Finance'} · Experimental</summary>
     {fixture && !complete && <p>Look up only the three proposed vendor, order and invoice IDs above in {scope.entity}. No data is changed.</p>}
-    {keys && !fixture && !complete && <p>Read invoice {keys.invoice}, its error status and order {keys.order} in {scope.entity}. This uses a separate sign-in. The basic check skips account fields. Neither option reads notes or amounts. No records are changed.</p>}
+    {keys && !fixture && !complete && <p>Read invoice {keys.invoice}, its error status and order {keys.order} in {scope.entity}. This uses a separate sign-in. The basic check skips account fields. Only the optional test note check reads attachment metadata. No amounts or note text are requested. No records are changed.</p>}
     {!keys && result?.state!=='planned' && (after ? <p>After setup, compare country, accounting currency, fiscal calendar and chart of accounts with revision {scope.version}. Only the latest comparison for this revision, sandbox mapping and time are saved locally. No Finance changes.</p>
       : <p>Check whether your account can see this company code. This uses ERP MCP without creating a Studio workflow. No company changes.</p>)}
     {!keys && after && result?.state!=='planned' && <p>To prepare the legal entity, sign in and choose Inspect company. This reads the saved identity fields and checks for an existing ledger and shared references. Creation requires a separate sandbox permission and review.</p>}
@@ -91,8 +91,11 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
         matched:'Invoice, error status and single order line matched. The invoice reference, account and test note remain unchecked.',
         reference:'Could not confirm a nonempty invoice header reference. Review the draft in Finance.',
         account:'Could not confirm the same nonempty invoice account on the draft and its processing status.',
+        markerVisible:'Invoice and order matched. Finance returned the named internal test note on this invoice. Expect an existing note in Studio.',
+        markerUnseen:'Invoice and order matched. Test note not visible. Permissions can hide notes. Confirm access before expecting no match in Studio.',
+        markerConflict:'Stop. Finance returned a conflicting or incomplete test note. Review its header, type and visibility before proceeding.',
         identityMatched:'Invoice reference present. Invoice accounts match. Draft, error status and single order line matched. Confirm note visibility separately before running Studio.',
-      }[result.result]} {result.result!=='matched' && result.result!=='identityMatched' && 'Check the identifiers, record visibility and Finance permissions. '}Checked {new Date(result.checkedAt).toLocaleTimeString()}.</p>}
+      }[result.result]} {['header','status','order','reference','account'].includes(result.result) && 'Check the identifiers, record visibility and Finance permissions. '}Checked {new Date(result.checkedAt).toLocaleTimeString()}.</p>}
       {result?.state==='created' && result.ledger && <p>Verified the ledger for {result.entity}. Account structures and number sequences still need setup.</p>}
       {result?.state==='created' && !result.ledger && <p>Created {result.entity} and verified its identity fields. The ledger and remaining configuration still need setup.</p>}
       {result?.state==='none' && <p>No saved comparison for this revision and sandbox.</p>}
@@ -152,6 +155,11 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
     {keys && !fixture && result?.state==='confirm' && <><button type="button" disabled={busy} onClick={()=>void run({action:'invoiceRecords',id:result.id,confirmation:result.confirmation,keys})}>Check records in {scope.entity}</button>
       <p>To check identity too, Composer also reads the header reference and compares the invoice accounts on the draft and error record. These values stay in memory for this check only.</p>
       <button type="button" disabled={busy} onClick={()=>void run({action:'invoiceRecords',id:result.id,confirmation:result.confirmation,keys,identity:true})}>Check records and identity in {scope.entity}</button>
+      <details>
+        <summary>Also look for the test note</summary>
+        <p>Check records and identity, then look for <strong>PBC TEST {keys.invoice}</strong> in {scope.entity}. Composer checks the header, name, type and visibility without requesting note text. This does not run Studio or set the expected result.</p>
+        <button type="button" disabled={busy} onClick={()=>void run({action:'invoiceRecords',id:result.id,confirmation:result.confirmation,keys,identity:'withMarker'})}>Check records and test note in {scope.entity}</button>
+      </details>
     </>}
     {!keys && result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:after?'compare':'check',id:result.id,confirmation:result.confirmation})}>{busy?'Checking…':(after?'Compare ':'Check ')+scope.entity}</button>}
     {result && ['waiting','confirm','review'].includes(result.state) && <button type="button" onClick={reset}>Cancel Finance check</button>}

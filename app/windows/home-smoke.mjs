@@ -285,7 +285,7 @@ try {
         connect:{state:'waiting',id:'fake'},
         status:{state:'confirm',username:'example',id:'fake',confirmation:'confirm'},
         invoiceCollisions:{state:'invoiceCollisions',visible:{vendor:true,order:false,invoice:false},checkedAt:new Date().toISOString()},
-        invoiceRecords:{state:'invoiceRecords',result:request.identity===true?'identityMatched':'matched',checkedAt:new Date().toISOString()},
+        invoiceRecords:{state:'invoiceRecords',result:request.identity==='withMarker'?'markerUnseen':request.identity===true?'identityMatched':'matched',checkedAt:new Date().toISOString()},
         prerequisites:{state:'references',checkedAt:new Date().toISOString(),observed:{
           companyVisible:false,ledgerVisible:true,currency:true,calendar:true,ledger:false}},
         inspect:{state:'planned',username:'example',id:'fake',approval:'example',plan:{
@@ -481,7 +481,14 @@ try {
     await button('Check records and identity in SC01').click()
     await expect(page.getByText(/Invoice accounts match/)).toBeVisible()
     await shot('Invoice-record-review')
+    await button('Check again').click()
+    await button('Sign in to Finance').click()
+    await page.getByText('Also look for the test note').click()
+    await expect(page.getByText('PBC TEST DEMO-1',{exact:true})).toBeVisible()
+    await button('Check records and test note in SC01').click()
+    await expect(page.getByText(/Test note not visible. Permissions can hide notes/)).toBeVisible()
     await field('Purchase order').fill('PO-3')
+    await expect(page.getByText(/Test note not visible/)).toHaveCount(0)
     await expect(page.getByText(/Invoice accounts match/)).toHaveCount(0)
     await expect(page.getByText(/Invoice, error status and single order line matched/)).toHaveCount(0)
     await field('Purchase order').fill('PO-2')
@@ -570,7 +577,7 @@ try {
     await expect(warning).toBeVisible()
     await expect(setup.getByText(/Shutdown confirmed at test time/)).toHaveCount(0)
     expect(effects).toHaveLength(2)
-    expect(requests.slice(10)).toEqual(['prepare','connect','status','invoiceCollisions','prepare','connect','status','invoiceRecords','prepare','connect','status','invoiceRecords'])
+    expect(requests.slice(10)).toEqual(['prepare','connect','status','invoiceCollisions','prepare','connect','status','invoiceRecords','prepare','connect','status','invoiceRecords','prepare','connect','status','invoiceRecords'])
     console.log('Finance setup simulation, library retry, company invoice draft and changed dependencies passed')
     break walkthrough
   }

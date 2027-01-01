@@ -168,7 +168,7 @@ export async function checkInvoiceCollisions(target:Registration, selection:Ledg
 
 // Use the saved company for both the session's query context and every returned row.
 export async function reviewInvoiceRecords(target:Registration, selection:LedgerScope, input:InvoiceKeys,
-  token:string, signal:AbortSignal, valid:()=>boolean, send=fetch, identity=false):Promise<RecordReview>{
+  token:string, signal:AbortSignal, valid:()=>boolean, send=fetch, identity:boolean|'withMarker'=false):Promise<RecordReview>{
   const scope=ledgerScope.safeExtend({afterSetup:z.literal(true)}).parse(selection)
   const {invoice,order}=invoiceKeys.parse(input)
   function guard(){
@@ -206,6 +206,21 @@ export async function reviewInvoiceRecords(target:Registration, selection:Ledger
   if(identity && (!('InvoiceAccount' in statusRow) || statusRow.InvoiceAccount!==account))return 'account'
   if(!await one("SELECT TOP 2 dataAreaId, PurchaseOrderNumber FROM PurchaseOrderLinesV2"+
     where+"PurchaseOrderNumber = '"+order+"'",z.strictObject({dataAreaId:code,PurchaseOrderNumber:z.literal(order)})))return 'order'
+  if(identity==='withMarker'){
+    // Only the validated input ID enters the filter. Compare the private header
+    // in memory. A same-name attachment on another header is inconclusive.
+    const name='PBC TEST '+invoice
+    guard()
+    const rows=await read("SELECT TOP 2 dataAreaId, HeaderReference, Name, TypeId, Restriction FROM VendorInvoiceDocumentAttachments"+
+      where+"Name = '"+name+"'")
+    guard()
+    if(z.tuple([]).safeParse(rows).success)return 'markerUnseen'
+    const note=z.strictObject({dataAreaId:code,HeaderReference:present,Name:z.literal(name),
+      TypeId:z.literal('Note'),Restriction:z.literal('Internal')})
+    const found=z.tuple([note]).safeParse(rows).data?.[0]
+    return found && 'HeaderReference' in invoiceRow && found.HeaderReference===invoiceRow.HeaderReference
+      ?'markerVisible':'markerConflict'
+  }
   return identity?'identityMatched':'matched'
 }
 

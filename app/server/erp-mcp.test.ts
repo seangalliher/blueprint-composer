@@ -229,7 +229,8 @@ describe('sandbox invoice record review',()=>{
     const run=(valid=()=>true,input=keys)=>reviewInvoiceRecords(target,after,input,'test',new AbortController().signal,valid,reader)
     const collisions=(valid=()=>true)=>checkInvoiceCollisions(target,after,'test',new AbortController().signal,valid,reader)
     const identity=(valid=()=>true)=>reviewInvoiceRecords(target,after,keys,'test',new AbortController().signal,valid,reader,true)
-    return {calls,run,collisions,identity}
+    const marker=(valid=()=>true)=>reviewInvoiceRecords(target,after,keys,'test',new AbortController().signal,valid,reader,'withMarker')
+    return {calls,run,collisions,identity,marker}
   }
   it('looks for the fixed rehearsal IDs without accepting client filters or returning Finance data',async()=>{
     const vendor={dataAreaId:'nw02',VendorAccountNumber:'DEMO-V-1'}
@@ -243,6 +244,29 @@ describe('sandbox invoice record review',()=>{
     await expect(prepareReader([[{...vendor,dataAreaId:'USMF'}]]).collisions()).rejects.toThrow()
     await expect(prepareReader([[vendor,vendor]]).collisions()).rejects.toThrow()
     await expect(prepareReader([[vendor],[],[]]).collisions(()=>false)).rejects.toThrow()
+  })
+  it('looks for one internal marker on the exact draft without sending private fields back in the query',async()=>{
+    const draft={...header,HeaderReference:"internal-header's",InvoiceAccount:'private-vendor'}
+    const pending={...status,InvoiceAccount:draft.InvoiceAccount}
+    const note={dataAreaId:'nw02',HeaderReference:draft.HeaderReference,Name:'PBC TEST SB-1',TypeId:'Note',Restriction:'Internal'}
+    const records=[[draft],[pending],[line]]
+    const lookup=(rows:unknown)=>prepareReader([...records,rows])
+    const {marker,calls}=lookup([note])
+    expect(await marker()).toBe('markerVisible')
+    expect(calls).toHaveLength(4)
+    expect(calls[3]).toBe("SELECT TOP 2 dataAreaId, HeaderReference, Name, TypeId, Restriction FROM VendorInvoiceDocumentAttachments WHERE dataAreaId = 'NW02' AND Name = 'PBC TEST SB-1'")
+    expect(calls.join(' ')).not.toMatch(/private-vendor|internal-header|Notes|Amount/)
+    expect(await lookup([]).marker()).toBe('markerUnseen')
+    for(const diff of [{HeaderReference:'other'},{Name:'PBC TEST SB-2'},{TypeId:'File'},{Restriction:'External'},
+      {dataAreaId:'USMF'},{Notes:'private'},{Restriction:undefined}]){
+      expect(await lookup([{...note,...diff}]).marker()).toBe('markerConflict')
+    }
+    for(const invalid of [undefined,null,[note,note]])await expect(lookup(invalid).marker()).rejects.toThrow()
+    const mismatch=prepareReader([[draft],[{...pending,InvoiceAccount:'other'}]])
+    expect(await mismatch.marker()).toBe('account')
+    expect(mismatch.calls).toHaveLength(2)
+    const stale=lookup([note])
+    await expect(stale.marker(()=>stale.calls.length<4)).rejects.toThrow()
   })
   it('compares private identity fields only when requested and returns no values',async()=>{
     const draft={...header,HeaderReference:'internal-header',InvoiceAccount:"private-vendor's-account"}
@@ -322,6 +346,11 @@ describe('sandbox invoice record review',()=>{
     expect(await run(extended)).toMatchObject({state:'invoiceRecords'})
     expect(read).toHaveBeenLastCalledWith(expect.anything(),after,keys,expect.anything(),expect.anything(),expect.anything(),undefined,true)
     expect(await run(extended)).toMatchObject({state:'stopped'})
+    const marker={...await startInvoice(),identity:'withMarker'}
+    expect(await run({...marker,name:'other'})).toMatchObject({state:'stopped'})
+    expect(await run(marker)).toMatchObject({state:'invoiceRecords'})
+    expect(read).toHaveBeenLastCalledWith(expect.anything(),after,keys,expect.anything(),expect.anything(),expect.anything(),undefined,'withMarker')
+    expect(await run(marker)).toMatchObject({state:'stopped'})
     const {id,confirmation}=await startInvoice()
     const probe={action:'invoiceCollisions',id,confirmation}
     expect(await run({...probe,keys})).toMatchObject({state:'stopped'})
