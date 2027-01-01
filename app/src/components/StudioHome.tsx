@@ -4,6 +4,7 @@ import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
 import { FinanceModel, type FinanceFocus } from './FinanceModel'
+import { InvoiceLibraryEntry } from './InvoiceLibraryEntry'
 import { FinanceStarter } from './FinanceStarter'
 import { CompanyDesign } from './CompanyDesign'
 import type { CompanyView } from '../domain/company-design'
@@ -249,6 +250,9 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
       <summary onClick={library?undefined:event=>{
         if(group.length && !event.currentTarget.parentElement?.hasAttribute('open'))overview(area)
       }}><Layers/> {area} · {group.length || 'Planned'}</summary>
+      {enabled && area==='Source to pay' && !library && !sample && org &&
+        !local.some(p=>origins?.[p.blueprintId]?.collection?.id==='vendor-invoice-exceptions') &&
+        <InvoiceLibraryEntry disabled={blocked} review={id=>{refresh();navigate(company,true,id)}}/>}
       {enabled && <details><summary>Apps</summary>
         <details><summary>Dynamics 365 Finance</summary>
           {area==='Source to pay' ? <>
@@ -380,7 +384,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
         {assets.failed && <p role="status">Existing asset links unavailable. Showing saved designs.</p>}
         {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
         <h2>Company design</h2>
-        {planned.length>0 && local.length>0 && <button aria-pressed={seePlan} onClick={()=>{overview();showLayer('Processes');reviewPlan(!seePlan)}}>{seePlan?'Show processes':'Finance configuration'}</button>}
+        {planned.length>0 && local.length>0 && <button aria-pressed={seePlan} onClick={()=>{overview();reviewPlan(!seePlan)}}>{seePlan?'Show processes':'Finance configuration'}</button>}
         {structure}
         {plan?.failed ? <p role="status">Company settings unavailable</p> : plan && <button onClick={()=>setSetup('areas')}><Building2/>{foundation ? 'Review company design' : 'Plan Core Finance'}</button>}
         {tools('core')}

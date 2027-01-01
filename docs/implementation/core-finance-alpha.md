@@ -72,3 +72,9 @@ Validated with simulated MCP responses. The sandbox must still prove actual menu
 Build history in the company model reads local evidence only. Refresh local history after an interruption. A confirmed step reflects a positive save acknowledgement and a matching readback at setup. Pending, uncertain and acknowledged-only submissions need reconciliation. Do not repeat a write. Earlier revisions and changed dependencies are labeled historical. If the configured target cannot be established, no receipt is displayed as current.
 
 A later Finance comparison is a separate observation. A difference can coexist with a confirmed setup. Review the changed value before continuing. A comparison alone proves neither creation nor permission to create. The user can revisit the model without signing in. Refreshing local history never starts a live ERP query.
+
+## Add the first invoice process
+
+In the company tree, expand **Source to pay → Vendor invoice exceptions**. Choose **Save and review blueprint**. This saves a shared local copy of the bundled invoice collection once per pack revision. Reopening it returns to that shared design, which may have been edited locally. Review the steps and requirements before adopting it.
+
+Check the destination company, choose **Review for** that company, supply local ownership and review details, then create the company draft. Its workflow links and approvals start empty. Return to **Finance configuration → Review changed dependencies** to review the company again. Adding a process changes the model and does not authorize deployment. No ERP or Studio request is needed to add this draft.
