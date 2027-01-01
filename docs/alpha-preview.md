@@ -6,7 +6,7 @@
 
 On desktop, use **Collapse navigation** beside the Company Composer name to make room for your model. **Expand navigation** restores the labels. This preference lasts until you reload the app.
 
-Choose **Explore blueprints** on Home. Optionally describe your activities to get a local keyword suggestion. For example, assembling parts suggests discrete manufacturing, while reselling finished products suggests wholesale distribution. Pick a card to override the suggestion. **Reset selection** follows the description again. The three industry examples preview local process templates and do not configure Finance. You can also create a company without a template.
+With no saved company, Home opens the blueprint picker directly. Expand the navigation rail for full labels. After your first save, Home shows your companies and recent work. Choose **Explore blueprints** there to reopen the picker. Optionally describe your activities to get a local keyword suggestion. For example, assembling parts suggests discrete manufacturing, while reselling finished products suggests wholesale distribution. Pick a card to override the suggestion. **Reset selection** follows the description again. The three industry examples preview local process templates and do not configure Finance. You can also create a company without a template.
 
 For the company setup walkthrough, choose **Core Finance → Start with Core Finance**. Name the company, enter its proposed code and owner, then tailor the scope and ledger references.
 

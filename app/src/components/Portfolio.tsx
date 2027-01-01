@@ -137,7 +137,9 @@ export function Portfolio() {
   const [focuses,focus]=useState<Record<string,Focus>>({})
   const [mapView,rememberMap]=useState<View>()
   const [paused,pause]=useState<{view:View;result:typeof result;received:string;prior:boolean}>()
-  const [compactNav,setCompactNav]=useState(false)
+  const [navPreference,setCompactNav]=useState<boolean>()
+  const startingCompany=!sample && ready && view.page==='Home' && !view.company && !view.homeLibrary && !directory.companies.length
+  const compactNav=navPreference??startingCompany
   const [collapsed,collapse]=useState(false)
   const [recovery, recover] = useState<{ pending: boolean; operation?: string; busy?: boolean; name?: string; url?: string; reference?: string }>()
   const [checkingRecovery, setCheckingRecovery] = useState(false)
@@ -653,7 +655,7 @@ export function Portfolio() {
       }}><Icon/><span>{menuLabel(name)}</span></button>)}</nav>
       <a href="https://coworkcookbook.com/" title="Cowork Cookbook" target="_blank" rel="noreferrer"><BookOpen/><span>Cowork Cookbook ↗</span></a>
     </aside>
-    <main className="pf-main" data-map-home={mapHome}><header className="pf-between">{sample ? <span><Building2/> Northwind · Sample organization</span> : page==='Home' ? <span><Building2/> Company workspace</span> : companies()}
+    <main className="pf-main" data-map-home={mapHome}><header className="pf-between">{sample ? <span><Building2/> Northwind · Sample organization</span> : page==='Home' ? <span><Building2/> {startingCompany?'Company Composer':'Company workspace'}</span> : companies()}
       {mapHome && actions}
       {sample ? <div><button onClick={() => { if (confirm('Reset all sample changes?')) { const fresh=sampleOrganization();setData(fresh);setPlans([exampleStrategy(fresh.processes.find(p=>p.id===invoiceId)!,fresh.blueprints.find(b=>b.id===example)!)]); teach(false); go(start);pause(undefined);focus({});preview('');setPrior(true);setReceived('8') } }}>Reset sample</button>
         <a href="?view=portfolio">Exit sample <X/></a></div> : <button onClick={() => reload(x => x+1)} disabled={busy}>Refresh</button>}</header>
