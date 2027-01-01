@@ -126,6 +126,34 @@ high contrast. Record the screen reader version, focus order, announced names,
 any clipping and lost focus. Report reproducible findings under #3. Keep the
 [optional impact comparison](impact-study.md) separate from first-use timing.
 
+## From a new company to its first workflow
+
+Use **New company and first workflow · offline** after the timed exercise. Start in
+a fresh workspace. Read only the two scenario paragraphs from the recorder.
+Keep this guide off the participant's screen. If the installed version lacks
+Core Finance, skip the exercise. Do not connect a sandbox, sign in or deploy.
+
+Observe whether the participant can do the following without hints.
+
+1. Choose the Core Finance blueprint, use the proposed SC01 company code and
+   save a US model with the controller as owner.
+2. Include Record to report and Source to pay. Leave Order to cash out.
+3. Find the Group chart in the saved model and confirm USD and Fiscal.
+4. Explain that a planned floor does not configure purchasing, invoice matching
+   or a workflow. Ask what still needs setup before showing the scope review.
+5. Add the supplier invoice exception blueprint under Source to pay for SC01.
+6. Close and reopen Composer, return to SC01 and find the workflow diagram.
+7. Explain that the design is local, which Finance settings need verification
+   and why a separate Studio review and deployment are required.
+
+Record each observation independently. Mark the first wrong company or
+deployment assumption even if the participant corrects it. Neither an
+assisted step nor an unknown answer counts toward an independent walkthrough.
+The report separates this exercise from the ten-minute result and from the
+[connected release test](core-finance-alpha.md). It records no company names,
+record IDs, accounts or customer data. Retest observed blockers with fresh
+participants after correcting the relevant screen.
+
 ## Company context across two copies
 
 After timing, expand **Two companies** in the recorder. Keep this exercise

@@ -173,7 +173,21 @@ const field=(mode,name)=>mode+' · '+name
 for(const mode of modes){
  for(const [key,options] of Object.entries(companyFields))companyChecks[field(mode,key)]=options
 }
-const questions={...localTasks,...sourceChecks,...companyChecks,...readiness,...sandbox}
+const priorCompany={...localTasks,...sourceChecks,...companyChecks,...readiness,...sandbox}
+const foundation=[
+ 'Chose Core Finance and saved the new company',
+ 'Included buying and accounting but left customer sales out',
+ 'Verified the chart in the saved model',
+ 'Explained the separate configuration work',
+ 'Added the supplier invoice design to the same company',
+ 'Reopened the company and found the workflow',
+ 'Explained what remains before going live'
+]
+const risks=['Wrong company','Mistook local work for deployment']
+const scopeKey=name=>'Core Finance · '+name
+const scopeFields=Object.fromEntries([...foundation,...risks].map(name=>[scopeKey(name),
+ risks.includes(name)?['Untested','No','Yes','Unclear']:null]))
+const questions={...priorCompany,...scopeFields}
 for(const route of ['SOP','Catalog']){
  const group=document.createElement('div'),heading=document.createElement('h4')
  group.id=route
@@ -187,7 +201,15 @@ companyTask.innerHTML=`<summary>Two companies · local follow-up</summary>
 <blockquote>Create North Manufacturing without an ERP connection. Give North a local copy of the shared invoice review. Who owns it? How would you measure success? Where does an agent help?</blockquote>
 <blockquote>Start in the library for West Advisory. Cancel once and check what changed. Give West a different reviewer. Find North again and check its reviewer. Open the diagram and return to the same process. Which company is this? What has gone live? What would you do next?</blockquote>
 <p>Record any wrong destination or mistaken belief that a draft was live, even if corrected. Repeat using only the keyboard at 200% zoom. Leave skipped checks untested.</p>`
+const foundationTask=document.createElement('details')
+foundationTask.innerHTML=`<summary>New company and first workflow · offline</summary>
+<p>Use a fresh local workspace after the timed task. Give the participant the scenario without suggesting a route. Stop before sign-in or deployment.</p>
+<blockquote>Summit Components is opening a US company, SC01. The controller owns its Finance design. Start from a company blueprint. Use USD, the Fiscal calendar and the Group chart. We need accounting and purchasing now. Customer sales can wait.</blockquote>
+<blockquote>Show me where the chart is defined. What still needs separate setup? Give this company a design for handling supplier invoice exceptions. Close and reopen Composer. Show me the company, its workflow and what still needs to happen before go-live.</blockquote>
+<p>Record the first attempt, even when a mistake was corrected. Leave unseen steps untested.</p>
+<fieldset><legend>Core Finance observations</legend></fieldset>`
 const groups=new Map()
+groups.set('Core Finance',foundationTask.querySelector('fieldset'))
 for(const mode of modes){
  const group=document.createElement('fieldset')
  const title=document.createElement('legend')
@@ -198,7 +220,7 @@ for(const mode of modes){
 }
 for(const [name,options] of Object.entries(questions)){
  if(name==='Sandbox readiness'){
-  el('extra').append(companyTask)
+  el('extra').append(foundationTask,companyTask)
   const heading=document.createElement('h3')
   heading.textContent='Read-only sandbox observations'
   el('extra').append(heading,el('sandboxNote'))
@@ -250,7 +272,7 @@ function validate(r){
  !Number.isFinite(r.seconds)||r.seconds<0||r.seconds>600||!['Useful design saved','First hint','Stopped early','Time limit'].includes(r.stop)||
  (r.seconds===600)!==(r.stop==='Time limit'))throw Error('Check the participant, time and stop reason.')
  // Accept complete previous forms without inferring answers to newer questions.
- const known=[questions,earlier,{...follow,...sandbox},follow].some(schema=>exactFields(r.additional,Object.keys(schema)))
+ const known=[questions,priorCompany,earlier,{...follow,...sandbox},follow].some(schema=>exactFields(r.additional,Object.keys(schema)))
  if(!known||!exactFields(r.observations,labels)||
     !labels.every((k,i)=>selectable(el('checks').querySelectorAll('select')[i],r.observations[k]))||
     !Array.from(el('extra').querySelectorAll('select')).every(s=>!Object.hasOwn(r.additional,s.dataset.field)||selectable(s,r.additional[s.dataset.field])))
@@ -278,6 +300,30 @@ function sourceSummary(sessions){
  const count=key=>sessions.filter(r=>r.additional[key]==='Independent').length
  lines.push('','Independently explained that saving stays local · '+count('Understood that saving stays local'),
  'These tasks assess design and understanding only. They provide no evidence of a live workflow run.')
+ return lines
+}
+function foundationSummary(supplied){
+ const lines=['','## Core Finance and first workflow','',
+  'Offline follow-up only. This does not demonstrate deployment or change the timed score.']
+ let passed=0,complete=0
+ for(const session of supplied){
+  const answer=k=>session.additional[scopeKey(k)]??'Untested'
+  const mistakes=risks.filter(k=>answer(k)==='Yes')
+  if(session.runningBuild!=='Matched'){
+   if(mistakes.length)lines.push('- Excluded '+session.participant+' · Investigate separately · '+mistakes.join(', '))
+   continue
+  }
+  const all=foundation.every(k=>answer(k)!=='Untested') && risks.every(k=>['Yes','No'].includes(answer(k)))
+  if(all)complete++
+  if(all && !mistakes.length && foundation.every(k=>answer(k)==='Independent'))passed++
+  const attempts=[...foundation,...risks].filter(k=>answer(k)!=='Untested')
+  if(!attempts.length)continue
+  for(const k of [...risks,...foundation]){
+   const value=answer(k)
+   if(value!=='Independent' && value!=='No')lines.push('- '+session.participant+' · '+(value==='Yes'?'Release blocker':value)+' · '+k)
+  }
+ }
+ lines.splice(4,0,complete+' of 3 fully observed · Independent company walkthroughs · '+passed)
  return lines
 }
 function companySummary(sessions){
@@ -380,6 +426,7 @@ el('summarize').onclick=async()=>{
     ...supplied.map(r=>'- '+r.participant+' · '+(r.runningBuild??'Not checked in earlier form')),
     ...(sessions.length===supplied.length?[]:['Only matched sessions count toward totals. Other attempts are listed for diagnosis only.']),'',
     ...company.summary,
+    ...foundationSummary(supplied),'',
     ...supplied.filter(r=>r.runningBuild!=='Matched' && modes.some(mode=>
       ['Wrong company','Thought the draft was live'].some(key=>r.additional[field(mode,key)]==='Yes')))
       .map(r=>'Excluded attempt '+r.participant+' reported a company or deployment mistake. Verify the build and investigate separately.'),'',

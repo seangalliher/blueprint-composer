@@ -11,6 +11,12 @@ description: Turn enterprise process documentation into evidence-linked blueprin
 
 [Roadmap](https://github.com/seangalliher/blueprint-composer/issues/1) · [Architecture decisions](docs/architecture/decisions/README.md) · [Invoice walkthrough](docs/invoice-pilot.md) · [The Infinite Company Factory](docs/company-factory.md)
 
+**Start with a company.** [Design a Core Finance company locally](docs/alpha-preview.md#review-a-finance-foundation-locally).
+Choose the business areas you need, inspect the ledger and add a supplier
+invoice workflow to that company. Saving the model leaves Dynamics 365 and
+Copilot Studio unchanged. The [connected Alpha test](https://github.com/seangalliher/blueprint-composer/issues/168)
+still needs to prove the full deployment in a new company.
+
 **Your supplier billed for ten units. The warehouse received eight. What
 should an agent check, and who decides whether to accept the explanation?**
 
