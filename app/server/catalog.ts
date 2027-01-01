@@ -3,7 +3,7 @@ import { crc32, inflateRaw } from 'node:zlib'
 import type ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 import { SaxesParser } from 'saxes'
-import type { CatalogEntry, CatalogParseResult } from '../src/domain/catalog.js'
+import { inactiveCatalogStatus, type CatalogEntry, type CatalogParseResult } from '../src/domain/catalog.js'
 import { loadExcelJs } from './spreadsheet.js'
 
 export type { CatalogEntry, CatalogParseResult } from '../src/domain/catalog.js'
@@ -329,7 +329,7 @@ export async function parseCatalogWorkbook(buffer: Buffer, options: CatalogParse
     const level = columns.level === undefined && titleColumns.length ? titles[0].level : /^\d+$/.test(levelText) && Number.isSafeInteger(Number(levelText)) ? Number(levelText) : null
     if (levelText && level === null) issues.push(`Row ${rowNumber}: invalid Level; numeric level left unknown.`)
     const status = textAt(row, 'status')
-    if (/^(?:\d+\s*-\s*)?(inactive|deprecated|deleted|retired|obsolete|removed)\b/i.test(status)) issues.push(`Row ${rowNumber}: ${status} catalog entry retained as inactive metadata.`)
+    if (inactiveCatalogStatus(status)) issues.push(`Row ${rowNumber}: ${status} catalog entry retained as inactive metadata.`)
     entries.push({
       id, parentId, level, title,
       products: [...new Set(textAt(row, 'products').split(/[;,|\r\n]+/).map((product) => product.trim()).filter(Boolean))],
@@ -344,7 +344,9 @@ export async function parseCatalogWorkbook(buffer: Buffer, options: CatalogParse
     rows.push(entry.row)
     idRows.set(entry.id, rows)
   }
+  const duplicateIds:string[]=[]
   for (const [id, rows] of idRows) {
+    if(rows.length>1)duplicateIds.push(id)
     if (rows.length > 1) issues.push(`Duplicate ID "${id}" at rows ${rows.join(', ')}; all occurrences omitted to avoid an ambiguous identity.`)
   }
   entries = entries.filter((entry) => idRows.get(entry.id)!.length === 1)
@@ -369,5 +371,5 @@ export async function parseCatalogWorkbook(buffer: Buffer, options: CatalogParse
   if (titleColumns.length) issues.push('Numbered Title columns supply indentation levels; parent membership is inferred from preceding shallower rows, not execution order or workflow edges. Ambiguous rows break the inferred chain.')
   if (columns.workItemType !== undefined) issues.push('Work Item Type is not converted into a numeric Level; no levels are inferred from ID segments.')
   if (!entries.length) issues.push('No usable catalog entries found.')
-  return { entries, issues, sheetName: sheet.name, sourceKind: 'uploaded-catalog' }
+  return { entries, ...(duplicateIds.length ? { duplicateIds } : {}), issues, sheetName: sheet.name, sourceKind: 'uploaded-catalog' }
 }

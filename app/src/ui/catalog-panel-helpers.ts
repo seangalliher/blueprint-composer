@@ -1,4 +1,4 @@
-import type { CatalogEntry, CatalogParseResult } from '../domain/catalog'
+import { inactiveCatalogStatus, type CatalogEntry, type CatalogParseResult } from '../domain/catalog'
 import type { EvidenceSource, GenerationRequest } from '../domain/contracts'
 
 export interface CatalogUploadResult extends CatalogParseResult {
@@ -7,7 +7,7 @@ export interface CatalogUploadResult extends CatalogParseResult {
 }
 
 export function catalogEntryIsActive(entry: CatalogEntry) {
-  return !/deprecated|deleted/i.test(entry.status)
+  return !inactiveCatalogStatus(entry.status)
 }
 
 export function catalogPage(entries: CatalogEntry[], search = '', product = '', status = 'active', page = 0) {

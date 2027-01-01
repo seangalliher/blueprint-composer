@@ -1,4 +1,5 @@
 import { useEffect, lazy, Suspense, Children, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { CatalogComparison } from './CatalogComparison'
 import { BusinessCatalog } from './BusinessCatalog'
 import type { CatalogItem } from '../domain/catalog-design'
 import { coverage, mappings } from '../domain/catalog-coverage'
@@ -373,6 +374,7 @@ export function BlueprintLibrary({visit,destination,initialSummit,initialInvoice
         <h3>Dynamics 365 Business Process Catalog</h3>
         {catalog.length ? <>
           <small>Microsoft · November 2026 · {references.length} of {catalog.length} process references</small>
+          <CatalogComparison key={community?'community':'personal'} baseline={catalog} designs={personal}/>
           {references.slice(0,visibleLimit).map(row=><button key={row.id} className="pf-row"
             data-library-entry={'catalog:'+row.id} disabled={busy}
             onClick={()=>{returnKey.current='catalog:'+row.id;selectReference(row)}}>
