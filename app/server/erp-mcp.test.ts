@@ -27,6 +27,20 @@ function fixture(auth=account) {
 }
 
 describe('one-use Finance session',()=>{
+  it('reports service unavailability without leaking the gateway response, retrying or inferring absence',async()=>{
+    const {run,start,lookup}=fixture()
+    const send=vi.fn(async()=>new Response('private gateway diagnostics',{status:503}))
+    lookup.mockImplementationOnce(()=>readVisibility(target,scope.entity,account.token,new AbortController().signal,send))
+    const id=await start()
+    const result=await run({action:'status',id})
+    if(result.state!=='confirm') throw Error()
+    const check={action:'check',id,confirmation:result.confirmation}
+    const stopped=await run(check)
+    expect(stopped).toMatchObject({state:'stopped',reason:expect.stringContaining('HTTP 503')})
+    expect(JSON.stringify(stopped)).not.toMatch(/diagnostics|test-secret|visible/)
+    expect((await run(check)).state).toBe('stopped')
+    expect(send).toHaveBeenCalledTimes(1)
+  })
   it('checks only on request and never returns the token',async()=>{
     const {start,run,lookup}=fixture()
     const id=await start()
