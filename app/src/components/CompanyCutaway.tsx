@@ -123,6 +123,9 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
     const partners=new Set(shown.flatMap(r=>r.from===selected?[r.to]:r.to===selected?[r.from]:[]))
     return sceneWindow(floors,selected,partners)
   },[floors,selected,shown])
+  const [spread,spreadFloors]=useState(false)
+  const multiRow=levels.some(f=>f.rooms.length>3)
+  const separate=multiRow || (levels.length>1 && spread)
   const [furnished,showFloors]=useState(false)
   const [anchors,project]=useState<Anchor[]>([])
   const pick=useRef(select)
@@ -155,12 +158,12 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
   },[available,angles,company])
   useEffect(()=>{
     if(mode!=='model' || !available)return
-    const redraw=()=>scene.current?.update(levels,selected)
+    const redraw=()=>scene.current?.update(levels,selected,separate)
     redraw()
     const observer=new MutationObserver(redraw)
     observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-palette','style']})
     return ()=>observer.disconnect()
-  },[mode,levels,selected,available])
+  },[mode,levels,selected,available,separate])
   if(!available)return null
   const model=mode==='model'
   const {Icon,name}=overlay
@@ -184,6 +187,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
   const badge=(id:string)=>counts.has(id)?name+' · '+counts.get(id):undefined
   return <div className="company-cutaway" data-scene={mode} data-large={large && model}>
     <div className="pf-between"><small>Floor = business area · Room = business process</small>
+      {model && furnished && !multiRow && levels.length>1 && <button onClick={()=>spreadFloors(!spread)}>{spread?'Assemble floors':'Separate floors'}</button>}
       {model && <button aria-pressed={large} onClick={()=>enlarge(!large)}>{large?'Fit panel':'Enlarge model'}</button>}
       <button onClick={()=>{if(model)scene.current?.rotate();else rotate(!turned)}}>{model?'Rotate 90°':'Reverse view'}</button>
     </div>
