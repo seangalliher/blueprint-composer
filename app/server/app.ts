@@ -674,6 +674,8 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     res.json(result)
   })
   app.post('/api/invoice-journal/:id/review', (req, res) => res.json(store.reviewOutcome(req.params.id, req.body)))
+  app.get('/api/enterprise-scope', (_req,res)=>res.set('Cache-Control','no-store').json(store.enterpriseScope()))
+  app.post('/api/enterprise-direction', (req,res)=>res.json(store.saveEnterpriseDirection(req.body)))
   app.post('/api/home-groups', (req,res)=>res.json(store.changeHomeGroup(req.body)))
   app.get('/api/enterprise-invoice-reports', (req, res) => {
     const days = req.query.days

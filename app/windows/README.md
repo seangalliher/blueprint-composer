@@ -74,6 +74,11 @@ company process you last visited, even after restarting. **Forget** clears
 the shortcut in this workspace. Start an empty model with your
 procedure, the catalog or **Blueprint Library** in the explorer footer.
 
+Open **Enterprise structure** from the Home sidebar. Select a company to preview it.
+Use **Open company**, double-click or press Enter to make it the root of the explorer.
+**Up to enterprise** returns to the hierarchy with that company selected.
+Enterprise goals and company goals are saved separately in your local workspace.
+
 * Expand **Business processes** to browse business areas. Each business area occupies one floor.
   Each business process occupies one room. Select a floor label to isolate that area or the company name in
   the tree to return. Select a process to inspect its blueprint.

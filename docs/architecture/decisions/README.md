@@ -138,6 +138,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | Proposed |
 | [AD-0108](AD-0108-prospective-impact.md) | Prospective operating baselines | P2 | Proposed |
 | [AD-0117](AD-0117-production-calendar.md) | Manufacturing shift comparison | P2 | Proposed |
+| [AD-0126](AD-0126-enterprise-scope.md) | Separate enterprise and company scope in the explorer | P1 | Proposed |
 | [AD-0125](AD-0125-invoice-record-review.md) | Check sandbox invoice inputs before Studio validation | P0 | Proposed |
 | [AD-0124](AD-0124-company-composer-vision.md) | Company Composer and the Infinite Company Factory | P0 | Accepted |
 | [AD-0122](AD-0122-business-ontology.md) | Business ontology and optional Fabric IQ exchange | P2 | Accepted |
@@ -325,6 +326,7 @@ future live phases.
 | AD-0101 | Proposed | Preserve labels and recording times alongside effective dates. |
 | AD-0102 | Proposed | Trace changes through verified process and blueprint revisions. |
 | AD-0108 | Proposed | Pin measurement assumptions before reported adoption. |
+| AD-0126 | Proposed | Verify enterprise and company navigation and separate goals before release. |
 | AD-0125 | Proposed | Verify fixed invoice and order lookups in a new company before claiming live support. |
 | AD-0124 | Accepted direction | Verify delivery separately against #168 and the linked workstreams. |
 | AD-0122 | Accepted direction | Offline vocabulary, export and drift comparison implemented. Fabric service verification pending. |
