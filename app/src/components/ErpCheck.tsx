@@ -92,6 +92,10 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
         matched:'Invoice, error status and single order line matched. The invoice reference, account and test note remain unchecked.',
         reference:'Could not confirm a nonempty invoice header reference. Review the draft in Finance.',
         account:'Could not confirm the same nonempty invoice account on the draft and its processing status.',
+        sampleMismatch:'Could not verify one order line with quantity 10 and price 25. Check the sample and access before testing the receipt route.',
+        receiptVisible:'Sample line matched. Finance returned one receipt for this order. Stop before testing a missing receipt.',
+        receiptUnseen:'Sample line matched. No receipt was visible. Permissions can hide receipts. Confirm delivery status and access independently before running Studio.',
+        receiptConflict:'Receipt evidence is ambiguous. Check the order and company before testing the receipt route.',
         markerVisible:'Invoice and order matched. Finance returned the named internal test note on this invoice. Expect an existing note in Studio.',
         markerUnseen:'Invoice and order matched. Test note not visible. Permissions can hide notes. Confirm access before expecting no match in Studio.',
         markerConflict:'Stop. Finance returned a conflicting or incomplete test note. Review its header, type and visibility before proceeding.',
@@ -157,6 +161,11 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
     {keys && !fixture && result?.state==='confirm' && <><button type="button" disabled={busy} onClick={()=>void run({action:'invoiceRecords',id:result.id,confirmation:result.confirmation,keys})}>Check records in {scope.entity}</button>
       <p>To check identity too, Composer also reads the header reference and compares the invoice accounts on the draft and error record. These values stay in memory for this check only.</p>
       <button type="button" disabled={busy} onClick={()=>void run({action:'invoiceRecords',id:result.id,confirmation:result.confirmation,keys,identity:true})}>Check records and identity in {scope.entity}</button>
+      <details>
+        <summary>Check the missing receipt example</summary>
+        <p>Verify invoice identity and account, then check one order line for quantity 10 and price 25. Read only company and order keys on receipt rows. Check the test note separately. This does not run Studio.</p>
+        <button type="button" disabled={busy} onClick={()=>void run({action:'invoiceRecords',id:result.id,confirmation:result.confirmation,keys,identity:'withReceipt'})}>Check sample and receipt in {scope.entity}</button>
+      </details>
       <details>
         <summary>Also look for the test note</summary>
         <p>Check records and identity, then look for <strong>PBC TEST {keys.invoice}</strong> in {scope.entity}. Composer checks the header, name, type and visibility without requesting note text. This does not run Studio or set the expected result.</p>
