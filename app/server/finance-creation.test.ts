@@ -128,7 +128,10 @@ it('binds the sandbox permit and keeps the reservation across restart and revisi
     expect(creationEnabled(dir,selected,target,'wrong')).toBe(false)
     expect(creationEnabled(dir,selected,{...target,tenantId:randomUUID()},account.username)).toBe(false)
     const entry={selection:selected,host:target.host,tenant:target.tenantId,state:'pending' as const,started:new Date().toISOString()}
+    expect(creationEnabled(dir,selected,target,account.username,true)).toBe(false)
+    expect(()=>store.saveCreationAttempt(entry,true)).toThrow()
     store.saveCreationAttempt(entry)
+    expect(()=>store.saveCreationAttempt(entry,true)).toThrow()
     store.close()
     store=new BlueprintStore(dir,[])
     expect(store.creationAttempt(selected,target)).toEqual(entry)
@@ -136,6 +139,12 @@ it('binds the sandbox permit and keeps the reservation across restart and revisi
     expect(()=>store.saveCreationAttempt({...entry,state:'confirmed'})).toThrow()
     store.saveCreationAttempt({...entry,state:'acknowledged'})
     store.saveCreationAttempt({...entry,state:'confirmed'})
+    store.saveCreationAttempt(entry,true)
+    store.close()
+    store=new BlueprintStore(dir,[])
+    expect(store.creationAttempt(selected,target,true)?.state).toBe('pending')
+    expect(store.creationAttempt(selected,target)?.state).toBe('confirmed')
+    expect(()=>store.saveCreationAttempt(entry,true)).toThrow()
     const next=ledgerSelection(store.saveCompanyDesign({...input,previous:2,fingerprint:saved.fingerprint}),true)!
     expect(creationEnabled(dir,next,target,account.username)).toBe(false)
     expect(()=>store.saveCreationAttempt({...entry,selection:next})).toThrow()

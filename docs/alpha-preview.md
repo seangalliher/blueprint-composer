@@ -2417,7 +2417,7 @@ Supply an existing accessible company ID for the query context.
    nor permission to provision. Unsupported tools or response formats stop the check.
 
 After setup, a saved Core Finance design with a complete proposed entity profile
-and current dependencies also offers **Compare saved settings** in the company
+and current dependencies also offers **Finance setup and comparison** in the company
 model. Review the sandbox, sign in, verify the account and choose **Compare**.
 This separate action uses two fixed ERP MCP reads against LegalEntities and
 Ledgers. It checks the code on each row, country, accounting currency, fiscal

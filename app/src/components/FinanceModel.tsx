@@ -20,6 +20,7 @@ export function FinanceModel({revision,entity,open,view}:{view?:CompanyView;revi
       <button onClick={()=>open('progress')}>Check progress</button>
     </div>
     {view && <ErpCheck key={revision.version+view.fingerprint} view={view} after/>}
+    {core.mode==='New company' && <p>Initial ledger · Reporting currency follows accounting currency ({d.currency}).</p>}
     <p>{d.financeAreas?.join(' · ')}</p>
     <p>Values below are planned. Recorded entries and imports need a fresh check before deployment.</p>
     {[...new Set(rows.map(row=>row.group))].map(group=>{

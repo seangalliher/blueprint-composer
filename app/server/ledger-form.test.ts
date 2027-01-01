@@ -1,0 +1,124 @@
+import { randomUUID } from 'node:crypto'
+import { it,expect } from 'vitest'
+import { companyRecord,type Attempt } from '../src/domain/finance-creation.js'
+import { erpSession } from './erp-mcp.js'
+import { inspectLedger } from './erp-read.js'
+import { ledgerRecord } from './ledger-form.js'
+
+const profile={legalName:'North',language:'en-us',timeZone:'Test',localization:'USA',
+  description:'Office',street:'Example',city:'Denver',region:'CO',postalCode:'80202',addressCountry:'USA',purpose:'Office'}
+const scope={id:randomUUID(),version:1,entity:'NW02',environment:randomUUID(),afterSetup:true as const,
+  fingerprint:'f'.repeat(64),country:'US',currency:'USD',calendar:'Fiscal',ledger:'Shared'}
+const target={tenantId:randomUUID(),clientId:randomUUID(),environment:scope.environment,
+  sandbox:true as const,companyId:'DAT',host:'demo.operations.dynamics.com'}
+const account={username:'tester',tenant:target.tenantId,token:'test-token'}
+const string={type:'string'}
+const properties={
+  data_find_entities_sql:{sqlExpression:string,companyId:string},
+  form_open_menu_item:{name:string,type:string,companyId:string},
+  form_open_lookup:{lookupName:string},
+  form_filter_grid:{gridName:string,gridColumnName:string,gridColumnValue:string},
+  form_select_grid_row:{gridName:string,rowNumber:{type:'integer'},marking:string},
+  form_save_form:{},
+}
+function fixture(mode:string){
+  let opened=0,saves=0,step=0
+  let current:Attempt|undefined
+  const picked:number[]=[]
+  const ledger={LegalEntityId:scope.entity,...ledgerRecord(scope)}
+  const send:typeof fetch=async(url,init)=>{
+    expect(url).toBe('https://demo.operations.dynamics.com/mcp')
+    const {id,params}=JSON.parse(String(init?.body))
+    if(!id)return new Response(null,{status:202})
+    const result=(value:object)=>Response.json({jsonrpc:'2.0',id,result:value})
+    if(id===1)return result({protocolVersion:'2025-06-18',capabilities:{tools:{}}})
+    if(id===2)return result({tools:Object.entries(properties).map(([name,properties])=>({
+      name,inputSchema:{type:'object',properties},
+    })).filter(t=>mode!=='missing tool'||t.name!=='form_save_form')})
+    const reply=(Result:unknown)=>result({content:[{type:'text',text:JSON.stringify({Result})}]})
+    const rows=(...Value:unknown[])=>reply({Value})
+    const args=params.arguments
+    if(params.name==='data_find_entities_sql'){
+      const q=args.sqlExpression
+      if(q.includes(' FROM LegalEntities '))return rows({...companyRecord(scope,profile),AddressCountryRegionISOCode:'US'})
+      expect(args.companyId).toBe(scope.entity)
+      if(q.includes(' FROM Ledgers ')){
+        if(mode==='conflict'||(mode==='drift'&&saves))return rows({...ledger,ChartOfAccounts:'Other'})
+        return mode==='existing'||saves||(mode==='race'&&opened)?rows(ledger):rows()
+      }
+      if(q.includes(' FROM Currencies '))return rows({CurrencyCode:'USD'})
+      if(q.includes(' FROM FiscalCalendarsEntity '))return rows({CalendarId:'Fiscal'})
+      if(q.includes(' FROM ChartOfAccounts '))return rows({ChartOfAccounts:'Shared'})
+    }
+    if(params.name==='form_open_menu_item'){
+      expect(current?.state).toBe('pending')
+      expect(args).toEqual({name:'Ledger',type:'Display',companyId:scope.entity})
+      opened++
+      return reply('Ledger')
+    }
+    const [name,want]=Object.entries(ledgerRecord(scope))[step]??[]
+    const column=step<2?'SysGen_Name':'Sel'
+    const row=(index:number,value:string)=>({RowNumber:String(index),Values:{[column]:value}})
+    if(params.name==='form_open_lookup'){
+      expect(args.lookupName).toBe('Ledger_'+name)
+      return reply({Rows:[row(0,'Wrong')]})
+    }
+    if(params.name==='form_filter_grid'){
+      expect(args).toEqual({gridName:'Grid',gridColumnName:column,gridColumnValue:want})
+      if(mode==='missing row')return reply({Rows:[row(0,'Wrong')]})
+      if(mode==='duplicate')return reply({Rows:[row(1,want),row(2,want)]})
+      return reply({Rows:[row(0,'Wrong'),row(step+4,want)]})
+    }
+    if(params.name==='form_select_grid_row'){
+      picked.push(args.rowNumber)
+      step++
+      return reply('Selected')
+    }
+    if(params.name==='form_save_form'){
+      saves++
+      if(mode==='timeout')throw Error()
+      return reply(mode==='wrong form'?'Form _form saved successfully':'Form Ledger_form saved successfully')
+    }
+    throw Error()
+  }
+  const run=erpSession(()=>scope,()=>target,async()=>account,undefined,undefined,{latest:()=>undefined,save:()=>{throw Error()}},undefined,{
+    profile:()=>profile,enabled:()=>false,save:()=>{throw Error()},
+    previous:()=>mode==='no receipt'?undefined:{state:'confirmed',host:target.host,tenant:target.tenantId,selection:scope,started:new Date().toISOString()},
+    ledger:{previous:()=>current,save:value=>{current=value},enabled:()=>true,
+      inspect:(t,s,p,token,signal,valid)=>inspectLedger(t,s,p,token,signal,valid,send)},
+  })
+  async function review(){
+    const plan=await run({action:'prepare',scope})
+    if(plan.state!=='review')throw Error()
+    const session=await run({action:'connect',scope,key:plan.key})
+    if(session.state!=='waiting')throw Error()
+    const who=await run({action:'status',id:session.id})
+    if(who.state!=='confirm')throw Error()
+    return run({action:'inspectLedger',id:session.id,confirmation:who.confirmation})
+  }
+  return {run,review,stats:()=>({opened,picked,saves,state:current?.state})}
+}
+it.each(['existing','conflict','missing tool','no receipt'])('keeps existing or ineligible ledgers untouched · %s',async mode=>{
+  const f=fixture(mode)
+  const result=await f.review()
+  if(mode==='no receipt')expect(result.state).toBe('stopped')
+  else{
+    if(result.state!=='planned')throw Error()
+    expect(result.plan.matches).toBe(mode==='existing')
+    expect(result.approval).toBeUndefined()
+  }
+  expect(f.stats().opened).toBe(0)
+})
+it.each(['ok','wrong form','race','drift','duplicate','missing row','timeout','swapped action'])('checks all lookups and reconciles once · %s',async mode=>{
+  const f=fixture(mode)
+  const result=await f.review()
+  if(result.state!=='planned'||!result.approval)throw Error()
+  expect(result.plan.ledger).toBe(true)
+  const command={action:mode==='swapped action'?'create':'ledger',code:scope.entity,id:result.id,approval:result.approval,ownerConfirmed:true}
+  const out=await f.run(command)
+  expect(out.state).toBe(mode==='ok'?'created':'stopped')
+  if(mode==='ok')expect(f.stats()).toEqual({opened:1,saves:1,picked:[4,5,6,7],state:'confirmed'})
+  else expect(f.stats().state).not.toBe('confirmed')
+  expect((await f.run(command)).state).toBe('stopped')
+  expect(f.stats().saves).toBe(['ok','wrong form','drift','timeout'].includes(mode)?1:0)
+})

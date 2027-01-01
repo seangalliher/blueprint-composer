@@ -19,7 +19,7 @@ export const directReceipt=z.strictObject({
 export type DirectReceipt=z.infer<typeof directReceipt>
 export type ErpResult =
   | { state:'planned'; plan:import('./finance-creation').EntityPreview; id?:string; username:string; approval?:string }
-  | { state:'created'; entity:string }
+  | { state:'created'; entity:string; ledger?:boolean }
   | { state:'compared'; receipt:DirectReceipt }
   | { state:'none' }
   | { state: 'review'; target: Registration; key: string }

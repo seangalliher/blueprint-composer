@@ -55,3 +55,14 @@ The review build contains a separate opt-in creation step. Its tests use a simul
 The current build fails closed without the [direct Finance mapping](../alpha-preview.md#finance-sandbox-registration). Ordinary read-only users should leave this feature disabled. For a separately authorized disposable sandbox test only, an operator may place a private erp-sandbox-create.json beside erp-mcp.json. It is a local opt-in safety check, not a substitute for Dynamics permissions or organizational approvals. An administrator must independently confirm the target is nonproduction and the tenant and environment map to that exact host. Use a temporary least-privilege test account. Do not grant a read-only comparison account write access.
 
 The file must have exactly six properties. The target is the exact registered mapping object, company is the local company UUID, revision is the saved integer design version, entity is the uppercase code, account is the exact signed-in user name and expires is a UTC ISO timestamp no more than one hour ahead. No defaults, tokens or wildcards. Remove after the authorized test. Protect local workspace backups. This test-only setup is not the intended end-user authorization experience.
+
+## Initial ledger for a newly created entity
+
+This experimental step supports only the exact saved revision for which Composer recorded both an acknowledged creation and matching identity. An independent enablement file named erp-sandbox-ledger.json uses the same six properties as the legal entity permission. The creation permission alone cannot authorize a ledger. Leave both files absent for ordinary use.
+
+1. From the company model, use Finance setup and comparison. Sign in for a fresh operation and choose **Inspect initial ledger**. Review the company, environment and tenant.
+2. Review the chart, calendar, accounting currency and reporting currency together. This starter assumes identical accounting and reporting currencies. If that is unsuitable, stop. Existing ledgers are never modified.
+3. An authorized reviewer must confirm absence independently and type the company code. Composer rechecks identity, the ledger and reference values, reserves the operation and opens the Ledger form in the new company. The four lookups must each resolve uniquely, including when filtering returns unrelated rows. A failed lookup ends the session without saving.
+4. After checking again for a competing ledger, Composer requests one save and checks the response identifies the Ledger form. It reads all four ledger values from a separate connection. Ambiguity blocks another submission. Confirmed ledger values alone do not mean that account structures, number sequences or the invoice process are operational.
+
+Validated with simulated MCP responses. The sandbox must still prove actual menu, lookup, column, session, acknowledgement and readback contracts.

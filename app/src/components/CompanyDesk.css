@@ -136,3 +136,10 @@
 .finance-paths{display:flex;gap:8px;flex-wrap:wrap}
 .company-design .pf-form .finance-paths label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:8px;border:1px solid var(--pbc-border);border-radius:8px;cursor:pointer}
 .pf .desk-tree details details{margin-left:12px;border-left:1px solid var(--pbc-border);padding-left:4px}
+.pf .desk-body .finance-approval dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:10px}
+.finance-approval dl div{padding:10px;border-radius:8px;background:var(--pbc-bg);border:1px solid var(--pbc-border)}
+.finance-approval dd{margin:4px 0 0;font-size:15px}
+.pf .finance-approval .finance-authority,.pf .finance-approval .finance-code{display:flex;align-items:center;gap:10px;margin:14px 0;flex-direction:row}
+.pf .finance-approval .finance-authority input{width:18px;height:18px;flex:none;margin:0}
+.pf .finance-approval .finance-code input{width:92px}
+.pf .finance-approval button{margin:0 6px 6px 0}

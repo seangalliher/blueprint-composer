@@ -274,6 +274,7 @@ export class BlueprintStore {
           environment TEXT NOT NULL, workflow TEXT NOT NULL, binding TEXT NOT NULL,
           data TEXT NOT NULL, recorded TEXT, process_version INTEGER, blueprint_version INTEGER, service_version TEXT);
         CREATE INDEX IF NOT EXISTS studio_history_scope ON studio_comparison_history(company,process,environment,workflow,sequence);
+        CREATE TABLE IF NOT EXISTS finance_ledger_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
         CREATE TABLE IF NOT EXISTS finance_creation_attempts(host TEXT NOT NULL, code TEXT NOT NULL, environment TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(host,code), UNIQUE(environment,code));
         CREATE TABLE IF NOT EXISTS direct_finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(company,revision));
         CREATE TABLE IF NOT EXISTS finance_checks(company TEXT NOT NULL, revision INTEGER NOT NULL, workflow TEXT NOT NULL, run TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workflow,run));
@@ -3631,8 +3632,9 @@ export class BlueprintStore {
     return view.history[0].draft.core?.profile
   }
 
-  creationAttempt(scope:CreationScope,target:Registration) {
-    const row=this.database.prepare('SELECT data FROM finance_creation_attempts WHERE (host=? OR environment=?) AND code=?')
+  creationAttempt(scope:CreationScope,target:Registration,ledger=false) {
+    const table=ledger?'finance_ledger_attempts':'finance_creation_attempts'
+    const row=this.database.prepare('SELECT data FROM '+table+' WHERE (host=? OR environment=?) AND code=?')
       .get(target.host,scope.environment.toLowerCase(),scope.entity)
     if(!row)return
     const saved=attempt.parse(JSON.parse(String(row.data)))
@@ -3641,18 +3643,25 @@ export class BlueprintStore {
     return saved
   }
 
-  saveCreationAttempt(value:Attempt){
+  saveCreationAttempt(value:Attempt,ledger=false){
+    const table=ledger?'finance_ledger_attempts':'finance_creation_attempts'
     const entry=attempt.parse(value)
     const {host,selection}=entry
     this.transaction(()=>{
       this.creationProfile(selection)
       const params=[host,selection.entity,selection.environment.toLowerCase()]
       if(entry.state==='pending'){
-        this.database.prepare('INSERT INTO finance_creation_attempts VALUES (?,?,?,?)').run(...params,JSON.stringify(entry))
+        if(ledger){
+          const row=this.database.prepare('SELECT data FROM finance_creation_attempts WHERE host=? AND code=? AND environment=?').get(...params)
+          const prior=row && attempt.parse(JSON.parse(String(row.data)))
+          if(!prior || prior.state!=='confirmed' || prior.tenant!==entry.tenant ||
+            !isDeepStrictEqual(prior.selection,selection))throw new ApiError('VERSION_CONFLICT')
+        }
+        this.database.prepare('INSERT INTO '+table+' VALUES (?,?,?,?)').run(...params,JSON.stringify(entry))
         return
       }
       const prior=entry.state==='confirmed'?'acknowledged':'pending'
-      const saved=this.database.prepare('UPDATE finance_creation_attempts SET data=? WHERE host=? AND code=? AND environment=? AND data=?')
+      const saved=this.database.prepare('UPDATE '+table+' SET data=? WHERE host=? AND code=? AND environment=? AND data=?')
         .run(JSON.stringify(entry),...params,JSON.stringify({...entry,state:prior}))
       if(saved.changes!==1)throw new ApiError('VERSION_CONFLICT')
     })

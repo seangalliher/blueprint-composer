@@ -508,6 +508,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
     save:receipt=>store.recordDirectFinance(receipt),
     latest:(scope,target)=>store.latestDirectFinance(scope,target),
   },undefined,{
+    ledger:{
+      previous:(scope,target)=>store.creationAttempt(scope,target,true),
+      save:entry=>store.saveCreationAttempt(entry,true),
+      enabled:(scope,target,user)=>creationEnabled(configuration.dataDirectory,scope,target,user,true),
+    },
     profile:scope=>store.creationProfile(scope),
     previous:(scope,target)=>store.creationAttempt(scope,target),
     save:entry=>store.saveCreationAttempt(entry),

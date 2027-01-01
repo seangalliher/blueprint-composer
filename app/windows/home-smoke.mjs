@@ -95,7 +95,7 @@ try {
     })
     expect(seeded).toBe(true)
     await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
-    await setup.getByText(/Compare saved settings for SC01/).click()
+    await setup.getByText(/Finance setup and comparison for SC01/).click()
     await button('View saved comparison').click()
     await expect(setup).toContainText('erp-mcp.json')
     const actions=[]
@@ -112,7 +112,7 @@ try {
     await shot('Finance-history-simulated')
     await page.unroute('**/api/erp-mcp')
     const requests=[]
-    const target={host:'demo.operations.dynamics.com',companyId:'DAT'}
+    const target={host:'demo.operations.dynamics.com',companyId:'DAT',tenantId:'Example tenant',environment:'Example sandbox',clientId:'Example app'}
     await page.route('**/api/erp-mcp',route=>{
       const request=route.request().postDataJSON()
       requests.push(request.action)
@@ -124,6 +124,10 @@ try {
           matches:false,blockers:[],record:{Name:'Summit Components',LanguageId:'en-us',AddressStreet:'Example',
             AddressCity:'Denver',AddressState:'CO',AddressZipCode:'80202',AddressCountryRegionId:'USA'}}},
         create:{state:'created',entity:'SC01'},
+        inspectLedger:{state:'planned',username:'example',id:'fake',approval:'ledger',plan:{
+          ledger:true,matches:false,blockers:[],record:{ChartOfAccounts:'Group',FiscalCalendar:'Fiscal',
+            AccountingCurrency:'USD',ReportingCurrency:'USD'}}},
+        ledger:{state:'created',ledger:true,entity:'SC01'},
       }
       return route.fulfill({json:replies[request.action]})
     })
@@ -141,7 +145,24 @@ try {
     await submit.click()
     await expect(setup).toContainText('The ledger and remaining configuration still need setup')
     expect(requests).toEqual(['prepare','connect','status','inspect','create'])
-    console.log('Company blueprint, model, ledger, progress, missing registration and simulated comparison and creation passed')
+    await button('Review Finance connection').click()
+    await button('Sign in to Finance').click()
+    await button('Inspect initial ledger').click()
+    const ledgerReview=page.getByRole('region',{name:'Review ledger'})
+    await expect(ledgerReview).toContainText('Reporting Currency')
+    const initialize=button('Initialize ledger for SC01 in Finance')
+    await expect(initialize).toBeDisabled()
+    await ledgerReview.getByLabel(/I have authority/).check()
+    await expect(initialize).toBeDisabled()
+    await ledgerReview.getByLabel('Type SC01 to confirm').fill('SC01')
+    await expect(initialize).toBeEnabled()
+    await expect(ledgerReview.locator('dl')).toHaveCSS('display','grid')
+    await shot('Ledger-approval-simulated')
+    await initialize.click()
+    await expect(setup).toContainText('Verified the ledger for SC01')
+    await expect(setup).toContainText('Account structures and number sequences still need setup')
+    expect(requests.slice(5)).toEqual(['prepare','connect','status','inspectLedger','ledger'])
+    console.log('Company blueprint, progress, missing registration, simulated comparison, creation and initial ledger passed')
     break walkthrough
   }
   for(const name of ['North Manufacturing','West Advisory']){

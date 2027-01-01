@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ledgerTools,formResult,fillLedger,ledgerRecord } from './ledger-form.js'
 import { registration, type Registration } from '../src/domain/erp-mcp.js'
 import { creationScope, recordFields, companyRecord, type CreationScope } from '../src/domain/finance-creation.js'
 import { ledgerScope, prerequisites, type LedgerScope } from '../src/domain/ledger-check.js'
@@ -191,4 +192,62 @@ export async function inspectCreation(target:Registration,selected:CreationScope
     guard()
   }
   return {record:{...record},blockers,matches:found==='same',submit,observe}
+}
+
+export async function inspectLedger(target:Registration,selected:CreationScope,profile:unknown,token:string,
+  signal:AbortSignal,valid:()=>boolean,send=fetch){
+  const scope=creationScope.parse(selected)
+  const identity=await inspectCreation(target,scope,profile,token,signal,valid,send)
+  if(!identity.matches)throw Error()
+  const record=ledgerRecord(scope)
+  const context={...target,companyId:scope.entity}
+  function guard(){
+    if(!valid())throw Error()
+    signal.throwIfAborted()
+  }
+  async function observe(){
+    guard()
+    const read=await openReader(context,token,signal,send)
+    guard()
+    const rows=z.array(z.strictObject({
+      LegalEntityId:z.literal(scope.entity),ChartOfAccounts:z.string().nullable(),
+      FiscalCalendar:z.string().nullable(),AccountingCurrency:z.string().nullable(),ReportingCurrency:z.string().nullable(),
+    })).max(1).parse(await read("SELECT TOP 2 LegalEntityId, ChartOfAccounts, FiscalCalendar, AccountingCurrency, ReportingCurrency FROM Ledgers WHERE LegalEntityId = '"+scope.entity+"'"))
+    guard()
+    const row=rows[0]
+    if(!row)return 'unseen'
+    return (Object.keys(record) as (keyof typeof record)[]).every(k=>row[k]===record[k])?'same':'different'
+  }
+  const found=await observe()
+  const blockers:string[]=[]
+  if(found==='different')blockers.push('A ledger already exists with different or incomplete settings. No changes allowed.')
+  const session=await openConnection(context,token,signal,send)
+  if(found==='unseen'){
+    if(!ledgerTools(session.list.tools))blockers.push('Required Finance form tools unavailable.')
+    for(const [,,label,table,column,key] of prerequisites.slice(2)){
+      guard()
+      const expected=scope[key]
+      const rows=z.array(z.strictObject({[column]:z.literal(expected)})).max(1).parse(
+        await session.read("SELECT TOP 2 "+column+" FROM "+table+" WHERE "+column+" = '"+expected+"'"))
+      if(!rows.length)blockers.push(label+' not visible. Confirm the reference in the target company.')
+    }
+  }
+  guard()
+  let used=false
+  async function submit(reserve:()=>void){
+    guard()
+    session.deadline.throwIfAborted()
+    if(used || found!=='unseen' || blockers.length)throw Error()
+    used=true
+    reserve()
+    await fillLedger(scope,async(name,args)=>{
+      guard()
+      const result=await session.rpc(session.next(),'tools/call',{name,arguments:args})
+      guard()
+      return formResult(result)
+    },async()=>{
+      if(await identity.observe()!=='same' || await observe()!=='unseen')throw Error()
+    })
+  }
+  return {record,blockers,matches:found==='same',submit,observe}
 }
