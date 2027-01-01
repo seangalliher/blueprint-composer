@@ -12,7 +12,7 @@ For the Alpha, demonstrate this within the supported Core Finance baseline and o
 
 ## Walkthrough for the review build
 
-1. From Home choose **Explore blueprints** and **Core Finance · v1**. Pick a new company code, owner and country. Confirm the paths and replace the example ledger references.
+1. From Home choose **Explore blueprints** and **Start with Core Finance**. Pick a new company code, owner and country. Confirm the paths and replace the example ledger references.
 2. Open the saved model. Expand the legal entity and ledger. Inspect the planned chart, currency and calendar. Review the source version separately from the editable company revision.
 3. Use **Core setup** to identify the intended environment, complete the proposed legal entity and confirm local controls. Save the design and reopen it. Check progress against that exact revision.
 4. Stop before live work unless the following proof is available. Local saves and example defaults cannot attest to target readiness.

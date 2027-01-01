@@ -91,9 +91,35 @@ try {
     console.log('Reviewed local sandbox setup and reload passed')
     break walkthrough
   }
+  if(process.argv.includes('--gallery-blank')){
+    await button('Explore blueprints').click()
+    await button('Create company').click()
+    await field('Company name').fill('North Pumps')
+    await button('Save company').click()
+    await expect(page.getByRole('heading',{name:'North Pumps',level:1,exact:true})).toBeVisible()
+    await expect(page.locator('.company-gallery')).toHaveCount(0)
+    console.log('Blank start opened the saved company')
+    break walkthrough
+  }
   if(process.argv.includes('--starter')){
     await button('Explore blueprints').click()
-    await button('Core Finance · v1').click()
+    const option=name=>page.locator('.gallery-options button').filter({hasText:name})
+    const description=page.getByLabel('What does your company do?')
+    await description.fill('We assemble pumps and store them in a warehouse')
+    await expect(option('Discrete manufacturing')).toHaveAttribute('aria-pressed','true')
+    await shot('Company-gallery')
+    await option('Wholesale distribution').click()
+    await description.fill('We blend batches')
+    await expect(option('Wholesale distribution')).toHaveAttribute('aria-pressed','true')
+    await button('Preview Wholesale distribution').click()
+    await expect(page.getByRole('combobox',{name:/Industry example/})).toHaveValue('Wholesale distribution')
+    await page.keyboard.press('Escape')
+    await button('Reset selection').click()
+    await expect(option('Process manufacturing')).toHaveAttribute('aria-pressed','true')
+    await description.fill('A factory')
+    await expect(page.locator('.gallery-options [aria-pressed=true]')).toHaveCount(0)
+    await description.clear()
+    await button('Start with Core Finance').click()
     await field('Company name').fill('Summit Components')
     await field('Legal entity code').fill('SC01')
     await field('Design owner').fill('Controller')
@@ -130,7 +156,7 @@ try {
     }
     await shot('Finance-starter')
     await plot.getByRole('button',{name:/Order to cash/}).click()
-    await button('Create company model').click()
+    await button('Save company model').click()
     const saved=page.getByRole('region',{name:'Company design preview'})
     await expect(saved).toContainText('2 of 3 areas included')
     await expect(saved.getByRole('button',{name:/Order to cash/})).toHaveCount(0)

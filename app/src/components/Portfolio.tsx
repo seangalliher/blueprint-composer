@@ -765,7 +765,7 @@ export function Portfolio() {
           {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {page==='Home' && !view.returning && (ready ? <StudioHome scope={homeScope} groups={homeGroups}
+          {page==='Home' && !view.returning && (ready ? <StudioHome previewIndustry={showLibraryView} scope={homeScope} groups={homeGroups}
             chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
@@ -798,7 +798,7 @@ export function Portfolio() {
             tools={(intent,focus)=><Companies key={[intent,focus?.id,view.company].join('/')} intent={intent} focus={focus}
               directory={directory} records={records} designs={blueprints} origins={data.origins} companyId={view.company}
               disabled={busy || !!error} refresh={()=>reload(x=>x+1)}
-              select={company=>go({page:'Home',company,homeLibrary:view.homeLibrary,homeProcess:view.homeProcess})}
+              select={company=>go({page:'Home',company,homeLibrary:view.homeLibrary && (intent!=='create' || !!view.homeProcess),homeProcess:view.homeProcess})}
               open={(p,company)=>go({page:'Home',company:company ?? view.company,homeProcess:p.id})}/>}
             guide={guide} visit={visitSample} go={page=>{
               if(page==='Company model') setModelSelection({term:'',processId:view.homeProcess})
@@ -921,11 +921,11 @@ export function Portfolio() {
         </>}
       </div>
     </main>
-    {libraryView && !sample && page==='Blueprint library' && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
+    {libraryView && !sample && (page==='Blueprint library' || (page==='Home' && view.homeLibrary && !view.company && !view.homeProcess)) && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
       <CompanyTemplates upload={typeof libraryView==='object'?libraryView:undefined}
         example={typeof libraryView==='string' && libraryView!=='templates'?libraryView:undefined} busy={busy} lock={lock}
         initial={view.company} origins={data.origins} directory={directory} shared={shared} designs={templates}
-        refresh={()=>reload(x=>x+1)} finish={company=>{showLibraryView(undefined);reload(x=>x+1);go({company,page:'Portfolio',mode:'Map',area:'',id:''})}}/>
+        refresh={()=>reload(x=>x+1)} finish={company=>{showLibraryView(undefined);reload(x=>x+1);go({company,page:page==='Home'?'Home':'Portfolio',homeLibrary:false,homeProcess:'',mode:'Map',area:'',id:''})}}/>
     </Modal>}
     {create && <Modal title={sample?'New process':'New shared process'} titleId="pf-new" onClose={() => setCreate('')}><form className="pf-form" onSubmit={save}>
       <label>Blueprint<select name="blueprint" defaultValue={create} onChange={e=>setCreate(e.target.value)} required><option value="new" disabled>Choose a blueprint</option>{templates.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
