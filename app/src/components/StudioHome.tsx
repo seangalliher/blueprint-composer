@@ -10,7 +10,8 @@ import { FinanceModel, type FinanceFocus } from './FinanceModel'
 import { CompanyProcessMap } from './CompanyProcessMap'
 import { CompanyInvoiceCheck } from './CompanyInvoiceCheck'
 import { InvoiceLibraryEntry, InvoiceScope } from './InvoiceLibraryEntry'
-import { FinanceStarter } from './FinanceStarter'
+import { CompanyGallery } from './CompanyGallery'
+import type { Starter } from '../domain/industry-starters'
 import { CompanyDesign } from './CompanyDesign'
 import type { CompanyView } from '../domain/company-design'
 import { requestJson } from '../ui/workbench'
@@ -66,8 +67,9 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
+export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
   recent?:{company:string;process:string;blueprint:string}
+  previewIndustry:(key:Starter)=>void
   forget:()=>void
   recentError:boolean
   angles:RefObject<Map<string,number>>
@@ -148,7 +150,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
     <div className="studio-paths">
       <div><FileText/><p>Turn your own procedure into an editable process.</p>{guide}</div>
       <div><BookOpen/><p>Find a Dynamics 365 process by business area.</p><button onClick={()=>go('Business Process Catalog')}>Browse catalog <ArrowRight/></button></div>
-      <div><Boxes/><p>Adapt a shared design or import a collection.</p><button onClick={()=>navigate('',true)}>Explore blueprints <ArrowRight/></button></div>
+      <div><Boxes/><p>Choose a company blueprint or adapt a shared process.</p><button onClick={()=>navigate('',true)}>Explore blueprints <ArrowRight/></button></div>
     </div>
   </section>
   if (!company && !library) {
@@ -360,6 +362,9 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
       <div className="pf-between"><h1>{stepTitle}</h1>
         <div className="pf-actions">{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button>{browse}</div>
       </div>
+    </section>
+    {!company && !selection && <CompanyGallery preview={previewIndustry} created={company=>{refresh();navigate(company.id)}} disabled={blocked} blank={tools('create')}/>}
+    <section>
       <label className="studio-destination">Destination company
         <select value={company} onChange={e=>navigate(e.target.value,true,selection)}>
           <option value="">Choose a company</option>
@@ -369,8 +374,6 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
     </section>
     <div className="studio-split">
       <section aria-label="Model explorer">
-        {!company && <><h2>Company blueprints</h2>
-          <FinanceStarter disabled={blocked} created={company=>{refresh();navigate(company.id)}}/></>}
         <h2>Shared processes</h2>
         {pool.length>0 && searchField}
         {tree}

@@ -6,7 +6,7 @@ import { InspectWorkflowLink, MapExistingWorkflow } from './WorkflowPicker'
 import { CompanyStructure, type DirectoryPlace } from './CompanyStructure'
 import { companyLabel } from '../domain/companies'
 import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Bot, BookOpen, Boxes, Building2, ChevronRight, Compass, FileText, LayoutGrid, List, Network, Plus, Search, Target, Workflow, X } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, ArrowLeft, ArrowRight, Bot, BookOpen, Boxes, Building2, ChevronRight, Compass, FileText, LayoutGrid, List, Network, Plus, Search, Target, Workflow, X } from 'lucide-react'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import type { ManagedProcess, WorkflowLink } from '../domain/process-catalog'
 import { invoiceCollection } from '../domain/collections'
@@ -137,6 +137,7 @@ export function Portfolio() {
   const [focuses,focus]=useState<Record<string,Focus>>({})
   const [mapView,rememberMap]=useState<View>()
   const [paused,pause]=useState<{view:View;result:typeof result;received:string;prior:boolean}>()
+  const [compactNav,setCompactNav]=useState(false)
   const [collapsed,collapse]=useState(false)
   const [recovery, recover] = useState<{ pending: boolean; operation?: string; busy?: boolean; name?: string; url?: string; reference?: string }>()
   const [checkingRecovery, setCheckingRecovery] = useState(false)
@@ -636,18 +637,21 @@ export function Portfolio() {
     event.preventDefault()
     if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'})}
   }
-  return <div className="pf">
+  return <div className="pf" data-compact-nav={compactNav}>
     {mapHome&&!collapsed&&<a className="pf-skip" href="#process-areas" onClick={jumpToSection}>Skip to processes</a>}
     <aside><div className="pf-brand"><svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
         <path d="m3 12 15-8 15 8-15 8zM3 18l15 8 15-8M3 24l15 8 15-8"/>
         <path d="M18 4v16M3 12v12M33 12v12" strokeDasharray="2 3"/>
         <circle cx="18" cy="4" r="2.5" fill="currentColor"/>
-      </svg><span>Company Composer</span></div>
-      <nav aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={menuLabel(name)} disabled={busy} aria-current={name === page || (name==='Portfolio' && page==='Processes') || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
+      </svg><span>Company Composer</span>
+        <button className="pf-nav-toggle" title={compactNav?'Expand navigation':'Collapse navigation'} aria-label={compactNav?'Expand navigation':'Collapse navigation'} aria-expanded={!compactNav} aria-controls="workspace-navigation" onClick={()=>setCompactNav(!compactNav)}>
+          {compactNav?<PanelLeftOpen/>:<PanelLeftClose/>}
+        </button></div>
+      <nav id="workspace-navigation" aria-label="Workspace">{portfolioMenu.map(({page:name, icon:Icon, group}) => <button key={name} data-group={group} title={menuLabel(name)} disabled={busy} aria-current={name === page || (name==='Portfolio' && page==='Processes') || (name==='Settings' && (page==='Connections'||page==='Diagnostics')) ? 'page' : undefined} onClick={event => {
         go({ page: name, ...(name==='Home'?{company:''}:{}), mode: 'Map' })
         if(!event.detail && name==='Blueprint library') requestAnimationFrame(()=>document.getElementById('library-heading')?.focus())
-      }}><Icon/>{menuLabel(name)}</button>)}</nav>
-      <a href="https://coworkcookbook.com/" target="_blank" rel="noreferrer"><BookOpen/>Cowork Cookbook ↗</a>
+      }}><Icon/><span>{menuLabel(name)}</span></button>)}</nav>
+      <a href="https://coworkcookbook.com/" title="Cowork Cookbook" target="_blank" rel="noreferrer"><BookOpen/><span>Cowork Cookbook ↗</span></a>
     </aside>
     <main className="pf-main" data-map-home={mapHome}><header className="pf-between">{sample ? <span><Building2/> Northwind · Sample organization</span> : page==='Home' ? <span><Building2/> Company workspace</span> : companies()}
       {mapHome && actions}
@@ -765,7 +769,7 @@ export function Portfolio() {
           {page==='Home' && explain && <p role="status">{explain}</p>}
           {page==='Home' && view.returning && <p role="status">{error ?
             'Could not check the current design. Choose Refresh to try again.' : 'Checking the current company design…'}</p>}
-          {page==='Home' && !view.returning && (ready ? <StudioHome scope={homeScope} groups={homeGroups}
+          {page==='Home' && !view.returning && (ready ? <StudioHome previewIndustry={showLibraryView} scope={homeScope} groups={homeGroups}
             chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([view.company,view.homeLibrary])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={view.company} library={view.homeLibrary} selection={view.homeProcess}
             layer={view.layer} stage={view.stage} simulate={compare}
@@ -798,7 +802,7 @@ export function Portfolio() {
             tools={(intent,focus)=><Companies key={[intent,focus?.id,view.company].join('/')} intent={intent} focus={focus}
               directory={directory} records={records} designs={blueprints} origins={data.origins} companyId={view.company}
               disabled={busy || !!error} refresh={()=>reload(x=>x+1)}
-              select={company=>go({page:'Home',company,homeLibrary:view.homeLibrary,homeProcess:view.homeProcess})}
+              select={company=>go({page:'Home',company,homeLibrary:view.homeLibrary && (intent!=='create' || !!view.homeProcess),homeProcess:view.homeProcess})}
               open={(p,company)=>go({page:'Home',company:company ?? view.company,homeProcess:p.id})}/>}
             guide={guide} visit={visitSample} go={page=>{
               if(page==='Company model') setModelSelection({term:'',processId:view.homeProcess})
@@ -921,11 +925,11 @@ export function Portfolio() {
         </>}
       </div>
     </main>
-    {libraryView && !sample && page==='Blueprint library' && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
+    {libraryView && !sample && (page==='Blueprint library' || (page==='Home' && view.homeLibrary && !view.company && !view.homeProcess)) && <Modal title="Company templates" titleId="library-templates" onClose={()=>{if(!busy)showLibraryView(undefined)}}>
       <CompanyTemplates upload={typeof libraryView==='object'?libraryView:undefined}
         example={typeof libraryView==='string' && libraryView!=='templates'?libraryView:undefined} busy={busy} lock={lock}
         initial={view.company} origins={data.origins} directory={directory} shared={shared} designs={templates}
-        refresh={()=>reload(x=>x+1)} finish={company=>{showLibraryView(undefined);reload(x=>x+1);go({company,page:'Portfolio',mode:'Map',area:'',id:''})}}/>
+        refresh={()=>reload(x=>x+1)} finish={company=>{showLibraryView(undefined);reload(x=>x+1);go({company,page:page==='Home'?'Home':'Portfolio',homeLibrary:false,homeProcess:'',mode:'Map',area:'',id:''})}}/>
     </Modal>}
     {create && <Modal title={sample?'New process':'New shared process'} titleId="pf-new" onClose={() => setCreate('')}><form className="pf-form" onSubmit={save}>
       <label>Blueprint<select name="blueprint" defaultValue={create} onChange={e=>setCreate(e.target.value)} required><option value="new" disabled>Choose a blueprint</option>{templates.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>

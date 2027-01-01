@@ -15,7 +15,7 @@ export function FinanceStarter({created,disabled}:{created:(company:Company)=>vo
   const [busy,wait]=useState(false)
   const [error,say]=useState('')
   return <>
-    <button disabled={disabled} onClick={()=>{say('');select(financePaths);show(true)}}>Core Finance · v{financeOrigin.version}</button>
+    <button disabled={disabled} className="pf-primary" onClick={()=>{say('');select(financePaths);show(true)}}>Start with Core Finance</button>
     {open && <Modal className="company-design finance-starter" title="Start a company from Core Finance" titleId="finance-starter" onClose={()=>{if(!busy)show(false)}}>
       <form onSubmit={async event=>{
         event.preventDefault()
@@ -49,7 +49,7 @@ export function FinanceStarter({created,disabled}:{created:(company:Company)=>vo
             <label>Fiscal calendar<input name="calendar" defaultValue="Fiscal" maxLength={160} required/></label>
             <label>Chart of accounts<input name="ledger" defaultValue="Shared" maxLength={160} required/></label>
           </div>
-          <button className="pf-primary" type="submit">{busy?'Creating…':'Create company model'}</button>
+          <button className="pf-primary" type="submit">{busy?'Saving…':'Save company model'}</button>
           {error && <p role="alert">{error}</p>}
         </fieldset>
       </form>
