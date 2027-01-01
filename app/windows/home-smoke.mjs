@@ -360,7 +360,7 @@ try {
       await expect(scope).toContainText('No other process references this collection')
       await expect(scope).toContainText('does not deploy components')
       await expect(scope).toContainText('What you can test in Build')
-      await expect(scope).toContainText('It skips receipt matching, agent review and approval')
+      await expect(scope).toContainText('It skips agent review and approval')
       await expect(button('Review for Summit Components')).toBeInViewport({ratio:1})
       await shot('Invoice-scope')
     }
@@ -501,7 +501,7 @@ try {
     await page.route('**/api/guide/company-invoice-validate',route=>{
       const request=route.request().postDataJSON()
       validations.push(request)
-      return route.fulfill({json:{entity:'SC01',host:request.host,reference:'Fixture',version:request.version,id:'preview',name:'Sandbox fixture'}})
+      return route.fulfill({json:{entity:'SC01',host:request.host,reference:'Fixture',investigate:request.investigate,version:request.version,id:'preview',name:'Sandbox fixture'}})
     })
     await button('Review Studio target').click()
     await expect(button('Validate check in Studio')).toBeVisible()
@@ -509,10 +509,17 @@ try {
     await expect(page.getByText(/Invoice accounts match/)).toHaveCount(0)
     await expect(button('Validate check in Studio')).toHaveCount(0)
     await field('Purchase order').fill('PO-2')
+    await field('Also test missing receipt routing').check()
     await button('Review Studio target').click()
     expect(validations).toHaveLength(0)
     await button('Validate check in Studio').click()
     await expect(page.getByText(/Validated for SC01/)).toBeVisible()
+    await expect(page.getByText('Test note and receipt routing')).toBeVisible()
+    await expect(page.getByText('Invoice DEMO-1 · Order PO-2')).toBeVisible()
+    await expect(field('Sandbox invoice')).toBeHidden()
+    expect(validations[0].investigate).toBe(true)
+    await expect(page.locator('.invoice-validated')).toBeFocused()
+    await expect(page.locator('.invoice-validated')).toBeInViewport({ratio:1})
     await shot('Invoice-check')
     expect(validations).toHaveLength(1)
     expect(validations[0]).toMatchObject({version:3,invoice:'DEMO-1',order:'PO-2',environment:sandbox,host:'demo.operations.dynamics.com'})
@@ -523,7 +530,7 @@ try {
     })
     await page.route('**/api/guide/company-invoice-test',route=>{
       effects.push(route.request().postDataJSON())
-      return route.fulfill({json:{run:{expected:'absent',observed:'present',disabled:true}}})
+      return route.fulfill({json:{run:{expected:'absent',observed:'absent',routing:'reviewReceipt',disabled:true}}})
     })
     await expect(field('Sandbox invoice')).toBeDisabled()
     await expect(page.getByText('PBC TEST DEMO-1',{exact:true})).toBeVisible()
@@ -536,13 +543,14 @@ try {
     await button('Activate, run once and disable').click()
     await expect(page.getByText(/Unexpected result .* Workflow disabled/)).toBeVisible()
     await expect(button('Activate, run once and disable')).toHaveCount(0)
-    expect(effects[1]).toEqual({id:'verified',confirm:'activate-run-disable',expected:'absent'})
+    await expect(page.getByText(/Receipt returned. Accounts payable/)).toBeVisible()
+    expect(effects[1]).toEqual({id:'verified',confirm:'activate-run-disable',expected:'absent',expectMissingReceipt:true})
     expect(effects).toHaveLength(2)
     const input=validations[0]
-    savedCheck={company:input.company,process:input.process,entity:'SC01',environment:sandbox,
+    savedCheck={investigate:true,company:input.company,process:input.process,entity:'SC01',environment:sandbox,
       version:input.version,blueprintVersion:input.blueprintVersion,fingerprint:input.fingerprint,
       created:new Date().toISOString(),url:'https://copilotstudio.microsoft.com/environments/'+sandbox+'/flows/'+crypto.randomUUID(),
-      run:{expected:'absent',observed:'present',disabled:true,checked:new Date().toISOString()}}
+      run:{expected:'absent',observed:'absent',routing:'reviewReceipt',disabled:true,checked:new Date().toISOString()}}
     await nav('Home')
     await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
     await button('Finance configuration').click()
@@ -554,7 +562,7 @@ try {
     savedCheck={...savedCheck,environment:crypto.randomUUID()}
     await setup.getByRole('button',{name:'Refresh local history'}).click()
     await expect(setup.getByText(/Different design or target · SC01/)).toBeVisible()
-    savedCheck={...savedCheck,environment:sandbox,version:1,run:undefined}
+    savedCheck={...savedCheck,investigate:undefined,environment:sandbox,version:1,run:undefined}
     await setup.getByRole('button',{name:'Refresh local history'}).click()
     await expect(setup.getByText(/Different design or target · SC01/)).toBeVisible()
     await expect(setup.getByText(/Test and shutdown unconfirmed/)).toBeVisible()

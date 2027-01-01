@@ -17,6 +17,7 @@ import { StudioMcpEvaluator } from './evaluate.js'
 
 it.each([
   'company check',
+  'company receipt',
   'company changed',
   'company stale before create',
   'company stale before run',
@@ -153,7 +154,8 @@ it.each([
             'Check_request_passed',
             'Check_identity_passed',
             'Check_marker_passed',
-            mode === 'absent' ? 'No_prior_note' : 'Already_recorded',
+            ...(mode==='company receipt'?['Check_sample_passed','Receipts','Check_receipts_passed','Confirm_delivery']:[]),
+            mode === 'absent' || mode==='company receipt' ? 'No_prior_note' : 'Already_recorded',
           ].map((actionName) => ({
             actionName,
             environmentId: mode === 'wrong action environment' ? 'another' : environmentId,
@@ -241,7 +243,8 @@ it.each([
       const registration={environment:environmentId,tenantId:randomUUID(),clientId:randomUUID(),
         companyId:'DAT',sandbox:true as const,host:'demo.operations.dynamics.com'}
       writeFileSync(join(dir,'erp-mcp.json'),JSON.stringify(registration))
-      const input={...target,company:randomUUID(),host:registration.host,process:'local-ap',version:3,
+      const investigate=mode==='company receipt'?true:undefined
+      const input={...target,investigate,company:randomUUID(),host:registration.host,process:'local-ap',version:3,
         blueprintVersion:1,fingerprint:'a'.repeat(64)}
       const binding={target:registration,selection:{id:input.company,version:3,afterSetup:true as const,
         environment:environmentId,entity:'AB02',country:'US',calendar:'Fiscal',currency:'USD',ledger:'Shared',fingerprint:input.fingerprint},
@@ -262,6 +265,8 @@ it.each([
       expect(calls.filter(call=>!['list_connections','get_operation_schema','resolve_parameter_values','validate'].includes(call))).toEqual([])
       expect(calls.filter(call=>call==='validate')).toHaveLength(1)
       if(mode==='company changed')return
+      expect(checked.data.investigate).toBe(investigate)
+      expect(JSON.stringify(flow).includes('VendPackingSlipTransBiEntities')).toBe(!!investigate)
       const create={id:checked.data.id,confirm:'create-draft'}
       expect((await post('create',{id:create.id})).status).toBe(409)
       expect((await post('company-invoice-create',{id:create.id})).status).toBe(409)
@@ -278,7 +283,9 @@ it.each([
       expect(store.invoiceChecks(input.company)[0].run).toBeUndefined()
       expect((await post('company-invoice-create',create)).status).toBe(409)
       expect(calls.filter(call=>call==='create')).toHaveLength(1)
-      const approval={id:draft.data.id,confirm:'activate-run-disable',expected:mode==='company unexpected marker'?'absent':'present'}
+      const approval={id:draft.data.id,confirm:'activate-run-disable',expectMissingReceipt:investigate,expected:investigate || mode==='company unexpected marker'?'absent':'present'}
+      expect((await post('company-invoice-test',{...approval,expectMissingReceipt:investigate?undefined:true})).status).toBe(409)
+      if(investigate)expect((await post('company-invoice-test',{...approval,expected:'present'})).status).toBe(409)
       expect((await post('company-invoice-test',{id:draft.data.id})).status).toBe(409)
       expect(publish).not.toHaveBeenCalled()
       if(mode==='company stale before run')binding.checkedAt='changed'
@@ -309,7 +316,8 @@ it.each([
         return
       }
       expect(tested.status).toBe(200)
-      expect(tested.data.run).toMatchObject({id:'run',expected:approval.expected,observed:'present',disabled:true})
+      expect(tested.data.run).toMatchObject({id:'run',expected:approval.expected,observed:investigate?'absent':'present',disabled:true})
+      if(investigate)expect(tested.data.run).toMatchObject({routing:'confirmDelivery'})
       expect(store.invoiceChecks(input.company)[0].run).toEqual(tested.data.run)
       expect(store.invoiceChecks(randomUUID())).toHaveLength(0)
       expect(test).toHaveBeenCalledOnce()

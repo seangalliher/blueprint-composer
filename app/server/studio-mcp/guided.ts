@@ -94,6 +94,24 @@ export function markerEvidence(actions: RunAction[]): 'present' | 'absent' | und
   return present === absent ? undefined : present ? 'present' : 'absent'
 }
 
+export function triageEvidence(actions:RunAction[]){
+  const required=['Check_sample_passed','Receipts','Check_receipts_passed']
+  const optional=['Check_sample','Check_receipts','Route_review']
+  const branches=['Confirm_delivery','Review_receipt']
+  const stops=['Check_sample_stop','Check_receipts_stop']
+  const extra=new Set([...required,...optional,...branches,...stops])
+  if(new Set(actions.map(a=>a.actionName)).size!==actions.length ||
+    !required.every(key=>confirmed(actions,key,'Succeeded')))return
+  for(const {actionName:key,status} of actions){
+    if(!extra.has(key))continue
+    if(stops.includes(key)?status!=='Skipped':status!=='Succeeded' && !(branches.includes(key) && status==='Skipped'))return
+  }
+  const marker=markerEvidence(actions.filter(a=>!extra.has(a.actionName)))
+  const missing=confirmed(actions,'Confirm_delivery','Succeeded')
+  if(!marker || missing===confirmed(actions,'Review_receipt','Succeeded'))return
+  return {marker,routing:missing?'confirmDelivery':'reviewReceipt'} as const
+}
+
 type ReviewedConnection = { connectorId: string; connectionId: string; reference: string }
 export async function invoiceConnections(environmentName: string, discover: (key:string,args?:object)=>Promise<unknown>, expected?: ReviewedConnection[]) {
   const { connections } = z.object({ connections: z.array(z.object({
@@ -344,6 +362,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     })
   }
   type BoundCheck={
+    investigate?:true
     binding:Awaited<ReturnType<BlueprintStore['invoiceBinding']>>
     target:z.infer<typeof targetSchema>
     selected:ReviewedConnection[]
@@ -396,6 +415,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
       approvedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 180000).toISOString(),
       note: 'scope' in r ? (r.scope.preflight ? 'Operator confirmed one sandbox preflight and deactivation.'
         : 'Operator confirmed one sandbox company and ledger check followed by deactivation.')
+        : 'binding' in r && r.investigate ? 'Operator confirmed one sandbox missing receipt and duplicate check followed by deactivation.'
         : 'Operator confirmed one sandbox duplicate check followed by deactivation.',
     }, x => createHash('sha256').update(x).digest('hex'))
     await c!.runExclusive(async () => {
@@ -415,6 +435,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     }
     let evidenceRun: string | undefined
     let comparison: ReturnType<typeof ledgerEvidence>
+    let routing:NonNullable<CheckReceipt['run']>['routing']='binding' in r && r.investigate?'unknown':undefined
     let observed:'present'|'absent'|'unknown'='unknown'
     let duplicate = false
     let disabled = false
@@ -462,11 +483,14 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
               : 'No confirmed comparison. Review the run in Studio. Missing records and permissions can look alike.'
             break
           }
-          const finding = run.item.status === 'Succeeded' ? markerEvidence(run.actions) : undefined
+          const successful=run.item.status==='Succeeded'
+          const evidence=successful && routing ? triageEvidence(run.actions) : undefined
+          const finding=routing ? evidence?.marker : successful ? markerEvidence(run.actions) : undefined
+          if(evidence)routing=evidence.routing
           if('binding' in r){
             evidenceRun=start.runId
             observed=finding ?? 'unknown'
-            checkpoint?.({observed})
+            checkpoint?.({observed,routing})
           }
           duplicate = finding === 'present'
           const failed = run.actions.find(x => x.status === 'Failed')
@@ -505,7 +529,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
     if('binding' in r){
       ensure(evidenceRun && r.expected && r.receipt)
       const run={id:evidenceRun,revision:scope.expectedRevision,checked:new Date().toISOString(),
-        expected:r.expected,observed,disabled:true as const}
+        expected:r.expected,observed,routing,disabled:true as const}
       store.recordInvoiceCheck({...r.receipt,run})
       return {duplicate,disabled,outcome,run}
     }
@@ -533,7 +557,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
         const reference=z.string().regex(/^[a-zA-Z0-9_-]{1,30}$/)
         const input=financeTarget.extend({
           company:z.uuid(),process:str.max(160),version:z.int().positive(),fingerprint:z.string().length(64),
-          blueprintVersion:z.int().positive(),invoice:reference,order:reference,
+          blueprintVersion:z.int().positive(),invoice:reference,order:reference,investigate:z.literal(true).optional(),
         }).parse(req.body)
         const bind=()=>store.invoiceBinding(input,readRegistration(directory))
         stage='Review the original invoice blueprint, setup receipts and company dependencies. Compare all four Finance settings again within 15 minutes.'
@@ -546,7 +570,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           ensure(env.name.toLowerCase()+'.operations.dynamics.com'===target.host)
           const {bindings,dataset,selected}=await invoiceConnections(env.name,discover)
           ensure(dataset===target.host && equal(binding,await bind()))
-          const flow=compileInvoiceCheck(bindings,{dataset,company:selection.entity,invoice:input.invoice,order:input.order})
+          const flow=compileInvoiceCheck(bindings,{dataset,company:selection.entity,invoice:input.invoice,order:input.order},input.investigate)
           flow.displayName='Company Composer invoice check '+randomUUID().slice(0,8)
           stage='Studio did not confirm the exact Finance-only check.'
           const validated=z.object({valid:z.literal(true),findings:z.array(z.unknown()).max(0),definition,connections:z.unknown()})
@@ -555,14 +579,14 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
           await guard(input)
           await invoiceConnections(env.name,discover,selected)
           ensure(equal(binding,await bind()))
-          return {binding,target:{...input,company:selection.entity},flow,dataset,selected,
+          return {binding,investigate:input.investigate,target:{...input,company:selection.entity},flow,dataset,selected,
             plan:{blueprintId:binding.blueprint,blueprintVersion:binding.blueprintVersion}}
         })
         review=result
         next=randomUUID()
         expires=Date.now()+900000
         return res.json({id:next,name:result.flow.displayName,entity:selection.entity,host:result.dataset,
-          reference:result.selected[0]!.reference,version:selection.version})
+          reference:result.selected[0]!.reference,version:selection.version,investigate:result.investigate})
       }
       if (req.params.step === 'ledger-validate') {
         next = ''
@@ -591,7 +615,8 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
         ensure(req.params.step===prefix+(draft?'test':'create'))
         const consent=token.extend({confirm:z.literal(draft?'activate-run-disable':'create-draft')})
         if(draft){
-          const data=consent.extend({expected:expectation}).parse(req.body)
+          const data=consent.extend({expected:expectation,expectMissingReceipt:z.literal(true).optional()}).parse(req.body)
+          ensure(data.expectMissingReceipt===r.investigate && (!r.investigate || data.expected==='absent'))
           ensure(data.id===next && r.receipt)
           r.expected=data.expected
         }else ensure(consent.parse(req.body).id===next)
@@ -608,7 +633,7 @@ export function registerGuide(app: Express, store: BlueprintStore, c: StudioConn
         })
         if(bound){
           const {selection,process,blueprintVersion}=r.binding
-          r.receipt={company:selection.id,process,version:selection.version,fingerprint:selection.fingerprint,
+          r.receipt={investigate:r.investigate,company:selection.id,process,version:selection.version,fingerprint:selection.fingerprint,
             blueprintVersion,entity:selection.entity,environment:selection.environment,url:draft.editUrl,
             draftRevision:draft.revision,created:new Date().toISOString()}
           store.recordInvoiceCheck(r.receipt)

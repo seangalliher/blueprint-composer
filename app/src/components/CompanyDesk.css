@@ -130,6 +130,11 @@
 .room-routes .route-transfer{fill:var(--pbc-mint);stroke:var(--pbc-rail);stroke-width:3}
 @media (prefers-reduced-motion:reduce){.route-transfer{display:none}}
 
+.invoice-check fieldset{min-width:0;border:0;padding:0;margin:0}
+.invoice-check fieldset:not([hidden]){display:grid;gap:12px}
+.invoice-check .pf-form label.receipt-option{display:flex;gap:9px;align-items:center;cursor:pointer}
+.invoice-check label.receipt-option input{width:18px;height:18px;flex:none;margin:0}
+.invoice-validated{display:grid;gap:5px;padding:12px;border-radius:10px;background:var(--pbc-accent-soft);overflow-wrap:anywhere}
 .invoice-scope{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:12px 22px;overflow-wrap:anywhere}
 .invoice-scope>div{padding-top:12px;border-top:1px solid var(--pbc-border)}
 .invoice-scope p,.invoice-scope ul{margin:5px 0;line-height:1.5}

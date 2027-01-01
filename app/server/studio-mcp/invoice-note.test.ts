@@ -58,6 +58,23 @@ it('rejects ambiguous bindings and query text in operator input', () => {
   expect(() => compileInvoiceNote(base, [...bindings, bindings[0]!], target)).toThrow()
   expect(() => compileInvoiceNote(base, bindings, { ...target, invoice: "x' or true" })).toThrow()
 })
+it('opts into a bounded order and receipt check without any write or communication paths',()=>{
+  const flow=compileInvoiceCheck(bindings,target,true)
+  const {actions}=flow.definition
+  const json=JSON.stringify(flow)
+  expect(json.match(/"operationId":"GetItems"/g)).toHaveLength(5)
+  expect(json.match(/"operationId":/g)).toHaveLength(5)
+  expect(json).not.toMatch(/PostItem|Create_note|Approval|shared_teams|agentnode|reviewer@|Webhook|,Notes,/i)
+  expect(actions.Receipts).toMatchObject({runAfter:{Check_sample:['Succeeded']},inputs:{parameters:{
+    table:'VendPackingSlipTransBiEntities',$top:2,$select:'dataAreaId,OrigPurchid',
+    $filter:"dataAreaId eq 'demo' and OrigPurchid eq '"+target.order+"'",
+  }}})
+  for(const part of ["OrderedPurchaseQuantity'],10)","PurchasePrice'],25)"])expect(JSON.stringify(actions.Check_sample)).toContain(part)
+  for(const part of ['@odata.nextLink','dataAreaId','OrigPurchid',target.order,'null','length('])expect(JSON.stringify(actions.Check_receipts)).toContain(part)
+  expect(actions.Existing).toMatchObject({runAfter:{Check_receipts:['Succeeded']}})
+  expect(actions.Route_review).toMatchObject({runAfter:{Check_duplicate:['Succeeded']},
+    actions:{Confirm_delivery:{type:'Compose'}},else:{actions:{Review_receipt:{type:'Compose'}}}})
+})
 it('emits only read operations for the guide, even with Teams available', () => {
   const flow = compileInvoiceCheck(bindings,target)
   expect(flow).toEqual(compileInvoiceCheck(bindings.slice(0,1),target))

@@ -32,7 +32,7 @@ export function InvoiceScope({collection,fit,company,existing}:{
       <p>Adding a draft does not deploy components, grant access or change Finance records.</p>
     </div>
     <div><strong>What you can test in Build</strong>
-      <p>For a new Core Finance company, a separate Studio check looks for a prior test note on a draft invoice. It skips receipt matching, agent review and approval.</p>
+      <p>For a new Core Finance company, a separate Studio check looks for a prior test note on a draft invoice. The optional missing receipt test recommends a reviewer. It skips agent review and approval.</p>
     </div>
   </section>
 }

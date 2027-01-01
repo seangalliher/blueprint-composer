@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { invoiceConnections, markerEvidence, pilotGrants } from './guided.js'
+import { invoiceConnections, markerEvidence, triageEvidence, pilotGrants } from './guided.js'
 import { StudioPolicy, approvedPublishGrants } from './policy.js'
 
 it('limits the guided session to disable and keeps normal sessions unchanged', () => {
@@ -12,6 +12,23 @@ it('limits the guided session to disable and keeps normal sessions unchanged', (
     expect(new StudioPolicy(approvedPublishGrants).decide(name, tool, args).allowed).toBe(false)
   }
   for (const action of ['delete', 'update']) expect(guided.decide(name, tool, { action }).allowed).toBe(false)
+})
+
+it('requires a complete receipt route, guard results and separate marker evidence',()=>{
+  const names=['Invoice','Status','Order','Existing','Check_request_passed','Check_identity_passed',
+    'Check_marker_passed','No_prior_note','Check_sample_passed','Receipts','Check_receipts_passed']
+  for(const [key,other,routing] of [['Review_receipt','Confirm_delivery','reviewReceipt'],['Confirm_delivery','Review_receipt','confirmDelivery']]){
+    const actions=[...names,key].map(actionName=>({actionName,status:'Succeeded'}))
+    expect(markerEvidence(actions)).toBeUndefined()
+    expect(triageEvidence([...actions,{actionName:other,status:'Skipped'}])).toEqual({marker:'absent',routing})
+    for(const actionName of [other,'Approval','Check_receipts_stop','Route_review','Check_sample_stop'])
+      expect(triageEvidence([...actions,{actionName,status:actionName==='Route_review'?'Failed':'Succeeded'}])).toBeUndefined()
+    for(const item of actions){
+      expect(triageEvidence([...actions,item])).toBeUndefined()
+      expect(triageEvidence(actions.filter(a=>a!==item))).toBeUndefined()
+      expect(triageEvidence(actions.map(a=>a===item?{...a,status:'Failed'}:a))).toBeUndefined()
+    }
+  }
 })
 
 it('only claims prevention with explicit run evidence', () => {
