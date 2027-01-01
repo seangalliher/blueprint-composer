@@ -144,14 +144,16 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const [seePlan,reviewPlan]=useState(false)
   const [saved,setSaved]=useState<{id:string; view?:CompanyView; revision?:CompanyView['history'][number]; failed?:boolean}>()
   const target=sample ? undefined : org?.id
+  // Embedded tools load their own prerequisites on demand. Only the model needs a setup preview.
+  const embedded=!!panel
   useEffect(()=>{
-    if(!target || setup) return
+    if(!target || setup || embedded) return
     let live=true
     requestJson<CompanyView>('/api/company-design/'+target).then(data=>{
       if(live) setSaved({id:target,view:data,revision:data.history[0]})
     }).catch(()=>{if(live) setSaved({id:target,failed:true})})
     return ()=>{live=false}
-  },[target,setup,directory,buildRefresh])
+  },[target,setup,directory,buildRefresh,embedded])
   const plan=saved?.id===company ? saved : undefined
   const foundation=plan?.revision?.draft
   const planned=foundation?.financeAreas ?? []
