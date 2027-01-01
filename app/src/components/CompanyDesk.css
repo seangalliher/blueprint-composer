@@ -125,3 +125,14 @@
 .pf .handoff-trace button:not(.modal *){font-size:13px;padding:4px 10px;min-height:34px}
 .room-routes .route-transfer{fill:var(--pbc-mint);stroke:var(--pbc-rail);stroke-width:3}
 @media (prefers-reduced-motion:reduce){.route-transfer{display:none}}
+
+.finance-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
+.finance-fields label{min-width:0}
+.finance-plan{background:var(--pbc-bg-elevated);margin:16px;padding:clamp(12px,2vw,24px);border:1px solid var(--pbc-border);border-radius:12px;overflow-wrap:anywhere}
+.finance-plan summary{cursor:pointer;font-weight:600;padding:12px 0}
+.finance-plan details{border-top:1px solid var(--pbc-border)}
+.pf .finance-plan .finance-row{display:grid;width:100%;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));text-align:left;gap:8px;margin-bottom:6px;white-space:normal}
+.finance-plan small{color:var(--pbc-text-muted)}
+.finance-paths{display:flex;gap:8px;flex-wrap:wrap}
+.company-design .pf-form .finance-paths label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:8px;border:1px solid var(--pbc-border);border-radius:8px;cursor:pointer}
+.pf .desk-tree details details{margin-left:12px;border-left:1px solid var(--pbc-border);padding-left:4px}

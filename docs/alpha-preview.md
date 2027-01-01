@@ -4,7 +4,9 @@
 
 ### Review a Finance foundation locally
 
-In Home, create a company and choose **Use Core Finance**. Review Record to report, Source to pay and Order to cash. Alternatively, **Choose paths** starts with no paths selected. Enter the design owner, country, currency, fiscal calendar and chart of accounts, then choose **Review** and **Save local draft**. In the company tree, expand **Record to report → Apps → Dynamics 365 Finance** and open **GL · Chart of accounts**. A planned path shows scope. It does not add processes or change Finance.
+In Home, choose **Explore blueprints → Core Finance · v1**. Name the company, enter its proposed code and owner, then tailor the scope and ledger references. **Create company model** saves both the profile and a first design revision locally. Review the planned settings in the center of the model. Select a setting to inspect it, or use **Check progress** for implementation evidence. Once you add processes, use **Finance configuration** in the model tree to get back to this review.
+
+For a company you created without a blueprint, choose **Use Core Finance**. Review Record to report, Source to pay and Order to cash. Alternatively, **Choose paths** starts with no paths selected. Enter the design owner, country, currency, fiscal calendar and chart of accounts, then choose **Review** and **Save local draft**. In the company tree, expand **Record to report → Apps → Dynamics 365 Finance** and open **GL · Chart of accounts**. A planned path shows scope. It does not add processes or change Finance.
 
 
 **First visit?** [Set up Composer](#local-setup), then [walk through a

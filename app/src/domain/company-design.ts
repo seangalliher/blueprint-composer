@@ -351,6 +351,7 @@ export const proposal = z.strictObject({
   reviewed: z.boolean(),
 })
 export type Proposal = z.infer<typeof proposal> & {
+  origin?: { id:'core-finance'; version:1 }
   version: number
   date: string
 }

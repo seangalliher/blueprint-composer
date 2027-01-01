@@ -54,7 +54,7 @@ export function CompanyDesign({
 }: {
   refresh:()=>void
   compare?: ()=>void
-  financeStart?: 'areas' | 'ledger' | 'blank'
+  financeStart?: import('./FinanceModel').FinanceFocus
   progress?: boolean
   foundation?: boolean
   id: string
@@ -67,8 +67,8 @@ export function CompanyDesign({
   const [busy, lock] = useState(true)
   const [dirty, mark] = useState(false)
   const [agree, check] = useState(false)
-  const [tab, setTab] = useState(financeStart === 'ledger' ? 'Configuration' : progress ? 'Progress' : foundation ? 'Business Core' : 'Capabilities')
-  const [review, setReview] = useState<{company:string; key:Setting}>()
+  const [tab, setTab] = useState(typeof financeStart==='object' || financeStart==='core' ? 'Core setup' : financeStart==='progress' ? 'Progress' : financeStart === 'ledger' || financeStart === 'configuration' ? 'Configuration' : progress ? 'Progress' : foundation ? 'Business Core' : 'Capabilities')
+  const [review, setReview] = useState<{company:string; key:Setting}|undefined>(typeof financeStart==='object'?{company:id,key:financeStart.key}:undefined)
   const selected = review?.company === id ? review.key : undefined
   const form = useRef<HTMLFieldSetElement>(null)
   function show(page:string) {
@@ -287,11 +287,11 @@ export function CompanyDesign({
               {draft.financeAreas ? <fieldset>
                 <legend>Business Process Catalog</legend>
                 <p>Choose at least one path to plan. Add processes to each path as you design the company.</p>
-                {financePaths.map(area=><label key={area}>
+                <div className="finance-paths">{financePaths.map(area=><label key={area}>
                   <input type="checkbox" checked={draft.financeAreas?.includes(area) ?? false}
                     onChange={e=>update({financeAreas:financePaths.filter(a=>a===area ? e.target.checked : draft.financeAreas?.includes(a))})}/>
                   {area}
-                </label>)}
+                </label>)}</div>
                 <button type="button" disabled={!draft.financeAreas.length} onClick={()=>show('Configuration')}>Configure Finance</button>
               </fieldset> : <p>Target capabilities · {pack.dependencies.join(' + ')}</p>}
               <b>Current operating model</b>

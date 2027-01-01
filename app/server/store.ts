@@ -11,6 +11,7 @@ import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } 
 import {definitions, financeValues, referencePreview, type ReferenceMatches} from '../src/domain/finance-template.js'
 import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
 import {baselineReport,baselineDecision,eligibleBaseline,type Register,type Approval} from '../src/domain/setup-baseline.js'
+import { financeOrigin, financeRequest, financeStarter } from '../src/domain/core-finance-starter.js'
 import {checkPriceRule,packs as companyPacks,proposal,assess,currentStep,issues as designIssues,type Proposal,type StudioComparison,type StudioObservation,type CompanyView} from '../src/domain/company-design.js'
 import {change as stepChange,cadence as planCadence,planRows,type Plan} from '../src/domain/choices.js'
 import { checkInvoiceDecision, InvoiceCaseError, SwitchCheckError } from './studio-mcp/invoice-replay.js'
@@ -3733,7 +3734,24 @@ export class BlueprintStore {
     })
   }
 
+  startFinanceCompany(value:unknown) {
+    const input=financeRequest.parse(value)
+    return this.transaction(()=>{
+      if(this.directory().companies.some(c=>c.entity.trim().toUpperCase()===input.entity))
+        throw new ProcessCatalogError('conflict')
+      const company=this.saveCompany({name:input.name,entity:input.entity,version:1})
+      const draft=financeStarter(input)
+      this.writeCompanyDesign({company:company.id,previous:0,reviewed:false,
+        fingerprint:this.companyDesign(company.id).fingerprint,draft},financeOrigin)
+      return company
+    })
+  }
+
   saveCompanyDesign(value:unknown){
+    return this.writeCompanyDesign(value)
+  }
+
+  private writeCompanyDesign(value:unknown,starter?:typeof financeOrigin){
     const input=proposal.parse(value)
     return this.transaction(()=>{
       const state=this.companyDesign(input.company)
@@ -3741,7 +3759,8 @@ export class BlueprintStore {
       if(input.draft.core && (input.draft.environment!=='Dynamics 365' || input.draft.core.entity!==state.current.company.entity))throw new ApiError('VERSION_CONFLICT')
       if(input.draft.requirements?.some(link=>!currentStep(state.current.processes,link)))throw new ApiError('VERSION_CONFLICT')
       if(input.reviewed&&designIssues(state.current,input.draft,state.duplicate,state.peers).length)throw new ApiError('VERSION_CONFLICT')
-      const record:Proposal={...input,version:input.previous+1,date:new Date().toISOString()}
+      const origin=state.history[0]?.origin ?? starter
+      const record:Proposal={...input,...(origin?{origin}:{}),version:input.previous+1,date:new Date().toISOString()}
       this.database.prepare('INSERT INTO company_designs VALUES (?,?,?)').run(input.company,record.version,JSON.stringify(record))
       return this.companyDesign(input.company)
     })

@@ -3,6 +3,8 @@ import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
+import { FinanceModel, type FinanceFocus } from './FinanceModel'
+import { FinanceStarter } from './FinanceStarter'
 import { CompanyDesign } from './CompanyDesign'
 import type { CompanyView } from '../domain/company-design'
 import { requestJson } from '../ui/workbench'
@@ -98,7 +100,8 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const [areaFocus,focusArea]=useState('')
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
-  const [setup,setSetup]=useState<'areas'|'ledger'|'blank'>()
+  const [setup,setSetup]=useState<FinanceFocus>()
+  const [seePlan,reviewPlan]=useState(false)
   const [saved,setSaved]=useState<{id:string; revision?:CompanyView['history'][number]; failed?:boolean}>()
   const target=sample || library ? undefined : org?.id
   useEffect(()=>{
@@ -235,8 +238,8 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const related=roomObjects(allObjects,mode.lens,object)
   const overlay=roomLayer(mode.lens,object)
   const counts=new Map(Array.from(related,([id,items])=>[id,items.length]))
-  const chooseObject=(id:string)=>{focusArea('');update({object:id,lens:'All'});navigate(company)}
-  const select=(id:string)=>{if(!library)update({object:'',lens:related.has(id)?overlay.key:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
+  const chooseObject=(id:string)=>{reviewPlan(false);focusArea('');update({object:id,lens:'All'});navigate(company)}
+  const select=(id:string)=>{reviewPlan(false);if(!library)update({object:'',lens:related.has(id)?overlay.key:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
   const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);focusArea('');if(!library)update({object:''})}}/>
   const tree=[...new Set([...planned,...groups])].map(area=>{
     const enabled=planned.some(path=>path===area) && !term
@@ -247,8 +250,13 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
       }}><Layers/> {area} · {group.length || 'Planned'}</summary>
       {enabled && <details><summary>Apps</summary>
         <details><summary>Dynamics 365 Finance</summary>
-          {area==='Record to report' ? <button onClick={()=>setSetup('ledger')}><span>GL · Chart of accounts<small>{foundation?.ledger} · Draft setting</small></span></button>
-            : <button onClick={()=>setSetup('areas')}>Review Finance scope</button>}
+          {area==='Source to pay' ? <>
+            <button onClick={()=>setSetup({key:'procurement'})}>Purchase order policy</button>
+            <button onClick={()=>setSetup({key:'payables'})}>Payables controls</button>
+            <button onClick={()=>setSetup({key:'matching'})}>Invoice matching</button>
+            <button onClick={()=>setSetup({key:'tolerance'})}>Invoice tolerance</button>
+          </> : area==='Record to report' ? <button onClick={()=>setSetup('ledger')}><span>GL · Chart of accounts<small>{foundation?.ledger} · Draft setting</small></span></button>
+            : <span>Customer posting profiles need separate setup.</span>}
         </details>
       </details>}
       {group.map(p=>{
@@ -334,6 +342,8 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
     </section>
     <div className="studio-split">
       <section aria-label="Model explorer">
+        {!company && <><h2>Company blueprints</h2>
+          <FinanceStarter disabled={blocked} created={company=>{refresh();navigate(company.id)}}/></>}
         <h2>Shared processes</h2>
         {pool.length>0 && searchField}
         {tree}
@@ -348,7 +358,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const areaList=floor?[floor]:groups
   const linked=scope.reduce((total,p)=>total+p.workflows.length,0)
   const steps=scope.reduce((total,p)=>total+(blueprints.find(b=>b.id===p.blueprintId)?.nodes.filter(n=>n.kind==='agent').length??0),0)
-  const overview=(area='')=>{focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
+  const overview=(area='')=>{reviewPlan(false);focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
   return <div className="studio-home model-desk">
     {setup && <CompanyDesign key={company} financeStart={setup} refresh={refresh} id={company} close={()=>setSetup(undefined)} open={id=>{setSetup(undefined);select(id)}}/>}
     <div className="desk-bar">
@@ -369,8 +379,9 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
         {assets.failed && <p role="status">Existing asset links unavailable. Showing saved designs.</p>}
         {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
         <h2>Company design</h2>
+        {planned.length>0 && local.length>0 && <button aria-pressed={seePlan} onClick={()=>{overview();showLayer('Processes');reviewPlan(!seePlan)}}>{seePlan?'Show processes':'Finance configuration'}</button>}
         {structure}
-        {plan?.failed ? <p role="status">Company settings unavailable</p> : plan && <button onClick={()=>setSetup('areas')}><Building/>{foundation ? 'Review company design' : 'Plan Core Finance'}</button>}
+        {plan?.failed ? <p role="status">Company settings unavailable</p> : plan && <button onClick={()=>setSetup('areas')}><Building2/>{foundation ? 'Review company design' : 'Plan Core Finance'}</button>}
         {tools('core')}
         <button onClick={()=>go('Company model')}><Network/>Full model <ArrowRight/></button>
       </section>
@@ -382,7 +393,8 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
             {current && <><ChevronRight/><span>{current.name}</span></>}
             {object && <><ChevronRight/><span>{object.title}</span></>}
           </div>
-          {local.length>0 ? <>
+          {plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
+            <FinanceModel revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/> : local.length>0 ? <>
             <div className="desk-modes" role="group" aria-label="Process view">
               <button aria-pressed={spatial} onClick={()=>setSpatial(true)}><Box/>3D Explorer</button>
               <button aria-pressed={!spatial} onClick={()=>setSpatial(false)}><ListTree/>Hierarchy</button>
@@ -411,6 +423,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
         {object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:<section className="desk-overview" aria-label="Selected design">
           <strong>{floor?'Business area':org?.entity?'Legal entity · '+org.entity:'Company · Local model'}</strong>
           <h2>{floor || companyName}</h2>
+          {planned.length>0 && !floor && !local.length && <p>Local company design · {planned.length} planned paths</p>}
           <div className="desk-metrics">
             <span>Processes<b>{scope.length}</b></span><span>Agent steps<b>{steps}</b></span><span>Workflow links<b>{linked}</b></span>
           </div>

@@ -135,6 +135,7 @@ neither authorizes tenant access or an unattended run.
 | [AD-0108](AD-0108-prospective-impact.md) | Prospective operating baselines | P2 | Proposed |
 | [AD-0117](AD-0117-production-calendar.md) | Manufacturing shift comparison | P2 | Proposed |
 | [AD-0122](AD-0122-business-ontology.md) | Business ontology and optional Fabric IQ exchange | P2 | Proposed |
+| [AD-0123](AD-0123-finance-company-starter.md) | Start with a Core Finance company blueprint | P0 | Proposed |
 | [AD-0121](AD-0121-invoice-rule-exchange.md) | Reviewed invoice rule exchange | P2 | Proposed |
 | [AD-0120](AD-0120-structure-process-history.md) | Processes in enterprise history | P2 | Proposed |
 | [AD-0119](AD-0119-selection-review.md) | Deployment selection review | P2 | Proposed |
@@ -317,6 +318,7 @@ future live phases.
 | AD-0102 | Proposed | Trace changes through verified process and blueprint revisions. |
 | AD-0108 | Proposed | Pin measurement assumptions before reported adoption. |
 | AD-0122 | Proposed | Derive shared terms from company blueprints and review optional Fabric IQ mappings after Alpha. |
+| AD-0123 | Proposed | Create and review a company design before adding workflows. |
 | AD-0117 | Proposed | Keep working time designs separate from private site evidence. |
 | AD-0121 | Proposed | Reuse an invoice limit with regenerated synthetic checks. |
 | AD-0120 | Proposed | Compare saved process revisions alongside ownership and service changes. |

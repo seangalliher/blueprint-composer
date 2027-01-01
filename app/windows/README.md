@@ -294,3 +294,5 @@ publish or support this application. Report issues without credentials,
 business data or screenshots containing sensitive information.
 
 On Home, filter the enterprise to one company or save a named group of companies. Groups can overlap. The selection follows you back to Home during the session. Restarting restores the enterprise view and keeps your saved groups. These filters do not restrict access.
+
+Run the two Finance walkthroughs from the built app directory with `node windows/home-smoke.mjs --starter --screens` and `node windows/home-smoke.mjs --finance`. The first starts in the blueprint library and inspects the resulting model and progress. The second chooses individual paths and checks that a saved ledger setting reopens after reload. Each uses a disposable workspace and makes no Finance or Studio calls.

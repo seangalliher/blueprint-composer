@@ -57,6 +57,34 @@ try {
   await expect(button('Create company')).toBeVisible()
   await expect(page).toHaveTitle('Home · Company Composer')
   await shot('Home-new')
+  walkthrough: {
+  if(process.argv.includes('--starter')){
+    await button('Explore blueprints').click()
+    await button('Core Finance · v1').click()
+    await field('Company name').fill('Summit Components')
+    await field('Legal entity code').fill('SC01')
+    await field('Design owner').fill('Controller')
+    await field('Country code').fill('US')
+    await field('Chart of accounts').fill('Group')
+    await shot('Finance-starter')
+    await button('Create company model').click()
+    const setup=page.getByRole('region',{name:'Finance configuration'})
+    await expect(setup).toContainText('Core Finance blueprint · v1')
+    await expect(setup).toContainText('Group')
+    await shot('Finance-configuration')
+    await setup.getByRole('button',{name:/Chart of accounts/}).click()
+    await expect(field('Chart of accounts')).toHaveValue('Group')
+    await page.keyboard.press('Escape')
+    await setup.getByRole('button',{name:/Fiscal calendar/}).click()
+    await expect(page.locator('[data-review-target]')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await setup.getByRole('button',{name:'Check progress'}).click()
+    await expect(page.locator('.ip-panel')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await nav('Home')
+    console.log('Company blueprint, model, ledger and progress passed')
+    break walkthrough
+  }
   for(const name of ['North Manufacturing','West Advisory']){
     await button('Create company').press('Enter')
     await field('Company name').fill(name)
@@ -94,6 +122,7 @@ try {
     console.log('Finance paths, local revision, reload and ledger navigation passed')
     await page.keyboard.press('Escape')
     await nav('Home')
+    break walkthrough
   }
   await nav('Process map')
   await button('New process').click()
@@ -1101,8 +1130,9 @@ try {
     await expect(page.locator('.room-routes path')).toHaveCount(0)
     await shot('Desktop-shared-agent')
   }
-  expect(violations).toEqual([])
   console.log('Two independent local drafts, company and library entry, cancel, duplicate, drawing and reload passed')
+  }
+  expect(violations).toEqual([])
 } finally {
   await browser?.close()
   if (app.exitCode === null) {
