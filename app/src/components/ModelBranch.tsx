@@ -15,10 +15,12 @@ export function ModelBranch({node,active,reveal,choose,depth=0,searching=false}:
   },[selected,reveal])
   // A manual fold lasts until a new selection, including a repeat click in the canvas.
   const [fold,setFold]=useState<{at:string;reveal:number;open:boolean}>()
-  const expanded=fold?.at===active && fold.reveal===reveal?fold.open:contains || searching || (fold?.open??(key.startsWith('area:') || key==='processes' || key==='enterprise'))
+  const owner=key==='company' || key.startsWith('peer:')
+  const onCompanyPath=owner && !!children && !!findItem(children,'company')
+  const expanded=fold?.at===active && fold.reveal===reveal?fold.open:contains || searching || (fold?.open??(onCompanyPath || (owner && depth===1 && key==='company') || key.startsWith('area:') || key==='processes' || key==='enterprise'))
   const Arrow=expanded?ChevronDown:ChevronRight
   return <div className="model-branch">
-    <div className="model-line" style={{paddingInlineStart:depth*10}}>
+    <div className="model-line" style={{paddingInlineStart:Math.min(depth,6)*10}}>
       {children?.length?<button type="button" className="model-arrow" aria-label={(expanded?'Collapse ':'Expand ')+title}
         aria-controls={id} aria-expanded={expanded} onClick={()=>setFold({at:active,reveal,open:!expanded})}><Arrow/></button>:<span/>}
       <button type="button" ref={label} data-model-item={key} aria-current={selected?'true':undefined}

@@ -871,7 +871,7 @@ export function Portfolio() {
               setModelSelection({term:'',processId:view.homeProcess})
               go({...view,layer})
             }}
-            structure={<CompanyStructure place={place} rememberPlace={rememberPlace} companies={directory.companies}
+            structure={changed=><CompanyStructure changed={changed} place={place} rememberPlace={rememberPlace} companies={directory.companies}
               company={deskCompany} open={company=>go({page:'Home',company})}/>}
             workspace={goals=>view.layer!=='Processes' && <CompanyModel sharedGoals={goals} key={view.layer} workspace={view.layer}
               chooseProcess={homeProcess=>go({page:'Home',company:view.company,homeProcess})}

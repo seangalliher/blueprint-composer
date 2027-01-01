@@ -1,4 +1,5 @@
 import { Settings, ChartNoAxesCombined, PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { useEnterpriseHierarchy } from '../ui/use-enterprise-hierarchy'
 import { EnterpriseCanvas } from './EnterpriseCanvas'
 import { EnterpriseBranch } from './EnterpriseBranch'
 import { HomeScope, type ScopeProps } from './HomeScope'
@@ -89,7 +90,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   setSpatial:(on:boolean)=>void
   layer:CompanyLayer
   stage:Stage
-  structure:ReactNode
+  structure:(changed:()=>void)=>ReactNode
   workspace:(goals:ReturnType<typeof useCompanyGoals>)=>ReactNode
   showLayer:(next:CompanyLayer)=>void
   phase:(next:Stage)=>void
@@ -136,6 +137,8 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const [workflow,showWorkflow]=useState<boolean>()
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
+  const members=scopeMembers(homeScope,companies,homeGroups)
+  const hierarchy=useEnterpriseHierarchy(members,!!org && !sample)
   const [setup,setSetup]=useState<FinanceFocus>()
   const [buildRefresh,reloadBuild]=useState(0)
   const [seePlan,reviewPlan]=useState(false)
@@ -410,7 +413,6 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const model=goals.model
   const linkedGoals=model && model.companyVersion===org?.version?model:undefined
   const modelProcesses=library?local.filter(p=>(p.name+' '+p.businessArea+' '+p.ownerRole).toLowerCase().includes(filter.trim().toLowerCase())):visible
-  const members=scopeMembers(homeScope,companies,homeGroups)
   const processItem=(p:ManagedProcess):ModelItem=>({key:'process:'+p.id,title:p.name,rooms:[p.id]})
   const objectives:ModelItem[]=(model?.objectives??[]).map(o=>({
     key:'goal:'+o.id,title:o.name,details:<>{o.results.map(r=><button key={r.id} onClick={()=>goalAt(r.id)}>{r.metric}</button>)}</>
@@ -445,9 +447,20 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
       <p>{c.entity || 'Local model'}</p>
       <button onClick={()=>{setChoice(undefined);navigate(c.id)}}>Open company</button></>
   }))
+  // Render each company once, following the same primary ownership path as the canvas.
+  const currentCompany:ModelItem={key:'company',title:companyName!,icon:Building2}
+  const byId=new Map(peers.map(peer=>[peer.key.slice(5),peer]))
+  byId.set(company,currentCompany)
+  const roots:ModelItem[]=[]
+  for(const {company:c,via} of hierarchy.rows){
+    const node=byId.get(c.id)!
+    const parent=via && byId.get(via.owner)
+    if(parent)(parent.children??=[]).push(node)
+    else roots.push(node)
+  }
   const general:ModelItem[]=[
-    {key:'enterprise',title:'Enterprise structure',icon:Network,note:String(members.length),children:[{key:'company',title:companyName!,icon:Building2},...peers],details:<>
-      <p>{members.length} {members.length===1?'company':'companies'} in scope. Select a company to inspect it.</p>{structure}<EnterpriseBranch scope={homeScope} groups={homeGroups} companies={companies} current={company} open={id=>{if(id)choose(peers.find(p=>p.key==='peer:'+id)!);else navigate('')}}/></>},
+    {key:'enterprise',title:'Enterprise structure',icon:Network,note:String(members.length),children:roots,details:<>
+      <p>{members.length} {members.length===1?'company':'companies'} in scope. Select a company to inspect it.</p>{structure(hierarchy.reload)}<EnterpriseBranch scope={homeScope} groups={homeGroups} companies={companies} current={company} open={id=>{if(!id)navigate('');else {const node=byId.get(id);if(node)choose(node)}}}/></>},
     {key:'strategy',title:'Strategy',icon:Compass,details:<><p>{model?.strategy || 'No direction recorded yet.'}</p>
       <button onClick={()=>showLayer('Strategy')}>Strategy and OKRs</button></>},
     {key:'goals',title:'Objectives and OKRs',note:String(objectives.length),icon:Target,children:objectives,details:<button onClick={()=>showLayer('Strategy')}>Review company goals</button>},
@@ -503,7 +516,8 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     }))}
   ]
   const nodes=[...general,...branches,...systems]
-  const picked=findItem(nodes,library?mode.item:activeKey)??general[0].children![0]
+  const picked=findItem(nodes,library?mode.item:activeKey)??currentCompany
+  const enterpriseView=picked.key==='enterprise' || picked.key.startsWith('peer:')
   const rows=(items:ModelItem[])=>items.map(node=><ModelBranch key={node.key} node={node} active={picked.key} reveal={reveal} choose={choose} searching={!!term}/>)
   const extra=!current && !object && picked.key!=='company' && !picked.key.startsWith('area:')
   const areaFocus=picked.area??''
@@ -581,13 +595,17 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
       {tool?<section className="desk-layer desk-tool" aria-label="Workspace content">{tool}</section>:layer!=='Processes'? <section className="desk-layer">{workspace(goals)}</section> : <>
         <div className="desk-canvas" data-focus-item={picked.key}>
           <div className="desk-path" aria-label="Canvas selection" role="group">
+            {enterpriseView ? picked.key==='enterprise'?<span>{picked.title}</span>:<>
+              <button onClick={()=>choose(general[0])}>Enterprise structure</button><ChevronRight/><span>{picked.title}</span>
+            </>:<>
             <button onClick={()=>overview()}>{companyName}</button>
             {(current || floor) && <><ChevronRight/><button onClick={()=>overview(current?.businessArea || floor)}>{current?.businessArea || floor}</button></>}
             {current && <><ChevronRight/><span>{current.name}</span></>}
             {object && <><ChevronRight/><span>{object.title}</span></>}
             {!current && !object && picked.key!=='company' && picked.title!==floor && <><ChevronRight/><span>{picked.title}</span></>}
+            </>}
           </div>
-          {picked.key==='enterprise' || picked.key.startsWith('peer:')?<EnterpriseCanvas companies={members} current={company}
+          {enterpriseView?<EnterpriseCanvas hierarchy={hierarchy} current={company}
             focus={picked.key==='enterprise'?company:picked.key.slice(5)}
             choose={id=>choose(findItem(nodes,id===company?'company':'peer:'+id)!)}/>:
           plan?.revision && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
