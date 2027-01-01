@@ -16,6 +16,13 @@ it('requires a fresh comparison after both setup events',()=>{
   expect(invoiceFinanceGap({...progress(0),check:undefined},now)).toContain('Compare')
 })
 
+it.each(['company','ledger'])('requires a new comparison after recovering the %s receipt',key=>{
+  const recovered={...step,reconciledAt:new Date(now-1000).toISOString()}
+  expect(invoiceFinanceGap({...progress(-1000),[key]:recovered},now)).toContain('after')
+  expect(invoiceFinanceGap({...progress(-2000),[key]:recovered},now)).toContain('after')
+  expect(invoiceFinanceGap({...progress(0),[key]:recovered},now)).toBe('')
+})
+
 it('identifies only settings that failed comparison',()=>{
   const evidence=progress(0)
   evidence.check.comparison={...comparison,currency:false,ledger:false}

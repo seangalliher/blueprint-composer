@@ -34,6 +34,7 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
       session.current=id
       if (response.state==='review') setTarget(response.target)
       setResult(response)
+      if(response.state==='reconciled')refreshBuild?.()
     } catch {
       if (revision.current===stamp) {
         cancel(session.current)
@@ -68,7 +69,7 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
     {keys && !fixture && !complete && <p>Read invoice {keys.invoice}, its error status and order {keys.order} in {scope.entity}. This uses a separate sign-in. The basic check skips account fields. Only the optional test note check reads attachment metadata. No amounts or note text are requested. No records are changed.</p>}
     {!keys && result?.state!=='planned' && (after ? <p>After setup, compare country, accounting currency, fiscal calendar and chart of accounts with revision {scope.version}. Only the latest comparison for this revision, sandbox mapping and time are saved locally. No Finance changes.</p>
       : <p>Check whether your account can see this company code. This uses ERP MCP without creating a Studio workflow. No company changes.</p>)}
-    {!keys && after && result?.state!=='planned' && <p>To prepare the legal entity, sign in and choose Inspect company. This reads the saved identity fields and checks for an existing ledger and shared references. Creation requires a separate sandbox permission and review.</p>}
+    {!keys && after && result?.state!=='planned' && <p>To prepare the legal entity, sign in and choose Inspect company. This reads the saved identity fields and checks for an existing ledger and shared references. If Finance already acknowledged a submission, an exact match completes its local verification. Creation requires a separate sandbox permission and review.</p>}
     {target && result?.state!=='stopped' && result?.state!=='planned' && <>
       <strong>{target.host} · {keys?'Company '+scope.entity:'from '+target.companyId}</strong>
       {!complete && <p>Administrator mapping · Verify this sandbox before signing in.<br/>
@@ -96,6 +97,7 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
         markerConflict:'Stop. Finance returned a conflicting or incomplete test note. Review its header, type and visibility before proceeding.',
         identityMatched:'Invoice reference present. Invoice accounts match. Draft, error status and single order line matched. Confirm note visibility separately before running Studio.',
       }[result.result]} {['header','status','order','reference','account'].includes(result.result) && 'Check the identifiers, record visibility and Finance permissions. '}Checked {new Date(result.checkedAt).toLocaleTimeString()}.</p>}
+      {result?.state==='reconciled' && <p role="status">Verified the earlier {result.ledger?'ledger':'company'} submission for {result.entity}. Finance matched this revision. No changes were resubmitted.</p>}
       {result?.state==='created' && result.ledger && <p>Verified the ledger for {result.entity}. Account structures and number sequences still need setup.</p>}
       {result?.state==='created' && !result.ledger && <p>Created {result.entity} and verified its identity fields. The ledger and remaining configuration still need setup.</p>}
       {result?.state==='none' && <p>No saved comparison for this revision and sandbox.</p>}
@@ -148,7 +150,7 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
       onClick={()=>void run({action:'inspectLedger',id:result.id,confirmation:result.confirmation})}>Inspect initial ledger</button>}
     {!keys && after && (!result || ['none','compared','stopped'].includes(result.state)) &&
       <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'latest',scope})}}>View saved comparison</button>}
-    {(!result || ['none','compared','stopped','checked','references','created','invoiceRecords','invoiceCollisions'].includes(result.state)) &&
+    {(!result || ['none','compared','stopped','checked','references','created','reconciled','invoiceRecords','invoiceCollisions'].includes(result.state)) &&
       <button type="button" disabled={busy} onClick={()=>{setTarget(undefined);void run({action:'prepare',scope})}}>{complete?'Check again':'Review Finance connection'}</button>}
     {result?.state==='review' && <button type="button" disabled={busy} onClick={()=>void run({action:'connect',scope,key:result.key})}>Sign in to Finance</button>}
     {fixture && result?.state==='confirm' && <button type="button" disabled={busy} onClick={()=>void run({action:'invoiceCollisions',id:result.id,confirmation:result.confirmation})}>Check example IDs</button>}

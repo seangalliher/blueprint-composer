@@ -2,8 +2,8 @@ import type { BuildProgress } from './build-progress.js'
 import { comparisons } from './ledger-check.js'
 
 type Evidence = {
-  company?: Pick<NonNullable<BuildProgress['company']>,'started'|'state'>
-  ledger?: Pick<NonNullable<BuildProgress['ledger']>,'started'|'state'>
+  company?: Pick<NonNullable<BuildProgress['company']>,'started'|'state'|'reconciledAt'>
+  ledger?: Pick<NonNullable<BuildProgress['ledger']>,'started'|'state'|'reconciledAt'>
   check?: BuildProgress['check']
 }
 export const comparisonWindow = 15 * 60 * 1000
@@ -15,7 +15,7 @@ export function invoiceFinanceGap({company,ledger,check}:Evidence, now:number) {
     return 'A setup submission is unconfirmed. Reconcile it in Finance before continuing.'
   if (!check) return 'Compare all four Finance settings on this company revision.'
   const time=Date.parse(check.checkedAt)
-  const after=Math.max(Date.parse(company.started),Date.parse(ledger.started))
+  const after=Math.max(Date.parse(company.reconciledAt??company.started),Date.parse(ledger.reconciledAt??ledger.started))
   if (!Number.isFinite(time) || !Number.isFinite(after) || time<=after || time>now)
     return 'Check the clock and compare Finance again after company and ledger setup.'
   if (now-time>comparisonWindow)

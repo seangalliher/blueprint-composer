@@ -20,12 +20,13 @@ const scope={id:randomUUID(),version:1,entity:'NW02',environment:randomUUID(),af
 const target={tenantId:randomUUID(),clientId:randomUUID(),environment:scope.environment,
   sandbox:true as const,companyId:'DAT',host:'demo.operations.dynamics.com'}
 const account={username:'tester',tenant:target.tenantId,token:'test-token'}
-function fixture(mode='ok'){
-  let saved:Attempt|undefined
+function fixture(mode='ok',initial?:Attempt){
+  let saved=initial
   let seen=mode==='existing'||mode==='different'
   let writes=0
   let signed=false
   let reads=0
+  let interrupted=false
   const expected={...companyRecord(scope,profile),AddressCountryRegionISOCode:'US'}
   const send:typeof fetch=async(url,init)=>{
     expect(url).toBe('https://demo.operations.dynamics.com/mcp')
@@ -51,6 +52,7 @@ function fixture(mode='ok'){
     const query:string=params.arguments.sqlExpression
     if(query.includes(' FROM LegalEntities ')){
       if(mode==='race' && reads>5)seen=true
+      if(seen && mode==='interrupted' && !interrupted){interrupted=true;throw Error()}
       const row=mode==='different'||mode==='drift'?{...expected,Name:'Other'}:expected
       return reply({Value:seen?[row]:[]})
     }
@@ -69,19 +71,51 @@ function fixture(mode='ok'){
       },enabled:()=>signed,
       inspect:(t,s,p,token,signal,valid)=>inspectCreation(t,s,p,token,signal,valid,send),
     })
-  async function preview(){
+  async function recover(){
     const plan=await run({action:'prepare',scope})
     if(plan.state!=='review')throw Error()
     const auth=await run({action:'connect',scope,key:plan.key})
     if(auth.state!=='waiting')throw Error()
     const accountView=await run({action:'status',id:auth.id})
     if(accountView.state!=='confirm')throw Error()
-    const value=await run({action:'inspect',id:auth.id,confirmation:accountView.confirmation})
+    return run({action:'inspect',id:auth.id,confirmation:accountView.confirmation})
+  }
+  async function preview(){
+    const value=await recover()
     if(value.state!=='planned')throw Error(JSON.stringify(value))
     return value
   }
-  return {run,preview,permit:(value=true)=>{signed=value},state:()=>({writes,reads,saved})}
+  return {run,preview,recover,permit:(value=true)=>{signed=value},state:()=>({writes,reads,saved})}
 }
+it.each(['version','dependencies','target','tenant','pending','uncertain'])('does not credit a matching record to an invalid receipt · %s',async reason=>{
+  const receipt:Attempt={
+    started:new Date().toISOString(),
+    state:reason==='pending'||reason==='uncertain'?reason:'acknowledged',
+    host:reason==='target'?'other.operations.dynamics.com':target.host,
+    tenant:reason==='tenant'?randomUUID():target.tenantId,
+    selection:{...scope,version:reason==='version'?2:scope.version,
+      fingerprint:reason==='dependencies'?'a'.repeat(64):scope.fingerprint},
+  }
+  const f=fixture('existing',receipt)
+  const review=await f.preview()
+  expect(review.plan.matches).toBe(true)
+  expect(review.approval).toBeUndefined()
+  expect(f.state().saved).toBe(receipt)
+  expect(f.state().writes).toBe(0)
+})
+it('finishes an acknowledged entity by fresh inspection with write permission removed',async()=>{
+  const f=fixture('interrupted')
+  f.permit()
+  const {id,approval}=await f.preview()
+  await f.run({action:'create',id,approval,code:scope.entity,ownerConfirmed:true})
+  const previous=f.state().saved
+  expect(previous?.state).toBe('acknowledged')
+  f.permit(false)
+  expect(await f.recover()).toMatchObject({state:'reconciled',entity:scope.entity,ledger:false})
+  expect(f.state().saved).toEqual({...previous,state:'confirmed',reconciledAt:expect.any(String)})
+  expect((await f.preview()).approval).toBeUndefined()
+  expect(f.state().writes).toBe(1)
+})
 it.each(['ok','lost','drift'])('reserves, submits once and checks the result · %s',async mode=>{
   const f=fixture(mode)
   f.permit()
@@ -156,7 +190,13 @@ it('binds the sandbox permit and keeps the reservation across restart and revisi
     expect(()=>store.saveCreationAttempt(entry)).toThrow()
     expect(()=>store.saveCreationAttempt({...entry,state:'confirmed'})).toThrow()
     store.saveCreationAttempt({...entry,state:'acknowledged'})
-    store.saveCreationAttempt({...entry,state:'confirmed'})
+    store.close()
+    store=new BlueprintStore(dir,[])
+    expect(buildMessage(status())).toContain('Inspect company')
+    const reconciledAt=new Date().toISOString()
+    store.saveCreationAttempt({...entry,state:'confirmed',reconciledAt})
+    expect(()=>store.saveCreationAttempt({...entry,state:'confirmed',reconciledAt})).toThrow()
+    expect(status().company?.reconciledAt).toBe(reconciledAt)
     expect(buildMessage(status())).toContain('initial ledger')
     store.saveCreationAttempt(entry,true)
     store.close()

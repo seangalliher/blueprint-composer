@@ -4,6 +4,7 @@ import type { DirectReceipt } from './erp-mcp.js'
 export type BuildStep = {
   state:Attempt['state']
   started:string
+  reconciledAt?:string
   version:number
   current:boolean
 }
@@ -19,6 +20,10 @@ export function buildMessage(progress:BuildProgress){
   if(progress.status==='mapping')return 'Check the local Finance sandbox registration and environment mapping.'
   if(progress.status==='unavailable')return 'The local build history could not be checked. Review the target before continuing.'
   const {company,ledger,check}=progress
+  if(company?.current && company.state==='acknowledged')
+    return 'Finance acknowledged the company. Choose Inspect company to verify it without resubmitting.'
+  if(ledger?.current && ledger.state==='acknowledged')
+    return 'Finance acknowledged the ledger. Choose Inspect initial ledger to verify it without resubmitting.'
   if([company,ledger].some(step=>step && step.state!=='confirmed'))
     return 'Reconcile the previous submission in Finance. Another submission is blocked.'
   if(check && Object.values(check.comparison).includes(false))
@@ -36,5 +41,6 @@ export function stepStatus(step?:BuildStep){
   if(step.state==='pending')return 'Submission unresolved'
   if(step.state==='uncertain')return 'Outcome unknown'
   if(step.state==='acknowledged')return 'Acknowledged · verify result'
+  if(step.current && step.reconciledAt)return 'Confirmed on reinspection'
   return step.current?'Confirmed at setup':'Confirmed on earlier design'
 }

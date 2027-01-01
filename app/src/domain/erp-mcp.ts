@@ -27,6 +27,7 @@ export type ErpResult =
   | { state:'invoiceCollisions'; visible:Record<FixtureKey,boolean>; checkedAt:string }
   | { state:'invoiceRecords'; result:RecordReview; checkedAt:string }
   | { state:'planned'; plan:import('./finance-creation').EntityPreview; id?:string; username:string; approval?:string }
+  | { state:'reconciled'; entity:string; ledger:boolean }
   | { state:'created'; entity:string; ledger?:boolean }
   | { state:'compared'; receipt:DirectReceipt }
   | { state:'none' }

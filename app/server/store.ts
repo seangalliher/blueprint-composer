@@ -3666,7 +3666,7 @@ export class BlueprintStore {
       }
       const prior=entry.state==='confirmed'?'acknowledged':'pending'
       const saved=this.database.prepare('UPDATE '+table+' SET data=? WHERE host=? AND code=? AND environment=? AND data=?')
-        .run(JSON.stringify(entry),...params,JSON.stringify({...entry,state:prior}))
+        .run(JSON.stringify(entry),...params,JSON.stringify({...entry,state:prior,reconciledAt:undefined}))
       if(saved.changes!==1)throw new ApiError('VERSION_CONFLICT')
     })
   }
