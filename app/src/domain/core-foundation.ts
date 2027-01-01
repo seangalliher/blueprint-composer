@@ -1,3 +1,4 @@
+import { sequenceAssignments } from './number-sequences.js'
 import { structureReview } from './structure-review.js'
 import { entityProfile } from './entity-intent.js'
 import { ledgerEvidence } from './ledger-evidence.js'
@@ -55,6 +56,7 @@ export const coreFoundation = z
     entity: z.string().trim().max(24),
     mode: z.enum(['New company', 'Existing company']),
     companyLedger: short.optional(),
+    sequences: sequenceAssignments.optional(),
     template: financeTemplate.optional(),
     organization: short.optional(),
     procurement: short.optional(),
@@ -74,6 +76,7 @@ export const coreFoundation = z
           .refine((date) => date <= new Date().toISOString().slice(0, 10)),
         source: short.min(1),
         values: optionalValues,
+        sequences: sequenceAssignments.optional(),
       })
       .optional(),
   })

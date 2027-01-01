@@ -1,3 +1,4 @@
+import { SequenceReview } from './SequenceReview'
 import { StructureReview } from './StructureReview'
 import { buildMessage,stepStatus } from '../domain/build-progress'
 import { comparisons } from '../domain/ledger-check'
@@ -65,10 +66,11 @@ export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBu
         </details>}
       </details>
     })}
+    <SequenceReview core={core} entity={entity}/>
     <details><summary>Policy and prerequisites · {d.owner}</summary>
       <p>{d.policy}</p><p>{d.foundation}</p><p>{d.application}</p><p>{d.technology}</p>
       <button onClick={()=>open('configuration')}>Edit configuration</button>
     </details>
-    <p>Number sequences and customer posting profiles still need separate setup. Selecting a path only defines its scope.</p>
+    <p>Plan number sequences in Core setup. Customer posting profiles still need separate setup.</p>
   </section>
 }

@@ -1,7 +1,8 @@
 import { knownRevision } from './studio-evidence.js'
 import { companyStart } from './workflow-start.js'
 import { invoicePolicy, tolerancePoints } from './invoice-price.js'
-import { coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
+import { assignmentReview } from './number-sequences.js'
+import { scopedObservation, coreFoundation, compareSetup, validId, setup } from './core-foundation.js'
 import { identityGaps } from './entity-intent.js'
 import { requirementSource } from './requirement-template.js'
 import { targetRequirement, ancestry, exclusions, parentPolicy, profile, missingSetup, revisionToken } from './finance-contract.js'
@@ -317,6 +318,9 @@ export function issues(
       gaps.push('Recheck the legal entity in Core setup.')
     if (!d.core.environmentId)
       gaps.push('Choose the intended Dynamics environment in Core setup.')
+    const sequences = assignmentReview(d.core.sequences, scopedObservation(company.entity,d.core)?.sequences)
+    if (sequences.some(item => item.status === 'Different' || item.status === 'Review spelling'))
+      gaps.push('Review conflicting number sequence assignments in Core setup.')
     const rows = compareSetup(
       company.entity,
       {
