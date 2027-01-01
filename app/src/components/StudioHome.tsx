@@ -72,7 +72,9 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,diagram,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
+export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,diagram,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
+  panel?:ReactNode
+  outcomes:(p:ManagedProcess,b:Blueprint)=>ReactNode
   recent?:{company:string;process:string;blueprint:string}
   previewIndustry:(key:Starter)=>void
   forget:()=>void
@@ -101,7 +103,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   company:string
   library:boolean
   selection:string
-  navigate:(company:string,library?:boolean,process?:string)=>void
+  navigate:(company:string,library?:boolean,process?:string,fromTree?:boolean)=>void
   tools:(intent:'create'|'core'|'attach',focus?:ManagedProcess)=>ReactNode
   guide:ReactNode
   go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights'|'Settings')=>void
@@ -110,6 +112,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   sample:boolean
   blocked:boolean
 }) {
+  const [result,inspectResult]=useState<string>()
   const [term,search]=useState('')
   const [reveal,revealItem]=useState(0)
   const inspectorRef=useRef<HTMLElement>(null)
@@ -119,13 +122,13 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const searchBox=useRef<HTMLInputElement>(null)
   const shelfBox=useRef<HTMLInputElement>(null)
   useEffect(()=>{
-    if(!company || library || sample)return
+    if(!company || sample)return
     function find(event:KeyboardEvent){
       if(!(event.ctrlKey || event.metaKey) || event.key.toLowerCase()!=='k' || event.altKey ||
         document.querySelector('dialog[open],[aria-modal=true]'))return
       event.preventDefault()
       collapse(false)
-      requestAnimationFrame(()=>{const box=shelf?shelfBox.current:searchBox.current;box?.focus();box?.select()})
+      requestAnimationFrame(()=>{const box=shelf && !library?shelfBox.current:searchBox.current;box?.focus();box?.select()})
     }
     window.addEventListener('keydown',find)
     return ()=>window.removeEventListener('keydown',find)
@@ -138,7 +141,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const [buildRefresh,reloadBuild]=useState(0)
   const [seePlan,reviewPlan]=useState(false)
   const [saved,setSaved]=useState<{id:string; view?:CompanyView; revision?:CompanyView['history'][number]; failed?:boolean}>()
-  const target=sample || library ? undefined : org?.id
+  const target=sample ? undefined : org?.id
   useEffect(()=>{
     if(!target || setup) return
     let live=true
@@ -147,7 +150,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
     }).catch(()=>{if(live) setSaved({id:target,failed:true})})
     return ()=>{live=false}
   },[target,setup,directory,buildRefresh])
-  const plan=saved?.id===company && !library ? saved : undefined
+  const plan=saved?.id===company ? saved : undefined
   const foundation=plan?.revision?.draft
   const planned=foundation?.financeAreas ?? []
   const goals=useCompanyGoals(target)
@@ -158,11 +161,14 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const rehearsal=useHandoffTrace(handoffs.links,!library && layer==='Processes' && !term &&
     (choice?.company!==company || choice.lens==='All') && !blocked?selection:'',local,id=>navigate(company,false,id),
     company,handoffs.active?.revision,traceReturn)
-  const open:typeof visitDesign=(p,tab,step)=>visitDesign(p,tab,step,rehearsal.bookmark())
+  const open:typeof visitDesign=(p,tab,step)=>{
+    if(!library && org && tab==='Outcomes'){inspectResult(p.id);return}
+    visitDesign(p,tab,step,rehearsal.bookmark())
+  }
   const assets=useExistingAssets(sample || !org || library)
-  const mode:DirectoryChoice=choice?.company===company && !library ? choice : {company,item:'company',byType:false,lens:'All'}
+  const mode:DirectoryChoice=choice?.company===company ? choice : {company,item:'company',byType:false,lens:'All'}
   const update=(patch:Partial<DirectoryChoice>)=>{
-    if(patch.item)revealItem(n=>n+1)
+    if(patch.item){inspectResult(undefined);revealItem(n=>n+1)}
     setChoice({...mode,...patch})
   }
   const matches=(s:string)=>s.toLowerCase().includes(term.trim().toLowerCase())
@@ -250,8 +256,8 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   }
 
   const crumb=<div className="pf-actions">
-    <button className="pf-link" onClick={()=>navigate('')}>Home</button>
-    {org && library && <button className="pf-link" onClick={()=>navigate(company)}>{companyName}</button>}
+    {!org && <button className="pf-link" onClick={()=>navigate('')}>Home</button>}
+    {org && library && <button className="pf-link" onClick={()=>navigate(company)}>Back to {companyName}</button>}
   </div>
   if (company && !org) return <div>{crumb}<p role="status">Choose an available company to continue.</p></div>
   const pool=library?shared:local
@@ -264,17 +270,17 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const bundle=requirements?.groups[0]
   const fit=org && design && bundle ? collectionFit(company,design,directory,records,blueprints,origins) : undefined
   const existing=current && org && adoptions.find(a=>a.companyId===company && a.sourceId===current.id)
-  const groups=[...new Set(pool.map(p=>p.businessArea))].sort()
+  const groups=[...new Set((org?local:pool).map(p=>p.businessArea))].sort()
   const areas=[...new Set<string>([...financePaths.filter(path=>planned.includes(path)),...groups])]
   const inspectSettings=(path:string)=>{
     if(path==='Order to cash'){overview();reviewPlan(true)}
     else setSetup(path==='Record to report'?'ledger':{key:'payables'})
   }
-  const index=companyIndex(library?undefined:org,local,blueprints,plans,origins,assets.items)
+  const index=companyIndex(org,local,blueprints,plans,origins,assets.items)
   const allObjects=[...index.objects.values()]
   const object=mode.byType && activeKey.startsWith('object:')?index.objects.get(activeKey.slice(7)):undefined
   const matchesProcess=(p:ManagedProcess)=>matches(p.name+' '+p.businessArea+' '+p.ownerRole)
-  const objects=allObjects.filter(o=>matches(o.title+' '+o.kind) || o.uses.some(u=>matchesProcess(u.entry.p)))
+  const objects=library?allObjects:allObjects.filter(o=>matches(o.title+' '+o.kind) || o.uses.some(u=>matchesProcess(u.entry.p)))
   const searchHits=new Set(objects.flatMap(o=>o.uses.map(u=>u.entry.p.id)))
   const visible=pool.filter(p=>matchesProcess(p) || searchHits.has(p.id))
   const related=roomObjects(allObjects,mode.lens,object)
@@ -284,7 +290,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const select=(id:string)=>{reviewPlan(false);if(!library)update({item:'company',lens:related.has(id)?overlay.key:'All'});navigate(company,library,id)}
   const searchField=<input ref={searchBox} type="search" aria-label="Find a process in this model" placeholder={library?'Find a shared process':'Find in this company'} value={term} onChange={e=>{search(e.target.value);collapse(false);if(!library){update({item:'company'});if(e.target.value && selection)navigate(company)}}}/>
   const overview=(area='')=>{reviewPlan(false);search('');update({item:area?'area:'+area:'company',byType:area?false:mode.byType,lens:'All'});navigate(company)}
-  const tree=areas.map(area=>{
+  const tree=[...new Set(pool.map(p=>p.businessArea))].sort().map(area=>{
     const group=visible.filter(p=>p.businessArea===area)
     return group.length>0 && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea}>
       <summary><Layers/> {area} · {group.length}</summary>
@@ -367,7 +373,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
           {library && !pool.length && <button onClick={()=>go('Blueprint library')}>Find starter designs</button>}
         </>}
       </section>
-  if(library) return <div className="studio-home">
+  const sharedPanel=library && <div className="studio-home shared-designs">
     <section>{crumb}
       <div className="pf-between"><h1>{stepTitle}</h1>
         <div className="pf-actions">{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button>{browse}</div>
@@ -383,7 +389,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
       </label>
     </section>
     <div className="studio-split">
-      <section aria-label="Model explorer">
+      <section aria-label="Shared processes">
         <h2>Shared processes</h2>
         {pool.length>0 && searchField}
         {tree}
@@ -392,8 +398,17 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
       {inspector}
     </div>
   </div>
+  if(library && !company)return sharedPanel
+  const resultProcess=local.find(p=>p.id===result)
+  const resultDesign=resultProcess && blueprints.find(b=>b.id===resultProcess.blueprintId)
+  const tool=panel || sharedPanel || (resultProcess && resultDesign && <>
+    <div className="pf-between"><h2>{resultProcess.name} · Outcomes</h2>
+      <button onClick={()=>inspectResult(undefined)}>Back to model</button></div>
+    {outcomes(resultProcess,resultDesign)}
+  </>)
   const model=goals.model
   const linkedGoals=model && model.companyVersion===org?.version?model:undefined
+  const modelProcesses=library?local.filter(p=>(p.name+' '+p.businessArea+' '+p.ownerRole).toLowerCase().includes(filter.trim().toLowerCase())):visible
   const members=scopeMembers(homeScope,companies,homeGroups)
   const processItem=(p:ManagedProcess):ModelItem=>({key:'process:'+p.id,title:p.name,rooms:[p.id]})
   const objectives:ModelItem[]=(model?.objectives??[]).map(o=>({
@@ -408,6 +423,13 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
       <button onClick={()=>showLayer('Strategy')}>Review capability links</button></>}
   })
   function choose(node:ModelItem){
+    if(library){
+      search('')
+      const process=node.key.startsWith('process:')
+      update({item:process?'company':node.key,lens:'All'})
+      navigate(company,false,process?node.key.slice(8):'',true)
+      return
+    }
     if(node.key==='company')return overview()
     if(node.key.startsWith('process:'))return select(node.key.slice(8))
     if(node.key.startsWith('object:'))return chooseObject(node.key.slice(7))
@@ -431,8 +453,8 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
     {key:'capabilities',title:'Business capabilities',icon:Boxes,children:capabilities,details:<button onClick={()=>showLayer('Strategy')}>Review capability links</button>}
   ]
   const areaItems:ModelItem[]=areas.flatMap(area=>{
-    const processes=visible.filter(p=>p.businessArea===area)
-    const enabled=planned.some(path=>path===area) && !term
+    const processes=modelProcesses.filter(p=>p.businessArea===area)
+    const enabled=planned.some(path=>path===area) && (library || !term)
     if(!enabled && !processes.length)return []
     const children=processes.map(processItem)
     if(enabled){
@@ -450,7 +472,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
     return [{key:'area:'+area,title:area,area,icon:Layers,note:processes.length?String(processes.length):'Planned',children}]
   })
   const directories:ModelItem[]=types.map(([title,key,icon])=>{
-    const children=key==='All'?visible.map(processItem):matchingObjects(objects,key).map(item=>({key:'object:'+item.id,title:item.title}))
+    const children=key==='All'?modelProcesses.map(processItem):matchingObjects(objects,key).map(item=>({key:'object:'+item.id,title:item.title}))
     return {key:'type:'+key,title,icon,children,note:String(children.length),
       rooms:key==='All'?undefined:[...roomObjects(objects,key).keys()],
       details:key==='People'?<button onClick={()=>showLayer('People and tools')}>People and tools</button>:
@@ -469,7 +491,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   ]
   const branches:ModelItem[]=mode.byType?directories:[{key:'processes',title:'Business processes',icon:Network,note:String(local.length),children:areaItems}]
   const nodes=[...general,...branches,...systems]
-  const picked=findItem(nodes,activeKey)??general[0].children![0]
+  const picked=findItem(nodes,library?mode.item:activeKey)??general[0].children![0]
   const rows=(items:ModelItem[])=>items.map(node=><ModelBranch key={node.key} node={node} active={picked.key} reveal={reveal} choose={choose} searching={!!term}/>)
   const extra=!current && !object && picked.key!=='company' && !picked.key.startsWith('area:')
   const areaFocus=picked.area??''
@@ -515,13 +537,13 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
           title={collapsed?'Show model explorer':'Hide model explorer'} aria-label={collapsed?'Show model explorer':'Hide model explorer'}
           onClick={()=>collapse(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
         <button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
-      {layer==='Processes' && current && design && !object && <ProcessStages stage={stage} change={next=>{
+      {!tool && layer==='Processes' && current && design && !object && <ProcessStages stage={stage} change={next=>{
         if(next==='Build' && canInspect && workflow===undefined && !spatial && !showMap)showWorkflow(true)
         phase(next)
         inspectorRef.current?.scrollTo({top:0})
       }}/>}
       <div className="desk-actions"><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
-      <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button></div>
+      {!library && !panel && <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button>}</div>
     </div>
     <div className="studio-split desk-body" data-layer={layer}>
       {collapsed && <nav className="desk-shortcuts" aria-label="Company shortcuts">
@@ -533,7 +555,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
           <button aria-pressed={!shelf} onClick={()=>browseShelf(false)}>Model</button>
           <button aria-pressed={shelf} onClick={()=>browseShelf(true)}>Library</button>
         </div>
-        <div className="explorer-search"><Search/>{shelf?
+        <div className="explorer-search"><Search/>{library?<input type="search" ref={shelfBox} aria-label="Filter company tree" placeholder="Find in this company" value={filter} onChange={e=>filterShelf(e.target.value)}/>:shelf?
           <input type="search" ref={shelfBox} aria-label="Search blueprints" placeholder="Search blueprints" value={filter} onChange={e=>filterShelf(e.target.value)}/>:searchField}
           <kbd>Ctrl K</kbd>
         </div>
@@ -557,7 +579,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
         </div>
         <div className={mode.byType?'desk-types':'explorer-areas'}>{rows(branches)}</div>
         {assets.failed && <p role="status">Existing asset links unavailable. Showing saved designs.</p>}
-        {!visible.length && !!term && <p>No matching processes.</p>}
+        {!modelProcesses.length && !!term && <p>No matching processes.</p>}
         {rows(systems)}
         </div>
         </div>
@@ -566,7 +588,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
           <button onClick={()=>go('Settings')}><Settings/>Settings</button>
         </footer>
       </section>
-      {layer!=='Processes'? <section className="desk-layer">{workspace(goals)}</section> : <>
+      {tool?<section className="desk-layer desk-tool" aria-label="Workspace content">{tool}</section>:layer!=='Processes'? <section className="desk-layer">{workspace(goals)}</section> : <>
         <div className="desk-canvas" data-focus-item={picked.key}>
           <div className="desk-path" aria-label="Canvas selection" role="group">
             <button onClick={()=>overview()}>{companyName}</button>
