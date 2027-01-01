@@ -7,6 +7,7 @@ import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual, types } from 'node:util'
+import { invoiceFinanceGap } from '../src/domain/invoice-readiness.js'
 import { financeReceipt, ledgerSelection, sameFinanceTarget, type LedgerScope } from '../src/domain/ledger-check.js'
 import {definitions, financeValues, referencePreview, type ReferenceMatches} from '../src/domain/finance-template.js'
 import {followUpInput,followUpScope,type FollowUp} from '../src/domain/setup-follow-up.js'
@@ -3730,9 +3731,7 @@ export class BlueprintStore {
       !isDeepStrictEqual({...entity.selection,version:scope.version,fingerprint:scope.fingerprint},scope) ||
       original.fingerprint!==entity.selection.fingerprint ||
       !isDeepStrictEqual(original.draft.core?.profile,latest.draft.core.profile) ||
-      !check || !Object.values(check.comparison).every(Boolean) ||
-      Date.parse(check.checkedAt)<=Math.max(Date.parse(entity.started),Date.parse(ledger.started)) ||
-      Date.parse(check.checkedAt)>Date.now() || Date.now()-Date.parse(check.checkedAt)>900000)
+      !check || invoiceFinanceGap({company:entity,ledger,check},Date.now()))
       throw new ApiError('VERSION_CONFLICT')
     return {selection,target,checkedAt:check.checkedAt,process:p.id,blueprint:b.id,blueprintVersion:b.version}
   }

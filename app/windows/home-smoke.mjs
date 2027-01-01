@@ -242,12 +242,13 @@ try {
     await button('Save local draft').click()
     await expect(page.getByRole('dialog')).toContainText('Saved locally')
     let sandbox
+    let expired=true
     await page.route('**/api/company-design/*',async route=>{
       const response=await route.fetch()
       const data=await response.json()
       sandbox=data.history[0].draft.core.environmentId
-      const step={version:2,current:false,state:'confirmed',started:new Date().toISOString()}
-      data.buildProgress={status:'ready',company:step,ledger:step,check:{checkedAt:new Date().toISOString(),
+      const step={version:2,current:false,state:'confirmed',started:new Date(Date.now()-1800000).toISOString()}
+      data.buildProgress={status:'ready',company:step,ledger:step,check:{checkedAt:new Date(Date.now()-(expired?1000000:0)).toISOString(),
         comparison:{ledger:true,country:true,currency:true,calendar:true}}}
       await route.fulfill({response,json:data})
     })
@@ -259,6 +260,15 @@ try {
     await button('Invoice exception triage').click()
     await button('Build').click()
     await page.getByText('Check Finance connection · SC01').click()
+    await expect(page.getByText(/15-minute Finance comparison expired/)).toBeVisible()
+    await expect(field('Sandbox invoice')).toHaveCount(0)
+    expired=false
+    await nav('Home')
+    await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
+    await button('Invoice exception triage').click()
+    await button('Build').click()
+    await page.getByText('Check Finance connection · SC01').click()
+    await expect(page.getByText(/Finance comparison valid through/)).toBeVisible()
     await expect(page.getByText(/Use a draft USD invoice in SC01/)).toBeVisible()
     await field('Sandbox invoice').fill('DEMO-1')
     await field('Purchase order').fill('PO-2')

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { comparisonWindow, invoiceFinanceGap } from '../domain/invoice-readiness'
+import { useEffect, useState } from 'react'
 import type { CompanyView } from '../domain/company-design'
 import { ledgerSelection } from '../domain/ledger-check'
 import { fetchStudioConnectionStatus } from '../ui/studio-mcp-client'
@@ -24,8 +25,25 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
   const [run,record]=useState<Run>()
   const [stopped,stop]=useState(false)
   const history=view.invoiceChecks?.filter(entry=>entry.process===process) ?? []
+  const scope=ledgerSelection(view,true)
+  const progress=view.buildProgress
+  const check=progress?.check
+  const [now,tick]=useState(Date.now)
+  const expires=check ? Date.parse(check.checkedAt)+comparisonWindow : 0
+  useEffect(()=>{
+    const remaining=expires-Date.now()
+    if(!expires || remaining>comparisonWindow)return
+    const timer=setTimeout(()=>tick(Date.now()),Math.max(0,remaining+1))
+    return ()=>clearTimeout(timer)
+  },[expires])
+  const gap=!scope ? 'Review changed company dependencies and save the current design before checking Finance.'
+    : progress?.status==='mapping' ? 'Check the sandbox mapping in Settings → Connections → Dynamics 365 Finance.'
+    : progress?.status!=='ready' ? 'Review the company target and build history in Finance setup.'
+    : invoiceFinanceGap(progress,now)
+  const ready=scope && !gap
   async function confirm(expected?:string){
     if(blocked || busy || !result || stopped || run || (!!draft!==!!expected))return
+    if(!progress || invoiceFinanceGap(progress,Date.now())){tick(Date.now());return}
     lock(true)
     say('')
     try{
@@ -46,13 +64,9 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
       say('Could not confirm completion. Check Studio and make sure the workflow is off before continuing. Do not repeat the request.')
     }finally{lock(false)}
   }
-  const scope=ledgerSelection(view,true)
-  const progress=view.buildProgress
-  const check=progress?.check
-  const ready=scope && progress?.company?.state==='confirmed' && progress.ledger?.state==='confirmed' &&
-    check && Object.values(check.comparison).every(Boolean)
   async function validate(values:FormData){
     if(!ready || !scope || busy || blocked || draft || stopped || result)return
+    if(!progress || invoiceFinanceGap(progress,Date.now())){tick(Date.now());return}
     lock(true)
     say('')
     show(undefined)
@@ -91,10 +105,12 @@ export function CompanyInvoiceCheck({view,process,blueprintVersion,review,blocke
         <p>{item.run?outcome(item.run):'Draft recorded. Test and shutdown unconfirmed.'}</p>
       </section>)}
     </details>}
-    {!ready ? <>
-      <p>Review company dependencies, confirm legal entity and ledger setup, then compare all four Finance settings.</p>
+    {!scope || (!ready && !run && !busy && !stopped) ? <>
+      <p role="status">{gap}</p>
+      {draft && <p><a href={draft.url} target="_blank" rel="noreferrer">Open verified draft in Studio ↗</a> · A draft already exists. Inspect it before creating another.</p>}
       <button onClick={review}>Review Finance setup</button>
     </> : <><form className="pf-form" onSubmit={event=>{event.preventDefault();void validate(new FormData(event.currentTarget))}}>
+      {ready && !run && !stopped && <small>Finance comparison valid through {new Date(expires).toLocaleTimeString()} on this revision.</small>}
       <p>Use a draft USD invoice in {scope.entity} with a pending error and a single-line purchase order. Company setup does not create test invoices.</p>
       <details>
         <summary>Which records qualify?</summary>
