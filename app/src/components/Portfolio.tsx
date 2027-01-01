@@ -785,7 +785,7 @@ export function Portfolio() {
             }}
             structure={<CompanyStructure place={place} rememberPlace={rememberPlace} companies={directory.companies}
               company={view.company} open={company=>go({page:'Home',company})}/>}
-            workspace={goals=>view.layer!=='Processes' && <CompanyModel sharedGoals={goals} key={view.layer} workspace={view.layer}
+            workspace={view.layer!=='Processes' && <CompanyModel key={view.layer} workspace={view.layer}
               chooseProcess={homeProcess=>go({page:'Home',company:view.company,homeProcess})}
               restore={sameDesign && modelVisit?.company===view.company ? modelVisit.place : undefined}
               refresh={()=>reload(x=>x+1)} rememberPlace={rememberPlace} directory={directory} company={view.company} sample={false}

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Network, ArrowRight } from 'lucide-react'
 import { matchingObjects, type CompanyObject } from '../domain/object-tree'
 import type { ManagedProcess } from '../domain/process-catalog'
@@ -6,9 +5,7 @@ import type { ManagedProcess } from '../domain/process-catalog'
 import { roomLayer, types, type Lens } from '../ui/room-layer'
 export type DirectoryChoice={company:string;byType:boolean;object:string;lens:Lens}
 
-export function ObjectDirectory({processes,objects,selected,active,term,choose,select,people,full}:{
-  people:ReactNode
-  full:ReactNode
+export function ObjectDirectory({processes,objects,selected,active,term,choose,select}:{
   processes:ManagedProcess[]
   objects:CompanyObject[]
   selected:string
@@ -23,8 +20,6 @@ export function ObjectDirectory({processes,objects,selected,active,term,choose,s
       const count=key==='All'?processes.length:items.length
       return <details key={key} open={!!term && count>0 || (key==='All'?!!selected && !active:items.some(item=>item.id===active))}>
         <summary><Icon/> {name} <small>{count}</small></summary>
-        {key==='People' && people}
-        {key==='All' && full}
         {!count && <p>{term?'No matches.':'None mapped.'}</p>}
         {key==='All'?processes.map(p=>
           <button key={p.id} aria-pressed={p.id===selected && !active} onClick={()=>select(p.id)}>

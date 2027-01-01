@@ -4,14 +4,12 @@ import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint } from '../domain/contracts'
 import { ChangePlans } from './ChangePlans'
 
-// Keep the stored stage key compatible with earlier workspace links.
-const stageName=(stage:Stage)=>stage==='Build'?'Deploy':stage
 const stages=['Design','Simulate','Build','Operate','Improve'] as const
 export type Stage=typeof stages[number]
 
 export function ProcessStages({stage,change}:{stage:Stage; change:(stage:Stage)=>void}) {
   return <div role="group" aria-label="Process lifecycle" className="process-stages">
-    {stages.map(s=><button key={s} aria-pressed={s===stage} onClick={()=>change(s)}>{stageName(s)}</button>)}
+    {stages.map(s=><button key={s} aria-pressed={s===stage} onClick={()=>change(s)}>{s}</button>)}
   </div>
 }
 
@@ -32,7 +30,7 @@ export function ProcessLifecycle({stage,process:p,design,company,blocked,open,si
   const earlier=p.workflows.filter(w=>w.blueprintVersion!==design.version)
   const published=current.filter(w=>w.lifecycle==='published')
   return <div className="studio-cycle">
-    <strong>{stageName(stage)}</strong>
+    <strong>{stage}</strong>
     {stage==='Design' && <div className="pf-actions">
       <button className="pf-primary" disabled={blocked || !design.nodes.length} onClick={()=>open(p,'Blueprint')}>Open blueprint <ArrowRight/></button>
       <button onClick={()=>open(p,'Overview')}>Process details</button>

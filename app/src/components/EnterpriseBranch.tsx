@@ -1,10 +1,9 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { ChevronDown, ChevronRight, Network } from 'lucide-react'
 import { companyLabel, type Company } from '../domain/companies'
 import { groupKey, scopeMembers, type HomeGroup } from '../domain/home-scope'
 
-export function EnterpriseBranch({structure,scope, groups, companies, current, open}:{
-  structure?:ReactNode
+export function EnterpriseBranch({scope, groups, companies, current, open}:{
   scope:string;groups:HomeGroup[];companies:Company[];current:string;open:(id:string)=>void
 }) {
   const id=useId()
@@ -20,7 +19,6 @@ export function EnterpriseBranch({structure,scope, groups, companies, current, o
       <Arrow/><Network/><span>{title} · {members.length}</span>
     </button>
     <div id={id} hidden={!expanded}>
-      {structure}
       {other.length>0 && <input type="search" aria-label="Find another company" placeholder="Find another company" value={query} onChange={e=>filter(e.target.value)}/>}
       <div className="enterprise-peers">
         {matches.map(c=><button key={c.id} type="button" onClick={()=>open(c.id)}>
