@@ -288,6 +288,8 @@ workflow. The confirmation does not authorize a run or a business transaction.
 
 ## Review related processes
 
+Select a process with steps and choose **Workflow** to see the proposed design alongside the company tree and inspector. Switch between swimlanes and flow, or use **Expand** to inspect a larger diagram. Press Escape to return. The selected step stays with the process while you switch views. **View implementation** opens the linked workflow details. The diagram describes the design. The Finance sandbox test runs only the checks selected in Build.
+
 In a company, choose **Processes → Process map**. Use **Hide model explorer** beside Home for more canvas space. **Show model explorer** restores the same branches and selection. Typing in search opens the tree again. Select a company process to see **Design, Simulate, Build, Operate and Improve** across the top. Choose a stage to change the actions in the inspector while keeping your place on the map. Selecting a stage does not deploy a workflow or certify it as live. Each area groups its processes and owners. Arrows show saved, current handoffs between visible processes. Open **Handoff details** for the complete names and direction. Select a process to inspect it or switch to **3D Explorer** with the same selection. These are design relationships. No transaction or live run is implied.
 
 In **Source to pay**, review **Vendor invoice exceptions** before adding a company draft. The library summarizes the proposed work, named components, reviewer policy and other references to the collection in the destination company. Deploying a live workflow requires a separate review.

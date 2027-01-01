@@ -1,4 +1,4 @@
-import { PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, House, Search, History, ListTree, Workflow, Target, Users, Box, RefreshCw, ChevronRight, Building2, Plus, ArrowRight, BookOpen, Boxes, FileText, Compass, Layers, Network } from 'lucide-react'
 import { EnterpriseBranch } from './EnterpriseBranch'
 import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
@@ -67,7 +67,7 @@ function Building() {
   </svg>
 }
 
-export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
+export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,chooseScope,recent,forget,recentError,angles,traceReturn,choice,setChoice,plans,refresh,spatial,setSpatial,layer,stage,structure,workspace,showLayer,phase,simulate,diagram,build,directory,origins,records,blueprints,company,library,selection,navigate,tools,guide,go,open:visitDesign,visit,sample,blocked}:ScopeProps & {
   recent?:{company:string;process:string;blueprint:string}
   previewIndustry:(key:Starter)=>void
   forget:()=>void
@@ -87,6 +87,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   showLayer:(next:CompanyLayer)=>void
   phase:(next:Stage)=>void
   simulate:(p:ManagedProcess,b:Blueprint)=>ReactNode
+  diagram:(p:ManagedProcess,b:Blueprint)=>ReactNode
   build:(p:ManagedProcess)=>void
   directory: Directory
   origins: BootstrapData['origins']
@@ -108,6 +109,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const inspectorRef=useRef<HTMLElement>(null)
   const [collapsed,collapse]=useState(false)
   const [showMap,mapView]=useState(false)
+  const [workflow,showWorkflow]=useState<boolean>()
   const [areaFocus,focusArea]=useState('')
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
@@ -385,6 +387,9 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
   const floor=groups.includes(areaFocus)?areaFocus:''
   const scope=floor?local.filter(p=>p.businessArea===floor):local
   const scopedMatches=visible.filter(p=>(!floor || p.businessArea===floor) && (!object && mode.lens==='All' || related.has(p.id)))
+  const canInspect=current && design && !!design.nodes.length && !object && !rehearsal.active &&
+    scopedMatches.some(p=>p.id===current.id)
+  const inspecting=!!canInspect && !!workflow
   const areaList=floor?[floor]:areas
   const showPlanned=!floor && !object && !term && mode.lens==='All'
   const inspectArea=(area:string)=>{
@@ -403,6 +408,7 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
           onClick={()=>collapse(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
         <button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
       {layer==='Processes' && current && design && !object && <ProcessStages stage={stage} change={next=>{
+        if(next==='Build' && canInspect && workflow===undefined && !spatial && !showMap)showWorkflow(true)
         phase(next)
         inspectorRef.current?.scrollTo({top:0})
       }}/>}
@@ -453,14 +459,24 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
               <div hidden={!seePlan}><FinanceModel refreshBuild={()=>reloadBuild(n=>n+1)} view={plan.view} revision={plan.revision} entity={org?.entity ?? ''} open={setSetup}/></div>
             </> : local.length>0 ? <>
             <div className="desk-modes" role="group" aria-label="Process view">
-              <button aria-pressed={!showMap && spatial} onClick={()=>{mapView(false);setSpatial(true)}}><Box/>3D Explorer</button>
-              <button aria-pressed={showMap} onClick={()=>mapView(true)}><Network/>Process map</button>
-              <button aria-pressed={!showMap && !spatial} onClick={()=>{mapView(false);setSpatial(false)}}><ListTree/>Hierarchy</button>
+              <button aria-pressed={!inspecting && !showMap && spatial} onClick={()=>{showWorkflow(false);mapView(false);setSpatial(true)}}><Box/>3D Explorer</button>
+              <button aria-pressed={!inspecting && showMap} onClick={()=>{showWorkflow(false);mapView(true)}}><Network/>Process map</button>
+              <button aria-pressed={!inspecting && !showMap && !spatial} onClick={()=>{showWorkflow(false);mapView(false);setSpatial(false)}}><ListTree/>Hierarchy</button>
+              {canInspect && <button aria-pressed={inspecting} onClick={()=>showWorkflow(true)}><Workflow/>Workflow</button>}
               {rehearsal.controls}
-              <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,object:''});navigate(company)}}/>
+              {!inspecting && <XRay active={object?.id} value={mode.lens} change={lens=>{update({lens,object:''});navigate(company)}}/>}
             </div>
             {rehearsal.panel}
             {scopedMatches.length===0 ? <div className="desk-empty"><h2>No matches in this view</h2><button onClick={()=>overview()}>Show the company</button></div>
+              : inspecting && current && design ? <section className="desk-workflow" aria-label="Workflow design">
+                <div className="desk-workflow-title">
+                  <strong>Design v{design.version}</strong>
+                  <span>{stage==='Build' && bundle?.collection.id==='vendor-invoice-exceptions' && foundation?.core?.mode==='New company'
+                    ? 'Proposed process. The sandbox tests only the checks you select.'
+                    : 'Planned steps. Check Workflows for deployment status.'}</span>
+                </div>
+                {diagram(current,design)}
+              </section>
               : showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current?.id} choose={select} failed={handoffs.failed}/>
               : spatial ? <CompanyCutaway company={company} angles={angles} leg={rehearsal.leg} routes={handoffs.links.flatMap(l=>l.current && current && !counts.size &&
                 (!rehearsal.active || rehearsal.leg?.id===l.id) &&

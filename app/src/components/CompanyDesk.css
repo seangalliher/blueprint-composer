@@ -35,6 +35,10 @@
 .pf .desk-path button:not(.modal *),.pf .desk-modes button:not(.modal *){width:auto;font-size:13px;color:var(--pbc-link)}
 .desk-path span{font-weight:600}
 .desk-modes{border-bottom:1px solid var(--pbc-border)}
+.pf .desk-body .desk-modes button[aria-pressed=true]:not(.modal *){background:var(--pbc-accent-soft);font-weight:700;box-shadow:inset 0 -3px var(--pbc-accent)}
+.desk-workflow{min-width:0;padding:8px}
+.desk-workflow-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;overflow-wrap:anywhere;padding:7px 12px;border-radius:9px;background:var(--pbc-accent-soft);font-size:13px;line-height:1.4}
+.desk-workflow .process-diagram{margin-top:5px;padding:0 8px 8px}
 .desk-empty{margin:auto;text-align:center;max-width:440px;padding:20px}
 .pf .desk-empty svg.studio-building{display:block;width:100%;height:auto;color:var(--pbc-link)}
 .desk-canvas .company-cutaway{margin:0;padding:10px;display:flex;flex-direction:column;flex:1;gap:6px}
