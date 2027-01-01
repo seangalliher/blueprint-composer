@@ -1,8 +1,9 @@
+import { StructureReview } from './StructureReview'
 import { buildMessage,stepStatus } from '../domain/build-progress'
 import { comparisons } from '../domain/ledger-check'
 import { ErpCheck } from './ErpCheck'
 import type { CompanyView, Proposal } from '../domain/company-design'
-import { compareSetup, emptyFoundation, type Setting } from '../domain/core-foundation'
+import { compareSetup, scopedObservation, emptyFoundation, type Setting } from '../domain/core-foundation'
 import { profileFields } from '../domain/entity-intent'
 
 export type FinanceFocus = 'areas'|'review'|'ledger'|'blank'|'progress'|'configuration'|'core'|{key:Setting}
@@ -57,6 +58,7 @@ export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBu
         {items.map(row=><button className="finance-row" key={row.key} onClick={()=>open(row.key==='ledger'?'ledger':{key:row.key})}>
           <span>{row.label}</span><strong>{row.target||'To define'}</strong><small>{row.status==='Unknown' ? 'Not checked' : row.status==='No target' ? 'No value planned' : row.status}{row.actual?' · '+row.actual:''}</small>
         </button>)}
+        {group==='Ledger' && <StructureReview plan={core.structures} recorded={scopedObservation(entity,core)?.values.structures}/>}
         {group==='Legal entity' && <details>
           <summary>Registration and address</summary>
           {profile ? <dl>{profileFields.map(([key,label])=><div key={key}><dt>{label}</dt><dd>{profile[key]||'To define'}</dd></div>)}</dl> : <p>Choose an environment and prepare the legal entity in Core setup.</p>}

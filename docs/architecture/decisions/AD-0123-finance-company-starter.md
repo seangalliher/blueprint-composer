@@ -77,3 +77,7 @@ The local desktop app can save one administrator-approved Finance sandbox mappin
 ## Controlled Studio check for the adopted invoice process
 
 Validation alone cannot authorize creation. Keep an expiring preview in memory. Require separate, single-use requests for creating the exact reviewed draft and for activating, running once and disabling it. Reconfirm model, connector and Studio identity at each boundary. Verify the returned definition and connection before storing the draft. Declare the expected marker outcome before running. Store the confirmed Studio URL, revision and run evidence against this company and process outside the model fingerprint. Do not store the invoice number, order, credentials or signed-in identity in these receipts. Preserve unresolved outcomes for operator reconciliation. This limited diagnostic is not the entire invoice exception resolution workflow and must never count as a deployed business process.
+
+### Review shared structures by name
+
+Keep the version-one text field for template compatibility. Enter one shared account structure name per line. Do not split legacy descriptions on punctuation or infer an assignment from the initial ledger receipt. Compare exact trimmed names independent of order. Flag repeated names and case ambiguities for review. A recorded list is a manual observation, never proof of activation, ledger assignment or permission to change shared configuration. Keep existing revision fingerprints and deployment controls unchanged.

@@ -1,3 +1,4 @@
+import { structureReview } from './structure-review.js'
 import { entityProfile } from './entity-intent.js'
 import { ledgerEvidence } from './ledger-evidence.js'
 import { z } from 'zod'
@@ -98,19 +99,18 @@ export function emptyFoundation(entity: string): CoreFoundation {
     tolerance: '',
   }
 }
+export function scopedObservation(companyEntity:string,core:CoreFoundation) {
+  return core.entity===companyEntity && core.mode==='Existing company' && core.environmentId &&
+    core.observation?.environmentId===core.environmentId && core.observation.entity===companyEntity
+    ? core.observation : undefined
+}
+
 export function compareSetup(
   companyEntity: string,
   design: Record<'country' | 'currency' | 'calendar' | 'ledger', string>,
   core: CoreFoundation,
 ) {
-  const recorded =
-    core.entity === companyEntity &&
-    core.mode === 'Existing company' &&
-    core.environmentId &&
-    core.observation?.environmentId === core.environmentId &&
-    core.observation.entity === companyEntity
-      ? core.observation
-      : undefined
+  const recorded = scopedObservation(companyEntity,core)
   const imported: Partial<Record<Setting, string>> | undefined =
     core.mode === 'Existing company' && core.entity === companyEntity && core.environmentId &&
     core.ledgerImport?.environmentId === core.environmentId &&
@@ -128,7 +128,7 @@ export function compareSetup(
         ? 'Reported absent'
         : !actual
           ? 'Unknown'
-          : target === actual
+          : (key === 'structures' ? structureReview(target, actual).matches : target === actual)
             ? supplied && !entry?.trim() ? 'Matches import' : 'Matches entry'
             : 'Different'
     return { key, label, group, target, actual, status, supplied }

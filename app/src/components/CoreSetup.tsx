@@ -1,8 +1,9 @@
+import { StructureReview } from './StructureReview'
 import { InvoiceSimulation } from './InvoiceSimulation'
 import { FinanceDiscovery } from './FinanceDiscovery'
 import { NewEntity } from './NewEntity'
 import { LedgerComparison } from './LedgerComparison'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   validId,
   compareSetup,
@@ -36,6 +37,7 @@ export function CoreSetup({
   name: string
   change: (c: CoreFoundation) => void
 }) {
+  const prefix = useId()
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const [looking, look] = useState(false)
   const [candidate, offer] = useState<StudioEnvironment | null>()
@@ -61,6 +63,7 @@ export function CoreSetup({
   }
   const c = draft.core ?? emptyFoundation(entity)
   const recorded = c.observation
+  const field = (key: Setting) => key === 'structures' ? 'textarea' : 'input'
   const rows = compareSetup(entity, draft, c)
   function reset(patch: Partial<CoreFoundation>) {
     if (
@@ -234,7 +237,9 @@ export function CoreSetup({
           </h3>
           {rows
             .filter((row) => row.group === group)
-            .map(({ key, label, target, status, supplied }) => (
+            .map(({ key, label, target, status, supplied }) => {
+              const Field = field(key)
+              return (
               <div className="core-setting" key={key}
                 {...(selected === key ? {role:'group', 'aria-label':label+' comparison', 'data-review-target':'', tabIndex:-1} : {})}>
                 {key === 'companyLedger' ||
@@ -245,14 +250,14 @@ export function CoreSetup({
                 key === 'dimensions' ||
                 key === 'matching' ||
                 key === 'tolerance' ? (
-                  <label>
-                    {label}
-                    <input
+                  <div>
+                    <label htmlFor={prefix+key}>{label}</label>
+                    <Field id={prefix+key}
                       maxLength={160}
                       value={c[key] ?? ''}
                       onChange={(e) => change({ ...c, [key]: e.target.value })}
                     />
-                  </label>
+                  </div>
                 ) : (
                   <div>
                     <small>{label}</small>
@@ -262,9 +267,9 @@ export function CoreSetup({
                 {supplied && <div><small>Ledger import · Unverified</small><strong>{supplied}</strong></div>}
                 {recorded && (
                   <div>
-                    <label>
-                      Recorded {label.toLowerCase()}
-                      <input
+                    <div>
+                      <label htmlFor={prefix+'recorded-'+key}>Recorded {label.toLowerCase()}</label>
+                      <Field id={prefix+'recorded-'+key}
                         maxLength={160}
                         value={recorded.values[key] ?? ''}
                         disabled={recorded.values[key] === null}
@@ -281,7 +286,7 @@ export function CoreSetup({
                           })
                         }
                       />
-                    </label>
+                    </div>
                     {!recorded.values[key]?.trim() && (
                       <label className="core-absent">
                         <input
@@ -315,13 +320,18 @@ export function CoreSetup({
                 >
                   {status}
                 </small>
+                {key==='structures' && <div className="core-return">
+                  <small>Enter one shared account structure per line.</small>
+                  <StructureReview plan={target} recorded={recorded?.values.structures}/>
+                </div>}
                 {selected === key && <div className="core-return">
                   {['country','currency','ledger','calendar'].includes(key) &&
                     <button type="button" onClick={editTarget}>Edit {label.toLowerCase()} in Configuration</button>}
                   <button type="button" onClick={returnToUsage}>Back to affected processes</button>
                 </div>}
               </div>
-            ))}
+              )
+            })}
           {group==='Accounts payable' && baseline?.tolerance && c.tolerance!==baseline.tolerance &&
             <InvoiceSimulation source={baseline.tolerance} draft={c.tolerance}
               stale={baseline.entity!==c.entity || baseline.environmentId!==c.environmentId}/>}

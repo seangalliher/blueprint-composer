@@ -17,6 +17,10 @@ For the Alpha, demonstrate this within the supported Core Finance baseline and o
 3. Use **Core setup** to identify the intended environment, complete the proposed legal entity and confirm local controls. Save the design and reopen it. Check progress against that exact revision.
 4. Stop before live work unless the following proof is available. Local saves and example defaults cannot attest to target readiness.
 
+### Review account structures
+
+In General ledger, open Account structures and enter one name per line. For an existing company, compare a manually recorded list in Core setup. Review account structures lists each name with its status. Names can contain commas. Repeated names and differences in capitalization need review. The initial ledger receipt does not confirm these assignments.
+
 ## Implementation and evidence
 
 | Stage | What the reviewer should see | Evidence needed for Build |
