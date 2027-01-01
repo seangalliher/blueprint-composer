@@ -4,6 +4,10 @@ description: Accepted decisions and their delivery status for a human-led, agent
 ms.date: 2026-11-05
 ---
 
+## Governing product decision
+
+[AD-0124](AD-0124-company-composer-vision.md) defines Company Composer, the enterprise explorer, the ontology and both Infinite Company Factory loops. Use the [vision review](../../implementation/vision-review.md) for changes.
+
 ## Operating Principle
 
 Humans lead through goals, policy, review and accountability. Agents operate
@@ -134,7 +138,8 @@ neither authorizes tenant access or an unattended run.
 | [AD-0102](AD-0102-goal-history.md) | Compare saved goals and process designs | P1 | Proposed |
 | [AD-0108](AD-0108-prospective-impact.md) | Prospective operating baselines | P2 | Proposed |
 | [AD-0117](AD-0117-production-calendar.md) | Manufacturing shift comparison | P2 | Proposed |
-| [AD-0122](AD-0122-business-ontology.md) | Business ontology and optional Fabric IQ exchange | P2 | Proposed |
+| [AD-0124](AD-0124-company-composer-vision.md) | Company Composer and the Infinite Company Factory | P0 | Accepted |
+| [AD-0122](AD-0122-business-ontology.md) | Business ontology and optional Fabric IQ exchange | P2 | Accepted |
 | [AD-0123](AD-0123-finance-company-starter.md) | Start with a Core Finance company blueprint | P0 | Proposed |
 | [AD-0121](AD-0121-invoice-rule-exchange.md) | Reviewed invoice rule exchange | P2 | Proposed |
 | [AD-0120](AD-0120-structure-process-history.md) | Processes in enterprise history | P2 | Proposed |
@@ -317,7 +322,8 @@ future live phases.
 | AD-0101 | Proposed | Preserve labels and recording times alongside effective dates. |
 | AD-0102 | Proposed | Trace changes through verified process and blueprint revisions. |
 | AD-0108 | Proposed | Pin measurement assumptions before reported adoption. |
-| AD-0122 | Proposed | Derive shared terms from company blueprints and review optional Fabric IQ mappings after Alpha. |
+| AD-0124 | Accepted direction | Verify delivery separately against #168 and the linked workstreams. |
+| AD-0122 | Accepted direction | Offline vocabulary, export and drift comparison implemented. Fabric service verification pending. |
 | AD-0123 | Proposed | Create and review a company design before adding workflows. |
 | AD-0117 | Proposed | Keep working time designs separate from private site evidence. |
 | AD-0121 | Proposed | Reuse an invoice limit with regenerated synthetic checks. |

@@ -1,12 +1,12 @@
 ---
 title: Derive a business ontology from the company model
-status: Proposed
+status: Accepted
 ---
 
 # AD-0122 · Business ontology and optional Fabric IQ exchange
 
 - Human decision owner: Project maintainer
-- Delivery status: Proposed for #157, #158, #159 and #160 after Alpha
+- Delivery status: Offline scope delivered for #157, #158 and #160. Fabric import verification remains open in #159.
 - Dependencies: [AD-0114](AD-0114-company-model-identity.md), [AD-0116](AD-0116-model-adoption.md) and [AD-0042](AD-0042-operating-model.md)
 
 ## Context
@@ -22,7 +22,7 @@ is illustrative. Process packs hold the executable design details and local
 adoption gives each company its own identities. See the
 [identity contract](../../implementation/company-manifest.md).
 
-## Decision proposed
+## Decision accepted in [AD-0124](AD-0124-company-composer-vision.md)
 
 Use one vocabulary across design, implementation and operation. Derive it from
 the validated company model and its linked sources. Do not introduce a second
@@ -158,7 +158,5 @@ and lets organizations choose their data platform. Community blueprints can
 share reviewed definitions and synthetic examples. Private evidence stays
 local even when it motivates a shared improvement.
 
-**Alpha boundary.** No change to #5 or #21. The first release still focuses
-on turning an SOP or catalog process into a reviewed blueprint and a Copilot
-Studio workflow. No new runtime, tenant consent, Fabric license, ontology
+**Alpha boundary.** The company and workflow deployment gate in #168 remains unchanged. No new runtime, tenant consent, Fabric license, ontology
 editor, deployment check or live data access is required by this decision.
