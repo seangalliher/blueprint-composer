@@ -397,6 +397,13 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
     focusArea(area)
     navigate(company)
   }
+  const layerButtons=layers.map((item,i)=>{
+    const Icon=[Box,Target,Users][i]
+    const label=item==='Strategy'?'Strategy and OKRs':item
+    return <button key={item} type="button" aria-pressed={item===layer} onClick={()=>showLayer(item)}>
+      <Icon/><span>{label}</span>
+    </button>
+  })
   const linked=scope.reduce((total,p)=>total+p.workflows.length,0)
   const steps=scope.reduce((total,p)=>total+(blueprints.find(b=>b.id===p.blueprintId)?.nodes.filter(n=>n.kind==='agent').length??0),0)
   return <div className="studio-home model-desk">
@@ -417,14 +424,15 @@ export function StudioHome({previewIndustry,scope:homeScope,groups:homeGroups,ch
       <button className="desk-add" onClick={()=>navigate(company,true)}><Plus/>Add from library</button></div>
     </div>
     <div className="studio-split desk-body" data-layer={layer}>
+      {collapsed && <nav className="desk-shortcuts" aria-label="Company shortcuts">
+        <button type="button" onClick={()=>overview()}><Building2/><span>Company overview</span></button>
+        {layerButtons}
+      </nav>}
       <section id="company-explorer" hidden={collapsed} className="desk-tree" aria-label="Model explorer">
         <EnterpriseBranch scope={homeScope} groups={homeGroups} companies={companies} current={company} open={id=>{setChoice(undefined);navigate(id)}}/>
         <button className="desk-root" aria-pressed={!current && !floor && !object && layer==='Processes'} onClick={()=>overview()}><Building2/>{companyName}</button>
         <div className="desk-layers" role="group" aria-label="Company model views">
-          {layers.map((item,i)=>{
-            const Icon=[Box,Target,Users][i]
-            return <button key={item} aria-pressed={item===layer} onClick={()=>showLayer(item)}><Icon/>{item==='Strategy'?'Strategy and OKRs':item}</button>
-          })}
+          {layerButtons}
         </div>
         <h2>Explore by</h2>
         <div className="desk-grouping" role="group" aria-label="Group company tree by">
