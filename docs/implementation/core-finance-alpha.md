@@ -97,6 +97,7 @@ Open the adopted invoice process and select **Build → Check Finance connection
 
 - Keep the imported starter and adopted steps unchanged. Review changed company dependencies and save the new design. The initial entity and ledger receipts must both be confirmed for this company and still match its identity and ledger plan.
 - Compare Finance from this revision. All four settings must match within the previous 15 minutes. The comparison does not verify the sandbox invoice exists.
+- Check the comparison expiry shown under Build. If it expires, return to Finance setup for a fresh comparison. If a Studio draft already exists, inspect it before starting a new validation. Expiration never deletes a draft or repeats an operation.
 - Enter a sandbox invoice and purchase order identifier. Review the Studio identity and Finance hostname before sending the identifiers to Studio. Only the saved company code is used. The installed Studio connector and the local ERP registration must point to the same sandbox.
 - Composer verifies the owned Finance connection and the returned workflow definition, then checks the connection and model again. Validation creates no reusable approval. The new company still requires suitable test data and separate authorization for a connected run.
 
