@@ -22,7 +22,7 @@ const properties={
   form_save_form:{},
 }
 function fixture(mode:string){
-  let opened=0,saves=0,step=0
+  let opened=0,saves=0,step=0,interrupted=false
   let current:Attempt|undefined
   const picked:number[]=[]
   const ledger={LegalEntityId:scope.entity,...ledgerRecord(scope)}
@@ -43,6 +43,7 @@ function fixture(mode:string){
       if(q.includes(' FROM LegalEntities '))return rows({...companyRecord(scope,profile),AddressCountryRegionISOCode:'US'})
       expect(args.companyId).toBe(scope.entity)
       if(q.includes(' FROM Ledgers ')){
+        if(mode==='interrupted' && saves && !interrupted){interrupted=true;throw Error()}
         if(mode==='conflict'||(mode==='drift'&&saves))return rows({...ledger,ChartOfAccounts:'Other'})
         return mode==='existing'||saves||(mode==='race'&&opened)?rows(ledger):rows()
       }
@@ -108,6 +109,19 @@ it.each(['existing','conflict','missing tool','no receipt'])('keeps existing or 
     expect(result.approval).toBeUndefined()
   }
   expect(f.stats().opened).toBe(0)
+})
+it.each(['interrupted','timeout','drift'])('reinspects the ledger without repeating a save · %s',async mode=>{
+  const f=fixture(mode)
+  const first=await f.review()
+  if(first.state!=='planned'||!first.approval)throw Error()
+  const result=await f.run({action:'ledger',code:scope.entity,id:first.id,approval:first.approval,ownerConfirmed:true})
+  expect(result.state).toBe('stopped')
+  expect(f.stats().state).toBe(mode==='timeout'?'uncertain':'acknowledged')
+  const review=await f.review()
+  expect(review.state).toBe(mode==='interrupted'?'reconciled':'planned')
+  expect(f.stats().state==='confirmed').toBe(mode==='interrupted')
+  expect(await f.review()).not.toHaveProperty('approval')
+  expect(f.stats()).toMatchObject({opened:1,saves:1})
 })
 it.each(['ok','wrong form','race','drift','duplicate','missing row','timeout','swapped action'])('checks all lookups and reconciles once · %s',async mode=>{
   const f=fixture(mode)

@@ -22,7 +22,8 @@ export function companyRecord(scope:CreationScope,profile:unknown){
 export const attempt=z.strictObject({
   selection:creationScope,host:z.string().min(1),tenant:z.guid(),started:z.iso.datetime(),
   state:z.enum(['pending','acknowledged','confirmed','uncertain']),
-})
+  reconciledAt:z.iso.datetime().optional(),
+}).refine(a=>!a.reconciledAt || (a.state==='confirmed' && Date.parse(a.reconciledAt)>=Date.parse(a.started)))
 export type Attempt=z.infer<typeof attempt>
 export type EntityPreview={
   ledger?:boolean

@@ -275,6 +275,7 @@ try {
     await page.locator('.studio-company').filter({hasText:'Summit Components'}).click()
     await button('Finance configuration').click()
     const requests=[]
+    let recovery=false
     const history=setup.getByRole('region',{name:'Build history'})
     await expect(history).toContainText('sandbox registration')
     await page.route('**/api/company-design/*',async route=>{
@@ -285,6 +286,11 @@ try {
         ...(requests.includes('ledger')?{ledger:step}:{}),
         ...(requests.includes('ledger')?{check:{checkedAt:new Date().toISOString(),
           comparison:{ledger:false,country:true,currency:true,calendar:true}}}:{})}
+      if(recovery){
+        delete data.buildProgress.check
+        data.buildProgress.ledger=requests.slice(10).includes('inspectLedger')
+          ? {...step,reconciledAt:new Date().toISOString()} : {...step,state:'acknowledged'}
+      }
       await route.fulfill({response,json:data})
     })
     await setup.getByText(/Finance setup and comparison for SC01/).click()
@@ -319,7 +325,7 @@ try {
           matches:false,blockers:[],record:{Name:'Summit Components',LanguageId:'en-us',AddressStreet:'Example',
             AddressCity:'Denver',AddressState:'CO',AddressZipCode:'80202',AddressCountryRegionId:'USA'}}},
         create:{state:'created',entity:'SC01'},
-        inspectLedger:{state:'planned',username:'example',id:'fake',approval:'ledger',plan:{
+        inspectLedger:recovery?{state:'reconciled',entity:'SC01',ledger:true}:{state:'planned',username:'example',id:'fake',approval:'ledger',plan:{
           ledger:true,matches:false,blockers:[],record:{ChartOfAccounts:'Group',FiscalCalendar:'Fiscal',
             AccountingCurrency:'USD',ReportingCurrency:'USD'}}},
         ledger:{state:'created',ledger:true,entity:'SC01'},
@@ -375,6 +381,19 @@ try {
     await expect(history).toContainText('Chart of accounts · Group · Different')
     await shot('Finance-history-reopened')
     expect(requests.slice(5)).toEqual(['prepare','connect','status','inspectLedger','ledger'])
+    recovery=true
+    await button('Refresh local history').click()
+    await expect(history).toContainText('Choose Inspect initial ledger')
+    await setup.getByText(/Finance setup and comparison for SC01/).click()
+    await button('Review Finance connection').click()
+    await button('Sign in to Finance').click()
+    await button('Inspect initial ledger').click()
+    await expect(setup).toContainText('No changes were resubmitted')
+    await expect(history).toContainText('Confirmed on reinspection')
+    await expect(initialize).toHaveCount(0)
+    expect(requests.slice(10)).toEqual(['prepare','connect','status','inspectLedger'])
+    await shot('Ledger-reconciled')
+    recovery=false
     await page.unroute('**/api/company-design/*')
     async function reviewInvoice(){
       await page.locator('summary').filter({hasText:/^Vendor invoice exceptions$/}).click()
@@ -524,7 +543,7 @@ try {
     await expect(page.getByText(/DEMO-PO-1-3/)).toBeVisible()
     await expect(page.getByText(/PBC TEST DEMO-INV-1-3/)).toBeVisible()
     await page.getByText(/Check example IDs in SC01/).click()
-    expect(requests).toHaveLength(10)
+    expect(requests).toHaveLength(14)
     await button('Review Finance connection').click()
     await button('Sign in to Finance').click()
     await button('Check example IDs').click()
@@ -659,7 +678,7 @@ try {
     await expect(warning).toBeVisible()
     await expect(setup.getByText(/Shutdown confirmed at test time/)).toHaveCount(0)
     expect(effects).toHaveLength(2)
-    expect(requests.slice(10)).toEqual(['prepare','connect','status','invoiceCollisions','prepare','connect','status','invoiceRecords','prepare','connect','status','invoiceRecords','prepare','connect','status','invoiceRecords'])
+    expect(requests.slice(14)).toEqual(['prepare','connect','status','invoiceCollisions','prepare','connect','status','invoiceRecords','prepare','connect','status','invoiceRecords','prepare','connect','status','invoiceRecords'])
     console.log('Finance setup simulation, library retry, company invoice draft and changed dependencies passed')
     break walkthrough
   }

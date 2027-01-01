@@ -39,6 +39,7 @@ export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBu
           const step=progress[key]
           return <li key={key}><strong>{key==='company'?'Legal entity':'Initial ledger'}</strong>
             <span>{stepStatus(step)}</span>
+            {step?.reconciledAt && <small>Verified {new Date(step.reconciledAt).toLocaleString()}</small>}
             {step && <small>v{step.version} · Started {new Date(step.started).toLocaleString()}</small>}
           </li>
         })}</ol>

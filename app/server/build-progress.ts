@@ -26,13 +26,13 @@ export function buildProgress(view:CompanyView,store:Pick<BlueprintStore,'creati
       const {selection,state,started}=entry
       if(selection.id!==scope.id || selection.entity!==scope.entity || selection.environment!==scope.environment ||
         entry.tenant!==target.tenantId || entry.host!==target.host)throw Error()
-      return {state,started,version:selection.version,current:isDeepStrictEqual(selection,current)}
+      return {state,started,reconciledAt:entry.reconciledAt,version:selection.version,current:isDeepStrictEqual(selection,current)}
     }
     const company=step(false)
     const ledger=step(true)
     if(ledger && (!company || company.state!=='confirmed' || company.version!==ledger.version))throw Error()
     const last=current && store.latestDirectFinance(current,target)
-    const after=[company,ledger].every(item=>!item || (last && Date.parse(last.checkedAt)>Date.parse(item.started)))
+    const after=[company,ledger].every(item=>!item || (last && Date.parse(last.checkedAt)>Date.parse(item.reconciledAt??item.started)))
     const check=last && after ? {checkedAt:last.checkedAt,comparison:last.comparison} : undefined
     return {status:'ready',company,ledger,check}
   }catch{return {status:'unavailable'}}

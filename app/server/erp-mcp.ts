@@ -176,12 +176,24 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
         job.busy=true
         job.confirmation=undefined
         job.pending=undefined
+        const inspecting=cmd.action==='inspect' || cmd.action==='inspectLedger'
+        // Only an acknowledgement already durable before this read can be reconciled.
+        const before=inspecting ? operation.previous(selection,job.target) : undefined
         const checked=await (operation.inspect??(ledger?inspectLedger:inspectCreation))(job.target,selection,creation.profile(selection),
           token,job.controller.signal,()=>valid(job))
         if(!valid(job))throw Error()
         const prior=operation.previous(selection,job.target)
+        if(before?.state==='acknowledged' && checked.matches && !checked.blockers.length &&
+          before.host===job.target.host && before.tenant===job.target.tenantId &&
+          isDeepStrictEqual(before.selection,selection) && isDeepStrictEqual(before,prior)){
+          operation.save({...before,state:'confirmed',reconciledAt:new Date().toISOString()})
+          end(job)
+          return {state:'reconciled',entity:selection.entity,ledger}
+        }
         const plan={ledger,record:checked.record,matches:checked.matches,blockers:[...checked.blockers],attempt:prior}
-        if(prior)plan.blockers.push('An earlier submission is recorded. Reconcile the result before any further changes.')
+        if(prior)plan.blockers.push(prior.state==='confirmed'?'Submission already confirmed. No repeat submission.':
+          prior.state==='acknowledged'?'Could not verify the acknowledged submission for this revision. No repeat submission.':
+          'No saved acknowledgement. A matching record alone cannot establish who created it. No repeat submission.')
         if(!plan.matches && !permitted())plan.blockers.push('A separate sandbox permission for this account, company and revision is required.')
         if(cmd.action==='inspect' || cmd.action==='inspectLedger'){
           if(plan.matches || plan.blockers.length){
@@ -195,7 +207,7 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
         }
         if(!pending || plan.matches || plan.blockers.length || !isDeepStrictEqual(pending.record,checked.record))throw Error()
         const entry:Attempt={selection,host:job.target.host,tenant:job.target.tenantId,started:new Date().toISOString(),state:'pending'}
-        let reserved=false
+        let reserved=false, acknowledged=false
         try{
           await checked.submit(()=>{
             if(!valid(job) || !permitted() || pending.expires<=Date.now())throw Error()
@@ -203,12 +215,14 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
             reserved=true
           })
           operation.save({...entry,state:'acknowledged'})
+          acknowledged=true
           if(await checked.observe()!=='same' || !valid(job))throw Error()
           operation.save({...entry,state:'confirmed'})
           end(job)
           return {state:'created',entity:selection.entity,ledger}
         }catch{
           end(job)
+          if(acknowledged)return stopped('Finance acknowledged the submission. Inspect again to verify it without resubmitting.')
           if(reserved){
             try{operation.save({...entry,state:'uncertain'})}catch{ /* The durable reservation remains. */ }
             return stopped('Submission is unconfirmed. Inspect Finance again. Another submission is blocked.')
