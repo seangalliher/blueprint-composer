@@ -7,9 +7,14 @@ import { ChangePlans } from './ChangePlans'
 const stages=['Design','Simulate','Build','Operate','Improve'] as const
 export type Stage=typeof stages[number]
 
-export function ProcessLifecycle({stage,change,process:p,design,company,blocked,open,simulate,build}:{
+export function ProcessStages({stage,change}:{stage:Stage; change:(stage:Stage)=>void}) {
+  return <div role="group" aria-label="Process lifecycle" className="process-stages">
+    {stages.map(s=><button key={s} aria-pressed={s===stage} onClick={()=>change(s)}>{s}</button>)}
+  </div>
+}
+
+export function ProcessLifecycle({stage,process:p,design,company,blocked,open,simulate,build}:{
   stage:Stage
-  change:(stage:Stage)=>void
   process:ManagedProcess
   design:Blueprint
   company:string
@@ -25,9 +30,7 @@ export function ProcessLifecycle({stage,change,process:p,design,company,blocked,
   const earlier=p.workflows.filter(w=>w.blueprintVersion!==design.version)
   const published=current.filter(w=>w.lifecycle==='published')
   return <div className="studio-cycle">
-    <div role="group" aria-label="Process lifecycle" className="studio-switch">
-      {stages.map(s=><button key={s} aria-pressed={s===stage} onClick={()=>change(s)}>{s}</button>)}
-    </div>
+    <strong>{stage}</strong>
     {stage==='Design' && <div className="pf-actions">
       <button className="pf-primary" disabled={blocked || !design.nodes.length} onClick={()=>open(p,'Blueprint')}>Open blueprint <ArrowRight/></button>
       <button onClick={()=>open(p,'Overview')}>Process details</button>

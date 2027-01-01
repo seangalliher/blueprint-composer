@@ -1237,6 +1237,17 @@ try {
   expect((await map.boundingBox()).width).toBeGreaterThan(expandedWidth+150)
   await expect(map.locator('button[aria-pressed=true]')).toContainText('Returns')
   await shot('Desktop-map-focus')
+  const flowStages=page.getByRole('group',{name:'Process lifecycle'})
+  const designPanel=page.getByRole('region',{name:'Selected design'})
+  for(const phase of ['Simulate','Build','Operate','Improve','Design']){
+    const choice=flowStages.getByRole('button',{name:phase,exact:true})
+    await choice.press('Enter')
+    await expect(choice).toHaveAttribute('aria-pressed','true')
+    await expect(designPanel.locator('.studio-cycle>strong')).toHaveText(phase)
+    await expect(map.locator('button[aria-pressed=true]')).toContainText('Returns')
+    await expect(explorer).toBeHidden()
+  }
+  expect(await flowStages.getByRole('button').evaluateAll(nodes=>new Set(nodes.map(n=>n.offsetTop)).size)).toBe(1)
   await button('Show model explorer').press('Space')
   await expect(explorer).toBeVisible()
   expect(await explorer.locator('details[open] summary').allTextContents()).toEqual(openBranches)

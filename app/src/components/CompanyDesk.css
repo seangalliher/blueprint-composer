@@ -161,3 +161,21 @@
   .pf .desk-tree[hidden]+.desk-layer{grid-column:1/-1}
 }
 .pf .desk-bar nav button[aria-controls=company-explorer]:not(.modal *){padding:6px;flex-shrink:0}
+.pf .desk-bar>.process-stages{display:flex;justify-content:center;flex-wrap:wrap;gap:2px;padding:3px;background:var(--pbc-rail-active);border-radius:10px}
+.pf .desk-bar .process-stages button:not(.modal *){padding:6px 10px;min-height:34px;border:none;font-size:14px;font-weight:550}
+.pf .desk-bar .process-stages button[aria-pressed=true]:not(.modal *){background:var(--pbc-surface);color:var(--pbc-text)}
+.pf .desk-bar:has(.process-stages) input[type=search]{min-width:0;width:100%}
+.pf .desk-body .studio-cycle>strong{display:block;color:var(--pbc-text-muted);font-size:13px;margin-bottom:8px}
+.pf .desk-body .studio-cycle{border-bottom:1px solid var(--pbc-border);padding-bottom:14px}
+@media(min-width:1120px){
+  .pf .desk-bar:has(.process-stages){grid-template-columns:minmax(210px,1fr) auto minmax(150px,280px) auto;gap:12px}
+}
+@media(max-width:1119px){
+  .pf .desk-bar>.process-stages{grid-row:2;grid-column:1/-1;justify-self:center;order:3}
+}
+@media(max-width:900px){
+  .pf .desk-bar:has(.process-stages) input[type=search]{grid-row:3}
+}
+@media(max-width:480px){
+  .pf .desk-bar .process-stages button:not(.modal *){font-size:13px;padding:6px}
+}
