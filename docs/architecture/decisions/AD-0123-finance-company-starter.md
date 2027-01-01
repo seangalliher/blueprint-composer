@@ -54,3 +54,14 @@ Use the target company for every ledger read and form operation. Resolve each ma
 ## Reopen the build in the company model
 
 Read the two operation receipts and the latest comparison locally. A matching saved revision, dependency fingerprint, company, code and mapped target are required before associating evidence with the current design. A different revision or dependency set can only be labeled historical. A missing mapping or unreadable receipt is unknown. Do not clear a reservation, infer a successful write from a match, or infer drift from an earlier comparison taken before a confirmed creation. Keep the model available offline. Return status and timestamps without registration secrets, account names or private addresses.
+
+## Blueprint-defined company
+
+The approved model is the desired state for a company. A functional owner should be able to implement a supported design from Composer without re-entering settings in Finance, Studio or another application. This applies to the ERP foundation, workflows, agents, applications, skills and their connections. People choose targets, grant access, resolve ambiguity and approve changes in context.
+
+- Describe each component once, link it to its business process and declare dependencies, configuration, version and expected result. Reference target-specific bindings privately. Keep secrets, consent and deployment history out of shared templates.
+- Before deployment show the difference between observed and desired state. Distinguish create, change, already matched, blocked and unknown. Surface unsupported work at design time. Never claim a fully automated deployment while a required external setup step remains.
+- Apply only reviewed changes in dependency order. Read back each effect and preserve evidence. A second plan for the same confirmed state should propose no writes. Reconcile interrupted actions before retrying.
+- Keep observed state separate from desired state. On drift, let the owner decide whether to revise the model or restore the intended setting. A fresh check of four ledger fields after adding a process cannot certify the whole company or transfer an earlier approval.
+
+This is a design goal. The Alpha proof covers one Finance baseline and one linked Studio workflow. Broader component coverage, automatic reconciliation and general deployment remain future work.

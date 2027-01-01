@@ -21,10 +21,11 @@ export function buildMessage(progress:BuildProgress){
   const {company,ledger,check}=progress
   if([company,ledger].some(step=>step && step.state!=='confirmed'))
     return 'Reconcile the previous submission in Finance. Another submission is blocked.'
-  if([company,ledger].some(step=>step && !step.current))
-    return 'This history belongs to an earlier design or dependency set. Recheck the current model.'
   if(check && Object.values(check.comparison).includes(false))
     return 'The last comparison found differences. Review the affected settings before continuing.'
+  if([company,ledger].some(step=>step && !step.current))
+    return check ? 'Four Finance settings matched this revision at the last check. Setup receipts belong to an earlier design. Other settings remain unverified.'
+      : 'This history belongs to an earlier design or dependency set. Recheck the current model.'
   if(!company)return 'Inspect the legal entity before creating it.'
   if(!ledger)return 'The next step is to inspect the initial ledger.'
   return 'Review account structures and number sequences before testing transactions.'

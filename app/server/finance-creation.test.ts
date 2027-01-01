@@ -175,6 +175,12 @@ it('binds the sandbox permit and keeps the reservation across restart and revisi
     const next=ledgerSelection(store.saveCompanyDesign({...input,previous:2,fingerprint:saved.fingerprint}),true)!
     expect(stepStatus(status().ledger)).toContain('earlier design')
     expect(status().check).toBeUndefined()
+    const recheck={selection:next,target,checkedAt:new Date(Date.now()+2000).toISOString()}
+    store.recordDirectFinance({...recheck,comparison:{...comparison,currency:false}})
+    expect(buildMessage(status())).toContain('differences')
+    store.recordDirectFinance({...recheck,checkedAt:new Date(Date.now()+3000).toISOString(),comparison})
+    expect(buildMessage(status())).toContain('Four Finance settings matched')
+    expect(status().ledger?.current).toBe(false)
     expect(creationEnabled(dir,next,target,account.username)).toBe(false)
     expect(()=>store.saveCreationAttempt({...entry,selection:next})).toThrow()
     expect(store.creationAttempt(next,target)?.state).toBe('confirmed')

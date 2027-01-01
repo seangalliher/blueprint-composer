@@ -25,6 +25,10 @@ export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBu
     {progress && <section className="finance-build" aria-label="Build history">
       <h3>Build history</h3>
       <p>{buildMessage(progress)}</p>
+      {view && revision.fingerprint!==view.fingerprint && <div>
+        <p>Company dependencies changed. Review the processes and save a local draft before comparing Finance again.</p>
+        <button type="button" onClick={()=>open('areas')}>Review changed dependencies</button>
+      </div>}
       {progress.status==='ready' && <>
         <ol>{(['company','ledger'] as const).map(key=>{
           const step=progress[key]
