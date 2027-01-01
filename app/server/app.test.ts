@@ -656,6 +656,31 @@ describe('local Express API', () => {
     expect((await desktop.send(path,'POST',payload,origin)).data).toEqual({state:'empty'})
   })
 
+  it('binds the initial Finance design only to the reviewed local mapping without copying the lookup identity',async()=>{
+    const {send}=await startTestBackend(undefined,{PBC_DESKTOP:'1',PORT:'48995'})
+    const origin={Origin:'http://127.0.0.1:48995'}
+    const target={host:'demo.operations.dynamics.com',companyId:'DAT',sandbox:true,
+      tenantId:crypto.randomUUID(),clientId:crypto.randomUUID(),environment:crypto.randomUUID()}
+    const company={name:'New company',entity:'AX02',country:'US',owner:'Controller',currency:'USD',
+      calendar:'Fiscal',ledger:'Shared',paths:['Record to report'],id:'core-finance',version:1}
+    const path='/api/company-blueprints/core-finance/mapped'
+    const create=(candidate=target)=>send(path,'POST',{target:candidate,company},origin)
+    expect((await create()).status).toBe(409)
+    expect((await send('/api/finance/mapping','POST',{action:'save',target,approved:true},origin)).status).toBe(200)
+    expect((await send(path,'POST',{target,company},{Origin:'http://localhost:5173'})).status).toBe(403)
+    for(const edit of [{host:'other.operations.dynamics.com'},{environment:crypto.randomUUID()},
+      {companyId:'USMF'},{clientId:crypto.randomUUID()},{tenantId:crypto.randomUUID()}]){
+      expect((await create({...target,...edit})).data).toMatchObject({code:'TARGET_CHANGED'})
+    }
+    expect((await send(path,'POST',{target,company:{...company,entity:'dat'}},origin)).data).toMatchObject({code:'LOOKUP_COMPANY'})
+    const saved=await create()
+    expect(saved.status).toBe(200)
+    const view=await send('/api/company-design/'+(saved.data as {id:string}).id)
+    expect(view.data).toMatchObject({history:[{version:1,reviewed:false,draft:{core:{environmentId:target.environment,entity:'AX02'}}}]})
+    for(const value of [target.host,target.clientId,target.tenantId])expect(JSON.stringify((view.data as {history:unknown}).history)).not.toContain(value)
+    expect((await create()).status).toBe(409)
+  })
+
   it('boots real domain seeds once, reports capabilities without native URLs, and does not auto-run the generator', async () => {
     const { send } = await startTestBackend()
     expect((await send('/api/build-reference')).data).toEqual({packaged:false,build:null})

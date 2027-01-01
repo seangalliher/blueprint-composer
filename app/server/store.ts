@@ -3881,13 +3881,13 @@ export class BlueprintStore {
     })
   }
 
-  startFinanceCompany(value:unknown) {
+  startFinanceCompany(value:unknown,environmentId='') {
     const input=financeRequest.parse(value)
     return this.transaction(()=>{
       if(this.directory().companies.some(c=>c.entity.trim().toUpperCase()===input.entity))
         throw new ProcessCatalogError('conflict')
       const company=this.saveCompany({name:input.name,entity:input.entity,version:1})
-      const draft=financeStarter(input)
+      const draft=financeStarter(input,environmentId)
       this.writeCompanyDesign({company:company.id,previous:0,reviewed:false,
         fingerprint:this.companyDesign(company.id).fingerprint,draft},financeOrigin)
       return company
