@@ -14,7 +14,18 @@ import { validateCollection, type Collection } from './collections.js'
 import { roles } from './invoice-redesign'
 import type { Blueprint } from './contracts'
 
+export const financePaths = ['Record to report','Source to pay','Order to cash'] as const
+
 export const packs = {
+  'Core Finance': {
+    capability: 'Set up Dynamics 365 Finance',
+    policy: 'Separate invoice entry, approval and payment duties.',
+    foundation: 'Confirm the chart of accounts, fiscal calendar and accounting currency.',
+    application: 'Use Dynamics 365 Finance as the financial system of record.',
+    technology: 'Check company access and validate posting rules in a sandbox.',
+    dependencies: financePaths,
+    rollback: 'Capture the previous configuration. Reconcile posted transactions before changing ledger settings.',
+  },
   Acquisition: {
     capability: 'Integrate a purchased business',
     policy:
@@ -108,7 +119,8 @@ export const design = z.strictObject({
     new Set(rows.map(r => JSON.stringify([r.process, r.step, r.setting]))).size === rows.length,
   ).optional(),
   core: coreFoundation.optional(),
-  pack: z.enum(['Acquisition', 'Joint venture', 'Professional services']),
+  financeAreas: z.array(z.enum(financePaths)).min(1).max(3).refine(a => new Set(a).size === a.length).optional(),
+  pack: z.enum(['Core Finance', 'Acquisition', 'Joint venture', 'Professional services']),
   owner: text,
   policy: text,
   foundation: text,
@@ -119,7 +131,7 @@ export const design = z.strictObject({
   country: z.string().regex(/^[A-Z]{2}$/),
   calendar: text,
   ledger: text,
-})
+}).refine(d => d.pack === 'Core Finance' ? d.environment === 'Dynamics 365' && !!d.financeAreas : !d.financeAreas)
 export type Design = z.infer<typeof design>
 
 export function updateDesign(draft: Design, change: Partial<Design>): Design {
@@ -326,7 +338,7 @@ export function issues(
         )
     }
   }
-  for (const area of pack.dependencies)
+  for (const area of d.financeAreas ?? pack.dependencies)
     if (!processes.some((p) => p.area.toLowerCase() === area.toLowerCase()))
       gaps.push('Adopt a process in ' + area + '.')
   return gaps

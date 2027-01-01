@@ -95,3 +95,7 @@ aggregation and reject stale group versions. An invalid selection cannot
 expand to all companies automatically. Shared library work stays outside
 company-specific lists. These are view filters for an enterprise admin.
 Future identity and authorization checks are tracked under #167.
+
+## Finance foundation in the company tree
+
+A new Finance design can start with Core Finance or an explicit subset of its catalog paths. Record to report, Source to pay and Order to cash are end-to-end catalog paths. They do not create process records. Show planned paths separately from adopted processes and resolve the general ledger chart of accounts to the existing versioned company design. Existing saved designs take precedence. A planned setting gives no evidence of an ERP deployment. A later Build step needs target checks, approved changes and readback before it can report an applied setting.

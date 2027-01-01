@@ -10,6 +10,7 @@ import {
   currentStep,
   targetRelation,
   packs,
+  financePaths,
   type Design,
   type CompanyView,
 } from '../domain/company-design'
@@ -33,7 +34,8 @@ function start(pack: Design['pack']): Design {
     technology,
     foundation,
     owner: '',
-    environment: 'Independent',
+    environment: pack === 'Core Finance' ? 'Dynamics 365' : 'Independent',
+    ...(pack === 'Core Finance' ? {financeAreas:[...financePaths]} : {}),
     country: '',
     currency: '',
     calendar: '',
@@ -43,6 +45,7 @@ function start(pack: Design['pack']): Design {
 export function CompanyDesign({
   refresh,
   compare,
+  financeStart,
   progress = false,
   foundation = false,
   id,
@@ -51,6 +54,7 @@ export function CompanyDesign({
 }: {
   refresh:()=>void
   compare?: ()=>void
+  financeStart?: 'areas' | 'ledger' | 'blank'
   progress?: boolean
   foundation?: boolean
   id: string
@@ -63,7 +67,7 @@ export function CompanyDesign({
   const [busy, lock] = useState(true)
   const [dirty, mark] = useState(false)
   const [agree, check] = useState(false)
-  const [tab, setTab] = useState(progress ? 'Progress' : foundation ? 'Business Core' : 'Capabilities')
+  const [tab, setTab] = useState(financeStart === 'ledger' ? 'Configuration' : progress ? 'Progress' : foundation ? 'Business Core' : 'Capabilities')
   const [review, setReview] = useState<{company:string; key:Setting}>()
   const selected = review?.company === id ? review.key : undefined
   const form = useRef<HTMLFieldSetElement>(null)
@@ -72,6 +76,9 @@ export function CompanyDesign({
     setTab(page)
   }
   useLayoutEffect(() => {
+    if (!selected && financeStart === 'ledger' && tab === 'Configuration') {
+      form.current?.querySelector<HTMLInputElement>('[data-ledger]')?.focus()
+    }
     if (!selected) return
     const target = form.current?.querySelector<HTMLElement>('[data-review-target]')
     if (!target) return
@@ -80,14 +87,14 @@ export function CompanyDesign({
     }
     target.focus({ preventScroll:true })
     target.scrollIntoView({block:'center'})
-  }, [tab, selected])
+  }, [tab, selected, financeStart, view])
   useEffect(() => {
     let live = true
     requestJson<CompanyView>('/api/company-design/' + id)
       .then((data) => {
         if (!live) return
         set(data)
-        edit(data.history[0]?.draft ?? start('Acquisition'))
+        edit(data.history[0]?.draft ?? (financeStart === 'blank' ? {...start('Core Finance'),financeAreas:[]} : start(financeStart ? 'Core Finance' : 'Acquisition')))
         lock(false)
       })
       .catch(() => {
@@ -99,7 +106,7 @@ export function CompanyDesign({
     return () => {
       live = false
     }
-  }, [id])
+  }, [id, financeStart])
   const latest = view?.history[0]
   const pack = packs[draft.pack]
   const gaps = view ? issues(view.current, draft, view.duplicate, view.peers) : []
@@ -121,7 +128,7 @@ export function CompanyDesign({
       !busy && (!dirty || confirm('Discard unsaved company design changes?'))
     )
   }
-  function field(k: Exclude<keyof Design, 'core' | 'requirements' | 'variantSource'>, label: string, max = 600) {
+  function field(k: Exclude<keyof Design, 'financeAreas' | 'core' | 'requirements' | 'variantSource'>, label: string, max = 600) {
     return (
       <label>
         {label}
@@ -134,6 +141,7 @@ export function CompanyDesign({
           />
         ) : (
           <input
+            data-ledger={k==='ledger' ? '' : undefined}
             data-review-target={selected === k ? '' : undefined}
             value={draft[k]}
             maxLength={max}
@@ -260,6 +268,8 @@ export function CompanyDesign({
                       const next = start(e.target.value as Design['pack'])
                       update({
                         pack: next.pack,
+                        financeAreas: next.financeAreas,
+                        ...(next.financeAreas ? {environment:next.environment} : {}),
                         policy: next.policy,
                         application: next.application,
                         technology: next.technology,
@@ -274,7 +284,16 @@ export function CompanyDesign({
                 </select>
               </label>
               <h3>{pack.capability}</h3>
-              <p>Target capabilities · {pack.dependencies.join(' + ')}</p>
+              {draft.financeAreas ? <fieldset>
+                <legend>Business Process Catalog</legend>
+                <p>Choose at least one path to plan. Add processes to each path as you design the company.</p>
+                {financePaths.map(area=><label key={area}>
+                  <input type="checkbox" checked={draft.financeAreas?.includes(area) ?? false}
+                    onChange={e=>update({financeAreas:financePaths.filter(a=>a===area ? e.target.checked : draft.financeAreas?.includes(a))})}/>
+                  {area}
+                </label>)}
+                <button type="button" disabled={!draft.financeAreas.length} onClick={()=>show('Configuration')}>Configure Finance</button>
+              </fieldset> : <p>Target capabilities · {pack.dependencies.join(' + ')}</p>}
               <b>Current operating model</b>
               {!view.current.processes.length && (
                 <p>
@@ -344,7 +363,7 @@ export function CompanyDesign({
                     })
                   }}
                 >
-                  <option>Independent</option>
+                  <option disabled={!!draft.financeAreas}>Independent</option>
                   <option>Dynamics 365</option>
                 </select>
               </label>

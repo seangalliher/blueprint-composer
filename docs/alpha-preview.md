@@ -1,5 +1,12 @@
 # Company Composer Windows Alpha
 
+**Release requirement still in progress.** [The Alpha launch test](https://github.com/seangalliher/blueprint-composer/issues/168) starts with a Core Finance company blueprint and ends with a working Copilot Studio workflow in that newly configured company. The local design and independent workflow examples below do not demonstrate that complete deployment.
+
+### Review a Finance foundation locally
+
+In Home, create a company and choose **Use Core Finance**. Review Record to report, Source to pay and Order to cash. Alternatively, **Choose paths** starts with no paths selected. Enter the design owner, country, currency, fiscal calendar and chart of accounts, then choose **Review** and **Save local draft**. In the company tree, expand **Record to report → Apps → Dynamics 365 Finance** and open **GL · Chart of accounts**. A planned path shows scope. It does not add processes or change Finance.
+
+
 **First visit?** [Set up Composer](#local-setup), then [walk through a
 short delivery](first-blueprint.md). The included example lets you change
 a real decision in the design using fictional records. It needs no sign-in.

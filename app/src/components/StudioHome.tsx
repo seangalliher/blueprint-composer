@@ -3,7 +3,10 @@ import { HomeScope, type ScopeProps } from './HomeScope'
 import { scopeMembers } from '../domain/home-scope'
 import { EnterpriseReports } from './EnterpriseReports'
 import { companyLabel, type Directory } from '../domain/companies'
-import { useState, type RefObject, type ReactNode } from 'react'
+import { CompanyDesign } from './CompanyDesign'
+import type { CompanyView } from '../domain/company-design'
+import { requestJson } from '../ui/workbench'
+import { useEffect, useState, type RefObject, type ReactNode } from 'react'
 import type { ManagedProcess } from '../domain/process-catalog'
 import type { Blueprint, BootstrapData } from '../domain/contracts'
 import { templateLayers } from '../domain/template-layers'
@@ -95,6 +98,20 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const [areaFocus,focusArea]=useState('')
   const {companies,adoptions}=directory
   const org=companies.find(c=>c.id===company)
+  const [setup,setSetup]=useState<'areas'|'ledger'|'blank'>()
+  const [saved,setSaved]=useState<{id:string; revision?:CompanyView['history'][number]; failed?:boolean}>()
+  const target=sample || library ? undefined : org?.id
+  useEffect(()=>{
+    if(!target || setup) return
+    let live=true
+    requestJson<CompanyView>('/api/company-design/'+target).then(data=>{
+      if(live) setSaved({id:target,revision:data.history[0]})
+    }).catch(()=>{if(live) setSaved({id:target,failed:true})})
+    return ()=>{live=false}
+  },[target,setup,directory])
+  const plan=saved?.id===company && !library ? saved : undefined
+  const foundation=plan?.revision?.draft
+  const planned=foundation?.financeAreas ?? []
   const goals=useCompanyGoals(!library && layer==='Processes' && selection?org?.id:undefined)
   const adopted=(p:ManagedProcess)=>adoptions.find(a=>a.processId===p.id)
   const shared=records.filter(p=>!adopted(p))
@@ -221,12 +238,19 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const chooseObject=(id:string)=>{focusArea('');update({object:id,lens:'All'});navigate(company)}
   const select=(id:string)=>{if(!library)update({object:'',lens:related.has(id)?overlay.key:'All'});if(!library && areaFocus && local.find(p=>p.id===id)?.businessArea!==areaFocus)focusArea('');navigate(company,library,id)}
   const searchField=<input type="search" aria-label="Find a process in this model" placeholder={mode.byType?'Find an object or process':'Search processes, areas or owners'} value={term} onChange={e=>{search(e.target.value);focusArea('');if(!library)update({object:''})}}/>
-  const tree=groups.map(area=>{
+  const tree=[...new Set([...planned,...groups])].map(area=>{
+    const enabled=planned.some(path=>path===area) && !term
     const group=visible.filter(p=>p.businessArea===area)
-    return group.length>0 && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea || area===areaFocus}>
+    return (enabled || group.length>0) && <details key={area} open={!!term || groups.length<5 || area===current?.businessArea || area===areaFocus}>
       <summary onClick={library?undefined:event=>{
-        if(!event.currentTarget.parentElement?.hasAttribute('open'))overview(area)
-      }}><Layers/> {area} · {group.length}</summary>
+        if(group.length && !event.currentTarget.parentElement?.hasAttribute('open'))overview(area)
+      }}><Layers/> {area} · {group.length || 'Planned'}</summary>
+      {enabled && <details><summary>Apps</summary>
+        <details><summary>Dynamics 365 Finance</summary>
+          {area==='Record to report' ? <button onClick={()=>setSetup('ledger')}><span>GL · Chart of accounts<small>{foundation?.ledger} · Draft setting</small></span></button>
+            : <button onClick={()=>setSetup('areas')}>Review Finance scope</button>}
+        </details>
+      </details>}
       {group.map(p=>{
         const collection=origins?.[p.blueprintId]?.collection
         return <button key={p.id} aria-pressed={current?.id===p.id} onClick={()=>select(p.id)}>
@@ -326,6 +350,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
   const steps=scope.reduce((total,p)=>total+(blueprints.find(b=>b.id===p.blueprintId)?.nodes.filter(n=>n.kind==='agent').length??0),0)
   const overview=(area='')=>{focusArea(area);search('');update({object:'',lens:'All'});navigate(company)}
   return <div className="studio-home model-desk">
+    {setup && <CompanyDesign key={company} financeStart={setup} refresh={refresh} id={company} close={()=>setSetup(undefined)} open={id=>{setSetup(undefined);select(id)}}/>}
     <div className="desk-bar">
       <nav aria-label="Workspace"><button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
       {searchField}
@@ -345,6 +370,7 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
         {!visible.length && <p>{pool.length?'No matching processes.':'No processes yet.'}</p>}
         <h2>Company design</h2>
         {structure}
+        {plan?.failed ? <p role="status">Company settings unavailable</p> : plan && <button onClick={()=>setSetup('areas')}><Building/>{foundation ? 'Review company design' : 'Plan Core Finance'}</button>}
         {tools('core')}
         <button onClick={()=>go('Company model')}><Network/>Full model <ArrowRight/></button>
       </section>
@@ -375,7 +401,10 @@ export function StudioHome({scope:homeScope,groups:homeGroups,chooseScope,recent
               })}</div>}
           </>:<div className="desk-empty">
             <Building/><h2>Design your first process</h2>
-            <p>Choose a blueprint for {companyName}. Its business area becomes the first floor of your model.</p>
+            {plan && !plan.failed && !foundation ? <>
+              <p>Start with Dynamics 365 Finance. Choose a blueprint or select the catalog paths for {companyName} yourself.</p>
+              <div className="pf-actions"><button className="pf-primary" onClick={()=>setSetup('areas')}>Use Core Finance</button><button onClick={()=>setSetup('blank')}>Choose paths</button></div>
+            </> : <p>{planned.length ? 'Your planned paths are in the tree. Add a process from the catalog or library.' : 'Choose a process blueprint for '+companyName+'.'}</p>}
             <div className="pf-actions">{guide}<button onClick={()=>go('Business Process Catalog')}>Browse catalog</button></div>
           </div>}
         </div>
