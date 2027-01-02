@@ -1,4 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
+import {openWorkspaceSection} from './workspace-section.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -370,12 +371,12 @@ try {
   await expect(page.locator('.journal')).not.toContainText('Joint venture')
   await page.goto('http://127.0.0.1:48972/?view=portfolio')
   await field('Company').selectOption({ label: 'Joint venture' })
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await button('Implementation').click()
   await page.getByText('Local rehearsals',{exact:true}).click()
   await expect(page.locator('.ip-panel')).toContainText('Now v2')
   await button('Close dialog').click()
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await button('Set company goals').click()
   await field('Company strategy').fill('Reduce invoice delays')
   await page.getByRole('textbox',{name:'Capability 1'}).fill('Settlements')
@@ -424,7 +425,7 @@ try {
   const selectedLabel=await visit.locator('strong').innerText()
   await visit.getByRole('button',{name:/Show on process map/}).click()
   await expect(page.locator('.diagram-detail strong')).toHaveText(selectedLabel)
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await page.getByText('Company targets · 1').click()
   await page.getByText('Review evidence for these targets').click()
   await panel.getByText(/Simulation · Blueprint/).first().click()

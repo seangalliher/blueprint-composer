@@ -30,6 +30,7 @@ type Props = {
   companies: Company[]
   company: string
   open: (id: string) => void
+  changed?: () => void
 }
 export function CompanyStructure(props: Props) {
   const [visible, show] = useState(false)
@@ -48,6 +49,7 @@ function StructureEditor({
   companies,
   company,
   open,
+  changed,
   place,
   rememberPlace,
   close,
@@ -155,6 +157,7 @@ function StructureEditor({
       remember(restoring ? undefined : data)
       assign(undefined)
       set(saved)
+      changed?.()
       derive(undefined)
       change(undefined)
     } catch {

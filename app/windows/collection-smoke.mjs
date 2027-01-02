@@ -1,4 +1,5 @@
 // Run after npm run build. Uses disposable local workspaces.
+import {openWorkspaceSection} from './workspace-section.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -643,7 +644,7 @@ try {
   await checkAccess(page,'Company delivery dependencies')
   await page.setViewportSize(previousSize)
   await button('Close dialog').click()
-  await button('Company model').click()
+  await openWorkspaceSection(page,'Company model')
   await button('Set company goals').click()
   await field('Company strategy').fill('Protect cash')
   await page.getByRole('textbox',{name:'Capability 1'}).fill('Invoice matching')
