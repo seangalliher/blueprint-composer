@@ -60,7 +60,7 @@ export function readRegistration(directory:string) {
   return registration.parse(JSON.parse(readFileSync(path,'utf8')))
 }
 
-async function signIn(target:Registration, show:(code:string)=>void, signal:AbortSignal) {
+export async function signIn(target:Registration, show:(code:string)=>void, signal:AbortSignal) {
   const {PublicClientApplication} = await import('@azure/msal-node')
   signal.throwIfAborted()
   const app = new PublicClientApplication({
@@ -74,7 +74,7 @@ async function signIn(target:Registration, show:(code:string)=>void, signal:Abor
   signal.addEventListener('abort',()=>{request.cancel=true},{once:true})
   const result = await app.acquireTokenByDeviceCode(request)
   if (!result?.account || result.account.tenantId.toLowerCase()!==target.tenantId.toLowerCase()) throw Error()
-  return {username:result.account.username,tenant:result.tenantId,token:result.accessToken}
+  return {username:result.account.username,tenant:result.tenantId,token:result.accessToken,expiresAt:result.expiresOn?.getTime()}
 }
 
 type Job = {

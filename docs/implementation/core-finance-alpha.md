@@ -66,6 +66,20 @@ The review build contains a separate opt-in creation step. Its tests use a simul
 - Only a positive create response and matching independent readback count as confirmed. Pending, acknowledged or uncertain results block further submissions to the same company code and host or environment in this workspace. For an acknowledged submission on the same revision, sign in and choose Inspect company or Inspect initial ledger. Composer confirms the saved acknowledgement locally only when a fresh read matches all required fields, the host, tenant, company and design still match, and the receipt is unchanged. This inspection sends no create or save operation. Build history shows the verification time. Compare Finance again after recovery before testing the invoice workflow. A pending or uncertain submission without the acknowledgement remains blocked even if a record matches. Never delete the reservation or switch workspaces to retry. A matching record alone cannot attribute its creation to Composer.
 - Later setup includes localization, time zone, address description and purpose, ledger, structures and number sequences. The identity step does not create these. These gaps keep #168 open.
 
+### Optional test session for prerequisite reads
+
+Installed Composer still signs out after one check. For a **source-only test** on Node 24.4 or later, build the app, then run the following from `app` with the folder containing an approved `erp-mcp.json` and an available local port.
+
+```sh
+node --import tsx server/test-support/finance-preview.ts --reuse-prerequisites "<mapping folder>" 48983
+```
+
+Open the printed loopback address. The launcher copies only the sandbox mapping into a disposable workspace. Save a new Core Finance model against that mapping. In its preflight review, confirm the sandbox and sign in. Review the account before choosing **Check prerequisites**. No other Finance operation is enabled in this test session.
+
+For each separately authorized repeat, review the connection and select **Sign in to Finance** again. The test process reuses the same account in memory until 15 minutes after authentication or earlier token expiry. Review the account again and choose **Check prerequisites** once. A failed check never retries itself. Each confirmation is single-use. The normal five-minute deadline for an individual check still applies.
+
+Stop the launcher to end sign-in and remove the disposable workspace. Closing the browser alone may leave the process running. Canceling an active review, requesting a different Finance operation or detecting a changed mapping or saved revision ends reuse. Restarting requires a fresh sign-in. No refresh or disk credential cache is used. A test session cannot provide installed Alpha proof.
+
 ### Test operator boundary
 
 The current build fails closed without the [direct Finance mapping](../alpha-preview.md#finance-sandbox-registration). Ordinary read-only users should leave this feature disabled. For a separately authorized disposable sandbox test only, an operator may place a private erp-sandbox-create.json beside erp-mcp.json. It is a local opt-in safety check, not a substitute for Dynamics permissions or organizational approvals. An administrator must independently confirm the target is nonproduction and the tenant and environment map to that exact host. Use a temporary least-privilege test account. Do not grant a read-only comparison account write access.

@@ -54,6 +54,8 @@ import { loadOidcAuthenticatorFromEnv } from './oidc-auth.js'
 import { handleWorkspaceError, registerIntakeRoutes, registerWorkspaceRoutes, type WorkspaceTestDependencies } from './workspace-routes.js'
 
 interface TestOnlyDependencies {
+  prerequisiteSession?: (select: Parameters<typeof erpSession>[0], load: Parameters<typeof erpSession>[1],
+    shutdown: AbortSignal) => ReturnType<typeof erpSession>
   generator?: BlueprintGenerator
   studioAuthor?: StudioAuthor
   studioAccess?: () => StudioAccessEvidence
@@ -510,7 +512,11 @@ export function createApp(domain: DomainServices, options: AppOptions = {}): App
   })
 
   const financeShutdown = new AbortController()
-  const financeCheck = erpSession((id,after)=>ledgerSelection(store.companyDesign(id),after),()=>readRegistration(configuration.dataDirectory),undefined,undefined,financeShutdown.signal,{
+  const selectFinance: Parameters<typeof erpSession>[0] = (id,after)=>ledgerSelection(store.companyDesign(id),after)
+  const loadMapping = ()=>readRegistration(configuration.dataDirectory)
+  const financeCheck = options.TEST_ONLY?.prerequisiteSession
+    ? options.TEST_ONLY.prerequisiteSession(selectFinance,loadMapping,financeShutdown.signal)
+    : erpSession(selectFinance,loadMapping,undefined,undefined,financeShutdown.signal,{
     save:receipt=>store.recordDirectFinance(receipt),
     latest:(scope,target)=>store.latestDirectFinance(scope,target),
     eligibleInvoice:(scope,target)=>{
