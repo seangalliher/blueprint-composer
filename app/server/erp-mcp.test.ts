@@ -316,7 +316,7 @@ describe('sandbox invoice record review',()=>{
   const status={dataAreaId:'NW02',Num:'SB-1',PurchId:'PO-2',VendInvoiceSaveStatus:'Pending',ParmJobStatus:'ContainErrors'}
   const line={dataAreaId:'NW02',PurchaseOrderNumber:'PO-2'}
   const good=[[header],[status],[line]]
-  function prepareReader(rows:unknown[]=good,metadata:Record<string,unknown>={}){
+  function prepareReader(rows:unknown[]=good,metadata:Record<string,unknown>={},extra:unknown[]=[]){
     const calls:string[]=[]
     const reader:typeof fetch=async(url,options)=>{
       const {id,params}=JSON.parse(String(options?.body))
@@ -324,7 +324,7 @@ describe('sandbox invoice record review',()=>{
       expect(params.name).toBe('data_find_entities_sql')
       expect(params.arguments.companyId).toBe('NW02')
       calls.push(params.arguments.sqlExpression)
-      return Response.json({id,jsonrpc:'2.0',result:{content:[{type:'text',text:JSON.stringify({Result:{Value:rows[id-3],...metadata}})}]}})
+      return Response.json({id,jsonrpc:'2.0',result:{content:[{type:'text',text:JSON.stringify({Result:{Value:rows[id-3],...metadata}})},...extra]}})
     }
     const run=(valid=()=>true,input=keys)=>reviewInvoiceRecords(target,after,input,'test',new AbortController().signal,valid,reader)
     const collisions=(valid=()=>true)=>checkInvoiceCollisions(target,after,'test',new AbortController().signal,valid,reader)
@@ -333,6 +333,16 @@ describe('sandbox invoice record review',()=>{
     const receipt=(valid=()=>true)=>reviewInvoiceRecords(target,after,keys,'test',new AbortController().signal,valid,reader,'withReceipt')
     return {calls,run,collisions,identity,marker,receipt}
   }
+  it('accepts only the exact company precedence note and still verifies company and row keys',async()=>{
+    const note={type:'text',text:'Note: dataAreaId filter in WHERE was stripped; the companyId parameter takes precedence.'}
+    expect(await prepareReader(good,{},[note]).run()).toBe('matched')
+    expect(await prepareReader([[{...header,dataAreaId:'OTHER'}]],{},[note]).run()).toBe('header')
+    expect(await prepareReader([[header],[{...status,Num:'OTHER'}]],{},[note]).run()).toBe('status')
+    expect(await prepareReader([[],[],[]],{},[note]).collisions()).toEqual({vendor:false,order:false,invoice:false})
+    for(const extra of [[note,note],[{...note,text:note.text+' Warning'}],[{...note,warning:true}],[{...note,type:'image'}]]){
+      await expect(prepareReader(good,{},extra).run()).rejects.toThrow()
+    }
+  })
   it('ignores a valid citation on invoice lookups without treating it as a receipt, note or collision',async()=>{
     const link={Url:'https://example.invalid/private',Label:'Private'}
     const metadata={DeepLinks:[link]}
