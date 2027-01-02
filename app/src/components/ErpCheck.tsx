@@ -53,6 +53,13 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
       if('action' in data && ['create','ledger','compare','inspectLedger'].includes(String(data.action)))refreshBuild?.()
     }
   }
+  const reviewTitle=useRef<HTMLHeadingElement>(null)
+  useEffect(()=>{
+    if(result?.state==='planned' && result.plan.ledger){
+      reviewTitle.current?.focus({preventScroll:true})
+      reviewTitle.current?.scrollIntoView({block:'start'})
+    }
+  },[result])
   const poll=useEffectEvent((id:string)=>void run({action:'status',id}))
   useEffect(()=>{
     if (busy || result?.state!=='waiting') return
@@ -131,9 +138,10 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
         'No visible match. Limited access can hide companies. Ask an administrator to confirm availability.'}</p>}
     </div>
     {result?.state==='planned' && <section className="finance-approval" aria-label={result.plan.ledger?'Review ledger':'Review legal entity'}>
-      <h3>{result.plan.blankLedger?'Ledger setup is incomplete':result.plan.ledger?(result.plan.matches?'Ledger matches':result.approval?'Review initial ledger':'Ledger review required'):result.plan.matches?'Identity fields match':result.approval?'Review one new legal entity':'Review required'}</h3>
+      <h3 ref={reviewTitle} tabIndex={-1} data-initial-ledger={result.plan.ledger || undefined}>{result.plan.blankLedger?(result.approval?'Configure the empty ledger':'Ledger setup is incomplete'):result.plan.ledger?(result.plan.matches?'Ledger matches':result.approval?'Review initial ledger':'Ledger review required'):result.plan.matches?'Identity fields match':result.approval?'Review one new legal entity':'Review required'}</h3>
       <p>{scope.entity} · {target?.host} · {result.username} · Revision {scope.version}</p>
       <small>Environment {scope.environment} · Tenant {target?.tenantId}</small>
+      {result.plan.blankLedger && <p>All four settings are empty in the existing ledger for {scope.entity}.</p>}
       {result.plan.blockers.map(reason=><p key={reason}>{reason}</p>)}
       {result.plan.ledger ? <>
         <ProposedLedger record={result.plan.record}/>
@@ -143,11 +151,11 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
       <p>Country check · {scope.country}. This step excludes the ledger, time zone, localization settings, address purpose and description.</p></>}
       {result.plan.attempt && <p>Previous submission · {result.plan.attempt.state} · {new Date(result.plan.attempt.started).toLocaleString()}</p>}
       {result.approval && result.id && <>
-        {result.plan.ledger?<p>No ledger was visible. Opening the Finance form may create an empty ledger even if setup stops. Confirm all four settings before continuing.</p>:<p>No matching code or ledger was visible. Restricted access can hide records. Creating an entity may be irreversible.</p>}
-        <label className="finance-authority"><input type="checkbox" checked={approved} onChange={e=>approve(e.target.checked)}/>{result.plan.ledger?'I have authority to initialize this ledger and confirmed it is absent.':'I have authority to create this entity and confirmed the code is available in this sandbox.'}</label>
+        {result.plan.ledger?<p>{result.plan.blankLedger?'Setup stops if any setting has changed.':'No ledger was visible. Opening the Finance form may create an empty ledger even if setup stops. Composer can configure that new row.'}</p>:<p>No matching code or ledger was visible. Restricted access can hide records. Creating an entity may be irreversible.</p>}
+        <label className="finance-authority"><input type="checkbox" checked={approved} onChange={e=>approve(e.target.checked)}/>{result.plan.ledger?(result.plan.blankLedger?'I have authority to configure this empty ledger with the four proposed settings.':'I have authority to initialize this ledger and confirmed it is absent.'):'I have authority to create this entity and confirmed the code is available in this sandbox.'}</label>
         <label className="finance-code">Type {scope.entity} to confirm<input autoComplete="off" value={code} maxLength={4} onChange={e=>setCode(e.target.value)}/></label>
         <button className="pf-primary" type="button" disabled={busy || !approved || code!==scope.entity}
-          onClick={()=>void run({action:result.plan.ledger?'ledger':'create',id:result.id,approval:result.approval,code,ownerConfirmed:approved})}>{result.plan.ledger?'Initialize ledger for':'Create'} {scope.entity} in Finance</button>
+          onClick={()=>void run({...(result.plan.ledger?{action:'ledger',initial:result.plan.blankLedger?'blank':'unseen'}:{action:'create'}),id:result.id,approval:result.approval,code,ownerConfirmed:approved})}>{result.plan.ledger?(result.plan.blankLedger?'Configure ledger for':'Initialize ledger for'):'Create'} {scope.entity} in Finance</button>
       </>}
       <button type="button" onClick={reset} disabled={busy}>Close review</button>
     </section>}

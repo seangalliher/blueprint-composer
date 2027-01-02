@@ -185,7 +185,8 @@
 .pf .finance-approval button{margin:0 6px 6px 0}
 .finance-build{border-block:1px solid var(--pbc-border);padding-block:12px;margin-block:16px}
 .finance-build h3{margin:0}
-.finance-plan:has(.ledger-check[open] .finance-approval) .saved-settings{display:none}
+.finance-plan:has(.ledger-check[open] .finance-approval) .saved-settings,
+.finance-plan:has(.ledger-check[open] [data-initial-ledger]) .inspection-guidance{display:none}
 .finance-build ol{padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px;list-style:none}
 .finance-build li{display:grid;align-content:start;gap:4px;border-inline-start:3px solid var(--pbc-border);padding-inline-start:10px}
 .pf .desk-body.studio-split>.desk-tree[hidden]{display:none}

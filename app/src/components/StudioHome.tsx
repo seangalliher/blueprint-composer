@@ -845,7 +845,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
             <h2>{inspection.finding==='blank'?'Ledger setup is incomplete':'Review the initial ledger'}</h2>
             <p>{ledgerFinding(inspection)}.</p>
             <small>Finance inspection · Revision {plan?.revision?.version} · <time dateTime={inspection.checkedAt}>{new Date(inspection.checkedAt).toLocaleString()}</time></small>
-            <p>{plan?.view?.buildProgress?.ledger?'Check the previous submission before continuing.':'Review the result with your Finance owner before continuing.'}</p>
+            <p>{plan?.view?.buildProgress?.ledger?'Check the previous submission before continuing.':inspection.finding==='blank'?'Review the four proposed settings before configuring this ledger.':'Review the result with your Finance owner before continuing.'}</p>
           </section>:
           seePlan && plan?.revision && !local.length && !floor && planned.length>0 && picked.key==='company' ?
           <section className="desk-overview" aria-label="Selected design">

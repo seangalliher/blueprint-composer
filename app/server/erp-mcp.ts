@@ -46,7 +46,7 @@ const command = z.discriminatedUnion('action',[
   z.strictObject({action:z.literal('latest'),scope:ledgerScope.safeExtend({afterSetup:z.literal(true)})}),
   z.strictObject({action:z.literal('connect'),scope,key:z.string().length(64)}),
   z.strictObject({action:z.enum(['status','cancel']),id:z.uuid()}),
-  z.strictObject({action:z.literal('ledger'),id:z.uuid(),approval:z.uuid(),code:ledgerScope.shape.entity,ownerConfirmed:z.literal(true)}),
+  z.strictObject({action:z.literal('ledger'),initial:z.enum(['blank','unseen']),id:z.uuid(),approval:z.uuid(),code:ledgerScope.shape.entity,ownerConfirmed:z.literal(true)}),
   z.strictObject({action:z.literal('invoiceCollisions'),id:z.uuid(),confirmation:z.uuid()}),
   z.strictObject({action:z.literal('invoiceRecords'),id:z.uuid(),confirmation:z.uuid(),keys:invoiceKeys,identity:z.union([z.literal(true),z.literal('withMarker'),z.literal('withReceipt')]).optional()}),
   z.strictObject({action:z.literal('inspectLedger'),id:z.uuid(),confirmation:z.uuid()}),
@@ -114,7 +114,7 @@ export async function signIn(target:Registration, show:(code:string)=>void, sign
 }
 
 type Job = {
-  pending?:{action:'ledger'|'create';approval:string;record:Record<string,string>;expires:number}
+  pending?:{action:'ledger'|'create';initial?:LedgerInspection['finding'];approval:string;record:Record<string,string>;expires:number}
   id:string; scope:LedgerScope; target:Registration; controller:AbortController
   code?:string; confirmation?:string; auth?:Awaited<ReturnType<typeof signIn>>; busy?:boolean; expires:number
 }
@@ -199,7 +199,7 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
         if(!operation)throw Error()
         if(ledger){
           const prior=creation.previous(selection,job.target)
-          if(prior?.state!=='confirmed' || !isDeepStrictEqual(prior.selection,selection)){
+          if(prior?.state!=='confirmed' || prior.tenant!==job.target.tenantId || prior.host!==job.target.host || !isDeepStrictEqual(prior.selection,selection)){
             end(job)
             return stopped('Ledger setup requires confirmed company creation for this exact revision.')
           }
@@ -217,7 +217,8 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
         // Only an acknowledgement already durable before this read can be reconciled.
         const before=inspecting ? operation.previous(selection,job.target) : undefined
         const checked=await (operation.inspect??(ledger?inspectLedger:inspectCreation))(job.target,selection,creation.profile(selection),
-          token,job.controller.signal,()=>valid(job))
+          token,job.controller.signal,()=>valid(job) &&
+            (cmd.action!=='ledger' || (!!pending && pending.expires>Date.now() && permitted())))
         if(!valid(job))throw Error()
         const prior=operation.previous(selection,job.target)
         if(before?.state==='acknowledged' && checked.matches && !checked.blockers.length &&
@@ -243,11 +244,12 @@ export function erpSession(select:(id:string,afterSetup?:boolean)=>LedgerScope|u
             return {state:'planned',plan,username}
           }
           const approval=randomUUID()
-          job.pending={action:ledger?'ledger':'create',approval,record:checked.record,expires:Date.now()+120000}
+          job.pending={action:ledger?'ledger':'create',initial:finding,approval,record:checked.record,expires:Date.now()+120000}
           job.busy=false
           return {state:'planned',plan,id:job.id,username,approval}
         }
         if(!pending || plan.matches || plan.blockers.length || !isDeepStrictEqual(pending.record,checked.record))throw Error()
+        if(cmd.action==='ledger' && (cmd.initial!==pending.initial || pending.initial!==finding))throw Error()
         const entry:Attempt={selection,host:job.target.host,tenant:job.target.tenantId,started:new Date().toISOString(),state:'pending'}
         let reserved=false, received=false, acknowledged=false
         try{

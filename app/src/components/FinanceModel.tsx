@@ -32,7 +32,7 @@ export function FinanceModel({revision,entity,open,view,refreshBuild}:{refreshBu
       <h3 tabIndex={-1}>Build history</h3>
       {progress.inspection && <small>Finance inspection · Revision {revision.version} · <time dateTime={progress.inspection.checkedAt}>
         {new Date(progress.inspection.checkedAt).toLocaleString()}</time>{progress.ledger && ' · '+ledgerFinding(progress.inspection)}</small>}
-      <p>{buildMessage(progress)}</p>
+      <p className={progress.inspection && !progress.ledger?'inspection-guidance':undefined}>{buildMessage(progress)}</p>
       {progress.inspection && <div className="finance-approval saved-settings"><ProposedLedger record={ledgerRecord(d)}/></div>}
       {view && revision.fingerprint!==view.fingerprint && <div>
         <p>Company dependencies changed. Review the processes and save a local draft before comparing Finance again.</p>

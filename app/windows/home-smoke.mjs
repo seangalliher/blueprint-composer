@@ -389,6 +389,8 @@ try {
     const requests=[]
     let recovery=false
     let emptyLedger=false
+    let allowEmpty=false
+    let approvedLedgerState
     const history=setup.getByRole('region',{name:'Build history'})
     await expect(history).toContainText('sandbox registration')
     await page.route('**/api/company-design/*',async route=>{
@@ -427,6 +429,7 @@ try {
     await page.route('**/api/erp-mcp',route=>{
       const request=route.request().postDataJSON()
       requests.push(request.action)
+      if(request.action==='ledger')approvedLedgerState=request.initial
       const replies={
         prepare:{state:'review',target,key:'test'},
         connect:{state:'waiting',id:'fake'},
@@ -439,8 +442,8 @@ try {
           matches:false,blockers:[],record:{Name:'Summit Components',LanguageId:'en-us',AddressStreet:'Example',
             AddressCity:'Denver',AddressState:'CO',AddressZipCode:'80202',AddressCountryRegionId:'USA'}}},
         create:{state:'created',entity:'SC01'},
-        inspectLedger:emptyLedger?{state:'planned',username:'example',plan:{
-          ledger:true,matches:false,blankLedger:true,blockers:['All four settings are empty. Ask the Finance owner to review the existing ledger before continuing.'],
+        inspectLedger:emptyLedger?{state:'planned',username:'example',...(allowEmpty?{id:'fake',approval:'ledger'}:{}),plan:{
+          ledger:true,matches:false,blankLedger:true,blockers:allowEmpty?[]:['A separate sandbox permission for this account, company and revision is required.'],
           record:{ChartOfAccounts:'Group',FiscalCalendar:'Fiscal',AccountingCurrency:'USD',ReportingCurrency:'USD'}}}:recovery?{state:'reconciled',entity:'SC01',ledger:true}:{state:'planned',username:'example',id:'fake',approval:'ledger',plan:{
           ledger:true,matches:false,blockers:[],record:{ChartOfAccounts:'Group',FiscalCalendar:'Fiscal',
             AccountingCurrency:'USD',ReportingCurrency:'USD'}}},
@@ -530,16 +533,38 @@ try {
     await expect(initialize).toBeEnabled()
     await expect(ledgerReview.locator('dl')).toHaveCSS('display','grid')
     await shot('Ledger-approval-simulated')
+    await button('Close review').click()
+    await expect.poll(()=>requests.at(-1)).toBe('cancel')
+    expect(requests.splice(5)).toEqual(['prepare','connect','status','inspectLedger','cancel'])
+    emptyLedger=true
+    allowEmpty=true
+    await button('Review Finance connection').click()
+    await button('Sign in to Finance').click()
+    await button('Inspect initial ledger').press('Enter')
+    await expect(ledgerReview.getByRole('heading',{name:'Configure the empty ledger'})).toBeFocused()
+    await expect(ledgerReview).toContainText('All four settings are empty')
+    await expect(ledgerReview).not.toContainText('confirmed it is absent')
+    const configure=button('Configure ledger for SC01 in Finance')
+    await expect(configure).toBeDisabled()
+    await ledgerReview.getByLabel(/I have authority to configure/).check()
+    await ledgerReview.getByLabel('Type SC01 to confirm').fill('ZZ99')
+    await expect(configure).toBeDisabled()
+    await ledgerReview.getByLabel('Type SC01 to confirm').fill('SC01')
+    await expect(configure).toBeEnabled()
+    await expect(history.locator('.inspection-guidance')).toBeHidden()
+    await shot('Ledger-configure-empty')
     if(process.argv.includes('--require-3d')){
       const model=reviewContext.locator('canvas')
       await expect(model).toBeVisible()
       await model.dispatchEvent('webglcontextlost')
       await expect(model).toHaveCount(0)
       await expect(reviewContext.getByRole('listitem')).toHaveText(['Record to report','Source to pay'])
-      await expect(initialize).toBeEnabled()
+      await expect(configure).toBeEnabled()
     }
-    await initialize.click()
+    emptyLedger=false
+    await configure.press('Enter')
     await expect(setup).toContainText('Verified the ledger for SC01')
+    expect(approvedLedgerState).toBe('blank')
     await expect(setup).toContainText('Account structures and number sequences still need setup')
     await expect(history).toContainText('last comparison found differences')
     await expect(history.getByText('Confirmed at setup')).toHaveCount(2)

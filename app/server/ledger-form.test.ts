@@ -26,6 +26,7 @@ function fixture(mode:string){
   let current:Attempt|undefined
   const session=randomUUID()
   const picked:(number|string)[]=[]
+  let ledgerReads=0
   const ledger={LegalEntityId:scope.entity,...ledgerRecord(scope)}
   const send:typeof fetch=async(url,init)=>{
     expect(url).toBe('https://demo.operations.dynamics.com/mcp')
@@ -60,8 +61,19 @@ function fixture(mode:string){
       if(q.includes(' FROM LegalEntities '))return rows({...companyRecord(scope,profile),AddressCountryRegionISOCode:'US'})
       expect(args.companyId).toBe(scope.entity)
       if(q.includes(' FROM Ledgers ')){
-        if(mode==='blank' || (mode==='blank on open' && opened))return rows({
-          LegalEntityId:scope.entity,ChartOfAccounts:'',FiscalCalendar:'',AccountingCurrency:'',ReportingCurrency:''})
+        ledgerReads++
+        const blank={LegalEntityId:scope.entity,ChartOfAccounts:'',FiscalCalendar:'',AccountingCurrency:'',ReportingCurrency:''}
+        if(!saves){
+          if(mode==='partial')return rows({...blank,ReportingCurrency:'USD'})
+          if(mode==='blank race' && step===4)return rows({...blank,FiscalCalendar:'Other'})
+          if(mode==='blank vanished' && opened)return rows()
+          if(mode==='missing becomes blank')return ledgerReads>1?rows(blank):rows()
+          if(mode==='late blank')return step===4?rows(blank):rows()
+          if(mode==='blank on open')return opened?rows(blank):rows()
+          if(mode==='blank disappears' && ledgerReads>1)return rows()
+          if(mode==='blank null')return rows({...blank,AccountingCurrency:null})
+          if(mode.startsWith('blank'))return rows(blank)
+        }
         if(mode==='late race' && step===4)return rows(ledger)
         if(mode==='interrupted' && saves && !interrupted){interrupted=true;throw Error()}
         if(mode==='conflict'||(mode==='drift'&&saves))return rows({...ledger,ChartOfAccounts:'Other'})
@@ -107,7 +119,7 @@ function fixture(mode:string){
   const run=erpSession(()=>scope,()=>target,async()=>account,undefined,undefined,{latest:()=>undefined,save:()=>{throw Error()}},undefined,{
     profile:()=>profile,enabled:()=>false,save:()=>{throw Error()},
     previous:()=>mode==='no receipt'?undefined:{state:'confirmed',host:target.host,tenant:target.tenantId,selection:scope,started:new Date().toISOString()},
-    ledger:{previous:()=>current,save:value=>{current=value},enabled:()=>true,
+    ledger:{previous:()=>current,save:value=>{current=value},enabled:()=>mode!=='blank disabled',
       inspected:(s,t,observation)=>{expect(s).toEqual(scope);expect(t).toEqual(target);inspections.push(observation)},
       inspect:(t,s,p,token,signal,valid)=>inspectLedger(t,s,p,token,signal,valid,send)},
   })
@@ -122,7 +134,7 @@ function fixture(mode:string){
   }
   return {run,review,inspections,lookups:()=>lookups,stats:()=>({opened,picked,saves,state:current?.state})}
 }
-it.each(['existing','conflict','missing tool','boolean','no receipt'])('keeps existing or ineligible ledgers untouched · %s',async mode=>{
+it.each(['existing','conflict','partial','blank disabled','missing tool','boolean','no receipt'])('keeps existing or ineligible ledgers untouched · %s',async mode=>{
   const f=fixture(mode)
   const result=await f.review()
   if(mode==='no receipt')expect(result.state).toBe('stopped')
@@ -133,38 +145,53 @@ it.each(['existing','conflict','missing tool','boolean','no receipt'])('keeps ex
   }
   expect(f.stats().opened).toBe(0)
 })
-it.each(['blank on open','race','late race'])('blocks a ledger that appears during setup · %s',async mode=>{
+it.each(['late blank','race','late race'])('blocks a ledger that appears during setup · %s',async mode=>{
   const f=fixture(mode)
   const first=await f.review()
   if(first.state!=='planned'||!first.approval)throw Error()
-  const command={action:'ledger',code:scope.entity,id:first.id,approval:first.approval,ownerConfirmed:true}
+  const command={action:'ledger',initial:'unseen',code:scope.entity,id:first.id,approval:first.approval,ownerConfirmed:true}
   expect((await f.run(command)).state).toBe('stopped')
-  expect(f.lookups()).toBe(mode==='late race'?4:0)
-  expect(f.stats()).toEqual({opened:1,saves:0,picked:mode==='late race'?[4,5,6,7]:[],state:'uncertain'})
+  expect(f.lookups()).toBe(mode==='late race'||mode==='late blank'?4:0)
+  expect(f.stats()).toEqual({opened:1,saves:0,picked:mode==='late race'||mode==='late blank'?[4,5,6,7]:[],state:'uncertain'})
   expect((await f.run(command)).state).toBe('stopped')
   const review=await f.review()
   if(review.state!=='planned')throw Error()
   expect(review.approval).toBeUndefined()
   expect(review.plan.attempt?.state).toBe('uncertain')
-  expect(review.plan.matches).toBe(mode!=='blank on open')
-  expect(review.plan.blankLedger===true).toBe(mode==='blank on open')
+  expect(review.plan.matches).toBe(mode!=='late blank')
+  expect(review.plan.blankLedger===true).toBe(mode==='late blank')
   expect(f.stats()).toMatchObject({opened:1,saves:0})
 })
-it('identifies four empty settings without offering to edit an existing ledger',async()=>{
-  const f=fixture('blank')
+it.each(['blank','blank null','blank on open'])('initializes only empty settings in the verified managed company · %s',async mode=>{
+  const f=fixture(mode)
   const result=await f.review()
-  if(result.state!=='planned')throw Error()
-  expect(f.inspections).toEqual([{finding:'blank',checkedAt:expect.any(String)}])
-  expect(result.plan).toMatchObject({matches:false,blankLedger:true})
-  expect(result.plan.blockers.join(' ')).toContain('four settings are empty')
-  expect(result.approval).toBeUndefined()
+  if(result.state!=='planned'||!result.approval)throw Error()
+  const initial=mode==='blank on open'?'unseen':'blank'
+  expect(f.inspections).toEqual([{finding:initial,checkedAt:expect.any(String)}])
+  expect(!!result.plan.blankLedger).toBe(initial==='blank')
   expect(f.stats()).toEqual({opened:0,picked:[],saves:0,state:undefined})
+  const command={action:'ledger',initial,code:scope.entity,id:result.id,approval:result.approval,ownerConfirmed:true}
+  expect(await f.run(command)).toMatchObject({state:'created',ledger:true})
+  expect((await f.run(command)).state).toBe('stopped')
+  expect(await f.review()).not.toHaveProperty('approval')
+  expect(f.stats()).toEqual({opened:1,picked:[4,5,6,7],saves:1,state:'confirmed'})
+})
+it.each(['blank disappears','missing becomes blank','blank wrong approval','blank vanished','blank race'])('refuses a changed or unreviewed initial state · %s',async mode=>{
+  const f=fixture(mode)
+  const result=await f.review()
+  if(result.state!=='planned'||!result.approval)throw Error()
+  const initial=result.plan.blankLedger && mode!=='blank wrong approval'?'blank':'unseen'
+  const command={action:'ledger',initial,code:scope.entity,id:result.id,approval:result.approval,ownerConfirmed:true}
+  expect((await f.run(command)).state).toBe('stopped')
+  const opened=mode==='blank vanished'||mode==='blank race'
+  expect(f.stats()).toMatchObject({opened:opened?1:0,saves:0,state:opened?'uncertain':undefined})
+  if(opened)expect(await f.review()).not.toHaveProperty('approval')
 })
 it.each(['interrupted','timeout','drift'])('reinspects the ledger without repeating a save · %s',async mode=>{
   const f=fixture(mode)
   const first=await f.review()
   if(first.state!=='planned'||!first.approval)throw Error()
-  const result=await f.run({action:'ledger',code:scope.entity,id:first.id,approval:first.approval,ownerConfirmed:true})
+  const result=await f.run({action:'ledger',initial:'unseen',code:scope.entity,id:first.id,approval:first.approval,ownerConfirmed:true})
   expect(result.state).toBe('stopped')
   expect(f.stats().state).toBe(mode==='timeout'?'uncertain':'acknowledged')
   const review=await f.review()
@@ -178,7 +205,7 @@ it.each(['state','state locked','state wrong company','state changed','state war
   const result=await f.review()
   if(result.state!=='planned'||!result.approval)throw Error()
   expect(result.plan.ledger).toBe(true)
-  const command={action:mode==='swapped action'?'create':'ledger',code:scope.entity,id:result.id,approval:result.approval,ownerConfirmed:true}
+  const command={action:mode==='swapped action'?'create':'ledger',...(mode!=='swapped action'?{initial:'unseen'}:{}),code:scope.entity,id:result.id,approval:result.approval,ownerConfirmed:true}
   const out=await f.run(command)
   const success=['state','ok','number','string'].includes(mode)
   expect(out.state).toBe(success?'created':'stopped')
