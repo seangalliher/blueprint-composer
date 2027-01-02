@@ -873,7 +873,7 @@ export function Portfolio() {
                 {score && <Suspense fallback="Opening scorecard…"><Scorecard process={p} blueprint={b} session={sessions[key]} onChange={s=>remember(old=>({...old,[key]:s}))} onClose={()=>setScore(false)}/></Suspense>}
               </article>
             }} previewIndustry={showLibraryView} scope={homeScope} groups={homeGroups}
-            chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([deskCompany,view.homeLibrary,!!view.returning,page==='Home'])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
+            chooseScope={(scope,groups)=>{scopeTo(scope);if(groups)setGroups(groups)}} recent={recentProcess} forget={forgetDesign} recentError={recentError} angles={angles} traceReturn={traceReturn} choice={directoryChoice} setChoice={chooseDirectory} plans={plans} refresh={()=>reload(x=>x+1)} spatial={flatCompany!==view.company} setSpatial={on=>showFlat(on?'':view.company)} key={JSON.stringify([deskCompany,view.homeLibrary,!!view.returning,page==='Home'||page==='Business Process Catalog'])} directory={directory} origins={data.origins} records={records} blueprints={blueprints}
             company={deskCompany} library={view.homeLibrary} selection={selectedRoom}
             layer={view.layer} stage={view.stage} simulate={invoiceComparison}
             diagram={(p,b)=><ProcessDiagram key={revisionKey(p)} blueprint={b} trail={trail(p)}
@@ -908,9 +908,9 @@ export function Portfolio() {
               disabled={busy || !!error} refresh={()=>reload(x=>x+1)}
               select={company=>go({page:'Home',company,homeLibrary:view.homeLibrary && (intent!=='create' || !!view.homeProcess),homeProcess:view.homeProcess})}
               open={(p,company)=>go({page:'Home',company:company ?? view.company,homeProcess:p.id})}/>}
-            guide={guide} visit={visitSample} go={page=>{
+            guide={guide} visit={visitSample} go={(page,catalogQuery='')=>{
               if(page==='Company model' && view.page==='Home' && view.homeProcess) setModelSelection({term:'',processId:view.homeProcess})
-              go({page,company:deskCompany,libraryOrigin:page==='Blueprint library' || page==='Settings'?view.libraryOrigin??browseFromCompany():undefined})
+              go({page,company:deskCompany,search:catalogQuery,libraryOrigin:page==='Blueprint library' || page==='Settings'?view.libraryOrigin??browseFromCompany():undefined})
             }} open={(p,tab,step,point)=>{
               if(step && tab==='Blueprint') trail(p).update({step,flow:false,lens:undefined})
               open(p,tab)

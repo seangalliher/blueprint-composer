@@ -87,6 +87,11 @@ export async function verifyTree(page,shot){
     await expect(selected).toHaveCount(1)
     await expect(row).toHaveAttribute('aria-current','true')
     await expect(title).toHaveText(name)
+    const details=page.locator('.desk-body > section:not(.desk-tree)')
+    await expect(details.locator('button:visible:enabled, [role=status]:visible').first(),name+' needs an action or an explanation').toBeVisible()
+    if((await row.getAttribute('data-model-item')).startsWith('process:')){
+      await expect(details.getByRole('button',{name:/^(Full model|Finance configuration)$/})).toHaveCount(0)
+    }
     await expect(canvas.locator('.desk-path > :last-child')).toHaveText(name)
     await expect(canvas).toHaveAttribute('data-focus-item',await row.getAttribute('data-model-item'))
     expect(new URL(page.url()).pathname).toBe(new URL(initial).pathname)
@@ -128,7 +133,16 @@ export async function verifyTree(page,shot){
       await expect(canvas.locator('.scene-floors button')).toHaveText(['Floor 1 · Record to report · No processes yet'])
       await expect(canvas.locator('.room-grid')).toHaveCount(0)
       if(process.argv.includes('--require-3d'))await expect(canvas.locator('.company-cutaway canvas')).toHaveAttribute('data-solid-floors','1',{timeout:15000})
+      await expect(button('Add a process')).toBeInViewport()
       await shot('Tree-empty-area')
+      await button('Add a process').click()
+      await expect(page.getByLabel('Find catalog process')).toHaveValue('Record to report')
+      await expect(page.locator('.desk-bar h1')).toHaveText('Summit Components')
+      await expect(page.locator('.desk-tool')).toContainText('review it for Summit Components')
+      await expect(row).toHaveAttribute('data-model-item',key)
+      await expect(row).toHaveAttribute('aria-current','true')
+      await row.click()
+      await check(row,name)
     }
     const arrow=row.locator('..').locator('.model-arrow')
     if(await arrow.count()){
