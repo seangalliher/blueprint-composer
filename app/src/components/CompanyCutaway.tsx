@@ -86,7 +86,7 @@ function Transfer({leg,d}:{leg:Leg;d:string}){
 
 export function CompanyCutaway({operating,compact,showPlanned,company,angles,overlay,counts,routes,leg,shared,area,highlight,focusAreas,areas,local,visible,designs,selected,select,inspect}:{
   compact?:boolean
-  operating?:{summit?:boolean; waiting?:number; room?:string; follow?:()=>void}
+  operating?:{summit?:boolean; missed?:boolean; waiting?:number; room?:string; follow?:()=>void}
   showPlanned?:boolean
   company:string
   angles:RefObject<Map<string,number>>
@@ -233,7 +233,7 @@ export function CompanyCutaway({operating,compact,showPlanned,company,angles,ove
         </button>
       })}
       <div className="scene-floors">
-        {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} data-late={summit && floor.name==='Finance'} onClick={()=>inspect(floor.name)} data-selected={floor.highlighted || floor.name===highlight || floor.rooms.some(room=>room.id===selected && room.matched)}>
+        {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} data-late={summit && operating?.missed!==false && floor.name==='Finance'} onClick={()=>inspect(floor.name)} data-selected={floor.highlighted || floor.name===highlight || floor.rooms.some(room=>room.id===selected && room.matched)}>
           {operating?String(floor.level).padStart(2,'0')+'  ':'Floor '+floor.level+' · '}{floor.name}{!floor.rooms.length && " · No processes yet"}
         </button>)}
       </div>
