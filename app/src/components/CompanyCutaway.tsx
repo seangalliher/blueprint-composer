@@ -221,7 +221,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
       })}
       <div className="scene-floors">
         {levels.filter(f=>showPlanned || f.rooms.length).map(floor=><button key={floor.level} onClick={()=>inspect(floor.name)} data-selected={floor.name===highlight || floor.rooms.some(room=>room.id===selected && room.matched)}>
-          Floor {floor.level} · {floor.name}{!floor.rooms.length && " · Planned"}
+          Floor {floor.level} · {floor.name}{!floor.rooms.length && " · No processes yet"}
         </button>)}
       </div>
     </div>
@@ -242,7 +242,7 @@ export function CompanyCutaway({compact,showPlanned,company,angles,overlay,count
     {floors.map(floor=>{
       const rooms=floor.rooms.filter(room=>room.matched)
       if(showPlanned && !floor.rooms.length)return <section key={floor.name} aria-label={floor.name}>
-        <h3>Floor {floor.level} · {floor.name}</h3>
+        <h3>Floor {floor.level} · {floor.name} · No processes yet</h3>
         <button onClick={()=>inspect(floor.name)}>Review planned settings</button>
       </section>
       if(!rooms.length)return null

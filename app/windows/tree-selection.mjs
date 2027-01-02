@@ -63,6 +63,15 @@ export async function verifyLargeEnterprise(browser,url){
   }
 }
 
+// Compare the rendered interiors to the saved model before the invoice was added.
+export async function verifySolidFloors(page,savedAreas){
+  const scene=page.locator('.company-cutaway')
+  const labels=savedAreas.map((area,i)=>
+    'Floor '+(i+1)+' · '+area+(area==='Source to pay'?'':' · No processes yet'))
+  await expect(scene.locator('.scene-floors button')).toHaveText(labels)
+  await expect(scene.locator('canvas')).toHaveAttribute('data-solid-floors',savedAreas.map((_,i)=>i+1).join(','))
+}
+
 // Run in the disposable Core Finance company after adopting its invoice process.
 export async function verifyTree(page,shot){
   const tree=page.locator('.explorer-model')

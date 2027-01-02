@@ -1,5 +1,5 @@
 // Run after npm run build. Only a disposable local workspace is used.
-import { verifyLargeEnterprise, verifyTree } from './tree-selection.mjs'
+import { verifyLargeEnterprise, verifySolidFloors, verifyTree } from './tree-selection.mjs'
 import { checkAccess } from './accessibility-check.mjs'
 import { chromium, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
@@ -445,12 +445,15 @@ try {
       await expect(page.locator('.company-cutaway canvas')).toHaveAttribute('data-interiors','summit',{timeout:15000})
       const modelCanvas=page.locator('.company-cutaway canvas')
       await expect(modelCanvas).toHaveAttribute('data-layout','assembled')
+      await verifySolidFloors(page,savedAreas)
       await button('Separate floors').press('Enter')
       await expect(modelCanvas).toHaveAttribute('data-layout','separated')
+      await verifySolidFloors(page,savedAreas)
       await expect(page.locator('.room-grid [aria-pressed=true]')).toContainText('Invoice exception triage')
       await button('Assemble floors').press('Enter')
       await expect(modelCanvas).toHaveAttribute('data-layout','assembled')
-      await page.getByRole('button',{name:'Floor 1 · Record to report · Planned'}).click()
+      await verifySolidFloors(page,savedAreas)
+      await page.getByRole('button',{name:'Floor 1 · Record to report · No processes yet'}).click()
       await expect(field('Chart of accounts')).toBeFocused()
       await page.keyboard.press('Escape')
     }
