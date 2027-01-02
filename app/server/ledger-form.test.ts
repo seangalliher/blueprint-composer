@@ -24,6 +24,7 @@ const properties={
 function fixture(mode:string){
   let opened=0,saves=0,step=0,interrupted=false
   let current:Attempt|undefined
+  const session=randomUUID()
   const picked:(number|string)[]=[]
   const ledger={LegalEntityId:scope.entity,...ledgerRecord(scope)}
   const send:typeof fetch=async(url,init)=>{
@@ -38,6 +39,21 @@ function fixture(mode:string){
     })).filter(t=>mode!=='missing tool'||t.name!=='form_save_form')})
     const reply=(Result:unknown)=>result({content:[{type:'text',text:JSON.stringify({Result})}]})
     const rows=(...Value:unknown[])=>reply({Value})
+    function form(Result:unknown){
+      if(!mode.startsWith('state'))return reply(Result)
+      const control={HasLookup:true,IsEditable:mode!=='state locked'}
+      const lookup=typeof Result==='object'
+      const Form=lookup
+        ? {Grid:{[mode==='state wrong grid'?'Other':'Grid']:Result}}
+        : {ReferenceGroup:{Ledger_ChartOfAccounts:control,Ledger_FiscalCalendar:control},
+          Tab:{Currency:{Children:{Input:{Ledger_AccountingCurrency:control,Ledger_ReportingCurrency:control}}}}}
+      return result({content:[{type:'text',text:JSON.stringify({
+        Result:lookup?'Lookup opened':Result,SessionId:lookup&&mode==='state changed'?randomUUID():session,
+        FormState:{Name:'Ledger',Company:mode==='state wrong company'?'OTHER':scope.entity.toLowerCase(),Form},
+        Context:{controlValueFormatSettings:{},Guidance:'Example'},DeepLinks:[{Url:'https://example.invalid',Label:'Example'}],
+        ...(mode==='state warning'?{Messages:[{Type:'Warning'}]}:{}),
+      })}]})
+    }
     const args=params.arguments
     if(params.name==='data_find_entities_sql'){
       const q=args.sqlExpression
@@ -56,30 +72,30 @@ function fixture(mode:string){
       expect(current?.state).toBe('pending')
       expect(args).toEqual({name:'Ledger',type:'Display',companyId:scope.entity})
       opened++
-      return reply('Ledger')
+      return form('Ledger')
     }
     const [name,want]=Object.entries(ledgerRecord(scope))[step]??[]
     const column=step<2?'SysGen_Name':'Sel'
     const row=(index:number,value:string)=>({RowNumber:String(index),Values:{[column]:value}})
     if(params.name==='form_open_lookup'){
       expect(args.lookupName).toBe('Ledger_'+name)
-      return reply({Rows:[row(0,'Wrong')]})
+      return form({Rows:[row(0,'Wrong')]})
     }
     if(params.name==='form_filter_grid'){
       expect(args).toEqual({gridName:'Grid',gridColumnName:column,gridColumnValue:want})
-      if(mode==='missing row')return reply({Rows:[row(0,'Wrong')]})
-      if(mode==='duplicate')return reply({Rows:[row(1,want),row(2,want)]})
-      return reply({Rows:[row(0,'Wrong'),row(step+4,want)]})
+      if(mode==='missing row')return form({Rows:[row(0,'Wrong')]})
+      if(mode==='duplicate')return form({Rows:[row(1,want),row(2,want)]})
+      return form({Rows:[row(0,'Wrong'),row(step+4,want)]})
     }
     if(params.name==='form_select_grid_row'){
       picked.push(args.rowNumber)
       step++
-      return reply('Selected')
+      return form('Selected')
     }
     if(params.name==='form_save_form'){
       saves++
       if(mode==='timeout')throw Error()
-      return reply(mode==='wrong form'?'Form _form saved successfully':'Form Ledger_form saved successfully')
+      return form(mode==='wrong form'?'Form _form saved successfully':'Form Ledger_form saved successfully')
     }
     throw Error()
   }
@@ -124,17 +140,17 @@ it.each(['interrupted','timeout','drift'])('reinspects the ledger without repeat
   expect(await f.review()).not.toHaveProperty('approval')
   expect(f.stats()).toMatchObject({opened:1,saves:1})
 })
-it.each(['ok','string','number','wrong form','race','drift','duplicate','missing row','timeout','swapped action'])('checks all lookups and reconciles once · %s',async mode=>{
+it.each(['state','state locked','state wrong company','state changed','state warning','state wrong grid','ok','string','number','wrong form','race','drift','duplicate','missing row','timeout','swapped action'])('checks all lookups and reconciles once · %s',async mode=>{
   const f=fixture(mode)
   const result=await f.review()
   if(result.state!=='planned'||!result.approval)throw Error()
   expect(result.plan.ledger).toBe(true)
   const command={action:mode==='swapped action'?'create':'ledger',code:scope.entity,id:result.id,approval:result.approval,ownerConfirmed:true}
   const out=await f.run(command)
-  const success=['ok','number','string'].includes(mode)
+  const success=['state','ok','number','string'].includes(mode)
   expect(out.state).toBe(success?'created':'stopped')
   if(success)expect(f.stats()).toEqual({opened:1,saves:1,picked:mode==='string'?['4','5','6','7']:[4,5,6,7],state:'confirmed'})
   else expect(f.stats().state).not.toBe('confirmed')
   expect((await f.run(command)).state).toBe('stopped')
-  expect(f.stats().saves).toBe(['ok','number','string','wrong form','drift','timeout'].includes(mode)?1:0)
+  expect(f.stats().saves).toBe(['state','ok','number','string','wrong form','drift','timeout'].includes(mode)?1:0)
 })
