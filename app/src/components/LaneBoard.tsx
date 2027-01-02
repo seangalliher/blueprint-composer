@@ -41,12 +41,14 @@ export function LaneBoard({
   move,
   studio = false,
   prices,
+  visits,
 }: Context & {
   blueprint: Blueprint
   selected: string
   select: (id: string) => void
   studio?: boolean
   prices?:Map<string,string>
+  visits?:ReadonlySet<string>
   move?: (id: string, lane: string) => void
 }) {
   const uid = useId().replaceAll(':', '')
@@ -142,7 +144,7 @@ export function LaneBoard({
   return (
     <div className="lane-board" data-edit={!!move}>
       <div className="lane-tools">
-        <div className="lane-layers">
+        {!visits && <div className="lane-layers">
           {layers.map((l) => {
             const Icon = icons[l],
               hits = matches(l)
@@ -170,7 +172,8 @@ export function LaneBoard({
             )
           })}
           <LayerMenu blueprint={b} selected={selected} />
-        </div>
+        </div>}
+        {visits && <strong>Reported visits · Blueprint v{b.version}</strong>}
         <div>
           <button
             title="Zoom out"
@@ -209,7 +212,7 @@ export function LaneBoard({
         data-insight={layer === 'Cost' || layer === 'Controls' || layer === 'Readiness'}
         aria-live="polite"
       >
-        {description}
+        {visits ? visits.has(selected)?'Recorded step · '+b.nodes.find(n=>n.id===selected)?.label:'No recorded visit to this step' : description}
       </div>
       <div ref={pane} className="lane-scroll" data-pinned={pinnedWidth > 0} style={{scrollPaddingLeft: pinnedWidth + 6}} role="region" aria-label="Process swimlanes" tabIndex={0}>
         <div
@@ -282,6 +285,7 @@ export function LaneBoard({
                   const card = event.currentTarget
                   if (card.matches(':focus-visible')) card.scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'})
                 }}
+                data-visited={visits?.has(n.id)}
                 data-kind={n.kind}
                 data-dim={layer && !(overlay ? overlay.hits.has(n.id) : tags.includes(layer as Layer))}
                 data-layer={layer && tags.includes(layer as Layer) ? layer : tags[0]}

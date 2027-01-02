@@ -26,6 +26,7 @@ import { CompanyGoals } from './CompanyGoals'
 import { Comparison } from './WhatIf'
 import { StageCanvas } from './StageCanvas'
 import './Operate.css'
+import { OperatingView } from './OperatingView'
 import { PerformanceCanvas } from './PerformanceCanvas'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
@@ -127,6 +128,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
   const [result,inspectResult]=useState<string>()
   const [term,search]=useState('')
   const [reveal,revealItem]=useState(0)
+  const [operateActions,placeActions]=useState<HTMLDivElement|null>(null)
   const [assumptionsPanel,placeAssumptions]=useState<HTMLDivElement|null>(null)
   const inspectorRef=useRef<HTMLElement>(null)
   const canvasRef=useRef<HTMLDivElement>(null)
@@ -612,9 +614,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
         inspectorRef.current?.scrollTo({top:0})
       }}/>}
       <div className="desk-actions"><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
-        {operating && (current || operatingRooms.length ?
-          <button className="desk-add" onClick={()=>showLayer('Strategy')}>Review goals <ArrowRight/></button> :
-          <button className="desk-add" onClick={()=>go('Business Process Catalog',areaFocus)}>Add a process <ArrowRight/></button>)}
+        {operating && <div ref={placeActions}/>}
       </div>
     </div>
     <div className="studio-split desk-body" data-layer={layer}>
@@ -649,8 +649,13 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
             {!current && !object && picked.key!=='company' && picked.title!==floor && <><ChevronRight/><span>{picked.title}</span></>}
           </div>
           {operating && <PerformanceCanvas company={org} goals={goals} local={local} blueprints={blueprints} areas={areas}
-            scope={{area:areaFocus,process:current?.id}} select={selectForStage} frame={(details,period)=><>
-            <div className="operate-model" data-single={!!current && operatingRooms.length===1}>
+            scope={{area:areaFocus,process:current?.id}} select={selectForStage} frame={(details,period,row)=>
+            <OperatingView key={JSON.stringify([company,current?.id,current?.version,design?.version,row?.reference,row?.stage])}
+              row={row} process={current} design={design} panel={operateActions} details={details}
+              single={!!current && operatingRooms.length===1}
+              action={current || operatingRooms.length ?
+                <button className="desk-add" onClick={()=>showLayer('Strategy')}>Review goals <ArrowRight/></button> :
+                <button className="desk-add" onClick={()=>go('Business Process Catalog',areaFocus)}>Add a process <ArrowRight/></button>}>
             <h2 className="sr-only">Business areas and processes</h2>
             {current && showMap ? <CompanyProcessMap processes={scopedMatches} links={handoffs.links} selected={current.id}
                 choose={selectForStage} failed={handoffs.failed}/> :
@@ -660,9 +665,7 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
                 areas={areas} local={local} visible={operatingRooms} designs={blueprints}
                 selected={current?.id} inspect={inspectOperatingFloor} select={selectForStage}/> :
               <div className="desk-empty"><Building/></div>}
-            </div>
-            <div className="stage-canvas" data-stage-content={stage}>{details}</div>
-          </>}/>}
+            </OperatingView>}/>}
           {stageView && stage!=='Operate' && <div className="stage-canvas" data-stage-content={stage}>
             {stage==='Simulate' && current && design ?
                 <Comparison key={JSON.stringify([company,current.id,current.version,design.id,design.version])}

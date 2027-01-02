@@ -10,13 +10,13 @@ import { useReports } from './useReports'
 
 type Entry={companyId:string;p:ManagedProcess;b?:Blueprint}
 
-type Frame=(details:ReactNode,period?:ReturnType<typeof roomPeriod>)=>ReactNode
+type Frame=(details:ReactNode,period?:ReturnType<typeof roomPeriod>,row?:ReturnType<typeof goalEvidence>[number])=>ReactNode
 const detailsOnly:Frame=details=>details
 
 function RoomResults({entry,trace,operate,frame}:{entry:Entry;trace?:GoalTrace;operate:boolean;frame?:Frame}){
   const focused=!!frame
-  const display:Frame=(content,period)=>frame
-    ? frame(<section className="canvas-results room-result" aria-label="Performance by business area">{content}</section>,period)
+  const display:Frame=(content,period,row)=>frame
+    ? frame(<section className="canvas-results room-result" aria-label="Performance by business area">{content}</section>,period,row)
     : content
   const journal=useReports(entry.p.id)
   const [now]=useState(Date.now)
@@ -31,6 +31,7 @@ function RoomResults({entry,trace,operate,frame}:{entry:Entry;trace?:GoalTrace;o
   const period=focused ? roomPeriod(targets,now) : undefined
   const primary=period && targets.length===1
     ? targets[0].reports.find(r=>r.review.end===period.end)?.review : undefined
+  const report=primary && rows.find(r=>r.reviews.includes(primary))
   const percent=primary?.unit.endsWith('(%)')?'%':''
   const summary=!hasReviews?'No results yet':!period?'Check the review context':
     entry.p.name+(period.missed ? targets.length===1?' missed its target':' missed a target':
@@ -61,7 +62,7 @@ function RoomResults({entry,trace,operate,frame}:{entry:Entry;trace?:GoalTrace;o
         })}
       </div>
     })}
-  </>,period)
+  </>,period,report)
 }
 
 export function PerformanceCanvas({company,goals,local,blueprints,areas,select,scope,frame=detailsOnly}:{
