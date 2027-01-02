@@ -6,6 +6,12 @@ export async function returnJourney(page, base, reader) {
   const button = (name) => page.getByRole('button', { name, exact: true }).first()
   const press = (key) => page.keyboard.press(key)
   let total = 0
+  async function checkAfterSkipLink() {
+    // The sidebar toggle precedes Home when there is room for it.
+    const toggle = page.getByRole('button', { name: /^(Expand|Collapse) navigation$/ })
+    const next = (await toggle.isVisible()) ? toggle : button('Home')
+    assert(await next.evaluate((el) => el === document.activeElement), 'Unexpected first control')
+  }
   async function reach(target, phrase, key = 'Enter') {
     await target.waitFor({ state: 'visible' })
     let count = 0
@@ -20,12 +26,8 @@ export async function returnJourney(page, base, reader) {
       count++
       await wait(180)
       if (!(await target.evaluate((el) => el === document.activeElement))) {
-        // Browse mode may already start at the first link. Only permit a return
-        // from the immediately following Home control, never a focus jump.
-        assert(
-          await button('Home').evaluate((el) => el === document.activeElement),
-          'Unexpected first control',
-        )
+        // Browse mode may already start on the link. Only allow one reverse Tab.
+        await checkAfterSkipLink()
         await reader.clearSpokenPhraseLog()
         await reader.press('Shift+Tab', { capture: 'all', captureOptions: { initialTimeout: 2200 } })
         await wait(180)
@@ -33,7 +35,7 @@ export async function returnJourney(page, base, reader) {
           await target.evaluate((el) => el === document.activeElement),
           'Reverse Tab missed the skip link',
         )
-        console.log('NVDA reached first link by reverse Tab from Home')
+        console.log('NVDA reached first link by reverse Tab from the adjacent control')
       }
     }
     while (!(await target.evaluate((el) => el === document.activeElement && document.hasFocus()))) {
@@ -44,6 +46,13 @@ export async function returnJourney(page, base, reader) {
         await reader.press('Tab', { capture: 'all', captureOptions: { initialTimeout: 1800 } })
         await wait(250)
       } else await press('Tab')
+    }
+    if (!reader && phrase === 'skip to processes') {
+      // Exercise the NVDA fallback with the full sidebar and the narrow layout.
+      await press('Tab')
+      await checkAfterSkipLink()
+      await press('Shift+Tab')
+      assert(await target.evaluate((el) => el === document.activeElement), 'Reverse Tab missed the skip link')
     }
     total += count
     console.log('Tab stops', count, phrase)

@@ -316,6 +316,10 @@ actual Tab order through source review, manager approval and advisory agent
 selection, then reloads the portfolio and checks that both branches survived.
 The harness supplies the file and reopens the page directly. The keyboard
 rehearsal repeats the final navigation in forced colors at 640 × 425.
+On each reload the keyboard check tabs from **Skip to processes** to the
+navigation toggle (Home on narrow screens) and back. NVDA can start on
+the link itself, so the speech check allows one reverse Tab from that
+same control and verifies the announcement.
 The speech run repeats individual Tab events to capture announcements.
 Counts cover forward navigation only and exclude speech capture repeats.
 Keep the automated result separate from participant observations.
