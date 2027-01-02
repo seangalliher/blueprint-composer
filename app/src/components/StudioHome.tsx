@@ -184,7 +184,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   }
   const matches=(s:string)=>s.toLowerCase().includes(term.trim().toLowerCase())
   const companyName=org && companyLabel(org)
-  const stepTitle=library?'Blueprint Library':companyName
+  const stepTitle=library?(company?'Add a shared process':'Company blueprints and shared processes'):companyName
   if(sample) return <section className="studio-home"><h1>Northwind</h1><p>Explore the sample organization without changing your companies.</p>
     <button onClick={visit}>Start guided tour</button><button onClick={()=>go('Company model')}>Explore company model</button></section>
   const browse=<button onClick={()=>go('Blueprint library')}><Boxes/>All library designs</button>
@@ -195,7 +195,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     <div className="studio-paths">
       <div><FileText/><p>Turn your own procedure into an editable process.</p>{guide}</div>
       <div><BookOpen/><p>Find a Dynamics 365 process by business area.</p><button onClick={()=>go('Business Process Catalog')}>Browse catalog <ArrowRight/></button></div>
-      <div><Boxes/><p>Choose a company blueprint or adapt a shared process.</p><button onClick={()=>navigate('',true)}>Explore blueprints <ArrowRight/></button></div>
+      <div><Boxes/><p>Choose a company blueprint or adapt a shared process.</p><button onClick={()=>go('Blueprint library')}>Explore blueprints <ArrowRight/></button></div>
     </div>
   </section>
   if (!company && !library) {
@@ -260,7 +260,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
     </section>}
     {!query && (companies.length ? newWork : <div className="home-links">
       <button onClick={visit}><Compass/>Take a guided tour</button>
-      <button onClick={()=>navigate('',true)}><Boxes/>Explore blueprints</button>
+      <button onClick={()=>go('Blueprint library')}><Boxes/>Explore blueprints</button>
       <button onClick={()=>go('Business Process Catalog')}><BookOpen/>Browse catalog</button>
       {guide}
     </div>)}
@@ -610,7 +610,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
         </div>
         </div>
         <footer>
-          <button aria-pressed={library} onClick={()=>navigate(company,true)}><BookOpen/>Blueprint Library</button>
+          <button aria-pressed={library} onClick={()=>go('Blueprint library')}><BookOpen/>Blueprint Library</button>
           <button onClick={()=>go('Settings')}><Settings/>Settings</button>
         </footer>
       </section>

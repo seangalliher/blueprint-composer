@@ -1,0 +1,38 @@
+.library-map { margin-block: 1rem; }
+.pf .library-map .process-path { display:flex; flex-direction:row; gap:.5rem; align-items:center; flex-wrap:wrap }
+.library-map h3 { margin: .6rem 0 }
+.library-grid {
+  display:grid; gap: .85rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  padding:1rem; border:1px solid var(--pbc-border); border-radius:14px; margin-top:.45rem;
+  background:radial-gradient(var(--pbc-border) .8px,transparent 1px) center/16px 16px var(--pbc-bg);
+}
+.pf .library-map .library-grid button.library-node {
+  --pbc-library-ink:var(--pbc-accent);
+  display:grid; grid-template-columns:auto 1fr auto; text-align:left; align-items:center; gap:.4rem;
+  padding:.75rem; border-radius:12px; color:var(--pbc-text); white-space:normal; overflow-wrap:anywhere;
+  background:var(--pbc-library-surface);
+  border:1px solid var(--pbc-library-outline);
+}
+.pf .library-map .library-grid button.library-node[data-hue="1"] { --pbc-library-ink:var(--pbc-link) }
+.pf .library-map .library-grid button.library-node[data-hue="2"] { --pbc-library-ink:var(--pbc-lilac) }
+.pf .library-map .library-grid button.library-node[data-hue="3"] { --pbc-library-ink:var(--pbc-warning) }
+.pf .library-map .library-grid button.library-node[data-hue="4"] { --pbc-library-ink:var(--pbc-mint) }
+.pf .library-map .library-grid button.library-node:is(:hover,:focus-visible) {
+  background:var(--pbc-library-hover); border-color:var(--pbc-library-ink);
+}
+.pf .library-map .library-grid button.library-node svg:first-child {
+  background:var(--pbc-surface); padding:6px; border-radius:8px; width:31px; height:31px;
+}
+.pf .library-map .library-grid button.library-node small {
+  grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; color:var(--pbc-text)
+}
+.library-node small span:first-child {background:var(--pbc-surface);border-radius:1rem;padding:.2rem .5rem}
+
+.pf .library-browser .pf-tools { margin: .5rem 0 }
+.pf .library-browser h2 { margin: 0 }
+.pf .library-browser .pf-tools input[type=search] { flex: 1 1 14rem }
+.pf .library-browser .pf-tools button, .pf .library-sources :is(button,a) { min-height: 36px }
+.pf .library-sources a { border:0; font-size:.88rem; background:transparent }
+.pf .library-sources a:first-of-type { margin-inline-start:auto }
+.pf .library-map .process-path button { min-height:32px }
+.pf .library-browser .library-map { margin:.6rem 0 1rem }

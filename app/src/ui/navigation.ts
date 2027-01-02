@@ -94,3 +94,15 @@ export function resolveRevision<Revision extends RevisionReference>(revisions: R
 export function sameRevision(left?: RevisionReference, right?: RevisionReference): boolean {
   return left?.id === right?.id && left?.version === right?.version
 }
+// Older portfolio editors linked back to a second workspace catalog. Preserve
+// pinned records, malformed-link diagnostics and the standalone editor.
+export function processMapReturn(search: string) {
+  const query = new URLSearchParams(search)
+  if (query.get('from') !== 'portfolio' || query.get('view') !== 'processes' ||
+    query.getAll('from').length !== 1 || [...query.keys()].some(k=>!['from','view','theme'].includes(k)) ||
+    parseNavigation(search).error) return undefined
+  const target = new URLSearchParams({ view:'portfolio', section:'Portfolio' })
+  const theme = query.get('theme')
+  if (theme === 'light' || theme === 'dark') target.set('theme', theme)
+  return '?'+target.toString()
+}

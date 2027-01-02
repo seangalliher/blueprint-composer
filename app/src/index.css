@@ -281,3 +281,9 @@ pre,
     scroll-behavior: auto !important;
   }
 }
+
+.library-node {
+  --pbc-library-surface: color-mix(in srgb,var(--pbc-library-ink) 10%,var(--pbc-surface));
+  --pbc-library-outline: color-mix(in srgb,var(--pbc-library-ink) 54%,var(--pbc-border));
+  --pbc-library-hover: color-mix(in srgb,var(--pbc-library-ink) 18%,var(--pbc-surface));
+}
