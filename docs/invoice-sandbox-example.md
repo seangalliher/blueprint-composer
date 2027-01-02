@@ -44,6 +44,8 @@ The workflow only records advice. No one receives a message. Studio support for 
 
 ## If a test stops unexpectedly
 
+**Previous Studio checks** includes the latest 50 drafts for this company plus older test requests whose shutdown remains unconfirmed. A recorded result can still need a shutdown check. The process view filters this same history to the selected process. Review the company view for warnings across processes.
+
 Reopen the company and check **Finance configuration → Previous Studio checks**. Composer saves the request before activation and records the run request, note observation and confirmed shutdown separately. These entries do not contain the invoice or order number. A request only shows intent. A note observation alone cannot prove shutdown. If the workflow state is uncertain, check the linked workflow in the original sandbox immediately and disable it if active. If creation stopped before the link was saved, use the generated workflow name in the recovery notice to search Studio.
 
 Check the run history before acknowledging recovery. Acknowledgment clears the local warning. It does not run, disable or verify a workflow, or turn an interrupted test into a completed receipt. Never repeat an uncertain request.

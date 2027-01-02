@@ -3714,9 +3714,13 @@ export class BlueprintStore {
 
   invoiceChecks(company:string){
     // Completed receipts replace the draft data, so only incomplete attempts join.
+    // Older requests without confirmed shutdown still need operator attention.
     return this.database.prepare(`SELECT c.data,a.evidence FROM company_invoice_checks c
       LEFT JOIN invoice_check_attempts a ON c.url=a.url AND c.data=a.draft
-      WHERE c.company=? ORDER BY c.rowid DESC LIMIT 50`).all(company).map(row=>{
+      WHERE c.company=? AND (
+        c.rowid IN (SELECT rowid FROM company_invoice_checks WHERE company=? ORDER BY rowid DESC LIMIT 50)
+        OR (a.url IS NOT NULL AND json_extract(a.evidence,'$.disabledAt') IS NULL)
+      ) ORDER BY c.rowid DESC`).all(company,company).map(row=>{
         const receipt=checkReceipt.parse(JSON.parse(String(row.data)))
         return row.evidence==null?receipt:{...receipt,attempt:invoiceAttempt.parse(JSON.parse(String(row.evidence)))}
       })
