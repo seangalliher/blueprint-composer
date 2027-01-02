@@ -113,4 +113,4 @@ it.runIf(process.platform==='win32')('protects the MSAL cache with current-user 
   expect(()=>windowsProtection('Unprotect',bytes,'1'.repeat(64))).toThrow('Windows protection failed')
   first.forget()
   expect(first.status()).toBeUndefined()
-},30000)
+},130000)

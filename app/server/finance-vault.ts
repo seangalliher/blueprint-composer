@@ -22,12 +22,14 @@ export function windowsProtection(action:'Protect'|'Unprotect', input:Uint8Array
     '$bytes=[Security.Cryptography.ProtectedData]::'+action+'($data.ToArray(),$entropy,[Security.Cryptography.DataProtectionScope]::CurrentUser)',
     '[Console]::OpenStandardOutput().Write($bytes,0,$bytes.Length)',
   ].join(';')
+  // A cold Windows PowerShell start can exceed ten seconds under load.
   const result=spawnSync(join(root,'System32','WindowsPowerShell','v1.0','powershell.exe'),
     ['-NoProfile','-NonInteractive','-NoLogo','-Command',script],{
       env:{SYSTEMROOT:root,WINDIR:root,LOCALAPPDATA:process.env.LOCALAPPDATA,USERPROFILE:process.env.USERPROFILE,
         TEMP:process.env.TEMP,TMP:process.env.TMP},
-      input,windowsHide:true,maxBuffer:2_000_000,timeout:10_000,
+      input,windowsHide:true,maxBuffer:2_000_000,timeout:30_000,
     })
+  if(result.error && 'code' in result.error && result.error.code==='ETIMEDOUT')throw Error('Windows protection timed out')
   if(result.status!==0 || result.error || !result.stdout?.length || result.stderr?.length)throw Error('Windows protection failed')
   return result.stdout
 }
