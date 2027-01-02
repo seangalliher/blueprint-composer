@@ -827,7 +827,14 @@ export function StudioHome({recentCompany,homeQuery,findCompany,homeList,setHome
           {picked.key!=='company' && picked.children?.map(node=><button key={node.key} onClick={()=>choose(node)}>{node.title}<ArrowRight/></button>)}
           {picked.rooms?.map(id=>local.find(p=>p.id===id)).map(p=>p && <button key={p.id} onClick={()=>select(p.id)}>{p.name}<ArrowRight/></button>)}
           {picked.key==='performance' && !local.length && <p>No results yet</p>}
-        </section>:object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:<section className="desk-overview" aria-label="Selected design">
+        </section>:object?<ObjectInspector item={object} select={select} step={(p,id)=>open(p,'Blueprint',id)}/>:selection?inspector:
+          seePlan && plan?.revision && !local.length && !floor && planned.length>0 && picked.key==='company' ?
+          <section className="desk-overview" aria-label="Selected design">
+            <strong>{companyName} · {org?.entity}</strong>
+            <h2>Planned business areas</h2>
+            <FinancePreview saved disabled paths={planned} toggle={inspectSettings}/>
+            <p>Dynamics 365 Finance · Revision {plan.revision.version}</p>
+          </section>:<section className="desk-overview" aria-label="Selected design">
           <strong>{floor?'Business area':org?.entity?'Legal entity · '+org.entity:'Company · Local model'}</strong>
           <h2>{floor || companyName}</h2>
           {scopedMatches.filter(p=>checks.rooms.has(p.id)).map(p=>

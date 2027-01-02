@@ -388,6 +388,7 @@ try {
     await button('Finance configuration').click()
     const requests=[]
     let recovery=false
+    let emptyLedger=false
     const history=setup.getByRole('region',{name:'Build history'})
     await expect(history).toContainText('sandbox registration')
     await page.route('**/api/company-design/*',async route=>{
@@ -437,7 +438,9 @@ try {
           matches:false,blockers:[],record:{Name:'Summit Components',LanguageId:'en-us',AddressStreet:'Example',
             AddressCity:'Denver',AddressState:'CO',AddressZipCode:'80202',AddressCountryRegionId:'USA'}}},
         create:{state:'created',entity:'SC01'},
-        inspectLedger:recovery?{state:'reconciled',entity:'SC01',ledger:true}:{state:'planned',username:'example',id:'fake',approval:'ledger',plan:{
+        inspectLedger:emptyLedger?{state:'planned',username:'example',plan:{
+          ledger:true,matches:false,blankLedger:true,blockers:['All four settings are empty. Ask the Finance owner to review the existing ledger before continuing.'],
+          record:{ChartOfAccounts:'Group',FiscalCalendar:'Fiscal',AccountingCurrency:'USD',ReportingCurrency:'USD'}}}:recovery?{state:'reconciled',entity:'SC01',ledger:true}:{state:'planned',username:'example',id:'fake',approval:'ledger',plan:{
           ledger:true,matches:false,blockers:[],record:{ChartOfAccounts:'Group',FiscalCalendar:'Fiscal',
             AccountingCurrency:'USD',ReportingCurrency:'USD'}}},
         ledger:{state:'created',ledger:true,entity:'SC01'},
@@ -469,12 +472,31 @@ try {
     await expect(setup).toContainText('The ledger and remaining configuration still need setup')
     await expect(history).toContainText('next step is to inspect the initial ledger')
     expect(requests).toEqual(['prepare','connect','status','inspect','create'])
+    const ledgerReview=page.getByRole('region',{name:'Review ledger'})
+    const initialize=button('Initialize ledger for SC01 in Finance')
+    // Exercise the blocked response separately. No form action or permission prompt.
+    emptyLedger=true
+    await button('Review Finance connection').click()
+    await button('Sign in to Finance').click()
+    await button('Inspect initial ledger').press('Enter')
+    await expect(ledgerReview.getByRole('heading',{name:'Ledger setup is incomplete'})).toBeVisible()
+    const reviewContext=page.getByRole('region',{name:'Selected design'})
+    await expect(reviewContext.getByRole('heading',{name:'Planned business areas'})).toBeVisible()
+    await expect(reviewContext.getByRole('listitem')).toHaveText(['Record to report','Source to pay'])
+    await expect(reviewContext.getByRole('button',{name:'Start with a procedure'})).toHaveCount(0)
+    await expect(ledgerReview).toContainText('All four settings are empty')
+    await expect(ledgerReview).toContainText('Proposed ledger settings')
+    await expect(ledgerReview.getByRole('checkbox')).toHaveCount(0)
+    await expect(initialize).toHaveCount(0)
+    await shot('Ledger-empty-simulated')
+    await button('Close review').press('Enter')
+    expect(requests.splice(5)).toEqual(['prepare','connect','status','inspectLedger'])
+    emptyLedger=false
     await button('Review Finance connection').click()
     await button('Sign in to Finance').click()
     await button('Inspect initial ledger').click()
-    const ledgerReview=page.getByRole('region',{name:'Review ledger'})
     await expect(ledgerReview).toContainText('Reporting Currency')
-    const initialize=button('Initialize ledger for SC01 in Finance')
+    await expect(ledgerReview).toContainText('may create an empty ledger')
     await expect(initialize).toBeDisabled()
     await ledgerReview.getByLabel(/I have authority/).check()
     await expect(initialize).toBeDisabled()
@@ -482,6 +504,14 @@ try {
     await expect(initialize).toBeEnabled()
     await expect(ledgerReview.locator('dl')).toHaveCSS('display','grid')
     await shot('Ledger-approval-simulated')
+    if(process.argv.includes('--require-3d')){
+      const model=reviewContext.locator('canvas')
+      await expect(model).toBeVisible()
+      await model.dispatchEvent('webglcontextlost')
+      await expect(model).toHaveCount(0)
+      await expect(reviewContext.getByRole('listitem')).toHaveText(['Record to report','Source to pay'])
+      await expect(initialize).toBeEnabled()
+    }
     await initialize.click()
     await expect(setup).toContainText('Verified the ledger for SC01')
     await expect(setup).toContainText('Account structures and number sequences still need setup')

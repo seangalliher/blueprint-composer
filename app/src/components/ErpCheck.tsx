@@ -124,19 +124,20 @@ export function ErpCheck({view,after=false,refreshBuild,keys}:{keys?:InvoiceKeys
         'No visible match. Limited access can hide companies. Ask an administrator to confirm availability.'}</p>}
     </div>
     {result?.state==='planned' && <section className="finance-approval" aria-label={result.plan.ledger?'Review ledger':'Review legal entity'}>
-      <h3>{result.plan.ledger?(result.plan.matches?'Ledger matches':result.approval?'Review initial ledger':'Ledger review required'):result.plan.matches?'Identity fields match':result.approval?'Review one new legal entity':'Review required'}</h3>
+      <h3>{result.plan.blankLedger?'Ledger setup is incomplete':result.plan.ledger?(result.plan.matches?'Ledger matches':result.approval?'Review initial ledger':'Ledger review required'):result.plan.matches?'Identity fields match':result.approval?'Review one new legal entity':'Review required'}</h3>
       <p>{scope.entity} · {target?.host} · {result.username} · Revision {scope.version}</p>
       <small>Environment {scope.environment} · Tenant {target?.tenantId}</small>
+      {result.plan.blockers.map(reason=><p key={reason}>{reason}</p>)}
       {result.plan.ledger ? <>
+        <strong>Proposed ledger settings</strong>
         <dl>{Object.entries(result.plan.record).map(([key,value])=><div key={key}><dt>{key.replace(/([a-z])([A-Z])/g,'$1 $2')}</dt><dd>{value}</dd></div>)}</dl>
-        <p>This starter uses the accounting currency for reporting. Stop if you need a different reporting currency.</p>
+        {result.approval && <p>This starter uses the accounting currency for reporting. Stop if you need a different reporting currency.</p>}
       </> : <>
       <dl>{recordFields.map(([key,,label])=><div key={key}><dt>{label}</dt><dd>{result.plan.record[key]}</dd></div>)}</dl>
       <p>Country check · {scope.country}. This step excludes the ledger, time zone, localization settings, address purpose and description.</p></>}
       {result.plan.attempt && <p>Previous submission · {result.plan.attempt.state} · {new Date(result.plan.attempt.started).toLocaleString()}</p>}
-      {result.plan.blockers.map(reason=><p key={reason}>{reason}</p>)}
       {result.approval && result.id && <>
-        {result.plan.ledger?<p>No ledger was visible. Verify permissions and all four values before saving this initial ledger.</p>:<p>No matching code or ledger was visible. Restricted access can hide records. Creating an entity may be irreversible.</p>}
+        {result.plan.ledger?<p>No ledger was visible. Opening the Finance form may create an empty ledger even if setup stops. Confirm all four settings before continuing.</p>:<p>No matching code or ledger was visible. Restricted access can hide records. Creating an entity may be irreversible.</p>}
         <label className="finance-authority"><input type="checkbox" checked={approved} onChange={e=>approve(e.target.checked)}/>{result.plan.ledger?'I have authority to initialize this ledger and confirmed it is absent.':'I have authority to create this entity and confirmed the code is available in this sandbox.'}</label>
         <label className="finance-code">Type {scope.entity} to confirm<input autoComplete="off" value={code} maxLength={4} onChange={e=>setCode(e.target.value)}/></label>
         <button className="pf-primary" type="button" disabled={busy || !approved || code!==scope.entity}

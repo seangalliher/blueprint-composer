@@ -95,6 +95,9 @@ export function ledgerRecord(scope:CreationScope){
 
 export async function fillLedger(scope:CreationScope,call:Call,checkEmpty:()=>Promise<void>,rowType:NonNullable<ReturnType<typeof ledgerTools>>){
   await call('form_open_menu_item',{name:'Ledger',type:'Display',companyId:scope.entity})
+  // Opening the form can coincide with an empty ledger becoming visible.
+  // Check again before any selection, and keep the independent pre-save check.
+  await checkEmpty()
   for(const [field,want] of Object.entries(ledgerRecord(scope))){
     const column=field.endsWith('Currency')?'Sel':'SysGen_Name'
     const lookup=await call('form_open_lookup',{lookupName:'Ledger_'+field})

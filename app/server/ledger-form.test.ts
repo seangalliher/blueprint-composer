@@ -22,7 +22,7 @@ const properties={
   form_save_form:{},
 }
 function fixture(mode:string){
-  let opened=0,saves=0,step=0,interrupted=false
+  let opened=0,lookups=0,saves=0,step=0,interrupted=false
   let current:Attempt|undefined
   const session=randomUUID()
   const picked:(number|string)[]=[]
@@ -60,6 +60,9 @@ function fixture(mode:string){
       if(q.includes(' FROM LegalEntities '))return rows({...companyRecord(scope,profile),AddressCountryRegionISOCode:'US'})
       expect(args.companyId).toBe(scope.entity)
       if(q.includes(' FROM Ledgers ')){
+        if(mode==='blank' || (mode==='blank on open' && opened))return rows({
+          LegalEntityId:scope.entity,ChartOfAccounts:'',FiscalCalendar:'',AccountingCurrency:'',ReportingCurrency:''})
+        if(mode==='late race' && step===4)return rows(ledger)
         if(mode==='interrupted' && saves && !interrupted){interrupted=true;throw Error()}
         if(mode==='conflict'||(mode==='drift'&&saves))return rows({...ledger,ChartOfAccounts:'Other'})
         return mode==='existing'||saves||(mode==='race'&&opened)?rows(ledger):rows()
@@ -78,6 +81,7 @@ function fixture(mode:string){
     const column=step<2?'SysGen_Name':'Sel'
     const row=(index:number,value:string)=>({RowNumber:String(index),Values:{[column]:value}})
     if(params.name==='form_open_lookup'){
+      lookups++
       expect(args.lookupName).toBe('Ledger_'+name)
       return form({Rows:[row(0,'Wrong')]})
     }
@@ -114,7 +118,7 @@ function fixture(mode:string){
     if(who.state!=='confirm')throw Error()
     return run({action:'inspectLedger',id:session.id,confirmation:who.confirmation})
   }
-  return {run,review,stats:()=>({opened,picked,saves,state:current?.state})}
+  return {run,review,lookups:()=>lookups,stats:()=>({opened,picked,saves,state:current?.state})}
 }
 it.each(['existing','conflict','missing tool','boolean','no receipt'])('keeps existing or ineligible ledgers untouched · %s',async mode=>{
   const f=fixture(mode)
@@ -126,6 +130,32 @@ it.each(['existing','conflict','missing tool','boolean','no receipt'])('keeps ex
     expect(result.approval).toBeUndefined()
   }
   expect(f.stats().opened).toBe(0)
+})
+it.each(['blank on open','race','late race'])('blocks a ledger that appears during setup · %s',async mode=>{
+  const f=fixture(mode)
+  const first=await f.review()
+  if(first.state!=='planned'||!first.approval)throw Error()
+  const command={action:'ledger',code:scope.entity,id:first.id,approval:first.approval,ownerConfirmed:true}
+  expect((await f.run(command)).state).toBe('stopped')
+  expect(f.lookups()).toBe(mode==='late race'?4:0)
+  expect(f.stats()).toEqual({opened:1,saves:0,picked:mode==='late race'?[4,5,6,7]:[],state:'uncertain'})
+  expect((await f.run(command)).state).toBe('stopped')
+  const review=await f.review()
+  if(review.state!=='planned')throw Error()
+  expect(review.approval).toBeUndefined()
+  expect(review.plan.attempt?.state).toBe('uncertain')
+  expect(review.plan.matches).toBe(mode!=='blank on open')
+  expect(review.plan.blankLedger===true).toBe(mode==='blank on open')
+  expect(f.stats()).toMatchObject({opened:1,saves:0})
+})
+it('identifies four empty settings without offering to edit an existing ledger',async()=>{
+  const f=fixture('blank')
+  const result=await f.review()
+  if(result.state!=='planned')throw Error()
+  expect(result.plan).toMatchObject({matches:false,blankLedger:true})
+  expect(result.plan.blockers.join(' ')).toContain('four settings are empty')
+  expect(result.approval).toBeUndefined()
+  expect(f.stats()).toEqual({opened:0,picked:[],saves:0,state:undefined})
 })
 it.each(['interrupted','timeout','drift'])('reinspects the ledger without repeating a save · %s',async mode=>{
   const f=fixture(mode)
@@ -140,7 +170,7 @@ it.each(['interrupted','timeout','drift'])('reinspects the ledger without repeat
   expect(await f.review()).not.toHaveProperty('approval')
   expect(f.stats()).toMatchObject({opened:1,saves:1})
 })
-it.each(['state','state locked','state wrong company','state changed','state warning','state wrong grid','ok','string','number','wrong form','race','drift','duplicate','missing row','timeout','swapped action'])('checks all lookups and reconciles once · %s',async mode=>{
+it.each(['state','state locked','state wrong company','state changed','state warning','state wrong grid','ok','string','number','wrong form','drift','duplicate','missing row','timeout','swapped action'])('checks all lookups and reconciles once · %s',async mode=>{
   const f=fixture(mode)
   const result=await f.review()
   if(result.state!=='planned'||!result.approval)throw Error()

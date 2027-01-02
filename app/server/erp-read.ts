@@ -544,10 +544,13 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
     guard()
     const row=rows[0]
     if(!row)return 'unseen'
-    return (Object.keys(record) as (keyof typeof record)[]).every(k=>row[k]===record[k])?'same':'different'
+    const fields=Object.keys(record) as (keyof typeof record)[]
+    if(fields.every(k=>row[k]==='' || row[k]===null))return 'blank'
+    return fields.every(k=>row[k]===record[k])?'same':'different'
   }
   const found=await observe()
   const blockers:string[]=[]
+  if(found==='blank')blockers.push('All four settings are empty. Ask the Finance owner to review the existing ledger before continuing.')
   if(found==='different')blockers.push('A ledger already exists with different or incomplete settings. No changes allowed.')
   const session=await openConnection(context,token,signal,send)
   const rowType=ledgerTools(session.list.tools)
@@ -579,5 +582,5 @@ export async function inspectLedger(target:Registration,selected:CreationScope,p
       if(await identity.observe()!=='same' || await observe()!=='unseen')throw Error()
     },rowType)
   }
-  return {record,blockers,matches:found==='same',submit,observe}
+  return {record,blockers,matches:found==='same',blankLedger:found==='blank',submit,observe}
 }
