@@ -22,6 +22,8 @@ import { collectionFit } from '../domain/collection-fit'
 import { CompanyFit, CollectionRequirements } from './LayerReview'
 import { ProcessStages, ProcessLifecycle, type Stage } from './ProcessLifecycle'
 import { CompanyGoals } from './CompanyGoals'
+import { Comparison } from './WhatIf'
+import { StageCanvas } from './StageCanvas'
 import { PerformanceCanvas } from './PerformanceCanvas'
 import { useCompanyGoals } from './useCompanyGoals'
 import { traceGoals } from '../domain/goal-trace'
@@ -103,7 +105,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   company:string
   library:boolean
   selection:string
-  navigate:(company:string,library?:boolean,process?:string,fromTree?:boolean)=>void
+  navigate:(company:string,library?:boolean,process?:string,fromTree?:boolean,stage?:Stage)=>void
   tools:(intent:'create'|'core'|'attach',focus?:ManagedProcess)=>ReactNode
   guide:ReactNode
   go:(page:'Company model'|'Business Process Catalog'|'Blueprint library'|'Portfolio'|'Insights'|'Settings'|'Workflows'|'Agents')=>void
@@ -115,6 +117,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const [result,inspectResult]=useState<string>()
   const [term,search]=useState('')
   const [reveal,revealItem]=useState(0)
+  const [assumptionsPanel,placeAssumptions]=useState<HTMLDivElement|null>(null)
   const inspectorRef=useRef<HTMLElement>(null)
   const canvasRef=useRef<HTMLDivElement>(null)
   const [collapsed,collapse]=useState(false)
@@ -323,6 +326,7 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
               view={plan.view} process={current.id} blueprintVersion={design.version} blocked={blocked}
               review={()=>{overview();reviewPlan(true)}}/>}
           {requirements?.problems.map(problem=><p role="alert" key={problem}>{problem}</p>)}
+          {!library && stage==='Simulate' && <div ref={placeAssumptions}/>}
           {!library && <ProcessLifecycle key={current.id} stage={stage} process={current} design={design}
             company={company} blocked={blocked} open={open} build={()=>build(current)}
             simulate={stage==='Simulate' && simulate(current,design)}/>}
@@ -538,7 +542,16 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
   const focusedRoom=current?.id ?? ((object || picked.rooms?.length===1) && scopedMatches.length===1?scopedMatches[0].id:undefined)
   const canInspect=current && design && !!design.nodes.length && !object && !rehearsal.active &&
     scopedMatches.some(p=>p.id===current.id)
+  const lifecycle=!tool && layer==='Processes' && !object && !!org &&
+    (!!(current && design) || picked.key==='company' || picked.key.startsWith('area:') || picked.key==='processes')
+  const stageView=lifecycle && stage!=='Design' && !seePlan
   const inspecting=!!canInspect && !!workflow
+  function selectForStage(id:string){
+    if(id===current?.id)return
+    search('')
+    update({item:'company',lens:'All'})
+    navigate(company,false,id,false,stage)
+  }
   const areaList=focusAreas??(floor?[floor]:areas)
   const showPlanned=!!focusAreas || (!!current || !picked.rooms?.length) && !floor && !object && !term && mode.lens==='All'
   const inspectArea=(area:string)=>{
@@ -571,9 +584,11 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
           title={collapsed?'Show model explorer':'Hide model explorer'} aria-label={collapsed?'Show model explorer':'Hide model explorer'}
           onClick={()=>collapse(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
         <button aria-label="Home" title="Back to all companies" onClick={()=>navigate('')}><House/>Home</button><h1>{companyName}</h1></nav>
-      {!tool && layer==='Processes' && current && design && !object && <ProcessStages stage={stage} change={next=>{
+      {lifecycle && <ProcessStages scope={current?'Process':areaFocus?'Business area':'Company'} stage={stage} change={next=>{
         if(next==='Build' && canInspect && workflow===undefined && !spatial && !showMap)showWorkflow(true)
+        if(next!=='Design')reviewPlan(false)
         phase(next)
+        canvasRef.current?.scrollTo({top:0})
         inspectorRef.current?.scrollTo({top:0})
       }}/>}
       <div className="desk-actions"><button onClick={refresh} title="Refresh" aria-label="Refresh"><RefreshCw/></button>
@@ -610,7 +625,17 @@ export function StudioHome({panel,outcomes,previewIndustry,scope:homeScope,group
             {object && <><ChevronRight/><span>{object.title}</span></>}
             {!current && !object && picked.key!=='company' && picked.title!==floor && <><ChevronRight/><span>{picked.title}</span></>}
           </div>
-          {plan?.revision && !context && !focusAreas && picked.key!=='processes' && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
+          {stageView && <div className="stage-canvas" data-stage-content={stage}>
+            {stage==='Operate' ?
+              <PerformanceCanvas company={org} goals={goals} local={local} blueprints={blueprints} areas={areas}
+                scope={{area:areaFocus,process:current?.id}} select={selectForStage}/>
+              : stage==='Simulate' && current && design ?
+                <Comparison key={JSON.stringify([company,current.id,current.version,design.id,design.version])}
+                  p={current} b={design} company={companyLabel(org)} companyId={company} inspector={assumptionsPanel}/>
+              : <StageCanvas stage={stage} current={current} blueprints={blueprints} select={selectForStage}
+                  processes={current?[current]:local.filter(p=>!areaFocus || p.businessArea===areaFocus)}/>}
+          </div>}
+          {stageView && !(current && (showMap || stage==='Build')) ? null : plan?.revision && !context && !focusAreas && picked.key!=='processes' && planned.length>0 && !selection && !object && !floor && (!local.length || seePlan) ?
             <>
               {!local.length && <div className="desk-modes" role="group" aria-label="Company design view">
                 <button aria-pressed={!seePlan} onClick={()=>reviewPlan(false)}><Box/>Building</button>

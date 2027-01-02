@@ -153,11 +153,30 @@ export async function verifyTree(page,shot){
       await views.getByRole('button',{name:view,exact:true}).click()
       await check(row,name)
     }
-    if(key.startsWith('process:')){
-      for(const stage of ['Simulate','Deploy','Operate','Improve','Design']){
-        await page.getByRole('group',{name:'Process lifecycle'}).getByRole('button',{name:stage,exact:true}).click()
-        await check(row,name)
+    if(key.startsWith('process:') || key==='company' || key.startsWith('area:')){
+      const headings={
+        Simulate:key.startsWith('process:')?'What changes each month?':'Choose a process to compare',
+        Deploy:'Deployment scope',
+        Operate:'No results yet',
+        Improve:key.startsWith('process:')?'Where could this process improve?':'Choose a process to review',
       }
+      const scope=key==='company'?'Company':key.startsWith('area:')?'Business area':'Process'
+      for(const stage of ['Simulate','Deploy','Operate','Improve','Design']){
+        await page.getByRole('group',{name:scope+' lifecycle'}).getByRole('button',{name:stage,exact:true}).click()
+        await check(row,name)
+        const content=canvas.locator('[data-stage-content]')
+        if(stage==='Design'){
+          await expect(content).toHaveCount(0)
+          continue
+        }
+        await expect(content.locator('h2').first()).toHaveText(headings[stage])
+        if(key==='area:Record to report'){
+          await expect(content).toContainText('No processes yet')
+          await expect(content).not.toContainText('Invoice exception triage')
+        }else await expect(content).toContainText('Invoice exception triage')
+      }
+    }
+    if(key.startsWith('process:')){
       await button('Workflow').click()
       await check(row,name)
       await button('3D Explorer').click()
@@ -165,6 +184,12 @@ export async function verifyTree(page,shot){
   }
   for(const key of ['company','strategy','goals','capabilities','processes','area:Source to pay','core','finance','performance','type:Agents','participants','tools'])expect(seen.has(key),key).toBe(true)
   for(const prefix of ['process:','object:','outcome:'])expect([...seen].some(k=>k.startsWith(prefix)),prefix).toBe(true)
+  await tree.locator('[data-model-item="area:Source to pay"]').click()
+  await page.getByRole('group',{name:'Business area lifecycle'}).getByRole('button',{name:'Simulate'}).click()
+  await canvas.getByRole('button',{name:'Invoice exception triage',exact:true}).click()
+  await expect(canvas.getByRole('region',{name:'Process simulation'})).toBeVisible()
+  await expect(page.getByRole('group',{name:'Process lifecycle'}).getByRole('button',{name:'Simulate'})).toHaveAttribute('aria-pressed','true')
+  await check(tree.locator('[data-model-item^="process:"]').first(),'Invoice exception triage')
   await tree.locator('[data-model-item=company]').click()
   await canvas.locator('.room-grid button').filter({hasText:'Invoice exception triage'}).first().click()
   const invoice=tree.locator('[data-model-item^="process:"]').first()
