@@ -81,3 +81,19 @@ Next, [compare a proposed change](alpha-preview.md#find-out-where-a-change-could
 [try your own procedure](alpha-preview.md#from-a-procedure) or
 [contribute a reusable improvement](https://github.com/seangalliher/process-blueprints#contribute).
 Keep private process details and environment references out of shared files.
+
+## Follow a late approval in the sample company
+
+On Home, choose **Explore Summit Pumps**. In **Operate**, select **Dec 7**,
+then **Follow a case**. The invoice is waiting for the AP manager. Choose
+**Improve this step** to draft a backup rule for the Controller.
+
+Compare four, eight and twelve hours. The replay uses 228 closed sample
+cases. It assumes a four-hour response and three minutes of Controller
+work per review. The seven open holds are separate. **Review proposal**
+shows the tradeoff before **Try sample rollout** opens a different,
+fictional four-week period on the same building.
+
+Choose **Return to original case** and **Back to building** to revisit the
+original week. The example stays in memory. It sends no messages and makes
+no changes to saved designs, Finance or Copilot Studio.

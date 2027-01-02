@@ -13,7 +13,8 @@
 }
 .pf .operate-desk .desk-actions { align-items:center; gap:14px }
 .pf .operate-desk .desk-actions small { color:inherit; font-size:13px }
-.pf .operate-desk .desk-actions .desk-add:not(.modal *) { min-height:34px; font:600 14px "Segoe UI",sans-serif; padding:6px 15px }
+.pf .operate-desk .desk-actions .desk-add:not(.modal *) { color:var(--pbc-operate-ink); background:var(--pbc-operate-mint); transition:none; min-height:34px; font:600 14px "Segoe UI",sans-serif; padding:6px 15px }
+.pf .operate-desk .desk-actions .desk-add:not(.modal *):hover { box-shadow:inset 0 0 0 2px var(--pbc-operate-ink) }
 .pf .operate-desk .desk-bar .op-stage { justify-self:center; color:var(--pbc-operate-ink); background:var(--pbc-operate-white); font-weight:600; padding:6px 16px; border-radius:7px }
 .pf .operate-desk .desk-body.studio-split { grid-template-columns:248px minmax(0,1fr) 320px }
 .pf .operate-desk .desk-body.studio-split:has(>.desk-tree[hidden]) { grid-template-columns:minmax(0,1fr) 320px }
@@ -152,3 +153,13 @@
 @media(max-width:900px) {
   .operate-company .operate-model { min-height:360px }
 }
+
+.op-step.backup rect { stroke-dasharray:6 4; stroke-width:2 }
+.op-replay { width:100%; border-collapse:collapse; font-size:13px; margin-block:18px }
+.op-replay caption { text-align:left; font-size:14px; font-weight:600; padding-bottom:8px }
+.op-replay :is(th,td) { text-align:right; padding:9px 2px; border-bottom:1px solid var(--pbc-border); font-weight:400 }
+.op-replay tbody th { text-align:left }
+.op-replay tbody td:last-child { font-weight:600 }
+.operate-desk .desk-canvas[data-case=true] .desk-path { flex-wrap:wrap; gap:8px; color:var(--pbc-operate-white) }
+.pf .operate-desk .desk-canvas[data-case=true] .desk-path > span { color:var(--pbc-operate-white); background:transparent }
+.pf .operate-desk .desk-canvas[data-case=true] .desk-path button:not(.modal *) { background:transparent }
