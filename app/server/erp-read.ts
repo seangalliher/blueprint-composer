@@ -156,7 +156,15 @@ async function openConnection(target: Registration, token:string, signal:AbortSi
     mark?.('sending the lookup')
     const result=await rpc(next++,'tools/call',{name:tool,arguments:{companyId,sqlExpression}})
     mark?.('checking the tool response')
-    const reply=z.object({isError:z.literal(false).optional(),content:z.tuple([z.object({type:z.literal('text'),text:z.string()})])}).parse(result)
+    // Finance can append this exact note when both scopes agree. Never drop
+    // an arbitrary second message, or use this to relax the returned row checks.
+    const text=z.object({type:z.literal('text'),text:z.string()})
+    const note=z.strictObject({type:z.literal('text'),text:z.literal(
+      'Note: dataAreaId filter in WHERE was stripped; the companyId parameter takes precedence.')})
+    const scoped=purpose==='review' && sqlExpression.startsWith('SELECT TOP 2 dataAreaId, ') &&
+      sqlExpression.includes(" WHERE dataAreaId = '"+companyId+"' AND ")
+    const content=scoped?z.union([z.tuple([text]),z.tuple([text,note])]):z.tuple([text])
+    const reply=z.object({isError:z.literal(false).optional(),content}).parse(result)
     mark?.('checking the result format')
     const rows=queryRows(JSON.parse(reply.content[0].text),purpose==='review')
     deadline.throwIfAborted()
@@ -403,26 +411,36 @@ const creationResult=z.strictObject({
   TotalRequests:z.literal(1).optional(),
   SuccessCount:z.literal(1),
   FailureCount:z.literal(0).optional(),
+  CreatedEntities:z.tuple([z.string().min(1).max(1024)]).optional(),
   Errors:z.array(z.unknown()).max(0).optional(),
   DeepLinks:z.array(citation).max(1).optional(),
-}).refine(({OperationType,TotalRequests,FailureCount})=>
-  (OperationType===undefined && TotalRequests===undefined && FailureCount===undefined) ||
+}).refine(({OperationType,TotalRequests,FailureCount,CreatedEntities})=>
+  (CreatedEntities===undefined && OperationType===undefined && TotalRequests===undefined && FailureCount===undefined) ||
   (OperationType==='Create' && TotalRequests===1 && FailureCount===0))
 const acknowledgement=z.strictObject({
   SessionId:z.guid().optional(),Success:z.literal(true).optional(),Result:creationResult,
 })
-function verifyCreationReply(result:unknown){
+function verifyCreationReply(result:unknown,host:string,entity:string){
   if(z.object({isError:z.literal(true)}).safeParse(result).success)throw new UnconfirmedCreation('tool')
   let raw:unknown
   try{raw=toolText(result)}catch{throw new UnconfirmedCreation('response')}
   const parsed=acknowledgement.safeParse(raw)
-  if(parsed.success)return
+  if(parsed.success){
+    const reference=parsed.data.Result.CreatedEntities?.[0]
+    if(reference!==undefined){
+      // Compare the literal OData key. Never navigate, normalize or retain it.
+      const base='https://'+host+'/data/LegalEntities('
+      if(reference!==base+"LegalEntityId='"+entity+"')" && reference!==base+"'"+entity+"')")
+        throw new UnconfirmedCreation('metadata')
+    }
+    return
+  }
   const {path:[outer,inner],code}=parsed.error.issues[0]
   if(outer==='Success')throw new UnconfirmedCreation('success')
   if(outer==='SessionId')throw new UnconfirmedCreation('session')
   if(outer==='Result'){
     if(inner==='SuccessCount'||inner==='TotalRequests'||inner==='FailureCount')throw new UnconfirmedCreation('count')
-    if(inner==='OperationType'||code==='custom')throw new UnconfirmedCreation('metadata')
+    if(inner==='OperationType'||inner==='CreatedEntities'||code==='custom')throw new UnconfirmedCreation('metadata')
     if(inner==='Errors')throw new UnconfirmedCreation('errors')
     if(inner==='DeepLinks')throw new UnconfirmedCreation('citations')
   }
@@ -498,7 +516,7 @@ export async function inspectCreation(target:Registration,selected:CreationScope
       if(limit.aborted)throw new UnconfirmedCreation('timeout')
       throw new UnconfirmedCreation(error instanceof z.ZodError || error instanceof SyntaxError?'protocol':'transport')
     }
-    verifyCreationReply(result)
+    verifyCreationReply(result,target.host,scope.entity)
     try{guard()}catch{throw new UnconfirmedCreation('scope')}
   }
   return {record:{...record},blockers,matches:found==='same',submit,observe}
